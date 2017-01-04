@@ -109,13 +109,13 @@ rm -f rpn_comm_stubs.ftn
 echo "compiling modulopt (n1qn3) [ALSO DSYEV WHICH SHOULD NOT BE HERE!]"
 SRC0="dcube.ftn ddd.ftn ddds.ftn dsyev.ftn dystbl.ftn mupdts.ftn n1qn3.ftn n1qn3a.ftn nlis0.ftn"
 s.compile  $COMPF -O -src $SRC0 > listingm 2>&1
-grep -a fail listingm
+grep -aiE 'fail|error' listingm
 if [ $? = "0" ] ; then exit ; fi
 
 echo "compiling low-level independent modules"
 SRC0="mathphysconstants_mod.ftn90 earthconstants_mod.ftn90 mpi_mod.ftn90 bufr_mod.ftn90 physicsfunctions_mod.ftn90"
 s.compile  $COMPF -O -src $SRC0 > listing0 2>&1
-grep -a fail listing0
+grep -aiE 'fail|error' listing0
 if [ $? = "0" ] ; then exit ; fi
 
 echo "compiling most of the new modules"
@@ -126,14 +126,14 @@ SRC1="$SRC1 bmatrixensemble_mod.ftn90 bmatrixhi_mod.ftn90"
 SRC1="$SRC1 bmatrix_mod.ftn90 minimization_mod.ftn90"
 SRC1="$SRC1 airsbgck_mod.ftn90 iasibgck_mod.ftn90 common_iasi_mod.ftn90 ozoneclim_mod.ftn90"
 s.compile  $COMPF -O -src $SRC1 > listing1 2>&1
-grep -a fail listing1
+grep -aiE 'fail|error' listing1
 if [ $? = "0" ] ; then exit ; fi
 
 echo "compiling the old modules (cdk90)..."
 SRC2="modgps00base.cdk90 modgps01ctmath.cdk90 modgps02wgs84const.cdk90 modgps03diff.cdk90 modgps04profile.cdk90 modgps06gravity.cdk90"
 SRC2="$SRC2 modgps05refstruct.cdk90 modgps07geostruct.cdk90 modgps08refop.cdk90 modgps09bend.cdk90"
 s.compile  $COMPF -O -src $SRC2 > listing2 2>&1
-grep -a fail listing2
+grep -aiE 'fail|error' listing2
 if [ $? = "0" ] ; then exit ; fi
 
 echo "compiling remaining ftn ftn90..."
@@ -144,13 +144,13 @@ do
   filelist="$filelist $xx"
 done
 s.compile  $COMPF -O -src $filelist > listing4 2>&1
-grep -a fail listing4
-if [ $?= "0" ] ; then exit ; fi
+grep -aiE 'fail|error' listing4
+if [ $? = "0" ] ; then exit ; fi
 
 echo "building the executable..."
 s.compile -O -abi $ABI $COMPF -libappl $LIBAPPL $LIBEXTRA -libsys $LIBSYS -librmn $LIBRMN -obj *.o -o ${varabs} > listing5 2>&1
 
-grep -a -i ERROR listing?
+grep -aiE 'fail|error' listing?
 if [ $? = "0" ] ; then exit; echo "ERROR found: STOP" ; fi
 
 rm -f *.ftn* *.cdk* *.h
