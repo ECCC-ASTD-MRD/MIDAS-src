@@ -1895,7 +1895,8 @@ CONTAINS
           enddo
         enddo
 
-        CALL DGEMUL(corns(1,1,jn),nksdim2_l,'N',zsp(1,1,0),nkgdim_l,'N',zsp2(1,1,0),nksdim2_l,nksdim2_l,nkgdim_l,2*(jn+1))
+        ! CALL DGEMUL(corns(1,1,jn),nksdim2_l,'N',zsp(1,1,0),nkgdim_l,'N',zsp2(1,1,0),nksdim2_l,nksdim2_l,nkgdim_l,2*(jn+1))
+        CALL DGEMM('N','N',nksdim2_l,2*(jn+1),nkgdim_l,1.0d0,corns(1,1,jn),nksdim2_l,zsp(1,1,0),nkgdim_l,0.0d0,zsp2(1,1,0),nksdim2_l)
 
         ila = gst_getNind(0) +jn
         do jk = 1, nkgdim_l
@@ -2319,9 +2320,9 @@ CONTAINS
           enddo
         enddo
 
-!        call dgemm('T','N',nkgdim_l,2*(jn+1),nksdim2_l,one8,corns(1,1,jn),nksdim2_l,  &
-!                   zsp2(1,1,0),nksdim2_l,zero8,zsp(1,1,0),nkgdim_l)
-        CALL DGEMUL(corns(1,1,jn),nksdim2_l,'T',zsp2(1,1,0),nksdim2_l,'N',zsp(1,1,0),nkgdim_l,nkgdim_l,nksdim2_l,2*(jn+1))
+        call dgemm('T','N',nkgdim_l,2*(jn+1),nksdim2_l,one8,corns(1,1,jn),nksdim2_l,  &
+                   zsp2(1,1,0),nksdim2_l,zero8,zsp(1,1,0),nkgdim_l)
+        !CALL DGEMUL(corns(1,1,jn),nksdim2_l,'T',zsp2(1,1,0),nksdim2_l,'N',zsp(1,1,0),nkgdim_l,nkgdim_l,nksdim2_l,2*(jn+1))
 
         ila = gst_getNind(0) +jn
         do jk = 1, nkgdim_l
@@ -2428,7 +2429,8 @@ CONTAINS
          END DO
       END DO
 
-      CALL DGEMUL(ZWORK(0,1),KTRUNC+1,'N',PF(1,1),KNJDIM,'N',PN(0,1),KNDIM+1,KNDIM+1,KNJ,KLEV) 
+      ! CALL DGEMUL(ZWORK(0,1),KTRUNC+1,'N',PF(1,1),KNJDIM,'N',PN(0,1),KNDIM+1,KNDIM+1,KNJ,KLEV) 
+      CALL DGEMM('N','N',KNDIM+1,KLEV,KNJ,1.0d0,ZWORK(0,1),KTRUNC+1,PF(1,1),KNJDIM,0.0d0,PN(0,1),KNDIM+1)
 
       DEALLOCATE(ZWORK)
 
@@ -2468,7 +2470,8 @@ CONTAINS
          END DO
       END DO
 
-      CALL DGEMUL(ZWORK(0,1),KTRUNC+1,'T',PN(0,1),KNDIM+1,'N',PF(1,1),KNJDIM,KNJ,KTRUNC+1,KLEV) 
+      ! CALL DGEMUL(ZWORK(0,1),KTRUNC+1,'T',PN(0,1),KNDIM+1,'N',PF(1,1),KNJDIM,KNJ,KTRUNC+1,KLEV) 
+      CALL DGEMM('T','N',KNJ,KLEV,KTRUNC+1,1.0d0, ZWORK(0,1),KTRUNC+1,PN(0,1),KNDIM+1,0.0d0,PF(1,1),KNJDIM)
 
       DEALLOCATE(ZWORK)
 
@@ -2506,7 +2509,8 @@ CONTAINS
          END DO
       END DO
 
-      CALL DGEMUL(ZWORK(0,1),KTRUNC+1,'T',PN(0,1),KNDIM+1,'N',PF(1,1),KNJDIM,KNJ,KTRUNC+1,KLEV) 
+      ! CALL DGEMUL(ZWORK(0,1),KTRUNC+1,'T',PN(0,1),KNDIM+1,'N',PF(1,1),KNJDIM,KNJ,KTRUNC+1,KLEV) 
+      CALL DGEMM('T','N',KNJ,KLEV,KTRUNC+1,1.0d0,ZWORK(0,1),KTRUNC+1,PN(0,1),KNDIM+1,0.0d0,PF(1,1),KNJDIM)
 
       DEALLOCATE(ZWORK)
 

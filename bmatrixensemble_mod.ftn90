@@ -1310,7 +1310,7 @@ CONTAINS
 !$OMP END DO
 !$OMP END PARALLEL
 
-    call dgemul(ensLocalVert(1,1),nLevEns,'N',zsp2(1,1,1),nLevEns,'N',zsp3(1,1,1),nLevEns,nLevEns,nLevEns,2*nla_l)
+    call dgemm(ensLocalVert(1,1),nLevEns,'N',zsp2(1,1,1),nLevEns,'N',zsp3(1,1,1),nLevEns,nLevEns,nLevEns,2*nla_l)
 
 !$OMP PARALLEL 
 !$OMP DO PRIVATE (JLA,JLEV)
@@ -1365,7 +1365,7 @@ CONTAINS
 !$OMP END DO
 !$OMP END PARALLEL
 
-    call dgemul(ensLocalVert(1,1),nLevEns,'N',zsp2(1,1,1),nLevEns,'N',zsp3(1,1,1),nLevEns,nLevEns,nLevEns,2*nla_l)
+    call dgemm(ensLocalVert(1,1),nLevEns,'N',zsp2(1,1,1),nLevEns,'N',zsp3(1,1,1),nLevEns,nLevEns,nLevEns,2*nla_l)
 
 !$OMP PARALLEL 
 !$OMP DO PRIVATE (JLA,JLEV)
