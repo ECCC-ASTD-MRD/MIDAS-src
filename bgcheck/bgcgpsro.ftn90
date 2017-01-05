@@ -49,7 +49,6 @@
 
       LOGICAL  ASSIM, LSTAG
 
-      INTEGER NH
       TYPE(GPSPROFILE)           :: PRF 
       REAL(DP)     , ALLOCATABLE :: H   (:)
       TYPE(GPSDIFF), ALLOCATABLE :: RSTV(:)

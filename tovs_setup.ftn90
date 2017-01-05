@@ -71,7 +71,6 @@ SUBROUTINE TOVS_SETUP
   Integer, Allocatable :: lsensors(:,:)         ! liste of platform, satellite and instrument
   Integer, Allocatable :: setup_errorstatus(:)  ! setup return code
   Integer :: alloc_status(40)
-  Integer :: nlevels1
 
   Real*8, Parameter :: q_mixratio_to_ppmv  = 1.60771704e+6
 
