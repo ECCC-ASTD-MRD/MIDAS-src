@@ -63,7 +63,7 @@ C
       CHARACTER(len=2) :: flnum 
       CHARACTER(len=9) :: trialfile 
       integer, parameter :: jpnflev=200
-      EXTERNAL ABORT3D
+      EXTERNAL ABORT3D,FSTINF
 *
       WRITE(*,FMT='(/,4X,"Starting SUBASIC_GD",//)')
 !

@@ -123,5 +123,5 @@ C
 
       CALL RPN_COMM_FINALIZE(ierr) 
 
-      RETURN
+c      RETURN
       END
