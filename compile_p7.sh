@@ -96,8 +96,7 @@ echo "loading main/opt/perftools/perftools-2.0/${COMP_ARCH}"
 . ssmuse-sh -d main/opt/perftools/perftools-2.0/${COMP_ARCH}
 # For RTTOV 10v3 package...
 echo "loading eccc/mrd/rpn/anl/rttov/8.7v1/${COMP_ARCH}"
-#. ssmuse-sh -d eccc/mrd/rpn/anl/rttov/8.7v1/${COMP_ARCH}
-. ssmuse-sh -d ~erv000/SSM/rttov/8.7v1/${COMP_ARCH}
+. ssmuse-sh -d eccc/mrd/rpn/anl/rttov/8.7v1/${COMP_ARCH}
 
 LIBAPPL="rttov burp_module descrip $MPILIB "
 LIBSYS="hpcoperf"
