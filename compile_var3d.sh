@@ -53,7 +53,7 @@ rm -f *.o *.f *.f90 *.mod
 
 compiledir=$PWD
 
-varabs=oavar_${ORDENV_PLAT}${ABSTAG}
+varabs=var3d_${ORDENV_PLAT}${ABSTAG}.Abs
 
 #----------------------------------------------------------------
 #  Set up dependent librarys and tools. 
