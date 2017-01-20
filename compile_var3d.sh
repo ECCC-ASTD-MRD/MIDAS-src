@@ -100,7 +100,7 @@ echo "loading eccc/mrd/rpn/anl/rttov/8.7v1/${COMP_ARCH}"
 
 LIBAPPL="rttov burp_module descrip $MPILIB "
 LIBSYS="hpcoperf"
-LIBRMN="rmn"
+LIBRMN="rmnMP"
 COMPF="-O ${FOPTMIZ} -optf =-mkl -openmp $MPIKEY "
 
 cd ${trunkdir};          ls -1F | grep -v '/' | grep -v "*" | grep -v "@" | cpio -pl $compiledir ; cd $compiledir
