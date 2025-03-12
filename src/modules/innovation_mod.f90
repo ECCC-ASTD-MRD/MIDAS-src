@@ -555,6 +555,7 @@ contains
 
     ! SatWinds
     if ( filterObsAndInitOer ) then
+      call oer_reassignHeightUsingModelCloud_sw(columnTrlOnTrlLev,obsSpaceData)
       call oer_sw(columnTrlOnTrlLev,obsSpaceData)
     else
       if ( mmpi_myid == 0 .and. .not. beSilent ) write(*,*) 'inn_computeInnovation: skip oer_sw'
