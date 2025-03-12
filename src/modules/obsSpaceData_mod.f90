@@ -350,8 +350,9 @@ module ObsColumnNames_mod
    integer, parameter, public :: OBS_SWLS= OBS_SWMT+1 ! QUALITY VALUES FOR SW (AMV) DATA
    integer, parameter, public :: OBS_SWGA= OBS_SWLS+1 ! QUALITY VALUES FOR SW (AMV) DATA
    integer, parameter, public :: OBS_SWHA= OBS_SWGA+1 ! QUALITY VALUES FOR SW (AMV) DATA
-   integer, parameter, public :: OBS_CHM = OBS_SWHA+1 ! BUFR code (table 08046) of constituent type (for the CH family)
-   integer, parameter, public :: OBS_FOV = OBS_CHM+1  ! field of view
+   integer, parameter, public :: OBS_SWPA= OBS_SWHA+1 ! FLAG FOR SW (AMV) DATA (height reassignment)
+   integer, parameter, public :: OBS_CHM = OBS_SWPA+1 ! BUFR code (table 08046) of constituent type (for the CH family)
+   integer, parameter, public :: OBS_FOV = OBS_CHM+1  ! field of view 
    integer, parameter, public :: OBS_PRFL= OBS_FOV+1  ! profile id. number
    integer, parameter, public :: OBS_PHAS= OBS_PRFL+1 ! phase of flight
    integer, parameter, public :: OBS_ORI = OBS_PHAS+1 ! originating centre code
@@ -383,7 +384,7 @@ module ObsColumnNames_mod
       (/ 'RLN ','ONM ','INS ','ITY ','SAT ','TEC ','SEN ','DAT ','ETM ', &
          'NLV ','PAS ','REG ','IP  ','IPF ','IPC ','IPT ', &
          'ST1 ','IDF ','GQF ','GQL ','NCO2','STYP','ROQF', &
-         'SWQ1','SWQ2','SWMT','SWLS','SWGA','SWHA','CHM ','FOV ', &
+         'SWQ1','SWQ2','SWMT','SWLS','SWGA','SWHA','SWPA','CHM ','FOV ', &
          'PRFL','PHAS','ORI ','LCH ','RTP ','HDD ','HDT ','TFLG',&
          'LFLG','ORBI','AQF1','AQF2','AQF3','TTYP','INFG','RAIN','CHID'/)
 
@@ -577,8 +578,10 @@ module ObsColumnNames_mod
    integer, parameter, public :: OBS_HIND= OBS_ASS+1  ! corresponding header row index
    integer, parameter, public :: OBS_VCO = OBS_HIND+1 ! type of vertical coordinate
    integer, parameter, public :: OBS_LYR = OBS_VCO+1  ! Index of analysis/model level above observ'n
+   integer, parameter, public :: OBS_LYR2= OBS_LYR+1  ! Index of analysis/model level above re-assigned
+                                                      ! height of observ'n
                                              ! Flag: extrapolation necessary of
-   integer, parameter, public :: OBS_XTR = OBS_LYR+1  ! anal variables to obs'n location
+   integer, parameter, public :: OBS_XTR = OBS_LYR2+1 ! anal variables to obs'n location
    integer, parameter, public :: OBS_QCF2= OBS_XTR+1  ! TOVs Data Level Qc Flag
                                                       ! flag values for btyp=9248 block ele 033081
    integer, parameter, public :: OBS_CLA= OBS_QCF2+1  ! csr cloud amount btyp 9248 ele 020081
@@ -591,8 +594,8 @@ module ObsColumnNames_mod
    ! INTEGER-BODY COLUMN NAMES
    !
    character(len=4), target :: ocn_ColumnNameList_IB(NBDY_INT_BEG:NBDY_INT_END) = &
-      (/ 'VNM ','FLG ','ASS ','HIND','VCO ','LYR ','XTR ', 'QCFL', &
-          'CLA '/)
+      (/ 'VNM ','FLG ','KFA ','ASS ','HIND','VCO ','LYR ','LYR2','XTR ', 'QCFL', &
+          'CLA '/)  
 
    !
    ! REAL-BODY COLUMN NUMBERS
@@ -602,7 +605,8 @@ module ObsColumnNames_mod
    !  a column number and a column type (real, int, head, body) can be detected)
    integer, parameter :: NBDY_REAL_BEG   = 501
    integer, parameter, public :: OBS_PPP = NBDY_REAL_BEG ! vertical coordinate
-   integer, parameter, public :: OBS_SEM = OBS_PPP +1 ! surface emissivity
+   integer, parameter, public :: OBS_PPP2= OBS_PPP +1 ! reassigned height of observation
+   integer, parameter, public :: OBS_SEM = OBS_PPP2+1 ! surface emissivity
    integer, parameter, public :: OBS_VAR = OBS_SEM +1 ! value of the observation
    integer, parameter, public :: OBS_OMP = OBS_VAR +1 ! obs - H (trial field)
    integer, parameter, public :: OBS_OMA = OBS_OMP +1 ! obs - H (analysis mean)
@@ -751,13 +755,13 @@ module ObsDataColumn_mod
    integer, target :: columnIndexFromActiveIndex_RB(NBDY_REAL_SIZE)
    integer, target :: columnIndexFromActiveIndex_RH(NHDR_REAL_SIZE)
 
-   integer, public, parameter :: odc_ENKF_bdy_int_column_list(8) = &
-      (/OBS_VNM, OBS_FLG, OBS_ASS, OBS_HIND, OBS_VCO, OBS_LYR, &
+   integer, public, parameter :: odc_ENKF_bdy_int_column_list(9) = &
+      (/OBS_VNM,  OBS_FLG, OBS_ASS, OBS_HIND, OBS_VCO, OBS_LYR,OBS_LYR2, &
         OBS_QCF2, OBS_CLA /)
-   integer, public, parameter :: odc_ENKF_bdy_real_column_list(15) = &
-      (/OBS_PPP, OBS_SEM, OBS_VAR,  OBS_OMP,  OBS_OMA,  OBS_OER,  OBS_HPHT,&
-        OBS_HAHT,OBS_ZHA, OBS_OMP6, OBS_OMA0, OBS_SIGI, OBS_SIGO, OBS_LATD,&
-        OBS_LOND /)
+   integer, public, parameter :: odc_ENKF_bdy_real_column_list(16) = &
+      (/OBS_PPP, OBS_PPP2,OBS_SEM, OBS_VAR,  OBS_OMP,  OBS_OMA,  OBS_OER,&
+        OBS_HPHT,OBS_HAHT,OBS_ZHA, OBS_OMP6, OBS_OMA0, OBS_SIGI, OBS_SIGO,&
+        OBS_LATD,OBS_LOND /)
 
 contains
 
@@ -1088,10 +1092,10 @@ contains
             (/OBS_RLN , OBS_ONM , OBS_INS , OBS_ITY , OBS_SAT , OBS_TEC , OBS_SEN , &
               OBS_DAT , OBS_ETM , OBS_NLV , OBS_PAS , OBS_REG , OBS_IP  , OBS_IPF , &
               OBS_IPC , OBS_IPT , OBS_ST1 , OBS_IDF , OBS_STYP, OBS_ROQF, OBS_SWQ1, &
-              OBS_SWQ2, OBS_SWMT, OBS_SWLS, OBS_SWGA, OBS_SWHA, OBS_CHM , OBS_FOV , &
-              OBS_PRFL, OBS_PHAS, OBS_ORI , OBS_LCH , OBS_RTP , OBS_HDD , OBS_HDT , &
-              OBS_TFLG, OBS_LFLG, OBS_ORBI, OBS_AQF1, OBS_AQF2, OBS_AQF3, OBS_TTYP, &
-              OBS_INFG, OBS_RAIN, OBS_CHID, (0,ii=46,100) /)
+              OBS_SWQ2, OBS_SWMT, OBS_SWLS, OBS_SWGA, OBS_SWHA, OBS_SWPA, OBS_CHM , &
+              OBS_FOV , OBS_PRFL, OBS_PHAS, OBS_ORI , OBS_LCH , OBS_RTP , OBS_HDD , &
+              OBS_HDT , OBS_TFLG, OBS_LFLG, OBS_ORBI, OBS_AQF1, OBS_AQF2, OBS_AQF3, &
+              OBS_TTYP, OBS_INFG, OBS_RAIN, OBS_CHID, (0,ii=47,100) /)
 
          hdr_real_column_list= &
             (/OBS_LAT , OBS_LON , OBS_ALT , OBS_TRAD, OBS_GEOI, OBS_CLF , OBS_SUN , &
@@ -1100,8 +1104,8 @@ contains
               (0,ii=21,100)/)
 
          bdy_int_column_list= &
-            (/OBS_VNM , OBS_FLG , OBS_ASS , OBS_HIND, OBS_VCO , OBS_LYR , OBS_XTR , &
-              OBS_QCF2, OBS_CLA , (0,ii=10,100) /)
+            (/OBS_VNM , OBS_FLG , OBS_ASS , OBS_HIND, OBS_VCO , OBS_LYR , OBS_LYR2, &
+              OBS_XTR , OBS_QCF2, OBS_CLA , (0,ii=11,100) /)
 
          bdy_real_column_list= &
             (/OBS_PPP , OBS_SEM , OBS_VAR , OBS_OMP , OBS_OMA , OBS_OER , OBS_HPHT, &
@@ -1597,7 +1601,7 @@ module ObsSpaceData_mod
    public :: OBS_ST1
    public :: OBS_GQF, OBS_GQL
    public :: OBS_NCO2,OBS_STYP,OBS_ROQF
-   public :: OBS_SWQ1,OBS_SWQ2,OBS_SWMT,OBS_SWLS,OBS_SWGA,OBS_SWHA
+   public :: OBS_SWQ1,OBS_SWQ2,OBS_SWMT,OBS_SWLS,OBS_SWGA,OBS_SWHA,OBS_SWPA
    public :: OBS_CHM, OBS_FOV, OBS_PRFL, OBS_PHAS, OBS_ORI
    public :: OBS_LCH, OBS_RTP, OBS_HDD, OBS_HDT, OBS_TFLG, OBS_LFLG
    public :: OBS_ORBI,OBS_AQF1, OBS_AQF2, OBS_AQF3, OBS_TTYP, OBS_INFG
@@ -1625,8 +1629,8 @@ module ObsSpaceData_mod
    public :: OBS_CLF , OBS_SUN,  OBS_SZA,  OBS_AZA , OBS_SAZ , OBS_CLWO, OBS_CLWB, OBS_MWS
    public :: OBS_SIO , OBS_SIB,  OBS_IWV,  OBS_RZAM, OBS_RELE, OBS_RANS, OBS_RANE, OBS_ELEV
    !    integer-body column numbers
-   public :: OBS_VNM, OBS_FLG, OBS_ASS, OBS_HIND,OBS_VCO, OBS_LYR
-   public :: OBS_XTR, OBS_QCF2, OBS_CLA
+   public :: OBS_VNM, OBS_FLG, OBS_KFA, OBS_ASS, OBS_HIND,OBS_VCO, OBS_LYR
+   public :: OBS_LYR2,OBS_XTR, OBS_QCF2, OBS_CLA
 
    !    real-body column numbers
    public :: OBS_PPP , OBS_SEM , OBS_VAR , OBS_OMP , OBS_OMA , OBS_OMAM, OBS_OER
