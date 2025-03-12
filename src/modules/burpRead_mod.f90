@@ -1894,7 +1894,7 @@ contains
     real                   :: ROLAT(MAXRONVAL), ROLON(MAXRONVAL)
 
     INTEGER, ALLOCATABLE   :: MTVAL(:)
-    INTEGER, ALLOCATABLE   :: HAVAL(:), GAVAL(:), QI1VAL(:) ,QI2VAL(:), LSVAL(:)
+    INTEGER, ALLOCATABLE   :: HAVAL(:), GAVAL(:), QI1VAL(:) ,QI2VAL(:), LSVAL(:), PAVAL(:)
     real(pre_obsReal) , ALLOCATABLE  :: azimuth(:)
     INTEGER, ALLOCATABLE   :: QCFLAG  (:,:,:),  QCFLAG_SFC(:,:,:)
     INTEGER, ALLOCATABLE   :: QCFLAGS (:,:),   QCFLAGS_SFC(:,:)
@@ -2616,12 +2616,14 @@ contains
             allocate(lsval(nte))
             allocate(haval(nte))
             allocate(gaval(nte))
+            allocate(paval(nte))
             QI1VAL(:) = 0
             QI2VAL(:) = 0
             MTVAL (:) = 0
             LSVAL (:) = 0
             HAVAL (:) = 0
             GAVAL (:) = 0
+            PAVAL (:) = 0
 
             if (TRIM(FAMILYTYPE) == 'SW' .and. READ_QI_GA_MT_SW) then
 
@@ -3087,7 +3089,7 @@ contains
 !
 ! Ajoute qivals dans les argument de WRITE_QI
 
-                  if (TRIM(FAMILYTYPE) == 'SW' .and. READ_QI_GA_MT_SW) call WRITE_QI(obsdat,QI1VAL(k),QI2VAL(k),MTVAL(k),LSVAL(k),HAVAL(k),GAVAL(k))
+                  if (TRIM(FAMILYTYPE) == 'SW' .and. READ_QI_GA_MT_SW) call WRITE_QI(obsdat,QI1VAL(k),QI2VAL(k),MTVAL(k),LSVAL(k),HAVAL(k),GAVAL(k),PAVAL(k))
 
                   if(trim(familytype) == 'AL')call write_al(obsdat, azimuth(k))
 
@@ -3217,7 +3219,7 @@ contains
 !
 ! Ajoute qivals dans les argument de WRITE_QI
 
-                  if (TRIM(FAMILYTYPE) == 'SW') call WRITE_QI(obsdat,QI1VAL(k),QI2VAL(k),MTVAL(k),LSVAL(k),HAVAL(k),GAVAL(k))
+                  if (TRIM(FAMILYTYPE) == 'SW') call WRITE_QI(obsdat,QI1VAL(k),QI2VAL(k),MTVAL(k),LSVAL(k),HAVAL(k),GAVAL(k),PAVAL(k))
 
                   if(trim(familytype) == 'AL')call write_al(obsdat, azimuth(k))
 
@@ -3318,6 +3320,9 @@ contains
         end if
         if ( allocated(gaval) ) then
           deallocate (gaval)
+        end if
+        if ( allocated(paval) ) then
+          deallocate (paval)
         end if
         if ( allocated(EMIS) ) then
           deallocate (EMIS,SURF_EMIS)
@@ -3587,6 +3592,7 @@ contains
           call obs_bodySet_i(obsdat,OBS_VCO,count,VCO)
           ELEV_R=VCOORD + ELEV*ELEVFACT
           call obs_bodySet_r(obsdat,OBS_PPP,count, ELEV_R)
+          call obs_bodySet_r(obsdat,OBS_PPP2,count,MPC_missingValue_R4)
           call obs_bodySet_i(obsdat,OBS_FLG,count,IFLAG)
           if ( FAMTYP == 'RO' ) then
             rolat1 = rolat(j)*MPC_RADIANS_PER_DEGREE_R8
@@ -3628,6 +3634,7 @@ contains
             call obs_bodySet_i(obsdat,OBS_FLG,count+1,0)
             ELEV_R=VCOORD + ELEV*ELEVFACT
             call obs_bodySet_r(obsdat,OBS_PPP, count+1,ELEV_R)
+            call obs_bodySet_r(obsdat,OBS_PPP2,count+1,MPC_missingValue_R4)
             call obs_bodySet_i(obsdat,OBS_VCO, count+1,VCO)
             call obs_bodySet_r(obsdat,OBS_VAR, count+1,MISG)
             call obs_bodySet_r(obsdat,OBS_LATD,count+1,MISG)
@@ -3639,6 +3646,7 @@ contains
               call obs_bodySet_i(obsdat,OBS_VNM, count+1,ovt_getDestinationBufrCode(varno,extra_opt=.true.))
               call obs_bodySet_i(obsdat,OBS_FLG, count+1,0)
               call obs_bodySet_r(obsdat,OBS_PPP, count+1,ELEV_R)
+              call obs_bodySet_r(obsdat,OBS_PPP2,count+1,MPC_missingValue_R4)
               call obs_bodySet_i(obsdat,OBS_VCO, count+1,VCO)
               call obs_bodySet_r(obsdat,OBS_VAR, count+1,MISG)
               call obs_bodySet_r(obsdat,OBS_LATD,count+1,MISG)
@@ -3701,7 +3709,7 @@ contains
 !!------------------------------------------------------------------------------------
 !!------------------------------------------------------------------------------------
 
-  SUBROUTINE WRITE_QI(obsdat, QI1value, QI2value, MTvalue, LSvalue, HAvalue, GAvalue)
+  SUBROUTINE WRITE_QI(obsdat, QI1value, QI2value, MTvalue, LSvalue, HAvalue, GAvalue, PAvalue)
 
     implicit none
 
@@ -3713,6 +3721,7 @@ contains
     integer,          intent(in)    ::  QI1value
     integer,          intent(in)    ::  QI2value
     integer,          intent(in)    ::  LSvalue
+    integer,          intent(in)    ::  PAvalue
 
     ! Locals:
     integer     ::  NOBS
@@ -3725,6 +3734,7 @@ contains
     call obs_headSet_i(obsdat,OBS_SWLS,nobs,LSvalue)
     call obs_headSet_i(obsdat,OBS_SWGA,nobs,GAvalue)
     call obs_headSet_i(obsdat,OBS_SWHA,nobs,HAvalue)
+    call obs_headset_i(obsdat,OBS_SWPA,nobs,PAvalue)
 
   END SUBROUTINE  WRITE_QI
 
