@@ -240,8 +240,8 @@ contains
     namelist /nambgcksw/ reassign_method, satsw, pressure_upper_limit, pressure_lower_limit
 
     mdl_cld_sw           = .false.
-    reassign_method      = 'MIDDLE'    ! default value
-    satsw(:)             = '         ' ! 9 spaces
+    reassign_method      = 'MIDDLE'    ! UPPER, MIDDLE, BOTTOM
+    satsw(:)             = ''
     pressure_upper_limit = 70000.0     ! Pa
     pressure_lower_limit = 90000.0
 
@@ -263,6 +263,7 @@ contains
     else
       write(*,*)
       write(*,*) 'mdl_cld_sw: namoer is missing in the namelist. The default value will be taken.'
+      write(*,nml=NAMBGCKSW)
     end if
 
     if (.not. mdl_cld_sw) then
@@ -497,14 +498,18 @@ contains
   contains
 
     subroutine consecutive_true_lengths(arr, ndim, starts, ends, lengths, count)
-
+      !
+      !:Purpose: calculate the lengths, starting indices, and ending indices of consecutive true values in a logical array.
+      !
       implicit none
 
+      ! Arguments:
       logical, intent(in)  :: arr(:)
       integer, intent(in)  :: ndim
       integer, intent(out) :: lengths(ndim), starts(ndim), ends(ndim)
       integer, intent(out) :: count
 
+      ! Locals:
       integer :: i, start_idx, end_idx
 
       count      = 0
@@ -540,15 +545,18 @@ contains
         lengths(count) = start_idx - end_idx + 1
       end if
 
-
     end subroutine consecutive_true_lengths
 
     function IsInList(element,lists) result(exists)
-
+      !
+      !:Purpose: to check if a given character string element exists within an array of character strings lists.
+      !
       implicit none
 
+      ! Arguments:
       character(len=*), intent(in) :: element, lists(:)
 
+      ! Locals:
       integer :: i
       logical :: exists
 
