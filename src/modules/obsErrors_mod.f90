@@ -223,7 +223,7 @@ contains
     integer :: levIndex, JDATA, nlev, IOBS, layerIndex, bufrCode
     type(struct_vco), pointer :: vco
     real(8) :: zlat, zlon, zlev, new_zlev, pressure, mod_cld_bottom, mod_cld_middle, mod_cld_top
-    real(8) :: pressure_upper_limit, pressure_lower_limit
+    real(8) :: pressure_upper_limit, pressure_lower_limit, cloud_water_limit, cloud_fraction_limit
     real(8) :: zniv_obs, zslev, OBSSTEPINDEX_R8
     real(8) :: ZPT, ZPB
     real(8), pointer :: clw(:), ciw(:), cloudFraction(:)
@@ -237,13 +237,16 @@ contains
     logical :: found_u, found_v, print_debug
 
     namelist /nambgcksw/ mdl_cld_sw
-    namelist /nambgcksw/ reassign_method, satsw, pressure_upper_limit, pressure_lower_limit
+    namelist /nambgcksw/ reassign_method, satsw, pressure_upper_limit, pressure_lower_limit, cloud_water_limit, cloud_fraction_limit
 
+    ! Set default values for namelist NAMOER parameters
     mdl_cld_sw           = .false.
     reassign_method      = 'MIDDLE'    ! UPPER, MIDDLE, BOTTOM
     satsw(:)             = ''
     pressure_upper_limit = 70000.0     ! Pa
-    pressure_lower_limit = 90000.0
+    pressure_lower_limit = 90000.0     ! Pa
+    cloud_water_limit    = 1E-6D       ! 10-6 kg kg-1
+    cloud_fraction_limit = 0.01        ! 1%
 
     print_debug = .true.
     !print_debug = .false.
@@ -405,7 +408,8 @@ contains
 
           if (pressure > pressure_upper_limit ) then
 
-            if ( ( clw(clyr) > 1E-6 .or. ciw(clyr) > 1E-6 ) .and. cloudFraction(clyr) > 0.01 ) then
+            if ( ( clw(clyr) > cloud_water_limit .or. ciw(clyr) > cloud_water_limit ) &
+                .and. cloudFraction(clyr) > cloud_fraction_limit ) then
               model_cloud(i_lev) = .true.
             end if
 
