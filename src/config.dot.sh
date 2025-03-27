@@ -148,8 +148,8 @@ echo "... loading eccc/cmd/cmda/libs/20250129-alpha/${COMP_ARCH}"
 echo "... loading main/opt/perftools/perftools-2.0/${COMP_ARCH}"
 . ssmuse-sh -x main/opt/perftools/perftools-2.0/${COMP_ARCH}
 
-echo "... loading eccc/mrd/rpn/anl/rttov/13v2.0/${COMP_ARCH}"
-. r.load.dot eccc/mrd/rpn/anl/rttov/13v2.0/${COMP_ARCH}
+echo "... loading /fs/homeu2/eccc/mrd/rpndat/syh074/codedir/rttov_14/tmp/rttov14/"
+. ssmuse-sh -x /fs/homeu2/eccc/mrd/rpndat/syh074/codedir/rttov_14/tmp/rttov14/
 
 ## loading makedep90
 echo "... loading makedepf90"
