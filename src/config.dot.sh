@@ -252,6 +252,7 @@ if [ "${__run_cmake}" != stop ]; then
     else
         rttovdebug=
     fi
+
     export RTTOV_VERSION=1.1.1 ## This variable is used in '../CMakeLists.txt' for the script 'midas-config'
     echo "... loading eccc/mrd/rpn/anl/rttov14/${RTTOV_VERSION}/${COMP_ARCH}${rttovdebug}"
     . r.load.dot eccc/mrd/rpn/anl/rttov14/${RTTOV_VERSION}/${COMP_ARCH}${rttovdebug}
