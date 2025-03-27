@@ -9,21 +9,15 @@ module tovs_mod
   use rttov_types, only :              &
        rttov_coefs                    ,&
        rttov_fast_coef                ,&
-       rttov_scatt_coef               ,&
        rttov_options                  ,&
-       rttov_options_scatt            ,&
        rttov_profile                  ,&
-       rttov_profile_cloud            ,&
        rttov_radiance                 ,&
        rttov_transmission             ,&
        rttov_chanprof                 ,&
-       rttov_emissivity               ,&
-       rttov_scatt_emis_retrieval_type,&
+       rttov_emis_refl                ,&
        rttov_geometry                 ,&
-       rttov_profile_scatt_aux        ,&
        rttov_radiance2                ,&
-       rttov_reflectivity             ,&
-       eddington_sfc_type
+       rttov_reflectivity
   use rttov_const, only :           &
        platform_name               ,&
        nplatforms                  ,&
@@ -46,10 +40,10 @@ module tovs_mod
        watertype_ocean_water       ,&
        ngases_max                  ,&
        gas_id_mixed                ,&
-       gas_unit_specconc           ,&
+       gas_unit_kg_per_kg          ,&
        interp_rochon_loglinear_wfn ,&
-       zenmax                      ,&
-       zenmaxv9                    ,&
+       zenmax_lo                   ,&
+       zenmax_hi                   ,&
        o3min                       ,&
        o3max                       ,&
        tmin                        ,&
@@ -62,9 +56,8 @@ module tovs_mod
        pmax                        ,&
        errorstatus_fatal           ,&
        sensor_id_po                ,&
-       min_reflectivity            ,&
-       min_radiance_radar
-  use parkind1, only : jpim, jplm, jprb
+       min_reflectivity
+  use rttov_kinds, only : jpim, jplm, jprv
   use midasMpi_mod
   use message_mod
   use codtyp_mod
@@ -74,7 +67,7 @@ module tovs_mod
   use climatologies_mod
   use bufr_mod
   use columnData_mod 
-  use mod_rttov_emis_atlas
+  !use mod_rttov_emis_atlas
   use verticalCoord_mod
   use codePrecision_mod
   use humidityLimits_mod
@@ -166,10 +159,8 @@ module tovs_mod
   integer :: tvs_numMWInstrumUsingHydrometeors
   logical :: tvs_mwInstrumUsingCLW_tl
   logical :: tvs_mwInstrumUsingHydrometeors_tl
-  integer :: tvs_channelsUsingHydrometeors(tvs_maxNumberOfSensors,tvs_maxNumberOfChannels) ! List of channels using full set of hydromet variable, used in all-sky HU
+  integer :: tvs_channelsUsingHydrometeors(tvs_maxNumberOfSensors,tvs_maxNumberOfChannels) ! List of channels using full set of hydromet variable
   integer :: tvs_channelsUsingClw(tvs_maxNumberOfSensors,tvs_maxNumberOfChannels) ! List of channels using CLW, used in all-sky TT
-  type(rttov_scatt_coef), allocatable    :: tvs_coef_scatt(:) ! rttovscatt coefficients
-  type(rttov_options_scatt), allocatable :: tvs_opts_scatt(:) ! rttovscatt options
   integer, allocatable :: tvs_bodyIndexFromBtIndex(:,:)      ! Provides RTTOV bodyIndex in ObsSpaceData based on btIndex for each sensor
   integer, allocatable :: tvs_bodyIndexFromBtIndexScatt(:,:) ! Provides RTTOVScatt bodyIndex in ObsSpaceData based on btIndex for each sensor
   type(rttov_emis_atlas_data), allocatable :: tvs_atlas(:)   ! Emissivity atlases
@@ -194,8 +185,6 @@ module tovs_mod
   real(8) :: waterFraction(kslon,kslat) 
   type(rttov_profile), target, allocatable :: tvs_profiles_nl(:)    ! all profiles on trial vertical coordinate for nl obs operator
   type(rttov_profile), target, allocatable :: tvs_profiles_tlad(:)  ! all profiles on increments vertical coordinates for linearized obs. operator
-  type(rttov_profile_cloud), target, allocatable :: tvs_cld_profiles_nl(:)! rttov scatt cloud profiles on trial vertical coordinate
-  type(rttov_profile_cloud), target, allocatable :: tvs_cld_profiles_tlad(:) ! rttov scatt cloud profiles on increment vertical coordinates
 
   ! Namelist variables:
   logical :: useMWEmissivityAtlas ! Flag to activate use of RTTOV built-in MW emissivity Atlases
@@ -563,10 +552,6 @@ contains
       allocate(tvs_coefs(tvs_nsensors))
       allocate(tvs_listSensors(3,tvs_nsensors))
       allocate(tvs_opts(tvs_nsensors))
-      if (tvs_numMWInstrumUsingHydrometeors > 0) then
-        allocate(tvs_opts_scatt(tvs_nsensors))
-        allocate(tvs_coef_scatt(tvs_nsensors))
-      end if
 
       do sensorIndex=1, tvs_nsensors
         tvs_listSensors(1,sensorIndex) = tvs_platforms  (sensorIndex)
@@ -627,8 +612,8 @@ contains
           tvs_opts_scatt(sensorIndex) % config % verbose = .true.
           tvs_opts_scatt(sensorIndex) % config % fix_hgpl= tvs_opts(sensorIndex) % config % fix_hgpl
           ! other option may be considered:
-          !real(jprb)    :: cc_threshold          = 1.E-3_jprb    !< Minimum effective cloud fraction threshold to consider scattering
-          !real(jprb)    :: ice_polarisation      = 1.40_jprb     !< Polarised scattering factor for ice hydrometeors (<0 = no polarisation)
+          !real(jprv)    :: cc_threshold          = 1.E-3_jprv    !< Minimum effective cloud fraction threshold to consider scattering
+          !real(jprv)    :: ice_polarisation      = 1.40_jprv     !< Polarised scattering factor for ice hydrometeors (<0 = no polarisation)
           !logical(jplm) :: ozone_data            = .false.       !< Switch to enable input of O3 profile
                                                                   ! because standard RTTOV coefficients in the MW have no ozone sensitivity
           !logical(jplm) :: rad_down_lin_tau      = .true.        !< Linear-in-tau or layer-mean for downwelling radiances
@@ -692,7 +677,7 @@ contains
         tvs_opts(sensorIndex) % rt_all % ozone_data = ( tvs_coefs(sensorIndex) % coef % nozone > 0 ) ! profil d'ozone disponible
 
         ! Ensure the options and coefficients are consistent
-        call rttov_user_options_checkinput(errorStatus, tvs_opts(sensorIndex), tvs_coefs(sensorIndex))
+        call rttov_user_check_options(errorStatus, tvs_opts(sensorIndex), tvs_coefs(sensorIndex))
         if (errorStatus /= errorStatus_success) then
           write(*,*) 'error in rttov options', errorStatus
           call utl_abort('tvs_setupAlloc')
@@ -721,7 +706,7 @@ contains
   !--------------------------------------------------------------------------
   ! tvs_getProfile
   !--------------------------------------------------------------------------
-  subroutine tvs_getProfile(profiles, profileType, cld_profiles_opt)
+  subroutine tvs_getProfile(profiles, profileType)
     !
     ! :Purpose: sets profiles as a pointer of type rttov_profile
     !           based on profileType equal to nl or tlad. 
@@ -731,15 +716,12 @@ contains
     ! Arguments:
     type(rttov_profile),       pointer,           intent(inout) :: profiles(:)         ! pointer to profile structures
     character(len=*),                             intent(in)    :: profileType         ! profile type ('nl' or 'tlad')
-    type(rttov_profile_cloud), pointer, optional, intent(inout) :: cld_profiles_opt(:) ! Do we also need cloud profiles (for all sky assimilation) ?
 
     select case(trim( profileType))
       case('nl')
         profiles => tvs_profiles_nl
-        if (present(cld_profiles_opt)) cld_profiles_opt => tvs_cld_profiles_nl
       case('tlad')
         profiles => tvs_profiles_tlad
-        if (present(cld_profiles_opt)) cld_profiles_opt => tvs_cld_profiles_tlad
       case default
         call utl_abort('tvs_getProfile: invalid profileType ' // profileType)
     end select
@@ -1060,10 +1042,10 @@ contains
         sensorIndex = tvs_lsensor(headerIndex)
         nlv_T = tvs_coefs(sensorIndex) % coef % nlevels
         ! deallocate model profiles atmospheric arrays with RTTOV levels dimension
-        call rttov_alloc_prof(allocStatus,1,tvs_profiles_nl(headerIndex),nlv_T, &    ! 1 = nprofiles un profil a la fois
+        call rttov_alloc_profiles(allocStatus,1,tvs_profiles_nl(headerIndex),nlv_T, &    ! 1 = nprofiles un profil a la fois
             tvs_opts(sensorIndex), asw=0,coefs=tvs_coefs(sensorIndex), init=.false. ) ! asw =0 deallocation
         if (allocStatus /= 0) call utl_abort('tvs_cleanup: memory deallocation error for tvs_profiles_nl')
-        call rttov_alloc_prof(allocStatus,1,tvs_profiles_tlad(headerIndex),nlv_T, &    ! 1 = nprofiles un profil a la fois
+        call rttov_alloc_profiles(allocStatus,1,tvs_profiles_tlad(headerIndex),nlv_T, &    ! 1 = nprofiles un profil a la fois
              tvs_opts(sensorIndex),asw=0,coefs=tvs_coefs(sensorIndex),init=.false. ) ! asw =0 deallocation
         if (allocStatus /= 0) call utl_abort('tvs_cleanup: memory deallocation error for tvs_profiles_tlad')
       end do
@@ -1110,8 +1092,6 @@ contains
     if (radiativeTransferCode == 'RTTOV') then
       if (allocated(tvs_profiles_nl))   deallocate(tvs_profiles_nl)
       if (allocated(tvs_profiles_tlad)) deallocate(tvs_profiles_tlad)
-      if (allocated(tvs_cld_profiles_nl)) deallocate(tvs_cld_profiles_nl)
-      if (allocated(tvs_cld_profiles_tlad)) deallocate(tvs_cld_profiles_tlad)
     end if
 
     write(*,*) 'tvs_deallocateProfilesNlTlAd: Finished'
@@ -2637,7 +2617,6 @@ contains
     logical :: runObsOperatorWithClw
     logical :: runObsOperatorWithHydrometeors
     type(rttov_profile), pointer :: profiles(:)
-    type(rttov_profile_cloud), pointer :: cld_profiles(:)
     real(8), pointer :: column_ptr(:),column_ptrHU(:)
     real(8) :: zmax, wind
 
@@ -2685,16 +2664,16 @@ contains
     if ( profileType == 'nl' ) then
       if ( .not. allocated( tvs_profiles_nl) ) then
         allocate(tvs_profiles_nl(tvs_headerEnd))
-        if (tvs_numMWInstrumUsingHydrometeors > 0) then
-          allocate(tvs_cld_profiles_nl(tvs_headerEnd))
-        end if
+        !if (tvs_numMWInstrumUsingHydrometeors > 0) then
+        !  allocate(tvs_cld_profiles_nl(tvs_headerEnd))
+        !end if
       end if
     else if ( profileType == 'tlad' ) then
       if ( .not. allocated(tvs_profiles_tlad) ) then
         allocate(tvs_profiles_tlad(tvs_headerEnd))
-        if (tvs_numMWInstrumUsingHydrometeors > 0) then
-          allocate(tvs_cld_profiles_tlad(tvs_headerEnd))
-        end if
+        !if (tvs_numMWInstrumUsingHydrometeors > 0) then
+        !  allocate(tvs_cld_profiles_tlad(tvs_headerEnd))
+        !end if
       else
         return
       end if
@@ -2705,7 +2684,7 @@ contains
 
     if ( .not. beSilent ) write(*,*) 'tvs_fillProfiles: profileType is ', profileType
 
-    call tvs_getProfile(profiles, profileType, cld_profiles)
+    call tvs_getProfile(profiles, profileType)
 
     !
     !     1.    Set index for model's lowest level and model top
@@ -2761,9 +2740,9 @@ contains
       if (profileCount == 0) cycle sensor_loop
 
       if (tvs_coefs(sensorIndex) % coef % fmv_model_ver >= 9) then
-        zmax = zenmaxv9
+        zmax = zenmax_hi
       else
-        zmax = zenmax
+        zmax = zenmax_lo
       end if
       
       allocate(sensorHeaderIndexes(profileCount))
@@ -2798,7 +2777,7 @@ contains
         profileCount = profileCount + 1
         sensorHeaderIndexes(profileCount) = headerIndex
 
-        call rttov_alloc_prof(                 &
+        call rttov_alloc_profiles(                 &
              allocStatus,                      &
              1,                                & ! 1 = nprofiles un profil a la fois
              profiles(headerIndex:headerIndex),&
@@ -2807,20 +2786,20 @@ contains
              asw=1,                            & ! asw =1 allocation
              coefs=tvs_coefs(sensorIndex),     &
              init=.true. )
-        if (allocStatus /= 0) call utl_abort('tvs_fillProfiles: memory allocation error in rttov_alloc_prof')
+        if (allocStatus /= 0) call utl_abort('tvs_fillProfiles: memory allocation error in rttov_alloc_profiles')
         if (runObsOperatorWithHydrometeors) then
-          call rttov_alloc_scatt_prof(                &   
-               allocstatus,                           &
-               1,                                     &
-               cld_profiles(headerIndex:headerIndex), &
-               nlv_T,                                 &
-               nhydro=5,                              & ! depending on what is defined in the Mie tables
-               nhydro_frac=1,                         & ! 1 cloud fraction for all variable or nhydro 1 cloud fraction for each variable
-               asw=1_jpim,                            & ! 1 => allocate
-               init=.true.,                           & ! initialize profiles to zero
-               flux_conversion=[1,2,0,0,0] )            !flux_conversion  input units: 0 (default) => kg/kg,
+          !call rttov_alloc_scatt_prof(                &   
+          !     allocstatus,                           &
+          !     1,                                     &
+          !     cld_profiles(headerIndex:headerIndex), &
+          !     nlv_T,                                 &
+          !     nhydro=5,                              & ! depending on what is defined in the Mie tables
+          !     nhydro_frac=1,                         & ! 1 cloud fraction for all variable or nhydro 1 cloud fraction for each variable
+          !     asw=1_jpim,                            & ! 1 => allocate
+          !     init=.true.,                           & ! initialize profiles to zero
+          !     flux_conversion=[1,2,0,0,0] )            !flux_conversion  input units: 0 (default) => kg/kg,
                                                         ! 1,2 => kg/m2/s, optional for rain, snow
-          if (allocStatus /= 0) call utl_abort('tvs_fillProfiles: memory allocation error in rttov_alloc_scatt_prof')
+          !if (allocStatus /= 0) call utl_abort('tvs_fillProfiles: memory allocation error in rttov_alloc_scatt_prof')
         end if
 
         !    extract land/sea/sea-ice flag (0=land, 1=sea, 2=sea-ice)
@@ -2936,7 +2915,7 @@ contains
 
       do  profileIndex = 1 , profileCount 
         headerIndex = sensorHeaderIndexes(profileIndex)
-        profiles(headerIndex) % gas_units       = gas_unit_specconc ! all gas profiles are supposed to be provided in kg/kg (specific humidity, i.e. mass mixing ratio [kg/kg] over wet air)
+        profiles(headerIndex) % gas_units       = gas_unit_kg_per_kg ! all gas profiles are supposed to be provided in kg/kg (specific humidity, i.e. mass mixing ratio [kg/kg] over wet air)
         profiles(headerIndex) % id              = '' ! profile id, up to 128 characters, to consider for use
         profiles(headerIndex) % nlevels         = nlv_T
         profiles(headerIndex) % nlayers         = nlv_T - 1
@@ -2982,13 +2961,13 @@ contains
         call validateRttovVariable(profiles(headerIndex) % p(1), "pressure profile near top", obsSpaceData, headerIndex, 0.d0) 
         !RTTOV scatt needs half pressure levels (see figure 5 of RTTOV 12 User's Guide)
         if (runObsOperatorWithHydrometeors) then
-          cld_profiles(headerIndex) % ph (1) = 0.d0
-          cld_profiles(headerIndex) % cfrac = 0.d0
-          do levelIndex = 1, nlv_T - 1
-            cld_profiles(headerIndex) % ph (levelIndex+1) = 0.5d0 * (profiles(headerIndex) % p(levelIndex) + &
-                                                                   profiles(headerIndex) % p(levelIndex+1))
-          end do
-          cld_profiles(headerIndex) % ph (nlv_T+1) = profiles(headerIndex) % s2m % p
+          !cld_profiles(headerIndex) % ph (1) = 0.d0
+          !cld_profiles(headerIndex) % cfrac = 0.d0
+          !do levelIndex = 1, nlv_T - 1
+          !  cld_profiles(headerIndex) % ph (levelIndex+1) = 0.5d0 * (profiles(headerIndex) % p(levelIndex) + &
+          !                                                         profiles(headerIndex) % p(levelIndex+1))
+          !end do
+          !cld_profiles(headerIndex) % ph (nlv_T+1) = profiles(headerIndex) % s2m % p
         end if
         column_ptr => col_getColumn(columnTrl, headerIndex,'TT' )
         profiles(headerIndex) % t(:)   = column_ptr(:)
@@ -3005,26 +2984,26 @@ contains
         profiles(headerIndex) % cfraction = 0.d0
         if (runObsOperatorWithClw) profiles(headerIndex) % clw(:) = clw(:,profileIndex)
         if (runObsOperatorWithHydrometeors) then
-          cld_profiles(headerIndex) % hydro(:,1) = rainFlux(:,profileIndex)
-          cld_profiles(headerIndex) % hydro(:,2) = snowFlux(:,profileIndex)
-          cld_profiles(headerIndex) % hydro(:,4) = clw(:,profileIndex)
-          cld_profiles(headerIndex) % hydro(:,5) = ciw(:,profileIndex)
+          !cld_profiles(headerIndex) % hydro(:,1) = rainFlux(:,profileIndex)
+          !cld_profiles(headerIndex) % hydro(:,2) = snowFlux(:,profileIndex)
+          !cld_profiles(headerIndex) % hydro(:,4) = clw(:,profileIndex)
+          !cld_profiles(headerIndex) % hydro(:,5) = ciw(:,profileIndex)
 
           do levelIndex = 1, nlv_T
-            if (cld_profiles(headerIndex) % hydro(levelIndex,1) > qlim_getMinValueCloud('RF') .or. &
-                cld_profiles(headerIndex) % hydro(levelIndex,2) > qlim_getMinValueCloud('SF') .or. &
-                cld_profiles(headerIndex) % hydro(levelIndex,4) > qlim_getMinValueCloud('LWCR') .or. &
-                cld_profiles(headerIndex) % hydro(levelIndex,5) > qlim_getMinValueCloud('IWCR')) then
+            !if (cld_profiles(headerIndex) % hydro(levelIndex,1) > qlim_getMinValueCloud('RF') .or. &
+            !    cld_profiles(headerIndex) % hydro(levelIndex,2) > qlim_getMinValueCloud('SF') .or. &
+            !    cld_profiles(headerIndex) % hydro(levelIndex,4) > qlim_getMinValueCloud('LWCR') .or. &
+            !    cld_profiles(headerIndex) % hydro(levelIndex,5) > qlim_getMinValueCloud('IWCR')) then
               
               ! set to overcast cloud, if CLDR not part of control variables
-              if (col_varExist(columnTrl,'CLDR')) then
-                cld_profiles(headerIndex) % hydro_frac(levelIndex,1) = cloudFraction(levelIndex,profileIndex)
-              else
-                cld_profiles(headerIndex) % hydro_frac(levelIndex,1) = 1.0d0
-              end if
-            else
-              cld_profiles(headerIndex) % hydro_frac(levelIndex,1) = qlim_getMinValueCloud('CLDR')  
-            end if
+            !  if (col_varExist(columnTrl,'CLDR')) then
+            !    cld_profiles(headerIndex) % hydro_frac(levelIndex,1) = cloudFraction(levelIndex,profileIndex)
+            !  else
+            !    cld_profiles(headerIndex) % hydro_frac(levelIndex,1) = 1.0d0
+            !  end if
+            !else
+            !  cld_profiles(headerIndex) % hydro_frac(levelIndex,1) = qlim_getMinValueCloud('CLDR')  
+            !end if
 
           end do ! levelIndex
         end if  ! runObsOperatorWithHydrometeors
@@ -3121,8 +3100,8 @@ contains
     integer :: instrum
     integer :: sensorType        ! sensor type (1=infrared; 2=microwave; 3=high resolution; 4=polarimetric)
     integer, allocatable :: sensorHeaderIndexes(:)
-    type (rttov_emissivity), pointer :: emissivity_local(:)      ! emissivity structure with input and output
-    type (rttov_emissivity), pointer :: emissivity_localScatt(:) ! emissivity structure with input and output
+    type (rttov_emis_refl), pointer :: emissivity_local(:)      ! emissivity structure with input and output
+    type (rttov_emis_refl), pointer :: emissivity_localScatt(:) ! emissivity structure with input and output
     type (rttov_chanprof), allocatable :: chanprof1(:)
     type (rttov_radiance) :: radiancedata_d, radiancedata_d1, radiancedata_dScatt
     type (rttov_transmission) :: transmission, transmission1
@@ -3257,8 +3236,8 @@ contains
               nchanprof=tvs_nchan(sensorIndex), asw=1, init=.true.)
           if (allocStatus /= 0) call utl_abort('tvs_rttov: memory allocation error in rttov_alloc_transmission')
           ! allocate radiance structure for 1 profile
-          call rttov_alloc_rad (allocStatus, tvs_nchan(sensorIndex), radiancedata_d1, nlv_T, asw=1, init=.true.)
-          if (allocStatus /= 0) call utl_abort('tvs_rttov: memory allocation error in rttov_alloc_rad')
+          call rttov_alloc_radiance (allocStatus, tvs_nchan(sensorIndex), radiancedata_d1, nlv_T, asw=1, init=.true.)
+          if (allocStatus /= 0) call utl_abort('tvs_rttov: memory allocation error in rttov_alloc_radiance')
           ! allocate chanprof for 1 profile
           allocate(chanprof1(tvs_nchan(sensorIndex)))
           do channelIndex = 1, tvs_nchan(sensorIndex)
@@ -3307,8 +3286,8 @@ contains
               nchanprof=tvs_nchan(sensorIndex), asw=0)
           if (allocStatus /= 0) call utl_abort('tvs_rttov: memory deallocation error in rttov_alloc_transmission')
           ! radiance deallocation for 1 profile
-          call rttov_alloc_rad (allocStatus, tvs_nchan(sensorIndex), radiancedata_d1, nlv_T, asw=0)
-          if (allocStatus /= 0) call utl_abort('tvs_rttov: memory deallocation error in rttov_alloc_rad')
+          call rttov_alloc_radiance (allocStatus, tvs_nchan(sensorIndex), radiancedata_d1, nlv_T, asw=0)
+          if (allocStatus /= 0) call utl_abort('tvs_rttov: memory deallocation error in rttov_alloc_radiance')
         else
 
           ! run clear-sky RTTOV, save the radiances in OBS_BTCL of obsSpaceData 
@@ -3468,20 +3447,20 @@ contains
                                              nlv_T,                    &
                                              mode='save',              &
                                              beSilent=.true.)
-          call tvs_rttovScatt(                                         &
-              rttov_err_stat,                                          &! out
-              tvs_opts_scatt(sensorIndex),                             &! in
-              nlv_T,                                                   &! in
-              tvs_chanProfScatt(1:btCountScatt,sensorIndex),           &! in
-              frequencies,                                             &! in
-              tvs_profiles_nl(sensorHeaderIndexes(:)),                 &! in
-              tvs_cld_profiles_nl(sensorHeaderIndexes(:)),             &! in
-              tvs_coefs(sensorIndex),                                  &! in
-              tvs_coef_scatt(sensorIndex),                             &! in
-              calcemisScatt,                                           &! in
-              emissivity_localScatt,                                   &! inout
-              transmission,                                            &
-              radiancedata_dScatt) 
+          !call tvs_rttovScatt(                                         &
+          !    rttov_err_stat,                                          &! out
+          !    tvs_opts_scatt(sensorIndex),                             &! in
+          !    nlv_T,                                                   &! in
+          !    tvs_chanProfScatt(1:btCountScatt,sensorIndex),           &! in
+          !    frequencies,                                             &! in
+          !    tvs_profiles_nl(sensorHeaderIndexes(:)),                 &! in
+          !    tvs_cld_profiles_nl(sensorHeaderIndexes(:)),             &! in
+          !    tvs_coefs(sensorIndex),                                  &! in
+          !    tvs_coef_scatt(sensorIndex),                             &! in
+          !    calcemisScatt,                                           &! in
+          !    emissivity_localScatt,                                   &! inout
+          !    transmission,                                            &
+          !    radiancedata_dScatt) 
 
           ! save in obsSpaceData
           do btIndex = 1, btCountScatt
@@ -3513,20 +3492,20 @@ contains
         end if ! run clear-sky RTTOV
         
         if (.not. beSilent) write(*,*) 'before rttov_scatt...', sensorIndex, profileCount, btCountScatt
-        call tvs_rttovScatt(                                &
-            rttov_err_stat,                                 &! out
-            tvs_opts_scatt(sensorIndex),                    &! in
-            nlv_T,                                          &! in
-            tvs_chanprofScatt(1:btCountScatt,sensorIndex),  &! in
-            frequencies,                                    &! in
-            tvs_profiles_nl(sensorHeaderIndexes(:)),        &! in
-            tvs_cld_profiles_nl(sensorHeaderIndexes(:)),    &! in
-            tvs_coefs(sensorIndex),                         &! in
-            tvs_coef_scatt(sensorIndex),                    &! in
-            calcemisScatt,                                  &! in
-            emissivity_localScatt,                          &! inout
-            transmission,                                   &! allocated inside
-            radiancedata_dScatt) 
+        !call tvs_rttovScatt(                                &
+        !    rttov_err_stat,                                 &! out
+        !    tvs_opts_scatt(sensorIndex),                    &! in
+        !    nlv_T,                                          &! in
+        !    tvs_chanprofScatt(1:btCountScatt,sensorIndex),  &! in
+        !    frequencies,                                    &! in
+        !    tvs_profiles_nl(sensorHeaderIndexes(:)),        &! in
+        !    tvs_cld_profiles_nl(sensorHeaderIndexes(:)),    &! in
+        !    tvs_coefs(sensorIndex),                         &! in
+        !    tvs_coef_scatt(sensorIndex),                    &! in
+        !    calcemisScatt,                                  &! in
+        !    emissivity_localScatt,                          &! inout
+        !    transmission,                                   &! allocated inside
+        !    radiancedata_dScatt) 
         if (.not. beSilent) write(*,*) 'after rttov_scatt...'
         if (rttov_err_stat /= 0) then
           write(*,*) 'Error in rttov_scatt',rttov_err_stat
@@ -3611,7 +3590,7 @@ contains
 
     ! Arguments:
     real(8),                 intent(in)  :: originalEmissivity(:) ! initial emissivity (typically 0.75 over land)
-    type(rttov_emissivity),  intent(out) :: updatedEmissivity(:)  ! emissivity from atlas where possible
+    type(rttov_emis_refl),  intent(out) :: updatedEmissivity(:)  ! emissivity from atlas where possible
     integer,                 intent(in)  :: sensorIndex           ! sensor Index 
     type(rttov_chanprof),    intent(in)  :: chanprof(:)           ! chanprof RTTOV structure
     integer,                 intent(in)  :: sensorHeaderIndexes(:)! indexes of radiance observations for the currently processed sensor
@@ -3625,15 +3604,15 @@ contains
     btCount = size(originalEmissivity)
     if (useMWEmissivityAtlas) then
 
-      if (.not. allocated (tvs_atlas)) allocate(tvs_atlas(tvs_nsensors))
-      if (.not. tvs_atlas(sensorIndex) % init) then
-        call rttov_setup_emis_atlas( returnCode, &! out
-             tvs_opts(sensorIndex),              &! in
-             tvs_profiles_nl(1) % date(2),       &! in
-             atlas_type_mw,                      &! in
-             tvs_atlas(sensorIndex),             &! inout
-             atlas_id = mWAtlasId,               &! in ! 1 TELSEM2, 2 CNRM
-             coefs = tvs_coefs(sensorIndex)  )
+      !if (.not. allocated (tvs_atlas)) allocate(tvs_atlas(tvs_nsensors))
+      !if (.not. tvs_atlas(sensorIndex) % init) then
+      !  call rttov_setup_emis_atlas( returnCode, &! out
+      !       tvs_opts(sensorIndex),              &! in
+      !       tvs_profiles_nl(1) % date(2),       &! in
+      !       atlas_type_mw,                      &! in
+      !       tvs_atlas(sensorIndex),             &! inout
+      !       atlas_id = mWAtlasId,               &! in ! 1 TELSEM2, 2 CNRM
+      !       coefs = tvs_coefs(sensorIndex)  )
         if (returnCode /= 0) then
           write(*,*) 'Error in rttov_atlas_setup MW',returnCode
           call utl_abort('tvs_getMWemissivityFromAtlas')
@@ -3992,7 +3971,7 @@ contains
       thermal(:) = .true.
       calcemis(:) = .true.
       do profileIndex = 1, nprf
-        geometry(profileIndex) % normzen = tvs_profiles_nl(sensorHeaderIndexes(profileIndex))%zenangle / 60.0_jprb
+        geometry(profileIndex) % normzen = tvs_profiles_nl(sensorHeaderIndexes(profileIndex))%zenangle / 60.0_jprv
         ! Save RTTOV surface type
         headerIndex = sensorHeaderIndexes(profileIndex)
         surfType(profileIndex) = tvs_profiles_nl(headerIndex) % skin % surftype
@@ -4888,7 +4867,7 @@ contains
   !--------------------------------------------------------------------------
   subroutine updateCloudInTovsCloudProfile(sensorHeaderIndexes, nlv_T, mode, beSilent)
     !
-    ! :Purpose: Modify the cloud in tvs_cld_profiles_nl structure of rttovScatt.
+    ! :Purpose: Modify the cloud in tvs_profiles_nl structure.
     !
     implicit none
     
@@ -4925,26 +4904,26 @@ contains
 
       do profileIndex = 1, profileCount
         headerIndex = sensorHeaderIndexes(profileIndex)
-        rainFluxProfileToStore(:,profileIndex) = tvs_cld_profiles_nl(headerIndex) % hydro(:,1)
-        snowFluxProfileToStore(:,profileIndex) = tvs_cld_profiles_nl(headerIndex) % hydro(:,2)
-        clwProfileToStore(:,profileIndex) = tvs_cld_profiles_nl(headerIndex) % hydro(:,4)
-        ciwProfileToStore(:,profileIndex) = tvs_cld_profiles_nl(headerIndex) % hydro(:,5)
-        cloudFractionProfileToStore(:,profileIndex) = tvs_cld_profiles_nl(headerIndex) % hydro_frac(:,1)
-        tvs_cld_profiles_nl(headerIndex) % hydro(:,1) = qlim_getMinValueCloud('RF')
-        tvs_cld_profiles_nl(headerIndex) % hydro(:,2) = qlim_getMinValueCloud('SF')
-        tvs_cld_profiles_nl(headerIndex) % hydro(:,4) = qlim_getMinValueCloud('LWCR')
-        tvs_cld_profiles_nl(headerIndex) % hydro(:,5) = qlim_getMinValueCloud('IWCR')
-        tvs_cld_profiles_nl(headerIndex) % hydro_frac(:,1) = qlim_getMinValueCloud('CLDR')
+        !rainFluxProfileToStore(:,profileIndex) = tvs_cld_profiles_nl(headerIndex) % hydro(:,1)
+        !snowFluxProfileToStore(:,profileIndex) = tvs_cld_profiles_nl(headerIndex) % hydro(:,2)
+        !clwProfileToStore(:,profileIndex) = tvs_cld_profiles_nl(headerIndex) % hydro(:,4)
+        !ciwProfileToStore(:,profileIndex) = tvs_cld_profiles_nl(headerIndex) % hydro(:,5)
+        !cloudFractionProfileToStore(:,profileIndex) = tvs_cld_profiles_nl(headerIndex) % hydro_frac(:,1)
+        !tvs_cld_profiles_nl(headerIndex) % hydro(:,1) = qlim_getMinValueCloud('RF')
+        !tvs_cld_profiles_nl(headerIndex) % hydro(:,2) = qlim_getMinValueCloud('SF')
+        !tvs_cld_profiles_nl(headerIndex) % hydro(:,4) = qlim_getMinValueCloud('LWCR')
+        !tvs_cld_profiles_nl(headerIndex) % hydro(:,5) = qlim_getMinValueCloud('IWCR')
+        !tvs_cld_profiles_nl(headerIndex) % hydro_frac(:,1) = qlim_getMinValueCloud('CLDR')
       end do
 
     else if (trim(mode) == 'restore') then 
       do profileIndex = 1, profileCount
         headerIndex = sensorHeaderIndexes(profileIndex)
-        tvs_cld_profiles_nl(headerIndex) % hydro(:,1) = rainFluxProfileToStore(:,profileIndex)
-        tvs_cld_profiles_nl(headerIndex) % hydro(:,2) = snowFluxProfileToStore(:,profileIndex)
-        tvs_cld_profiles_nl(headerIndex) % hydro(:,4) = clwProfileToStore(:,profileIndex)
-        tvs_cld_profiles_nl(headerIndex) % hydro(:,5) = ciwProfileToStore(:,profileIndex)
-        tvs_cld_profiles_nl(headerIndex) % hydro_frac(:,1) = cloudFractionProfileToStore(:,profileIndex)
+        !tvs_cld_profiles_nl(headerIndex) % hydro(:,1) = rainFluxProfileToStore(:,profileIndex)
+        !tvs_cld_profiles_nl(headerIndex) % hydro(:,2) = snowFluxProfileToStore(:,profileIndex)
+        !tvs_cld_profiles_nl(headerIndex) % hydro(:,4) = clwProfileToStore(:,profileIndex)
+        !tvs_cld_profiles_nl(headerIndex) % hydro(:,5) = ciwProfileToStore(:,profileIndex)
+        !tvs_cld_profiles_nl(headerIndex) % hydro_frac(:,1) = cloudFractionProfileToStore(:,profileIndex)
       end do
 
       deallocate(rainFluxProfileToStore)
@@ -5000,7 +4979,7 @@ contains
 
     ! Arguments:
     type(rttov_profile), pointer,    intent(in)    :: jacobian(:)              ! Jacobian
-    type(rttov_emissivity), pointer, intent(in)    :: jacobian_emiss(:)        ! Surface Emissivity Jacobian
+    type(rttov_emis_refl), pointer, intent(in)    :: jacobian_emiss(:)        ! Surface Emissivity Jacobian
     integer,                         intent(in)    :: bodyIndexFromBtIndex(:)  ! Provides the bodyIndex in ObsSpaceData based on btIndex
     integer,                         intent(in)    :: btCount                  ! Total number of simulated radiances
     type(struct_obs),                intent(in)    :: obsSpaceData             ! ObsSpaceData structure
@@ -5076,323 +5055,7 @@ contains
     
   end subroutine tvs_writeJacobianAscii
 
-  !--------------------------------------------------------------------------
-  !  tvs_rttovScatt
-  !--------------------------------------------------------------------------
-  subroutine tvs_rttovScatt(errorstatus, opts_scatt, nlevels, chanprof, frequencies, &
-      profiles, cld_profiles, coef_rttov, coef_scatt, calcemis, emissivity, transmission, &
-      radiance, cfrac, emis_retrieval_terms, reflectivity)
-    !
-    ! :Purpose: modified rttov_scatt subroutine with additional transmission argument
-    !
-    implicit none
-
-    ! Arguments:
-    integer(kind=jpim),                              intent(out)    :: errorstatus                   ! Error return flag
-    type(rttov_options_scatt),                       intent(in)     :: opts_scatt                    ! RTTOV-SCATT options
-    integer(kind=jpim),                              intent(in)     :: nlevels                       ! Number of levels
-    type(rttov_chanprof),                            intent(in)     :: chanprof(:)                   ! Channel and profile indices
-    integer(kind=jpim),                              intent(in)     :: frequencies (size(chanprof))  ! Frequency indices
-    type(rttov_profile),                             intent(in)     :: profiles(:)                   ! thermodynamic profiles
-    type(rttov_profile_cloud),                       intent(in)     :: cld_profiles (size(profiles)) ! Cloud profiles
-    type(rttov_coefs),                               intent(in)     :: coef_rttov                    ! RTTOV Coefficients
-    type(rttov_scatt_coef),                          intent(in)     :: coef_scatt                    ! RTTOV_SCATT Coefficients
-    logical(kind=jplm),                              intent(in)     :: calcemis   (size(chanprof))   ! Switch for emmissivity calculation
-    type(rttov_emissivity),                          intent(inout)  :: emissivity (size(chanprof))   ! Surface emissivity
-    type(rttov_transmission),                        intent(inout)  :: transmission                  ! Transmittances
-    type(rttov_radiance),                            intent(inout)  :: radiance                      ! Radiances
-    real(kind=jprb), optional,                       intent(out)    :: cfrac (size(profiles))        ! Cloud fraction (diagnostic)
-    type(rttov_scatt_emis_retrieval_type), optional, intent(inout)  :: emis_retrieval_terms          ! Optional for all-sky emis retrievals
-    type(rttov_reflectivity), optional,              intent(inout)  :: reflectivity                  ! Optional for radar
-
-    ! Locals:
-    integer(kind=jpim), target :: sa__mclayer(size(chanprof))
-    real(kind=jprb), target :: sa__cfrac   (size(profiles))
-    real(kind=jprb), target :: sa__ems_bnd (size(chanprof))
-    real(kind=jprb), target :: sa__ref_bnd (size(chanprof))
-    real(kind=jprb), target :: sa__ems_cld (size(chanprof))
-    real(kind=jprb), target :: sa__ref_cld (size(chanprof))
-    real(kind=jprb), target :: sa__tbd (size(chanprof),nlevels+1)
-    real(kind=jprb), target :: sa__tsfc (size(chanprof))
-    real(kind=jprb), target :: sa__tcosmic (size(chanprof))
-    real(kind=jprb), target :: sa__delta  (size(chanprof),nlevels)
-    real(kind=jprb), target :: sa__tau    (size(chanprof),nlevels)
-    real(kind=jprb), target :: sa__int_tau(size(chanprof),nlevels)
-    real(kind=jprb), target :: sa__ext    (size(chanprof),nlevels)
-    real(kind=jprb), target :: sa__ssa    (size(chanprof),nlevels)
-    real(kind=jprb), target :: sa__asm    (size(chanprof),nlevels)
-    real(kind=jprb), target :: sa__zef    (size(chanprof),nlevels)
-    real(kind=jprb), target :: sa__lambda (size(chanprof),nlevels)
-    real(kind=jprb), target :: sa__h      (size(chanprof),nlevels)
-    real(kind=jprb), target :: sa__b0     (size(chanprof),nlevels)
-    real(kind=jprb), target :: sa__b1     (size(chanprof),nlevels)
-    real(kind=jprb), target :: sa__bn     (size(chanprof),nlevels)
-    real(kind=jprb), target :: sa__btop   (size(chanprof))
-    real(kind=jprb), target :: sa__bsfc   (size(chanprof))
-    real(kind=jprb), target :: sa__dz     (size(profiles),nlevels)
-    real(kind=jprb), target :: sa__hydro  (size(profiles),nlevels,cld_profiles(1)%nhydro)
-    real(kind=jprb), target :: sf__t_down (size(chanprof))
-    real(kind=jprb), target :: sf__t_up   (size(chanprof))
-    real(kind=jprb), target :: sf__tau    (size(chanprof))
-    real(kind=jprb), target :: sr__upclear(size(chanprof))
-    real(kind=jprb), target :: sr__dnclear(size(chanprof))
-    real(kind=jprb), target :: sr__refldnclear(size(chanprof))
-    real(kind=jprb), target :: sr__up  (nlevels-1, size(chanprof))
-    real(kind=jprb), target :: sr__down(nlevels-1, size(chanprof))
-    real(kind=jprb), target :: sr__surf(nlevels-1, size(chanprof))
-    integer(kind=jpim) :: nprofiles, nchannels
-    logical(kind=jplm) :: lpolarimetric(size(chanprof)), lthermal(size(chanprof))
-    integer(kind=jpim) :: iprof, ichan, ilayer
-    integer(kind=jpim) :: ichan_act
-    real(kind=jprb)    :: rad_cld(size(chanprof))
-    real(kind=jprb)    :: zlayers(nlevels) !altitude from ground in km
-    logical(kind=jplm) :: lreflectivity
-    
-    ! Variables for emissivity calculations
-    type (eddington_sfc_type) :: sfc_terms ! Downward radiance source terms, Upward radiance source terms, Total transmittancs
-    type (rttov_radiance2)    :: radiance2               
-    type (rttov_geometry)     :: angles (size(profiles))
-    type (rttov_profile_scatt_aux) :: scatt_aux  
-    type (rttov_options)    :: opts
-    character (len=80) :: errMessage
-    character (len=15) :: NameOfRoutine = 'tvs_rttovScatt '
-
-    lreflectivity = present(reflectivity)
-
-    nprofiles = size(profiles)
-    nchannels = size(chanprof)
-
-    errorstatus = errorstatus_success
-  
-    !we want to be able to get trasmittance as an argument. It is no longer possible to use automatic allocation
-    allocate(transmission % tau_total(size(chanprof)))
-    allocate(transmission % tau_levels(nlevels,size(chanprof))) 
  
-    scatt_aux % cfrac    => sa__cfrac
-    scatt_aux % ems_bnd  => sa__ems_bnd
-    scatt_aux % ref_bnd  => sa__ref_bnd
-    scatt_aux % ems_cld  => sa__ems_cld
-    scatt_aux % ref_cld  => sa__ref_cld
-    scatt_aux % tbd      => sa__tbd
-    scatt_aux % tsfc     => sa__tsfc
-    scatt_aux % tcosmic  => sa__tcosmic
-    scatt_aux % mclayer  => sa__mclayer
-    scatt_aux % delta    => sa__delta
-    scatt_aux % tau      => sa__tau
-    scatt_aux % ext      => sa__ext
-    scatt_aux % ssa      => sa__ssa
-    scatt_aux % asm      => sa__asm
-    scatt_aux % int_tau  => sa__int_tau
-    scatt_aux % zef      => sa__zef
-    scatt_aux % lambda   => sa__lambda
-    scatt_aux % h        => sa__h
-    scatt_aux % b0       => sa__b0
-    scatt_aux % b1       => sa__b1
-    scatt_aux % bn       => sa__bn
-    scatt_aux % btop     => sa__btop
-    scatt_aux % bsfc     => sa__bsfc
-    scatt_aux % dz       => sa__dz
-    scatt_aux % hydro    => sa__hydro
-    
-    sfc_terms % down   => sf__t_down
-    sfc_terms % up     => sf__t_up
-    sfc_terms % tau    => sf__tau
-    
-    radiance2 % upclear => sr__upclear
-    radiance2 % dnclear => sr__dnclear
-    radiance2 % refldnclear => sr__refldnclear
-    radiance2 % up      => sr__up  
-    radiance2 % down    => sr__down
-    radiance2 % surf    => sr__surf
-   
-    ! Check inputs
-    ! ------------
-    do iprof = 1, nprofiles
-      if (profiles(iprof) % s2m % p /= cld_profiles(iprof) % ph(nlevels+1)) then
-        errorstatus = errorstatus_fatal
-        write( errMessage, '( "Surface pressure and lowest half level should be identical")' )
-      end if
-      if (cld_profiles(iprof) % nhydro /= coef_scatt % nhydro) then
-        errorstatus = errorstatus_fatal
-        write( errMessage, '( "Number of hydrometeors differs between inputs and scattering coefficients ")' )
-      end if
-      if (cld_profiles(iprof) % nhydro_frac /= coef_scatt % nhydro .and. &
-          cld_profiles(iprof) % nhydro_frac /= 1_JPIM) then
-        errorstatus = errorstatus_fatal
-        write( errMessage, '( "Number of hydrometeor fractions should be 1 or nhydro ")' )
-      end if
-      if (errorstatus == errorstatus_fatal) then
-        call rttov_errorreport (errorstatus_fatal, errMessage, NameOfRoutine)
-        return
-      end if
-    end do
-
-    ! Identify polarimetric channels for fix to use only the clear sky part of RT calculation 
-    do ichan = 1, nchannels
-      ichan_act = chanprof(ichan)%chan
-      lpolarimetric(ichan) = ( (coef_rttov % coef % id_sensor == sensor_id_po) &
-          .and.   (coef_rttov % coef % fastem_polar(ichan_act) + 1_jpim >= 6_jpim) )
-    end do
-      
-    !* 1.   Gas absorption
-    
-    ! Profiles will be interpolated from model/RTTOV-SCATT levels to 
-    ! RTTOV coefficient levels within RTTOV itself.
-    opts % interpolation % addinterp   = .true.
-    opts % rt_ir % addclouds           = .false.
-    opts % rt_ir % addsolar            = .false.
-    opts % rt_ir % addaerosl           = .false.
-    opts % rt_ir % pc % addpc          = .false.
-    opts % rt_ir % pc % addradrec      = .false.
-    opts % rt_mw % clw_data            = .false.
-    
-    opts % rt_mw % fastem_version           = opts_scatt % fastem_version
-    opts % rt_mw % supply_foam_fraction     = opts_scatt % supply_foam_fraction
-    opts % rt_all % ozone_data              = opts_scatt % ozone_data
-    opts % rt_all % use_t2m_opdep           = opts_scatt % use_t2m_opdep
-    opts % rt_all % use_q2m                 = opts_scatt % use_q2m
-    opts % rt_all % addrefrac               = opts_scatt % addrefrac
-    opts % rt_all % rad_down_lin_tau        = opts_scatt % rad_down_lin_tau
-    opts % rt_all % dtau_test               = opts_scatt % dtau_test
-    opts % config                           = opts_scatt % config
-    opts % interpolation % interp_mode      = opts_scatt % interp_mode
-    opts % interpolation % reg_limit_extrap = opts_scatt % reg_limit_extrap
-    opts % interpolation % lgradp           = opts_scatt % lgradp
-
-    call rttov_direct(          &!
-        errorstatus,            &! out
-        chanprof,               &! in
-        opts,                   &! in
-        profiles,               &! in
-        coef_rttov,             &! in
-        transmission,           &! inout
-        radiance,               &! inout
-        radiance2 = radiance2,  &! inout 
-        calcemis   = calcemis,  &! in
-        emissivity = emissivity) ! inout
-
-    if (errorstatus == errorstatus_fatal) Then
-      write(errMessage, '( "error in rttov_direct")')
-      call rttov_errorreport(errorstatus_fatal, errMessage, NameOfRoutine)
-      return
-    end if
-    
-    scatt_aux % ems_cld (:) = emissivity (:) % emis_in
-    scatt_aux % ref_cld (:) = 1.0_JPRB - emissivity (:) % emis_in
-
-    !* 2.   Initialisations for Eddington
-    call rttov_iniscatt(       &
-        errorstatus,           &! out
-        opts,                  &! in
-        opts_scatt,            &! in
-        lreflectivity,         &! in
-        nlevels,               &! in
-        nchannels,             &! in
-        nprofiles,             &! in
-        chanprof,              &! in
-        frequencies,           &! in
-        profiles,              &! in
-        cld_profiles,          &! in
-        coef_rttov%coef,       &! in
-        coef_scatt,            &! in
-        transmission,          &! in
-        calcemis,              &! in
-        opts_scatt%lusercfrac, &! in
-        angles,                &! out
-        scatt_aux)              ! inout
-    
-    if (errorstatus == errorstatus_fatal) Then
-      write(errMessage, '( "error in rttov_iniscatt")' )
-      call rttov_errorreport (errorstatus_fatal, errMessage, NameOfRoutine)
-      return
-    end if
-    
-    if (.not. lreflectivity) then
-
-      !* 3. Eddington (in temperature space)
-      call rttov_eddington(        &
-          opts_scatt%cc_threshold, &! in
-          nlevels,                 &! in
-          nchannels,               &! in
-          nprofiles,               &! in
-          chanprof,                &! in
-          angles,                  &! in
-          scatt_aux,               &! in
-          rad_cld,                 &! out
-          sfc_terms = sfc_terms)    ! inout, optional, Upward and downward radiance source terms, Total transmittances
-
-      ! Emissivity retrieval terms
-      if (present(emis_retrieval_terms)) then
-        call rttov_scatt_emis_terms( &
-            opts_scatt%cc_threshold, &! in
-            chanprof,                &! in
-            coef_rttov,              &! in
-            scatt_aux,               &! in
-            emissivity,              &! in
-            transmission,            &! in
-            radiance2,               &! in
-            sfc_terms,               &! in
-            emis_retrieval_terms)     ! inout
-      end if
-
-      !* 4.  Combine clear and cloudy parts
-      do ichan = 1, nchannels
-        iprof = chanprof(ichan)%prof
-        
-        if (scatt_aux % cfrac (iprof) > opts_scatt % cc_threshold .and. .not. lpolarimetric(ichan)) then
-          radiance % total (ichan) = rad_cld (ichan) * scatt_aux % cfrac (iprof) &
-              + radiance % clear (ichan) * (1.0_JPRB - scatt_aux % cfrac (iprof))
-        else
-          radiance % total (ichan) = radiance % clear (ichan)
-        end if
-      end do
-      
-      ! Return the cloud fraction actually used - this is diagnostic output
-      ! only provided by the forward model.
-      if (present(cfrac)) then
-        cfrac(:) = scatt_aux % cfrac (:)
-      end if
-      
-    else
-      
-      reflectivity % zef(:,:)          = 0._JPRB
-      reflectivity % azef(:,:)         = 0._JPRB
-      radiance % geometric_height(:,:) = 0._JPRB
-      radiance % total (:)             = min_radiance_radar
-      radiance % clear (:)             = min_radiance_radar
-      
-      do ichan = 1, nchannels
-        iprof            = chanprof(ichan) % prof
-        zlayers(nlevels) = profiles(iprof) % elevation
-        
-        do ilayer = nlevels, 1, -1
-          
-          if (ilayer < nlevels) zlayers(ilayer) = zlayers(ilayer+1) + scatt_aux%dz(iprof,ilayer+1)
-          
-          if (scatt_aux % zef (ichan,ilayer) > min_reflectivity) then
-            
-            reflectivity % zef (ilayer,ichan)  = scatt_aux % zef (ichan,ilayer)
-            
-            reflectivity % azef (ilayer,ichan) = scatt_aux % zef (ichan,ilayer) + &
-                2*10*log10( scatt_aux % int_tau (ichan,ilayer) )
-            
-          else
-            reflectivity % zef (ilayer,ichan)  = min_reflectivity
-            reflectivity % azef (ilayer,ichan) = min_reflectivity
-          end if
-          
-          ! Approximate altitude of the middle of the RTTOV-SCATT layer (corresponding to the IFS full level), back from km to m
-          radiance % geometric_height (ilayer,ichan) = 1000.0_JPRB * (zlayers(ilayer) + scatt_aux % dz(iprof,ilayer)/2.)
-        end do
-      end do
-
-    end if
-
-    lthermal = .true.
-    call rttov_calcbt(chanprof, coef_rttov % coef, lthermal, radiance)
-    
-  end subroutine tvs_rttovScatt
-
   !--------------------------------------------------------------------------
   !  tvs_setupPointers
   !--------------------------------------------------------------------------
@@ -5564,10 +5227,10 @@ contains
     real(8), allocatable :: surfem1(:)
     real(8), allocatable :: surfem1Scatt(:)
     integer, allocatable  :: frequencies(:)
-    type(rttov_emissivity), pointer :: emissivity_local(:)
-    type(rttov_emissivity), pointer :: emissivity_localScatt(:)
-    type(rttov_emissivity), pointer :: emissivity_tl(:)
-    type(rttov_emissivity), pointer :: emissivity_tlScatt(:)
+    type(rttov_emis_refl), pointer :: emissivity_local(:)
+    type(rttov_emis_refl), pointer :: emissivity_localScatt(:)
+    type(rttov_emis_refl), pointer :: emissivity_tl(:)
+    type(rttov_emis_refl), pointer :: emissivity_tlScatt(:)
     
     type(rttov_radiance) :: radiancedata_d   ! radiances full structure buffer used in rttov calls
     type(rttov_radiance) :: radiancedata_tl  ! tl radiances full structure buffer used in rttov calls
@@ -5576,20 +5239,18 @@ contains
     type(rttov_transmission) :: transmission       ! transmission
     type(rttov_transmission) :: transmission_tl    ! transmission tl
     type(rttov_profile), pointer :: profilesdata_tl(:) ! tl profiles buffer used in rttov calls
-    type(rttov_profile_cloud), pointer :: cld_profiles_tl(:) !tl profiles buffer used in RttovScatt calls
     logical, pointer :: calcemis(:)
     logical, pointer :: calcemisScatt(:)
     logical :: runObsOperatorWithClw_tl
     logical :: runObsOperatorWithHydrometeors_tl
     real(8) :: obsOMP
     type(rttov_profile), pointer :: profiles(:)
-    type(rttov_profile_cloud), pointer :: cld_profiles(:)
          
     if (tvs_headerEnd < 0) return       ! exit if there are not tovs data
 
     write(*,*) 'tvs_rttov_tl: Starting'
 
-    call tvs_getProfile(profiles, 'tlad', cld_profiles)
+    call tvs_getProfile(profiles, 'tlad')
 
     if (tvs_useO3FromTrials .and. .not. col_varExist(columnTrlOnAnlIncLev,'TO3') .and. .not.  col_varExist(columnTrlOnAnlIncLev,'O3L') ) then
       call utl_abort('tvs_rttov_tl: if tvs_useO3FromTrials is set to .true. the ozone variable must be included as an analysis variable in NAMSTATE.')
@@ -5647,7 +5308,6 @@ contains
       instrum = tvs_coefs(sensorIndex) % coef % id_inst
       
       allocate(profilesdata_tl(profileCount))
-      allocate(cld_profiles_tl(profileCount))
       allocate(surfTypeIsWater(profileCount))
       surfTypeIsWater(:) = .false.
 
@@ -5659,7 +5319,7 @@ contains
         sensorHeaderIndexes(profileCount) = headerIndex
       end do obs_loop
 
-      call rttov_alloc_prof(            &
+      call rttov_alloc_profiles(            &
           allocStatus,                  &
           nprofiles=profileCount,       &
           profiles=profilesdata_tl,     &
@@ -5668,17 +5328,17 @@ contains
           asw=1,                        &
           coefs=tvs_coefs(sensorIndex), &
           init=.true.)
-      if (allocStatus /= 0) call utl_abort('tvs_rttov_tl: memory allocation error in rttov_alloc_prof')
-      call rttov_alloc_scatt_prof (allocStatus,      &
-                                   profileCount,     &
-                                   cld_profiles_tl,  &
-                                   nlv_T,            &
-                                   nhydro=5,         &
-                                   nhydro_frac=1,    &
-                                   asw=1,            &
-                                   init=.true.,      &  
-                                   flux_conversion=[1,2,0,0,0])
-      if (allocStatus /= 0) call utl_abort('tvs_rttov_tl: memory allocation error in rttov_alloc_scatt_prof')
+      if (allocStatus /= 0) call utl_abort('tvs_rttov_tl: memory allocation error in rttov_alloc_profiles')
+      !call rttov_alloc_scatt_prof (allocStatus,      &
+      !                             profileCount,     &
+      !                             cld_profiles_tl,  &
+      !                             nlv_T,            &
+      !                             nhydro=5,         &
+      !                             nhydro_frac=1,    &
+      !                             asw=1,            &
+      !                             init=.true.,      &  
+      !                             flux_conversion=[1,2,0,0,0])
+      !if (allocStatus /= 0) call utl_abort('tvs_rttov_tl: memory allocation error in rttov_alloc_scatt_prof')
       
       profileLoop:do profileIndex = 1, profileCount
         profilesdata_tl(profileIndex) % gas_units = gas_unit_specconc ! all gas profiles should be provided in kg/kg
@@ -5709,34 +5369,34 @@ contains
             ! rain flux
             if (col_varExist(columnAnlInc,'RF')) then
               delRF => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),'RF')
-              cld_profiles_tl(profileIndex) % hydro(1:nlv_T,1) = delRF(:) * tvs_cloudScaleFactor_tl
+              !cld_profiles_tl(profileIndex) % hydro(1:nlv_T,1) = delRF(:) * tvs_cloudScaleFactor_tl
             else
-              cld_profiles_tl(profileIndex) % hydro(1:nlv_T,1) = 0.0d0
+              !cld_profiles_tl(profileIndex) % hydro(1:nlv_T,1) = 0.0d0
             end if
 
             ! snow flux
             if (col_varExist(columnAnlInc,'SF')) then
               delSF => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),'SF')
-              cld_profiles_tl(profileIndex) % hydro(1:nlv_T,2)  = delSF(:) * tvs_cloudScaleFactor_tl
+              !cld_profiles_tl(profileIndex) % hydro(1:nlv_T,2)  = delSF(:) * tvs_cloudScaleFactor_tl
             else
-              cld_profiles_tl(profileIndex) % hydro(1:nlv_T,2) = 0.0d0
+              !cld_profiles_tl(profileIndex) % hydro(1:nlv_T,2) = 0.0d0
             end if
 
             ! graupel
-            cld_profiles_tl(profileIndex) % hydro(1:nlv_T,3)  = 0.d0 ! no information for graupel
+            !cld_profiles_tl(profileIndex) % hydro(1:nlv_T,3)  = 0.d0 ! no information for graupel
 
             ! cloud liquid water content
             delCLW => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),'LWCR')
-            cld_profiles_tl(profileIndex) % hydro(1:nlv_T,4) = delCLW(:) * tvs_cloudScaleFactor_tl
+            !cld_profiles_tl(profileIndex) % hydro(1:nlv_T,4) = delCLW(:) * tvs_cloudScaleFactor_tl
 
             ! cloud ice water content
             delCIW => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),'IWCR')
-            cld_profiles_tl(profileIndex) % hydro(1:nlv_T,5)  = delCIW(:) * tvs_cloudScaleFactor_tl
+            !cld_profiles_tl(profileIndex) % hydro(1:nlv_T,5)  = delCIW(:) * tvs_cloudScaleFactor_tl
           else
-            cld_profiles_tl(profileIndex) % hydro(1:nlv_T,1:5)  = 0.d0
+            !cld_profiles_tl(profileIndex) % hydro(1:nlv_T,1:5)  = 0.d0
           end if ! surfTypeIsWater
 
-          cld_profiles_tl(profileIndex) % hydro_frac(1:nlv_T,1) = 0.d0   ! no perturbation on cloud fraction as it is a binary variable (or or 1.0) in this implementation
+          !cld_profiles_tl(profileIndex) % hydro_frac(1:nlv_T,1) = 0.d0   ! no perturbation on cloud fraction as it is a binary variable (or or 1.0) in this implementation
         end if ! if (runObsOperatorWithHydrometeors_tl)
         
         profilesdata_tl(profileIndex) % ctp             = 0.0d0
@@ -5761,12 +5421,12 @@ contains
         delHU => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),'HU')
         profilesdata_tl(profileIndex) % q(1:nlv_T)    = delHU(:)
         if (runObsOperatorWithHydrometeors_tl) then
-          cld_profiles_tl(profileIndex) % ph (1) = 0.d0
-          cld_profiles_tl(profileIndex) % cfrac = 0.d0
+          !cld_profiles_tl(profileIndex) % ph (1) = 0.d0
+          !cld_profiles_tl(profileIndex) % cfrac = 0.d0
           do levelIndex = 1, nlv_T - 1
-            cld_profiles_tl(profileIndex) % ph (levelIndex+1) = 0.5d0 * (profilesdata_tl(profileIndex) % p(levelIndex) + profilesdata_tl(profileIndex) % p(levelIndex+1) )
+            !cld_profiles_tl(profileIndex) % ph (levelIndex+1) = 0.5d0 * (profilesdata_tl(profileIndex) % p(levelIndex) + profilesdata_tl(profileIndex) % p(levelIndex+1) )
           end do
-          cld_profiles_tl(profileIndex) % ph (nlv_T+1) = profilesdata_tl(profileIndex) % s2m % p
+          !cld_profiles_tl(profileIndex) % ph (nlv_T+1) = profilesdata_tl(profileIndex) % s2m % p
         end if
       end do profileLoop
 
@@ -5935,23 +5595,24 @@ contains
             tvs_chanProfScatt(1:btCountScatt,sensorIndex), sensorHeaderIndexes)
         errorStatus = errorStatus_success
         emissivity_tlScatt(:) % emis_in = 0.0d0
-        call rttov_scatt_tl(                                  &
-            errorStatus,                                      & ! out
-            tvs_opts_scatt(sensorIndex),                      & ! in
-            nlv_T,                                            & ! in
-            tvs_chanProfScatt(1:btCountScatt,sensorIndex),    & ! in
-            frequencies,                                      & ! in
-            profiles(sensorHeaderIndexes(:)),                 & ! in  
-            cld_profiles(sensorHeaderIndexes(:)),             & ! in
-            tvs_coefs(sensorIndex),                           & ! in
-            tvs_coef_scatt(sensorIndex),                      & ! in
-            calcemisScatt,                                    & ! in
-            emissivity_localScatt,                            & ! inout
-            profilesdata_tl,                                  & ! in
-            cld_profiles_tl,                                  & ! in
-            emissivity_tlScatt,                               & ! inout
-            radiancedata_dScatt,                              & ! inout
-            radiancedata_tlScatt)                               ! inout
+        
+        !call rttov_scatt_tl(                                  &
+        !    errorStatus,                                      & ! out
+        !    tvs_opts_scatt(sensorIndex),                      & ! in
+        !    nlv_T,                                            & ! in
+        !    tvs_chanProfScatt(1:btCountScatt,sensorIndex),    & ! in
+        !    frequencies,                                      & ! in
+        !    profiles(sensorHeaderIndexes(:)),                 & ! in  
+        !    cld_profiles(sensorHeaderIndexes(:)),             & ! in
+        !    tvs_coefs(sensorIndex),                           & ! in
+        !    tvs_coef_scatt(sensorIndex),                      & ! in
+        !    calcemisScatt,                                    & ! in
+        !    emissivity_localScatt,                            & ! inout
+        !    profilesdata_tl,                                  & ! in
+        !    cld_profiles_tl,                                  & ! in
+        !    emissivity_tlScatt,                               & ! inout
+        !    radiancedata_dScatt,                              & ! inout
+        !    radiancedata_tlScatt)                               ! inout
         
         if (errorStatus /= errorStatus_success) then
           write(*,*) 'Error in rttov_scatt_tl', errorStatus
@@ -5990,18 +5651,18 @@ contains
         if (allocStatus /= 0) call utl_abort('tvs_rttov_tl: memory deallocation error 2 in rttov_alloc_tl')
       end if  ! if (btCountScatt > 0)
       
-      call rttov_alloc_scatt_prof (allocStatus,                 &
-                                   profileCount,                &
-                                   cld_profiles_tl,             &
-                                   nlv_T,                       &
-                                   nhydro=5,                    &
-                                   nhydro_frac=1,               &
-                                   asw=0,                       &   
-                                   flux_conversion=[1,2,0,0,0])
-      if (allocStatus /= 0) call utl_abort('tvs_rttov_tl: memory deallocation error in rttov_alloc_scatt_prof')
-      deallocate(cld_profiles_tl)
+      !call rttov_alloc_scatt_prof (allocStatus,                 &
+      !                             profileCount,                &
+      !                             cld_profiles_tl,             &
+      !                             nlv_T,                       &
+      !                             nhydro=5,                    &
+      !                             nhydro_frac=1,               &
+      !                             asw=0,                       &   
+      !                             flux_conversion=[1,2,0,0,0])
+      !if (allocStatus /= 0) call utl_abort('tvs_rttov_tl: memory deallocation error in rttov_alloc_scatt_prof')
+      !deallocate(cld_profiles_tl)
       
-      call rttov_alloc_prof(            &
+      call rttov_alloc_profiles(            &
           allocStatus,                  &
           nprofiles=profileCount,       &
           profiles=profilesdata_tl,     &
@@ -6010,7 +5671,7 @@ contains
           asw=0,                        &
           coefs=tvs_coefs(sensorIndex), &
           init=.true.)
-      if (allocStatus /= 0) call utl_abort('tvs_rttov_tl: memory deallocation error in rttov_alloc_prof')
+      if (allocStatus /= 0) call utl_abort('tvs_rttov_tl: memory deallocation error in rttov_alloc_profiles')
       deallocate (sensorHeaderIndexes)
     end do sensor_loop
 
@@ -6070,17 +5731,15 @@ contains
     real(8), allocatable :: surfem1(:)
     real(8), allocatable :: surfem1Scatt(:)
     integer, allocatable :: frequencies(:)
-    type(rttov_emissivity), pointer :: emissivity_local(:)
-    type(rttov_emissivity), pointer :: emissivity_ad(:)
-    type(rttov_emissivity), pointer :: emissivity_localScatt(:)
-    type(rttov_emissivity), pointer :: emissivity_adScatt(:)
+    type(rttov_emis_refl), pointer :: emissivity_local(:)
+    type(rttov_emis_refl), pointer :: emissivity_ad(:)
+    type(rttov_emis_refl), pointer :: emissivity_localScatt(:)
+    type(rttov_emis_refl), pointer :: emissivity_adScatt(:)
     type(rttov_transmission) :: transmission,transmission_ad
     type(rttov_radiance) :: radiancedata_ad, radiancedata_d
     type(rttov_radiance) :: radiancedata_adScatt, radiancedata_dScatt
     type(rttov_profile), pointer  :: profilesdata_ad(:) ! ad profiles buffer used in rttov calls
     type(rttov_profile), pointer  :: profiles(:)
-    type(rttov_profile_cloud), pointer  :: cld_profiles(:)
-    type(rttov_profile_cloud), pointer  :: cld_profiles_ad(:)
     logical, pointer :: calcemis(:)
     logical, pointer :: calcemisScatt(:)
     logical :: runObsOperatorWithClw_ad
@@ -6089,7 +5748,7 @@ contains
     if (tvs_headerEnd < 0) return      ! exit if there are not tovs data
     write(*,*) 'tvs_rttov_ad: Starting'
 
-    call tvs_getProfile(profiles, 'tlad', cld_profiles)
+    call tvs_getProfile(profiles, 'tlad')
 
     if (tvs_useO3FromTrials .and. .not. col_varExist(columnTrlOnAnlIncLev,'TO3') .and. .not.  col_varExist(columnTrlOnAnlIncLev,'O3L') ) then
       call utl_abort('tvs_rttov_ad: if tvs_useO3FromTrials is set to .true. the ozone variable must be included as an analysis variable in NAMSTATE.')
@@ -6168,7 +5827,7 @@ contains
 
       nthreads = min(mmpi_numThread, profileCount )  
       allocate(profilesdata_ad(profileCount))
-      call rttov_alloc_prof(            &
+      call rttov_alloc_profiles(            &
           allocStatus,                  &
           nprofiles=profileCount,       &
           profiles=profilesdata_ad,     &
@@ -6177,7 +5836,7 @@ contains
           asw=1,                        &
           coefs=tvs_coefs(sensorIndex), &
           init=.true.)
-      if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory allocation error in rttov_alloc_prof')
+      if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory allocation error in rttov_alloc_profiles')
       !  2.2  Prepare all input variables required by rttov_ad.
       if (btCount > 0) then
         call rttov_alloc_ad(                 &
@@ -6295,17 +5954,16 @@ contains
         if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory allocation error 2 in rttov_alloc_ad')
         allocate(surfem1Scatt(btCountScatt))
         allocate(frequencies(btCountScatt))
-        allocate(cld_profiles_ad(profileCount))
-        call rttov_alloc_scatt_prof(allocStatus,      &
-                                    profileCount,     &
-                                    cld_profiles_ad,  &
-                                    nlv_T,            &
-                                    nhydro=5,         &
-                                    nhydro_frac=1,    &
-                                    asw=1,            &
-                                    init=.true.,      &
-                                    flux_conversion=[1,2,0,0,0])
-        if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory allocation error in rttov_alloc_scatt_prof')
+        !call rttov_alloc_scatt_prof(allocStatus,      &
+        !                            profileCount,     &
+        !                            cld_profiles_ad,  &
+        !                            nlv_T,            &
+        !                            nhydro=5,         &
+        !                            nhydro_frac=1,    &
+        !                            asw=1,            &
+        !                            init=.true.,      &
+        !                            flux_conversion=[1,2,0,0,0])
+        !if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory allocation error in rttov_alloc_scatt_prof')
         ! Build the list of channels/profiles indices
         call rttov_scatt_setupindex(                          &
             errorStatus,                                      &
@@ -6337,23 +5995,23 @@ contains
         emissivity_adScatt(:) % emis_in = 0.0d0
         emissivity_adScatt(:) % emis_out = 0.0d0
         !  2.3  Compute ad radiance with rttov_ad
-        call rttov_scatt_ad(                                  & 
-            errorStatus,                                      &! out
-            tvs_opts_scatt(sensorIndex),                      &! in
-            nlv_T,                                            &! in
-            tvs_chanProfScatt(1:btCountScatt,sensorIndex),    &! in
-            frequencies,                                      &! in
-            profiles(sensorHeaderIndexes(:)),                 &! in
-            cld_profiles(sensorHeaderIndexes(:)),             &! in
-            tvs_coefs(sensorIndex),                           &! in
-            tvs_coef_scatt(sensorIndex),                      &! in
-            calcemisScatt,                                    &! in
-            emissivity_localScatt,                            &! inout
-            profilesdata_ad,                                  &! inout
-            cld_profiles_ad,                                  &! inout
-            emissivity_adScatt,                               &! inout
-            radiancedata_dScatt,                              &! inout
-            radiancedata_adScatt)                              ! inout
+        !call rttov_scatt_ad(                                  & 
+        !    errorStatus,                                      &! out
+        !    tvs_opts_scatt(sensorIndex),                      &! in
+        !    nlv_T,                                            &! in
+        !    tvs_chanProfScatt(1:btCountScatt,sensorIndex),    &! in
+        !    frequencies,                                      &! in
+        !    profiles(sensorHeaderIndexes(:)),                 &! in
+        !    cld_profiles(sensorHeaderIndexes(:)),             &! in
+        !    tvs_coefs(sensorIndex),                           &! in
+        !    tvs_coef_scatt(sensorIndex),                      &! in
+        !    calcemisScatt,                                    &! in
+        !    emissivity_localScatt,                            &! inout
+        !    profilesdata_ad,                                  &! inout
+        !    cld_profiles_ad,                                  &! inout
+        !    emissivity_adScatt,                               &! inout
+        !    radiancedata_dScatt,                              &! inout
+        !    radiancedata_adScatt)                              ! inout
         if (errorStatus /= errorStatus_success) then
           write(*,*) 'Error in rttov_scatt_ad', errorStatus
           call utl_abort('tvs_rttov_ad')
@@ -6423,10 +6081,10 @@ contains
         end if
       
         if (runObsOperatorWithHydrometeors_ad .and. btCountScatt > 0) then
-          rf_ad(:,profileIndex)  = cld_profiles_ad(profileIndex) % hydro(:,1)
-          sf_ad(:,profileIndex)  = cld_profiles_ad(profileIndex) % hydro(:,2)
-          clwScatt_ad(:,profileIndex) = cld_profiles_ad(profileIndex) % hydro(:,4)
-          ciw_ad(:,profileIndex) = cld_profiles_ad(profileIndex) % hydro(:,5)
+          !rf_ad(:,profileIndex)  = cld_profiles_ad(profileIndex) % hydro(:,1)
+          !sf_ad(:,profileIndex)  = cld_profiles_ad(profileIndex) % hydro(:,2)
+          !clwScatt_ad(:,profileIndex) = cld_profiles_ad(profileIndex) % hydro(:,4)
+          !ciw_ad(:,profileIndex) = cld_profiles_ad(profileIndex) % hydro(:,5)
         end if
       end do
 
@@ -6451,7 +6109,7 @@ contains
             emissivity_ad=emissivity_ad )
       if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory deallocation error 1 in rttov_alloc_ad')
 
-      call rttov_alloc_prof(            &
+      call rttov_alloc_profiles(            &
           allocStatus,                  &
           nprofiles=profileCount,       &
           profiles=profilesdata_ad,     &
@@ -6460,22 +6118,22 @@ contains
           asw=0,                        &
           coefs=tvs_coefs(sensorIndex), &
           init=.true.)
-      if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory deallocation error in rttov_alloc_prof')
+      if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory deallocation error in rttov_alloc_profiles')
       deallocate(profilesdata_ad)
     
-      if (btCountScatt > 0) then
-        call rttov_alloc_scatt_prof(  &
-            allocStatus,              &
-            profileCount,             &
-            cld_profiles_ad,          &
-            nlv_T,                    &
-            nhydro=5,                 &
-            nhydro_frac=1,            &
-            asw=0,                    &     
-            flux_conversion=[1,2,0,0,0])
-        if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory deallocation error in rttov_alloc_scatt_prof')
-        deallocate(cld_profiles_ad)
-      end if
+      !if (btCountScatt > 0) then
+      !  call rttov_alloc_scatt_prof(  &
+      !      allocStatus,              &
+      !      profileCount,             &
+      !      cld_profiles_ad,          &
+      !      nlv_T,                    &
+      !      nhydro=5,                 &
+      !      nhydro_frac=1,            &
+      !      asw=0,                    &     
+      !      flux_conversion=[1,2,0,0,0])
+      !  if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory deallocation error in rttov_alloc_scatt_prof')
+      !  deallocate(cld_profiles_ad)
+      !end if
 
       !     .  2.1  Store adjoints in columnData object
       !     .       -----------------------------------
@@ -6596,11 +6254,11 @@ contains
     type(struct_columnData), intent(in)    :: columnTrlOnAnlIncLev ! column structure for background profile
 
     ! Locals:
-    type(rttov_emissivity), pointer    :: emissivity_local(:)
-    type(rttov_emissivity), pointer    :: emissivity_k(:)
+    type(rttov_emis_refl), pointer    :: emissivity_local(:)
+    type(rttov_emis_refl), pointer    :: emissivity_k(:)
     type (rttov_profile), pointer      :: profiles(:)
     type (rttov_profile), pointer      :: profiles_k(:)
-    type(rttov_profile_cloud), pointer :: cld_profiles(:)
+    !type(rttov_profile_cloud), pointer :: cld_profiles(:)
     type(rttov_transmission)           :: transmission
     type(rttov_transmission)           :: transmission_k
     type(rttov_radiance)               :: radiancedata_d 
@@ -6622,7 +6280,7 @@ contains
 
     if (tvs_headerEnd < 0) return ! exit if there are not tovs data
   
-    call tvs_getProfile(profiles, 'nl', cld_profiles)
+    call tvs_getProfile(profiles, 'nl')
   
     ! Set index for model's lowest level and model top
   
@@ -6689,9 +6347,9 @@ contains
         emissivity_k % emis_in = 0.0
         emissivity_k % emis_out = 0.0
   
-        call rttov_init_prof(profiles_k)
+        call rttov_init_profiles(profiles_k)
         call rttov_init_transmission(transmission_k)
-        call rttov_init_rad(radiancedata_k)
+        call rttov_init_radiance(radiancedata_k)
 
         radiancedata_k % bt = 1.0
         radiancedata_k % total(:) = 1.0

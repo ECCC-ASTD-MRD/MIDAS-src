@@ -5,7 +5,7 @@ module surfaceEmissivity_mod
   !          surface sensitive AMSU-A channels.
   ! 
   use obsSpaceData_mod
-  use rttov_types, only : rttov_emissivity, rttov_chanprof
+  use rttov_types, only : rttov_emis_refl, rttov_chanprof
   use rttov_const, only : surftype_land, surftype_seaice
   use MathPhysConstants_mod
   use midasMpi_mod
@@ -38,7 +38,7 @@ contains
 
     ! Arguments:
     type(struct_obs),        intent(in)    :: obsSpaceData            ! ObsSpacedata object
-    type(rttov_emissivity),  intent(inout) :: updatedEmissivity(:)    ! Update emissivity 
+    type(rttov_emis_refl),   intent(inout) :: updatedEmissivity       ! Update emissivity 
     integer,                 intent(in)    :: bodyIndexFromBtIndex(:) ! Provides the bodyIndex in ObsSpaceData based on btIndex
     type(rttov_chanprof),    intent(in)    :: chanprof(:)             ! Profile and channel index object
     integer,                 intent(in)    :: sensorHeaderIndexes(:)  ! Sensor obsSpaceDate header Indexes
@@ -52,7 +52,7 @@ contains
 
     write(*,*) 'sse_emissFromObsSpace: Use emissivity from obsSpaceData'
 
-    btCount = size(updatedEmissivity)
+    btCount = size(chanprof)
     profileCount = size(sensorHeaderIndexes)
     
     do profileIndex = 1, profileCount !loop on profiles
@@ -66,7 +66,7 @@ contains
           sfcType = obs_headElem_i(obsspacedata, OBS_STYP, headerIndex)
 
           if (sfcType == 0 .and. emissObsSpace > 0.d0 .and. emissObsSpace <= 1.d0 ) then
-            updatedEmissivity(btIndex)%emis_in = emissObsSpace
+            updatedEmissivity%emis_in(btIndex) = emissObsSpace
           end if
         end if
       end do
@@ -277,7 +277,7 @@ contains
     implicit none
   
     ! Arguments:
-    type(rttov_emissivity), pointer,           intent(inout) :: emissivity_inout(:)         ! Updated Surface emissivity object
+    type(rttov_emis_refl),                     intent(inout) :: emissivity_inout            ! Updated Surface emissivity object
     type(struct_obs),                          intent(in)    :: obsSpaceData                ! ObsSpaceData object
     integer,                                   intent(in)    :: bodyIndexFromBtIndex(:)     ! Provides the bodyIndex in ObsSpaceData based on btIndex
     type(rttov_chanprof),                      intent(in)    :: chanprof(:)                 ! Profile and channel index object
@@ -338,7 +338,7 @@ contains
       call utl_abort('sse_setupEmissivityfromState: Only one source of emissivity variable must be supplied')
     end if
 
-    btCount = size(emissivity_inout)
+    btCount = size(chanprof)
     do btIndex = 1, btCount
       bodyIndex = bodyIndexFromBtIndex(btIndex)
       profileIndex = chanprof(btIndex)%prof
@@ -351,16 +351,16 @@ contains
 
       if (profType == 'tl') then
         emissivityCol => col_getColumn(column, headerIndex,'EMMW')
-        emissivity_inout(btIndex)%emis_in = emissivityCol(channelNumber)
+        emissivity_inout%emis_in(btIndex) = emissivityCol(channelNumber)
       else if (profType == 'ad') then
         emissivityCol => col_getColumn(column, headerIndex,'EMMW')
-        emissivityCol(channelNumber) = emissivity_inout(btIndex)%emis_out
+        emissivityCol(channelNumber) = emissivity_inout%emis_out(btIndex)
       else if (profType == 'dt') then
         if (surftype(headerIndex) == surftype_land .and. &
            emissivityTovsIndex(headerIndex, channelNumber) > 0.d0 .and. &
            emissivityTovsIndex(headerIndex, channelNumber) <= 1.d0) then
 
-          emissivity_inout(btIndex)%emis_in = emissivityTovsIndex(headerIndex, channelNumber)
+          emissivity_inout%emis_in(btIndex) = emissivityTovsIndex(headerIndex, channelNumber)
         end if
       end if
     end do
