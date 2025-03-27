@@ -3405,7 +3405,7 @@ contains
     integer,               intent(in)    :: sensorIndex            ! sensor Index
     type(rttov_chanprof),  intent(in)    :: chanprof(:)            ! chanprof RTTOV structure
     integer,               intent(in)    :: headerIndex            ! index of radiance observations for the currently processed sensor
-
+    
     ! Locals:
     integer :: returnCode
     real(8) :: mWAtlasSurfaceEmissivity(size(chanprof))
@@ -5174,6 +5174,25 @@ contains
             radiances(myThread),                 & ! inout
             radiances_tl(myThread) )
 
+        
+        !call rttov_scatt_tl(                                  &
+        !    errorStatus,                                      & ! out
+        !    tvs_opts_scatt(sensorIndex),                      & ! in
+        !    nlv_T,                                            & ! in
+        !    tvs_chanProfScatt(1:btCountScatt,sensorIndex),    & ! in
+        !    frequencies,                                      & ! in
+        !    profiles(sensorHeaderIndexes(:)),                 & ! in  
+        !    cld_profiles(sensorHeaderIndexes(:)),             & ! in
+        !    tvs_coefs(sensorIndex),                           & ! in
+        !    tvs_coef_scatt(sensorIndex),                      & ! in
+        !    calcemisScatt,                                    & ! in
+        !    emissivity_localScatt,                            & ! inout
+        !    profilesdata_tl,                                  & ! in
+        !    cld_profiles_tl,                                  & ! in
+        !    emissivity_tlScatt,                               & ! inout
+        !    radiancedata_dScatt,                              & ! inout
+        !    radiancedata_tlScatt)                               ! inout
+        
         if (errorStatus /= errorStatus_success) then
           write(*,*) 'Error in rttov_tl with Hydrometeors', errorStatus
           write(*,*) 'temperature           profile=',profiles(headerIndex) % t(:)

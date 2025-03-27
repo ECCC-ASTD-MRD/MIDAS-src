@@ -11,7 +11,6 @@ implicit none
 public
 
 #include "rttov_coeffname.interface"
-
 #include "rttov_alloc_transmission.interface"
 #include "rttov_alloc_profiles.interface"
 #include "rttov_alloc_radiance.interface"
@@ -35,5 +34,6 @@ public
 #include "rttov_init_transmission.interface"
 #include "rttov_init_profiles.interface"
 #include "rttov_init_radiance.interface"
+
 
 end module rttovInterfaces_mod
