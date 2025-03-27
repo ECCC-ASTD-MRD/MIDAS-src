@@ -42,6 +42,7 @@ module tovs_mod
        gas_id_mixed                ,&
        gas_unit_kg_per_kg          ,&
        interp_rochon_loglinear_wfn ,&
+       mw_emis_model_fastem6       ,&
        zenmax_lo                   ,&
        zenmax_hi                   ,&
        o3min                       ,&
@@ -58,6 +59,7 @@ module tovs_mod
        sensor_id_po                ,&
        min_reflectivity
   use rttov_kinds, only : jpim, jplm, jprv
+  use rttov_emis_atlas_mod
   use midasMpi_mod
   use message_mod
   use codtyp_mod
@@ -67,7 +69,6 @@ module tovs_mod
   use climatologies_mod
   use bufr_mod
   use columnData_mod 
-  !use mod_rttov_emis_atlas
   use verticalCoord_mod
   use codePrecision_mod
   use humidityLimits_mod
@@ -566,30 +567,27 @@ contains
         !< General configuration options
         tvs_opts(sensorIndex) % config % apply_reg_limits = .true. ! if true application of profiles limits
         tvs_opts(sensorIndex) % config % verbose = .false. ! verbose output
-        tvs_opts(sensorIndex) % config % do_checkinput = .true. ! to check if input profiles are within absolute and regression limits
-        tvs_opts(sensorIndex) % config % fix_hgpl = .false. ! for backward compatibility with RTTOV-12 should be changed later
+        tvs_opts(sensorIndex) % config % check_profiles = .true. ! to check if input profiles are within absolute and regression limits
         !< General RT options
-        tvs_opts(sensorIndex) % rt_all % switchrad = .true.  ! to use brightness temperature (true) or radiance (false) units in AD routine
+        !tvs_opts(sensorIndex) % rt_all % switchrad = .true.  ! to use brightness temperature (true) or radiance (false) units in AD routine
         tvs_opts(sensorIndex) % rt_all % use_q2m = .false.   ! if true use of surface humidity (false for compatibility with the way rttov 8.7 was compiled)
-        tvs_opts(sensorIndex) % rt_all % addrefrac = .true.  ! to account for atmospheric refraction
-        tvs_opts(sensorIndex) % rt_all % dtau_test = .true.  ! for backward compatibility with RTTOV-12 may be changed later
-        tvs_opts(sensorIndex) % rt_all % use_t2m_opdep = .false. ! for backward compatibility with RTTOV-12 may be changed later
+        tvs_opts(sensorIndex) % rt_all % refraction = .true.  ! to account for atmospheric refraction
+        tvs_opts(sensorIndex) % rt_all % use_t2m = .false. ! double check this one later
         !< VIS/IR RT options
-        tvs_opts(sensorIndex) % rt_ir % addsolar = .false.  ! to model solar component in the near IR (2000 cm-1 et plus)
-        tvs_opts(sensorIndex) % rt_ir % addaerosl = .false. ! to account for scattering due to aerosols
-        tvs_opts(sensorIndex) % rt_ir % addclouds = .false. ! to account for scattering due to clouds
-        tvs_opts(sensorIndex) % rt_ir % ir_sea_emis_model = 2 ! ISEM (ir_sea_emis_model 1) useful for GEORAD
+        tvs_opts(sensorIndex) % rt_all % solar = .false.  ! to model solar component in the near IR (2000 cm-1 et plus)
+        !tvs_opts(sensorIndex) % rt_ir % addaerosl = .false. ! to account for scattering due to aerosols
+        !tvs_opts(sensorIndex) % rt_ir % addclouds = .false. ! to account for scattering due to clouds
+        tvs_opts(sensorIndex) % surface % ir_sea_emis_model = 2 ! ISEM (ir_sea_emis_model 1) useful for GEORAD
                                                               ! 2 selects IREMIS which is more sophisticated 
-        tvs_opts(sensorIndex) % rt_ir % pc % ipcreg = -1         ! index of the required PC predictors... to see later
-        tvs_opts(sensorIndex) % rt_ir % pc % addpc = .false.     ! to carry out principal component calculations 
-        tvs_opts(sensorIndex) % rt_ir % pc % addradrec = .false. ! to reconstruct radiances from principal components
+        tvs_opts(sensorIndex) % pcrttov % enable_pcrttov = .false.     ! to carry out principal component calculations 
+        tvs_opts(sensorIndex) % pcrttov % rec_rad = .false. ! to reconstruct radiances from principal components
         !< MW RT options
-        tvs_opts(sensorIndex) % rt_mw % clw_data = tvs_isInstrumUsingCLW(tvs_instruments(sensorIndex)) ! disponibilite du profil d'eau liquide
-        tvs_opts(sensorIndex) % rt_mw % fastem_version = 6  ! use fastem version 6 microwave sea surface emissivity model (1-6)
-        tvs_opts(sensorIndex) % rt_mw % clw_scheme = 1 ! default and recommended is 2 just for backward compatibility
+        tvs_opts(sensorIndex) % clw_absorption % clw_data = tvs_isInstrumUsingCLW(tvs_instruments(sensorIndex)) ! disponibilite du profil d'eau liquide
+        tvs_opts(sensorIndex) % surface % mw_sea_emis_model = mw_emis_model_fastem6  ! use fastem version 6 microwave sea surface emissivity model (1-6)
+        tvs_opts(sensorIndex) % clw_absorption % permittivity_param = 1 ! default and recommended is 2 just for backward compatibility
         !< Interpolation options
-        tvs_opts(sensorIndex) % interpolation % addinterp = .true. ! use of internal profile interpolator (rt calculation on model levels)
-        tvs_opts(sensorIndex) % interpolation % lgradp = .true.    ! allow tl/ad of user pressure levels
+        tvs_opts(sensorIndex) % interpolation % enable_interp = .true. ! use of internal profile interpolator (rt calculation on model levels)
+        tvs_opts(sensorIndex) % interpolation % pressure_gradients = .true.    ! allow tl/ad of user pressure levels
         tvs_opts(sensorIndex) % interpolation % interp_mode = interp_rochon_loglinear_wfn ! see table 9 page 37 of RTTOV 12.1 users guide
         tvs_opts(sensorIndex) % interpolation % reg_limit_extrap = tvs_regLimitExtrap 
 
@@ -599,18 +597,18 @@ contains
         tvs_opts(sensorIndex) % rt_all % ch4_data = .false.
 
         if (runObsOperatorWithHydrometeors) then
-          tvs_opts_scatt(sensorIndex) % interp_mode =  tvs_opts(sensorIndex) % interpolation % interp_mode ! Set interpolation method
-          tvs_opts_scatt(sensorIndex) % reg_limit_extrap = tvs_regLimitExtrap 
-          tvs_opts_scatt(sensorIndex) % fastem_version = tvs_opts(sensorIndex) % rt_mw % fastem_version  
-          tvs_opts_scatt(sensorIndex) % supply_foam_fraction = .false.
-          tvs_opts_scatt(sensorIndex) % use_t2m_opdep = tvs_opts(sensorIndex) % rt_all % use_t2m_opdep
-          tvs_opts_scatt(sensorIndex) % use_q2m = tvs_opts(sensorIndex) % rt_all % use_q2m
-          tvs_opts_scatt(sensorIndex) % lgradp = .true.
-          tvs_opts_scatt(sensorIndex) % lusercfrac = .false. !< Switch to enable user-specified effective cloud fraction ??
-          tvs_opts_scatt(sensorIndex) % config % do_checkinput = tvs_opts(sensorIndex) % config % do_checkinput
-          tvs_opts_scatt(sensorIndex) % config % apply_reg_limits = tvs_opts(sensorIndex) % config % apply_reg_limits
-          tvs_opts_scatt(sensorIndex) % config % verbose = .true.
-          tvs_opts_scatt(sensorIndex) % config % fix_hgpl= tvs_opts(sensorIndex) % config % fix_hgpl
+!          tvs_opts_scatt(sensorIndex) % interp_mode =  tvs_opts(sensorIndex) % interpolation % interp_mode ! Set interpolation method
+!          tvs_opts_scatt(sensorIndex) % reg_limit_extrap = tvs_regLimitExtrap 
+!          tvs_opts_scatt(sensorIndex) % fastem_version = tvs_opts(sensorIndex) % rt_mw % fastem_version  
+          tvs_opts(sensorIndex) % surface % supply_foam_fraction = .false.
+          !tvs_opts_scatt(sensorIndex) % use_t2m_opdep = tvs_opts(sensorIndex) % rt_all % use_t2m_opdep
+          !tvs_opts_scatt(sensorIndex) % use_q2m = tvs_opts(sensorIndex) % rt_all % use_q2m
+          !tvs_opts_scatt(sensorIndex) % lgradp = .true. ?
+          !tvs_opts_scatt(sensorIndex) % lusercfrac = .false. !< Switch to enable user-specified effective cloud fraction ??
+          !tvs_opts_scatt(sensorIndex) % config % do_checkinput = tvs_opts(sensorIndex) % config % do_checkinput
+          !tvs_opts_scatt(sensorIndex) % config % apply_reg_limits = tvs_opts(sensorIndex) % config % apply_reg_limits
+          !tvs_opts_scatt(sensorIndex) % config % verbose = .true.
+          !tvs_opts_scatt(sensorIndex) % config % fix_hgpl= tvs_opts(sensorIndex) % config % fix_hgpl
           ! other option may be considered:
           !real(jprv)    :: cc_threshold          = 1.E-3_jprv    !< Minimum effective cloud fraction threshold to consider scattering
           !real(jprv)    :: ice_polarisation      = 1.40_jprv     !< Polarised scattering factor for ice hydrometeors (<0 = no polarisation)
