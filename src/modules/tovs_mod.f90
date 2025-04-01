@@ -3427,6 +3427,7 @@ contains
         write(*,*) 'Error in rttov_get_emis MW', returnCode
         call utl_abort('tvs_getMWemissivityFromAtlas')
       end if
+
       btCount = size(chanprof)
       do btIndex = 1, btCount !loop on channels
         ! Now we have 0.75 in originalEmissivity(:) for land and sea ice
@@ -5061,6 +5062,7 @@ contains
                                               tvs_nsensors, tvs_lsensor, tvs_instrumentName, &
                                               tvs_maxChannelNumber, tvs_channelOffset, tvs_ichan, surfType, &
                                               emissivityProfDt_opt = tvs_emissivityFromTrl)
+            deallocate(surfTypes)
           else if (tvs_useSfcEmissObsSpace) then
 
             ! Setup the surface emissivity from obsSpaceData Object
@@ -5174,6 +5176,7 @@ contains
             radiances(myThread),                 & ! inout
             radiances_tl(myThread) )
 
+        emissivity_tlScatt(1) % emis_in(:) = 0.0d0
         
         !call rttov_scatt_tl(                                  &
         !    errorStatus,                                      & ! out
@@ -5441,6 +5444,7 @@ contains
                                         tvs_nsensors, tvs_lsensor, tvs_instrumentName,                &
                                         tvs_maxChannelNumber, tvs_channelOffset, tvs_ichan, surfType, &
                                         emissivityProfDt_opt = tvs_emissivityFromTrl)
+            deallocate(surfTypes)
           else if (tvs_useSfcEmissObsSpace) then
 
             ! Setup the surface emissivity from obsSpaceData Object
@@ -5471,6 +5475,7 @@ contains
             transmission_ad(myThread),         &! inout
             radiances(myThread),               &! inout
             radiances_ad(myThread) )
+
         if (errorStatus /= errorStatus_success) then
           write(*,*) 'Error in rttov_ad', errorStatus
           call utl_abort('tvs_rttov_ad')
@@ -5490,6 +5495,7 @@ contains
             radiance=radiances(myThread),              &
             radiance_ad=radiances_ad(myThread),        &
             emis_refl=emissivity)
+
         if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory deallocation error 1 in rttov_alloc_ad')
 
         if (atmsStyle) myOPts(myThread) % scatt % hydrometeors =.true.
@@ -5626,6 +5632,7 @@ contains
                                           tvs_nsensors, tvs_lsensor, tvs_instrumentName, &
                                           tvs_maxChannelNumber, tvs_channelOffset, tvs_ichan, surfType, &
                                           columProfAd_opt = columnAnlInc)
+        deallocate(surfTypes)
       end if
 
       if (btCount > 0) then
@@ -5805,6 +5812,7 @@ contains
       if (btCount == 0 .and. btCountHydro == 0) cycle obs_loop
 
       sensorType = tvs_coefs(sensorIndex) % coef % sensor_type
+
       instrum = tvs_coefs(sensorIndex) % coef % id_inst
 
       if (btCount > 0) then
@@ -5897,6 +5905,7 @@ contains
             radiance_k=radiances_k,          &
             emis_refl=emissivity,            &
             emis_refl_k=emissivity_k          )
+
         if (allocStatus /= 0) call utl_abort('tvs_rttov_k: memory deallocation error in rttov_alloc_k')
       end if  !if (btCount > 0)
 
