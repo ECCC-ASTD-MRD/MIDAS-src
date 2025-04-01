@@ -15,6 +15,7 @@ public
 #include "rttov_alloc_transmission.interface"
 #include "rttov_alloc_profiles.interface"
 #include "rttov_alloc_radiance.interface"
+#include "rttov_alloc_emis_refl.interface"
 #include "rttov_alloc_direct.interface"
 #include "rttov_alloc_tl.interface"
 #include "rttov_alloc_ad.interface"

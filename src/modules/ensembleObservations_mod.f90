@@ -13,7 +13,8 @@ MODULE ensembleObservations_mod
   use columnData_mod
   use tovs_mod
   use rttov_types, only: rttov_transmission, rttov_profile
-  use parkind1, only: jpim, jprb
+  use rttov_kinds, only: jpim, jprv
+  use midasMpi_mod
   use oceanMask_mod
   use verticalCoord_mod
   use obsSpaceData_mod
@@ -2353,7 +2354,7 @@ CONTAINS
     type(rttov_transmission), intent(in)  :: transmission ! transmission (rttov type)
     integer(kind=jpim)      , intent(in)  :: numLevels    ! number of RTTOV levels
     integer                 , intent(in)  :: transIndex   ! index of transmission%tau_levels
-    real(kind=jprb), pointer, intent(in)  :: rttovPres(:) ! pressure of RTTOV levels
+    real(kind=jprv), pointer, intent(in)  :: rttovPres(:) ! pressure of RTTOV levels
     real(8)                 , intent(out) :: maxLnP       ! computed log pressure of maximum
 
     ! Locals:

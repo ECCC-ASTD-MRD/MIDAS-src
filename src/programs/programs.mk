@@ -93,8 +93,8 @@ sstTrial.Abs: LIBAPPL = f90sqlite udfsqlite rttov_coef_io rttov_hdf\
                 $(HDF5_LIBS) burpmodule $(VGRID_LIBNAME) irc $(MPILIB) random
 
 #--------------------------------------
-var.Abs: LIBAPPL = f90sqlite udfsqlite rttov_coef_io rttov_hdf\
-                rttov_parallel rttov_emis_atlas rttov_other rttov_mw_scatt rttov_main\
+var.Abs: LIBAPPL = f90sqlite udfsqlite rttov_coef_io\
+                rttov_parallel rttov_emis_atlas rttov_other rttov_main\
                 $(HDF5_LIBS) burpmodule $(VGRID_LIBNAME) irc $(MPILIB) random
 
 #--------------------------------------
