@@ -2587,7 +2587,7 @@ contains
     integer :: instrum, iplatform
     integer :: sensorIndex, headmax
     integer :: profileCount, headerIndex
-    integer :: profileIndex, levelIndex
+    integer :: profileIndex, levelIndex, layerIndex
     integer :: ilowlvl_M,ilowlvl_T,nlv_M,nlv_T
     integer :: Vcode
     integer :: ierr,day,month,year,ijour,itime
@@ -2943,7 +2943,7 @@ contains
         profiles(headerIndex) % icede_param     = 0
         profiles(headerIndex) % Be              = 0.4d0 ! earth magnetic field strength (gauss) (must be non zero)
         profiles(headerIndex) % cosbk           = 0.0d0 ! cosine of the angle between the earth magnetic field and wave propagation direction
-        profiles(headerIndex) % p_half(:)            = pressure(:,profileIndex)
+        profiles(headerIndex) % p_half(:) = pressure(:,profileIndex)
         call validateRttovVariable(profiles(headerIndex) % p_half(nlv_T), "pressure profile near surface", obsSpaceData, headerIndex, maximum_opt=2000.d0)
         call validateRttovVariable(profiles(headerIndex) % p_half(1), "pressure profile near top", obsSpaceData, headerIndex, 0.d0) 
         !RTTOV scatt needs half pressure levels (see figure 5 of RTTOV 12 User's Guide)
@@ -2956,16 +2956,23 @@ contains
           !end do
           !cld_profiles(headerIndex) % ph (nlv_T+1) = profiles(headerIndex) % near_surface(1) % p
         end if
+        
         column_ptr => col_getColumn(columnTrl, headerIndex,'TT' )
-        profiles(headerIndex) % t(:)   = column_ptr(:)
+        do layerIndex = 1, nlv_T - 1
+          profiles(headerIndex) % t(layerIndex) = 0.5d0 * (column_ptr(layerIndex) + column_ptr(layerIndex+1)) 
+        end do
         call validateRttovProfile(profiles(headerIndex) % t, 'temperature', tmin, tmax, obsSpaceData, headerIndex) 
-        if (tvs_coefs(sensorIndex) % coef % nozone > 0) then
-          profiles(headerIndex) % o3(:) = ozone(:,profileIndex) * microg2kg ! micrograms/kg to kg/kg
+        if (tvs_coefs(sensorIndex) %coef %nozone > 0) then
+          do layerIndex = 1, nlv_T - 1
+              profiles(headerIndex) % o3(layerIndex)= 0.5d0 * microg2kg * (ozone(layerIndex,profileIndex) + ozone(layerIndex+1,profileIndex)) 
+          end do
           call validateRttovProfile(profiles(headerIndex) % o3, 'ozone', o3min, o3max, obsSpaceData, headerIndex)
         end if
 
         column_ptr => col_getColumn(columnTrl, headerIndex,'HU' )
-        profiles(headerIndex) % q(:)            =  column_ptr(:)
+        do layerIndex = 1, nlv_T - 1
+          profiles(headerIndex) % q(layerIndex) = 0.5d0 * (column_ptr(layerIndex) + column_ptr(layerIndex+1)) 
+        end do
         call validateRttovProfile(profiles(headerIndex) % q, 'water vapor', qmin, qmax, obsSpaceData, headerIndex)
         profiles(headerIndex) % ctp = 1013.25d0
         profiles(headerIndex) % cfraction = 0.d0
