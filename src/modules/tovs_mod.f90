@@ -3901,14 +3901,16 @@ contains
     integer, intent(in)  :: sensorHeaderIndexes(nprf)! header indexes of radiance observations for the currently processed sensor
 
     ! Locals:
+    integer :: allocStatus
     integer :: channelIndex, profileIndex, headerIndex, errorStatus
     integer :: btIndex
     integer :: ilat(nprf), ilon(nprf), surfType(nprf)
     real(8) :: latitudes(nprf), longitudes(nprf), satzang(nprf)
     real(8) :: wind_sfc(nprf), f_low(nprf), waven(nchn), em_oc(nchn,nprf), emi_mat(nchn,20)
-    real(8) :: emissivity(btCount)
-    logical :: thermal(btCount), calcemis(btCount)
-    type(rttov_geometry) :: geometry(nprf) 
+    !real(8) :: emissivity(btCount)
+    logical :: thermal(btCount)!, calcemis(btCount)
+    type(rttov_geometry) :: geometry(nprf)
+    type(rttov_emis_refl), pointer :: emissivity(:)
     real(8) :: uOfWLandWSurfaceEmissivity(btcount)
     
     ! Information to extract (transvidage)
@@ -3969,7 +3971,15 @@ contains
       call emi_sea (em_oc, waven,satzang,wind_sfc,nprf,nchn)
     else
       thermal(:) = .true.
-      calcemis(:) = .true.
+      call rttov_alloc_emis_refl( &
+              allocStatus,       &
+              .true.,     &
+              emissivity, &
+              btCount, &
+              tvs_opts(sensorIndex),      &
+              .true.,    &
+              .true.)
+      emissivity(1) % calc_emis(:) = .true.
       do profileIndex = 1, nprf
         geometry(profileIndex) % normzen = tvs_profiles_nl(sensorHeaderIndexes(profileIndex))%zenangle / 60.0_jprv
         ! Save RTTOV surface type
@@ -3977,19 +3987,14 @@ contains
         surfType(profileIndex) = tvs_profiles_nl(headerIndex) % skin(1) % surftype
         tvs_profiles_nl(headerIndex) % skin(1) % surftype = surftype_sea
       end do
-      call rttov_calcemis_ir(                      &
-          errorStatus,                             &
+      call rttov_calc_emis_ir(                     &
           tvs_opts(sensorIndex),                   &
           tvs_chanProf(1:btCount,sensorIndex),     &
           tvs_profiles_nl(sensorHeaderIndexes),    &
           geometry,                                &
           tvs_coefs(sensorIndex),                  &
           thermal,                                 &
-          calcemis,                                &
           emissivity)
-      if (errorStatus /= 0) then
-        call utl_abort('emis_getIrEmissivity: problem in rttov_calcemis_ir')
-      end if
       !Restore RTTOV surface type
       do profileIndex = 1, nprf
         headerIndex = sensorHeaderIndexes(profileIndex)
@@ -3998,8 +4003,16 @@ contains
       do btIndex = 1, btCount
         profileIndex = tvs_chanProf(btIndex,sensorIndex)%prof
         channelIndex = tvs_chanProf(btIndex,sensorIndex)%chan
-        em_oc(channelIndex,profileIndex) = emissivity(btIndex)
+        em_oc(channelIndex,profileIndex) = emissivity(1) % emis_out(btIndex)
       end do
+      call rttov_alloc_emis_refl( &
+              allocStatus,       &
+              .false.,     &
+              emissivity, &
+              btCount, &
+              tvs_opts(sensorIndex),      &
+              .true.,    &
+              .true.)
     end if
 
     ! Get surface emissivities
@@ -5854,7 +5867,7 @@ contains
             ! Set the default surface emissivity values
             emissivity_local(1) % emis_in(:) = surfem1(:)
 
-            ! Setup the surface emissvity from column object to rttov emissivity_local
+            ! Setup the surface emissivity from column object to rttov emissivity_local
             allocate(surfTypes(size(profiles)))
             do profileIndex =  1, size(profiles)
               surfTypes(profileIndex) = profiles(profileIndex) % skin(1) % surftype
@@ -5868,7 +5881,7 @@ contains
             ! Set the default surface emissivity values
             emissivity_local(1) % emis_in(:) = surfem1(:)
 
-            ! Setup the surface emissvity from obsSpaceData Object 
+            ! Setup the surface emissivity from obsSpaceData Object 
             call sse_emissFromObsSpace(obsSpaceData, emissivity_local(1), tvs_bodyIndexFromBtIndex(:,sensorIndex), tvs_chanProf(1:btCount,sensorIndex), sensorHeaderIndexes)    
           else
             ! Read surface emissivity from emissivity atlas
