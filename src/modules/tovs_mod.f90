@@ -2595,7 +2595,7 @@ contains
     integer, external ::  newdate
     integer, allocatable :: sensorHeaderIndexes(:)  
     type(struct_vco), pointer :: vco
-    real(8), allocatable :: pressure (:,:)
+    real(8), allocatable :: pressure(:,:)
     real(8), allocatable :: height(:,:)
     real(8), allocatable :: latitudes(:)
     real(8), allocatable :: ozone(:,:)
@@ -2943,9 +2943,9 @@ contains
         profiles(headerIndex) % icede_param     = 0
         profiles(headerIndex) % Be              = 0.4d0 ! earth magnetic field strength (gauss) (must be non zero)
         profiles(headerIndex) % cosbk           = 0.0d0 ! cosine of the angle between the earth magnetic field and wave propagation direction
-        profiles(headerIndex) % p(:)            = pressure(:,profileIndex)
-        call validateRttovVariable(profiles(headerIndex) % p(nlv_T), "pressure profile near surface", obsSpaceData, headerIndex, maximum_opt=2000.d0)
-        call validateRttovVariable(profiles(headerIndex) % p(1), "pressure profile near top", obsSpaceData, headerIndex, 0.d0) 
+        profiles(headerIndex) % p_half(:)            = pressure(:,profileIndex)
+        call validateRttovVariable(profiles(headerIndex) % p_half(nlv_T), "pressure profile near surface", obsSpaceData, headerIndex, maximum_opt=2000.d0)
+        call validateRttovVariable(profiles(headerIndex) % p_half(1), "pressure profile near top", obsSpaceData, headerIndex, 0.d0) 
         !RTTOV scatt needs half pressure levels (see figure 5 of RTTOV 12 User's Guide)
         if (runObsOperatorWithHydrometeors) then
           !cld_profiles(headerIndex) % ph (1) = 0.d0
@@ -5042,14 +5042,14 @@ contains
       if (bodyIndex > 0) then
         obsIdd = obs_bodyPrimaryKey(obsSpaceData, bodyIndex)
 
-        if (size(profiles(headerIndex) % p(:)) /= size(jacobian(btIndex) % t(:)) .or. &
-            size(profiles(headerIndex) % p(:)) /= size(jacobian(btIndex) % q(:)) .or. &
-            size(profiles(headerIndex) % p(:)) /= size(jacobian(btIndex) % p(:))) then
+        if (size(profiles(headerIndex) % p_half(:)) /= size(jacobian(btIndex) % t(:)) .or. &
+            size(profiles(headerIndex) % p_half(:)) /= size(jacobian(btIndex) % q(:)) .or. &
+            size(profiles(headerIndex) % p_half(:)) /= size(jacobian(btIndex) % p_half(:))) then
           call utl_abort('tvs_writeJacobianAscii: Number of pressure levels does not match ' // &
                           'the number of model levels in Jacobian')
         end if
 
-        numLev = size(profiles(headerIndex) % p(:))
+        numLev = size(profiles(headerIndex) % p_half(:))
         write (strNumLev,'(I4)') numLev
 
         write(iunit,'(I20, I20, F16.2, F16.2, I4, ' &
@@ -5059,9 +5059,9 @@ contains
                       // trim(strNumLev) // 'E16.5E2,' &
                       // trim(strNumLev) // 'E16.5E2)') &
               obsIdo, obsIdd, profiles(headerIndex) % latitude, profiles(headerIndex) % longitude, numLev, &
-              profiles(headerIndex) % p(:), &
+              profiles(headerIndex) % p_half(:), &
               jacobian_emiss % emis_out(btIndex), jacobian(btIndex) % skin(1) % t, jacobian(btIndex) % near_surface(1) % t2m, &
-              jacobian(btIndex) % t(:), jacobian(btIndex) % q(:), jacobian(btIndex) % p(:)
+              jacobian(btIndex) % t(:), jacobian(btIndex) % q(:), jacobian(btIndex) % p_half(:)
       end if
     end do
 
@@ -5428,7 +5428,7 @@ contains
         profilesdata_tl(profileIndex) % near_surface(1) % wind_v10m = col_getElem(columnAnlInc,ilowlvl_M,sensorHeaderIndexes(profileIndex),'VV')
 
         delP => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),'P_T')
-        profilesdata_tl(profileIndex) % p(1:nlv_T)    = delP(:) * MPC_MBAR_PER_PA_R8
+        profilesdata_tl(profileIndex) % p_half(1:nlv_T)    = delP(:) * MPC_MBAR_PER_PA_R8
         delTT => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),'TT')
         profilesdata_tl(profileIndex) % t(1:nlv_T)    = delTT(:)
         delHU => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),'HU')
@@ -6042,7 +6042,7 @@ contains
       
         tt_ad(:,profileIndex) = profilesdata_ad(profileIndex) % t(:)
         hu_ad(:,profileIndex) = profilesdata_ad(profileIndex) % q(:)
-        pressure_ad(:,profileIndex) =  profilesdata_ad(profileIndex) % p(:)
+        pressure_ad(:,profileIndex) =  profilesdata_ad(profileIndex) % p_half(:)
         tg_column(1) = profilesdata_ad(profileIndex) % skin(1) % t
         tt_column(ilowlvl_T) = profilesdata_ad(profileIndex) % near_surface(1) % t2m
         !ps_column(1) = profilesdata_ad(profileIndex) % near_surface(1) % p * MPC_MBAR_PER_PA_R8
