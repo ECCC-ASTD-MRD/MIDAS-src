@@ -2907,7 +2907,6 @@ contains
       column_ptr => col_getColumn(columnTrl, headerIndex,'TT')
       profiles(headerIndex) % t(:) = column_ptr(topThermo:nlv_T-1)
       call validateRttovProfile(profiles(headerIndex) % t, 'temperature', tmin, tmax, obsSpaceData, headerIndex)
-
       if (tvs_coefs(sensorIndex) % coef % nozone > 0) then
         profiles(headerIndex) % o3(:) = ozone(topThermo:nlv_T-1) * microg2kg
         call validateRttovProfile(profiles(headerIndex) % o3, 'ozone', o3min, o3max, obsSpaceData, headerIndex)
