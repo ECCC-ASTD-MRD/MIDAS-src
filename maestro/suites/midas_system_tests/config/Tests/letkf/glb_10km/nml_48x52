@@ -175,7 +175,6 @@
    CINSTRUMENTID(42) = 'ABI',
    LDBGTOV    = .FALSE.,
    CRTMODL    = 'RTTOV',
-   regLimitExtrap = .true.
 /
  &NAMCODTYP
    cnames(1)='crisfsr',

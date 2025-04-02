@@ -138,7 +138,6 @@
    CINSTRUMENTID(30) = 'AHI',
    LDBGTOV    = .FALSE.,
    CRTMODL    = 'RTTOV',
-   regLimitExtrap=.false.
 /
  &NAMCODTYP
 /
