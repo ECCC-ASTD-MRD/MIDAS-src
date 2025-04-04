@@ -3148,10 +3148,10 @@ contains
           else
             ! Read surface emissivity from emissivity atlas
             call tvs_getMWemissivityFromAtlas(emissivity(1), sensorIndex, chanProf(1:btCount), headerIndex)
-          end if
         end if
 
         !   2.3  Compute radiance with rttov_direct
+
 
         ! run clear-sky RTTOV, save the radiances in OBS_BTCL of obsSpaceData
         if (runObsOperatorWithClw  .and. obs_columnActive_RB(obsSpaceData, OBS_BTCL)) then
@@ -3348,7 +3348,6 @@ contains
         if (allocStatus /= 0) call utl_abort('tvs_rttov: memory deallocation error 2 in rttov_alloc_direct')
         if (atmsStyle) myOpts(myThread) % clw_absorption % clw_data = .true.
       end if ! if (btCountHydro > 0)
-
       if (.not. beSilent) call msg_memUsage('tvs_rttov')
     end do obs_loop
     !$omp end parallel do
@@ -3679,6 +3678,7 @@ contains
     integer,               intent(in)    :: sensorindex ! Sensor number
     integer,               intent(in)    :: headerIndex ! header index of radiance observations for the currently processed sensor
     type(rttov_chanprof), intent(in)     :: chanProf(:)
+
     ! Locals:
     integer :: allocStatus
     integer :: channelIndex, errorStatus
@@ -5040,7 +5040,6 @@ contains
             radiance_tl=radiances_tl(myThread),        &
             emis_refl=emissivity,                      &
             emis_refl_tl=emissivity_tl,                &
-            init=.true.)
         if (allocStatus /= 0) call utl_abort('tvs_rttov_tl: memory allocation error 1 in rttov_alloc_tl')
         !   Prepare all input variables required by rttov.
 
@@ -5229,6 +5228,7 @@ contains
             transmission_tl=transmission_tl(myThread), &
             emis_refl=emissivity,                      &
             emis_refl_tl=emissivity_tl         )
+
         if (allocStatus /= 0) call utl_abort('tvs_rttov_tl: memory deallocation error 2 in rttov_alloc_tl')
         if (atmsStyle) myOPts(myThread) % clw_absorption % clw_data = .true.
       end if  ! if (btCountHydro > 0)
@@ -5426,6 +5426,8 @@ contains
             init=.true.)
         if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory allocation error 1 in rttov_alloc_ad')
 
+        !allocation de emmissivityLocal
+      
         !  get Hyperspectral IR emissivities
         if (tvs_isInstrumHyperSpectral(instrum)) call tvs_getHIREmissivities(headerIndex, obsSpaceData, emissivity(1))
 
