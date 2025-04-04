@@ -2959,7 +2959,7 @@ contains
           profiles(headerIndex) % t(layerIndex) = 0.5d0 * (column_ptr(layerIndex) + column_ptr(layerIndex+1)) 
         end do
         call validateRttovProfile(profiles(headerIndex) % t, 'temperature', tmin, tmax, obsSpaceData, headerIndex) 
-        if (tvs_coefs(sensorIndex) %coef %nozone > 0) then
+        if (tvs_coefs(sensorIndex) %coef % nozone > 0) then
           do layerIndex = 1, nlv_T - 1
               profiles(headerIndex) % o3(layerIndex)= 0.5d0 * microg2kg * (ozone(layerIndex,profileIndex) + ozone(layerIndex+1,profileIndex)) 
           end do
@@ -5212,7 +5212,7 @@ contains
     integer :: allocStatus
     integer :: sensorIndex
     integer :: hydroChannelsCount
-    integer :: ilowlvl_M,ilowlvl_T,profileCount,headerIndex,levelIndex,nlv_M,nlv_T
+    integer :: ilowlvl_M,ilowlvl_T,profileCount,headerIndex,levelIndex,nlv_M,nlv_T, layerIndex
     integer :: profileIndex
     integer :: Vcode
     character(len=4) :: ozoneVarName
@@ -5348,9 +5348,9 @@ contains
         if (tvs_coefs(sensorIndex) % coef % nozone > 0) then
           if (tvs_useO3FromTrials_tl) then
             delO3 => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),trim(ozoneVarName))
-            profilesdata_tl(profileIndex) % o3(1:nlv_T) =  delO3(1:nlv_T) * 1.0d-9 ! Assumes model ozone in ug/kg
-          else
-            profilesdata_tl(profileIndex) % o3(:) =  0.0d0
+            do layerIndex = 1, nlv_T - 1
+              profilesdata_tl(profileIndex) % o3(layerIndex) = 0.5d0 *  1.0d-9 * (delO3(layerIndex) + delO3(layerIndex + 1))
+            end do
           end if
         end if
 
@@ -5358,9 +5358,12 @@ contains
         if (runObsOperatorWithClw_tl) then 
           if (surfTypeIsWater(profileIndex)) then
             delCLW => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),'LWCR')
-            profilesdata_tl(profileIndex) % clw(1:nlv_T)  = delCLW(:) * tvs_cloudScaleFactor_tl
+            !profilesdata_tl(profileIndex) % clw(1:nlv_T)  = delCLW(:) * tvs_cloudScaleFactor_tl
+            do layerIndex = 1, nlv_T - 1
+              profilesdata_tl(profileIndex) % clw(layerIndex) = 0.5d0 * tvs_cloudScaleFactor_tl * (delCLW(layerIndex) + delCLW(layerIndex + 1))
+            end do
           else
-            profilesdata_tl(profileIndex) % clw(1:nlv_T)  = 0.d0
+            profilesdata_tl(profileIndex) % clw(1:nlv_T-1)  = 0.d0
           end if
         end if
 
@@ -5416,9 +5419,14 @@ contains
         delP => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),'P_T')
         profilesdata_tl(profileIndex) % p_half(1:nlv_T)    = delP(:) * MPC_MBAR_PER_PA_R8
         delTT => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),'TT')
-        profilesdata_tl(profileIndex) % t(1:nlv_T)    = delTT(:)
+        do layerIndex = 1, nlv_T - 1
+          profilesdata_tl(profileIndex) % t(layerIndex) = 0.5d0 * (delTT(layerIndex) + delTT(layerIndex + 1))
+        end do
         delHU => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),'HU')
         profilesdata_tl(profileIndex) % q(1:nlv_T)    = delHU(:)
+        do layerIndex = 1, nlv_T - 1
+          profilesdata_tl(profileIndex) % q(layerIndex) = 0.5d0 * (delHU(layerIndex) + delHU(layerIndex + 1))
+        end do
         if (runObsOperatorWithHydrometeors_tl) then
           !cld_profiles_tl(profileIndex) % ph (1) = 0.d0
           !cld_profiles_tl(profileIndex) % cfrac = 0.d0
@@ -5697,7 +5705,7 @@ contains
     real(8), allocatable :: ciw_ad(:,:), rf_ad(:,:), sf_ad(:,:)
     logical, allocatable :: surfTypeIsWater(:)
     logical, allocatable :: lChannelSubset(:,:)
-    real(8), pointer :: uu_column(:),vv_column(:),tt_column(:),hu_column(:),ps_column(:)
+    real(8), pointer :: uu_column(:),vv_column(:),tt_column(:),hu_column(:)
     real(8), pointer :: tg_column(:),p_column(:),o3_column(:),clw_column(:)
     real(8), pointer :: ciw_column(:), rf_column(:),sf_column(:)
     integer :: btCount, btCountScatt
@@ -6001,7 +6009,6 @@ contains
       
       do profileIndex= 1, profileCount
         headerIndex = sensorHeaderIndexes(profileIndex)
-        ps_column => col_getColumn(columnAnlInc,headerIndex,'P0')
         p_column  => col_getColumn(columnAnlInc,headerIndex,'P_T')
         tg_column => col_getColumn(columnAnlInc,headerIndex,'TG')
         tt_column => col_getColumn(columnAnlInc,headerIndex,'TT')
@@ -6014,7 +6021,6 @@ contains
         pressure_ad(:,profileIndex) =  profilesdata_ad(profileIndex) % p_half(:)
         tg_column(1) = profilesdata_ad(profileIndex) % skin(1) % t
         tt_column(ilowlvl_T) = profilesdata_ad(profileIndex) % near_surface(1) % t2m
-        !ps_column(1) = profilesdata_ad(profileIndex) % near_surface(1) % p * MPC_MBAR_PER_PA_R8
         hu_column(ilowlvl_T) = 0.d0 
         uu_column(ilowlvl_M) = profilesdata_ad(profileIndex) % near_surface(1) % wind_u10m
         vv_column(ilowlvl_M) = profilesdata_ad(profileIndex) % near_surface(1) % wind_v10m
