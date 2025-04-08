@@ -5454,18 +5454,10 @@ contains
             transmission_tl=transmission_tl, &
             radiance=radiancedata_d,         &
             radiance_tl=radiancedata_tl,     &
-            emis_refl=emissivity_tl,         &
+            emis_refl=emissivity_local,         &
+            emis_refl_tl=emissivity_tl,         &
             init=.true.)
          if (allocStatus /= 0) call utl_abort('tvs_rttov_tl: memory allocation error 1 in rttov_alloc_tl')
-         call rttov_alloc_emis_refl( &
-              allocStatus,       &
-              .true.,     &
-              emissivity_local, &
-              btCount, &
-              tvs_opts(sensorIndex),      &
-              .true.,    &
-              .true.)
-        if (allocStatus /= 0) call utl_abort('tvs_rttov_tl: memory allocation error in rttov_alloc_emis_refl')
         !   Prepare all input variables required by rttov.
        
          !    get Hyperspecral IR emissivities
@@ -5552,15 +5544,7 @@ contains
                 tvs_chanProf(btIndex,sensorIndex) % chan, radiancedata_tl % bt(btIndex), obsOMP
           end if
         end do
-        call rttov_alloc_emis_refl( &
-            allocStatus,       &
-            .false.,     &
-            emissivity_local, &
-            btCount, &
-            tvs_opts(sensorIndex),      &
-            .true.,    &
-            .true.)
-        if (allocStatus /= 0) call utl_abort('tvs_rttov_tl: memory deallocation error in rttov_alloc_emis_refl')
+        
         call rttov_alloc_tl(                 &
            allocStatus,                      &
            alloc=.false.,                    &
@@ -5573,7 +5557,9 @@ contains
            transmission=transmission,        &
            transmission_tl=transmission_tl,  &
            radiance=radiancedata_d,          &
-           radiance_tl=radiancedata_tl )
+           radiance_tl=radiancedata_tl,      &
+           emis_refl=emissivity_local,       &
+           emis_refl_tl=emissivity_tl       )
         if (allocStatus /= 0) call utl_abort('tvs_rttov_tl: memory deallocation 1 error in rttov_alloc_tl')
  
       end if ! if (btCount > 0)
@@ -5852,18 +5838,10 @@ contains
             transmission_ad=transmission_ad, &
             radiance=radiancedata_d,         &
             radiance_ad=radiancedata_ad,     &
-            emis_refl=emissivity_ad,         &
+            emis_refl=emissivity_local,      &
+            emis_refl_ad=emissivity_ad,      &
             init=.true.)
         if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory allocation error 1 in rttov_alloc_ad')
-        call rttov_alloc_emis_refl( &
-              allocStatus,       &
-              .true.,     &
-              emissivity_local, &
-              btCount, &
-              tvs_opts(sensorIndex),      &
-              .true.,    &
-              .true.)
-        if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory allocation error in rttov_alloc_emis_refl')
         !allocation de emmissivityLocal
       
         !  get Hyperspectral IR emissivities
@@ -5922,15 +5900,7 @@ contains
           write(*,*) 'Error in rttov_parallel_ad', errorStatus
           call utl_abort('tvs_rttov_ad')
         end if
-        call rttov_alloc_emis_refl( &
-            allocStatus,       &
-            .false.,     &
-            emissivity_local, &
-            btCount, &
-            tvs_opts(sensorIndex),      &
-            .true.,    &
-            .true.)
-        if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory deallocation error in rttov_alloc_emis_refl')
+        
         call rttov_alloc_ad(                 &
             allocStatus,                     &
             alloc=.false.,                   &
@@ -5943,7 +5913,9 @@ contains
             transmission=transmission,       &
             transmission_ad=transmission_ad, &
             radiance=radiancedata_d,         &
-            radiance_ad=radiancedata_ad )
+            radiance_ad=radiancedata_ad ,    &
+            emis_refl=emissivity_local,      &
+            emis_refl_ad=emissivity_ad )
         if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory deallocation error 1 in rttov_alloc_ad')
       end if ! if (btCount > 0)
 
@@ -6324,19 +6296,12 @@ contains
             transmission_k=transmission_k,   &
             radiance=radiancedata_d,         &
             radiance_k=radiancedata_k,       &
-            emis_refl=emissivity_k,          &
+            emis_refl=emissivity_local,      &
+            emis_refl_k=emissivity_k,        &
             init=.true.)
        
         if (allocStatus /= 0) call utl_abort('tvs_rttov_k: memory allocation error in rttov_alloc_k')
-        call rttov_alloc_emis_refl( &
-              allocStatus,       &
-              .true.,     &
-              emissivity_local, &
-              btCount, &
-              tvs_opts(sensorIndex),      &
-              .true.,    &
-              .true.)
-        if (allocStatus /= 0) call utl_abort('tvs_rttov_k: memory allocation error in rttov_alloc_emis_refl')
+        
         ! Set nthreads to actual number of threads which will be used.
         nthreads = min(mmpi_numThread, profileCount)  
   
@@ -6391,17 +6356,6 @@ contains
             obsSpaceData, tvs_satelliteName(sensorIndex), tvs_instrumentName(sensorIndex), &
             tvs_bodyIndexFromBtIndex(:,sensorIndex), sensorHeaderIndexes, btCount)
 
-        call rttov_alloc_emis_refl( &
-            allocStatus,       &
-            .false.,     &
-            emissivity_local, &
-            btCount, &
-            tvs_opts(sensorIndex),      &
-            .true.,    &
-            .true.)
-        if (allocStatus /= 0) call utl_abort('tvs_rttov_k: memory deallocation error in rttov_alloc_emis_refl')
-
-        
         ! deallocate profiledata structures
         call rttov_alloc_k(                  &
             allocStatus,                     &
@@ -6416,7 +6370,9 @@ contains
             transmission=transmission,       &
             transmission_k=transmission_k,   &
             radiance=radiancedata_d,         &
-            radiance_k=radiancedata_k )
+            radiance_k=radiancedata_k,       &
+            emis_refl=emissivity_local,      &
+            emis_refl_k=emissivity_k          )
         if (allocStatus /= 0) call utl_abort('tvs_rttov_k: memory deallocation error in rttov_alloc_k')
       end if  !if (btCount > 0)
       
