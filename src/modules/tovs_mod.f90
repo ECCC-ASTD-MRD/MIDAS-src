@@ -5041,6 +5041,7 @@ contains
             emis_refl=emissivity,                      &
             emis_refl_tl=emissivity_tl,                &
         if (allocStatus /= 0) call utl_abort('tvs_rttov_tl: memory allocation error 1 in rttov_alloc_tl')
+
         !   Prepare all input variables required by rttov.
 
         !    get Hyperspecral IR emissivities
@@ -5425,16 +5426,6 @@ contains
             emis_refl_ad=emissivity_ad,                &
             init=.true.)
         if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory allocation error 1 in rttov_alloc_ad')
-
-        call rttov_alloc_emis_refl( &
-              allocStatus,       &
-              .true.,     &
-              emissivity_local, &
-              btCount, &
-              tvs_opts(sensorIndex),      &
-              .true.,    &
-              .true.)
-        if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory allocation error in rttov_alloc_emis_refl')
 
         !allocation de emmissivityLocal
       
@@ -5898,16 +5889,6 @@ contains
         call tvs_writeJacobianAscii(profiles_k, emissivity_k, profiles, &
             obsSpaceData, tvs_satelliteName(sensorIndex), tvs_instrumentName(sensorIndex), &
             bodyIndexFromBtIndex, headerIndex, btCount)
-
-        call rttov_alloc_emis_refl( &
-            allocStatus,       &
-            .false.,     &
-            emissivity_local, &
-            btCount, &
-            tvs_opts(sensorIndex),      &
-            .true.,    &
-            .true.)
-        if (allocStatus /= 0) call utl_abort('tvs_rttov_k: memory deallocation error in rttov_alloc_emis_refl')
 
         ! deallocate profiledata structures
         call rttov_alloc_k(                  &
