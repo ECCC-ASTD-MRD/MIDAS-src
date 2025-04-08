@@ -5423,7 +5423,6 @@ contains
           profilesdata_tl(profileIndex) % t(layerIndex) = 0.5d0 * (delTT(layerIndex) + delTT(layerIndex + 1))
         end do
         delHU => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),'HU')
-        profilesdata_tl(profileIndex) % q(1:nlv_T)    = delHU(:)
         do layerIndex = 1, nlv_T - 1
           profilesdata_tl(profileIndex) % q(layerIndex) = 0.5d0 * (delHU(layerIndex) + delHU(layerIndex + 1))
         end do
@@ -5659,8 +5658,7 @@ contains
           nlevels=nlv_T,                &
           nsurfaces=1,                  &
           opts=tvs_opts(sensorIndex),   &
-          coefs=tvs_coefs(sensorIndex), &
-          init=.true.)
+          coefs=tvs_coefs(sensorIndex) )
       if (allocStatus /= 0) call utl_abort('tvs_rttov_tl: memory deallocation error in rttov_alloc_profiles')
       deallocate (sensorHeaderIndexes)
     end do sensor_loop
