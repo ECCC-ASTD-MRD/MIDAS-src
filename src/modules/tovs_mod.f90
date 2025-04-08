@@ -5694,7 +5694,7 @@ contains
     integer :: sensorIndex
     integer :: hydroChannelsCount
     integer :: ilowlvl_T,ilowlvl_M,profileCount,headerIndex,nlv_M,nlv_T
-    integer :: profileIndex, levelIndex
+    integer :: profileIndex, levelIndex, layerIndex
     integer :: Vcode
     real(8), allocatable :: tt_ad(:,:)
     real(8), allocatable :: hu_ad(:,:)
@@ -6015,9 +6015,16 @@ contains
         hu_column => col_getColumn(columnAnlInc,headerIndex,'HU')
         uu_column => col_getColumn(columnAnlInc,headerIndex,'UU')
         vv_column => col_getColumn(columnAnlInc,headerIndex,'VV')
-      
-        tt_ad(:,profileIndex) = profilesdata_ad(profileIndex) % t(:)
-        hu_ad(:,profileIndex) = profilesdata_ad(profileIndex) % q(:)
+
+        tt_ad(1,profileIndex) = tt_ad(1,profileIndex) + 0.5d0 * profilesdata_ad(profileIndex) % t(1)
+        hu_ad(1,profileIndex) = hu_ad(1,profileIndex) + 0.5d0 * profilesdata_ad(profileIndex) % q(1)
+        do levelIndex = 2, nlv_T - 1 
+          tt_ad(levelIndex,profileIndex) = tt_ad(levelIndex,profileIndex) + 0.5d0 * (profilesdata_ad(profileIndex) % t(levelIndex-1) + profilesdata_ad(profileIndex) % t(levelIndex) )
+          hu_ad(levelIndex,profileIndex) = hu_ad(levelIndex,profileIndex) + 0.5d0 * (profilesdata_ad(profileIndex) % q(levelIndex-1) + profilesdata_ad(profileIndex) % q(levelIndex) )
+        end do
+        tt_ad(nlv_T,profileIndex) = tt_ad(nlv_T,profileIndex) + 0.5d0 * profilesdata_ad(profileIndex) % t(nlv_T-1)
+        hu_ad(nlv_T,profileIndex) = hu_ad(nlv_T,profileIndex) + 0.5d0 * profilesdata_ad(profileIndex) % q(nlv_T-1)
+         
         pressure_ad(:,profileIndex) =  profilesdata_ad(profileIndex) % p_half(:)
         tg_column(1) = profilesdata_ad(profileIndex) % skin(1) % t
         tt_column(ilowlvl_T) = profilesdata_ad(profileIndex) % near_surface(1) % t2m
@@ -6027,12 +6034,16 @@ contains
  
         if (tvs_useO3FromTrials) then
           if (tvs_coefs(sensorIndex) % coef % nozone > 0) then
-            ozone_ad(:,profileIndex) = profilesdata_ad(profileIndex) % o3(:)
+            ozone_ad(1,profileIndex) = ozone_ad(1,profileIndex) + 0.5d0 * profilesdata_ad(profileIndex) % o3(1)
+            do levelIndex = 2, nlv_T - 1 
+              ozone_ad(levelIndex,profileIndex) = ozone_ad(levelIndex,profileIndex) + 0.5d0 * (profilesdata_ad(profileIndex) % o3(levelIndex-1) + profilesdata_ad(profileIndex) % o3(levelIndex) )
+            end do
+            ozone_ad(nlv_T,profileIndex) = ozone_ad(nlv_T,profileIndex) + 0.5d0 * profilesdata_ad(profileIndex) % o3(nlv_T-1)
           end if
         end if
         
         if (runObsOperatorWithClw_ad) then
-          clw_ad(:,profileIndex) = profilesdata_ad(profileIndex) % clw(:)
+          clw_ad(1:nlv_T-1,profileIndex) = profilesdata_ad(profileIndex) % clw(:)
         end if
       
         if (runObsOperatorWithHydrometeors_ad .and. btCountScatt > 0) then
