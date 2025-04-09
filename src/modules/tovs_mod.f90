@@ -2584,7 +2584,7 @@ contains
     integer :: instrum, iplatform
     integer :: sensorIndex, headmax
     integer :: profileCount, headerIndex
-    integer :: profileIndex, levelIndex, layerIndex
+    integer :: profileIndex, levelIndex
     integer :: ilowlvl_M,ilowlvl_T,nlv_M,nlv_T
     integer :: Vcode
     integer :: ierr,day,month,year,ijour,itime
@@ -2776,20 +2776,6 @@ contains
              coefs=tvs_coefs(sensorIndex),              &
              init=.true. )
         if (allocStatus /= 0) call utl_abort('tvs_fillProfiles: memory allocation error in rttov_alloc_profiles')
-        if (runObsOperatorWithHydrometeors) then
-          !call rttov_alloc_scatt_prof(                &   
-          !     allocstatus,                           &
-          !     1,                                     &
-          !     cld_profiles(headerIndex:headerIndex), &
-          !     nlv_T,                                 &
-          !     nhydro=5,                              & ! depending on what is defined in the Mie tables
-          !     nhydro_frac=1,                         & ! 1 cloud fraction for all variable or nhydro 1 cloud fraction for each variable
-          !     asw=1_jpim,                            & ! 1 => allocate
-          !     init=.true.,                           & ! initialize profiles to zero
-          !     flux_conversion=[1,2,0,0,0] )            !flux_conversion  input units: 0 (default) => kg/kg,
-                                                        ! 1,2 => kg/m2/s, optional for rain, snow
-          !if (allocStatus /= 0) call utl_abort('tvs_fillProfiles: memory allocation error in rttov_alloc_scatt_prof')
-        end if
 
         !    extract land/sea/sea-ice flag (0=land, 1=sea, 2=sea-ice)
         profiles(headerIndex) % skin(1) % surftype = tvs_ChangedStypValue(obsSpaceData,headerIndex)
@@ -2959,17 +2945,18 @@ contains
           profiles(headerIndex) % t(layerIndex) = 0.5d0 * (column_ptr(layerIndex) + column_ptr(layerIndex+1)) 
         end do
         call validateRttovProfile(profiles(headerIndex) % t, 'temperature', tmin, tmax, obsSpaceData, headerIndex) 
-        if (tvs_coefs(sensorIndex) %coef % nozone > 0) then
-          do layerIndex = 1, nlv_T - 1
-              profiles(headerIndex) % o3(layerIndex)= 0.5d0 * microg2kg * (ozone(layerIndex,profileIndex) + ozone(layerIndex+1,profileIndex)) 
-          end do
+        if (tvs_coefs(sensorIndex) %coef % nozone > 0)
+        call levels2layers(column_ptr, profiles(headerIndex) % t)
+     
+        call validateRttovProfile(profiles(headerIndex) % t, 'temperature', tmin, tmax, obsSpaceData, headerIndex) 
+        if (tvs_coefs(sensorIndex) % coef % nozone > 0) then
+          call levels2layers(ozone(:,profileIndex), profiles(headerIndex) % o3, microg2kg)
           call validateRttovProfile(profiles(headerIndex) % o3, 'ozone', o3min, o3max, obsSpaceData, headerIndex)
         end if
 
         column_ptr => col_getColumn(columnTrl, headerIndex,'HU' )
-        do layerIndex = 1, nlv_T - 1
-          profiles(headerIndex) % q(layerIndex) = 0.5d0 * (column_ptr(layerIndex) + column_ptr(layerIndex+1)) 
-        end do
+        call levels2layers(column_ptr, profiles(headerIndex) % q)
+
         call validateRttovProfile(profiles(headerIndex) % q, 'water vapor', qmin, qmax, obsSpaceData, headerIndex)
         profiles(headerIndex) % ctp = 1013.25d0
         profiles(headerIndex) % cfraction = 0.d0
@@ -3025,6 +3012,76 @@ contains
     end do sensor_loop
 
   end subroutine tvs_fillProfiles
+
+
+  !------------------------------------------------------------------------
+  !  levels2layers
+  !--------------------------------------------------------------------------
+  subroutine levels2layers(profileOnLevels, profileOnLayers, factor_opt)
+    !
+    ! :Purpose: average profiles defines (direct and tl version as it is linear)
+    !
+    implicit none
+
+    ! Arguments:
+    real(8), intent(in)  :: profileOnLevels(:)  ! vertical profile on levels
+    real(8), intent(out) :: profileOnLayers(:)  ! vertical profile on layers
+    real(8),optional, intent(in) :: factor_opt  ! scaling factor
+   
+    ! Locals:
+    integer :: nlevels, nlayers, layerIndex
+    real(8) :: factor
+    
+    nlevels = size(profileOnLevels)
+    nlayers = size(profileOnLayers)
+    
+    factor = 1.d0
+    if (present(factor_opt)) factor = factor_opt
+    
+    if (nlayers /= nlevels - 1) then
+      call utl_abort('levels2layers: incorrect vector dimensions ' // utl_str(nlevels) // " " // utl_str(nlayers))
+    end if
+
+    do layerIndex = 1, nlayers
+      profileOnLayers(layerIndex) = factor * 0.5d0 * ( profileOnLevels(layerIndex) + profileOnLevels(layerIndex+1) )
+    end do
+   
+  end subroutine levels2layers
+
+  !------------------------------------------------------------------------
+  !  levels2layers_ad
+  !--------------------------------------------------------------------------
+  subroutine levels2layers_ad(profileOnLevels_ad, profileOnLayers_ad, factor_opt)
+    !
+    ! :Purpose: adjoint of levels2layers
+    !
+    implicit none
+
+    ! Arguments:
+    real(8), intent(out)   :: profileOnLevels_ad(:)  ! adjoint of vertical profile on levels
+    real(8), intent(inout) :: profileOnLayers_ad(:)  ! adjoint of vertical profile on layers
+    real(8),optional, intent(in) :: factor_opt      ! scaling factor
+    
+    ! Locals:
+    integer :: nlevels, nlayers, levelIndex
+    real(8) :: factor
+    
+    nlevels = size(profileOnLevels_ad)
+    nlayers = size(profileOnLayers_ad)
+    factor = 1.d0
+    if (present(factor_opt)) factor = factor_opt
+    
+    if (nlayers /= nlevels -1) then
+      call utl_abort('levels2layers_ad: incorrect vector dimensions ' // utl_str(nlevels) // " " // utl_str(nlayers))
+    end if
+    
+    profileOnLevels_ad(1) = profileOnLevels_ad(1) + factor * 0.5d0 * profileOnLayers_ad(1)
+    do levelIndex= 2, nlevels - 1
+      profileOnLevels_ad(levelIndex) = profileOnLevels_ad(levelIndex) + factor * 0.5d0 * ( profileOnLayers_ad(levelIndex-1) + profileOnLayers_ad(levelIndex) )
+    end do
+    profileOnLevels_ad(nlevels) = profileOnLevels_ad(nlevels) + factor * 0.5d0 * profileOnLayers_ad(nlayers)
+  
+  end subroutine levels2layers_ad
 
   !--------------------------------------------------------------------------
   !  tvs_getCorrectedSatelliteAzimuth
@@ -3410,7 +3467,6 @@ contains
       
       if (btCountScatt > 0) then
          
-        
         call rttov_alloc_direct(             &
             allocStatus,                     &
             alloc=.true.,                    &
@@ -5212,7 +5268,7 @@ contains
     integer :: allocStatus
     integer :: sensorIndex
     integer :: hydroChannelsCount
-    integer :: ilowlvl_M,ilowlvl_T,profileCount,headerIndex,levelIndex,nlv_M,nlv_T, layerIndex
+    integer :: ilowlvl_M,ilowlvl_T,profileCount,headerIndex,levelIndex,nlv_M,nlv_T
     integer :: profileIndex
     integer :: Vcode
     character(len=4) :: ozoneVarName
@@ -5348,9 +5404,7 @@ contains
         if (tvs_coefs(sensorIndex) % coef % nozone > 0) then
           if (tvs_useO3FromTrials_tl) then
             delO3 => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),trim(ozoneVarName))
-            do layerIndex = 1, nlv_T - 1
-              profilesdata_tl(profileIndex) % o3(layerIndex) = 0.5d0 *  1.0d-9 * (delO3(layerIndex) + delO3(layerIndex + 1))
-            end do
+            call levels2layers(delO3, profilesdata_tl(profileIndex) % o3, 1.0d-9)
           end if
         end if
 
@@ -5358,10 +5412,7 @@ contains
         if (runObsOperatorWithClw_tl) then 
           if (surfTypeIsWater(profileIndex)) then
             delCLW => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),'LWCR')
-            !profilesdata_tl(profileIndex) % clw(1:nlv_T)  = delCLW(:) * tvs_cloudScaleFactor_tl
-            do layerIndex = 1, nlv_T - 1
-              profilesdata_tl(profileIndex) % clw(layerIndex) = 0.5d0 * tvs_cloudScaleFactor_tl * (delCLW(layerIndex) + delCLW(layerIndex + 1))
-            end do
+            call levels2layers(delCLW, profilesdata_tl(profileIndex) % clw, tvs_cloudScaleFactor_tl)
           else
             profilesdata_tl(profileIndex) % clw(1:nlv_T-1)  = 0.d0
           end if
@@ -5372,34 +5423,34 @@ contains
             ! rain flux
             if (col_varExist(columnAnlInc,'RF')) then
               delRF => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),'RF')
-              !cld_profiles_tl(profileIndex) % hydro(1:nlv_T,1) = delRF(:) * tvs_cloudScaleFactor_tl
+              call levels2layers(delRF, profilesdata_tl(profileIndex) % hydro(1,:), tvs_cloudScaleFactor_tl)
             else
-              !cld_profiles_tl(profileIndex) % hydro(1:nlv_T,1) = 0.0d0
+              profilesdata_tl(profileIndex) % hydro(1,:) = 0.0d0
             end if
 
             ! snow flux
             if (col_varExist(columnAnlInc,'SF')) then
               delSF => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),'SF')
-              !cld_profiles_tl(profileIndex) % hydro(1:nlv_T,2)  = delSF(:) * tvs_cloudScaleFactor_tl
+              call levels2layers(delSF, profilesdata_tl(profileIndex) % hydro(2,:), tvs_cloudScaleFactor_tl)
             else
-              !cld_profiles_tl(profileIndex) % hydro(1:nlv_T,2) = 0.0d0
+              profilesdata_tl(profileIndex) % hydro(2,:) = 0.0d0
             end if
 
             ! graupel
-            !cld_profiles_tl(profileIndex) % hydro(1:nlv_T,3)  = 0.d0 ! no information for graupel
+            profilesdata_tl(profileIndex) % hydro(3,:) = 0.0d0 ! no information for graupel
 
             ! cloud liquid water content
             delCLW => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),'LWCR')
-            !cld_profiles_tl(profileIndex) % hydro(1:nlv_T,4) = delCLW(:) * tvs_cloudScaleFactor_tl
+            call levels2layers(delCLW, profilesdata_tl(profileIndex) % hydro(4,:), tvs_cloudScaleFactor_tl)
 
             ! cloud ice water content
             delCIW => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),'IWCR')
-            !cld_profiles_tl(profileIndex) % hydro(1:nlv_T,5)  = delCIW(:) * tvs_cloudScaleFactor_tl
+            call levels2layers(delCIW, profilesdata_tl(profileIndex) % hydro(5,:), tvs_cloudScaleFactor_tl)
           else
-            !cld_profiles_tl(profileIndex) % hydro(1:nlv_T,1:5)  = 0.d0
+            profilesdata_tl(profileIndex) % hydro(1:5,:) = 0.0d0
           end if ! surfTypeIsWater
 
-          !cld_profiles_tl(profileIndex) % hydro_frac(1:nlv_T,1) = 0.d0   ! no perturbation on cloud fraction as it is a binary variable (or or 1.0) in this implementation
+          profilesdata_tl(profileIndex) % hydro_frac(:,1:nlv_T-1) = 0.d0   ! no perturbation on cloud fraction as it is a binary variable (0.0 or 1.0) in this implementation
         end if ! if (runObsOperatorWithHydrometeors_tl)
         
         profilesdata_tl(profileIndex) % ctp             = 0.0d0
@@ -5419,13 +5470,9 @@ contains
         delP => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),'P_T')
         profilesdata_tl(profileIndex) % p_half(1:nlv_T)    = delP(:) * MPC_MBAR_PER_PA_R8
         delTT => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),'TT')
-        do layerIndex = 1, nlv_T - 1
-          profilesdata_tl(profileIndex) % t(layerIndex) = 0.5d0 * (delTT(layerIndex) + delTT(layerIndex + 1))
-        end do
+        call levels2layers(delTT, profilesdata_tl(profileIndex) % t)
         delHU => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),'HU')
-        do layerIndex = 1, nlv_T - 1
-          profilesdata_tl(profileIndex) % q(layerIndex) = 0.5d0 * (delHU(layerIndex) + delHU(layerIndex + 1))
-        end do
+        call levels2layers(delHU, profilesdata_tl(profileIndex) % q)
         if (runObsOperatorWithHydrometeors_tl) then
           !cld_profiles_tl(profileIndex) % ph (1) = 0.d0
           !cld_profiles_tl(profileIndex) % cfrac = 0.d0
@@ -5453,8 +5500,8 @@ contains
             transmission_tl=transmission_tl, &
             radiance=radiancedata_d,         &
             radiance_tl=radiancedata_tl,     &
-            emis_refl=emissivity_local,         &
-            emis_refl_tl=emissivity_tl,         &
+            emis_refl=emissivity_local,      &
+            emis_refl_tl=emissivity_tl,      &
             init=.true.)
          if (allocStatus /= 0) call utl_abort('tvs_rttov_tl: memory allocation error 1 in rttov_alloc_tl')
         !   Prepare all input variables required by rttov.
@@ -5697,7 +5744,7 @@ contains
     integer :: sensorIndex
     integer :: hydroChannelsCount
     integer :: ilowlvl_T,ilowlvl_M,profileCount,headerIndex,nlv_M,nlv_T
-    integer :: profileIndex, levelIndex, layerIndex
+    integer :: profileIndex, levelIndex
     integer :: Vcode
     real(8), allocatable :: tt_ad(:,:)
     real(8), allocatable :: hu_ad(:,:)
@@ -6022,14 +6069,8 @@ contains
         uu_column => col_getColumn(columnAnlInc,headerIndex,'UU')
         vv_column => col_getColumn(columnAnlInc,headerIndex,'VV')
 
-        tt_ad(1,profileIndex) = tt_ad(1,profileIndex) + 0.5d0 * profilesdata_ad(profileIndex) % t(1)
-        hu_ad(1,profileIndex) = hu_ad(1,profileIndex) + 0.5d0 * profilesdata_ad(profileIndex) % q(1)
-        do levelIndex = 2, nlv_T - 1 
-          tt_ad(levelIndex,profileIndex) = tt_ad(levelIndex,profileIndex) + 0.5d0 * (profilesdata_ad(profileIndex) % t(levelIndex-1) + profilesdata_ad(profileIndex) % t(levelIndex) )
-          hu_ad(levelIndex,profileIndex) = hu_ad(levelIndex,profileIndex) + 0.5d0 * (profilesdata_ad(profileIndex) % q(levelIndex-1) + profilesdata_ad(profileIndex) % q(levelIndex) )
-        end do
-        tt_ad(nlv_T,profileIndex) = tt_ad(nlv_T,profileIndex) + 0.5d0 * profilesdata_ad(profileIndex) % t(nlv_T-1)
-        hu_ad(nlv_T,profileIndex) = hu_ad(nlv_T,profileIndex) + 0.5d0 * profilesdata_ad(profileIndex) % q(nlv_T-1)
+        call levels2layers_ad(tt_ad(:,profileIndex), profilesdata_ad(profileIndex) % t)
+        call levels2layers_ad(hu_ad(:,profileIndex), profilesdata_ad(profileIndex) % q)
          
         pressure_ad(:,profileIndex) =  profilesdata_ad(profileIndex) % p_half(:)
         tg_column(1) = profilesdata_ad(profileIndex) % skin(1) % t
@@ -6040,11 +6081,7 @@ contains
  
         if (tvs_useO3FromTrials) then
           if (tvs_coefs(sensorIndex) % coef % nozone > 0) then
-            ozone_ad(1,profileIndex) = ozone_ad(1,profileIndex) + 0.5d0 * profilesdata_ad(profileIndex) % o3(1)
-            do levelIndex = 2, nlv_T - 1 
-              ozone_ad(levelIndex,profileIndex) = ozone_ad(levelIndex,profileIndex) + 0.5d0 * (profilesdata_ad(profileIndex) % o3(levelIndex-1) + profilesdata_ad(profileIndex) % o3(levelIndex) )
-            end do
-            ozone_ad(nlv_T,profileIndex) = ozone_ad(nlv_T,profileIndex) + 0.5d0 * profilesdata_ad(profileIndex) % o3(nlv_T-1)
+            call levels2layers_ad(ozone_ad(:,profileIndex), profilesdata_ad(profileIndex) % o3)
           end if
         end if
         
@@ -6053,10 +6090,10 @@ contains
         end if
       
         if (runObsOperatorWithHydrometeors_ad .and. btCountScatt > 0) then
-          !rf_ad(:,profileIndex)  = cld_profiles_ad(profileIndex) % hydro(:,1)
-          !sf_ad(:,profileIndex)  = cld_profiles_ad(profileIndex) % hydro(:,2)
-          !clwScatt_ad(:,profileIndex) = cld_profiles_ad(profileIndex) % hydro(:,4)
-          !ciw_ad(:,profileIndex) = cld_profiles_ad(profileIndex) % hydro(:,5)
+          call levels2layers_ad(rf_ad(:,profileIndex), profilesdata_ad(profileIndex) % hydro(1,:))
+          call levels2layers_ad(sf_ad(:,profileIndex), profilesdata_ad(profileIndex) % hydro(2,:))
+          call levels2layers_ad(clwScatt_ad(:,profileIndex), profilesdata_ad(profileIndex) % hydro(4,:))
+          call levels2layers_ad(ciw_ad(:,profileIndex), profilesdata_ad(profileIndex) % hydro(5,:))
         end if
       end do
 
