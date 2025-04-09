@@ -2935,7 +2935,6 @@ contains
               profiles(headerIndex) % hydro(hydro_index_snow,layerIndex) > qlim_getMinValueCloud('SF') .or. &
               profiles(headerIndex) % hydro(hydro_index_clw,layerIndex) > qlim_getMinValueCloud('LWCR') .or. &
               profiles(headerIndex) % hydro(hydro_index_ciw,layerIndex) > qlim_getMinValueCloud('IWCR')) then
-
             ! set to overcast cloud, if CLDR not part of control variables
             if (col_varExist(columnTrl,'CLDR')) then
               profiles(headerIndex) % hydro_frac(1,layerIndex) = cloudFraction(layerIndex)
@@ -2980,6 +2979,76 @@ contains
     deallocate(IrHeaderIndexesList)
 
   end subroutine tvs_fillProfiles
+
+
+  !------------------------------------------------------------------------
+  !  levels2layers
+  !--------------------------------------------------------------------------
+  subroutine levels2layers(profileOnLevels, profileOnLayers, factor_opt)
+    !
+    ! :Purpose: average profiles defines (direct and tl version as it is linear)
+    !
+    implicit none
+
+    ! Arguments:
+    real(8), intent(in)  :: profileOnLevels(:)  ! vertical profile on levels
+    real(8), intent(out) :: profileOnLayers(:)  ! vertical profile on layers
+    real(8),optional, intent(in) :: factor_opt  ! scaling factor
+   
+    ! Locals:
+    integer :: nlevels, nlayers, layerIndex
+    real(8) :: factor
+    
+    nlevels = size(profileOnLevels)
+    nlayers = size(profileOnLayers)
+    
+    factor = 1.d0
+    if (present(factor_opt)) factor = factor_opt
+    
+    if (nlayers /= nlevels - 1) then
+      call utl_abort('levels2layers: incorrect vector dimensions ' // utl_str(nlevels) // " " // utl_str(nlayers))
+    end if
+
+    do layerIndex = 1, nlayers
+      profileOnLayers(layerIndex) = factor * 0.5d0 * ( profileOnLevels(layerIndex) + profileOnLevels(layerIndex+1) )
+    end do
+   
+  end subroutine levels2layers
+
+  !------------------------------------------------------------------------
+  !  levels2layers_ad
+  !--------------------------------------------------------------------------
+  subroutine levels2layers_ad(profileOnLevels_ad, profileOnLayers_ad, factor_opt)
+    !
+    ! :Purpose: adjoint of levels2layers
+    !
+    implicit none
+
+    ! Arguments:
+    real(8), intent(out)   :: profileOnLevels_ad(:)  ! adjoint of vertical profile on levels
+    real(8), intent(inout) :: profileOnLayers_ad(:)  ! adjoint of vertical profile on layers
+    real(8),optional, intent(in) :: factor_opt      ! scaling factor
+    
+    ! Locals:
+    integer :: nlevels, nlayers, levelIndex
+    real(8) :: factor
+    
+    nlevels = size(profileOnLevels_ad)
+    nlayers = size(profileOnLayers_ad)
+    factor = 1.d0
+    if (present(factor_opt)) factor = factor_opt
+    
+    if (nlayers /= nlevels -1) then
+      call utl_abort('levels2layers_ad: incorrect vector dimensions ' // utl_str(nlevels) // " " // utl_str(nlayers))
+    end if
+    
+    profileOnLevels_ad(1) = profileOnLevels_ad(1) + factor * 0.5d0 * profileOnLayers_ad(1)
+    do levelIndex= 2, nlevels - 1
+      profileOnLevels_ad(levelIndex) = profileOnLevels_ad(levelIndex) + factor * 0.5d0 * ( profileOnLayers_ad(levelIndex-1) + profileOnLayers_ad(levelIndex) )
+    end do
+    profileOnLevels_ad(nlevels) = profileOnLevels_ad(nlevels) + factor * 0.5d0 * profileOnLayers_ad(nlayers)
+  
+  end subroutine levels2layers_ad
 
   !--------------------------------------------------------------------------
   !  tvs_getCorrectedSatelliteAzimuth
