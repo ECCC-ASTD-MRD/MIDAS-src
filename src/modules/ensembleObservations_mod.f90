@@ -1689,7 +1689,7 @@ CONTAINS
         channelIndex = utl_findloc(tvs_ichan(:,sensorIndex), channelIndex)
         if (channelIndex > 0 .and. ensObs%assFlag(obsIndex)==1) then
           call max_transmission(tvs_transmission(headerIndex), numTovsLevels, &
-                                channelIndex, profiles(headerIndex)%p, ensObs%vertLocation(obsIndex))
+                                channelIndex, profiles(headerIndex)%p_half, ensObs%vertLocation(obsIndex))
           if(mmpi_myid == 0 .and. verbose) then
             write(*,*) 'eob_setVertLocation for tovs: ', codType(obsIndex), &
                        obsPPP(obsIndex), 0.01*exp(ensObs%vertLocation(obsIndex))

@@ -2941,11 +2941,6 @@ contains
         end if
         
         column_ptr => col_getColumn(columnTrl, headerIndex,'TT' )
-        do layerIndex = 1, nlv_T - 1
-          profiles(headerIndex) % t(layerIndex) = 0.5d0 * (column_ptr(layerIndex) + column_ptr(layerIndex+1)) 
-        end do
-        call validateRttovProfile(profiles(headerIndex) % t, 'temperature', tmin, tmax, obsSpaceData, headerIndex) 
-        if (tvs_coefs(sensorIndex) %coef % nozone > 0)
         call levels2layers(column_ptr, profiles(headerIndex) % t)
      
         call validateRttovProfile(profiles(headerIndex) % t, 'temperature', tmin, tmax, obsSpaceData, headerIndex) 
