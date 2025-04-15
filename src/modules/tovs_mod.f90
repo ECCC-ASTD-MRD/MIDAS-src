@@ -3221,7 +3221,6 @@ contains
 
         !   2.3  Compute radiance with rttov_direct
 
-
         ! run clear-sky RTTOV, save the radiances in OBS_BTCL of obsSpaceData
         if (runObsOperatorWithClw  .and. obs_columnActive_RB(obsSpaceData, OBS_BTCL)) then
 
