@@ -2633,7 +2633,12 @@ contains
          (tvs_numMWInstrumUsingCLW  > 0 .and. tvs_numMWInstrumUsingHydrometeors == 0 .and. &
             .not. tvs_mwAllskyAssim) .or. &
          (tvs_numMWInstrumUsingCLW == 0 .and. tvs_numMWInstrumUsingHydrometeors  > 0 .and. &
-            .not. tvs_mwAllskyAssim) ) then
+         .not. tvs_mwAllskyAssim) ) then
+      write(*,*) (tvs_numMWInstrumUsingCLW == 0 .and. tvs_numMWInstrumUsingHydrometeors == 0 .and. tvs_mwAllskyAssim)
+      write(*,*) (tvs_numMWInstrumUsingCLW  > 0 .and. tvs_numMWInstrumUsingHydrometeors == 0 .and. .not. tvs_mwAllskyAssim)
+      write(*,*) (tvs_numMWInstrumUsingCLW == 0 .and. tvs_numMWInstrumUsingHydrometeors  > 0 .and. .not. tvs_mwAllskyAssim)
+      write(*,*) tvs_numMWInstrumUsingCLW, tvs_numMWInstrumUsingHydrometeors, tvs_mwAllskyAssim
+      call flush(6)
       call utl_abort('tvs_fillProfiles: number of instrument to use CLW/hydrometeors do not match ' // &
                      'all-sky namelist variable.')
     end if
@@ -5045,14 +5050,14 @@ contains
     integer,                         intent(in)    :: sensorHeaderIndexes(:)   ! Sensor obsSpaceData header indexes
    
     ! Locals:
-    character(len=4)               :: cmyidx, cmyidy, strNumLev
+    character(len=4)               :: cmyidx, cmyidy, strNumLev, strNumLay
     character(len=9)               :: cmyid
     character(len=1024)            :: fileName
     integer                        :: btIndex, bodyIndex
     integer(8)                     :: obsIdd, obsIdo
     integer                        :: profileIndex, headerIndex
-    integer                        :: err, iunit, numLev
-    integer, external              :: fnom,fclos
+    integer                        :: err, iunit, numLev, numLay
+    integer, external              :: fnom, fclos
     character(len = 12), parameter :: dirName = 'tvs_jacobian'
 
     err = clib_isdir(trim(dirName))
@@ -5083,8 +5088,8 @@ contains
       if (bodyIndex > 0) then
         obsIdd = obs_bodyPrimaryKey(obsSpaceData, bodyIndex)
 
-        if (size(profiles(headerIndex) % p_half(:)) /= size(jacobian(btIndex) % t(:)) .or. &
-            size(profiles(headerIndex) % p_half(:)) /= size(jacobian(btIndex) % q(:)) .or. &
+        if (size(profiles(headerIndex) % p(:)) /= size(jacobian(btIndex) % t(:)) .or. &
+            size(profiles(headerIndex) % p(:)) /= size(jacobian(btIndex) % q(:)) .or. &
             size(profiles(headerIndex) % p_half(:)) /= size(jacobian(btIndex) % p_half(:))) then
           call utl_abort('tvs_writeJacobianAscii: Number of pressure levels does not match ' // &
                           'the number of model levels in Jacobian')
@@ -5092,12 +5097,14 @@ contains
 
         numLev = size(profiles(headerIndex) % p_half(:))
         write (strNumLev,'(I4)') numLev
+        numLay = size(profiles(headerIndex) % p(:))
+        write (strNumLay,'(I4)') numLay
 
         write(iunit,'(I20, I20, F16.2, F16.2, I4, ' &
                       // trim(strNumLev) // 'E16.5E2, ' // &
                       'E16.5E2, E16.5E2, E16.5E2, ' &
-                      // trim(strNumLev) // 'E16.5E2,' &
-                      // trim(strNumLev) // 'E16.5E2,' &
+                      // trim(strNumLay) // 'E16.5E2,' &
+                      // trim(strNumLay) // 'E16.5E2,' &
                       // trim(strNumLev) // 'E16.5E2)') &
               obsIdo, obsIdd, profiles(headerIndex) % latitude, profiles(headerIndex) % longitude, numLev, &
               profiles(headerIndex) % p_half(:), &
@@ -5954,8 +5961,7 @@ contains
             transmission_ad=transmission_ad, &
             radiance=radiancedata_d,         &
             radiance_ad=radiancedata_ad ,    &
-            emis_refl=emissivity_local,      &
-            emis_refl_ad=emissivity_ad )
+            emis_refl=emissivity_local        )
         if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory deallocation error 1 in rttov_alloc_ad')
       end if ! if (btCount > 0)
 
@@ -6107,16 +6113,13 @@ contains
         deallocate(surfTypes)
       end if
     
-      !call rttov_alloc_ad(                   &
-      !      allocStatus,                     &
-      !      alloc=.false.,                   &
-      !      nprofiles=profileCount,          &
-      !      nchanprof=btCount,               &
-      !      nlevels=nlv_T,                   &
-      !      nsurfaces=1,                     &
-      !      opts=tvs_opts(sensorIndex),      &
-      !      coefs=tvs_coefs(sensorIndex) )
-      !if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory deallocation error 1 in rttov_alloc_ad')
+      call rttov_alloc_emis_refl( &
+              allocStatus,        &
+              .false.,            &
+              emissivity_ad,      &
+              btCount,            &
+              tvs_opts(sensorIndex) )
+      if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory deallocation error 1 in rttov_alloc_ad')
 
       call rttov_alloc_profiles(        &
           allocStatus,                  &
