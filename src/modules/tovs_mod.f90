@@ -3152,7 +3152,7 @@ contains
     type (rttov_emis_refl), pointer  :: emissivity_local(:)     ! emissivity structure with input and output
     type (rttov_emis_refl), pointer :: emissivity_localScatt(:) ! emissivity structure with input and output
     type (rttov_emis_refl), pointer :: emissivityOneProfile(:)  ! emissivity structure with input and output
-    type (rttov_chanprof), allocatable :: chanprof1(:)
+    type (rttov_chanprof), pointer :: chanprof1(:)
     type (rttov_radiance) :: radiancedata_d, radiancedata_d1, radiancedata_dScatt
     type (rttov_transmission) :: transmission, transmission1
     logical, allocatable  :: lchannelSubset(:,:)
@@ -3275,31 +3275,26 @@ contains
 
         if (bgckMode .and. tvs_isInstrumHyperSpectral(instrum)) then
           write(*,*) 'for bgck IR: call rttov_parallel_direct for each profile...'
-
-          ! allocate transmitance structure for 1 profile
-          call rttov_alloc_transmission(err=allocStatus, alloc=.true., transmission=transmission1, nlevels=nlv_T, &
-              nchanprof=tvs_nchan(sensorIndex), init=.true., direct=.true., opts=tvs_opts(sensorIndex))
-          if (allocStatus /= 0) call utl_abort('tvs_rttov: memory allocation error in rttov_alloc_transmission')
-          ! allocate radiance structure for 1 profile
-          call rttov_alloc_radiance (err=allocStatus, alloc=.true., nchanprof=tvs_nchan(sensorIndex), radiance=radiancedata_d1, &
-              nlevels=nlv_T, init=.true., direct=.true., opts=tvs_opts(sensorIndex))
-          if (allocStatus /= 0) call utl_abort('tvs_rttov: memory allocation error in rttov_alloc_radiance')
-          call rttov_alloc_emis_refl( &
-              err=allocStatus,       &
-              alloc=.true.,          &
-              emis_refl=emissivityOneProfile, &
-              nchanprof=tvs_nchan(sensorIndex), &
-              opts=tvs_opts(sensorIndex),      &
-              direct=.true.,    &
+          call rttov_alloc_direct(           &
+              allocStatus,                   &
+              .true.,                        &
+              tvs_nchan(sensorIndex),        &
+              1,                             &
+              nlv_T,                         &
+              1,                             &
+              tvs_opts(sensorIndex),         &
+              tvs_coefs(sensorIndex),        &
+              chanprof=chanprof1,            &
+              emis_refl=emissivityOneProfile,&
+              transmission=transmission1,    &
+              radiance=radiancedata_d1,      &
               init=.true.)
-          if (allocStatus /= 0) call utl_abort('tvs_rttov: memory allocation error in rttov_alloc_emis_refl')
-          ! allocate chanprof for 1 profile
-          allocate(chanprof1(tvs_nchan(sensorIndex)))
+          if (allocStatus /= 0) call utl_abort('tvs_rttov: memory allocation error in rttov_alloc_direct')
+          ! chanprof initialized for one profile
           do channelIndex = 1, tvs_nchan(sensorIndex)
             chanprof1(channelIndex) % prof = 1
             chanprof1(channelIndex) % chan = channelIndex
           end do
-          
           do profileIndex2 = 1, profileCount
             tb1 = 1 + (profileIndex2-1) * tvs_nchan(sensorIndex) 
             tb2 = profileIndex2 * tvs_nchan(sensorIndex)
@@ -3335,25 +3330,22 @@ contains
             
           end do
 
-          ! transmittance deallocation for 1 profile
-          deallocate(chanprof1)
-          ! transmittance deallocation for 1 profile
-          call rttov_alloc_transmission(err=allocStatus, alloc=.false., transmission=transmission1, nlevels=nlv_T, &
-              nchanprof=tvs_nchan(sensorIndex), init=.true., direct=.true., opts=tvs_opts(sensorIndex))
-          if (allocStatus /= 0) call utl_abort('tvs_rttov: memory deallocation error in rttov_alloc_transmission')
-          ! radiance deallocation for 1 profile
-          call rttov_alloc_radiance (err=allocStatus, alloc=.false., nchanprof=tvs_nchan(sensorIndex), radiance=radiancedata_d1, &
-              nlevels=nlv_T, init=.true., direct=.true., opts=tvs_opts(sensorIndex))
-          if (allocStatus /= 0) call utl_abort('tvs_rttov: memory deallocation error in rttov_alloc_radiance')
-          call rttov_alloc_emis_refl( &
-              err=allocStatus,       &
-              alloc=.false.,          &
-              emis_refl=emissivityOneProfile, &
-              nchanprof=tvs_nchan(sensorIndex), &
-              opts=tvs_opts(sensorIndex),      &
-              direct=.true.,    &
+          call rttov_alloc_direct(           &
+              allocStatus,                   &
+              .false.,                       &
+              tvs_nchan(sensorIndex),        &
+              1,                             &
+              nlv_T,                         &
+              1,                             &
+              tvs_opts(sensorIndex),         &
+              tvs_coefs(sensorIndex),        &
+              chanprof=chanprof1,            &
+              emis_refl=emissivityOneProfile,&
+              transmission=transmission1,    &
+              radiance=radiancedata_d1,      &
               init=.true.)
-          if (allocStatus /= 0) call utl_abort('tvs_rttov: memory deallocation error in rttov_alloc_emis_refl')
+          if (allocStatus /= 0) call utl_abort('tvs_rttov: memory deallocation error in rttov_alloc_direct')
+
         else
 
           ! run clear-sky RTTOV, save the radiances in OBS_BTCL of obsSpaceData 
@@ -3937,12 +3929,12 @@ contains
     implicit none
    
     ! Arguments:
-    integer, intent(in)                :: nprf                     ! Number of profiles
-    integer, intent(in)                :: btCount                  ! Total number of observations treated
-    type(rttov_emis_refl), intent(out) :: surfem1                  ! IR surface emissivity estimate (0-1)
-    integer, intent(in)                :: nchn                     ! Number of channels
-    integer, intent(in)                :: sensorindex              ! Sensor number
-    integer, intent(in)                :: sensorHeaderIndexes(nprf)! header indexes of radiance observations for the currently processed sensor
+    integer, intent(in)                  :: nprf                     ! Number of profiles
+    integer, intent(in)                  :: btCount                  ! Total number of observations treated
+    type(rttov_emis_refl), intent(inout) :: surfem1                  ! IR surface emissivity estimate (0-1)
+    integer, intent(in)                  :: nchn                     ! Number of channels
+    integer, intent(in)                  :: sensorindex              ! Sensor number
+    integer, intent(in)                  :: sensorHeaderIndexes(nprf)! header indexes of radiance observations for the currently processed sensor
 
     ! Locals:
     integer :: allocStatus
