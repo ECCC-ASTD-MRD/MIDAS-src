@@ -3435,9 +3435,8 @@ contains
           
           tvs_transmission(headerIndex) % tau_total(channelIndex) = &
               transmission % tau_total(btIndex)
-
           if (allocated(tvs_emissivity)) then
-            tvs_emissivity(channelIndex,headerIndex) = emissivity_local(1) % emis_out(btIndex)
+            tvs_emissivity(channelIndex,headerIndex) = emissivity_local(1) % emis_in(btIndex)
           end if
           
         end do
