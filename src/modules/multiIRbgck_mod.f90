@@ -2473,15 +2473,14 @@ contains
 
     ! Locals:
     type (rttov_profile), pointer :: profiles(:)
-    type (rttov_chanprof)  :: chanprof(3)
-    logical :: calcemis  (3)
+    type (rttov_chanprof),pointer :: chanprof(:)
     integer :: list_sensor (3), errorStatus, allocStatus
     integer, save :: idiasi_old=-1
     integer :: ich
     integer :: ichan_avhrr (NIR)
     type (rttov_transmission) :: transmission
     type (rttov_radiance)     :: radiancedata_d
-    type (rttov_emis_refl)    :: emissivity(1)
+    type (rttov_emis_refl),pointer :: emissivity(:)
     integer :: nchannels
     integer :: nlevels, iptobs(1)
 
@@ -2519,15 +2518,6 @@ contains
 
     nchannels = NIR
 
-    calcemis(:) = .false.
-    emissivity(1) % emis_in(1:3) = surfem1_avhrr(1:3)
-    ! Build the list of channels/profiles indices
-
-    do  ich = 1, nchannels
-      chanprof(ich) % prof = 1
-      chanprof(ich) % chan = ich
-    end do
-  
     call rttov_alloc_direct(         &
          allocStatus,                &
          alloc=.true.,               &
@@ -2539,10 +2529,19 @@ contains
          coefs=coefs_avhrr,          &
          transmission=transmission,  &
          radiance=radiancedata_d,    &
+         emis_refl=emissivity,       &
+         chanprof=chanprof,          &
          init=.true.)
-
     if (allocStatus /= 0) call utl_abort('tovs_rttov_avhrr_for_IASI: memory allocation error in rttov_alloc_direct')
-    
+    emissivity(1) % calc_emis(1:3) = .false.
+    emissivity(1) % emis_in(1:3) = surfem1_avhrr(1:3)
+    ! Build the list of channels/profiles indices
+
+    do  ich = 1, nchannels
+      chanprof(ich) % prof = 1
+      chanprof(ich) % chan = ich
+    end do
+
     call rttov_direct(         &
          errorStatus,          & ! out
          tvs_opts(1),          & ! in
@@ -2572,7 +2571,9 @@ contains
          opts=tvs_opts(1),           &
          coefs=coefs_avhrr,          &
          transmission=transmission,  &
-         radiance=radiancedata_d )
+         radiance=radiancedata_d,    &
+         emis_refl=emissivity,       &
+         chanprof=chanprof            )
 
     if (allocStatus /= 0) call utl_abort('tovs_rttov_avhrr_for_IASI: memory deallocation error in rttov_alloc_direct')
 
