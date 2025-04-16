@@ -3312,18 +3312,22 @@ contains
             ! copy contents of single profile structures into complete structures
             transmission % tau_total(tb1:tb2)             = transmission1 % tau_total(:)
             transmission % tau_levels(:,tb1:tb2)          = transmission1 % tau_levels(:,:)
-            transmission % tausun_levels_path1(:,tb1:tb2) = transmission1 % tausun_levels_path1(:,:)
-            transmission % tausun_levels_path2(:,tb1:tb2) = transmission1 % tausun_levels_path2(:,:)
-            transmission % tausun_total_path1(tb1:tb2)    = transmission1 % tausun_total_path1(:)
-            transmission % tausun_total_path2(tb1:tb2)    = transmission1 % tausun_total_path2(:)
+            if (associated(transmission1 % tausun_levels)) then
+              transmission % tausun_levels_path1(:,tb1:tb2) = transmission1 % tausun_levels_path1(:,:)
+              transmission % tausun_levels_path2(:,tb1:tb2) = transmission1 % tausun_levels_path2(:,:)
+              transmission % tausun_total_path1(tb1:tb2)    = transmission1 % tausun_total_path1(:)
+              transmission % tausun_total_path2(tb1:tb2)    = transmission1 % tausun_total_path2(:)
+            end if
             radiancedata_d % clear(tb1:tb2)      = radiancedata_d1 % clear(:)
             radiancedata_d % total(tb1:tb2)      = radiancedata_d1 % total(:)
             radiancedata_d % bt_clear(tb1:tb2)   = radiancedata_d1 % bt_clear(:)
             radiancedata_d % bt(tb1:tb2)         = radiancedata_d1 % bt(:)
-            radiancedata_d % refl_clear(tb1:tb2) = radiancedata_d1 % refl_clear(:)
-            radiancedata_d % refl(tb1:tb2)       = radiancedata_d1 % refl(:)
-            radiancedata_d % overcast(:,tb1:tb2) = radiancedata_d1 % overcast(:,:)
             radiancedata_d % cloudy(tb1:tb2)     = radiancedata_d1 % cloudy(:)
+            radiancedata_d % overcast(:,tb1:tb2) = radiancedata_d1 % overcast(:,:)
+            if (associated(radiancedata_d1 % refl_clear)) then
+              radiancedata_d % refl_clear(tb1:tb2) = radiancedata_d1 % refl_clear(:)
+              radiancedata_d % refl(tb1:tb2)       = radiancedata_d1 % refl(:)
+            end if
             
           end do
 
