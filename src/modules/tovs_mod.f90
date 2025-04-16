@@ -2634,11 +2634,8 @@ contains
             .not. tvs_mwAllskyAssim) .or. &
          (tvs_numMWInstrumUsingCLW == 0 .and. tvs_numMWInstrumUsingHydrometeors  > 0 .and. &
          .not. tvs_mwAllskyAssim) ) then
-      write(*,*) (tvs_numMWInstrumUsingCLW == 0 .and. tvs_numMWInstrumUsingHydrometeors == 0 .and. tvs_mwAllskyAssim)
-      write(*,*) (tvs_numMWInstrumUsingCLW  > 0 .and. tvs_numMWInstrumUsingHydrometeors == 0 .and. .not. tvs_mwAllskyAssim)
-      write(*,*) (tvs_numMWInstrumUsingCLW == 0 .and. tvs_numMWInstrumUsingHydrometeors  > 0 .and. .not. tvs_mwAllskyAssim)
-      write(*,*) tvs_numMWInstrumUsingCLW, tvs_numMWInstrumUsingHydrometeors, tvs_mwAllskyAssim
-      call flush(6)
+      write(*,*) 'tvs_fillProfiles: tvs_numMWInstrumUsingCLW, tvs_numMWInstrumUsingHydrometeors, tvs_mwAllskyAssim= ', &
+          tvs_numMWInstrumUsingCLW, tvs_numMWInstrumUsingHydrometeors, tvs_mwAllskyAssim
       call utl_abort('tvs_fillProfiles: number of instrument to use CLW/hydrometeors do not match ' // &
                      'all-sky namelist variable.')
     end if
