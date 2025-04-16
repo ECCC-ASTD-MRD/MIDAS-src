@@ -597,6 +597,7 @@ contains
 !          tvs_opts_scatt(sensorIndex) % interp_mode =  tvs_opts(sensorIndex) % interpolation % interp_mode ! Set interpolation method
 !          tvs_opts_scatt(sensorIndex) % fastem_version = tvs_opts(sensorIndex) % rt_mw % fastem_version  
           tvs_opts(sensorIndex) % surface % use_foam_fraction = .false.
+          tvs_opts(sensorIndex) % scatt % hydrometeors =.true.
           !tvs_opts_scatt(sensorIndex) % use_t2m_opdep = tvs_opts(sensorIndex) % rt_all % use_t2m_opdep
           !tvs_opts_scatt(sensorIndex) % use_q2m = tvs_opts(sensorIndex) % rt_all % use_q2m
           !tvs_opts_scatt(sensorIndex) % lgradp = .true. ?
@@ -5399,6 +5400,7 @@ contains
         if (tvs_coefs(sensorIndex) % coef % nozone > 0) then
           if (tvs_useO3FromTrials_tl) then
             delO3 => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),trim(ozoneVarName))
+            write(*,*) "tvs_rttov_tl: delO3"
             call levels2layers(delO3, profilesdata_tl(profileIndex) % o3, 1.0d-9)
           end if
         end if
@@ -5407,6 +5409,7 @@ contains
         if (runObsOperatorWithClw_tl) then 
           if (surfTypeIsWater(profileIndex)) then
             delCLW => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),'LWCR')
+            write(*,*) "tvs_rttov_tl: delCLW"
             call levels2layers(delCLW, profilesdata_tl(profileIndex) % clw, tvs_cloudScaleFactor_tl)
           else
             profilesdata_tl(profileIndex) % clw(1:nlv_T-1)  = 0.d0
