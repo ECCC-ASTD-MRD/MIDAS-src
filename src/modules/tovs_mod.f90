@@ -2957,7 +2957,9 @@ contains
         call validateRttovProfile(profiles(headerIndex) % q, 'water vapor', qmin, qmax, obsSpaceData, headerIndex)
         profiles(headerIndex) % ctp = 1013.25d0
         profiles(headerIndex) % cfraction = 0.d0
-        if (runObsOperatorWithClw) profiles(headerIndex) % clw(:) = clw(:,profileIndex)
+        if (runObsOperatorWithClw) then
+          call levels2layers(clw(:,profileIndex), profiles(headerIndex) % clw)
+        end if
         if (runObsOperatorWithHydrometeors) then
           !cld_profiles(headerIndex) % hydro(:,1) = rainFlux(:,profileIndex)
           !cld_profiles(headerIndex) % hydro(:,2) = snowFlux(:,profileIndex)
@@ -3506,25 +3508,25 @@ contains
           !    radiancedata_dScatt) 
 
           ! save in obsSpaceData
-          do btIndex = 1, btCountScatt
-            clearMwRadiance = radiancedata_dScatt % bt(btIndex)
-            bodyIndex = tvs_bodyIndexFromBtIndexScatt(btIndex,sensorIndex)
-            profileIndex = tvs_chanprofScatt(btIndex,sensorIndex) % prof
-            channelIndex = tvs_chanprofScatt(btIndex,sensorIndex) % chan
-            headerIndex = sensorHeaderIndexes(profileIndex)
-            if (obs_bodyElem_i(obsSpaceData, OBS_ASS, bodyIndex) == obs_assimilated) then
-              call obs_bodySet_r(obsSpaceData, OBS_BTCL, bodyIndex, clearMwRadiance)
-            end if
+          !do btIndex = 1, btCountScatt
+          !  clearMwRadiance = radiancedata_dScatt % bt(btIndex)
+          !  bodyIndex = tvs_bodyIndexFromBtIndexScatt(btIndex,sensorIndex)
+          !  profileIndex = tvs_chanprofScatt(btIndex,sensorIndex) % prof
+          !  channelIndex = tvs_chanprofScatt(btIndex,sensorIndex) % chan
+          !  headerIndex = sensorHeaderIndexes(profileIndex)
+          !  if (obs_bodyElem_i(obsSpaceData, OBS_ASS, bodyIndex) == obs_assimilated) then
+          !    call obs_bodySet_r(obsSpaceData, OBS_BTCL, bodyIndex, clearMwRadiance)
+          !  end if
 
-            if (.not. allocated(tvs_transmission)) call tvs_allocTransmission(nlv_T)
+          !  if (.not. allocated(tvs_transmission)) call tvs_allocTransmission(nlv_T)
    
-            do levelIndex = 1, nlv_T
-              tvs_transmission(headerIndex) % tau_levels(levelIndex,channelIndex) = &
-                  transmission % tau_levels(levelIndex,btIndex)
-            end do
-            tvs_transmission(headerIndex) % tau_total(channelIndex) = &
-                transmission % tau_total(btIndex)           
-          end do
+          !  do levelIndex = 1, nlv_T
+          !    tvs_transmission(headerIndex) % tau_levels(levelIndex,channelIndex) = &
+          !        transmission % tau_levels(levelIndex,btIndex)
+          !  end do
+          !  tvs_transmission(headerIndex) % tau_total(channelIndex) = &
+          !      transmission % tau_total(btIndex)           
+          !end do
           
           ! restore the cloud profiles in ...
           call updateCloudInTovsCloudProfile(sensorHeaderIndexes,  &
@@ -3556,41 +3558,41 @@ contains
         end if
 
         !    2.4  Store hx in the structure tvs_radiance        
-        do btIndex = 1, btCountScatt
-          profileIndex = tvs_chanProfScatt(btIndex,sensorIndex) % prof
-          channelIndex = tvs_chanprofScatt(btIndex,sensorIndex) % chan
-          headerIndex = sensorHeaderIndexes(profileIndex)
-          tvs_radiance(headerIndex) % bt(channelIndex) = radiancedata_dScatt % bt(btIndex)
+        !do btIndex = 1, btCountScatt
+        !  profileIndex = tvs_chanProfScatt(btIndex,sensorIndex) % prof
+        !  channelIndex = tvs_chanprofScatt(btIndex,sensorIndex) % chan
+        !  headerIndex = sensorHeaderIndexes(profileIndex)
+        !  tvs_radiance(headerIndex) % bt(channelIndex) = radiancedata_dScatt % bt(btIndex)
 
-          if (bgckMode) then
-            if (.not. associated(tvs_radiance(headerIndex) % clear)) then 
-              allocate(tvs_radiance(headerIndex) % clear(tvs_nchan(sensorIndex)))
-              !  allocate overcast black cloud sky radiance output
-              allocate(tvs_radiance(headerIndex) % overcast(nlv_T-1,tvs_nchan(sensorIndex)))
-            end if
-            tvs_radiance(headerIndex) % clear(channelIndex) =  &
-                radiancedata_dScatt % clear(btIndex)
-            do levelIndex = 1, nlv_T - 1
-              tvs_radiance(headerIndex) % overcast(levelIndex,channelIndex) = &
-                  radiancedata_dScatt % overcast(levelIndex,btIndex)
-            end do
-            if (.not. allocated(tvs_transmission)) call tvs_allocTransmission(nlv_T)
-          end if
+        !  if (bgckMode) then
+        !    if (.not. associated(tvs_radiance(headerIndex) % clear)) then 
+        !      allocate(tvs_radiance(headerIndex) % clear(tvs_nchan(sensorIndex)))
+        !      !  allocate overcast black cloud sky radiance output
+        !      allocate(tvs_radiance(headerIndex) % overcast(nlv_T-1,tvs_nchan(sensorIndex)))
+        !    end if
+        !    tvs_radiance(headerIndex) % clear(channelIndex) =  &
+        !        radiancedata_dScatt % clear(btIndex)
+        !    do levelIndex = 1, nlv_T - 1
+        !      tvs_radiance(headerIndex) % overcast(levelIndex,channelIndex) = &
+        !          radiancedata_dScatt % overcast(levelIndex,btIndex)
+        !    end do
+        !    if (.not. allocated(tvs_transmission)) call tvs_allocTransmission(nlv_T)
+        !  end if
 
-          if (allocated(tvs_emissivity)) then
-            tvs_emissivity(channelIndex,headerIndex) = emissivity_localScatt(1) % emis_out(btIndex)
-          end if
+        !  if (allocated(tvs_emissivity)) then
+        !    tvs_emissivity(channelIndex,headerIndex) = emissivity_localScatt(1) % emis_out(btIndex)
+        !  end if
 
-          if (allocated(tvs_transmission)) then
-            do levelIndex = 1, nlv_T
-              tvs_transmission(headerIndex) % tau_levels(levelIndex,channelIndex) = &
-                  transmission % tau_levels(levelIndex,btIndex)
-            end do
+        !  if (allocated(tvs_transmission)) then
+        !    do levelIndex = 1, nlv_T
+        !      tvs_transmission(headerIndex) % tau_levels(levelIndex,channelIndex) = &
+        !          transmission % tau_levels(levelIndex,btIndex)
+        !    end do
           
-            tvs_transmission(headerIndex) % tau_total(channelIndex) = &
-                transmission % tau_total(btIndex)
-          end if
-        end do
+        !    tvs_transmission(headerIndex) % tau_total(channelIndex) = &
+        !        transmission % tau_total(btIndex)
+         ! end if
+        !end do
 
         !    Deallocate memory
         call rttov_alloc_direct(              &
@@ -3606,8 +3608,8 @@ contains
              emis_refl=emissivity_localScatt, &
              init=.true.)
         if (allocStatus /= 0) call utl_abort('tvs_rttov: memory deallocation error 2 in rttov_alloc_direct')
-        deallocate(transmission % tau_total)
-        deallocate(transmission % tau_levels) 
+        !deallocate(transmission % tau_total)
+        !deallocate(transmission % tau_levels) 
       end if ! if (btCountScatt > 0)
       
       if (.not. beSilent) call msg_memUsage('tvs_rttov')
