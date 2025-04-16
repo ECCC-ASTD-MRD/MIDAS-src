@@ -773,7 +773,6 @@ contains
     logical :: ldbgtov  ! Choose to print simulated and observed Tb to listing
     logical :: useO3FromTrials ! Choose to use ozone model fields (otherwise climatology)
     logical :: useO3FromTrials_tl ! Choose to get contributions of radiance to the ozone analysis
-    logical :: regLimitExtrap ! Choose to use RTTOV reg_limit_extrap option
     logical :: doAzimuthCorrection(tvs_maxNumberOfSensors) ! Choose to apply correction to azimuth angle
     logical :: isAzimuthValid(tvs_maxNumberOfSensors) ! Indicate if azimuth angle is valid
     logical :: userDefinedDoAzimuthCorrection ! Indicate if user defined azimuth correction is to be used
@@ -3314,7 +3313,7 @@ contains
             ! copy contents of single profile structures into complete structures
             transmission % tau_total(tb1:tb2)             = transmission1 % tau_total(:)
             transmission % tau_levels(:,tb1:tb2)          = transmission1 % tau_levels(:,:)
-            if (associated(transmission1 % tausun_levels)) then
+            if (associated(transmission1 % tausun_levels_path1)) then
               transmission % tausun_levels_path1(:,tb1:tb2) = transmission1 % tausun_levels_path1(:,:)
               transmission % tausun_levels_path2(:,tb1:tb2) = transmission1 % tausun_levels_path2(:,:)
               transmission % tausun_total_path1(tb1:tb2)    = transmission1 % tausun_total_path1(:)
