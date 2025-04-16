@@ -2944,7 +2944,6 @@ contains
           else
             profiles(headerIndex) % hydro_frac(1,layerIndex) = qlim_getMinValueCloud('CLDR')
           end if
-
         end do ! layerIndex
       end if  ! runObsOperatorWithHydrometeors
 
