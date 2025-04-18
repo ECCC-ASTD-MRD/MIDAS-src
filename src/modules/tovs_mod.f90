@@ -2320,7 +2320,7 @@ contains
   !--------------------------------------------------------------------------
   !  tvs_getChanProf
   !--------------------------------------------------------------------------
-  subroutine tvs_getChanprof(sensorHeaderIndexes, obsSpaceData, chanprof, lchannel_subset_opt, iptobs_cma_opt, channelList_opt, excludeChannelsFromList_opt)
+  subroutine tvs_getChanprof(sensorHeaderIndexes, obsSpaceData, chanprof, iptobs_cma_opt, channelList_opt, excludeChannelsFromList_opt)
     ! 
     ! :Purpose: subroutine to initialize the chanprof structure used by RTTOV
     !
@@ -2330,7 +2330,6 @@ contains
     integer,              intent(in)  :: sensorHeaderIndexes(:)     ! indexes of radiance observations in header table for the currently processed sensor
     type(struct_obs),     intent(in)  :: obsSpaceData               ! obsSpaceData structure
     type(rttov_chanprof), intent(out) :: chanprof(:)                ! chanprof RTTOV structure
-    logical,    optional, intent(out) :: lchannel_subset_opt(:,:)   ! logical array for channel selection by profile for RttovScatt
     integer,    optional, intent(out) :: iptobs_cma_opt(:)          ! list of observation locations in obsSpace Data body table 
     integer,    optional, intent(in)  :: channelList_opt(:)         ! list of channel to select or exclude
     logical,    optional, intent(in)  :: excludeChannelsFromList_opt! .true. to exclude channels from list; .false. to select them  
@@ -2345,12 +2344,9 @@ contains
     excludeChannelsFromList = .false.
     if (present(excludeChannelsFromList_opt)) then
       excludeChannelsFromList = excludeChannelsFromList_opt
-    end if
-    
-    if (present(lchannel_subset_opt)) lchannel_subset_opt(:,:) = .false.
+    end if 
     
     btCount = 0
-    
     do profileIndex = 1, size(sensorHeaderIndexes)
       headerIndex = sensorHeaderIndexes(profileIndex)
       if (headerIndex <= 0) cycle
@@ -2375,7 +2371,6 @@ contains
               chanprof(btCount) % prof = profileIndex
               chanprof(btCount) % chan = channelIndex
               if (present(iptobs_cma_opt)) iptobs_cma_opt(btCount) = bodyIndex
-              if (present(lchannel_subset_opt)) lchannel_subset_opt(profileIndex,channelIndex) = .true.
             end if
           else
             write(*,*) 'tvs_getChanProf: strange channel number', channelNumber
@@ -3154,7 +3149,6 @@ contains
     type (rttov_chanprof), pointer :: chanprof1(:)
     type (rttov_radiance) :: radiancedata_d, radiancedata_d1, radiancedata_dScatt
     type (rttov_transmission) :: transmission, transmission1
-    logical, allocatable  :: lchannelSubset(:,:)
     integer               :: profileIndex2, tb1, tb2
     integer :: bodyIndex
     real(8) :: clearMwRadiance
@@ -3189,7 +3183,7 @@ contains
       profileCount = tvs_countProfiles(sensorIndex)
       call utl_reallocate(sensorHeaderIndexes, profileCount)
       call tvs_setupPointers(runObsOperatorWithHydrometeors, sensorIndex, btCount, btCountScatt, &
-          hydroChannelsCount, sensorHeaderIndexes, lChannelSubset, obsSpaceData, &
+          hydroChannelsCount, sensorHeaderIndexes, obsSpaceData, &
           irBgckMode_opt= (bgckMode .and. tvs_isInstrumHyperSpectral(instrum) ) )
 
       if (profileCount == 0) cycle sensor_loop
@@ -4896,7 +4890,7 @@ contains
 
     if (trim(mode) == 'save') then 
       if (allocated(cloudProfileToStore)) deallocate(cloudProfileToStore)
-      allocate(cloudProfileToStore(nlv_T,profileCount))
+      allocate(cloudProfileToStore(nlv_T-1,profileCount))
 
       do profileIndex = 1, profileCount
         cloudProfileToStore(:,profileIndex) = tvs_profiles_nl(sensorHeaderIndexes(profileIndex)) % clw(:)
@@ -5117,7 +5111,7 @@ contains
   !--------------------------------------------------------------------------
   subroutine tvs_setupPointers(runObsOperatorWithHydrometeors, sensorIndex, btCount, &
       btCountScatt, hydroChannelsCount, sensorHeaderIndexes, &
-      lChannelSubset, obsSpaceData, irBgckMode_opt)
+      obsSpaceData, irBgckMode_opt)
     !
     ! :Purpose: Allocate and initialize tvs_bodyIndexFromBtIndex*  tvs_chanProf*
     !           module variables plus some other local variables.
@@ -5131,7 +5125,6 @@ contains
     integer,              intent(out)    :: btCountScatt                   ! number of BTs simulated using RttovScatt
     integer,              intent(out)    :: hydroChannelsCount             ! number of channels simulated using RttovScatt
     integer,              intent(out)    :: sensorHeaderIndexes(:)         ! indexes of radiance observations for the currently processed sensor
-    logical, allocatable, intent(out)    :: lChannelSubset(:,:)            ! logical array to setup RttovScatt
     type(struct_obs),     intent(inout)  :: obsSpaceData                   ! obsSpaceData structure
     logical, optional,    intent(in)     :: irBgckMode_opt                 ! background check mode option
 
@@ -5235,10 +5228,8 @@ contains
       end if
     end if
     if (tvs_bodyIndexFromBtIndexScatt(1,sensorIndex) == -1 .and. btCountScatt > 0) then
-      if (allocated(lChannelSubset)) deallocate(lChannelSubset)
-      allocate(lChannelSubset(profileCount,tvs_nchan(sensorIndex)))
       call tvs_getChanprof(sensorHeaderIndexes, obsSpaceData, tvs_chanProfScatt(1:btCountScatt,sensorIndex), &
-          lchannel_subset_opt = lChannelSubset, iptobs_cma_opt = tvs_bodyIndexFromBtIndexScatt(:,sensorIndex), &
+          iptobs_cma_opt = tvs_bodyIndexFromBtIndexScatt(:,sensorIndex), &
           channelList_opt=tvs_channelsUsingHydrometeors(hydroSensorIndex,1:hydroChannelsCount))
     end if
     
@@ -5279,7 +5270,6 @@ contains
     integer :: instrum
     integer :: sensorType   !sensor type(1=infrared; 2=microwave; 3=high resolution, 4=polarimetric)
     integer :: errorStatus
-    logical, allocatable :: lChannelSubset(:,:)
     integer, allocatable  :: surfTypes(:)
     
     type(rttov_emis_refl), pointer :: emissivity_local(:)
@@ -5350,7 +5340,7 @@ contains
       profileCount = tvs_countProfiles(sensorIndex)
       call utl_reallocate(sensorHeaderIndexes, profileCount)
       call tvs_setupPointers(runObsOperatorWithHydrometeors_tl, sensorIndex, btCount, btCountScatt, &
-          hydroChannelsCount, sensorHeaderIndexes, lChannelSubset, obsSpaceData)
+          hydroChannelsCount, sensorHeaderIndexes, obsSpaceData)
       
       if (profileCount == 0) cycle sensor_loop
       if (btCount == 0 .and. btCountScatt == 0) cycle  sensor_loop
@@ -5369,7 +5359,6 @@ contains
         if (tvs_lsensor(headerIndex) /= sensorIndex) cycle obs_loop
         profileCount = profileCount + 1
         surfTypeIsWater(profileCount) = ( tvs_ChangedStypValue(obsSpaceData,headerIndex) == surftype_sea )
-        sensorHeaderIndexes(profileCount) = headerIndex
       end do obs_loop
 
       call rttov_alloc_profiles(        &
@@ -5400,7 +5389,6 @@ contains
         if (tvs_coefs(sensorIndex) % coef % nozone > 0) then
           if (tvs_useO3FromTrials_tl) then
             delO3 => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),trim(ozoneVarName))
-            write(*,*) "tvs_rttov_tl: delO3"
             call levels2layers(delO3, profilesdata_tl(profileIndex) % o3, 1.0d-9)
           end if
         end if
@@ -5409,7 +5397,6 @@ contains
         if (runObsOperatorWithClw_tl) then 
           if (surfTypeIsWater(profileIndex)) then
             delCLW => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),'LWCR')
-            write(*,*) "tvs_rttov_tl: delCLW"
             call levels2layers(delCLW, profilesdata_tl(profileIndex) % clw, tvs_cloudScaleFactor_tl)
           else
             profilesdata_tl(profileIndex) % clw(1:nlv_T-1)  = 0.d0
@@ -5527,7 +5514,7 @@ contains
             deallocate(surfTypes)
           else if (tvs_useSfcEmissObsSpace) then
   
-            ! Setup the surface emissvity from obsSpaceData Object 
+            ! Setup the surface emissivity from obsSpaceData Object 
             call sse_emissFromObsSpace(obsSpaceData, emissivity_local(1), tvs_bodyIndexFromBtIndex(:,sensorIndex), tvs_chanProf(1:btCount,sensorIndex), sensorHeaderIndexes)    
           else
             ! Read surface emissivity from emissivity atlas
@@ -5620,13 +5607,12 @@ contains
             coefs=tvs_coefs(sensorIndex),     &
             radiance=radiancedata_dScatt,     &
             radiance_tl=radiancedata_tlScatt, &
-            emis_refl=emissivity_tlScatt,     &
+            emis_refl=emissivity_localScatt,  &
+            emis_refl_tl=emissivity_tlScatt,  &
             init=.true.)
         if (allocStatus /= 0) call utl_abort('tvs_rttov_tl: memory allocation error 2 in rttov_alloc_tl')
         
-        ! Prepare all input variables required by rttovScatt.
-     
-      
+        ! Prepare all input variables required by rttovScatt
         call tvs_getOtherEmissivities(tvs_chanProfScatt(1:btCountScatt,sensorIndex), sensorHeaderIndexes, sensorType, instrum, emissivity_localScatt(1))
 
         call tvs_getMWemissivityFromAtlas(emissivity_localScatt(1), sensorIndex, &
@@ -5681,7 +5667,9 @@ contains
             opts=tvs_opts(sensorIndex),       &
             coefs=tvs_coefs(sensorIndex),     &
             radiance=radiancedata_dScatt,     &
-            radiance_tl=radiancedata_tlScatt )
+            radiance_tl=radiancedata_tlScatt, &
+            emis_refl=emissivity_localScatt,  &
+            emis_refl_tl=emissivity_tlScatt     )
         if (allocStatus /= 0) call utl_abort('tvs_rttov_tl: memory deallocation error 2 in rttov_alloc_tl')
       end if  ! if (btCountScatt > 0)
       
@@ -5752,7 +5740,6 @@ contains
     real(8), allocatable :: clw_ad(:,:),clwScatt_ad(:,:)
     real(8), allocatable :: ciw_ad(:,:), rf_ad(:,:), sf_ad(:,:)
     logical, allocatable :: surfTypeIsWater(:)
-    logical, allocatable :: lChannelSubset(:,:)
     real(8), pointer :: uu_column(:),vv_column(:),tt_column(:),hu_column(:)
     real(8), pointer :: tg_column(:),p_column(:),o3_column(:),clw_column(:)
     real(8), pointer :: ciw_column(:), rf_column(:),sf_column(:)
@@ -5826,7 +5813,7 @@ contains
       profileCount = tvs_countProfiles(sensorIndex)
       call utl_reallocate(sensorHeaderIndexes, profileCount)
       call tvs_setupPointers(runObsOperatorWithHydrometeors_ad, sensorIndex, btCount, btCountScatt, &
-          hydroChannelsCount, sensorHeaderIndexes, lChannelSubset, obsSpaceData)
+          hydroChannelsCount, sensorHeaderIndexes, obsSpaceData)
       
       if (profileCount == 0) cycle sensor_loop
       if (btCount == 0 .and. btCountScatt == 0) cycle sensor_loop
@@ -5868,6 +5855,7 @@ contains
       if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory allocation error in rttov_alloc_profiles')
       !  2.2  Prepare all input variables required by rttov_ad.
       if (btCount > 0) then
+        write(*,*) "adjoint", btCount,sensorIndex
         call rttov_alloc_ad(                 &
             allocStatus,                     &
             alloc=.true.,                    &
@@ -5885,11 +5873,10 @@ contains
             emis_refl_ad=emissivity_ad,      &
             init=.true.)
         if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory allocation error 1 in rttov_alloc_ad')
-        !allocation de emmissivityLocal
-      
+        
         !  get Hyperspectral IR emissivities
         if (tvs_isInstrumHyperSpectral(instrum)) call tvs_getHIREmissivities(sensorHeaderIndexes, obsSpaceData, emissivity_local(1))
-        
+   
         !     get non Hyperspectral IR emissivities
         call tvs_getOtherEmissivities(tvs_chanProf(1:btCount,sensorIndex), sensorHeaderIndexes, sensorType, instrum, emissivity_local(1))
 
@@ -5910,7 +5897,7 @@ contains
           else if (tvs_useSfcEmissObsSpace) then
 
             ! Setup the surface emissivity from obsSpaceData Object 
-            call sse_emissFromObsSpace(obsSpaceData, emissivity_local(1), tvs_bodyIndexFromBtIndex(:,sensorIndex), tvs_chanProf(1:btCount,sensorIndex), sensorHeaderIndexes)    
+            call sse_emissFromObsSpace(obsSpaceData, emissivity_local(1), tvs_bodyIndexFromBtIndex(:,sensorIndex), tvs_chanProf(1:btCount,sensorIndex), sensorHeaderIndexes)
           else
             ! Read surface emissivity from emissivity atlas
             call tvs_getMWemissivityFromAtlas(emissivity_local(1), sensorIndex, tvs_chanProf(1:btCount,sensorIndex), sensorHeaderIndexes)
@@ -5925,6 +5912,7 @@ contains
         errorStatus = errorStatus_success
         emissivity_ad(1) % emis_in(:) = 0.0d0
         emissivity_ad(1) % emis_out(:) = 0.0d0
+
         call rttov_parallel_ad(                             &
             errorstatus,                                    &! out
             tvs_opts(sensorIndex),                          &! in
@@ -5943,7 +5931,7 @@ contains
           write(*,*) 'Error in rttov_parallel_ad', errorStatus
           call utl_abort('tvs_rttov_ad')
         end if
-        
+
         call rttov_alloc_ad(                 &
             allocStatus,                     &
             alloc=.false.,                   &
@@ -5956,9 +5944,11 @@ contains
             transmission=transmission,       &
             transmission_ad=transmission_ad, &
             radiance=radiancedata_d,         &
-            radiance_ad=radiancedata_ad ,    &
-            emis_refl=emissivity_local        )
+            radiance_ad=radiancedata_ad, &
+            emis_refl=emissivity_local)
         if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory deallocation error 1 in rttov_alloc_ad')
+        
+        
       end if ! if (btCount > 0)
 
       if (btCountScatt > 0) then
@@ -5973,7 +5963,8 @@ contains
             coefs=tvs_coefs(sensorIndex),      &
             radiance=radiancedata_dScatt,      &
             radiance_ad=radiancedata_adScatt,  &
-            emis_refl=emissivity_adScatt,      &
+            emis_refl=emissivity_localScatt,   &
+            emis_refl_ad=emissivity_adScatt,   &
             init=.true.)
         if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory allocation error 2 in rttov_alloc_ad')
        
@@ -6037,7 +6028,8 @@ contains
             opts=tvs_opts(sensorIndex),       &
             coefs=tvs_coefs(sensorIndex),     &
             radiance=radiancedata_dScatt,     &
-            emis_refl=emissivity_adScatt,     &
+            emis_refl=emissivity_localScatt,  &
+            emis_refl_ad=emissivity_adScatt,  &
             radiance_ad=radiancedata_adScatt )
         if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory deallocation error 2 in rttov_alloc_ad')
       end if !if (btCountScatt > 0)
@@ -6108,15 +6100,16 @@ contains
                                           columProfAd_opt = columnAnlInc)
         deallocate(surfTypes)
       end if
-    
-      call rttov_alloc_emis_refl( &
-              allocStatus,        &
-              .false.,            &
-              emissivity_ad,      &
-              btCount,            &
-              tvs_opts(sensorIndex) )
-      if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory deallocation error 1 in rttov_alloc_ad')
-
+      if (associated(emissivity_ad(1) % emis_in)) then
+        call rttov_alloc_emis_refl( &
+            allocStatus,        &
+            .false.,            &
+            emissivity_ad,      &
+            btCount,            &
+            tvs_opts(sensorIndex) )
+        if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory deallocation error in rttov_alloc_emis_refl')
+      end if
+      
       call rttov_alloc_profiles(        &
           allocStatus,                  &
           alloc=.false.,                &
@@ -6282,7 +6275,6 @@ contains
     integer                            :: hydroChannelsCount
     integer                            :: errorstatus
     logical                            :: runObsOperatorWithHydrometeors_k
-    logical, allocatable               :: lChannelSubset(:,:)
 
     if (tvs_headerEnd < 0) return ! exit if there are not tovs data
   
@@ -6302,7 +6294,7 @@ contains
       profileCount = tvs_countProfiles(sensorIndex)
       call utl_reallocate(sensorHeaderIndexes, profileCount)
       call tvs_setupPointers(runObsOperatorWithHydrometeors_k, sensorIndex, btCount, btCountScatt, &
-          hydroChannelsCount, sensorHeaderIndexes, lChannelSubset, obsSpaceData)
+          hydroChannelsCount, sensorHeaderIndexes, obsSpaceData)
       
       if (profileCount == 0) cycle sensor_loop
       if (btCount == 0 .and. btCountScatt == 0) cycle sensor_loop
