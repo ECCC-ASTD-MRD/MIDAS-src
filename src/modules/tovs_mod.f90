@@ -5016,7 +5016,6 @@ contains
           profiles_tl(myThread) % o3(:) = 1.0d-9 * delO3(topTHermo:nlv_T-1)
         else
           profiles_tl(myThread) % o3(:) = 0.d0
-        end if
       end if
 
       ! using the zero CLW value for land FOV
@@ -5494,8 +5493,6 @@ contains
             init=.true.)
         if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory allocation error 1 in rttov_alloc_ad')
 
-        !allocation de emmissivityLocal
-      
         !  get Hyperspectral IR emissivities
         if (tvs_isInstrumHyperSpectral(instrum)) call tvs_getHIREmissivities(headerIndex, obsSpaceData, emissivity(1))
 
@@ -5644,6 +5641,7 @@ contains
             transmission=transmission(myThread),       &
             transmission_ad=transmission_ad(myThread), &
             radiance_ad=radiances_ad(myThread)           )
+
         if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory deallocation error 2 in rttov_alloc_ad')
         if (atmsStyle) myOPts(myThread) % clw_absorption % clw_data = .true.
       end if !if (btCountHydro > 0)
