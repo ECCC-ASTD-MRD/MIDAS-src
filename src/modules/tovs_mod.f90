@@ -357,11 +357,11 @@ contains
     integer, allocatable :: ichanMpiGlobal(:,:)  ! List of channels per instrument
     character(len=300) :: filePrefix
     character(len=400) :: fileName
-    character(len=512) :: fullNameWithPath, path
+    character(len=512) :: fullNameWithPath1, fullNamewithPath2, path
     logical :: fileExists
     integer :: extensionIndex
-    integer,parameter :: nExtensions = 2
-    character(len=4), parameter :: extensionList(nExtensions) = ['.bin', '.dat'] 
+    integer,parameter :: nExtensions = 3
+    character(len=4), parameter :: extensionList(nExtensions) = ['.bin', '.dat', '.nc '] 
 
     if (tvs_nsensors == 0) return
 
@@ -622,20 +622,35 @@ contains
         write(*,*) ' sensorIndex,tvs_nchan(sensorIndex)', sensorIndex, tvs_nchan(sensorIndex)
         
         path = './'
-        fullNameWithPath = 'NOTFOUND'
+        fullNameWithPath1 = 'NOTFOUND'
+        fullNameWithPath2 = 'NOTFOUND'
         if (tvs_copyCoefficientFileToRamdisk .and. ram_getRamDiskDir() /= ' ') then
           call rttov_coeffname(errorStatus, tvs_listSensors(:,sensorIndex), 'rtcoef', filePrefix)
           do extensionIndex = 1, nExtensions
             fileName = './' // trim(filePrefix) // trim(extensionList(extensionIndex))
             inquire(file=fileName, exist=fileExists)
             if (fileExists) then
-              fullNameWithPath = ram_fullWorkingPath(fileName) ! copy to ramdisk and return path on ramdisk
+              fullNameWithPath1 = ram_fullWorkingPath(fileName) ! copy to ramdisk and return path on ramdisk
               path = trim(ram_getRamDiskDir())
               exit
             end if
           end do
-          if (trim(fullNameWithPath) == 'NOTFOUND') then
+          if (trim(fullNameWithPath1) == 'NOTFOUND') then
             call utl_abort('tvs_setupAlloc: unable to find coefficient file starting with ' // trim(filePrefix))
+          end if
+          if (runObsOperatorWithHydrometeors) then
+            call rttov_coeffname(errorStatus, tvs_listSensors(:,sensorIndex), 'rttov_hydrotable', filePrefix, include_sat_id=.false.)
+            do extensionIndex = 1, nExtensions
+              fileName = './' // trim(filePrefix) // trim(extensionList(extensionIndex))
+              inquire(file=fileName, exist=fileExists)
+              if (fileExists) then
+                fullNameWithPath2 = ram_fullWorkingPath(fileName) ! copy to ramdisk and return path on ramdisk
+                exit
+              end if
+            end do
+            if (trim(fullNameWithPath2) == 'NOTFOUND') then
+              call utl_abort('tvs_setupAlloc: unable to find coefficient file starting with ' // trim(filePrefix))
+            end if
           end if
         end if
         
@@ -654,17 +669,10 @@ contains
         end if
 
         if (tvs_copyCoefficientFileToRamdisk .and. ram_getRamDiskDir() /= ' ') then
-          errorStatus = ram_remove(fullNameWithPath)
+          errorStatus = ram_remove(fullNameWithPath1)
+          if (runObsOperatorWithHydrometeors) errorStatus = ram_remove(fullNameWithPath2)
         end if
        
-        if (runObsOperatorWithHydrometeors) then
-!          call rttov_read_scattcoeffs(errorStatus, tvs_opts_scatt(sensorIndex), tvs_coefs(sensorIndex), &
-!               tvs_coef_scatt(sensorIndex))
-!          if (errorStatus /= errorStatus_success) then
-!            write(*,*) 'rttov_read_scattcoeffs: fatal error reading RTTOV-SCATT coefficients ', errorStatus
-!            call utl_abort('tvs_setupAlloc')
-!          end if
-        end if
         call utl_tmg_stop(16)
 
         tvs_opts(sensorIndex) % rt_all % o3_data = ( tvs_coefs(sensorIndex) % coef % nozone > 0 ) ! profil d'ozone disponible
@@ -3511,7 +3519,7 @@ contains
           !    call obs_bodySet_r(obsSpaceData, OBS_BTCL, bodyIndex, clearMwRadiance)
           !  end if
 
-          !  if (.not. allocated(tvs_transmission)) call tvs_allocTransmission(nlv_T)
+           if (.not. allocated(tvs_transmission)) call tvs_allocTransmission(nlv_T)
    
           !  do levelIndex = 1, nlv_T
           !    tvs_transmission(headerIndex) % tau_levels(levelIndex,channelIndex) = &
@@ -3549,6 +3557,8 @@ contains
           write(*,*) 'Error in rttov_scatt',rttov_err_stat
           call utl_abort('tvs_rttov')
         end if
+
+        if (bgckMode .and. .not. allocated(tvs_transmission)) call tvs_allocTransmission(nlv_T)
 
         !    2.4  Store hx in the structure tvs_radiance        
         !do btIndex = 1, btCountScatt
