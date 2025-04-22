@@ -2584,7 +2584,6 @@ contains
     real(8), allocatable :: snowflux  (:)
     real(8), allocatable :: cloudFraction(:)
     logical :: surfTypeIsWater
-    logical :: runObsOperatorWithClw
     logical :: runObsOperatorWithHydrometeors
     type(rttov_profile), pointer :: profiles(:)
     real(8), pointer :: column_ptr(:),column_ptrHU(:)
@@ -2965,6 +2964,7 @@ contains
         deallocate(rainFlux)
         deallocate(snowFlux)
         deallocate(cloudFraction)
+        deallocate(cloudFractionOnLayers)
       end if
 
     end do obs_loop
@@ -5261,6 +5261,21 @@ contains
         !    radiancedata_dScatt,                              & ! inout
         !    radiancedata_tlScatt)                               ! inout
         
+        call rttov_parallel_tl(                             &
+            errorStatus,                                    & ! out
+            tvs_opts(sensorIndex),                          & ! in
+            tvs_coefs(sensorIndex),                         & ! in
+            tvs_chanProfScatt(1:btCountScatt,sensorIndex),  & ! in
+            profiles(sensorHeaderIndexes(:)),               & ! in
+            profilesdata_tl,                                & ! inout
+            emissivity_localScatt,                          & ! in
+            emissivity_tlScatt,                             & ! inout
+            transmission,                                   & ! inout
+            transmission_tl,                                & ! inout
+            radiancedata_dScatt,                            & ! inout
+            radiancedata_tlScatt,                           & ! inout
+            nthreads=nthreads )                               ! in
+        
         if (errorStatus /= errorStatus_success) then
           write(*,*) 'Error in rttov_tl with Hydrometeors', errorStatus
           write(*,*) 'temperature           profile=',profiles(headerIndex) % t(:)
@@ -5621,6 +5636,7 @@ contains
             transmission_ad(myThread),         &! inout
             radiances(myThread),               &! inout
             radiances_ad(myThread)   )
+
         if (errorStatus /= errorStatus_success) then
           write(*,*) 'Error in rttov_ad with Hydrometeors', errorStatus
           call utl_abort('tvs_rttov_ad')
