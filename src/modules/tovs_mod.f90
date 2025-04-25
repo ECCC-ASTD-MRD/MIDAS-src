@@ -57,7 +57,13 @@ module tovs_mod
        pmax                        ,&
        errorstatus_fatal           ,&
        sensor_id_po                ,&
-       min_reflectivity
+       min_reflectivity            ,&
+       hydro_index_rain            ,&
+       hydro_index_snow            ,&
+       hydro_index_graupel         ,&
+       hydro_index_clw             ,&
+       hydro_index_ciw
+  
   use rttov_kinds, only : jpim, jplm, jprv
   use rttov_emis_atlas_mod
   use midasMpi_mod
@@ -2950,20 +2956,17 @@ contains
           call levels2layers(clw(:,profileIndex), profiles(headerIndex) %  clw)
         end if
         if (runObsOperatorWithHydrometeors) then
-          !cld_profiles(headerIndex) % hydro(:,1) = rainFlux(:,profileIndex)
-          !cld_profiles(headerIndex) % hydro(:,2) = snowFlux(:,profileIndex)
-          !cld_profiles(headerIndex) % hydro(:,4) = clw(:,profileIndex)
-          !cld_profiles(headerIndex) % hydro(:,5) = ciw(:,profileIndex)
-          call levels2layers(rainFlux(:,profileIndex), profiles(headerIndex) % hydro(1,:))
-          call levels2layers(snowFlux(:,profileIndex), profiles(headerIndex) % hydro(2,:))
-          call levels2layers(clw(:,profileIndex), profiles(headerIndex) % hydro(4,:))
-          call levels2layers(ciw(:,profileIndex), profiles(headerIndex) % hydro(5,:))
+          profiles(headerIndex) % flux_conversion=[1,2,0,0,0]
+          call levels2layers(rainFlux(:,profileIndex), profiles(headerIndex) % hydro(hydro_index_rain,:))
+          call levels2layers(snowFlux(:,profileIndex), profiles(headerIndex) % hydro(hydro_index_snow,:))
+          call levels2layers(clw(:,profileIndex), profiles(headerIndex) % hydro(hydro_index_clw,:))
+          call levels2layers(ciw(:,profileIndex), profiles(headerIndex) % hydro(hydro_index_ciw,:))
           call levels2layers(cloudFraction(:,profileIndex), cloudFractionOnLayers)
           do layerIndex = 1, nlv_T - 1
-            if (profiles(headerIndex) % hydro(1,layerIndex) > qlim_getMinValueCloud('RF') .or. &
-                profiles(headerIndex) % hydro(2,layerIndex) > qlim_getMinValueCloud('SF') .or. &
-                profiles(headerIndex) % hydro(4,layerIndex) > qlim_getMinValueCloud('LWCR') .or. &
-                profiles(headerIndex) % hydro(5,layerIndex) > qlim_getMinValueCloud('IWCR')) then
+            if (profiles(headerIndex) % hydro(hydro_index_rain,layerIndex) > qlim_getMinValueCloud('RF') .or. &
+                profiles(headerIndex) % hydro(hydro_index_snow,layerIndex) > qlim_getMinValueCloud('SF') .or. &
+                profiles(headerIndex) % hydro(hydro_index_clw,layerIndex) > qlim_getMinValueCloud('LWCR') .or. &
+                profiles(headerIndex) % hydro(hydro_index_ciw,layerIndex) > qlim_getMinValueCloud('IWCR')) then
               
               ! set to overcast cloud, if CLDR not part of control variables
               if (col_varExist(columnTrl,'CLDR')) then
@@ -4978,26 +4981,26 @@ contains
 
       do profileIndex = 1, profileCount
         headerIndex = sensorHeaderIndexes(profileIndex)
-        !rainFluxProfileToStore(:,profileIndex) = tvs_cld_profiles_nl(headerIndex) % hydro(:,1)
-        !snowFluxProfileToStore(:,profileIndex) = tvs_cld_profiles_nl(headerIndex) % hydro(:,2)
-        !clwProfileToStore(:,profileIndex) = tvs_cld_profiles_nl(headerIndex) % hydro(:,4)
-        !ciwProfileToStore(:,profileIndex) = tvs_cld_profiles_nl(headerIndex) % hydro(:,5)
-        !cloudFractionProfileToStore(:,profileIndex) = tvs_cld_profiles_nl(headerIndex) % hydro_frac(:,1)
-        !tvs_cld_profiles_nl(headerIndex) % hydro(:,1) = qlim_getMinValueCloud('RF')
-        !tvs_cld_profiles_nl(headerIndex) % hydro(:,2) = qlim_getMinValueCloud('SF')
-        !tvs_cld_profiles_nl(headerIndex) % hydro(:,4) = qlim_getMinValueCloud('LWCR')
-        !tvs_cld_profiles_nl(headerIndex) % hydro(:,5) = qlim_getMinValueCloud('IWCR')
-        !tvs_cld_profiles_nl(headerIndex) % hydro_frac(:,1) = qlim_getMinValueCloud('CLDR')
+        rainFluxProfileToStore(:,profileIndex) = tvs_profiles_nl(headerIndex) % hydro(hydro_index_rain,:)
+        snowFluxProfileToStore(:,profileIndex) = tvs_profiles_nl(headerIndex) % hydro(hydro_index_snow,:)
+        clwProfileToStore(:,profileIndex) = tvs_profiles_nl(headerIndex) % hydro(hydro_index_clw,:)
+        ciwProfileToStore(:,profileIndex) = tvs_profiles_nl(headerIndex) % hydro(hydro_index_ciw,:)
+        cloudFractionProfileToStore(:,profileIndex) = tvs_profiles_nl(headerIndex) % hydro_frac(1,:)
+        tvs_profiles_nl(headerIndex) % hydro(hydro_index_rain,:) = qlim_getMinValueCloud('RF')
+        tvs_profiles_nl(headerIndex) % hydro(hydro_index_snow,:) = qlim_getMinValueCloud('SF')
+        tvs_profiles_nl(headerIndex) % hydro(hydro_index_clw,:) = qlim_getMinValueCloud('LWCR')
+        tvs_profiles_nl(headerIndex) % hydro(hydro_index_ciw,:) = qlim_getMinValueCloud('IWCR')
+        tvs_profiles_nl(headerIndex) % hydro_frac(1,:) = qlim_getMinValueCloud('CLDR')
       end do
 
     else if (trim(mode) == 'restore') then 
       do profileIndex = 1, profileCount
         headerIndex = sensorHeaderIndexes(profileIndex)
-        !tvs_cld_profiles_nl(headerIndex) % hydro(:,1) = rainFluxProfileToStore(:,profileIndex)
-        !tvs_cld_profiles_nl(headerIndex) % hydro(:,2) = snowFluxProfileToStore(:,profileIndex)
-        !tvs_cld_profiles_nl(headerIndex) % hydro(:,4) = clwProfileToStore(:,profileIndex)
-        !tvs_cld_profiles_nl(headerIndex) % hydro(:,5) = ciwProfileToStore(:,profileIndex)
-        !tvs_cld_profiles_nl(headerIndex) % hydro_frac(:,1) = cloudFractionProfileToStore(:,profileIndex)
+        tvs_profiles_nl(headerIndex) % hydro(hydro_index_rain,:) = rainFluxProfileToStore(:,profileIndex)
+        tvs_profiles_nl(headerIndex) % hydro(hydro_index_snow,:) = snowFluxProfileToStore(:,profileIndex)
+        tvs_profiles_nl(headerIndex) % hydro(hydro_index_clw,:) = clwProfileToStore(:,profileIndex)
+        tvs_profiles_nl(headerIndex) % hydro(hydro_index_ciw,:) = ciwProfileToStore(:,profileIndex)
+        tvs_profiles_nl(headerIndex) % hydro_frac(1,:) = cloudFractionProfileToStore(:,profileIndex)
       end do
 
       deallocate(rainFluxProfileToStore)
@@ -5425,7 +5428,7 @@ contains
             delCLW => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),'LWCR')
             call levels2layers(delCLW, profilesdata_tl(profileIndex) % clw, tvs_cloudScaleFactor_tl)
           else
-            profilesdata_tl(profileIndex) % clw(1:nlv_T-1)  = 0.d0
+            profilesdata_tl(profileIndex) % clw(:)  = 0.d0
           end if
         end if
 
@@ -5434,34 +5437,34 @@ contains
             ! rain flux
             if (col_varExist(columnAnlInc,'RF')) then
               delRF => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),'RF')
-              call levels2layers(delRF, profilesdata_tl(profileIndex) % hydro(1,:), tvs_cloudScaleFactor_tl)
+              call levels2layers(delRF, profilesdata_tl(profileIndex) % hydro(hydro_index_rain,:), tvs_cloudScaleFactor_tl)
             else
-              profilesdata_tl(profileIndex) % hydro(1,:) = 0.0d0
+              profilesdata_tl(profileIndex) % hydro(hydro_index_rain,:) = 0.0d0
             end if
 
             ! snow flux
             if (col_varExist(columnAnlInc,'SF')) then
               delSF => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),'SF')
-              call levels2layers(delSF, profilesdata_tl(profileIndex) % hydro(2,:), tvs_cloudScaleFactor_tl)
+              call levels2layers(delSF, profilesdata_tl(profileIndex) % hydro(hydro_index_snow,:), tvs_cloudScaleFactor_tl)
             else
-              profilesdata_tl(profileIndex) % hydro(2,:) = 0.0d0
+              profilesdata_tl(profileIndex) % hydro(hydro_index_snow,:) = 0.0d0
             end if
 
             ! graupel
-            profilesdata_tl(profileIndex) % hydro(3,:) = 0.0d0 ! no information for graupel
+            profilesdata_tl(profileIndex) % hydro(hydro_index_graupel,:) = 0.0d0 ! no information for graupel
 
             ! cloud liquid water content
             delCLW => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),'LWCR')
-            call levels2layers(delCLW, profilesdata_tl(profileIndex) % hydro(4,:), tvs_cloudScaleFactor_tl)
+            call levels2layers(delCLW, profilesdata_tl(profileIndex) % hydro(hydro_index_clw,:), tvs_cloudScaleFactor_tl)
 
             ! cloud ice water content
             delCIW => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),'IWCR')
-            call levels2layers(delCIW, profilesdata_tl(profileIndex) % hydro(5,:), tvs_cloudScaleFactor_tl)
+            call levels2layers(delCIW, profilesdata_tl(profileIndex) % hydro(hydro_index_ciw,:), tvs_cloudScaleFactor_tl)
           else
-            profilesdata_tl(profileIndex) % hydro(1:5,:) = 0.0d0
+            profilesdata_tl(profileIndex) % hydro(:,:) = 0.0d0
           end if ! surfTypeIsWater
 
-          profilesdata_tl(profileIndex) % hydro_frac(:,1:nlv_T-1) = 0.d0   ! no perturbation on cloud fraction as it is a binary variable (0.0 or 1.0) in this implementation
+          profilesdata_tl(profileIndex) % hydro_frac(:,:) = 0.d0   ! no perturbation on cloud fraction as it is a binary variable (0.0 or 1.0) in this implementation
         end if ! if (runObsOperatorWithHydrometeors_tl)
         
         profilesdata_tl(profileIndex) % ctp             = 0.0d0
@@ -6139,10 +6142,10 @@ contains
         end if
       
         if (runObsOperatorWithHydrometeors_ad .and. btCountScatt > 0) then
-          call levels2layers_ad(rf_ad(:,profileIndex), profilesdata_ad(profileIndex) % hydro(1,:))
-          call levels2layers_ad(sf_ad(:,profileIndex), profilesdata_ad(profileIndex) % hydro(2,:))
-          call levels2layers_ad(clwScatt_ad(:,profileIndex), profilesdata_ad(profileIndex) % hydro(4,:))
-          call levels2layers_ad(ciw_ad(:,profileIndex), profilesdata_ad(profileIndex) % hydro(5,:))
+          call levels2layers_ad(rf_ad(:,profileIndex), profilesdata_ad(profileIndex) % hydro(hydro_index_rain,:))
+          call levels2layers_ad(sf_ad(:,profileIndex), profilesdata_ad(profileIndex) % hydro(hydro_index_snow,:))
+          call levels2layers_ad(clwScatt_ad(:,profileIndex), profilesdata_ad(profileIndex) % hydro(hydro_index_clw,:))
+          call levels2layers_ad(ciw_ad(:,profileIndex), profilesdata_ad(profileIndex) % hydro(hydro_index_ciw,:))
         end if
       end do
 
