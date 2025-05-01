@@ -5173,24 +5173,6 @@ contains
 
         emissivity_tlScatt(1) % emis_in(:) = 0.0d0
         
-        !call rttov_scatt_tl(                                  &
-        !    errorStatus,                                      & ! out
-        !    tvs_opts_scatt(sensorIndex),                      & ! in
-        !    nlv_T,                                            & ! in
-        !    tvs_chanProfScatt(1:btCountScatt,sensorIndex),    & ! in
-        !    frequencies,                                      & ! in
-        !    profiles(sensorHeaderIndexes(:)),                 & ! in  
-        !    cld_profiles(sensorHeaderIndexes(:)),             & ! in
-        !    tvs_coefs(sensorIndex),                           & ! in
-        !    tvs_coef_scatt(sensorIndex),                      & ! in
-        !    calcemisScatt,                                    & ! in
-        !    emissivity_localScatt,                            & ! inout
-        !    profilesdata_tl,                                  & ! in
-        !    cld_profiles_tl,                                  & ! in
-        !    emissivity_tlScatt,                               & ! inout
-        !    radiancedata_dScatt,                              & ! inout
-        !    radiancedata_tlScatt)                               ! inout
-        
         call rttov_parallel_tl(                             &
             errorStatus,                                    & ! out
             tvs_opts(sensorIndex),                          & ! in
