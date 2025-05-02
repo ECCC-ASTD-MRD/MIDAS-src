@@ -570,6 +570,9 @@ contains
         !Special care is needed for intruments similar to ATMS for which we do both clw and hydro
         atmsStyle = runObsOperatorWithClw .and. runObsOperatorWithHydrometeors
 
+        !Special care is needed for intruments similar to ATMS for which we do both clw and hydro
+        atmsStyle = runObsOperatorWithClw .and. runObsOperatorWithHydrometeors 
+        
         !< General configuration options
         tvs_opts(sensorIndex) % config % apply_reg_limits = .true. ! if true application of profiles limits
         tvs_opts(sensorIndex) % config % verbose = .false. ! verbose output
@@ -3086,6 +3089,8 @@ contains
 
       atmsStyle = runObsOperatorWithClw .and. runObsOperatorWithHydrometeors
 
+      atmsStyle = runObsOperatorWithClw .and. runObsOperatorWithHydrometeors 
+
       sensorType = tvs_coefs(sensorIndex) % coef % sensor_type
       instrum = tvs_coefs(sensorIndex) % coef % id_inst
       call tvs_setupPointers(runObsOperatorWithHydrometeors, sensorIndex, headerIndex, btCount, btCountHydro, &
@@ -3345,6 +3350,7 @@ contains
         if (allocStatus /= 0) call utl_abort('tvs_rttov: memory deallocation error 2 in rttov_alloc_direct')
         if (atmsStyle) myOpts(myThread) % clw_absorption % clw_data = .true.
       end if ! if (btCountHydro > 0)
+
       if (.not. beSilent) call msg_memUsage('tvs_rttov')
     end do obs_loop
     !$omp end parallel do
