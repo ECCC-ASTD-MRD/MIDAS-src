@@ -365,6 +365,7 @@ contains
     character(len=400) :: fileName
     character(len=512) :: fullNameWithPath1, fullNamewithPath2, path
     logical :: fileExists
+    logical :: atmsStyle
     integer :: extensionIndex
     integer,parameter :: nExtensions = 3
     character(len=4), parameter :: extensionList(nExtensions) = ['.bin', '.dat', '.nc '] 
@@ -568,6 +569,9 @@ contains
         runObsOperatorWithHydrometeors = (tvs_numMWInstrumUsingHydrometeors /= 0 .and. &
                                           tvs_isInstrumUsingHydrometeors(tvs_instruments(sensorIndex)))
 
+        !Special care is needed for intruments similar to ATMS for which we do both clw and hydro
+        atmsStyle = runObsOperatorWithClw .and. runObsOperatorWithHydrometeors 
+        
         !< General configuration options
         tvs_opts(sensorIndex) % config % apply_reg_limits = .true. ! if true application of profiles limits
         tvs_opts(sensorIndex) % config % verbose = .false. ! verbose output
@@ -599,28 +603,9 @@ contains
         tvs_opts(sensorIndex) % rt_all % co_data  = .false.
         tvs_opts(sensorIndex) % rt_all % ch4_data = .false.
 
-        if (runObsOperatorWithHydrometeors) then
-!          tvs_opts_scatt(sensorIndex) % interp_mode =  tvs_opts(sensorIndex) % interpolation % interp_mode ! Set interpolation method
-!          tvs_opts_scatt(sensorIndex) % fastem_version = tvs_opts(sensorIndex) % rt_mw % fastem_version  
+        if (runObsOperatorWithHydrometeors) then  
           tvs_opts(sensorIndex) % surface % use_foam_fraction = .false.
           tvs_opts(sensorIndex) % scatt % hydrometeors =.true.
-          !tvs_opts_scatt(sensorIndex) % use_t2m_opdep = tvs_opts(sensorIndex) % rt_all % use_t2m_opdep
-          !tvs_opts_scatt(sensorIndex) % use_q2m = tvs_opts(sensorIndex) % rt_all % use_q2m
-          !tvs_opts_scatt(sensorIndex) % lgradp = .true. ?
-          !tvs_opts_scatt(sensorIndex) % lusercfrac = .false. !< Switch to enable user-specified effective cloud fraction ??
-          !tvs_opts_scatt(sensorIndex) % config % do_checkinput = tvs_opts(sensorIndex) % config % do_checkinput
-          !tvs_opts_scatt(sensorIndex) % config % apply_reg_limits = tvs_opts(sensorIndex) % config % apply_reg_limits
-          !tvs_opts_scatt(sensorIndex) % config % verbose = .true.
-          !tvs_opts_scatt(sensorIndex) % config % fix_hgpl= tvs_opts(sensorIndex) % config % fix_hgpl
-          ! other option may be considered:
-          !real(jprv)    :: cc_threshold          = 1.E-3_jprv    !< Minimum effective cloud fraction threshold to consider scattering
-          !real(jprv)    :: ice_polarisation      = 1.40_jprv     !< Polarised scattering factor for ice hydrometeors (<0 = no polarisation)
-          !logical(jplm) :: o3_data            = .false.       !< Switch to enable input of O3 profile
-                                                                  ! because standard RTTOV coefficients in the MW have no ozone sensitivity
-          !logical(jplm) :: rad_down_lin_tau      = .true.        !< Linear-in-tau or layer-mean for downwelling radiances
-          !logical(jplm) :: hydro_cfrac_tlad      = .true.        !< Switch for hydrometeor TL/AD sensitivity to effective cfrac
-          !logical(jplm) :: zero_hydro_tlad       = .false.       !< Switch for hydrometeor TL/AD sensitivity in layers with zero
-                                                                  !   hydrometeor concentration
         end if
         
         errorStatus = errorStatus_success
@@ -684,11 +669,14 @@ contains
         tvs_opts(sensorIndex) % rt_all % o3_data = ( tvs_coefs(sensorIndex) % coef % nozone > 0 ) ! profil d'ozone disponible
 
         ! Ensure the options and coefficients are consistent
+        ! It is necessary to cheat a bit for ATMS-like instrument in allSky mode
+        if (atmsStyle) tvs_opts(sensorIndex) % clw_absorption % clw_data = .false.
         call rttov_user_check_options(errorStatus, tvs_opts(sensorIndex), tvs_coefs(sensorIndex))
         if (errorStatus /= errorStatus_success) then
           write(*,*) 'error in rttov options', errorStatus
           call utl_abort('tvs_setupAlloc')
         end if
+        if (atmsStyle) tvs_opts(sensorIndex) % clw_absorption % clw_data = .true.
       end do
       
       !   4. Memory allocations for radiative tranfer model variables
@@ -3102,6 +3090,7 @@ contains
     real(8) :: clearMwRadiance
     logical :: runObsOperatorWithClw
     logical :: runObsOperatorWithHydrometeors
+    logical :: atmsStyle
 
     if (tvs_headerEnd < 0) return       ! exit if there are not tovs data
     
@@ -3124,7 +3113,9 @@ contains
           tvs_isInstrumUsingCLW(tvs_instruments(sensorIndex)) )
           
       runObsOperatorWithHydrometeors = (tvs_numMWInstrumUsingHydrometeors /= 0 .and. &
-          tvs_isInstrumUsingHydrometeors(tvs_instruments(sensorIndex)) ) 
+          tvs_isInstrumUsingHydrometeors(tvs_instruments(sensorIndex)) )
+
+      atmsStyle = runObsOperatorWithClw .and. runObsOperatorWithHydrometeors 
 
       sensorType = tvs_coefs(sensorIndex) % coef % sensor_type
       instrum = tvs_coefs(sensorIndex) % coef % id_inst
@@ -3157,6 +3148,7 @@ contains
       end if
 
       if (btCount > 0) then
+        if (atmsStyle) tvs_opts(sensorIndex) % scatt % hydrometeors =.false.
         call rttov_alloc_direct(         &
             allocStatus,                 &
             alloc=.true.,                &
@@ -3398,11 +3390,11 @@ contains
             radiance=radiancedata_d,     &
             init=.true.)
         if (allocStatus /= 0) call utl_abort('tvs_rttov: memory deallocation error 1 in rttov_alloc_direct')
-        
+        if (atmsStyle) tvs_opts(sensorIndex) % scatt % hydrometeors =.true.
       end if ! if (btCount > 0)
       
       if (btCountScatt > 0) then
-         
+        if (atmsStyle) tvs_opts(sensorIndex) % clw_absorption % clw_data = .false.
         call rttov_alloc_direct(             &
             allocStatus,                     &
             alloc=.true.,                    &
@@ -3549,7 +3541,7 @@ contains
              emis_refl=emissivity_localScatt, &
              init=.true.)
         if (allocStatus /= 0) call utl_abort('tvs_rttov: memory deallocation error 2 in rttov_alloc_direct')
-        
+        if (atmsStyle) tvs_opts(sensorIndex) % clw_absorption % clw_data = .true.
       end if ! if (btCountScatt > 0)
       
       if (.not. beSilent) call msg_memUsage('tvs_rttov')
@@ -5234,6 +5226,7 @@ contains
     type(rttov_profile), pointer :: profilesdata_tl(:) ! tl profiles buffer used in rttov calls
     logical :: runObsOperatorWithClw_tl
     logical :: runObsOperatorWithHydrometeors_tl
+    logical :: atmsStyle
     real(8) :: obsOMP
     type(rttov_profile), pointer :: profiles(:)
          
@@ -5291,6 +5284,8 @@ contains
                                           col_varExist(columnTrlOnAnlIncLev,'IWCR') .and. &
                                           tvs_isInstrumUsingHydrometeors(tvs_instruments(sensorIndex)) .and. &
                                           tvs_mwInstrumUsingHydrometeors_tl
+      atmsStyle = runObsOperatorWithClw_tl .and. runObsOperatorWithHydrometeors_tl
+      
       profileCount = tvs_countProfiles(sensorIndex)
       call utl_reallocate(sensorHeaderIndexes, profileCount)
       call tvs_setupPointers(runObsOperatorWithHydrometeors_tl, sensorIndex, btCount, btCountScatt, &
@@ -5419,6 +5414,7 @@ contains
       nthreads = min(mmpi_numThread, profileCount)
       ! allocate profiledata_tl structures
       if (btCount > 0) then
+        if (atmsStyle) tvs_opts(sensorIndex) % scatt % hydrometeors =.false.
         call rttov_alloc_tl(                 &
             allocStatus,                     &
             .true.,                          &
@@ -5534,10 +5530,11 @@ contains
            emis_refl=emissivity_local,       &
            emis_refl_tl=emissivity_tl       )
         if (allocStatus /= 0) call utl_abort('tvs_rttov_tl: memory deallocation 1 error in rttov_alloc_tl')
- 
+        if (atmsStyle) tvs_opts(sensorIndex) % scatt % hydrometeors =.true.
       end if ! if (btCount > 0)
       
-      if (btCountScatt > 0) then 
+      if (btCountScatt > 0) then
+        if (atmsStyle) tvs_opts(sensorIndex) % clw_absorption % clw_data = .false.
         call rttov_alloc_tl(                  &
             allocStatus,                      &  
             alloc=.true.,                     &
@@ -5614,6 +5611,7 @@ contains
             emis_refl=emissivity_localScatt,  &
             emis_refl_tl=emissivity_tlScatt     )
         if (allocStatus /= 0) call utl_abort('tvs_rttov_tl: memory deallocation error 2 in rttov_alloc_tl')
+        if (atmsStyle) tvs_opts(sensorIndex) % clw_absorption % clw_data = .true.
       end if  ! if (btCountScatt > 0)
       
       call rttov_alloc_profiles(        &
@@ -5693,6 +5691,7 @@ contains
     type(rttov_profile), pointer  :: profiles(:)
     logical :: runObsOperatorWithClw_ad
     logical :: runObsOperatorWithHydrometeors_ad
+    logical :: atmsStyle
          
     if (tvs_headerEnd < 0) return      ! exit if there are not tovs data
     write(*,*) 'tvs_rttov_ad: Starting'
@@ -5749,6 +5748,7 @@ contains
                                           col_varExist(columnTrlOnAnlIncLev,'IWCR') .and. &
                                           tvs_isInstrumUsingHydrometeors(tvs_instruments(sensorIndex)) .and. &
                                           tvs_mwInstrumUsingHydrometeors_tl
+      atmsStyle = runObsOperatorWithClw_ad .and. runObsOperatorWithHydrometeors_ad 
       profileCount = tvs_countProfiles(sensorIndex)
       call utl_reallocate(sensorHeaderIndexes, profileCount)
       call tvs_setupPointers(runObsOperatorWithHydrometeors_ad, sensorIndex, btCount, btCountScatt, &
@@ -5794,6 +5794,7 @@ contains
       if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory allocation error in rttov_alloc_profiles')
       !  2.2  Prepare all input variables required by rttov_ad.
       if (btCount > 0) then
+        if (atmsStyle) tvs_opts(sensorIndex) % scatt % hydrometeors =.false.
         call rttov_alloc_ad(                 &
             allocStatus,                     &
             alloc=.true.,                    &
@@ -5886,10 +5887,11 @@ contains
             emis_refl=emissivity_local)
         if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory deallocation error 1 in rttov_alloc_ad')
         
-        
+        if (atmsStyle) tvs_opts(sensorIndex) % scatt % hydrometeors =.true.
       end if ! if (btCount > 0)
 
       if (btCountScatt > 0) then
+        if (atmsStyle) tvs_opts(sensorIndex) % clw_absorption % clw_data = .false.
         do profileIndex =1, profileCount
           profilesdata_ad(profileIndex) % flux_conversion(:) = [1,2,0,0,0]
         end do
@@ -5964,6 +5966,7 @@ contains
             transmission_ad=transmission_ad,  &
             radiance_ad=radiancedata_adScatt )
         if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory deallocation error 2 in rttov_alloc_ad')
+        if (atmsStyle) tvs_opts(sensorIndex) % clw_absorption % clw_data = .true.
       end if !if (btCountScatt > 0)
 
       !   2.0  Store adjoints in columnData object
