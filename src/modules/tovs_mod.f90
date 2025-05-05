@@ -3143,9 +3143,9 @@ contains
       
       !    2.2  Prepare all input variables required by rttov.
 
-      if (btCountScatt > 0 .and. (tvs_useSfcEmissObsSpace .or. allocated(tvs_emissivityFromTrl))) then 
-        call utl_abort('tvs_rttov_tl: RTTOV scatt does not support the inclusion of surface emissivity in the analysis variable or read from ObsSpaceData')
-      end if
+      !if (btCountScatt > 0 .and. (tvs_useSfcEmissObsSpace .or. allocated(tvs_emissivityFromTrl))) then 
+      !  call utl_abort('tvs_rttov_tl: RTTOV scatt does not support the inclusion of surface emissivity in the analysis variable or read from ObsSpaceData')
+      !end if
 
       if (btCount > 0) then
         if (atmsStyle) tvs_opts(sensorIndex) % scatt % hydrometeors =.false.
@@ -3371,7 +3371,7 @@ contains
           tvs_transmission(headerIndex) % tau_total(channelIndex) = &
               transmission % tau_total(btIndex)
           if (allocated(tvs_emissivity)) then
-            tvs_emissivity(channelIndex,headerIndex) = emissivity_local(1) % emis_in(btIndex)
+            tvs_emissivity(channelIndex,headerIndex) = emissivity_local(1) % emis_out(btIndex)
           end if
           
         end do
