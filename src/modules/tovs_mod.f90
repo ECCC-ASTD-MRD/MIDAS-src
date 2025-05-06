@@ -3371,7 +3371,11 @@ contains
           tvs_transmission(headerIndex) % tau_total(channelIndex) = &
               transmission % tau_total(btIndex)
           if (allocated(tvs_emissivity)) then
-            tvs_emissivity(channelIndex,headerIndex) = emissivity_local(1) % emis_out(btIndex)
+            if (emissivity_local(1) % calc_emis(btIndex)) then
+              tvs_emissivity(channelIndex,headerIndex) = emissivity_local(1) % emis_out(btIndex)
+            else
+              tvs_emissivity(channelIndex,headerIndex) = emissivity_local(1) % emis_in(btIndex)
+            end if
           end if
           
         end do
@@ -3512,7 +3516,11 @@ contains
           end if
 
           if (allocated(tvs_emissivity)) then
-            tvs_emissivity(channelIndex,headerIndex) = emissivity_localScatt(1) % emis_out(btIndex)
+            if (emissivity_localScatt(1) % calc_emis(btIndex)) then
+              tvs_emissivity(channelIndex,headerIndex) = emissivity_localScatt(1) % emis_out(btIndex)
+            else
+              tvs_emissivity(channelIndex,headerIndex) = emissivity_localScatt(1) % emis_in(btIndex)
+            end if
           end if
 
           if (allocated(tvs_transmission)) then
@@ -3878,8 +3886,7 @@ contains
     integer :: ilat(nprf), ilon(nprf), surfType(nprf)
     real(8) :: latitudes(nprf), longitudes(nprf), satzang(nprf)
     real(8) :: wind_sfc(nprf), f_low(nprf), waven(nchn), em_oc(nchn,nprf), emi_mat(nchn,20)
-    !real(8) :: emissivity(btCount)
-    logical :: thermal(btCount)!, calcemis(btCount)
+    logical :: thermal(btCount)
     type(rttov_geometry) :: geometry(nprf)
     type(rttov_emis_refl), pointer :: emissivity(:)
     real(8) :: uOfWLandWSurfaceEmissivity(btcount)
