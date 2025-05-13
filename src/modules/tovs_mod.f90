@@ -6192,7 +6192,6 @@ contains
     type(rttov_emis_refl), pointer     :: emissivity_k(:)
     type (rttov_profile), pointer      :: profiles(:)
     type (rttov_profile), pointer      :: profiles_k(:)
-    !type(rttov_profile_cloud), pointer :: cld_profiles(:)
     type(rttov_transmission)           :: transmission
     type(rttov_transmission)           :: transmission_k
     type(rttov_radiance)               :: radiancedata_d 
@@ -6216,7 +6215,7 @@ contains
     ! Set index for model's lowest level and model top
   
     nlv_T = col_getNumLev(columnTrlOnAnlIncLev, 'TH')
-    nlv_T = col_getNumLev(columnTrlOnAnlIncLev, 'MM')
+    nlv_M = col_getNumLev(columnTrlOnAnlIncLev, 'MM')
         
     ! Loop over all sensors specified by user
   
