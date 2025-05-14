@@ -580,7 +580,7 @@ contains
         !tvs_opts(sensorIndex) % rt_all % switchrad = .true.  ! to use brightness temperature (true) or radiance (false) units in AD routine
         tvs_opts(sensorIndex) % rt_all % use_q2m = .false.   ! if true use of surface humidity (false for compatibility with the way rttov 8.7 was compiled)
         tvs_opts(sensorIndex) % rt_all % refraction = .true.  ! to account for atmospheric refraction
-        tvs_opts(sensorIndex) % rt_all % use_t2m = .false. ! double check this one later
+        tvs_opts(sensorIndex) % rt_all % use_t2m = .false.    ! double check this one later
         !< VIS/IR RT options
         tvs_opts(sensorIndex) % rt_all % solar = .false.  ! to model solar component in the near IR (2000 cm-1 et plus)
         !tvs_opts(sensorIndex) % rt_ir % addaerosl = .false. ! to account for scattering due to aerosols
@@ -2911,9 +2911,6 @@ contains
         profiles(headerIndex) % skin(1) % salinity  = 35.d0 ! for FASTEM-4 only to revise (practical salinity units)
         profiles(headerIndex) % skin(1) % fastem(:) = 0.0d0
         profiles(headerIndex) % skin(1) % snow_fraction  = 0.d0 ! Surface coverage snow fraction(0-1), used only by IR emissivity atlas
-        profiles(headerIndex) % near_surface(1) % t2m       = col_getElem(columnTrl,ilowlvl_T,headerIndex,'TT')
-        call validateRttovVariable(profiles(headerIndex) % near_surface(1) % t2m, '2m air temperature', &
-            obsSpaceData, headerIndex, tmin, tmax) 
         profiles(headerIndex) % near_surface(1) % wind_u10m = col_getElem(columnTrl,ilowlvl_M,headerIndex,'UU')
         profiles(headerIndex) % near_surface(1) % wind_v10m = col_getElem(columnTrl,ilowlvl_M,headerIndex,'VV')
         wind = sqrt( profiles(headerIndex) % near_surface(1) % wind_u10m ** 2 + &
@@ -2933,7 +2930,7 @@ contains
         profiles(headerIndex) % cosbk           = 0.0d0 ! cosine of the angle between the earth magnetic field and wave propagation direction
         profiles(headerIndex) % p_half(:) = pressure_M(:,profileIndex)
 
-        do layerIndex = 1, nlv_M - 1
+        do layerIndex = 1, nlv_T - 1
           if (pressure_M(layerIndex+1,profileIndex) > pressure_T(layerIndex + topThermo - 1,profileIndex) .and. &
               pressure_M(layerIndex,profileIndex)   < pressure_T(layerIndex + topThermo - 1,profileIndex)) then
             profiles(headerIndex) % p(layerIndex) = pressure_T(layerIndex + topThermo - 1,profileIndex)
@@ -3144,7 +3141,7 @@ contains
       !    2.2  Prepare all input variables required by rttov.
 
       !if (btCountScatt > 0 .and. (tvs_useSfcEmissObsSpace .or. allocated(tvs_emissivityFromTrl))) then 
-      !  call utl_abort('tvs_rttov_tl: RTTOV scatt does not support the inclusion of surface emissivity in the analysis variable or read from ObsSpaceData')
+      !  call utl_abort('tvs_rttov: RTTOV scatt does not support the inclusion of surface emissivity in the analysis variable or read from ObsSpaceData')
       !end if
 
       if (btCount > 0) then
@@ -5207,7 +5204,7 @@ contains
     integer :: topThermo
     character(len=4) :: ozoneVarName
     logical, allocatable :: surfTypeIsWater(:)
-    real(8), pointer :: delTT(:), delHU(:), delP(:)
+    real(8), pointer :: delTT(:), delHU(:), delP_M(:)
     real(8), pointer :: delO3(:)
     real(8), pointer :: delCLW(:)
     real(8), pointer :: delCIW(:), delRF(:), delSF(:)
@@ -5274,6 +5271,7 @@ contains
     else
       topThermo = 1
     end if
+    write(*,*) "tvs_rttov_tl: nlv_M, nlv_T, topThermo = ",  nlv_M, nlv_T, topThermo
       
     !     1.  Get number of threads available and allocate memory for some variables
     !     .   ---------------------------------------------------------------------- 
@@ -5392,27 +5390,20 @@ contains
         profilesdata_tl(profileIndex) % skin(1) % t        = col_getElem(columnAnlInc,1,sensorHeaderIndexes(profileIndex),'TG')
         profilesdata_tl(profileIndex) % skin(1) % fastem(:)= 0.0d0
         profilesdata_tl(profileIndex) % skin(1) % salinity = 0.0d0
-        profilesdata_tl(profileIndex) % near_surface(1) % t2m         = col_getElem(columnAnlInc,ilowlvl_T,sensorHeaderIndexes(profileIndex),'TT')        
-        profilesdata_tl(profileIndex) % near_surface(1) % q2m         = 0.d0
+        profilesdata_tl(profileIndex) % near_surface(1) % t2m  = 0.d0
+        profilesdata_tl(profileIndex) % near_surface(1) % q2m  = 0.d0
 
         profilesdata_tl(profileIndex) % near_surface(1) % wind_u10m = col_getElem(columnAnlInc,ilowlvl_M,sensorHeaderIndexes(profileIndex),'UU')
         profilesdata_tl(profileIndex) % near_surface(1) % wind_v10m = col_getElem(columnAnlInc,ilowlvl_M,sensorHeaderIndexes(profileIndex),'VV')
 
-        delP => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),'P_M')
-        profilesdata_tl(profileIndex) % p_half(1:nlv_M)    = delP(:) * MPC_MBAR_PER_PA_R8
+        delP_M => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),'P_M')
+        profilesdata_tl(profileIndex) % p_half(:) = delP_M(:) * MPC_MBAR_PER_PA_R8
         delTT => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),'TT')
         profilesdata_tl(profileIndex) % t(:) = delTT(topThermo:nlv_T-1)
         delHU => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),'HU')
         profilesdata_tl(profileIndex) % q(:) = delHU(topThermo:nlv_T-1)
         
-        !if (runObsOperatorWithHydrometeors_tl) then
-        !  profiles_tl(profileIndex) % ph (1) = 0.d0
-        !  profiles_tl(profileIndex) % cfrac = 0.d0
-        !  do levelIndex = 1, nlv_T - 1
-        !    profiles_tl(profileIndex) % ph (levelIndex+1) = 0.5d0 * (profilesdata_tl(profileIndex) % p(levelIndex) + profilesdata_tl(profileIndex) % p(levelIndex+1) )
-        !  end do
-        !  profiles_tl(profileIndex) % ph (nlv_T+1) = profilesdata_tl(profileIndex) % near_surface(1) % p
-        !end if
+        
       end do profileLoop
 
       deallocate(surfTypeIsWater)
@@ -5667,7 +5658,7 @@ contains
     integer :: sensorIndex
     integer :: hydroChannelsCount
     integer :: ilowlvl_T,ilowlvl_M,profileCount,headerIndex,nlv_M,nlv_T
-    integer :: profileIndex, levelIndex
+    integer :: profileIndex, levelIndex, layerIndex
     integer :: Vcode
     integer :: topThermo
     real(8), allocatable :: tt_ad(:,:)
@@ -5716,7 +5707,6 @@ contains
     end if
 
     !     1.    Set index for model's lowest level and model top
-
     nlv_M = col_getNumLev(columnTrlOnAnlIncLev,'MM')
     nlv_T = col_getNumLev(columnTrlOnAnlIncLev,'TH')
 
@@ -5899,7 +5889,7 @@ contains
 
       if (btCountScatt > 0) then
         if (atmsStyle) tvs_opts(sensorIndex) % clw_absorption % clw_data = .false.
-        do profileIndex =1, profileCount
+        do profileIndex = 1, profileCount
           profilesdata_ad(profileIndex) % flux_conversion(:) = [1,2,0,0,0]
         end do
         call rttov_alloc_ad(                   &
@@ -5993,20 +5983,15 @@ contains
       
       do profileIndex= 1, profileCount
         headerIndex = sensorHeaderIndexes(profileIndex)
-        p_column  => col_getColumn(columnAnlInc,headerIndex,'P_T')
         tg_column => col_getColumn(columnAnlInc,headerIndex,'TG')
-        tt_column => col_getColumn(columnAnlInc,headerIndex,'TT')
-        hu_column => col_getColumn(columnAnlInc,headerIndex,'HU')
         uu_column => col_getColumn(columnAnlInc,headerIndex,'UU')
         vv_column => col_getColumn(columnAnlInc,headerIndex,'VV')
 
         tt_ad(:,profileIndex) = profilesdata_ad(profileIndex) % t
         hu_ad(:,profileIndex) = profilesdata_ad(profileIndex) % q
          
-        pressure_ad(:,profileIndex) =  profilesdata_ad(profileIndex) % p_half(:)
-        tg_column(1) = profilesdata_ad(profileIndex) % skin(1) % t
-        tt_column(ilowlvl_T) = profilesdata_ad(profileIndex) % near_surface(1) % t2m
-        hu_column(ilowlvl_T) = 0.d0 
+        pressure_ad(:,profileIndex) = profilesdata_ad(profileIndex) % p_half(:)
+        tg_column(1) = profilesdata_ad(profileIndex) % skin(1) % t 
         uu_column(ilowlvl_M) = profilesdata_ad(profileIndex) % near_surface(1) % wind_u10m
         vv_column(ilowlvl_M) = profilesdata_ad(profileIndex) % near_surface(1) % wind_v10m
  
@@ -6059,7 +6044,7 @@ contains
           allocStatus,                  &
           alloc=.false.,                &
           profiles=profilesdata_ad,     &
-          nlevels=nlv_T,                &
+          nlevels=nlv_M,                &
           nsurfaces=1,                  &
           opts=tvs_opts(sensorIndex),   &
           coefs=tvs_coefs(sensorIndex), &
@@ -6078,9 +6063,9 @@ contains
         do levelIndex = 1, nlv_M
           p_column(levelIndex) = p_column(levelIndex) + pressure_ad(levelIndex,profileIndex) * MPC_MBAR_PER_PA_R8
         end do
-        do levelIndex = topThermo, nlv_M - 1
-          tt_column(levelIndex) = tt_column(levelIndex) + tt_ad(levelIndex - topThermo + 1,profileIndex)
-          hu_column(levelIndex) = hu_column(levelIndex) + hu_ad(levelIndex - topTHermo + 1,profileIndex)
+        do layerIndex = topThermo, nlv_T - 1
+          tt_column(layerIndex) = tt_column(layerIndex) + tt_ad(layerIndex - topThermo + 1,profileIndex)
+          hu_column(layerIndex) = hu_column(layerIndex) + hu_ad(layerIndex - topTHermo + 1,profileIndex)
         end do
       end do
 
@@ -6088,8 +6073,8 @@ contains
         if (tvs_coefs(sensorIndex) % coef % nozone > 0) then
           do  profileIndex = 1, profileCount 
             o3_column => col_getColumn(columnAnlInc, sensorHeaderIndexes(profileIndex),trim(ozoneVarName))
-            do levelIndex = topThermo, nlv_M - 1
-              o3_column(levelIndex) = o3_column(levelIndex) + ozone_ad(levelIndex - topThermo + 1,profileIndex) * 1.0d-9
+            do layerIndex = topThermo, nlv_T - 1
+              o3_column(layerIndex) = o3_column(layerIndex) + ozone_ad(layerIndex - topThermo + 1,profileIndex) * 1.0d-9
             end do
           end do
         end if
@@ -6100,9 +6085,9 @@ contains
           surfTypeIsWater(profileIndex) = (tvs_ChangedStypValue(obsSpaceData,sensorHeaderIndexes(profileIndex)) == surftype_sea)
           if (surfTypeIsWater(profileIndex)) then
             clw_column => col_getColumn(columnAnlInc, sensorHeaderIndexes(profileIndex), 'LWCR')
-            do levelIndex = topThermo,  nlv_M - 1
-              clw_column(levelIndex) = clw_column(levelIndex) + &
-                  clw_ad(levelIndex - topTHermo + 1,profileIndex) * tvs_cloudScaleFactor_tl
+            do layerIndex = topThermo, nlv_T - 1
+              clw_column(layerIndex) = clw_column(layerIndex) + &
+                  clw_ad(layerIndex - topTHermo + 1,profileIndex) * tvs_cloudScaleFactor_tl
             end do
           end if
         end do
@@ -6115,29 +6100,29 @@ contains
             ! rain flux
             if (col_varExist(columnAnlInc,'RF')) then
               rf_column => col_getColumn(columnAnlInc, sensorHeaderIndexes(profileIndex), 'RF')
-              do levelIndex = topThermo, nlv_M - 1
-                rf_column(levelIndex) = rf_column(levelIndex) + &
-                  rf_ad(levelIndex - topTHermo + 1,profileIndex) * tvs_cloudScaleFactor_tl
+              do layerIndex = topThermo, nlv_T - 1
+                rf_column(layerIndex) = rf_column(layerIndex) + &
+                  rf_ad(layerIndex - topTHermo + 1,profileIndex) * tvs_cloudScaleFactor_tl
               end do
             end if
 
             ! snow flux
             if (col_varExist(columnAnlInc,'SF')) then
               sf_column => col_getColumn(columnAnlInc, sensorHeaderIndexes(profileIndex), 'SF')
-              do levelIndex = topThermo, nlv_M - 1
-                sf_column(levelIndex) = sf_column(levelIndex) + &
-                  sf_ad(levelIndex - topThermo + 1,profileIndex) * tvs_cloudScaleFactor_tl
+              do layerIndex = topThermo, nlv_T - 1
+                sf_column(layerIndex) = sf_column(layerIndex) + &
+                  sf_ad(layerIndex - topThermo + 1,profileIndex) * tvs_cloudScaleFactor_tl
               end do
             end if
 
             ! cloud liquid/ice water content
             clw_column => col_getColumn(columnAnlInc, sensorHeaderIndexes(profileIndex), 'LWCR')
             ciw_column => col_getColumn(columnAnlInc, sensorHeaderIndexes(profileIndex), 'IWCR')
-            do levelIndex = topTHermo, nlv_M - 1
-              clw_column(levelIndex) = clw_column(levelIndex) + &
-                clwScatt_ad(levelIndex - topTHermo + 1,profileIndex) * tvs_cloudScaleFactor_tl
-              ciw_column(levelIndex) = ciw_column(levelIndex) + &
-                ciw_ad(levelIndex - topTHermo + 1,profileIndex) * tvs_cloudScaleFactor_tl
+            do layerIndex = topTHermo, nlv_T - 1
+              clw_column(layerIndex) = clw_column(layerIndex) + &
+                clwScatt_ad(layerIndex - topTHermo + 1,profileIndex) * tvs_cloudScaleFactor_tl
+              ciw_column(layerIndex) = ciw_column(layerIndex) + &
+                ciw_ad(layerIndex - topTHermo + 1,profileIndex) * tvs_cloudScaleFactor_tl
             end do
           end if ! surfTypeIsWater
         end do ! profileIndex
