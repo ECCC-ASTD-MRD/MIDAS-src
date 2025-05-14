@@ -2930,7 +2930,7 @@ contains
         profiles(headerIndex) % cosbk           = 0.0d0 ! cosine of the angle between the earth magnetic field and wave propagation direction
         profiles(headerIndex) % p_half(:) = pressure_M(:,profileIndex)
 
-        do layerIndex = 1, nlv_T - 1
+        do layerIndex = 1, nlv_M - 1
           if (pressure_M(layerIndex+1,profileIndex) > pressure_T(layerIndex + topThermo - 1,profileIndex) .and. &
               pressure_M(layerIndex,profileIndex)   < pressure_T(layerIndex + topThermo - 1,profileIndex)) then
             profiles(headerIndex) % p(layerIndex) = pressure_T(layerIndex + topThermo - 1,profileIndex)
