@@ -4970,7 +4970,7 @@ contains
 
     ! Arguments:
     type(rttov_profile), pointer,    intent(in)    :: jacobian(:)              ! Jacobian
-    type(rttov_emis_refl), pointer,  intent(in)    :: jacobian_emiss(:)        ! Surface Emissivity Jacobian
+    type(rttov_emis_refl), pointer,  intent(inout) :: jacobian_emiss(:)        ! Surface Emissivity Jacobian
     integer,                         intent(in)    :: bodyIndexFromBtIndex(:)  ! Provides the bodyIndex in ObsSpaceData based on btIndex
     integer,                         intent(in)    :: btCount                  ! Total number of simulated radiances
     type(struct_obs),                intent(in)    :: obsSpaceData             ! ObsSpaceData structure
@@ -5039,7 +5039,7 @@ contains
                       // trim(strNumLev) // 'E16.5E2)') &
               obsIdo, obsIdd, profiles(headerIndex) % latitude, profiles(headerIndex) % longitude, numLev, &
               profiles(headerIndex) % p_half(:), &
-              jacobian_emiss % emis_out(btIndex), jacobian(btIndex) % skin(1) % t, jacobian(btIndex) % near_surface(1) % t2m, &
+              jacobian_emiss(1) % emis_out(btIndex), jacobian(btIndex) % skin(1) % t, jacobian(btIndex) % near_surface(1) % t2m, &
               jacobian(btIndex) % t(:), jacobian(btIndex) % q(:), jacobian(btIndex) % p_half(:)
       end if
     end do
