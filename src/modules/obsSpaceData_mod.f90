@@ -1044,7 +1044,7 @@ contains
             (/OBS_RLN , OBS_ONM , OBS_INS , OBS_ITY , OBS_SAT , OBS_TEC , OBS_DAT , &
               OBS_ETM , OBS_NLV , OBS_STYP, OBS_PAS , OBS_REG , OBS_IP  , OBS_ST1 , &
               OBS_IDF , OBS_SEN , OBS_SWQ1, OBS_SWQ2, OBS_SWMT, OBS_SWLS, OBS_SWGA, &
-              OBS_SWHA, OBS_GQF , OBS_GQL , OBS_ROQF, OBS_TTYP, (0,ii=27,100) /)
+              OBS_SWHA, OBS_SWPA, OBS_GQF , OBS_GQL , OBS_ROQF, OBS_TTYP, (0,ii=28,100) /)
 
          hdr_real_column_list= &
             (/OBS_LAT , OBS_LON , OBS_ALT , OBS_BX  , OBS_BY  , OBS_BZ  , OBS_TRAD, &
@@ -1057,10 +1057,11 @@ contains
               OBS_QCF2, OBS_CLA , (0,ii=10,100) /)
 
          bdy_real_column_list= &
-            (/OBS_PPP , OBS_SEM , OBS_VAR , OBS_OMP , OBS_OMA , OBS_OMAM, OBS_OER , &
-              OBS_HPHT, OBS_HAHT, OBS_ZHA , OBS_OMP6, OBS_OMA0, OBS_SIGI, OBS_SIGO, &
-              OBS_WORK, OBS_PRM , OBS_JOBS, OBS_BCOR, OBS_LOND, OBS_LATD, OBS_BTCL, &
-              (0,ii=22,100) /)
+            (/OBS_PPP , OBS_PPP2, OBS_SEM , OBS_VAR , OBS_OMP , OBS_OMA , OBS_OMAM, &
+              OBS_OER , OBS_HPHT, OBS_HAHT, OBS_ZHA , OBS_OMP6, OBS_OMA0, OBS_SIGI, &
+              OBS_SIGO, OBS_WORK, OBS_PRM , OBS_JOBS, OBS_BCOR, OBS_LOND, OBS_LATD, &
+              OBS_BTCL, &
+              (0,ii=23,100) /)
 
          do list_index=1,COLUMN_LIST_SIZE
             column_index = hdr_int_column_list(list_index)

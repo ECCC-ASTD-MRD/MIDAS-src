@@ -241,11 +241,11 @@ contains
 
     ! Set default values for namelist NAMOER parameters
     mdl_cld_sw           = .false.
-    reassign_method      = 'MIDDLE'    ! UPPER, MIDDLE, BOTTOM
+    reassign_method      = 'MIDDLE'    ! Among UPPER, MIDDLE, BOTTOM
     satsw(:)             = ''
     pressure_upper_limit = 70000.0     ! Pa
     pressure_lower_limit = 90000.0     ! Pa
-    cloud_water_limit    = 1E-6D       ! 10-6 kg kg-1
+    cloud_water_limit    = 1.0D-06     ! 10-6 kg kg-1
     cloud_fraction_limit = 0.01        ! 1%
 
     print_debug = .true.
@@ -253,24 +253,24 @@ contains
 
     n_amv        = 0
 
-    Write (*,*) "Entering subroutine mdl_cld_sw"
+    Write (*,*) "Entering subroutine oer_reassignHeightUsingModelCloud_sw"
 
     ! Read the namelist for SatWinds observations
-    if (utl_isNamelistPresent('namoer','./flnml')) then
+    if (utl_isNamelistPresent('NAMBGCKSW','./flnml')) then
       nulnam = 0
       ierr = fnom(nulnam,'./flnml','FTN+SEQ+R/O',0)
       read (nulnam, nml = NAMBGCKSW, iostat = ierr)
-      if (ierr /= 0) call utl_abort('mdl_cld_sw: Error reading namelist')
+      if (ierr /= 0) call utl_abort('oer_reassignHeightUsingModelCloud_sw: Error reading namelist')
       if (mmpi_myid == 0) write(*,nml=NAMBGCKSW)
       ierr = fclos(nulnam)
     else
       write(*,*)
-      write(*,*) 'mdl_cld_sw: namoer is missing in the namelist. The default value will be taken.'
+      write(*,*) 'oer_reassignHeightUsingModelCloud_sw: namoer is missing in the namelist. The default value will be taken.'
       write(*,nml=NAMBGCKSW)
     end if
 
     if (.not. mdl_cld_sw) then
-      Write (*,*) 'MDL_CLD_SW set FALSE: EXIT subroutine'
+      Write (*,*) 'oer_reassignHeightUsingModelCloud_sw: MDL_CLD_SW set FALSE. Exiting'
       RETURN
     end if
 
@@ -321,8 +321,8 @@ contains
       i_vnm = obs_bodyElem_i( obsSpaceData, OBS_VNM, bodyIndex )
       zlev  = obs_bodyElem_r( obsSpaceData, OBS_PPP, bodyIndex )
 
-      zlat  =  obs_headElem_r(obsSpaceData,OBS_LAT,headerIndex)*MPC_DEGREES_PER_RADIAN_R8
-      zlon  =  obs_headElem_r(obsSpaceData,OBS_LON,headerIndex)*MPC_DEGREES_PER_RADIAN_R8
+      zlat  = obs_headElem_r(obsSpaceData,OBS_LAT,headerIndex)*MPC_DEGREES_PER_RADIAN_R8
+      zlon  = obs_headElem_r(obsSpaceData,OBS_LON,headerIndex)*MPC_DEGREES_PER_RADIAN_R8
       iqiv1 = obs_headelem_i(obsSpaceData,OBS_SWQ1,headerIndex) ! QI1
       iqiv2 = obs_headelem_i(obsSpaceData,OBS_SWQ2,headerIndex) ! QI2
       imet  = obs_headElem_i(obsSpaceData,OBS_SWMT,headerIndex) ! 1:'IR', 2:'VIS', 3:'WV'
@@ -408,8 +408,8 @@ contains
 
           if (pressure > pressure_upper_limit ) then
 
-            if ( ( clw(clyr) > cloud_water_limit .or. ciw(clyr) > cloud_water_limit ) &
-                .and. cloudFraction(clyr) > cloud_fraction_limit ) then
+            if ( ( clw(clyr) > cloud_water_limit .or. ciw(clyr) > cloud_water_limit ) .and. &
+                 ( cloudFraction(clyr) > cloud_fraction_limit ) ) then
               model_cloud(i_lev) = .true.
             end if
 
@@ -438,11 +438,12 @@ contains
         if (num_groups == 1 .and. (group_lengths(1)) > 2 ) then
 
           mod_cld_bottom = col_getPressure(columnhr, start_indices(1), headerIndex, 'TH')
-          mod_cld_top    = col_getPressure(columnhr, end_indices(1),  headerIndex, 'TH')
-          mod_cld_middle = 0.5 * (mod_cld_bottom+mod_cld_top)
+          mod_cld_top    = col_getPressure(columnhr, end_indices(1),   headerIndex, 'TH')
+          mod_cld_middle = 0.5 * ( mod_cld_bottom + mod_cld_top )
 
           !if (print_debug) write(*,'(2(A10,1x),4(F9.2,2x))') 'mdlcld3: ', stnId, zlev, mod_cld_bottom, mod_cld_top, mod_cld_middle
 
+          ! if AMV height is higher than nidel cloud top (i.e. pressure is lower)
           if ( zlev < mod_cld_top ) then
 
             count = count + 1
@@ -471,9 +472,9 @@ contains
 
         end if
 
-        nullify(clw)
-        nullify(clw)
         nullify(cloudFraction)
+        nullify(ciw)
+        nullify(clw)
 
         ! find layer for interpolation using OBS_PPP2
         if (found_u) JDATA = bodyIndex_u
