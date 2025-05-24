@@ -191,17 +191,17 @@ contains
     !
     ! reassign the height of AMVs that satisfied conditions below:
     !  - over ocean
-    !  - AMV height lower than 700 hPa
-    !  - placed above the model cloud top
-    !  - the model cloud is defined by considering three variables: IWCR, LWCR, CNDR
+    !  - AMV height lower than specified height (default: 700 hPa)
+    !  - AMVs placed above the model cloud top
+    !  - the model cloud is defined by considering three variables: IWCR, LWCR, CLDR
     !  - criteria:
     !     LWCR or IWCR > 10-6 kg kg-1
     !     CLDR         >    1 %
     !     cloud should exist three consecutive model levels
-    !     model cloud top should below 700 hPa
-    !     consider only one cloud wihtin a column (suface - 700 hPa)
+    !     model cloud top below specified height (default: 700 hPa)
+    !     consider only one cloud wihtin a column (default: suface - 700 hPa)
     !
-    ! To be calculted:
+    ! Adjusted height:
     !  - the height of model top, middle and bottom (contoled by the namelist)
 
     implicit none
@@ -242,14 +242,13 @@ contains
     ! Set default values for namelist NAMOER parameters
     mdl_cld_sw           = .false.
     reassign_method      = 'MIDDLE'    ! Among UPPER, MIDDLE, BOTTOM
-    satsw(:)             = ''
+    satsw(:)             = ''          ! satellites to be considered
     pressure_upper_limit = 70000.0     ! Pa
     pressure_lower_limit = 90000.0     ! Pa
     cloud_water_limit    = 1.0D-06     ! 10-6 kg kg-1
     cloud_fraction_limit = 0.01        ! 1%
 
-    print_debug = .true.
-    !print_debug = .false.
+    print_debug  = .true.
 
     n_amv        = 0
 
@@ -289,7 +288,6 @@ contains
     end if
 
     vco => col_getVco(columnhr)
-    !Vcode = vco%Vcode
 
     allocate(clw(nlv_T))
     allocate(ciw(nlv_T))
@@ -329,8 +327,6 @@ contains
       ilsv  = obs_headElem_i(obsSpaceData,OBS_SWLS,headerIndex) ! land sea mask
       igav  = obs_headElem_i(obsSpaceData,OBS_SWGA,headerIndex) ! terrain type
       ihav  = obs_headElem_i(obsSpaceData,OBS_SWHA,headerIndex) ! hgt_mth
-      !date =  obs_headElem_i (obsSpaceData,OBS_DAT, headerIndex)
-      !hhmm =  obs_headElem_i (obsSpaceData,OBS_ETM, headerIndex)
       ter_mer = obs_headElem_i(obsSpaceData,OBS_STYP,headerIndex)
       stnId = obs_elem_c (obsSpaceData,'STID' ,headerIndex) ! Satellite ID
 
@@ -355,36 +351,14 @@ contains
         found_u = .true.
         count_u = count_u + 1
 
-        !do i_oth = bodyIndex_start, bodyIndex
-        !  istyp = obs_bodyElem_i( obsSpaceData, OBS_VNM, i_oth )
-        !  zslev = obs_bodyElem_r( obsSpaceData, OBS_PPP, i_oth )
-        !  if ( istyp == BUFR_NEVV .and. zslev == zlev ) then
-        !    bodyIndex_v = i_oth
-        !    found_v = .true.
-        !    count_v = count_v + 1
-        !  end if
-        !end do
-
       else ! i_vnm == BUFR_NEVV
 
         bodyIndex_v = bodyIndex
         found_v = .true.
         count_v = count_v + 1
 
-
-        !do i_oth = bodyIndex_start, bodyIndex
-        !  istyp = obs_bodyElem_i( obsSpaceData, OBS_VNM, i_oth )
-        !  zslev = obs_bodyElem_r( obsSpaceData, OBS_PPP, i_oth )
-        !  if ( istyp == BUFR_NEUU .and. zslev == zlev ) then
-        !    bodyIndex_u = i_oth
-        !    found_u = .true.
-        !    count_u = count_u + 1
-        !  end if
-        !end do
-
       end if
 
-      !if ( found_u .and. found_v ) then
       if ( found_u .or. found_v ) then
 
         if (print_debug) then
@@ -398,8 +372,7 @@ contains
 
         model_cloud(:) = .false.
         ! loop to find out layers of model cloud
-        !LOOP_col: do i_lev = 1, nlv_T ! 1 to 81
-        LOOP_col: do i_lev = nlv_T, 1, -1
+        LOOP_col: do i_lev = nlv_T, 1, -1 ! from bottom to top
 
           clyr = i_lev !nlv_T-i_lev+1
           pressure = col_getPressure(columnhr, clyr, headerIndex, 'TH')
@@ -430,7 +403,6 @@ contains
         end do LOOP_col
 
         ! cehck how many clouds
-        !call find_true_groups(model_cloud, num_groups, start_indices, end_indices)
         call consecutive_true_lengths(model_cloud, size(start_indices), start_indices, end_indices, group_lengths, num_groups)
 
         ! find out model top, bottom, middle
@@ -498,7 +470,6 @@ contains
     end do BODYUV
 
     if (print_debug) print *, "The number of AMVs reassigned: ", count, " of ", count_total, ' ', count_u, ' ', count_v
-
 
   contains
 
