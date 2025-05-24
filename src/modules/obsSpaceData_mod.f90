@@ -594,8 +594,7 @@ module ObsColumnNames_mod
    ! INTEGER-BODY COLUMN NAMES
    !
    character(len=4), target :: ocn_ColumnNameList_IB(NBDY_INT_BEG:NBDY_INT_END) = &
-      (/ 'VNM ','FLG ','KFA ','ASS ','HIND','VCO ','LYR ','LYR2','XTR ', 'QCFL', &
-          'CLA '/)  
+      (/ 'VNM ','FLG ','ASS ','HIND','VCO ','LYR ','LYR2','XTR ','QCFL','CLA '/)
 
    !
    ! REAL-BODY COLUMN NUMBERS
@@ -756,12 +755,12 @@ module ObsDataColumn_mod
    integer, target :: columnIndexFromActiveIndex_RH(NHDR_REAL_SIZE)
 
    integer, public, parameter :: odc_ENKF_bdy_int_column_list(9) = &
-      (/OBS_VNM,  OBS_FLG, OBS_ASS, OBS_HIND, OBS_VCO, OBS_LYR,OBS_LYR2, &
+      (/OBS_VNM,  OBS_FLG, OBS_ASS, OBS_HIND, OBS_VCO, OBS_LYR, OBS_LYR2, &
         OBS_QCF2, OBS_CLA /)
    integer, public, parameter :: odc_ENKF_bdy_real_column_list(16) = &
-      (/OBS_PPP, OBS_PPP2,OBS_SEM, OBS_VAR,  OBS_OMP,  OBS_OMA,  OBS_OER,&
-        OBS_HPHT,OBS_HAHT,OBS_ZHA, OBS_OMP6, OBS_OMA0, OBS_SIGI, OBS_SIGO,&
-        OBS_LATD,OBS_LOND /)
+      (/OBS_PPP,  OBS_PPP2,OBS_SEM, OBS_VAR,  OBS_OMP,  OBS_OMA,  OBS_OER,&
+        OBS_HPHT, OBS_HAHT,OBS_ZHA, OBS_OMP6, OBS_OMA0, OBS_SIGI, OBS_SIGO,&
+        OBS_LATD, OBS_LOND /)
 
 contains
 
@@ -1630,7 +1629,7 @@ module ObsSpaceData_mod
    public :: OBS_CLF , OBS_SUN,  OBS_SZA,  OBS_AZA , OBS_SAZ , OBS_CLWO, OBS_CLWB, OBS_MWS
    public :: OBS_SIO , OBS_SIB,  OBS_IWV,  OBS_RZAM, OBS_RELE, OBS_RANS, OBS_RANE, OBS_ELEV
    !    integer-body column numbers
-   public :: OBS_VNM, OBS_FLG, OBS_KFA, OBS_ASS, OBS_HIND,OBS_VCO, OBS_LYR
+   public :: OBS_VNM, OBS_FLG, OBS_ASS, OBS_HIND,OBS_VCO, OBS_LYR
    public :: OBS_LYR2,OBS_XTR, OBS_QCF2, OBS_CLA
 
    !    real-body column numbers
