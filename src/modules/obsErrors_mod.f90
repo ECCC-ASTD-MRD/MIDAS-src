@@ -215,7 +215,7 @@ contains
     integer :: headerIndex
     integer :: bodyIndex, bodyIndex_start, bodyIndex_u, bodyIndex_v
     integer :: i_oth, i_vnm_u, ivnm_v, i_iter, i_lev
-    integer :: iqiv, iqiv1, iqiv2, itrn, imet, ilsv, igav, ihav, ter_mer, J_SAT, date, hhmm, heures, minutes, obsStepIndex
+    integer :: iqiv, itrn, imet, ilsv, igav, ihav, ter_mer, J_SAT, date, hhmm, heures, minutes, obsStepIndex
     integer :: n_amv, clyr, count, count_total, count_u, count_v, num_groups
     integer :: i_niv, ilyr, ilyr_opt, j_lev, k_lev, lev_min, lev_obs, lev_bestfit, lev_opt, i_ass, i_vco, i_vnm, i_hgt, i_otp, i_typ, istyp
     integer :: nulnam, ierr, ilowlvl_M, ilowlvl_T, nlv_M, nlv_T
@@ -321,8 +321,8 @@ contains
 
       zlat  = obs_headElem_r(obsSpaceData,OBS_LAT,headerIndex)*MPC_DEGREES_PER_RADIAN_R8
       zlon  = obs_headElem_r(obsSpaceData,OBS_LON,headerIndex)*MPC_DEGREES_PER_RADIAN_R8
-      iqiv1 = obs_headelem_i(obsSpaceData,OBS_SWQ1,headerIndex) ! QI1
-      iqiv2 = obs_headelem_i(obsSpaceData,OBS_SWQ2,headerIndex) ! QI2
+      !iqiv1 = obs_headelem_i(obsSpaceData,OBS_SWQ1,headerIndex) ! QI1
+      !iqiv2 = obs_headelem_i(obsSpaceData,OBS_SWQ2,headerIndex) ! QI2
       imet  = obs_headElem_i(obsSpaceData,OBS_SWMT,headerIndex) ! 1:'IR', 2:'VIS', 3:'WV'
       ilsv  = obs_headElem_i(obsSpaceData,OBS_SWLS,headerIndex) ! land sea mask
       igav  = obs_headElem_i(obsSpaceData,OBS_SWGA,headerIndex) ! terrain type
@@ -343,7 +343,7 @@ contains
       if ( zlev < pressure_upper_limit) cycle BODYUV ! above the upper limit pressure
       if ( zlev > pressure_lower_limit) cycle BODYUV ! below the lower limit pressure
       if ( imet == 3 )    cycle BODYUV
-      if ( ter_mer == 1 ) cycle BODYUV
+      if ( ter_mer == 1 ) cycle BODYUV ! only over ocean
 
       if ( i_vnm == BUFR_NEUU ) then
 
@@ -374,7 +374,7 @@ contains
         ! loop to find out layers of model cloud
         LOOP_col: do i_lev = nlv_T, 1, -1 ! from bottom to top
 
-          clyr = i_lev !nlv_T-i_lev+1
+          clyr = i_lev ! nlv_T-i_lev+1
           pressure = col_getPressure(columnhr, clyr, headerIndex, 'TH')
 
           ! too large output write(*,*) 'mdlcld: ', pressure, zlat, zlon, clyr, clw(clyr), ciw(clyr), cloudFraction(clyr)
@@ -428,7 +428,7 @@ contains
             case ('BOTTOM')
               new_zlev = mod_cld_bottom
             case default
-              call utl_abort('mod_cld_sw: Unsupported reassign method ' // trim(reassign_method) // ' select among TOP, MIDDLE, and BOTTOM')
+              call utl_abort('oer_reassignHeightUsingModelCloud_sw: Unsupported reassign method ' // trim(reassign_method) // ' select among TOP, MIDDLE, and BOTTOM')
             end select
 
             if (print_debug) then
@@ -438,7 +438,6 @@ contains
 
           end if
 
-          !call obs_bodySet_i( obsSpaceData, )
           if (found_u) call obs_bodySet_r( obsSpaceData, OBS_PPP2, bodyIndex_u, new_zlev)
           if (found_v) call obs_bodySet_r( obsSpaceData, OBS_PPP2, bodyIndex_v, new_zlev)
 
@@ -448,7 +447,7 @@ contains
         nullify(ciw)
         nullify(clw)
 
-        ! find layer for interpolation using OBS_PPP2
+        ! find layer, OBS_LYR2, for vertical interpolation using OBS_PPP2
         if (found_u) JDATA = bodyIndex_u
         if (found_v) JDATA = bodyIndex_v
         call obs_bodySet_i(obsSpaceData,OBS_LYR2,JDATA,0)
