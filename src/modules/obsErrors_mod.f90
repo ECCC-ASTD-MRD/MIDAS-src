@@ -236,8 +236,8 @@ contains
     logical, allocatable :: model_cloud(:)
     logical :: found_u, found_v, print_debug
 
-    namelist /nambgcksw/ mdl_cld_sw
-    namelist /nambgcksw/ reassign_method, satsw, pressure_upper_limit, pressure_lower_limit, cloud_water_limit, cloud_fraction_limit
+    namelist /NAMOERSW/ mdl_cld_sw
+    namelist /NAMOERSW/ reassign_method, satsw, pressure_upper_limit, pressure_lower_limit, cloud_water_limit, cloud_fraction_limit
 
     ! Set default values for namelist NAMOER parameters
     mdl_cld_sw           = .false.
@@ -255,17 +255,17 @@ contains
     Write (*,*) "Entering subroutine oer_reassignHeightUsingModelCloud_sw"
 
     ! Read the namelist for SatWinds observations
-    if (utl_isNamelistPresent('NAMBGCKSW','./flnml')) then
+    if (utl_isNamelistPresent('NAMOERSW','./flnml')) then
       nulnam = 0
       ierr = fnom(nulnam,'./flnml','FTN+SEQ+R/O',0)
-      read (nulnam, nml = NAMBGCKSW, iostat = ierr)
+      read (nulnam, nml = NAMOERSW, iostat = ierr)
       if (ierr /= 0) call utl_abort('oer_reassignHeightUsingModelCloud_sw: Error reading namelist')
-      if (mmpi_myid == 0) write(*,nml=NAMBGCKSW)
+      if (mmpi_myid == 0) write(*,nml=NAMOERSW)
       ierr = fclos(nulnam)
     else
       write(*,*)
       write(*,*) 'oer_reassignHeightUsingModelCloud_sw: namoer is missing in the namelist. The default value will be taken.'
-      write(*,nml=NAMBGCKSW)
+      write(*,nml=NAMOERSW)
     end if
 
     if (.not. mdl_cld_sw) then
