@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Changed
 
+ * First step of the upgrade from RTTOV-13 to RTTOV-14. Major impact on the results when radiances are involved (#973 and !992)
  * Add improved method of using `obs_flg`, `obs_vco` and `obs_xtr` columns (#223 and !991)
  * Changes for genCoeff: more robust output of bcr files, new smaller system test (#1054 and !977)
  * Adopt Fortran 2008 interface for MPI routines (#1078 and !986)
