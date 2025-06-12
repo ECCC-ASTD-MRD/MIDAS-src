@@ -62,7 +62,10 @@ module tovs_mod
        hydro_index_snow            ,&
        hydro_index_graupel         ,&
        hydro_index_clw             ,&
-       hydro_index_ciw
+       hydro_index_ciw             ,&
+       flux_conv_none              ,&
+       flux_conv_rain              ,&
+       flux_conv_snow
   
   use rttov_kinds, only : jpim, jplm, jprv
   use rttov_emis_atlas_mod
@@ -709,8 +712,8 @@ contains
     implicit none
 
     ! Arguments:
-    type(rttov_profile),       pointer,           intent(inout) :: profiles(:)         ! pointer to profile structures
-    character(len=*),                             intent(in)    :: profileType         ! profile type ('nl' or 'tlad')
+    type(rttov_profile), pointer,  intent(inout) :: profiles(:)         ! pointer to profile structures
+    character(len=*),              intent(in)    :: profileType         ! profile type ('nl' or 'tlad')
 
     select case(trim( profileType))
       case('nl')
@@ -2329,12 +2332,12 @@ contains
     implicit none
 
     ! Arguments:
-    integer,              intent(in)  :: sensorHeaderIndexes(:)     ! indexes of radiance observations in header table for the currently processed sensor
-    type(struct_obs),     intent(in)  :: obsSpaceData               ! obsSpaceData structure
-    type(rttov_chanprof), intent(out) :: chanprof(:)                ! chanprof RTTOV structure
-    integer,    optional, intent(out) :: iptobs_cma_opt(:)          ! list of observation locations in obsSpace Data body table 
-    integer,    optional, intent(in)  :: channelList_opt(:)         ! list of channel to select or exclude
-    logical,    optional, intent(in)  :: excludeChannelsFromList_opt! .true. to exclude channels from list; .false. to select them  
+    integer,              intent(in)  :: sensorHeaderIndexes(:)      ! indexes of radiance observations in header table for the currently processed sensor
+    type(struct_obs),     intent(in)  :: obsSpaceData                ! obsSpaceData structure
+    type(rttov_chanprof), intent(out) :: chanprof(:)                 ! chanprof RTTOV structure
+    integer,    optional, intent(out) :: iptobs_cma_opt(:)           ! list of observation locations in obsSpace Data body table 
+    integer,    optional, intent(in)  :: channelList_opt(:)          ! list of channel to select or exclude
+    logical,    optional, intent(in)  :: excludeChannelsFromList_opt ! .true. to exclude channels from list; .false. to select them  
 
     ! Locals:
     integer :: btCount, profileIndex, headerIndex, bodyIndexBeg, bodyIndexEnd, bodyIndex, channelNumber
@@ -2424,9 +2427,9 @@ contains
 
     ! Arguments:
     integer,           intent(in)    :: sensorHeaderIndexes(:) ! indexes of radiance observations for the currently processed sensor
-    type(struct_obs),  intent(inout) :: obsSpaceData         ! obsSpaceData structure
-    integer,           intent(in)    :: scattChannelList(:)  ! list of channel numbers to process using RttovScatt
-    integer,           intent(in)    :: sensorIndex          ! sensor index in NAMTOV namelist section
+    type(struct_obs),  intent(inout) :: obsSpaceData           ! obsSpaceData structure
+    integer,           intent(in)    :: scattChannelList(:)    ! list of channel numbers to process using RttovScatt
+    integer,           intent(in)    :: sensorIndex            ! sensor index in NAMTOV namelist section
     
     ! Locals:
     integer :: profileIndex, headerIndex, bodyIndex, channelNumber
@@ -2490,9 +2493,9 @@ contains
     implicit none
 
     ! Arguments:
-    integer,          intent(in)  :: sensorHeaderIndexes(:) ! header indexes of radiance observations for the currently processed sensor
-    type(struct_obs), intent(in)  :: obsSpaceData           ! obsSpaceData structure
-    type(rttov_emis_refl), intent(inout) :: surfem          ! surface emissivity
+    integer,               intent(in)    :: sensorHeaderIndexes(:) ! header indexes of radiance observations for the currently processed sensor
+    type(struct_obs),      intent(in)    :: obsSpaceData           ! obsSpaceData structure
+    type(rttov_emis_refl), intent(inout) :: surfem                 ! surface emissivity
 
     ! Locals:
     integer :: count, profileIndex, bodyIndexBeg, bodyIndexEnd, bodyIndex, headerIndex
@@ -2525,11 +2528,11 @@ contains
     implicit none
 
     ! Arguments:
-    type(rttov_chanprof),   intent(in)  :: chanprof(:)           ! chanprof RTTOV structure
-    integer,                intent(in)  :: sensorHeaderIndexes(:)! indexes of radiance observations for the currently processed sensor
-    integer,                intent(in)  :: sensorType            ! RTTOV sensor type
-    integer,                intent(in)  :: instrument            ! RTTOV instrument code
-    type(rttov_emis_refl), intent(inout):: surfem                ! RTTOV surface emissivity/reflectivity structure
+    type(rttov_chanprof),   intent(in)    :: chanprof(:)            ! chanprof RTTOV structure
+    integer,                intent(in)    :: sensorHeaderIndexes(:) ! indexes of radiance observations for the currently processed sensor
+    integer,                intent(in)    :: sensorType             ! RTTOV sensor type
+    integer,                intent(in)    :: instrument             ! RTTOV instrument code
+    type(rttov_emis_refl),  intent(inout) :: surfem                 ! RTTOV surface emissivity/reflectivity structure
     
     ! Locals:
     integer :: radianceIndex, profileIndex, headerIndex, surfaceType
@@ -2583,7 +2586,6 @@ contains
     integer :: profileCount, headerIndex
     integer :: profileIndex, levelIndex, layerIndex
     integer :: ilowlvl_M,ilowlvl_T,nlv_M,nlv_T
-    integer :: Vcode
     integer :: ierr,day,month,year,ijour,itime
     integer :: topThermo
     integer :: allocStatus    
@@ -2687,9 +2689,10 @@ contains
     end if
     
     vco => col_getVco(columnTrl)
-    Vcode = vco % Vcode
-    
-    if (vcode == 5002) then
+    ! We want a set of thermodynamical levels sandwidched by two momentum levels.
+    ! With model coordinate 5002 we have to skip the first thermodynamical level (which is by the way higher than 0.1 hPa) to achieve that.
+    ! I am unsure if it is the only coordinate type affected by this problem. See ~syh074/check_levels_80.f90 and ~syh074/check_levels.f90.
+    if (vco % vcode == 5002) then
       topThermo = 2
     else
       topThermo = 1
@@ -2957,7 +2960,11 @@ contains
           profiles(headerIndex) % clw = clw(topThermo:nlv_T-1,profileIndex)
         end if
         if (runObsOperatorWithHydrometeors) then
-          profiles(headerIndex) % flux_conversion = [1,2,0,0,0]
+          profiles(headerIndex) % mmr_hydro = .true.                                   ! Hydrometeor units: False => g.m-3, True => kg/kg
+          profiles(headerIndex) % flux_conversion(hydro_index_rain) = flux_conv_rain   ! Hydrometeor units are rain flux
+          profiles(headerIndex) % flux_conversion(hydro_index_snow) = flux_conv_snow   ! Hydrometeor units are snow flux
+          profiles(headerIndex) % flux_conversion(hydro_index_clw) = flux_conv_none    ! Hydrometeor units determined by profile % mmr_hydro
+          profiles(headerIndex) % flux_conversion(hydro_index_ciw) = flux_conv_none    ! Hydrometeor units determined by profile % mmr_hydro
           profiles(headerIndex) % hydro(hydro_index_rain,:) = rainFlux(topThermo:nlv_T-1,profileIndex)
           profiles(headerIndex) % hydro(hydro_index_snow,:) = snowFlux(topThermo:nlv_T-1,profileIndex)
           profiles(headerIndex) % hydro(hydro_index_clw,:) = clw(topThermo:nlv_T-1,profileIndex)
@@ -3245,11 +3252,15 @@ contains
             ! copy contents of single profile structures into complete structures
             transmission % tau_total(tb1:tb2)             = transmission1 % tau_total(:)
             transmission % tau_levels(:,tb1:tb2)          = transmission1 % tau_levels(:,:)
-            if (associated(transmission1 % tausun_levels_path1)) then
+            if (tvs_opts(sensorIndex) % rt_all % solar) then
               transmission % tausun_levels_path1(:,tb1:tb2) = transmission1 % tausun_levels_path1(:,:)
               transmission % tausun_levels_path2(:,tb1:tb2) = transmission1 % tausun_levels_path2(:,:)
               transmission % tausun_total_path1(tb1:tb2)    = transmission1 % tausun_total_path1(:)
               transmission % tausun_total_path2(tb1:tb2)    = transmission1 % tausun_total_path2(:)
+            end if
+            if (tvs_opts(sensorIndex) % scatt % hydrometeors) then
+              transmission % tau_levels_cld(:,tb1:tb2) = transmission1 % tau_levels_cld(:,:)
+              transmission % tau_total_cld(tb1:tb2)    = transmission1 % tau_total_cld(:)
             end if
             radiancedata_d % clear(tb1:tb2)      = radiancedata_d1 % clear(:)
             radiancedata_d % total(tb1:tb2)      = radiancedata_d1 % total(:)
@@ -3257,9 +3268,13 @@ contains
             radiancedata_d % bt(tb1:tb2)         = radiancedata_d1 % bt(:)
             radiancedata_d % cloudy(tb1:tb2)     = radiancedata_d1 % cloudy(:)
             radiancedata_d % overcast(:,tb1:tb2) = radiancedata_d1 % overcast(:,:)
-            if (associated(radiancedata_d1 % refl_clear)) then
+            radiancedata_d % quality(tb1:tb2)    = radiancedata_d1 % quality(:)
+            if (tvs_opts(sensorIndex) % rt_all % solar) then
               radiancedata_d % refl_clear(tb1:tb2) = radiancedata_d1 % refl_clear(:)
               radiancedata_d % refl(tb1:tb2)       = radiancedata_d1 % refl(:)
+            end if
+            if (tvs_opts(sensorIndex) % config % bt_overcast_calc) then
+              radiancedata_d % bt_overcast(:,tb1:tb2) = radiancedata_d1 % bt_overcast(:,:)
             end if
             
           end do
@@ -3569,10 +3584,10 @@ contains
     implicit none
 
     ! Arguments:
-    type(rttov_emis_refl), intent(inout) :: updatedEmissivity     ! emissivity from atlas where possible
-    integer,               intent(in)    :: sensorIndex           ! sensor Index 
-    type(rttov_chanprof),  intent(in)    :: chanprof(:)           ! chanprof RTTOV structure
-    integer,               intent(in)    :: sensorHeaderIndexes(:)! indexes of radiance observations for the currently processed sensor
+    type(rttov_emis_refl), intent(inout) :: updatedEmissivity      ! emissivity from atlas where possible
+    integer,               intent(in)    :: sensorIndex            ! sensor Index 
+    type(rttov_chanprof),  intent(in)    :: chanprof(:)            ! chanprof RTTOV structure
+    integer,               intent(in)    :: sensorHeaderIndexes(:) ! indexes of radiance observations for the currently processed sensor
 
     ! Locals:
     integer :: returnCode
@@ -3869,12 +3884,12 @@ contains
     implicit none
    
     ! Arguments:
-    integer, intent(in)                  :: nprf                     ! Number of profiles
-    integer, intent(in)                  :: btCount                  ! Total number of observations treated
-    type(rttov_emis_refl), intent(inout) :: surfem1                  ! IR surface emissivity estimate (0-1)
-    integer, intent(in)                  :: nchn                     ! Number of channels
-    integer, intent(in)                  :: sensorindex              ! Sensor number
-    integer, intent(in)                  :: sensorHeaderIndexes(nprf)! header indexes of radiance observations for the currently processed sensor
+    integer,               intent(in)    :: nprf                      ! Number of profiles
+    integer,               intent(in)    :: btCount                   ! Total number of observations treated
+    type(rttov_emis_refl), intent(inout) :: surfem1                   ! IR surface emissivity estimate (0-1)
+    integer,               intent(in)    :: nchn                      ! Number of channels
+    integer,               intent(in)    :: sensorindex               ! Sensor number
+    integer,               intent(in)    :: sensorHeaderIndexes(nprf) ! header indexes of radiance observations for the currently processed sensor
 
     ! Locals:
     integer :: allocStatus
@@ -5200,7 +5215,6 @@ contains
     integer :: hydroChannelsCount
     integer :: ilowlvl_M,ilowlvl_T,profileCount,headerIndex,nlv_M,nlv_T
     integer :: profileIndex
-    integer :: Vcode
     integer :: topThermo
     character(len=4) :: ozoneVarName
     logical, allocatable :: surfTypeIsWater(:)
@@ -5264,9 +5278,10 @@ contains
     end if
 
     vco_anl => col_getVco(columnTrlOnAnlIncLev)
-    Vcode = vco_anl % Vcode
-    
-    if (vcode == 5002) then
+    ! We want a set of thermodynamical levels sandwidched by two momentum levels.
+    ! With model coordinate 5002 we have to skip the first thermodynamical level (which is by the way higher than 0.1 hPa) to achieve that.
+    ! I am unsure if it is the only coordinate type affected by this problem. See ~syh074/check_levels_80.f90 and ~syh074/check_levels.f90.
+    if (vco_anl % vcode == 5002) then
       topThermo = 2
     else
       topThermo = 1
@@ -5349,7 +5364,11 @@ contains
 
         if (runObsOperatorWithHydrometeors_tl) then 
           if (surfTypeIsWater(profileIndex)) then
-            profilesdata_tl(profileIndex) % flux_conversion = [1,2,0,0,0]
+            profilesdata_tl(headerIndex) % mmr_hydro = .true.                                   ! Hydrometeor units: False => g.m-3, True => kg/kg
+            profilesdata_tl(headerIndex) % flux_conversion(hydro_index_rain) = flux_conv_rain   ! Hydrometeor units are rain flux
+            profilesdata_tl(headerIndex) % flux_conversion(hydro_index_snow) = flux_conv_snow   ! Hydrometeor units are snow flux
+            profilesdata_tl(headerIndex) % flux_conversion(hydro_index_clw) = flux_conv_none    ! Hydrometeor units determined by profile % mmr_hydro
+            profilesdata_tl(headerIndex) % flux_conversion(hydro_index_ciw) = flux_conv_none    ! Hydrometeor units determined by profile % mmr_hydro
             ! rain flux
             if (col_varExist(columnAnlInc,'RF')) then
               delRF => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),'RF')
@@ -5659,7 +5678,6 @@ contains
     integer :: hydroChannelsCount
     integer :: ilowlvl_T,ilowlvl_M,profileCount,headerIndex,nlv_M,nlv_T
     integer :: profileIndex, levelIndex, layerIndex
-    integer :: Vcode
     integer :: topThermo
     real(8), allocatable :: tt_ad(:,:)
     real(8), allocatable :: hu_ad(:,:)
@@ -5719,9 +5737,10 @@ contains
     end if
 
     vco_anl => col_getVco(columnTrlOnAnlIncLev)
-    Vcode = vco_anl % Vcode
-
-    if (vcode == 5002) then
+    ! We want a set of thermodynamical levels sandwidched by two momentum levels.
+    ! With model coordinate 5002 we have to skip the first thermodynamical level (which is by the way higher than 0.1 hPa) to achieve that.
+    ! I am unsure if it is the only coordinate type affected by this problem. See ~syh074/check_levels_80.f90 and ~syh074/check_levels.f90.
+    if (vco_anl % vcode == 5002) then
       topThermo = 2
     else
       topThermo = 1
@@ -5890,7 +5909,11 @@ contains
       if (btCountScatt > 0) then
         if (atmsStyle) tvs_opts(sensorIndex) % clw_absorption % clw_data = .false.
         do profileIndex = 1, profileCount
-          profilesdata_ad(profileIndex) % flux_conversion(:) = [1,2,0,0,0]
+          profilesdata_ad(profileIndex) % mmr_hydro = .true.                                   ! Hydrometeor units: False => g.m-3, True => kg/kg
+          profilesdata_ad(profileIndex) % flux_conversion(hydro_index_rain) = flux_conv_rain   ! Hydrometeor units are rain flux
+          profilesdata_ad(profileIndex) % flux_conversion(hydro_index_snow) = flux_conv_snow   ! Hydrometeor units are snow flux
+          profilesdata_ad(profileIndex) % flux_conversion(hydro_index_clw) = flux_conv_none    ! Hydrometeor units determined by profile % mmr_hydro
+          profilesdata_ad(profileIndex) % flux_conversion(hydro_index_ciw) = flux_conv_none    ! Hydrometeor units determined by profile % mmr_hydro
         end do
         call rttov_alloc_ad(                   &
             allocStatus,                       &
@@ -6028,16 +6051,14 @@ contains
         deallocate(surfTypes)
       end if
       
-      if (associated(emissivity_ad)) then
-        if (associated(emissivity_ad(1) % emis_in)) then
-          call rttov_alloc_emis_refl( &
-              allocStatus,        &
-              .false.,            &
-              emissivity_ad,      &
-              btCount,            &
-              tvs_opts(sensorIndex) )
-          if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory deallocation error in rttov_alloc_emis_refl')
-        end if
+      if (btCount > 0) then
+        call rttov_alloc_emis_refl( &
+            allocStatus,        &
+            .false.,            &
+            emissivity_ad,      &
+            btCount,            &
+            tvs_opts(sensorIndex) )
+        if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory deallocation error in rttov_alloc_emis_refl')
       end if
       
       call rttov_alloc_profiles(        &

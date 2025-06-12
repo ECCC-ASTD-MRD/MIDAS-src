@@ -14,7 +14,6 @@ MODULE ensembleObservations_mod
   use tovs_mod
   use rttov_types, only: rttov_transmission, rttov_profile
   use rttov_kinds, only: jpim, jprv
-  use midasMpi_mod
   use oceanMask_mod
   use verticalCoord_mod
   use obsSpaceData_mod
