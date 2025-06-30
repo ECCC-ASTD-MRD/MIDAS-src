@@ -177,6 +177,7 @@ if [ "${__run_cmake}" != stop ]; then
         fi
     fi
 
+
     export MIDAS_SOURCE_DIR=${__toplevel}
     export MIDAS_COMPILE_DIR_MAIN=${__midas_compile_dir_main}
 
