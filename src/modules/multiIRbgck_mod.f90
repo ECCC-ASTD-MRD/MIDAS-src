@@ -14,7 +14,7 @@ module multiIRbgck_mod
        rttov_radiance      ,&
        rttov_transmission  ,&
        rttov_chanprof      ,&
-       rttov_emissivity
+       rttov_emis_refl
   use utilities_mod
   use obsSpaceData_mod
   use midasMpi_mod
@@ -423,7 +423,7 @@ contains
     if ( count == 0 ) return
     ! Find number of channels and RTTOV levels
 
-    nchn = tvs_coefs(id) % coef % fmv_chn
+    nchn = tvs_coefs(id) % coef % fmv_nchn
 
     nlv_T = col_getNumLev(columnTrlOnTrlLev,'TH')
 
@@ -605,7 +605,7 @@ contains
           if (btCalc(channelIndex) > 350.d0) rejflag(channelIndex,9) = 1
         end do
 
-        ksurf = profiles(headerIndex) % skin % surftype
+        ksurf = profiles(headerIndex) % skin(1) % surftype
 
         !Test pour detecter l angle zenithal  manquant (-1) ou anormal
         ! (angle negatif ou superieur a 75 degres )
@@ -2473,15 +2473,14 @@ contains
 
     ! Locals:
     type (rttov_profile), pointer :: profiles(:)
-    type (rttov_chanprof)  :: chanprof(3)
-    logical :: calcemis  (3)
+    type (rttov_chanprof),pointer :: chanprof(:)
     integer :: list_sensor (3), errorStatus, allocStatus
     integer, save :: idiasi_old=-1
     integer :: ich
     integer :: ichan_avhrr (NIR)
-    type (rttov_transmission)  :: transmission
-    type (rttov_radiance)      :: radiancedata_d
-    type (rttov_emissivity)    :: emissivity(3)
+    type (rttov_transmission) :: transmission
+    type (rttov_radiance)     :: radiancedata_d
+    type (rttov_emis_refl),pointer :: emissivity(:)
     integer :: nchannels
     integer :: nlevels, iptobs(1)
 
@@ -2519,39 +2518,39 @@ contains
 
     nchannels = NIR
 
-    calcemis(:) = .false.
-    emissivity(1:3) % emis_in = surfem1_avhrr(1:3)
+    call rttov_alloc_direct(         &
+         allocStatus,                &
+         alloc=.true.,               &
+         nprofiles=1,                & ! (not used)
+         nchanprof=nchannels,        &
+         nlevels=nlevels,            &
+         nsurfaces=1,                &
+         opts=tvs_opts(1),           &
+         coefs=coefs_avhrr,          &
+         transmission=transmission,  &
+         radiance=radiancedata_d,    &
+         emis_refl=emissivity,       &
+         chanprof=chanprof,          &
+         init=.true.)
+    if (allocStatus /= 0) call utl_abort('tovs_rttov_avhrr_for_IASI: memory allocation error in rttov_alloc_direct')
+    emissivity(1) % calc_emis(1:3) = .false.
+    emissivity(1) % emis_in(1:3) = surfem1_avhrr(1:3)
     ! Build the list of channels/profiles indices
 
     do  ich = 1, nchannels
       chanprof(ich) % prof = 1
       chanprof(ich) % chan = ich
     end do
-  
-    call rttov_alloc_direct(         &
-         allocStatus,                &
-         asw=1,                      &
-         nprofiles=1,                & ! (not used)
-         nchanprof=nchannels,        &
-         nlevels=nlevels,            &
-         opts=tvs_opts(1),           &
-         coefs=coefs_avhrr,          &
-         transmission=transmission,  &
-         radiance=radiancedata_d,    &
-         init=.true.)
 
-    if (allocStatus /= 0) call utl_abort('tovs_rttov_avhrr_for_IASI: memory allocation error in rttov_alloc_direct')
-    
-    call rttov_direct(            &
-         errorStatus,             & ! out
-         chanprof,                & ! in
-         tvs_opts(1),             & ! in
-         profiles(iptobs(:)),     & ! in
-         coefs_avhrr,             & ! in
-         transmission,            & ! inout
-         radiancedata_d,          & ! out
-         calcemis=calcemis,       & ! in
-         emissivity=emissivity)     ! inout
+    call rttov_direct(         &
+         errorStatus,          & ! out
+         tvs_opts(1),          & ! in
+         coefs_avhrr,          & ! in
+         chanprof,             & ! in
+         profiles(iptobs(:)),  & ! in
+         emissivity,           &
+         transmission,         & ! inout
+         radiancedata_d  )      ! inout
     
     if (errorStatus /= 0) call utl_abort('tovs_rttov_avhrr_for_IASI: fatal error in rttov_direct')
     
@@ -2559,19 +2558,22 @@ contains
     avhrr_bgck(headerIndex) % tbclearcalc(NVIS+1:NVIS+NIR)  = radiancedata_d % bt(1:NIR)
     allocate(avhrr_bgck(headerIndex) % radovcalc(nlevels-1,NVIS+1:NVIS+NIR))
     avhrr_bgck(headerIndex) % radovcalc(1:nlevels-1,NVIS+1:NVIS+NIR) = radiancedata_d % overcast(1:nlevels-1,1:NIR)
-    avhrr_bgck(headerIndex) % emiss(NVIS+1:NVIS+NIR) = emissivity(1:NIR) % emis_out
+    avhrr_bgck(headerIndex) % emiss(NVIS+1:NVIS+NIR) = emissivity(1) % emis_out(1:NIR)
     avhrr_bgck(headerIndex) % transmsurf(NVIS+1:NVIS+NIR) = transmission % tau_total(1:NIR)
 
     call rttov_alloc_direct(         &
          allocStatus,                &
-         asw=0,                      &
+         alloc=.false.,              &
          nprofiles=1,                & ! (not used)
          nchanprof=nchannels,        &
          nlevels=nlevels,            &
+         nsurfaces=1,                &
          opts=tvs_opts(1),           &
          coefs=coefs_avhrr,          &
          transmission=transmission,  &
-         radiance=radiancedata_d )
+         radiance=radiancedata_d,    &
+         emis_refl=emissivity,       &
+         chanprof=chanprof            )
 
     if (allocStatus /= 0) call utl_abort('tovs_rttov_avhrr_for_IASI: memory deallocation error in rttov_alloc_direct')
 

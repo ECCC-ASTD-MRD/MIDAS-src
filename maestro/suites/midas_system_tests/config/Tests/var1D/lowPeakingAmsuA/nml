@@ -113,7 +113,6 @@
    LDBGTOV    = .FALSE.,
    CRTMODL    = 'RTTOV',
    mwAllskyAssim = .FALSE.,
-   regLimitExtrap=.false.,
    useMWEmissivityAtlas = .true.,
    mWAtlasId = 2,
 /

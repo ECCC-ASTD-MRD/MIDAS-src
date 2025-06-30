@@ -69,7 +69,6 @@
    CINSTRUMENTID(2) = 'ATMS',
    LDBGTOV    = .FALSE.,
    CRTMODL    = 'RTTOV',
-   regLimitExtrap=.false.
 /
  &NAMCODTYP
 /

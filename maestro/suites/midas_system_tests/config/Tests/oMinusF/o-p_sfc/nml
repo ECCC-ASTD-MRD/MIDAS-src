@@ -97,7 +97,6 @@
    CINSTRUMENTID(25)= 'GMSMTSAT',
    LDBGTOV    = .FALSE.,
    CRTMODL    = 'RTTOV',
-   regLimitExtrap=.false.
 /
  &NAMCODTYP
 /
