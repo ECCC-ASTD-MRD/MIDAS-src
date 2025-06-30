@@ -149,7 +149,7 @@ echo "... loading main/opt/perftools/perftools-2.0/${COMP_ARCH}"
 . ssmuse-sh -x main/opt/perftools/perftools-2.0/${COMP_ARCH}
 
 echo "... loading  eccc/mrd/rpn/anl/rttov14/1.0.0/${COMP_ARCH}"
-. r.load.dot eccc/mrd/rpn/anl/rttov14/1.0.0-rc1/${COMP_ARCH}
+. r.load.dot eccc/mrd/rpn/anl/rttov14/1.0.0/${COMP_ARCH}
 
 ## loading makedep90
 echo "... loading makedepf90"
