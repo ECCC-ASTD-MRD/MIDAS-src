@@ -3203,7 +3203,6 @@ contains
         do btIndex = 1, btCount
           channelIndex = chanProf(btIndex) % chan
           tvs_radiance(headerIndex) % bt(channelIndex) = radiances(myThread) % bt(btIndex)
-
           if (bgckMode) then
             tvs_radiance(headerIndex) % clear(channelIndex) =  &
                 radiances(myThread) % clear(btIndex)
