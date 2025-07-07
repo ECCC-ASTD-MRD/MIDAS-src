@@ -5176,7 +5176,7 @@ contains
             radiances(myThread),                 & ! inout
             radiances_tl(myThread) )
 
-        emissivity_tlScatt(1) % emis_in(:) = 0.0d0
+        emissivity_tl(1) % emis_in(:) = 0.0d0
         
         call rttov_parallel_tl(                             &
             errorStatus,                                    & ! out
@@ -5185,12 +5185,12 @@ contains
             tvs_chanProfScatt(1:btCountScatt,sensorIndex),  & ! in
             profiles(sensorHeaderIndexes(:)),               & ! in
             profilesdata_tl,                                & ! inout
-            emissivity_local,                               & ! in
-            emissivity_tlScatt,                             & ! inout
+            emissivity,                                     & ! in
+            emissivity_tl,                                  & ! inout
             transmission,                                   & ! inout
             transmission_tl,                                & ! inout
-            radiancedata_dScatt,                            & ! inout
-            radiancedata_tlScatt,                           & ! inout
+            radiances,                                      & ! inout
+            radiances_tl,                                   & ! inout
             nthreads=nthreads )                               ! in
         
         if (errorStatus /= errorStatus_success) then
@@ -5430,7 +5430,6 @@ contains
 
         !     get non Hyperspectral IR emissivities
         call tvs_getOtherEmissivities(chanProf(1:btCount), headerIndex, sensorType, instrum, emissivity(1))
-
         if (sensorType == sensor_id_mw) then
           if (col_varExist(columnAnlInc, 'EMMW')) then
             ! Read surface emissivity from column when it's included as an analysis variable
