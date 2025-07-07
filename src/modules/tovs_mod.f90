@@ -3432,60 +3432,8 @@ contains
                                           sensorHeaderIndexes)
       
         !   2.3  Compute radiance with rttov_direct
-
-        rttov_err_stat = 0 
-        ! run clear-sky RTTOV, save the radiances in OBS_BTCL of obsSpaceData
-        if (runObsOperatorWithHydrometeors .and. obs_columnActive_RB(obsSpaceData, OBS_BTCL)) then
-          ! run rttovScatt
-          ! set the cloud profile in tvs_cld_profiles_nl to zero
-          call updateCloudInTovsCloudProfile(sensorHeaderIndexes,      &
-                                             nlv_T,                    &
-                                             mode='save',              &
-                                             beSilent=.true.)
-
-          call rttov_parallel_direct(                           &
-                rttov_err_stat,                                 & ! out
-                tvs_opts(sensorIndex),                          & ! in
-                tvs_coefs(sensorIndex),                         & ! in
-                tvs_chanProfScatt(1:btCountScatt,sensorIndex),  & ! in
-                tvs_profiles_nl(sensorHeaderIndexes(:)),        & ! in
-                emissivity_localScatt,                          & ! inout
-                transmission,                                   & ! inout
-                radiancedata_dScatt,                            & ! inout
-                nthreads=nthreads      )   
-
-          ! save in obsSpaceData
-          do btIndex = 1, btCountScatt
-            clearMwRadiance = radiancedata_dScatt % bt(btIndex)
-            bodyIndex = tvs_bodyIndexFromBtIndexScatt(btIndex,sensorIndex)
-            profileIndex = tvs_chanprofScatt(btIndex,sensorIndex) % prof
-            channelIndex = tvs_chanprofScatt(btIndex,sensorIndex) % chan
-            headerIndex = sensorHeaderIndexes(profileIndex)
-            if (obs_bodyElem_i(obsSpaceData, OBS_ASS, bodyIndex) == obs_assimilated) then
-              call obs_bodySet_r(obsSpaceData, OBS_BTCL, bodyIndex, clearMwRadiance)
-            end if
-            
-            if (.not. allocated(tvs_transmission)) call tvs_allocTransmission(nlv_T)
-   
-            do levelIndex = 1, nlv_T
-              tvs_transmission(headerIndex) % tau_levels(levelIndex,channelIndex) = &
-                  transmission % tau_levels(levelIndex,btIndex)
-            end do
-            tvs_transmission(headerIndex) % tau_total(channelIndex) = &
-                transmission % tau_total(btIndex)           
-          end do
-          
-          ! restore the cloud profiles in ...
-          call updateCloudInTovsCloudProfile(sensorHeaderIndexes,  &
-                                             nlv_T,                &
-                                             mode='restore',       &
-                                             beSilent=.true.)
-          
-        end if ! run clear-sky RTTOV
-        
         if (.not. beSilent) write(*,*) 'before rttov_scatt...', sensorIndex, profileCount, btCountScatt
-            
-        !call rttov_print_profile( tvs_profiles_nl(sensorHeaderIndexes(1)) )
+     
         call rttov_parallel_direct(                             &
                 rttov_err_stat,                                 & ! out
                 tvs_opts(sensorIndex),                          & ! in
@@ -3511,7 +3459,15 @@ contains
           channelIndex = tvs_chanprofScatt(btIndex,sensorIndex) % chan
           headerIndex = sensorHeaderIndexes(profileIndex)
           tvs_radiance(headerIndex) % bt(channelIndex) = radiancedata_dScatt % bt(btIndex)
-
+          if (runObsOperatorWithHydrometeors .and. obs_columnActive_RB(obsSpaceData, OBS_BTCL)) then
+            !save the clear radiances in OBS_BTCL of obsSpaceData for later computation of scattering index
+            !needed by quality control and observation error specification
+            bodyIndex = tvs_bodyIndexFromBtIndexScatt(btIndex,sensorIndex)
+            if (obs_bodyElem_i(obsSpaceData, OBS_ASS, bodyIndex) == obs_assimilated) then
+              clearMwRadiance = radiancedata_dScatt % bt_clear(btIndex)
+              call obs_bodySet_r(obsSpaceData, OBS_BTCL, bodyIndex, clearMwRadiance)
+            end if
+          end if
           if (bgckMode) then
             if (.not. associated(tvs_radiance(headerIndex) % clear)) then 
               allocate(tvs_radiance(headerIndex) % clear(tvs_nchan(sensorIndex)))
@@ -3963,13 +3919,13 @@ contains
       call emi_sea (em_oc, waven,satzang,wind_sfc,nprf,nchn)
     else
       thermal(:) = .true.
-      call rttov_alloc_emis_refl( &
-              allocStatus,       &
-              .true.,     &
-              emissivity, &
-              btCount, &
-              tvs_opts(sensorIndex),      &
-              .true.,    &
+      call rttov_alloc_emis_refl(     &
+              allocStatus,            &
+              .true.,                 &
+              emissivity,             &
+              btCount,                &
+              tvs_opts(sensorIndex),  &
+              .true.,                 &
               .true.)
       emissivity(1) % calc_emis(:) = .true.
       do profileIndex = 1, nprf
@@ -3997,13 +3953,13 @@ contains
         channelIndex = tvs_chanProf(btIndex,sensorIndex)%chan
         em_oc(channelIndex,profileIndex) = emissivity(1) % emis_out(btIndex)
       end do
-      call rttov_alloc_emis_refl( &
-              allocStatus,       &
-              .false.,     &
-              emissivity, &
-              btCount, &
-              tvs_opts(sensorIndex),      &
-              .true.,    &
+      call rttov_alloc_emis_refl(    &
+              allocStatus,           &
+              .false.,               &
+              emissivity,            &
+              btCount,               &
+              tvs_opts(sensorIndex), &
+              .true.,                &
               .true.)
     end if
 
@@ -4867,82 +4823,6 @@ contains
     end if
 
   end subroutine updateCloudInTovsProfile
-
-  !--------------------------------------------------------------------------
-  !  updateCloudInTovsCloudProfile
-  !--------------------------------------------------------------------------
-  subroutine updateCloudInTovsCloudProfile(sensorHeaderIndexes, nlv_T, mode, beSilent)
-    !
-    ! :Purpose: Modify the cloud in tvs_profiles_nl structure.
-    !
-    implicit none
-    
-    ! Arguments:
-    integer,      intent(in) :: sensorHeaderIndexes(:) ! indexes of radiance observations for the currently processed sensor
-    integer,      intent(in) :: nlv_T                  ! number of model vertical thermodynamical levels   
-    character(*), intent(in) :: mode                   ! save or restore
-    logical,      intent(in) :: beSilent               ! flag to control verbosity
-
-    ! Locals:
-    integer :: profileIndex, profileCount, headerIndex
-    real(8), allocatable, save :: rainFluxProfileToStore(:,:)
-    real(8), allocatable, save :: snowFluxProfileToStore(:,:)
-    real(8), allocatable, save :: clwProfileToStore(:,:)
-    real(8), allocatable, save :: ciwProfileToStore(:,:)
-    real(8), allocatable, save :: cloudFractionProfileToStore(:,:)
-
-    profileCount = size(sensorHeaderIndexes)
-
-    if (.not. beSilent) write(*,*) 'updateCloudInTovsCloudProfile: Starting', profileCount
-    if (.not. beSilent) call msg_memUsage('updateCloudInTovsCloudProfile')
-
-    if (trim(mode) == 'save') then 
-      if (allocated(rainFluxProfileToStore)) deallocate(rainFluxProfileToStore)
-      if (allocated(snowFluxProfileToStore)) deallocate(snowFluxProfileToStore)
-      if (allocated(clwProfileToStore)) deallocate(clwProfileToStore)
-      if (allocated(ciwProfileToStore)) deallocate(ciwProfileToStore)
-      if (allocated(cloudFractionProfileToStore)) deallocate(cloudFractionProfileToStore)
-      allocate(rainFluxProfileToStore(nlv_T-1,profileCount))
-      allocate(snowFluxProfileToStore(nlv_T-1,profileCount))
-      allocate(clwProfileToStore(nlv_T-1,profileCount))
-      allocate(ciwProfileToStore(nlv_T-1,profileCount))
-      allocate(cloudFractionProfileToStore(nlv_T-1,profileCount))
-
-      do profileIndex = 1, profileCount
-        headerIndex = sensorHeaderIndexes(profileIndex)
-        rainFluxProfileToStore(:,profileIndex) = tvs_profiles_nl(headerIndex) % hydro(hydro_index_rain,:)
-        snowFluxProfileToStore(:,profileIndex) = tvs_profiles_nl(headerIndex) % hydro(hydro_index_snow,:)
-        clwProfileToStore(:,profileIndex) = tvs_profiles_nl(headerIndex) % hydro(hydro_index_clw,:)
-        ciwProfileToStore(:,profileIndex) = tvs_profiles_nl(headerIndex) % hydro(hydro_index_ciw,:)
-        cloudFractionProfileToStore(:,profileIndex) = tvs_profiles_nl(headerIndex) % hydro_frac(1,:)
-        tvs_profiles_nl(headerIndex) % hydro(hydro_index_rain,:) = qlim_getMinValueCloud('RF')
-        tvs_profiles_nl(headerIndex) % hydro(hydro_index_snow,:) = qlim_getMinValueCloud('SF')
-        tvs_profiles_nl(headerIndex) % hydro(hydro_index_clw,:) = qlim_getMinValueCloud('LWCR')
-        tvs_profiles_nl(headerIndex) % hydro(hydro_index_ciw,:) = qlim_getMinValueCloud('IWCR')
-        tvs_profiles_nl(headerIndex) % hydro_frac(1,:) = qlim_getMinValueCloud('CLDR')
-      end do
-
-    else if (trim(mode) == 'restore') then 
-      do profileIndex = 1, profileCount
-        headerIndex = sensorHeaderIndexes(profileIndex)
-        tvs_profiles_nl(headerIndex) % hydro(hydro_index_rain,:) = rainFluxProfileToStore(:,profileIndex)
-        tvs_profiles_nl(headerIndex) % hydro(hydro_index_snow,:) = snowFluxProfileToStore(:,profileIndex)
-        tvs_profiles_nl(headerIndex) % hydro(hydro_index_clw,:) = clwProfileToStore(:,profileIndex)
-        tvs_profiles_nl(headerIndex) % hydro(hydro_index_ciw,:) = ciwProfileToStore(:,profileIndex)
-        tvs_profiles_nl(headerIndex) % hydro_frac(1,:) = cloudFractionProfileToStore(:,profileIndex)
-      end do
-
-      deallocate(rainFluxProfileToStore)
-      deallocate(snowFluxProfileToStore)
-      deallocate(clwProfileToStore)
-      deallocate(ciwProfileToStore)
-      deallocate(cloudFractionProfileToStore)
-
-    else
-      call utl_abort('updateCloudInTovsCloudProfile: mode should be either "save" or "restore"')
-    end if
-
-  end subroutine updateCloudInTovsCloudProfile
 
   !--------------------------------------------------------------------------
   !  tvs_getChannelNumIndexFromPPP
