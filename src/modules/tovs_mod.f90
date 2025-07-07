@@ -370,7 +370,7 @@ contains
     logical :: fileExists
     logical :: atmsStyle
     integer :: extensionIndex
-    integer,parameter :: nExtensions = 3
+    integer, parameter :: nExtensions = 3
     character(len=4), parameter :: extensionList(nExtensions) = ['.bin', '.dat', '.nc '] 
 
     if (tvs_nsensors == 0) return
@@ -3083,10 +3083,10 @@ contains
     integer :: sensorType        ! sensor type (1=infrared; 2=microwave; 3=high resolution; 4=polarimetric)
     integer, allocatable :: sensorHeaderIndexes(:)
     integer, allocatable :: surfaceTypes(:)
-    type (rttov_emis_refl), pointer  :: emissivity_local(:)     ! emissivity structure with input and output
+    type (rttov_emis_refl), pointer  :: emissivity(:)     ! emissivity structure with input and output
     type (rttov_emis_refl), pointer :: emissivityOneProfile(:)  ! emissivity structure with input and output
     type (rttov_chanprof), pointer :: chanprof1(:)
-    type (rttov_radiance) :: radiancedata_d, radiancedata_d1, radiancedata_dScatt
+    type (rttov_radiance) :: radiances, radiances1
     type (rttov_transmission) :: transmission, transmission1
     integer :: profileIndex2, tb1, tb2
     integer :: bodyIndex
@@ -3162,23 +3162,23 @@ contains
             opts=tvs_opts(sensorIndex),  &
             coefs=tvs_coefs(sensorIndex),&
             transmission=transmission,   &
-            radiance=radiancedata_d,     &
-            emis_refl=emissivity_local,  &
+            radiance=radiances,          &
+            emis_refl=emissivity,        &
             init=.true.)
         
         if (allocStatus /= 0) call utl_abort('tvs_rttov: memory allocation error 1 in rttov_alloc_direct')
         
         if (tvs_isInstrumHyperSpectral(instrum)) then
           !     get Hyperspectral IR emissivities
-          emissivity_local(1) % emis_in(:) = 0.
+          emissivity(1) % emis_in(:) = 0.
           if (bgckMode) then
-            call emis_getIrEmissivity (emissivity_local(1),tvs_nchan(sensorIndex),sensorIndex,profileCount,btCount,sensorHeaderIndexes)
+            call emis_getIrEmissivity (emissivity(1),tvs_nchan(sensorIndex),sensorIndex,profileCount,btCount,sensorHeaderIndexes)
           else
-            call tvs_getHIREmissivities(sensorHeaderIndexes, obsSpaceData, emissivity_local(1))
+            call tvs_getHIREmissivities(sensorHeaderIndexes, obsSpaceData, emissivity(1))
           end if
         end if
         
-        call tvs_getOtherEmissivities(tvs_chanProf(1:btCount,sensorIndex), sensorHeaderIndexes, sensorType, instrum, emissivity_local(1))
+        call tvs_getOtherEmissivities(tvs_chanProf(1:btCount,sensorIndex), sensorHeaderIndexes, sensorType, instrum, emissivity(1))
         
         if (sensorType == sensor_id_mw) then
           if (allocated(tvs_emissivityFromTrl)) then
@@ -3189,8 +3189,8 @@ contains
             do profileIndex = 1, size(tvs_profiles_nl)
               surfaceTypes(profileIndex) = tvs_profiles_nl(profileIndex) % skin(1) % surftype
             end do
-            ! Setup the surface emissvity from column object to rttov emissivity_local
-            call sse_setupEmissivityfromState(emissivity_local(1), obsSpaceData, tvs_bodyIndexFromBtIndex(:,sensorIndex), tvs_chanProf(1:btCount,sensorIndex), sensorHeaderIndexes, &
+            ! Setup the surface emissvity from column object to rttov emissivity
+            call sse_setupEmissivityfromState(emissivity(1), obsSpaceData, tvs_bodyIndexFromBtIndex(:,sensorIndex), tvs_chanProf(1:btCount,sensorIndex), sensorHeaderIndexes, &
                                               tvs_nsensors, tvs_lsensor, tvs_instrumentName, &
                                               tvs_maxChannelNumber, tvs_channelOffset, tvs_ichan, surfaceTypes, &
                                               emissivityProfDt_opt = tvs_emissivityFromTrl)
@@ -3198,10 +3198,10 @@ contains
           else if (tvs_useSfcEmissObsSpace) then
 
             ! Setup the surface emissivity from obsSpaceData Object 
-            call sse_emissFromObsSpace(obsSpaceData, emissivity_local(1), tvs_bodyIndexFromBtIndex(:,sensorIndex), tvs_chanProf(1:btCount,sensorIndex), sensorHeaderIndexes)
+            call sse_emissFromObsSpace(obsSpaceData, emissivity(1), tvs_bodyIndexFromBtIndex(:,sensorIndex), tvs_chanProf(1:btCount,sensorIndex), sensorHeaderIndexes)
           else
             ! Read surface emissivity from emissivity atlas
-            call tvs_getMWemissivityFromAtlas(emissivity_local(1), sensorIndex, tvs_chanProf(1:btCount,sensorIndex), sensorHeaderIndexes)
+            call tvs_getMWemissivityFromAtlas(emissivity(1), sensorIndex, tvs_chanProf(1:btCount,sensorIndex), sensorHeaderIndexes)
           end if
         end if
         
@@ -3223,7 +3223,7 @@ contains
               chanprof=chanprof1,            &
               emis_refl=emissivityOneProfile,&
               transmission=transmission1,    &
-              radiance=radiancedata_d1,      &
+              radiance=radiances1,           &
               init=.true.)
           if (allocStatus /= 0) call utl_abort('tvs_rttov: memory allocation error in rttov_alloc_direct')
           ! chanprof initialized for one profile
@@ -3234,8 +3234,8 @@ contains
           do profileIndex2 = 1, profileCount
             tb1 = 1 + (profileIndex2-1) * tvs_nchan(sensorIndex) 
             tb2 = profileIndex2 * tvs_nchan(sensorIndex)
-            emissivityOneProfile(1) % emis_in(:) = emissivity_local(1) % emis_in(tb1:tb2)
-            emissivityOneProfile(1) % calc_emis(:) = emissivity_local(1) % calc_emis(tb1:tb2)
+            emissivityOneProfile(1) % emis_in(:) = emissivity(1) % emis_in(tb1:tb2)
+            emissivityOneProfile(1) % calc_emis(:) = emissivity(1) % calc_emis(tb1:tb2)
             
             call rttov_parallel_direct(                                                                &
                 rttov_err_stat,                                                                        & ! out
@@ -3245,7 +3245,7 @@ contains
                 tvs_profiles_nl(sensorHeaderIndexes(profileIndex2):sensorHeaderIndexes(profileIndex2)),& ! in
                 emissivityOneProfile,                                                                  &
                 transmission1,                                                                         & ! inout
-                radiancedata_d1,                                                                       & ! inout
+                radiances1,                                                                            & ! inout
                 nthreads=nthreads )
 
             ! copy contents of single profile structures into complete structures
@@ -3261,19 +3261,19 @@ contains
               transmission % tau_levels_cld(:,tb1:tb2) = transmission1 % tau_levels_cld(:,:)
               transmission % tau_total_cld(tb1:tb2)    = transmission1 % tau_total_cld(:)
             end if
-            radiancedata_d % clear(tb1:tb2)      = radiancedata_d1 % clear(:)
-            radiancedata_d % total(tb1:tb2)      = radiancedata_d1 % total(:)
-            radiancedata_d % bt_clear(tb1:tb2)   = radiancedata_d1 % bt_clear(:)
-            radiancedata_d % bt(tb1:tb2)         = radiancedata_d1 % bt(:)
-            radiancedata_d % cloudy(tb1:tb2)     = radiancedata_d1 % cloudy(:)
-            radiancedata_d % overcast(:,tb1:tb2) = radiancedata_d1 % overcast(:,:)
-            radiancedata_d % quality(tb1:tb2)    = radiancedata_d1 % quality(:)
+            radiances % clear(tb1:tb2)      = radiances1 % clear(:)
+            radiances % total(tb1:tb2)      = radiances1 % total(:)
+            radiances % bt_clear(tb1:tb2)   = radiances1 % bt_clear(:)
+            radiances % bt(tb1:tb2)         = radiances1 % bt(:)
+            radiances % cloudy(tb1:tb2)     = radiances1 % cloudy(:)
+            radiances % overcast(:,tb1:tb2) = radiances1 % overcast(:,:)
+            radiances % quality(tb1:tb2)    = radiances1 % quality(:)
             if (tvs_opts(sensorIndex) % rt_all % solar) then
-              radiancedata_d % refl_clear(tb1:tb2) = radiancedata_d1 % refl_clear(:)
-              radiancedata_d % refl(tb1:tb2)       = radiancedata_d1 % refl(:)
+              radiances % refl_clear(tb1:tb2) = radiances1 % refl_clear(:)
+              radiances % refl(tb1:tb2)       = radiances1 % refl(:)
             end if
             if (tvs_opts(sensorIndex) % config % bt_overcast_calc) then
-              radiancedata_d % bt_overcast(:,tb1:tb2) = radiancedata_d1 % bt_overcast(:,:)
+              radiances % bt_overcast(:,tb1:tb2) = radiances1 % bt_overcast(:,:)
             end if
             
           end do
@@ -3290,7 +3290,7 @@ contains
               chanprof=chanprof1,            &
               emis_refl=emissivityOneProfile,&
               transmission=transmission1,    &
-              radiance=radiancedata_d1,      &
+              radiance=radiances1,           &
               init=.true.)
           if (allocStatus /= 0) call utl_abort('tvs_rttov: memory deallocation error in rttov_alloc_direct')
 
@@ -3310,14 +3310,14 @@ contains
                 tvs_coefs(sensorIndex),                         & ! in
                 tvs_chanProf(1:btCount,sensorIndex),            & ! in
                 tvs_profiles_nl(sensorHeaderIndexes(:)),        & ! in
-                emissivity_local,                               & ! inout
+                emissivity,                                     & ! inout
                 transmission,                                   & ! inout
-                radiancedata_d,                                 & ! inout
+                radiances,                                      & ! inout
                 nthreads=nthreads      )   
 
             ! save in obsSpaceData
             do btIndex = 1, btCount
-              clearMwRadiance = radiancedata_d % bt(btIndex)
+              clearMwRadiance = radiances % bt(btIndex)
               bodyIndex = tvs_bodyIndexFromBtIndex(btIndex,sensorIndex)
               if (obs_bodyElem_i(obsSpaceData, OBS_ASS, bodyIndex) == obs_assimilated) then
                 call obs_bodySet_r(obsSpaceData, OBS_BTCL, bodyIndex, clearMwRadiance)
@@ -3338,9 +3338,9 @@ contains
               tvs_coefs(sensorIndex),                  & ! in
               tvs_chanProf(1:btCount,sensorIndex),     & ! in
               tvs_profiles_nl(sensorHeaderIndexes(:)), & ! in
-              emissivity_local,                        & ! inout
+              emissivity,                              & ! inout
               transmission,                            & ! inout
-              radiancedata_d,                          & ! inout
+              radiances,                          & ! inout
               nthreads=nthreads      )
           
           if (.not. beSilent) write(*,*) 'after rttov_parallel_direct...'
@@ -3356,7 +3356,7 @@ contains
           profileIndex = tvs_chanProf(btIndex,sensorIndex) % prof
           channelIndex = tvs_chanProf(btIndex,sensorIndex) % chan
           headerIndex = sensorHeaderIndexes(profileIndex)
-          tvs_radiance(headerIndex) % bt(channelIndex) = radiancedata_d % bt(btIndex)
+          tvs_radiance(headerIndex) % bt(channelIndex) = radiances % bt(btIndex)
 
           if (bgckMode) then
             if (.not. associated(tvs_radiance(headerIndex) % clear)) then 
@@ -3365,10 +3365,10 @@ contains
               allocate(tvs_radiance(headerIndex) % overcast (nlv_T-1,tvs_nchan(sensorIndex)))
             end if
             tvs_radiance(headerIndex) % clear(channelIndex) =  &
-                radiancedata_d % clear(btIndex)
+                radiances % clear(btIndex)
             do levelIndex = 1, nlv_T - 1
               tvs_radiance(headerIndex) % overcast(levelIndex,channelIndex) =   &
-                  radiancedata_d % overcast(levelIndex,btIndex)
+                  radiances % overcast(levelIndex,btIndex)
             end do
           end if
           
@@ -3382,10 +3382,10 @@ contains
           tvs_transmission(headerIndex) % tau_total(channelIndex) = &
               transmission % tau_total(btIndex)
           if (allocated(tvs_emissivity)) then
-            if (emissivity_local(1) % calc_emis(btIndex)) then
-              tvs_emissivity(channelIndex,headerIndex) = emissivity_local(1) % emis_out(btIndex)
+            if (emissivity(1) % calc_emis(btIndex)) then
+              tvs_emissivity(channelIndex,headerIndex) = emissivity(1) % emis_out(btIndex)
             else
-              tvs_emissivity(channelIndex,headerIndex) = emissivity_local(1) % emis_in(btIndex)
+              tvs_emissivity(channelIndex,headerIndex) = emissivity(1) % emis_in(btIndex)
             end if
           end if
           
@@ -3402,7 +3402,7 @@ contains
             opts=tvs_opts(sensorIndex),  &
             coefs=tvs_coefs(sensorIndex),&
             transmission=transmission,   &
-            radiance=radiancedata_d,     &
+            radiance=radiances,          &
             init=.true.)
         if (allocStatus /= 0) call utl_abort('tvs_rttov: memory deallocation error 1 in rttov_alloc_direct')
         if (atmsStyle) tvs_opts(sensorIndex) % scatt % hydrometeors =.true.
@@ -3419,15 +3419,15 @@ contains
             nsurfaces=1,                     &
             opts=tvs_opts(sensorIndex),      &
             coefs=tvs_coefs(sensorIndex),    &
-            radiance=radiancedata_dScatt,    &
+            radiance=radiances,              &
             transmission=transmission,       &
-            emis_refl=emissivity_local,      &
+            emis_refl=emissivity,            &
             init=.true.)
         if (allocStatus /= 0) call utl_abort('tvs_rttov: memory allocation error 2 in rttov_alloc_direct')
         
-        call tvs_getOtherEmissivities(tvs_chanProfScatt(1:btCountScatt,sensorIndex), sensorHeaderIndexes, sensorType, instrum, emissivity_local(1))
+        call tvs_getOtherEmissivities(tvs_chanProfScatt(1:btCountScatt,sensorIndex), sensorHeaderIndexes, sensorType, instrum, emissivity(1))
         
-        call tvs_getMWemissivityFromAtlas(emissivity_local(1), sensorIndex, tvs_chanProfScatt(1:btCountScatt,sensorIndex), &
+        call tvs_getMWemissivityFromAtlas(emissivity(1), sensorIndex, tvs_chanProfScatt(1:btCountScatt,sensorIndex), &
                                           sensorHeaderIndexes)
       
         !   2.3  Compute radiance with rttov_direct
@@ -3439,9 +3439,9 @@ contains
                 tvs_coefs(sensorIndex),                         & ! in
                 tvs_chanProfScatt(1:btCountScatt,sensorIndex),  & ! in
                 tvs_profiles_nl(sensorHeaderIndexes(:)),        & ! in
-                emissivity_local,                               & ! inout
+                emissivity,                                     & ! inout
                 transmission,                                   & ! inout
-                radiancedata_dScatt,                            & ! inout
+                radiances,                                      & ! inout
                 nthreads=nthreads      )   
         
         if (.not. beSilent) write(*,*) 'after rttov_scatt...'
@@ -3457,13 +3457,13 @@ contains
           profileIndex = tvs_chanProfScatt(btIndex,sensorIndex) % prof
           channelIndex = tvs_chanprofScatt(btIndex,sensorIndex) % chan
           headerIndex = sensorHeaderIndexes(profileIndex)
-          tvs_radiance(headerIndex) % bt(channelIndex) = radiancedata_dScatt % bt(btIndex)
+          tvs_radiance(headerIndex) % bt(channelIndex) = radiances % bt(btIndex)
           if (runObsOperatorWithHydrometeors .and. obs_columnActive_RB(obsSpaceData, OBS_BTCL)) then
             !save the clear radiances in OBS_BTCL of obsSpaceData for later computation of scattering index
             !needed by quality control and observation error specification
             bodyIndex = tvs_bodyIndexFromBtIndexScatt(btIndex,sensorIndex)
             if (obs_bodyElem_i(obsSpaceData, OBS_ASS, bodyIndex) == obs_assimilated) then
-              clearMwRadiance = radiancedata_dScatt % bt_clear(btIndex)
+              clearMwRadiance = radiances % bt_clear(btIndex)
               call obs_bodySet_r(obsSpaceData, OBS_BTCL, bodyIndex, clearMwRadiance)
             end if
           end if
@@ -3474,19 +3474,19 @@ contains
               allocate(tvs_radiance(headerIndex) % overcast(nlv_T-1,tvs_nchan(sensorIndex)))
             end if
             tvs_radiance(headerIndex) % clear(channelIndex) =  &
-                radiancedata_dScatt % clear(btIndex)
+                radiances % clear(btIndex)
             do levelIndex = 1, nlv_T - 1
               tvs_radiance(headerIndex) % overcast(levelIndex,channelIndex) = &
-                  radiancedata_dScatt % overcast(levelIndex,btIndex)
+                  radiances % overcast(levelIndex,btIndex)
             end do
             if (.not. allocated(tvs_transmission)) call tvs_allocTransmission(nlv_T)
           end if
 
           if (allocated(tvs_emissivity)) then
-            if (emissivity_local(1) % calc_emis(btIndex)) then
-              tvs_emissivity(channelIndex,headerIndex) = emissivity_local(1) % emis_out(btIndex)
+            if (emissivity(1) % calc_emis(btIndex)) then
+              tvs_emissivity(channelIndex,headerIndex) = emissivity(1) % emis_out(btIndex)
             else
-              tvs_emissivity(channelIndex,headerIndex) = emissivity_local(1) % emis_in(btIndex)
+              tvs_emissivity(channelIndex,headerIndex) = emissivity(1) % emis_in(btIndex)
             end if
           end if
 
@@ -3511,9 +3511,9 @@ contains
              nsurfaces=1,                     &
              opts=tvs_opts(sensorIndex),      &
              coefs=tvs_coefs(sensorIndex),    &
-             radiance=radiancedata_dScatt,    &
+             radiance=radiances,              &
              transmission=transmission,       &
-             emis_refl=emissivity_local,      &
+             emis_refl=emissivity,            &
              init=.true.)
         if (allocStatus /= 0) call utl_abort('tvs_rttov: memory deallocation error 2 in rttov_alloc_direct')
         if (atmsStyle) tvs_opts(sensorIndex) % clw_absorption % clw_data = .true.
@@ -5109,14 +5109,11 @@ contains
     integer :: errorStatus
     integer, allocatable  :: surfTypes(:)
     
-    type(rttov_emis_refl), pointer :: emissivity_local(:)
+    type(rttov_emis_refl), pointer :: emissivity(:)
     type(rttov_emis_refl), pointer :: emissivity_tl(:)
-    type(rttov_emis_refl), pointer :: emissivity_tlScatt(:)
     
-    type(rttov_radiance) :: radiancedata_d   ! radiances full structure buffer used in rttov calls
-    type(rttov_radiance) :: radiancedata_tl  ! tl radiances full structure buffer used in rttov calls
-    type(rttov_radiance) :: radiancedata_dScatt   ! radiances full structure buffer used in rttov calls
-    type(rttov_radiance) :: radiancedata_tlScatt  ! tl radiances full structure buffer used in rttov calls
+    type(rttov_radiance) :: radiances   ! radiances full structure buffer used in rttov calls
+    type(rttov_radiance) :: radiances_tl  ! tl radiances full structure buffer used in rttov calls
     type(rttov_transmission) :: transmission       ! transmission
     type(rttov_transmission) :: transmission_tl    ! transmission tl
     type(rttov_profile), pointer :: profilesdata_tl(:) ! tl profiles buffer used in rttov calls
@@ -5321,9 +5318,9 @@ contains
             tvs_coefs(sensorIndex),          &
             transmission=transmission,       &
             transmission_tl=transmission_tl, &
-            radiance=radiancedata_d,         &
-            radiance_tl=radiancedata_tl,     &
-            emis_refl=emissivity_local,      &
+            radiance=radiances,              &
+            radiance_tl=radiances_tl,        &
+            emis_refl=emissivity,            &
             emis_refl_tl=emissivity_tl,      &
             init=.true.)
          if (allocStatus /= 0) call utl_abort('tvs_rttov_tl: memory allocation error 1 in rttov_alloc_tl')
@@ -5331,9 +5328,9 @@ contains
        
          !    get Hyperspecral IR emissivities
         if (tvs_isInstrumHyperSpectral(instrum)) call tvs_getHIREmissivities(sensorHeaderIndexes, &
-            obsSpaceData, emissivity_local(1))
+            obsSpaceData, emissivity(1))
        
-        call tvs_getOtherEmissivities(tvs_chanProf(1:btCount,sensorIndex), sensorHeaderIndexes, sensorType, instrum, emissivity_local(1))
+        call tvs_getOtherEmissivities(tvs_chanProf(1:btCount,sensorIndex), sensorHeaderIndexes, sensorType, instrum, emissivity(1))
         
         if (sensorType == sensor_id_mw) then
           if (col_varExist(columnAnlInc, 'EMMW')) then
@@ -5345,7 +5342,7 @@ contains
             do profileIndex =  1, size(profiles)
               surfTypes(profileIndex) =   profiles(profileIndex) % skin(1) % surftype
             end do
-            call sse_setupEmissivityfromState(emissivity_local(1), obsSpaceData, tvs_bodyIndexFromBtIndex(:,sensorIndex), tvs_chanProf(1:btCount,sensorIndex), sensorHeaderIndexes, &
+            call sse_setupEmissivityfromState(emissivity(1), obsSpaceData, tvs_bodyIndexFromBtIndex(:,sensorIndex), tvs_chanProf(1:btCount,sensorIndex), sensorHeaderIndexes, &
                                               tvs_nsensors, tvs_lsensor, tvs_instrumentName, &
                                               tvs_maxChannelNumber, tvs_channelOffset, tvs_ichan, surfTypes, &
                                               emissivityProfDt_opt = tvs_emissivityFromTrl)
@@ -5353,10 +5350,10 @@ contains
           else if (tvs_useSfcEmissObsSpace) then
   
             ! Setup the surface emissivity from obsSpaceData Object 
-            call sse_emissFromObsSpace(obsSpaceData, emissivity_local(1), tvs_bodyIndexFromBtIndex(:,sensorIndex), tvs_chanProf(1:btCount,sensorIndex), sensorHeaderIndexes)    
+            call sse_emissFromObsSpace(obsSpaceData, emissivity(1), tvs_bodyIndexFromBtIndex(:,sensorIndex), tvs_chanProf(1:btCount,sensorIndex), sensorHeaderIndexes)    
           else
             ! Read surface emissivity from emissivity atlas
-            call tvs_getMWemissivityFromAtlas(emissivity_local(1), sensorIndex, tvs_chanProf(1:btCount,sensorIndex), sensorHeaderIndexes)
+            call tvs_getMWemissivityFromAtlas(emissivity(1), sensorIndex, tvs_chanProf(1:btCount,sensorIndex), sensorHeaderIndexes)
           end if
         end if
   
@@ -5381,12 +5378,12 @@ contains
             tvs_chanProf(1:btCount,sensorIndex),            & ! in
             profiles(sensorHeaderIndexes(:)),               & ! in
             profilesdata_tl,                                & ! inout
-            emissivity_local,                               & ! in
+            emissivity,                                     & ! in
             emissivity_tl,                                  & ! inout
             transmission,                                   & ! inout
             transmission_tl,                                & ! inout
-            radiancedata_d,                                 & ! inout
-            radiancedata_tl,                                & ! inout
+            radiances,                                      & ! inout
+            radiances_tl,                                   & ! inout
             nthreads=nthreads )                               ! in
 
         if (errorStatus /= errorStatus_success) then
@@ -5401,11 +5398,11 @@ contains
         do btIndex = 1, btCount
           bodyIndex = tvs_bodyIndexFromBtIndex(btIndex,sensorIndex)
           call obs_bodySet_r(obsSpaceData,OBS_WORK,bodyIndex, &
-              radiancedata_tl % bt(btIndex) )
+              radiances_tl % bt(btIndex) )
           if (tvs_debug) then
             obsOMP = obs_bodyElem_r(obsSpaceData,OBS_OMP,bodyIndex)
             write(*,'(a,i4,2f8.2)') ' ichn,sim,obs= ', &
-                tvs_chanProf(btIndex,sensorIndex) % chan, radiancedata_tl % bt(btIndex), obsOMP
+                tvs_chanProf(btIndex,sensorIndex) % chan, radiances_tl % bt(btIndex), obsOMP
           end if
         end do
         
@@ -5420,9 +5417,9 @@ contains
            coefs=tvs_coefs(sensorIndex),     &
            transmission=transmission,        &
            transmission_tl=transmission_tl,  &
-           radiance=radiancedata_d,          &
-           radiance_tl=radiancedata_tl,      &
-           emis_refl=emissivity_local,       &
+           radiance=radiances,               &
+           radiance_tl=radiances_tl,         &
+           emis_refl=emissivity,             &
            emis_refl_tl=emissivity_tl       )
         if (allocStatus /= 0) call utl_abort('tvs_rttov_tl: memory deallocation 1 error in rttov_alloc_tl')
         if (atmsStyle) tvs_opts(sensorIndex) % scatt % hydrometeors =.true.
@@ -5439,22 +5436,22 @@ contains
             nsurfaces=1,                      &
             opts=tvs_opts(sensorIndex),       &
             coefs=tvs_coefs(sensorIndex),     &
-            radiance=radiancedata_dScatt,     &
-            radiance_tl=radiancedata_tlScatt, &
+            radiance=radiances,               &
+            radiance_tl=radiances_tl,         &
             transmission=transmission,        &
             transmission_tl=transmission_tl,  &
-            emis_refl=emissivity_local,       &
-            emis_refl_tl=emissivity_tlScatt,  &
+            emis_refl=emissivity,             &
+            emis_refl_tl=emissivity_tl,       &
             init=.true.)
         if (allocStatus /= 0) call utl_abort('tvs_rttov_tl: memory allocation error 2 in rttov_alloc_tl')
         
         ! Prepare all input variables required by rttovScatt
-        call tvs_getOtherEmissivities(tvs_chanProfScatt(1:btCountScatt,sensorIndex), sensorHeaderIndexes, sensorType, instrum, emissivity_local(1))
+        call tvs_getOtherEmissivities(tvs_chanProfScatt(1:btCountScatt,sensorIndex), sensorHeaderIndexes, sensorType, instrum, emissivity(1))
 
-        call tvs_getMWemissivityFromAtlas(emissivity_local(1), sensorIndex, &
+        call tvs_getMWemissivityFromAtlas(emissivity(1), sensorIndex, &
             tvs_chanProfScatt(1:btCountScatt,sensorIndex), sensorHeaderIndexes)
         errorStatus = errorStatus_success
-        emissivity_tlScatt(1) % emis_in(:) = 0.0d0
+        emissivity_tl(1) % emis_in(:) = 0.0d0
         
         call rttov_parallel_tl(                             &
             errorStatus,                                    & ! out
@@ -5463,12 +5460,12 @@ contains
             tvs_chanProfScatt(1:btCountScatt,sensorIndex),  & ! in
             profiles(sensorHeaderIndexes(:)),               & ! in
             profilesdata_tl,                                & ! inout
-            emissivity_local,                               & ! in
-            emissivity_tlScatt,                             & ! inout
+            emissivity,                                     & ! in
+            emissivity_tl,                                  & ! inout
             transmission,                                   & ! inout
             transmission_tl,                                & ! inout
-            radiancedata_dScatt,                            & ! inout
-            radiancedata_tlScatt,                           & ! inout
+            radiances,                                      & ! inout
+            radiances_tl,                                   & ! inout
             nthreads=nthreads )                               ! in
         
         if (errorStatus /= errorStatus_success) then
@@ -5483,11 +5480,11 @@ contains
         do btIndex = 1, btCountScatt
           bodyIndex = tvs_bodyIndexFromBtIndexScatt(btIndex,sensorIndex)
           call obs_bodySet_r(obsSpaceData,OBS_WORK,bodyIndex, &
-              radiancedata_tlScatt % bt(btIndex) )
+              radiances_tl % bt(btIndex) )
           if (tvs_debug) then
             obsOMP = obs_bodyElem_r(obsSpaceData,OBS_OMP,bodyIndex)
             write(*,'(a,i4,2f8.2)') ' ichn,sim,obs= ', &
-                tvs_chanprofScatt(btIndex,sensorIndex) % chan, radiancedata_tlScatt % bt(btIndex), obsOMP
+                tvs_chanprofScatt(btIndex,sensorIndex) % chan, radiances_tl % bt(btIndex), obsOMP
           end if
         end do
         call rttov_alloc_tl(                  &
@@ -5499,12 +5496,12 @@ contains
             nsurfaces=1,                      &
             opts=tvs_opts(sensorIndex),       &
             coefs=tvs_coefs(sensorIndex),     &
-            radiance=radiancedata_dScatt,     &
-            radiance_tl=radiancedata_tlScatt, &
+            radiance=radiances,               &
+            radiance_tl=radiances_tl,         &
             transmission=transmission,        &
             transmission_tl=transmission_tl,  &
-            emis_refl=emissivity_local,       &
-            emis_refl_tl=emissivity_tlScatt     )
+            emis_refl=emissivity,             &
+            emis_refl_tl=emissivity_tl         )
         if (allocStatus /= 0) call utl_abort('tvs_rttov_tl: memory deallocation error 2 in rttov_alloc_tl')
         if (atmsStyle) tvs_opts(sensorIndex) % clw_absorption % clw_data = .true.
       end if  ! if (btCountScatt > 0)
@@ -5574,12 +5571,10 @@ contains
     integer :: sensorType   ! sensor type (1=infrared; 2=microwave; 3=high resolution, 4=polarimetric)  
     integer :: errorStatus
     integer, allocatable  :: surfTypes(:)
-    type(rttov_emis_refl), pointer :: emissivity_local(:)
+    type(rttov_emis_refl), pointer :: emissivity(:)
     type(rttov_emis_refl), pointer :: emissivity_ad(:) 
-    type(rttov_emis_refl), pointer :: emissivity_adScatt(:)
     type(rttov_transmission) :: transmission,transmission_ad
-    type(rttov_radiance) :: radiancedata_ad, radiancedata_d
-    type(rttov_radiance) :: radiancedata_adScatt, radiancedata_dScatt
+    type(rttov_radiance) :: radiances_ad, radiances
     type(rttov_profile), pointer  :: profilesdata_ad(:) ! ad profiles buffer used in rttov calls
     type(rttov_profile), pointer  :: profiles(:)
     logical :: runObsOperatorWithClw_ad
@@ -5699,29 +5694,29 @@ contains
             coefs=tvs_coefs(sensorIndex),    &
             transmission=transmission,       &
             transmission_ad=transmission_ad, &
-            radiance=radiancedata_d,         &
-            radiance_ad=radiancedata_ad,     &
-            emis_refl=emissivity_local,      &
+            radiance=radiances,              &
+            radiance_ad=radiances_ad,        &
+            emis_refl=emissivity,            &
             emis_refl_ad=emissivity_ad,      &
             init=.true.)
         if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory allocation error 1 in rttov_alloc_ad')
         
         !  get Hyperspectral IR emissivities
-        if (tvs_isInstrumHyperSpectral(instrum)) call tvs_getHIREmissivities(sensorHeaderIndexes, obsSpaceData, emissivity_local(1))
+        if (tvs_isInstrumHyperSpectral(instrum)) call tvs_getHIREmissivities(sensorHeaderIndexes, obsSpaceData, emissivity(1))
    
         !     get non Hyperspectral IR emissivities
-        call tvs_getOtherEmissivities(tvs_chanProf(1:btCount,sensorIndex), sensorHeaderIndexes, sensorType, instrum, emissivity_local(1))
+        call tvs_getOtherEmissivities(tvs_chanProf(1:btCount,sensorIndex), sensorHeaderIndexes, sensorType, instrum, emissivity(1))
 
         if (sensorType == sensor_id_mw) then
           if (col_varExist(columnAnlInc, 'EMMW')) then
             ! Read surface emissivity from column when it's included as an analysis variable
 
-            ! Setup the surface emissivity from column object to rttov emissivity_local
+            ! Setup the surface emissivity from column object to rttov emissivity
             allocate(surfTypes(size(profiles)))
             do profileIndex =  1, size(profiles)
               surfTypes(profileIndex) = profiles(profileIndex) % skin(1) % surftype
             end do
-            call sse_setupEmissivityfromState(emissivity_local(1), obsSpaceData, tvs_bodyIndexFromBtIndex(:,sensorIndex), tvs_chanProf(1:btCount,sensorIndex), sensorHeaderIndexes, &
+            call sse_setupEmissivityfromState(emissivity(1), obsSpaceData, tvs_bodyIndexFromBtIndex(:,sensorIndex), tvs_chanProf(1:btCount,sensorIndex), sensorHeaderIndexes, &
                                         tvs_nsensors, tvs_lsensor, tvs_instrumentName, &
                                         tvs_maxChannelNumber, tvs_channelOffset, tvs_ichan, surfTypes, &
                                         emissivityProfDt_opt = tvs_emissivityFromTrl)
@@ -5729,16 +5724,16 @@ contains
           else if (tvs_useSfcEmissObsSpace) then
 
             ! Setup the surface emissivity from obsSpaceData Object 
-            call sse_emissFromObsSpace(obsSpaceData, emissivity_local(1), tvs_bodyIndexFromBtIndex(:,sensorIndex), tvs_chanProf(1:btCount,sensorIndex), sensorHeaderIndexes)
+            call sse_emissFromObsSpace(obsSpaceData, emissivity(1), tvs_bodyIndexFromBtIndex(:,sensorIndex), tvs_chanProf(1:btCount,sensorIndex), sensorHeaderIndexes)
           else
             ! Read surface emissivity from emissivity atlas
-            call tvs_getMWemissivityFromAtlas(emissivity_local(1), sensorIndex, tvs_chanProf(1:btCount,sensorIndex), sensorHeaderIndexes)
+            call tvs_getMWemissivityFromAtlas(emissivity(1), sensorIndex, tvs_chanProf(1:btCount,sensorIndex), sensorHeaderIndexes)
           end if
         end if
         
         do btIndex = 1, btCount
           bodyIndex = tvs_bodyIndexFromBtIndex(btIndex,sensorIndex)
-          radiancedata_ad % bt( btIndex ) = obs_bodyElem_r(obsSpaceData,OBS_WORK,bodyIndex)
+          radiances_ad % bt( btIndex ) = obs_bodyElem_r(obsSpaceData,OBS_WORK,bodyIndex)
         end do
       
         errorStatus = errorStatus_success
@@ -5752,12 +5747,12 @@ contains
             tvs_chanProf(1:btCount,sensorIndex),            &! in
             profiles(sensorHeaderIndexes(:)),               &! in
             profilesdata_ad,                                &! in
-            emissivity_local,                               &! inout
+            emissivity,                                     &! inout
             emissivity_ad,                                  &! inout
             transmission,                                   &! inout
             transmission_ad,                                &! inout
-            radiancedata_d,                                 &! inout
-            radiancedata_ad,                                &! inout
+            radiances,                                      &! inout
+            radiances_ad,                                   &! inout
             nthreads = nthreads )
         if (errorStatus /= errorStatus_success) then
           write(*,*) 'Error in rttov_parallel_ad', errorStatus
@@ -5775,9 +5770,9 @@ contains
             coefs=tvs_coefs(sensorIndex),    &
             transmission=transmission,       &
             transmission_ad=transmission_ad, &
-            radiance=radiancedata_d,         &
-            radiance_ad=radiancedata_ad,     &
-            emis_refl=emissivity_local)
+            radiance=radiances,              &
+            radiance_ad=radiances_ad,        &
+            emis_refl=emissivity)
         if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory deallocation error 1 in rttov_alloc_ad')
         
         if (atmsStyle) tvs_opts(sensorIndex) % scatt % hydrometeors =.true.
@@ -5801,30 +5796,30 @@ contains
             nsurfaces=1,                       &
             opts=tvs_opts(sensorIndex),        &
             coefs=tvs_coefs(sensorIndex),      &
-            radiance=radiancedata_dScatt,      &
-            radiance_ad=radiancedata_adScatt,  &
+            radiance=radiances,                &
+            radiance_ad=radiances_ad,          &
             transmission=transmission,         &
             transmission_ad=transmission_ad,   &
-            emis_refl=emissivity_local,        &
-            emis_refl_ad=emissivity_adScatt,   &
+            emis_refl=emissivity,              &
+            emis_refl_ad=emissivity_ad,        &
             init=.true.)
         if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory allocation error 2 in rttov_alloc_ad')
         
         !     get non Hyperspectral IR emissivities
         call tvs_getOtherEmissivities(tvs_chanProfScatt(1:btCountScatt,sensorIndex), sensorHeaderIndexes, &
-            sensorType, instrum, emissivity_local(1))
+            sensorType, instrum, emissivity(1))
 
-        call tvs_getMWemissivityFromAtlas(emissivity_local(1), sensorIndex, &
+        call tvs_getMWemissivityFromAtlas(emissivity(1), sensorIndex, &
             tvs_chanProfScatt(1:btCountScatt,sensorIndex), sensorHeaderIndexes)
         
         do btIndex = 1, btCountScatt
           bodyIndex = tvs_bodyIndexFromBtIndexScatt(btIndex,sensorIndex)
-          radiancedata_adScatt % bt( btIndex ) = obs_bodyElem_r(obsSpaceData,OBS_WORK,bodyIndex)
+          radiances_ad % bt( btIndex ) = obs_bodyElem_r(obsSpaceData,OBS_WORK,bodyIndex)
         end do
       
         errorStatus = errorStatus_success
-        emissivity_adScatt(1) % emis_in(:) = 0.0d0
-        emissivity_adScatt(1) % emis_out(:) = 0.0d0
+        emissivity_ad(1) % emis_in(:) = 0.0d0
+        emissivity_ad(1) % emis_out(:) = 0.0d0
         
         !  2.3  Compute ad radiance with rttov_ad
         
@@ -5835,12 +5830,12 @@ contains
             tvs_chanProfScatt(1:btCountScatt,sensorIndex),  &! in
             profiles(sensorHeaderIndexes(:)),               &! in
             profilesdata_ad,                                &! in
-            emissivity_local,                               &! inout
-            emissivity_adScatt,                             &! inout
+            emissivity,                                     &! inout
+            emissivity_ad,                                  &! inout
             transmission,                                   &! inout
             transmission_ad,                                &! inout
-            radiancedata_dScatt,                            &! inout
-            radiancedata_adScatt,                           &! inout
+            radiances,                                      &! inout
+            radiances_ad,                                   &! inout
             nthreads = nthreads )
         if (errorStatus /= errorStatus_success) then
           write(*,*) 'Error in rttov_scatt_ad', errorStatus
@@ -5856,12 +5851,12 @@ contains
             nsurfaces=1,                      &
             opts=tvs_opts(sensorIndex),       &
             coefs=tvs_coefs(sensorIndex),     &
-            radiance=radiancedata_dScatt,     &
-            emis_refl=emissivity_local,       &
-            emis_refl_ad=emissivity_adScatt,  &
+            radiance=radiances,               &
+            emis_refl=emissivity,             &
+            emis_refl_ad=emissivity_ad,       &
             transmission=transmission,        &
             transmission_ad=transmission_ad,  &
-            radiance_ad=radiancedata_adScatt )
+            radiance_ad=radiances_ad           )
         if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory deallocation error 2 in rttov_alloc_ad')
         if (atmsStyle) tvs_opts(sensorIndex) % clw_absorption % clw_data = .true.
       end if !if (btCountScatt > 0)
@@ -6071,14 +6066,14 @@ contains
     type(struct_columnData), intent(in)    :: columnTrlOnAnlIncLev ! column structure for background profile
 
     ! Locals:
-    type(rttov_emis_refl), pointer     :: emissivity_local(:)
+    type(rttov_emis_refl), pointer     :: emissivity(:)
     type(rttov_emis_refl), pointer     :: emissivity_k(:)
     type (rttov_profile), pointer      :: profiles(:)
     type (rttov_profile), pointer      :: profiles_k(:)
     type(rttov_transmission)           :: transmission
     type(rttov_transmission)           :: transmission_k
-    type(rttov_radiance)               :: radiancedata_d 
-    type(rttov_radiance)               :: radiancedata_k 
+    type(rttov_radiance)               :: radiances 
+    type(rttov_radiance)               :: radiances_k 
     integer, allocatable               :: sensorHeaderIndexes(:) 
     integer                            :: allocStatus
     integer                            :: profileCount, btCount, btCountScatt
@@ -6131,9 +6126,9 @@ contains
             coefs=tvs_coefs(sensorIndex),    &
             transmission=transmission,       &
             transmission_k=transmission_k,   &
-            radiance=radiancedata_d,         &
-            radiance_k=radiancedata_k,       &
-            emis_refl=emissivity_local,      &
+            radiance=radiances,              &
+            radiance_k=radiances_k,          &
+            emis_refl=emissivity,            &
             emis_refl_k=emissivity_k,        &
             init=.true.)
        
@@ -6147,12 +6142,12 @@ contains
         write(*,*) 'tvs_rttov_k: Get surface emissiviy'
         !    get Hyperspecral IR emissivities
         if (tvs_isInstrumHyperSpectral(instrum)) call tvs_getHIREmissivities(sensorHeaderIndexes, &
-                                                          obsSpaceData, emissivity_local(1))
+                                                          obsSpaceData, emissivity(1))
   
-        call tvs_getOtherEmissivities(tvs_chanProf(1:btCount,sensorIndex), sensorHeaderIndexes, sensorType, instrum, emissivity_local(1))
+        call tvs_getOtherEmissivities(tvs_chanProf(1:btCount,sensorIndex), sensorHeaderIndexes, sensorType, instrum, emissivity(1))
   
         if (sensorType == sensor_id_mw) then
-          call tvs_getMWemissivityFromAtlas(emissivity_local(1), sensorIndex, tvs_chanProf(1:btCount,sensorIndex), sensorHeaderIndexes)
+          call tvs_getMWemissivityFromAtlas(emissivity(1), sensorIndex, tvs_chanProf(1:btCount,sensorIndex), sensorHeaderIndexes)
         end if
    
         ! Intialize variables'
@@ -6161,10 +6156,10 @@ contains
   
         call rttov_init_profiles(profiles_k)
         call rttov_init_transmission(transmission_k)
-        call rttov_init_radiance(radiancedata_k)
+        call rttov_init_radiance(radiances_k)
 
-        radiancedata_k % bt = 1.0
-        radiancedata_k % total(:) = 1.0
+        radiances_k % bt = 1.0
+        radiances_k % total(:) = 1.0
 
         call rttov_parallel_k(                               &
             errorstatus,                                     & ! out
@@ -6173,12 +6168,12 @@ contains
             tvs_chanProf(1:btCount,sensorIndex),             & ! in
             profiles(sensorHeaderIndexes(:)),                & ! in
             profiles_k,                                      & ! inout
-            emissivity_local,                                & ! in
+            emissivity,                                      & ! in
             emissivity_k,                                    & ! inout
             transmission,                                    & ! inout
             transmission_k,                                  & ! inout
-            radiancedata_d,                                  & ! inout
-            radiancedata_k,                                  & ! inout
+            radiances,                                       & ! inout
+            radiances_k,                                     & ! inout
             nthreads=nthreads )                                ! in
                    
         if (errorstatus /= errorStatus_success) then
@@ -6206,9 +6201,9 @@ contains
             coefs=tvs_coefs(sensorIndex),    &
             transmission=transmission,       &
             transmission_k=transmission_k,   &
-            radiance=radiancedata_d,         &
-            radiance_k=radiancedata_k,       &
-            emis_refl=emissivity_local,      &
+            radiance=radiances,              &
+            radiance_k=radiances_k,          &
+            emis_refl=emissivity,            &
             emis_refl_k=emissivity_k          )
         if (allocStatus /= 0) call utl_abort('tvs_rttov_k: memory deallocation error in rttov_alloc_k')
       end if  !if (btCount > 0)
