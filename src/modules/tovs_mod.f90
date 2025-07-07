@@ -5185,7 +5185,7 @@ contains
             tvs_chanProfScatt(1:btCountScatt,sensorIndex),  & ! in
             profiles(sensorHeaderIndexes(:)),               & ! in
             profilesdata_tl,                                & ! inout
-            emissivity_localScatt,                          & ! in
+            emissivity_local,                               & ! in
             emissivity_tlScatt,                             & ! inout
             transmission,                                   & ! inout
             transmission_tl,                                & ! inout
