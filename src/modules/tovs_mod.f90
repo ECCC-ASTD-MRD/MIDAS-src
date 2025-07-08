@@ -3299,11 +3299,8 @@ contains
           ! run clear-sky RTTOV, save the radiances in OBS_BTCL of obsSpaceData 
           if (runObsOperatorWithClw  .and. obs_columnActive_RB(obsSpaceData, OBS_BTCL)) then
             
-            ! set the cloud profile in tvs_profiles_nl to zero
-            call updateCloudInTovsProfile(sensorHeaderIndexes,  &
-                                           nlv_T,               &
-                                           mode='save',         &
-                                           beSilent=.true.)
+            !this is enough for RTTOV to discard the information of the clw profile
+            tvs_opts(sensorIndex) % clw_absorption % clw_data = .false.
             call rttov_parallel_direct(                         &
                 rttov_err_stat,                                 & ! out
                 tvs_opts(sensorIndex),                          & ! in
@@ -3323,12 +3320,9 @@ contains
                 call obs_bodySet_r(obsSpaceData, OBS_BTCL, bodyIndex, clearMwRadiance)
               end if
             end do
-
-            ! tvs_profiles_nl
-            call updateCloudInTovsProfile(sensorHeaderIndexes, &
-                                          nlv_T,               &
-                                          mode='restore',      &
-                                          beSilent=.true.)
+            ! restore the option to the correct value to compute cloud affected microwave radiance
+            tvs_opts(sensorIndex) % clw_absorption % clw_data = .true.
+            
           end if
 
           if (.not. beSilent) write(*,*) 'before rttov_parallel_direct...', sensorIndex, profileCount, btCount
@@ -3340,7 +3334,7 @@ contains
               tvs_profiles_nl(sensorHeaderIndexes(:)), & ! in
               emissivity,                              & ! inout
               transmission,                            & ! inout
-              radiances,                          & ! inout
+              radiances,                               & ! inout
               nthreads=nthreads      )
           
           if (.not. beSilent) write(*,*) 'after rttov_parallel_direct...'
@@ -4776,52 +4770,6 @@ contains
     end if
 
   end subroutine tvs_getLocalChannelIndexFromChannelNumber
-
-  !--------------------------------------------------------------------------
-  !  updateCloudInTovsProfile
-  !--------------------------------------------------------------------------
-  subroutine updateCloudInTovsProfile(sensorHeaderIndexes, nlv_T, mode, beSilent)
-    !
-    ! :Purpose: Modify the cloud in tvs_profiles_nl structure of rttov.
-    !
-    implicit none
-    
-    ! Arguments:
-    integer,      intent(in) :: sensorHeaderIndexes(:) ! indexes of radiance observations for the currently processed sensor
-    integer,      intent(in) :: nlv_T                  ! number of model vertical thermodynamical levels
-    character(*), intent(in) :: mode                   ! save or restore
-    logical,      intent(in) :: beSilent               ! flag to control verbosity
-
-    ! Locals:
-    integer :: profileIndex, profileCount
-    real(8), allocatable, save :: cloudProfileToStore(:,:)
-
-    if (.not. beSilent) write(*,*) 'updateCloudInTovsProfile: Starting'
-    if (.not. beSilent) call msg_memUsage('updateCloudInTovsProfile')
-
-    profileCount = size(sensorHeaderIndexes)
-
-    if (trim(mode) == 'save') then 
-      if (allocated(cloudProfileToStore)) deallocate(cloudProfileToStore)
-      allocate(cloudProfileToStore(nlv_T-1,profileCount))
-
-      do profileIndex = 1, profileCount
-        cloudProfileToStore(:,profileIndex) = tvs_profiles_nl(sensorHeaderIndexes(profileIndex)) % clw(:)
-        tvs_profiles_nl(sensorHeaderIndexes(profileIndex)) % clw(:) = qlim_getMinValueCloud('LWCR') 
-      end do
-
-    else if (trim(mode) == 'restore') then 
-      do profileIndex = 1, profileCount
-        tvs_profiles_nl(sensorHeaderIndexes(profileIndex)) % clw(:) = cloudProfileToStore(:,profileIndex)
-      end do
-
-      deallocate(cloudProfileToStore)
-
-    else
-      call utl_abort('updateCloudInTovsProfile: mode should be either "save" or "restore"')
-    end if
-
-  end subroutine updateCloudInTovsProfile
 
   !--------------------------------------------------------------------------
   !  tvs_getChannelNumIndexFromPPP
