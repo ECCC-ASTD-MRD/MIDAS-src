@@ -2441,6 +2441,7 @@ contains
 
   end function tvs_countRadiancesHydro
 
+
   !--------------------------------------------------------------------------
   !  tvs_ChangedStypValue(obsspacedata, headerIndex)
   !--------------------------------------------------------------------------
@@ -3350,6 +3351,8 @@ contains
         if (atmsStyle) myOpts(myThread) % clw_absorption % clw_data = .true.
       end if ! if (btCountHydro > 0)
 
+      end if ! if (btCountUsingHydrometeors > 0)
+      
       if (.not. beSilent) call msg_memUsage('tvs_rttov')
     end do obs_loop
     !$omp end parallel do
@@ -4929,6 +4932,7 @@ contains
       if (btCount == 0 .and. btCountHydro == 0) cycle  obs_loop
       myThread = omp_get_thread_num()
       myOpts(myThread) = tvs_opts(sensorIndex)
+
       if (runObsOperatorWithClw_tl) write(*,*) 'tvs_rttov_tl: using clw_data'
       if (runObsOperatorWithHydrometeors_tl) write(*,*) 'tvs_rttov_tl: using hydrometeor data'
       sensorType = tvs_coefs(sensorIndex) % coef % sensor_type
@@ -5179,20 +5183,20 @@ contains
 
         emissivity_tl(1) % emis_in(:) = 0.0d0
         
-        call rttov_parallel_tl(                             &
-            errorStatus,                                    & ! out
-            tvs_opts(sensorIndex),                          & ! in
-            tvs_coefs(sensorIndex),                         & ! in
-            tvs_chanProfScatt(1:btCountScatt,sensorIndex),  & ! in
-            profiles(sensorHeaderIndexes(:)),               & ! in
-            profilesdata_tl,                                & ! inout
-            emissivity,                                     & ! in
-            emissivity_tl,                                  & ! inout
-            transmission,                                   & ! inout
-            transmission_tl,                                & ! inout
-            radiances,                                      & ! inout
-            radiances_tl,                                   & ! inout
-            nthreads=nthreads )                               ! in
+        call rttov_parallel_tl(                                                    &
+            errorStatus,                                                           & ! out
+            tvs_opts(sensorIndex),                                                 & ! in
+            tvs_coefs(sensorIndex),                                                & ! in
+            tvs_chanProfUsingHydrometeors(1:btCountUsingHydrometeors,sensorIndex), & ! in
+            profiles(sensorHeaderIndexes(:)),                                      & ! in
+            profilesdata_tl,                                                       & ! inout
+            emissivity,                                                            & ! in
+            emissivity_tl,                                                         & ! inout
+            transmission,                                                          & ! inout
+            transmission_tl,                                                       & ! inout
+            radiances,                                                             & ! inout
+            radiances_tl,                                                          & ! inout
+            nthreads=nthreads )                                                      ! in
         
         if (errorStatus /= errorStatus_success) then
           write(*,*) 'Error in rttov_tl with Hydrometeors', errorStatus
