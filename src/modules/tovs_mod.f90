@@ -4804,7 +4804,7 @@ contains
   !  tvs_writeJacobianAscii
   !--------------------------------------------------------------------------
   subroutine tvs_writeJacobianAscii(jacobian, jacobian_emiss, profiles, chanprof, obsSpaceData, satelliteName, instrumentName, &
-                                    bodyIndexFromBtIndex, sensorHeaderIndexes, btCount)
+                                    bodyIndexFromBtIndex, sensorHeaderIndexes, btCount, withMWHydro_opt)
     !
     ! :Purpose: Write the computed Jacobian into ASCII files
     !
@@ -4821,6 +4821,7 @@ contains
     type (rttov_profile), pointer,   intent(in)    :: profiles(:)              ! Input profiles from background state
     type (rttov_chanprof),           intent(in)    :: chanprof(:)              ! Chanprof structure    
     integer,                         intent(in)    :: sensorHeaderIndexes(:)   ! Sensor obsSpaceData header indexes
+    logical, optional,               intent(in)    :: withMWHydro_opt          ! 
    
     ! Locals:
     character(len=4)               :: cmyidx, cmyidy, strNumLev, strNumLay
@@ -4832,6 +4833,13 @@ contains
     integer                        :: err, iunit, numLev, numLay
     integer, external              :: fnom, fclos
     character(len = 12), parameter :: dirName = 'tvs_jacobian'
+    logical                        :: withMWHydro
+
+    if (present(withMWHydro_opt)) then
+      withMWHydro = withMWHydro_opt
+    else
+      withMWHydro = .false.
+    end if
 
     err = clib_isdir(trim(dirName))
 
@@ -4844,8 +4852,11 @@ contains
     write(cmyidx,'(I4.4)') (mmpi_myidx + 1)
     cmyid = trim(cmyidx) // '_' // trim(cmyidy)
 
-    fileName = 'tvs_jacobian_' // trim(satelliteName) //'_'// trim(instrumentName) //'_'// cmyid
-
+    if (withMWHydro) then
+      fileName = 'tvs_jacobian_withMWHYdro_' // trim(satelliteName) //'_'// trim(instrumentName) //'_'// cmyid
+    else
+      fileName = 'tvs_jacobian_' // trim(satelliteName) //'_'// trim(instrumentName) //'_'// cmyid
+    end if
     iunit = 0
     err = fnom(iunit, trim(dirName) // '/' // trim(fileName), 'FTN+SEQ+R/W', 0)
     if (err /= 0) then 
@@ -6060,7 +6071,9 @@ contains
       
       sensorType = tvs_coefs(sensorIndex) % coef % sensor_type
       instrum = tvs_coefs(sensorIndex) % coef % id_inst
-
+      ! Set nthreads to actual number of threads which will be used.
+      nthreads = min(mmpi_numThread, profileCount)
+      
       if (btCount > 0) then
         call rttov_alloc_k(                  &
             allocStatus,                     &
@@ -6081,9 +6094,6 @@ contains
             init=.true.)
        
         if (allocStatus /= 0) call utl_abort('tvs_rttov_k: memory allocation error in rttov_alloc_k')
-        
-        ! Set nthreads to actual number of threads which will be used.
-        nthreads = min(mmpi_numThread, profileCount)  
   
         ! Prepare all input variables required by rttov.
     
@@ -6157,7 +6167,92 @@ contains
       end if  !if (btCount > 0)
       
       if (btCountScatt > 0) then
-        call utl_abort("tvs_rttov_k: jacobians not (yet) available when rttov_scatt is used !")
+        call rttov_alloc_k(                  &
+            allocStatus,                     &
+            alloc=.true.,                    &
+            nprofiles=profileCount,          &
+            nchanprof=btCountScatt,          &
+            nlevels=nlv_M,                   &
+            nsurfaces=1,                     &
+            opts=tvs_opts(sensorIndex),      &
+            profiles_k=profiles_k,           &
+            coefs=tvs_coefs(sensorIndex),    &
+            transmission=transmission,       &
+            transmission_k=transmission_k,   &
+            radiance=radiances,              &
+            radiance_k=radiances_k,          &
+            emis_refl=emissivity,            &
+            emis_refl_k=emissivity_k,        &
+            init=.true.)
+       
+        if (allocStatus /= 0) call utl_abort('tvs_rttov_k: memory allocation error 2 in rttov_alloc_k')
+  
+        ! Prepare all input variables required by rttov.
+    
+        write(*,*) 'tvs_rttov_k: Get surface emissivity when scattering is involved'
+  
+        call tvs_getOtherEmissivities(tvs_chanProfScatt(1:btCountScatt,sensorIndex), sensorHeaderIndexes, sensorType, instrum, emissivity(1))
+  
+        if (sensorType == sensor_id_mw) then
+          call tvs_getMWemissivityFromAtlas(emissivity(1), sensorIndex, tvs_chanProfScatt(1:btCountScatt,sensorIndex), sensorHeaderIndexes)
+        end if
+   
+        ! Intialize variables'
+        emissivity_k(1) % emis_in(:) = 0.0
+        emissivity_k(1) % emis_out(:) = 0.0
+  
+        call rttov_init_profiles(profiles_k)
+        call rttov_init_transmission(transmission_k)
+        call rttov_init_radiance(radiances_k)
+
+        radiances_k % bt = 1.0
+        radiances_k % total(:) = 1.0
+
+        call rttov_parallel_k(                               &
+            errorstatus,                                     & ! out
+            tvs_opts(sensorIndex),                           & ! in
+            tvs_coefs(sensorIndex),                          & ! in
+            tvs_chanProfScatt(1:btCountScatt,sensorIndex),   & ! in
+            profiles(sensorHeaderIndexes(:)),                & ! in
+            profiles_k,                                      & ! inout
+            emissivity,                                      & ! in
+            emissivity_k,                                    & ! inout
+            transmission,                                    & ! inout
+            transmission_k,                                  & ! inout
+            radiances,                                       & ! inout
+            radiances_k,                                     & ! inout
+            nthreads=nthreads )                                ! in
+                   
+        if (errorstatus /= errorStatus_success) then
+          write(*,*) "Error 2 in rttov_parallel_k", errorstatus
+          write(*,*) 'temperature profile=', profiles(sensorHeaderIndexes(1)) % t(:)
+          write(*,*) 'temperature Jacobian profile=', profiles_k(1) % t(:)
+          call utl_abort('tovs_rttov_k')
+        end if
+  
+        ! Write Jacobian to ASCII files
+        call tvs_writeJacobianAscii(profiles_k, emissivity_k, profiles, tvs_chanProfScatt(1:btCountScatt,sensorIndex), &
+            obsSpaceData, tvs_satelliteName(sensorIndex), tvs_instrumentName(sensorIndex), &
+            tvs_bodyIndexFromBtIndexScatt(:,sensorIndex), sensorHeaderIndexes, btCountScatt, withMWHydro_opt=.true.)
+
+        ! deallocate profiledata structures
+        call rttov_alloc_k(                  &
+            allocStatus,                     &
+            alloc=.false.,                   &
+            nprofiles=profileCount,          &
+            nchanprof=btCountScatt,          &
+            nlevels=nlv_M,                   &
+            nsurfaces=1,                     &
+            opts=tvs_opts(sensorIndex),      &
+            profiles_k=profiles_k,           &
+            coefs=tvs_coefs(sensorIndex),    &
+            transmission=transmission,       &
+            transmission_k=transmission_k,   &
+            radiance=radiances,              &
+            radiance_k=radiances_k,          &
+            emis_refl=emissivity,            &
+            emis_refl_k=emissivity_k          )
+        if (allocStatus /= 0) call utl_abort('tvs_rttov_k: memory deallocation error 2 in rttov_alloc_k')
       end if
     end do sensor_loop
   
