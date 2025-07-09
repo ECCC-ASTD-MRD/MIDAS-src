@@ -4640,6 +4640,7 @@ contains
     write(cmyidy,'(I4.4)') (mmpi_myidy + 1)
     write(cmyidx,'(I4.4)') (mmpi_myidx + 1)
     cmyid = trim(cmyidx) // '_' // trim(cmyidy)
+
     if (withMWHydro) then
       fileName = 'tvs_jacobian_withMWHYdro_' // trim(satelliteName) //'_'// trim(instrumentName) //'_'// cmyid
     else
@@ -5813,7 +5814,9 @@ contains
       sensorType = tvs_coefs(sensorIndex) % coef % sensor_type
 
       instrum = tvs_coefs(sensorIndex) % coef % id_inst
-
+      ! Set nthreads to actual number of threads which will be used.
+      nthreads = min(mmpi_numThread, profileCount)
+      
       if (btCount > 0) then
         call rttov_alloc_k(                  &
             allocStatus,                     &
