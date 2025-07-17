@@ -68,8 +68,8 @@
    CRTMODL    = 'RTTOV',
    instrumentNamesHydro(1) = 'amsua'
    channelsHydro(1,1:15)=1,2,3,4,5,6,7,8,9,10,11,12,13,14,15 
-   instrumentNamesHydrometeors(2) = 'amsub'
-   channelsHydrometeors(2,1:5)=1,2,3,4,5 
+   instrumentNamesHydro(2) = 'amsub'
+   channelsHydro(2,1:5)=1,2,3,4,5 
    instrumentNamesHydro(3) = 'mhs'
    channelsHydro(3,1:5)=1,2,3,4,5 
    instrumentNamesHydro(4) = 'atms'
