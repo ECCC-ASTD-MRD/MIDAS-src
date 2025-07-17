@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Changed
 
- * Simplification of the computation of clear sky radiances for the quality control of All-sky microwave. Preliminary support of Jacobians when hydrometeors are involved (#1094 and !1007)
+ * Simplification of the computation of clear sky radiances for the quality control of All-sky microwave. Preliminary support of Jacobians when hydrometeors are involved. Shortened NAMTOV namelist section parameters ending with UsingHYdrometeors to Hydro (#1094 and !1007)
  * First step of the upgrade from RTTOV-13 to RTTOV-14. Major impact on the results when radiances are involved (#973 and !992)
  * Add improved method of using `obs_flg`, `obs_vco` and `obs_xtr` columns (#223 and !991)
  * Changes for genCoeff: more robust output of bcr files, new smaller system test (#1054 and !977)
