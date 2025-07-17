@@ -2441,7 +2441,6 @@ contains
 
   end function tvs_countRadiancesHydro
 
-
   !--------------------------------------------------------------------------
   !  tvs_ChangedStypValue(obsspacedata, headerIndex)
   !--------------------------------------------------------------------------
@@ -3088,8 +3087,6 @@ contains
       runObsOperatorWithHydrometeors = (tvs_numMWInstrumHydro /= 0 .and. &
           tvs_isInstrumHydro(tvs_instruments(sensorIndex)) )
 
-      atmsStyle = runObsOperatorWithClw .and. runObsOperatorWithHydrometeors
-
       atmsStyle = runObsOperatorWithClw .and. runObsOperatorWithHydrometeors 
 
       sensorType = tvs_coefs(sensorIndex) % coef % sensor_type
@@ -3295,6 +3292,7 @@ contains
             !save the clear radiances in OBS_BTCL of obsSpaceData for later computation of scattering index
             !needed by quality control and observation error specification
             bodyIndex = bodyIndexFromBtIndexHydro(btIndex)
+
             if (obs_bodyElem_i(obsSpaceData, OBS_ASS, bodyIndex) == obs_assimilated) then
               clearMwRadiance = radiances(myThread) % bt_clear(btIndex)
               call obs_bodySet_r(obsSpaceData, OBS_BTCL, bodyIndex, clearMwRadiance)
@@ -3351,7 +3349,7 @@ contains
         if (atmsStyle) myOpts(myThread) % clw_absorption % clw_data = .true.
       end if ! if (btCountHydro > 0)
 
-      end if ! if (btCountUsingHydrometeors > 0)
+      end if ! if (btCountHydro > 0)
       
       if (.not. beSilent) call msg_memUsage('tvs_rttov')
     end do obs_loop
@@ -4799,10 +4797,9 @@ contains
             iptobs_cma_opt = bodyIndexFromBtIndex)
       end if
     end if
-
-    if (btCountHydro > 0) then
-      call tvs_getChanprof(headerIndex, obsSpaceData, chanProfHydro(1:btCountHydro), &
-          iptobs_cma_opt = bodyIndexFromBtIndexHydro, &
+    if (tvs_bodyIndexFromBtIndexHydro(1,sensorIndex) == -1 .and. btCountHydro > 0) then
+      call tvs_getChanprof(sensorHeaderIndexes, obsSpaceData, tvs_chanProfHydro(1:btCountHydro,sensorIndex), &
+          iptobs_cma_opt = tvs_bodyIndexFromBtIndexHydro(:,sensorIndex), &
           channelList_opt=tvs_channelsHydro(hydroSensorIndex,1:hydroChannelsCount))
     end if
 
@@ -5183,20 +5180,20 @@ contains
 
         emissivity_tl(1) % emis_in(:) = 0.0d0
         
-        call rttov_parallel_tl(                                                    &
-            errorStatus,                                                           & ! out
-            tvs_opts(sensorIndex),                                                 & ! in
-            tvs_coefs(sensorIndex),                                                & ! in
-            tvs_chanProfUsingHydrometeors(1:btCountUsingHydrometeors,sensorIndex), & ! in
-            profiles(sensorHeaderIndexes(:)),                                      & ! in
-            profilesdata_tl,                                                       & ! inout
-            emissivity,                                                            & ! in
-            emissivity_tl,                                                         & ! inout
-            transmission,                                                          & ! inout
-            transmission_tl,                                                       & ! inout
-            radiances,                                                             & ! inout
-            radiances_tl,                                                          & ! inout
-            nthreads=nthreads )                                                      ! in
+        call rttov_parallel_tl(                              &
+            errorStatus,                                     & ! out
+            tvs_opts(sensorIndex),                           & ! in
+            tvs_coefs(sensorIndex),                          & ! in
+            tvs_chanProfHydro(1:btCountHydro,sensorIndex),   & ! in
+            profiles(sensorHeaderIndexes(:)),                & ! in
+            profilesdata_tl,                                 & ! inout
+            emissivity,                                      & ! in
+            emissivity_tl,                                   & ! inout
+            transmission,                                    & ! inout
+            transmission_tl,                                 & ! inout
+            radiances,                                       & ! inout
+            radiances_tl,                                    & ! inout
+            nthreads=nthreads )                                ! in
         
         if (errorStatus /= errorStatus_success) then
           write(*,*) 'Error in rttov_tl with Hydrometeors', errorStatus
@@ -5209,6 +5206,7 @@ contains
 
         do btIndex = 1, btCountHydro
           bodyIndex = bodyIndexFromBtIndexHydro(btIndex)
+
           call obs_bodySet_r(obsSpaceData,OBS_WORK,bodyIndex, &
               radiances_tl(myThread) % bt(btIndex) )
           if (tvs_debug) then
@@ -5596,7 +5594,6 @@ contains
         ciw_ad(:) = 0.d0
         rf_ad(:) = 0.d0
         sf_ad(:) = 0.d0
-      end if
 
       tg_column => col_getColumn(columnAnlInc,headerIndex,'TG')
       uu_column => col_getColumn(columnAnlInc,headerIndex,'UU')
