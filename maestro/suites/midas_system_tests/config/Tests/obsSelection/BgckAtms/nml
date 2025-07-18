@@ -70,8 +70,8 @@
    mwAllskyAssim = .true.,
    instrumentNamesUsingCLW(1) = 'atms'
    channelsUsingClw(1,1:5) = 1,2,3,5,6
-   instrumentNamesUsingHydrometeors(1) = 'atms'
-   channelsUsingHydrometeors(1,1:7)=17,18,19,20,21,22
+   instrumentNamesHydro(1) = 'atms'
+   channelsHydro(1,1:7)=17,18,19,20,21,22
    mwInstrumUsingCLW_tl = .true.
    cloudScaleFactor = 0.5D0
 /
