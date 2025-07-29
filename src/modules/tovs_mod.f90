@@ -6,17 +6,17 @@ module tovs_mod
   !
   
   use rttovInterfaces_mod
-  use rttov_types, only :              &
-       rttov_coefs                    ,&
-       rttov_fast_coef                ,&
-       rttov_options                  ,&
-       rttov_profile                  ,&
-       rttov_radiance                 ,&
-       rttov_transmission             ,&
-       rttov_chanprof                 ,&
-       rttov_emis_refl                ,&
-       rttov_geometry                 ,&
-       rttov_radiance2                ,&
+  use rttov_types, only :           &
+       rttov_coefs                 ,&
+       rttov_fast_coef             ,&
+       rttov_options               ,&
+       rttov_profile               ,&
+       rttov_radiance              ,&
+       rttov_transmission          ,&
+       rttov_chanprof              ,&
+       rttov_emis_refl             ,&
+       rttov_geometry              ,&
+       rttov_radiance2             ,&
        rttov_reflectivity
   use rttov_const, only :           &
        platform_name               ,&
@@ -55,7 +55,6 @@ module tovs_mod
        wmax                        ,&
        pmin                        ,&
        pmax                        ,&
-       errorstatus_fatal           ,&
        sensor_id_po                ,&
        min_reflectivity            ,&
        hydro_index_rain            ,&
@@ -2534,26 +2533,26 @@ contains
     type(rttov_emis_refl),  intent(inout) :: surfem                 ! RTTOV surface emissivity/reflectivity structure
     
     ! Locals:
-    integer :: radianceIndex, profileIndex, headerIndex, surfaceType
+    integer :: btIndex, profileIndex, headerIndex, surfaceType
 
-    do radianceIndex = 1, size(chanprof)
-      profileIndex = chanprof(radianceIndex) % prof
+    do btIndex = 1, size(chanprof)
+      profileIndex = chanprof(btIndex) % prof
       headerIndex = sensorHeaderIndexes(profileIndex)
       surfaceType = tvs_profiles_nl(headerIndex) % skin(1) % surftype
       if ( sensorType == sensor_id_mw ) then
         if ( surfaceType == surftype_land .or. &
             surfaceType == surftype_seaice     ) then
-          surfem % calc_emis(radianceIndex) = .false.
-          surfem % emis_in(radianceIndex) = 0.75d0
+          surfem % calc_emis(btIndex) = .false.
+          surfem % emis_in(btIndex) = 0.75d0
         else
-          surfem % calc_emis(radianceIndex) = .true.
-          surfem % emis_in(radianceIndex) = 0.d0
+          surfem % calc_emis(btIndex) = .true.
+          surfem % emis_in(btIndex) = 0.d0
         end if
       else if ( tvs_isInstrumHyperSpectral(instrument) ) then
-        surfem % calc_emis(radianceIndex) = .false.
+        surfem % calc_emis(btIndex) = .false.
       else if ( tvs_isInstrumGeostationary(instrument) ) then
-        surfem % calc_emis(radianceIndex) = .true.
-        surfem % emis_in(radianceIndex) = 0.d0
+        surfem % calc_emis(btIndex) = .true.
+        surfem % emis_in(btIndex) = 0.d0
       else
         write(*,*) sensorType,instrument
         call utl_abort('tvs_getOtherEmissivities. invalid sensor type or unknown IR instrument')
@@ -2602,7 +2601,6 @@ contains
     real(8), allocatable :: rainflux  (:,:)
     real(8), allocatable :: snowflux  (:,:)
     real(8), allocatable :: cloudFraction(:,:)
-    real(8), allocatable :: cloudFractionOnLayers(:)
     logical, allocatable :: surfTypeIsWater(:)
     logical :: runObsOperatorWithClw
     logical :: runObsOperatorWithHydrometeors
@@ -2754,7 +2752,6 @@ contains
         allocate(rainFlux     (nlv_T,profileCount))
         allocate(snowFlux     (nlv_T,profileCount))
         allocate(cloudFraction(nlv_T,profileCount))
-        allocate(cloudFractionOnLayers(nlv_T-1))
         ciw(:,:) = qlim_getMinValueCloud('IWCR')
         rainFlux(:,:) = qlim_getMinValueCloud('RF')
         snowFlux(:,:) = qlim_getMinValueCloud('SF')
@@ -3007,7 +3004,6 @@ contains
         deallocate(rainFlux)
         deallocate(snowFlux)
         deallocate(cloudFraction)
-        deallocate(cloudFractionOnLayers)
       end if
       deallocate(surfTypeIsWater)
       deallocate (height)
@@ -3032,18 +3028,18 @@ contains
     real(8)                      :: correctedAzimuth ! corrected azimuth (function result)
 
     ! Locals:
-    integer :: sensorNo
+    integer :: sensorIndex
 
     correctedAzimuth = obs_headElem_r(obsSpaceData,OBS_AZA,headerIndex)
 
-    sensorNo = tvs_lsensor(headerIndex)
+    sensorIndex = tvs_lsensor(headerIndex)
 
     if (.not. tvs_isAzimuthValid(sensorNo)) then
       correctedAzimuth = obs_missingValue_R
       return
     end if
 
-    if ( tvs_doAzimuthCorrection(sensorNo) ) then
+    if ( tvs_doAzimuthCorrection(sensorIndex) ) then
       ! Correction sur la definition de l'angle.
       correctedAzimuth = obs_headElem_r(obsSpaceData,OBS_SAZ,headerIndex) + correctedAzimuth
       if ( correctedAzimuth > 360.d0 ) correctedAzimuth = correctedAzimuth - 360.d0
@@ -3071,7 +3067,7 @@ contains
     integer :: btCount
     integer :: btCountHydro
     integer :: allocStatus
-    integer :: rttov_err_stat ! rttov error return code
+    integer :: errorStatus ! rttov error return code
     integer :: nthreads,max_nthreads
     integer :: sensorIndex
     integer :: channelIndex
@@ -3206,8 +3202,6 @@ contains
         
         !   2.3  Compute radiance with rttov_direct
 
-        rttov_err_stat = 0 
-
         if (bgckMode .and. tvs_isInstrumHyperSpectral(instrum)) then
           write(*,*) 'for bgck IR: call rttov_parallel_direct for each profile...'
           call rttov_alloc_direct(           &
@@ -3237,7 +3231,7 @@ contains
             emissivityOneProfile(1) % calc_emis(:) = emissivity(1) % calc_emis(tb1:tb2)
             
             call rttov_parallel_direct(                                                                &
-                rttov_err_stat,                                                                        & ! out
+                errorStatus,                                                                           & ! out
                 tvs_opts(sensorIndex),                                                                 & ! in
                 tvs_coefs(sensorIndex),                                                                & ! in
                 chanprof1,                                                                             & ! in
@@ -3301,7 +3295,7 @@ contains
             !this is enough for RTTOV to discard the information of the clw profile
             tvs_opts(sensorIndex) % clw_absorption % clw_data = .false.
             call rttov_parallel_direct(                         &
-                rttov_err_stat,                                 & ! out
+                errorStatus,                                    & ! out
                 tvs_opts(sensorIndex),                          & ! in
                 tvs_coefs(sensorIndex),                         & ! in
                 tvs_chanProf(1:btCount,sensorIndex),            & ! in
@@ -3326,7 +3320,7 @@ contains
 
           if (.not. beSilent) write(*,*) 'before rttov_parallel_direct...', sensorIndex, profileCount, btCount
           call rttov_parallel_direct(                  &
-              rttov_err_stat,                          & ! out
+              errorStatus,                             & ! out
               tvs_opts(sensorIndex),                   & ! in
               tvs_coefs(sensorIndex),                  & ! in
               tvs_chanProf(1:btCount,sensorIndex),     & ! in
@@ -3337,8 +3331,8 @@ contains
               nthreads=nthreads      )
           
           if (.not. beSilent) write(*,*) 'after rttov_parallel_direct...'
-          if (rttov_err_stat /= 0) then
-            write(*,*) 'Error in rttov_parallel_direct',rttov_err_stat
+          if (errorStatus /= errorStatus_success) then
+            write(*,*) 'Error in rttov_parallel_direct',errorStatus
             call utl_abort('tvs_rttov')
           end if
         end if ! if (bgckMode .and. tvs_isInstrumHyperSpectral(instrum))
@@ -3427,7 +3421,7 @@ contains
         if (.not. beSilent) write(*,*) 'before rttov_parallel_direct using hydroMeteors', sensorIndex, profileCount, btCountHydro
      
         call rttov_parallel_direct(                            &
-                rttov_err_stat,                                & ! out
+                errorStatus,                                   & ! out
                 tvs_opts(sensorIndex),                         & ! in
                 tvs_coefs(sensorIndex),                        & ! in
                 tvs_chanProfHydro(1:btCountHydro,sensorIndex), & ! in
@@ -3438,8 +3432,8 @@ contains
                 nthreads=nthreads      )   
         
         if (.not. beSilent) write(*,*) 'after rttov_parallel_direct using hydroMeteors'
-        if (rttov_err_stat /= 0) then
-          write(*,*) 'Error in rttov_parallel_direct using hydroMeteors',rttov_err_stat
+        if (errorStatus /= errorStatus_success) then
+          write(*,*) 'Error in rttov_parallel_direct using hydroMeteors', errorStatus
           call utl_abort('tvs_rttov')
         end if
 
@@ -3986,7 +3980,7 @@ contains
             tvs_coefs(sensorIndex),               & ! in
             tvs_atlas(sensorIndex),               & ! inout
             uOfWLandWSurfaceEmissivity )            ! out
-        if (errorStatus /= 0) then
+        if (errorStatus /= errorStatus_success) then
           write(*,*) 'Error in rttov_get_emis IR', errorStatus
           call utl_abort('emis_getIrEmissivity')
         end if
@@ -5074,7 +5068,7 @@ contains
     type(rttov_radiance) :: radiances_tl  ! tl radiances full structure buffer used in rttov calls
     type(rttov_transmission) :: transmission       ! transmission
     type(rttov_transmission) :: transmission_tl    ! transmission tl
-    type(rttov_profile), pointer :: profilesdata_tl(:) ! tl profiles buffer used in rttov calls
+    type(rttov_profile), pointer :: profiles_tl(:) ! tl profiles buffer used in rttov calls
     logical :: runObsOperatorWithClw_tl
     logical :: runObsOperatorWithHydrometeors_tl
     logical :: atmsStyle
@@ -5152,7 +5146,7 @@ contains
       sensorType = tvs_coefs(sensorIndex) % coef % sensor_type
       instrum = tvs_coefs(sensorIndex) % coef % id_inst
       
-      allocate(profilesdata_tl(profileCount))
+      allocate(profiles_tl(profileCount))
       allocate(surfTypeIsWater(profileCount))
       surfTypeIsWater(:) = .false.
 
@@ -5166,7 +5160,7 @@ contains
       call rttov_alloc_profiles(        &
           allocStatus,                  &
           .true.,                       &
-          profiles=profilesdata_tl,     &
+          profiles=profiles_tl,         &
           nlevels=nlv_M,                &
           nsurfaces=1,                  &
           opts=tvs_opts(sensorIndex),   &
@@ -5175,13 +5169,13 @@ contains
       if (allocStatus /= 0) call utl_abort('tvs_rttov_tl: memory allocation error in rttov_alloc_profiles')
       
       profileLoop:do profileIndex = 1, profileCount
-        profilesdata_tl(profileIndex) % gas_units = gas_unit_kg_per_kg ! all gas profiles should be provided in kg/kg
+        profiles_tl(profileIndex) % gas_units = gas_unit_kg_per_kg ! all gas profiles should be provided in kg/kg
         if (tvs_coefs(sensorIndex) % coef % nozone > 0) then
           if (tvs_useO3FromTrials_tl) then
             delO3 => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),trim(ozoneVarName))
-            profilesdata_tl(profileIndex) % o3(:) = 1.0d-9 * delO3(topTHermo:nlv_T-1)
+            profiles_tl(profileIndex) % o3(:) = 1.0d-9 * delO3(topTHermo:nlv_T-1)
           else
-            profilesdata_tl(profileIndex) % o3(:) = 0.d0
+            profiles_tl(profileIndex) % o3(:) = 0.d0
           end if
         end if
 
@@ -5189,71 +5183,71 @@ contains
         if (runObsOperatorWithClw_tl) then 
           if (surfTypeIsWater(profileIndex)) then
             delCLW => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),'LWCR')
-            profilesdata_tl(profileIndex) % clw(:) = tvs_cloudScaleFactor_tl * delCLW(topThermo:nlv_T-1)
+            profiles_tl(profileIndex) % clw(:) = tvs_cloudScaleFactor_tl * delCLW(topThermo:nlv_T-1)
           else
-            profilesdata_tl(profileIndex) % clw(:)  = 0.d0
+            profiles_tl(profileIndex) % clw(:)  = 0.d0
           end if
         end if
 
         if (runObsOperatorWithHydrometeors_tl) then 
           if (surfTypeIsWater(profileIndex)) then
-            profilesdata_tl(profileIndex) % mmr_hydro = .true.                                   ! Hydrometeor units: False => g.m-3, True => kg/kg
-            profilesdata_tl(profileIndex) % flux_conversion(hydro_index_rain) = flux_conv_rain   ! Hydrometeor units are rain flux
-            profilesdata_tl(profileIndex) % flux_conversion(hydro_index_snow) = flux_conv_snow   ! Hydrometeor units are snow flux
-            profilesdata_tl(profileIndex) % flux_conversion(hydro_index_clw) = flux_conv_none    ! Hydrometeor units determined by profile % mmr_hydro
-            profilesdata_tl(profileIndex) % flux_conversion(hydro_index_ciw) = flux_conv_none    ! Hydrometeor units determined by profile % mmr_hydro
+            profiles_tl(profileIndex) % mmr_hydro = .true.                                   ! Hydrometeor units: False => g.m-3, True => kg/kg
+            profiles_tl(profileIndex) % flux_conversion(hydro_index_rain) = flux_conv_rain   ! Hydrometeor units are rain flux
+            profiles_tl(profileIndex) % flux_conversion(hydro_index_snow) = flux_conv_snow   ! Hydrometeor units are snow flux
+            profiles_tl(profileIndex) % flux_conversion(hydro_index_clw) = flux_conv_none    ! Hydrometeor units determined by profile % mmr_hydro
+            profiles_tl(profileIndex) % flux_conversion(hydro_index_ciw) = flux_conv_none    ! Hydrometeor units determined by profile % mmr_hydro
             ! rain flux
             if (col_varExist(columnAnlInc,'RF')) then
               delRF => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),'RF')
-              profilesdata_tl(profileIndex) % hydro(hydro_index_rain,:) = tvs_cloudScaleFactor_tl * delRF(topThermo:nlv_T-1)
+              profiles_tl(profileIndex) % hydro(hydro_index_rain,:) = tvs_cloudScaleFactor_tl * delRF(topThermo:nlv_T-1)
             else
-              profilesdata_tl(profileIndex) % hydro(hydro_index_rain,:) = 0.0d0
+              profiles_tl(profileIndex) % hydro(hydro_index_rain,:) = 0.0d0
             end if
 
             ! snow flux
             if (col_varExist(columnAnlInc,'SF')) then
               delSF => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),'SF')
-              profilesdata_tl(profileIndex) % hydro(hydro_index_snow,:) = tvs_cloudScaleFactor_tl * delSF(topThermo:nlv_T-1)
+              profiles_tl(profileIndex) % hydro(hydro_index_snow,:) = tvs_cloudScaleFactor_tl * delSF(topThermo:nlv_T-1)
             else
-              profilesdata_tl(profileIndex) % hydro(hydro_index_snow,:) = 0.0d0
+              profiles_tl(profileIndex) % hydro(hydro_index_snow,:) = 0.0d0
             end if
 
             ! graupel
-            profilesdata_tl(profileIndex) % hydro(hydro_index_graupel,:) = 0.0d0 ! no information for graupel
+            profiles_tl(profileIndex) % hydro(hydro_index_graupel,:) = 0.0d0 ! no information for graupel
 
             ! cloud liquid water content
             delCLW => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),'LWCR')
-            profilesdata_tl(profileIndex) % hydro(hydro_index_clw,:) = delCLW(topThermo:nlv_T-1) * tvs_cloudScaleFactor_tl
+            profiles_tl(profileIndex) % hydro(hydro_index_clw,:) = delCLW(topThermo:nlv_T-1) * tvs_cloudScaleFactor_tl
             ! cloud ice water content
             delCIW => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),'IWCR')
-            profilesdata_tl(profileIndex) % hydro(hydro_index_ciw,:) = delCIW(topThermo:nlv_T-1) * tvs_cloudScaleFactor_tl
+            profiles_tl(profileIndex) % hydro(hydro_index_ciw,:) = delCIW(topThermo:nlv_T-1) * tvs_cloudScaleFactor_tl
           else
-            profilesdata_tl(profileIndex) % hydro(:,:) = 0.0d0
+            profiles_tl(profileIndex) % hydro(:,:) = 0.0d0
           end if ! surfTypeIsWater
 
-          profilesdata_tl(profileIndex) % hydro_frac(:,:) = 0.d0   ! no perturbation on cloud fraction as it is a binary variable (0.0 or 1.0) in this implementation
+          profiles_tl(profileIndex) % hydro_frac(:,:) = 0.d0   ! no perturbation on cloud fraction as it is a binary variable (0.0 or 1.0) in this implementation
         end if ! if (runObsOperatorWithHydrometeors_tl)
         
-        profilesdata_tl(profileIndex) % ctp             = 0.0d0
-        profilesdata_tl(profileIndex) % cfraction       = 0.0d0
-        profilesdata_tl(profileIndex) % zenangle        = 0.0d0
-        profilesdata_tl(profileIndex) % azangle         = 0.0d0
-        profilesdata_tl(profileIndex) % skin(1) % surftype = 0
-        profilesdata_tl(profileIndex) % skin(1) % t        = col_getElem(columnAnlInc,1,sensorHeaderIndexes(profileIndex),'TG')
-        profilesdata_tl(profileIndex) % skin(1) % fastem(:)= 0.0d0
-        profilesdata_tl(profileIndex) % skin(1) % salinity = 0.0d0
-        profilesdata_tl(profileIndex) % near_surface(1) % t2m  = 0.d0
-        profilesdata_tl(profileIndex) % near_surface(1) % q2m  = 0.d0
+        profiles_tl(profileIndex) % ctp             = 0.0d0
+        profiles_tl(profileIndex) % cfraction       = 0.0d0
+        profiles_tl(profileIndex) % zenangle        = 0.0d0
+        profiles_tl(profileIndex) % azangle         = 0.0d0
+        profiles_tl(profileIndex) % skin(1) % surftype = 0
+        profiles_tl(profileIndex) % skin(1) % t        = col_getElem(columnAnlInc,1,sensorHeaderIndexes(profileIndex),'TG')
+        profiles_tl(profileIndex) % skin(1) % fastem(:)= 0.0d0
+        profiles_tl(profileIndex) % skin(1) % salinity = 0.0d0
+        profiles_tl(profileIndex) % near_surface(1) % t2m  = 0.d0
+        profiles_tl(profileIndex) % near_surface(1) % q2m  = 0.d0
 
-        profilesdata_tl(profileIndex) % near_surface(1) % wind_u10m = col_getElem(columnAnlInc,ilowlvl_M,sensorHeaderIndexes(profileIndex),'UU')
-        profilesdata_tl(profileIndex) % near_surface(1) % wind_v10m = col_getElem(columnAnlInc,ilowlvl_M,sensorHeaderIndexes(profileIndex),'VV')
+        profiles_tl(profileIndex) % near_surface(1) % wind_u10m = col_getElem(columnAnlInc,ilowlvl_M,sensorHeaderIndexes(profileIndex),'UU')
+        profiles_tl(profileIndex) % near_surface(1) % wind_v10m = col_getElem(columnAnlInc,ilowlvl_M,sensorHeaderIndexes(profileIndex),'VV')
 
         delP_M => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),'P_M')
-        profilesdata_tl(profileIndex) % p_half(:) = delP_M(:) * MPC_MBAR_PER_PA_R8
+        profiles_tl(profileIndex) % p_half(:) = delP_M(:) * MPC_MBAR_PER_PA_R8
         delTT => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),'TT')
-        profilesdata_tl(profileIndex) % t(:) = delTT(topThermo:nlv_T-1)
+        profiles_tl(profileIndex) % t(:) = delTT(topThermo:nlv_T-1)
         delHU => col_getColumn(columnAnlInc,sensorHeaderIndexes(profileIndex),'HU')
-        profilesdata_tl(profileIndex) % q(:) = delHU(topThermo:nlv_T-1)
+        profiles_tl(profileIndex) % q(:) = delHU(topThermo:nlv_T-1)
         
         
       end do profileLoop
@@ -5335,7 +5329,7 @@ contains
             tvs_coefs(sensorIndex),                         & ! in
             tvs_chanProf(1:btCount,sensorIndex),            & ! in
             profiles(sensorHeaderIndexes(:)),               & ! in
-            profilesdata_tl,                                & ! inout
+            profiles_tl,                                    & ! inout
             emissivity,                                     & ! in
             emissivity_tl,                                  & ! inout
             transmission,                                   & ! inout
@@ -5347,7 +5341,7 @@ contains
         if (errorStatus /= errorStatus_success) then
           write(*,*) 'Error in rttov_parallel_tl', errorStatus
           write(*,*) 'temperature           profile=',profiles(sensorHeaderIndexes(1)) % t(:)
-          write(*,*) 'temperature increment profile=',profilesdata_tl(1) % t(:)
+          write(*,*) 'temperature increment profile=',profiles_tl(1) % t(:)
           call utl_abort('tvs_rttov_tl')
         end if
 
@@ -5408,7 +5402,7 @@ contains
 
         call tvs_getMWemissivityFromAtlas(emissivity(1), sensorIndex, &
             tvs_chanProfHydro(1:btCountHydro,sensorIndex), sensorHeaderIndexes)
-        errorStatus = errorStatus_success
+        
         emissivity_tl(1) % emis_in(:) = 0.0d0
         
         call rttov_parallel_tl(                              &
@@ -5417,7 +5411,7 @@ contains
             tvs_coefs(sensorIndex),                          & ! in
             tvs_chanProfHydro(1:btCountHydro,sensorIndex),   & ! in
             profiles(sensorHeaderIndexes(:)),                & ! in
-            profilesdata_tl,                                 & ! inout
+            profiles_tl,                                     & ! inout
             emissivity,                                      & ! in
             emissivity_tl,                                   & ! inout
             transmission,                                    & ! inout
@@ -5429,7 +5423,7 @@ contains
         if (errorStatus /= errorStatus_success) then
           write(*,*) 'Error in rttov_parallel_tl with Hydrometeors', errorStatus
           write(*,*) 'temperature           profile=',profiles(sensorHeaderIndexes(1)) % t(:)
-          write(*,*) 'temperature increment profile=',profilesdata_tl(1) % t(:)
+          write(*,*) 'temperature increment profile=',profiles_tl(1) % t(:)
           call utl_abort('tvs_rttov_tl')
         end if
 
@@ -5467,7 +5461,7 @@ contains
       call rttov_alloc_profiles(        &
           allocStatus,                  &
           alloc=.false.,                &
-          profiles=profilesdata_tl,     &
+          profiles=profiles_tl,         &
           nlevels=nlv_M,                &
           nsurfaces=1,                  &
           opts=tvs_opts(sensorIndex),   &
@@ -5533,7 +5527,7 @@ contains
     type(rttov_emis_refl), pointer :: emissivity_ad(:) 
     type(rttov_transmission) :: transmission,transmission_ad
     type(rttov_radiance) :: radiances_ad, radiances
-    type(rttov_profile), pointer  :: profilesdata_ad(:) ! ad profiles buffer used in rttov calls
+    type(rttov_profile), pointer  :: profiles_ad(:) ! ad profiles buffer used in rttov calls
     type(rttov_profile), pointer  :: profiles(:)
     logical :: runObsOperatorWithClw_ad
     logical :: runObsOperatorWithHydrometeors_ad
@@ -5627,11 +5621,11 @@ contains
       !  2.1  Calculate the actual number of threads which will be used.
 
       nthreads = min(mmpi_numThread, profileCount )  
-      allocate(profilesdata_ad(profileCount))
+      allocate(profiles_ad(profileCount))
       call rttov_alloc_profiles(        &
           allocStatus,                  &
           alloc=.true.,                 &
-          profiles=profilesdata_ad,     &
+          profiles=profiles_ad,         &
           nlevels=nlv_M,                &
           nsurfaces=1,                  &
           opts=tvs_opts(sensorIndex),   &
@@ -5694,7 +5688,6 @@ contains
           radiances_ad % bt( btIndex ) = obs_bodyElem_r(obsSpaceData,OBS_WORK,bodyIndex)
         end do
       
-        errorStatus = errorStatus_success
         emissivity_ad(1) % emis_in(:) = 0.0d0
         emissivity_ad(1) % emis_out(:) = 0.0d0
 
@@ -5704,7 +5697,7 @@ contains
             tvs_coefs(sensorIndex),                         &! in
             tvs_chanProf(1:btCount,sensorIndex),            &! in
             profiles(sensorHeaderIndexes(:)),               &! in
-            profilesdata_ad,                                &! in
+            profiles_ad,                                    &! in
             emissivity,                                     &! inout
             emissivity_ad,                                  &! inout
             transmission,                                   &! inout
@@ -5739,11 +5732,11 @@ contains
       if (btCountHydro > 0) then
         if (atmsStyle) tvs_opts(sensorIndex) % clw_absorption % clw_data = .false.
         do profileIndex = 1, profileCount
-          profilesdata_ad(profileIndex) % mmr_hydro = .true.                                   ! Hydrometeor units: False => g.m-3, True => kg/kg
-          profilesdata_ad(profileIndex) % flux_conversion(hydro_index_rain) = flux_conv_rain   ! Hydrometeor units are rain flux
-          profilesdata_ad(profileIndex) % flux_conversion(hydro_index_snow) = flux_conv_snow   ! Hydrometeor units are snow flux
-          profilesdata_ad(profileIndex) % flux_conversion(hydro_index_clw) = flux_conv_none    ! Hydrometeor units determined by profile % mmr_hydro
-          profilesdata_ad(profileIndex) % flux_conversion(hydro_index_ciw) = flux_conv_none    ! Hydrometeor units determined by profile % mmr_hydro
+          profiles_ad(profileIndex) % mmr_hydro = .true.                                   ! Hydrometeor units: False => g.m-3, True => kg/kg
+          profiles_ad(profileIndex) % flux_conversion(hydro_index_rain) = flux_conv_rain   ! Hydrometeor units are rain flux
+          profiles_ad(profileIndex) % flux_conversion(hydro_index_snow) = flux_conv_snow   ! Hydrometeor units are snow flux
+          profiles_ad(profileIndex) % flux_conversion(hydro_index_clw) = flux_conv_none    ! Hydrometeor units determined by profile % mmr_hydro
+          profiles_ad(profileIndex) % flux_conversion(hydro_index_ciw) = flux_conv_none    ! Hydrometeor units determined by profile % mmr_hydro
         end do
         call rttov_alloc_ad(                    &
             allocStatus,                        &
@@ -5775,19 +5768,18 @@ contains
           radiances_ad % bt( btIndex ) = obs_bodyElem_r(obsSpaceData,OBS_WORK,bodyIndex)
         end do
       
-        errorStatus = errorStatus_success
         emissivity_ad(1) % emis_in(:) = 0.0d0
         emissivity_ad(1) % emis_out(:) = 0.0d0
         
         !  2.3  Compute ad radiance with rttov_ad
         
         call rttov_parallel_ad(                             &
-            errorstatus,                                    &! out
+            errorStatus,                                    &! out
             tvs_opts(sensorIndex),                          &! in
             tvs_coefs(sensorIndex),                         &! in
             tvs_chanProfHydro(1:btCountHydro,sensorIndex),  &! in
             profiles(sensorHeaderIndexes(:)),               &! in
-            profilesdata_ad,                                &! in
+            profiles_ad,                                    &! in
             emissivity,                                     &! inout
             emissivity_ad,                                  &! inout
             transmission,                                   &! inout
@@ -5840,29 +5832,29 @@ contains
         uu_column => col_getColumn(columnAnlInc,headerIndex,'UU')
         vv_column => col_getColumn(columnAnlInc,headerIndex,'VV')
 
-        tt_ad(:,profileIndex) = profilesdata_ad(profileIndex) % t
-        hu_ad(:,profileIndex) = profilesdata_ad(profileIndex) % q
+        tt_ad(:,profileIndex) = profiles_ad(profileIndex) % t
+        hu_ad(:,profileIndex) = profiles_ad(profileIndex) % q
          
-        pressure_ad(:,profileIndex) = profilesdata_ad(profileIndex) % p_half(:)
-        tg_column(1) = profilesdata_ad(profileIndex) % skin(1) % t 
-        uu_column(ilowlvl_M) = profilesdata_ad(profileIndex) % near_surface(1) % wind_u10m
-        vv_column(ilowlvl_M) = profilesdata_ad(profileIndex) % near_surface(1) % wind_v10m
+        pressure_ad(:,profileIndex) = profiles_ad(profileIndex) % p_half(:)
+        tg_column(1) = profiles_ad(profileIndex) % skin(1) % t 
+        uu_column(ilowlvl_M) = profiles_ad(profileIndex) % near_surface(1) % wind_u10m
+        vv_column(ilowlvl_M) = profiles_ad(profileIndex) % near_surface(1) % wind_v10m
  
         if (tvs_useO3FromTrials) then
           if (tvs_coefs(sensorIndex) % coef % nozone > 0) then
-            ozone_ad(:,profileIndex) =  profilesdata_ad(profileIndex) % o3(:)
+            ozone_ad(:,profileIndex) =  profiles_ad(profileIndex) % o3(:)
           end if
         end if
         
         if (runObsOperatorWithClw_ad) then
-          clw_ad(:,profileIndex) = profilesdata_ad(profileIndex) % clw(:)
+          clw_ad(:,profileIndex) = profiles_ad(profileIndex) % clw(:)
         end if
       
         if (runObsOperatorWithHydrometeors_ad .and. btCountHydro > 0) then
-          rf_ad(:,profileIndex) = profilesdata_ad(profileIndex) % hydro(hydro_index_rain,:)
-          sf_ad(:,profileIndex) = profilesdata_ad(profileIndex) % hydro(hydro_index_snow,:)
-          clwHydro_ad(:,profileIndex) = profilesdata_ad(profileIndex) % hydro(hydro_index_clw,:)
-          ciw_ad(:,profileIndex) = profilesdata_ad(profileIndex) % hydro(hydro_index_ciw,:)
+          rf_ad(:,profileIndex) = profiles_ad(profileIndex) % hydro(hydro_index_rain,:)
+          sf_ad(:,profileIndex) = profiles_ad(profileIndex) % hydro(hydro_index_snow,:)
+          clwHydro_ad(:,profileIndex) = profiles_ad(profileIndex) % hydro(hydro_index_clw,:)
+          ciw_ad(:,profileIndex) = profiles_ad(profileIndex) % hydro(hydro_index_ciw,:)
         end if
       end do
 
@@ -5894,14 +5886,14 @@ contains
       call rttov_alloc_profiles(        &
           allocStatus,                  &
           alloc=.false.,                &
-          profiles=profilesdata_ad,     &
+          profiles=profiles_ad,     &
           nlevels=nlv_M,                &
           nsurfaces=1,                  &
           opts=tvs_opts(sensorIndex),   &
           coefs=tvs_coefs(sensorIndex), &
           init=.true.)
       if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory deallocation error in rttov_alloc_profiles')
-      deallocate(profilesdata_ad)
+      deallocate(profiles_ad)
 
       !     .  2.1  Store adjoints in columnData object
       !     .       -----------------------------------
@@ -6041,7 +6033,7 @@ contains
     integer                            :: nthreads
     integer                            :: sensorType
     integer                            :: hydroChannelsCount
-    integer                            :: errorstatus
+    integer                            :: errorStatus
     logical                            :: runObsOperatorWithHydrometeors_k
 
     if (tvs_headerEnd < 0) return ! exit if there are not tovs data
@@ -6119,7 +6111,7 @@ contains
         radiances_k % total(:) = 1.0
 
         call rttov_parallel_k(                               &
-            errorstatus,                                     & ! out
+            errorStatus,                                     & ! out
             tvs_opts(sensorIndex),                           & ! in
             tvs_coefs(sensorIndex),                          & ! in
             tvs_chanProf(1:btCount,sensorIndex),             & ! in
@@ -6133,8 +6125,8 @@ contains
             radiances_k,                                     & ! inout
             nthreads=nthreads )                                ! in
                    
-        if (errorstatus /= errorStatus_success) then
-          write(*,*) "Error in rttov_parallel_k", errorstatus
+        if (errorStatus /= errorStatus_success) then
+          write(*,*) "Error in rttov_parallel_k", errorStatus
           write(*,*) 'temperature profile=', profiles(sensorHeaderIndexes(1)) % t(:)
           write(*,*) 'temperature Jacobian profile=', profiles_k(1) % t(:)
           call utl_abort('tovs_rttov_k')
