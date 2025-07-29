@@ -2967,7 +2967,6 @@ contains
         deallocate(rainFlux)
         deallocate(snowFlux)
         deallocate(cloudFraction)
-        deallocate(cloudFractionOnLayers)
       end if
 
     end do obs_loop
@@ -3801,6 +3800,7 @@ contains
           tvs_coefs(sensorIndex),                   & ! in
           tvs_atlas(sensorIndex),                   & ! inout
           uOfWLandWSurfaceEmissivity )                ! out
+
         if (errorStatus /= errorStatus_success) then
           write(*,*) 'Error in rttov_get_emis IR', errorStatus
           call utl_abort('emis_getIrEmissivity')
@@ -5186,7 +5186,7 @@ contains
             tvs_coefs(sensorIndex),                          & ! in
             tvs_chanProfHydro(1:btCountHydro,sensorIndex),   & ! in
             profiles(sensorHeaderIndexes(:)),                & ! in
-            profilesdata_tl,                                 & ! inout
+            profiles_tl,                                     & ! inout
             emissivity,                                      & ! in
             emissivity_tl,                                   & ! inout
             transmission,                                    & ! inout
