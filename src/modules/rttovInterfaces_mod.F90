@@ -35,5 +35,4 @@ public
 #include "rttov_init_profiles.interface"
 #include "rttov_init_radiance.interface"
 
-
 end module rttovInterfaces_mod
