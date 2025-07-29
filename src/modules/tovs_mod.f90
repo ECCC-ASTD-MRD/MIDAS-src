@@ -2677,14 +2677,9 @@ contains
     nlv_M = col_getNumLev(columnTrl,'MM')
     nlv_T = col_getNumLev(columnTrl,'TH')
 
-    if (  col_getPressure(columnTrl,1,1,'TH') < col_getPressure(columnTrl,nlv_T,1,'TH') ) then
-      ilowlvl_M = nlv_M
-      ilowlvl_T = nlv_T
-    else
-      ilowlvl_M = 1
-      ilowlvl_T = 1
-    end if
-    
+    ilowlvl_M = nlv_M
+    ilowlvl_T = nlv_T
+     
     vco => col_getVco(columnTrl)
     ! We want a set of thermodynamical levels sandwidched by two momentum levels.
     ! With model coordinate 5002 we have to skip the first thermodynamical level (which is by the way higher than 0.1 hPa) to achieve that.
@@ -5095,14 +5090,9 @@ contains
 
     nlv_M = col_getNumLev(columnTrlOnAnlIncLev,'MM')
     nlv_T = col_getNumLev(columnTrlOnAnlIncLev,'TH')
-
-    if (col_getPressure(columnTrlOnAnlIncLev,1,1,'TH') < col_getPressure(columnTrlOnAnlIncLev,nlv_T,1,'TH')) then
-      ilowlvl_M = nlv_M
-      ilowlvl_T = nlv_T
-    else
-      ilowlvl_M = 1
-      ilowlvl_T = 1
-    end if
+    
+    ilowlvl_M = nlv_M
+    ilowlvl_T = nlv_T
 
     vco_anl => col_getVco(columnTrlOnAnlIncLev)
     ! We want a set of thermodynamical levels sandwidched by two momentum levels.
@@ -5552,13 +5542,8 @@ contains
     nlv_M = col_getNumLev(columnTrlOnAnlIncLev,'MM')
     nlv_T = col_getNumLev(columnTrlOnAnlIncLev,'TH')
 
-    if (col_getPressure(columnTrlOnAnlIncLev,1,1,'TH') < col_getPressure(columnTrlOnAnlIncLev,nlv_T,1,'TH')) then
-      ilowlvl_M = nlv_M
-      ilowlvl_T = nlv_T
-    else
-      ilowlvl_M = 1
-      ilowlvl_T = 1
-    end if
+    ilowlvl_M = nlv_M
+    ilowlvl_T = nlv_T
 
     vco_anl => col_getVco(columnTrlOnAnlIncLev)
     ! We want a set of thermodynamical levels sandwidched by two momentum levels.
