@@ -367,11 +367,6 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
           ilyr = obs_bodyElem_i(obsSpaceData,OBS_LYR,bodyIndex)
         else
           ilyr = obs_bodyElem_i(obsSpaceData,OBS_LYR2,bodyIndex)
-          !write(*,'(A12,2x,2(F7.2,2x),2(I8,2x))') 'check_lyr:', &
-          !                            obs_bodyElem_r(obsSpaceData,OBS_PPP, bodyIndex)/100., &
-          !                            obs_bodyElem_r(obsSpaceData,OBS_PPP2,bodyIndex)/100., &
-          !                            obs_bodyElem_i(obsSpaceData,OBS_LYR, bodyIndex), &
-          !                            obs_bodyElem_i(obsSpaceData,OBS_LYR2,bodyIndex)
         end if
         varName = vnl_varNameFromVarnum(bufrCode)
         varLevel = vnl_varLevelFromVarnum(bufrCode)
