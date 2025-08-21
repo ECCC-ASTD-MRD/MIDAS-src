@@ -358,21 +358,6 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
         zlev=obs_bodyElem_r(obsSpaceData,OBS_PPP,bodyIndex)
       else
         zlev=obs_bodyElem_r(obsSpaceData,OBS_PPP2,bodyIndex)
-        ! for DEBUG
-        ! find time difference
-        obsDate = obs_headElem_i(obsSpaceData, OBS_DAT, headerIndex)
-        obsTime = obs_headElem_i(obsSpaceData, OBS_ETM, headerIndex)
-        call tim_getStepObsIndex(obsStepIndex_r8, tim_getDatestamp(), &
-                                obsDate, obsTime, tim_nstepobs)
-        obsStepIndex = nint(obsStepIndex_r8)
-        write(*, '(A12,2x,A9,2x,3(I8,2x),5(F7.2,2x))') 'model_cloud:', &
-                                        obs_elem_c(obsSpaceData,'STID',headerIndex), &
-                                        headerIndex, bodyIndex, obsStepIndex, &
-                                        obs_headElem_r(obsSpaceData,OBS_LAT,headerIndex)*MPC_DEGREES_PER_RADIAN_R8, &
-                                        obs_headElem_r(obsSpaceData,OBS_LON,headerIndex)*MPC_DEGREES_PER_RADIAN_R8, &
-                                        obs_bodyElem_r(obsSpaceData,OBS_VAR,bodyIndex), &
-                                        obs_bodyElem_r(obsSpaceData,OBS_PPP,bodyIndex)/100., &
-                                        zlev/100.
       end if
 
       if ( ixtr == obs_xtrInside ) then
@@ -382,11 +367,11 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
           ilyr = obs_bodyElem_i(obsSpaceData,OBS_LYR,bodyIndex)
         else
           ilyr = obs_bodyElem_i(obsSpaceData,OBS_LYR2,bodyIndex)
-          write(*,'(A12,2x,2(F7.2,2x),2(I8,2x))') 'check_lyr:', &
-                                      obs_bodyElem_r(obsSpaceData,OBS_PPP, bodyIndex)/100., &
-                                      obs_bodyElem_r(obsSpaceData,OBS_PPP2,bodyIndex)/100., &
-                                      obs_bodyElem_i(obsSpaceData,OBS_LYR, bodyIndex), &
-                                      obs_bodyElem_i(obsSpaceData,OBS_LYR2,bodyIndex)
+          !write(*,'(A12,2x,2(F7.2,2x),2(I8,2x))') 'check_lyr:', &
+          !                            obs_bodyElem_r(obsSpaceData,OBS_PPP, bodyIndex)/100., &
+          !                            obs_bodyElem_r(obsSpaceData,OBS_PPP2,bodyIndex)/100., &
+          !                            obs_bodyElem_i(obsSpaceData,OBS_LYR, bodyIndex), &
+          !                            obs_bodyElem_i(obsSpaceData,OBS_LYR2,bodyIndex)
         end if
         varName = vnl_varNameFromVarnum(bufrCode)
         varLevel = vnl_varLevelFromVarnum(bufrCode)
@@ -433,6 +418,25 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
           call obs_bodySet_r(obsSpaceData,destObsColumn,bodyIndex,zomp)
         end if
 
+      end if
+
+      ! for DEBUG
+      if (obs_bodyElem_r(obsSpaceData,OBS_PPP2,bodyIndex) /= MPC_missingValue_R4) then
+        ! find time difference
+        obsDate = obs_headElem_i(obsSpaceData, OBS_DAT, headerIndex)
+        obsTime = obs_headElem_i(obsSpaceData, OBS_ETM, headerIndex)
+        call tim_getStepObsIndex(obsStepIndex_r8, tim_getDatestamp(), &
+                                obsDate, obsTime, tim_nstepobs)
+        obsStepIndex = nint(obsStepIndex_r8)
+        write(*, '(A12,2x,A9,2x,3(I8,2x),5(F7.2,2x),F9.4)') 'model_cloud:', &
+                                        obs_elem_c(obsSpaceData,'STID',headerIndex), &
+                                        headerIndex, bodyIndex, obsStepIndex, &
+                                        obs_headElem_r(obsSpaceData,OBS_LAT,headerIndex)*MPC_DEGREES_PER_RADIAN_R8, &
+                                        obs_headElem_r(obsSpaceData,OBS_LON,headerIndex)*MPC_DEGREES_PER_RADIAN_R8, &
+                                        obs_bodyElem_r(obsSpaceData,OBS_VAR,bodyIndex), &
+                                        obs_bodyElem_r(obsSpaceData,OBS_PPP,bodyIndex)/100., &
+                                        zlev/100., &
+                                        zomp
       end if
 
     end do body

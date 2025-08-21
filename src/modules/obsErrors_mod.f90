@@ -438,6 +438,8 @@ contains
               new_zlev = mod_cld_middle
             case ('BOTTOM')
               new_zlev = mod_cld_bottom
+            case ('DIAG')
+              new_zlev = zlev
             case default
               call utl_abort('oer_reassignHeightUsingModelCloud_sw: Unsupported reassign method ' // trim(reassign_method) // ' select among TOP, MIDDLE, and BOTTOM')
             end select
@@ -445,9 +447,9 @@ contains
             if (print_debug) then
               if (found_u) write(*,'(A10,A10,2(I8,2x),7(F9.2,2x))') 'mdlcld4U', stnId, headerIndex, bodyIndex_u, zlat, zlon, zlev/100., new_zlev/100., mod_cld_top/100., mod_cld_middle/100., mod_cld_bottom/100.
               if (found_v) write(*,'(A10,A10,2(I8,2x),7(F9.2,2x))') 'mdlcld4V', stnId, headerIndex, bodyIndex_v, zlat, zlon, zlev/100., new_zlev/100., mod_cld_top/100., mod_cld_middle/100., mod_cld_bottom/100.
-              if (found_u .or. found_v) then
+            end if
+            if (diag_debug) then
                 write(*,'(A10,A10,2x,I8,243(F9.2,2x))') 'Profiles', stnId, headerIndex, ctt, ctd, ces
-              end if
             end if
 
           end if
