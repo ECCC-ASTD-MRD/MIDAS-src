@@ -226,7 +226,7 @@ contains
     real(8) :: pressure_upper_limit, pressure_lower_limit, cloud_water_limit, cloud_fraction_limit
     real(8) :: zniv_obs, zslev, OBSSTEPINDEX_R8
     real(8) :: ZPT, ZPB
-    real(8), pointer :: clw(:), ciw(:), cloudFraction(:)
+    real(8), pointer :: clw(:), ciw(:), cloudFraction(:), ctt(:), ctd(:), ces(:)
     real(8), pointer :: column_ptr(:)
 
     character(9) :: stnId
@@ -234,7 +234,7 @@ contains
     character(len=4) :: varLevel
 
     logical, allocatable :: model_cloud(:)
-    logical :: found_u, found_v, print_debug
+    logical :: found_u, found_v, print_debug, diag_debug
 
     namelist /NAMOERSW/ mdl_cld_sw
     namelist /NAMOERSW/ reassign_method, satsw, pressure_upper_limit, pressure_lower_limit, cloud_water_limit, cloud_fraction_limit
@@ -249,6 +249,7 @@ contains
     cloud_fraction_limit = 0.01        ! 1%
 
     print_debug  = .true.
+    diag_debug   = .true.
 
     n_amv        = 0
 
@@ -293,6 +294,11 @@ contains
     allocate(ciw(nlv_T))
     allocate(cloudFraction(nlv_T))
     allocate(model_cloud(nlv_T))
+    if (diag_debug) then
+      allocate(ctt(nlv_T))
+      allocate(ctd(nlv_T))
+      allocate(ces(nlv_T))
+    end if
 
     count_total = 0
     count_u     = 0
@@ -369,6 +375,11 @@ contains
         clw           => col_getColumn(columnhr, headerIndex, 'LWCR')
         ciw           => col_getColumn(columnhr, headerIndex, 'IWCR')
         cloudFraction => col_getColumn(columnhr, headerIndex, 'CLDR')
+        if (diag_debug) then
+          ctt           => col_getColumn(columnhr, headerIndex, 'TT')
+          ctd           => col_getColumn(columnhr, headerIndex, 'TD')
+          ces           => col_getColumn(columnhr, headerIndex, 'ES')
+        end if
 
         model_cloud(:) = .false.
         ! loop to find out layers of model cloud
@@ -434,6 +445,9 @@ contains
             if (print_debug) then
               if (found_u) write(*,'(A10,A10,2(I8,2x),7(F9.2,2x))') 'mdlcld4U', stnId, headerIndex, bodyIndex_u, zlat, zlon, zlev/100., new_zlev/100., mod_cld_top/100., mod_cld_middle/100., mod_cld_bottom/100.
               if (found_v) write(*,'(A10,A10,2(I8,2x),7(F9.2,2x))') 'mdlcld4V', stnId, headerIndex, bodyIndex_v, zlat, zlon, zlev/100., new_zlev/100., mod_cld_top/100., mod_cld_middle/100., mod_cld_bottom/100.
+              if (found_u .or. found_v) then
+                write(*,'(A10,A10,2x,I8,243(F9.2,2x))') 'Profiles', stnId, headerIndex, ctt, ctd, ces
+              end if
             end if
 
           end if
