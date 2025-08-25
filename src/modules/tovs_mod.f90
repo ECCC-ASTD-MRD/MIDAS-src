@@ -113,7 +113,7 @@ module tovs_mod
     real(8)   :: snow     ! snow cover (0-1)
     real(8)   :: pcnt_wat ! water percentage in pixel containing profile (0-1)
     real(8)   :: pcnt_reg ! water percentage in an area around profile (0-1)
-    integer   :: ltype    ! surface type (1,...,20)
+    integer   :: landType ! CERES surface type (1,...,20)
   end type surface_params
 
   ! Public module parameters
@@ -3954,12 +3954,12 @@ contains
      
       if (tvs_oldFashionIRLandEmiss) then
         !       if water and CMC ice present then sea ice
-        if (tvs_profiles_nl(headerIndex) % skin(1) % surftype == surftype_sea .and. tvs_surfaceParameters(headerIndex) % ice > 0.001) tvs_surfaceParameters(headerIndex) % ltype = 20
+        if (tvs_profiles_nl(headerIndex) % skin(1) % surftype == surftype_sea .and. tvs_surfaceParameters(headerIndex) % ice > 0.001) tvs_surfaceParameters(headerIndex) % landType = 20
         !       if land and CMC snow present then snow
-        if (tvs_profiles_nl(headerIndex) % skin(1) % surftype == surftype_land .and. tvs_surfaceParameters(headerIndex) % snow > 0.999) tvs_surfaceParameters(headerIndex) % ltype = 15
+        if (tvs_profiles_nl(headerIndex) % skin(1) % surftype == surftype_land .and. tvs_surfaceParameters(headerIndex) % snow > 0.999) tvs_surfaceParameters(headerIndex) % landType = 15
         do channelIndex = 1, nchn
           surfem1 % emis_in((profileIndex-1)*nchn+channelIndex) =  tvs_surfaceParameters(headerIndex) % pcnt_wat * em_oc(channelIndex,profileIndex)  +  &
-              ( 1.d0 - tvs_surfaceParameters(headerIndex) % pcnt_wat ) * emi_mat(channelIndex,tvs_surfaceParameters(headerIndex) % ltype)
+              ( 1.d0 - tvs_surfaceParameters(headerIndex) % pcnt_wat ) * emi_mat(channelIndex,tvs_surfaceParameters(headerIndex) % landType)
         end do
       else
 
@@ -4102,7 +4102,7 @@ contains
 
       !  Assign surface caracteristics to observation profiles
       headerIndex = sensorHeaderIndexes(profileIndex)
-      tvs_surfaceParameters(headerIndex) % ltype    = surfaceType(ilon(profileIndex),ilat(profileIndex))
+      tvs_surfaceParameters(headerIndex) % landType = surfaceType(ilon(profileIndex),ilat(profileIndex))
       tvs_surfaceParameters(headerIndex) % pcnt_wat = waterFraction(ilon(profileIndex),ilat(profileIndex))
 
     end do
