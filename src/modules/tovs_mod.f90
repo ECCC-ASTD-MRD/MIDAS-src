@@ -162,7 +162,7 @@ module tovs_mod
 
   ! Private module variables
   logical :: tvs_useO3FromTrials ! Determine if ozone model field (.true.) or climatology (.false.) is used
-  logical :: tvs_useO3FromTrials_tl ! Determine if ozone if part of assimilation controal variable 
+  logical :: tvs_useO3FromTrials_tl ! Determine if ozone if part of assimilation control variable 
   integer :: tvs_maxNumberOfRadiances ! Max no of computed radiances for one sensor
   integer :: tvs_numMWInstrumUsingCLW
   integer :: tvs_numMWInstrumHydro
@@ -4903,7 +4903,7 @@ contains
     implicit none
     
     ! Arguments:
-    logical,              intent(in)     :: runObsOperatorWithHydrometeors ! flag to indicste if hydrometeors are used for that sensor
+    logical,              intent(in)     :: runObsOperatorWithHydrometeors ! flag to indicate if hydrometeors are used for that sensor
     integer,              intent(in)     :: sensorIndex                    ! sensor Index in NAMTOV namelist section
     integer,              intent(out)    :: btCount                        ! number of BTs simulated using RTTOV
     integer,              intent(out)    :: btCountHydro                   ! number of BTs simulated using Hydrometeors
