@@ -4906,7 +4906,7 @@ contains
     logical,              intent(in)     :: runObsOperatorWithHydrometeors ! flag to indicste if hydrometeors are used for that sensor
     integer,              intent(in)     :: sensorIndex                    ! sensor Index in NAMTOV namelist section
     integer,              intent(out)    :: btCount                        ! number of BTs simulated using RTTOV
-    integer,              intent(out)    :: btCountHydro       ! number of BTs simulated using Hydrometeors
+    integer,              intent(out)    :: btCountHydro                   ! number of BTs simulated using Hydrometeors
     integer,              intent(out)    :: hydroChannelsCount             ! number of channels simulated using Hydrometeors
     integer,              intent(out)    :: sensorHeaderIndexes(:)         ! indexes of radiance observations for the currently processed sensor
     type(struct_obs),     intent(inout)  :: obsSpaceData                   ! obsSpaceData structure
@@ -5565,12 +5565,12 @@ contains
 
     sensor_loop:do sensorIndex = 1, tvs_nsensors
       
-      runObsOperatorWithClw_ad = col_varExist(columnTrlOnAnlIncLev,'LWCR') .and. &
+      runObsOperatorWithClw_ad = col_varExist(columnTrlOnAnlIncLev,'LWCR')           .and. &
                                  tvs_isInstrumUsingCLW(tvs_instruments(sensorIndex)) .and. &
                                  tvs_mwInstrumUsingCLW_tl
       
-      runObsOperatorWithHydrometeors_ad = col_varExist(columnTrlOnAnlIncLev,'LWCR') .and. &
-                                          col_varExist(columnTrlOnAnlIncLev,'IWCR') .and. &
+      runObsOperatorWithHydrometeors_ad = col_varExist(columnTrlOnAnlIncLev,'LWCR')        .and. &
+                                          col_varExist(columnTrlOnAnlIncLev,'IWCR')        .and. &
                                           tvs_isInstrumHydro(tvs_instruments(sensorIndex)) .and. &
                                           tvs_mwInstrumHydro_tl
       atmsStyle = runObsOperatorWithClw_ad .and. runObsOperatorWithHydrometeors_ad 
@@ -5653,9 +5653,10 @@ contains
             do profileIndex =  1, size(profiles)
               surfTypes(profileIndex) = profiles(profileIndex) % skin(1) % surftype
             end do
-            call sse_setupEmissivityfromState(emissivity(1), obsSpaceData, tvs_bodyIndexFromBtIndex(:,sensorIndex), tvs_chanProf(1:btCount,sensorIndex), sensorHeaderIndexes, &
-                                        tvs_nsensors, tvs_lsensor, tvs_instrumentName, &
-                                        tvs_maxChannelNumber, tvs_channelOffset, tvs_ichan, surfTypes, &
+            call sse_setupEmissivityfromState(emissivity(1), obsSpaceData, tvs_bodyIndexFromBtIndex(:,sensorIndex), &
+                                        tvs_chanProf(1:btCount,sensorIndex), sensorHeaderIndexes,                   &
+                                        tvs_nsensors, tvs_lsensor, tvs_instrumentName,                              &
+                                        tvs_maxChannelNumber, tvs_channelOffset, tvs_ichan, surfTypes,              &
                                         emissivityProfDt_opt = tvs_emissivityFromTrl)
             deallocate(surfTypes)
           else if (tvs_useSfcEmissObsSpace) then
@@ -5720,8 +5721,8 @@ contains
           profiles_ad(profileIndex) % mmr_hydro = .true.                                   ! Hydrometeor units: False => g.m-3, True => kg/kg
           profiles_ad(profileIndex) % flux_conversion(hydro_index_rain) = flux_conv_rain   ! Hydrometeor units are rain flux
           profiles_ad(profileIndex) % flux_conversion(hydro_index_snow) = flux_conv_snow   ! Hydrometeor units are snow flux
-          profiles_ad(profileIndex) % flux_conversion(hydro_index_clw) = flux_conv_none    ! Hydrometeor units determined by profile % mmr_hydro
-          profiles_ad(profileIndex) % flux_conversion(hydro_index_ciw) = flux_conv_none    ! Hydrometeor units determined by profile % mmr_hydro
+          profiles_ad(profileIndex) % flux_conversion(hydro_index_clw)  = flux_conv_none   ! Hydrometeor units determined by profile % mmr_hydro
+          profiles_ad(profileIndex) % flux_conversion(hydro_index_ciw)  = flux_conv_none   ! Hydrometeor units determined by profile % mmr_hydro
         end do
         call rttov_alloc_ad(                    &
             allocStatus,                        &
@@ -5871,7 +5872,7 @@ contains
       call rttov_alloc_profiles(        &
           allocStatus,                  &
           alloc=.false.,                &
-          profiles=profiles_ad,     &
+          profiles=profiles_ad,         &
           nlevels=nlv_M,                &
           nsurfaces=1,                  &
           opts=tvs_opts(sensorIndex),   &
