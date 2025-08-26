@@ -5585,10 +5585,11 @@ contains
 
     !     2.  Computation of adjoint hx for tovs data only
 
-    ! Loop over all sensors specified by user
-
-    sensor_loop:do sensorIndex = 1, tvs_nsensors
-      
+    !  loop over all obs.
+    obs_loop: do headerIndex = 1, tvs_headerEnd
+!    sensor_loop:do sensorIndex = 1, tvs_nsensors
+      sensorIndex = tvs_lsensor(headerIndex)
+      if (sensorIndex == -1) cycle obs_loop
       runObsOperatorWithClw_ad = col_varExist(columnTrlOnAnlIncLev,'LWCR')           .and. &
                                  tvs_isInstrumUsingCLW(tvs_instruments(sensorIndex)) .and. &
                                  tvs_mwInstrumUsingCLW_tl
@@ -5598,13 +5599,12 @@ contains
                                           tvs_isInstrumHydro(tvs_instruments(sensorIndex)) .and. &
                                           tvs_mwInstrumHydro_tl
       atmsStyle = runObsOperatorWithClw_ad .and. runObsOperatorWithHydrometeors_ad 
-      profileCount = tvs_countProfiles(sensorIndex)
+      profileCount = 1
       call utl_reallocate(sensorHeaderIndexes, profileCount)
-      call tvs_setupPointers(runObsOperatorWithHydrometeors_ad, sensorIndex, btCount, btCountHydro, &
+      call tvs_setupPointers2(runObsOperatorWithHydrometeors_ad, sensorIndex, headerIndex, btCount, btCountHydro, &
           hydroChannelsCount, sensorHeaderIndexes, obsSpaceData)
       
-      if (profileCount == 0) cycle sensor_loop
-      if (btCount == 0 .and. btCountHydro == 0) cycle sensor_loop
+      if (btCount == 0 .and. btCountHydro == 0) cycle obs_loop
       
       sensorType = tvs_coefs(sensorIndex) % coef % sensor_type
       instrum = tvs_coefs(sensorIndex) % coef % id_inst
@@ -5627,9 +5627,6 @@ contains
       allocate(surfTypeIsWater(profileCount))
       surfTypeIsWater(:) = .false.
 
-      !  2.1  Calculate the actual number of threads which will be used.
-
-      nthreads = min(mmpi_numThread, profileCount )  
       allocate(profiles_ad(profileCount))
       call rttov_alloc_profiles(        &
           allocStatus,                  &
@@ -5700,7 +5697,8 @@ contains
       
         emissivity_ad(1) % emis_in(:) = 0.0d0
         emissivity_ad(1) % emis_out(:) = 0.0d0
-
+        !Calculate the actual number of threads which will be used.
+        nthreads = min(mmpi_numThread, btCount )  
         call rttov_parallel_ad(                             &
             errorstatus,                                    &! out
             tvs_opts(sensorIndex),                          &! in
@@ -5782,7 +5780,8 @@ contains
         emissivity_ad(1) % emis_out(:) = 0.0d0
         
         !  2.3  Compute ad radiance with rttov_ad
-        
+        ! Calculate the actual number of threads which will be used.
+        nthreads = min(mmpi_numThread, btCountHydro )  
         call rttov_parallel_ad(                             &
             errorStatus,                                    &! out
             tvs_opts(sensorIndex),                          &! in
@@ -5837,7 +5836,6 @@ contains
       end if
       
       do profileIndex= 1, profileCount
-        headerIndex = sensorHeaderIndexes(profileIndex)
         tg_column => col_getColumn(columnAnlInc,headerIndex,'TG')
         uu_column => col_getColumn(columnAnlInc,headerIndex,'UU')
         vv_column => col_getColumn(columnAnlInc,headerIndex,'VV')
@@ -5997,7 +5995,8 @@ contains
         deallocate(rf_ad)
         deallocate(sf_ad)
       end if
-    end do sensor_loop
+    end do obs_loop
+ 
 
     ! 3.  Close up
 
