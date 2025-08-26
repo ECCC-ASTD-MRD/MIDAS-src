@@ -5239,6 +5239,7 @@ contains
         else
           emissivity_tl(1) % emis_in(:) = 0.0d0
         end if
+
         call rttov_tl(                          &
             errorStatus,                        & ! out
             myOPts(myThread),                   & ! in
@@ -5334,7 +5335,8 @@ contains
             radiances_tl(myThread) )
 
         emissivity_tl(1) % emis_in(:) = 0.0d0
-        
+        !  set nthreads to actual number of threads which will be used.
+        nthreads = min(mmpi_numThread, btCountHydro)
         call rttov_parallel_tl(                              &
             errorStatus,                                     & ! out
             tvs_opts(sensorIndex),                           & ! in
