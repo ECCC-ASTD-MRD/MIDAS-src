@@ -5139,8 +5139,16 @@ contains
     
     ! Loop over all sensors specified by user
 
-    sensor_loop:  do sensorIndex = 1, tvs_nsensors
-
+    profileCount = 1 
+    allocate(profiles_tl(profileCount))
+    allocate(surfTypeIsWater(profileCount))
+    surfTypeIsWater(:) = .false.
+    !  profileCount = 0
+    obs_loop: do headerIndex = 1, tvs_headerEnd
+      sensorIndex = tvs_lsensor(headerIndex)
+      if (sensorIndex == -1) cycle obs_loop
+      surfTypeIsWater(profileCount) = ( tvs_ChangedStypValue(obsSpaceData,headerIndex) == surftype_sea )
+      
       runObsOperatorWithClw_tl = col_varExist(columnTrlOnAnlIncLev,'LWCR') .and. &
                                  tvs_isInstrumUsingCLW(tvs_instruments(sensorIndex)) .and. &
                                  tvs_mwInstrumUsingCLW_tl
@@ -5150,29 +5158,16 @@ contains
                                           tvs_mwInstrumHydro_tl
       atmsStyle = runObsOperatorWithClw_tl .and. runObsOperatorWithHydrometeors_tl
       
-      profileCount = tvs_countProfiles(sensorIndex)
       call utl_reallocate(sensorHeaderIndexes, profileCount)
-      call tvs_setupPointers(runObsOperatorWithHydrometeors_tl, sensorIndex, btCount, btCountHydro, &
-          hydroChannelsCount, sensorHeaderIndexes, obsSpaceData)
+      call tvs_setupPointers2(runObsOperatorWithHydrometeors_tl, sensorIndex, headerIndex,  &
+          btCount, btCountHydro, hydroChannelsCount, sensorHeaderIndexes, obsSpaceData)
       
-      if (profileCount == 0) cycle sensor_loop
-      if (btCount == 0 .and. btCountHydro == 0) cycle  sensor_loop
+      if (btCount == 0 .and. btCountHydro == 0) cycle  obs_loop
       
       if (runObsOperatorWithClw_tl) write(*,*) 'tvs_rttov_tl: using clw_data'
       if (runObsOperatorWithHydrometeors_tl) write(*,*) 'tvs_rttov_tl: using hydrometeor data'
       sensorType = tvs_coefs(sensorIndex) % coef % sensor_type
       instrum = tvs_coefs(sensorIndex) % coef % id_inst
-      
-      allocate(profiles_tl(profileCount))
-      allocate(surfTypeIsWater(profileCount))
-      surfTypeIsWater(:) = .false.
-
-      profileCount = 0
-      obs_loop: do headerIndex = 1, tvs_headerEnd  
-        if (tvs_lsensor(headerIndex) /= sensorIndex) cycle obs_loop
-        profileCount = profileCount + 1
-        surfTypeIsWater(profileCount) = ( tvs_ChangedStypValue(obsSpaceData,headerIndex) == surftype_sea )
-      end do obs_loop
 
       call rttov_alloc_profiles(        &
           allocStatus,                  &
@@ -5271,8 +5266,6 @@ contains
 
       deallocate(surfTypeIsWater)
       
-      !  set nthreads to actual number of threads which will be used.
-      nthreads = min(mmpi_numThread, profileCount)
       ! allocate profiledata_tl structures
       if (btCount > 0) then
         if (atmsStyle) tvs_opts(sensorIndex) % scatt % hydrometeors =.false.
@@ -5339,7 +5332,8 @@ contains
         else
           emissivity_tl(1) % emis_in(:) = 0.0d0
         end if
-
+        !  set nthreads to actual number of threads which will be used.
+        nthreads = min(mmpi_numThread, btCount)
         call rttov_parallel_tl(                             &
             errorStatus,                                    & ! out
             tvs_opts(sensorIndex),                          & ! in
@@ -5421,7 +5415,8 @@ contains
             tvs_chanProfHydro(1:btCountHydro,sensorIndex), sensorHeaderIndexes)
         
         emissivity_tl(1) % emis_in(:) = 0.0d0
-        
+        !  set nthreads to actual number of threads which will be used.
+        nthreads = min(mmpi_numThread, btCountHydro)
         call rttov_parallel_tl(                              &
             errorStatus,                                     & ! out
             tvs_opts(sensorIndex),                           & ! in
@@ -5485,7 +5480,9 @@ contains
           coefs=tvs_coefs(sensorIndex) )
       if (allocStatus /= 0) call utl_abort('tvs_rttov_tl: memory deallocation error in rttov_alloc_profiles')
       deallocate (sensorHeaderIndexes)
-    end do sensor_loop
+      
+    end do obs_loop
+    
 
     nullify( profiles )
     if (allocated(tvs_bodyIndexFromBtIndex)) then
