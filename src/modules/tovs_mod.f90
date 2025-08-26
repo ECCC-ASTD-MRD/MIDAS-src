@@ -3029,7 +3029,7 @@ contains
 
     sensorIndex = tvs_lsensor(headerIndex)
 
-    if (.not. tvs_isAzimuthValid(sensorNo)) then
+    if (.not. tvs_isAzimuthValid(sensorIndex)) then
       correctedAzimuth = obs_missingValue_R
       return
     end if
