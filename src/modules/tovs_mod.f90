@@ -3074,11 +3074,8 @@ contains
     integer, allocatable :: sensorHeaderIndexes(:)
     integer, allocatable :: surfaceTypes(:)
     type (rttov_emis_refl), pointer  :: emissivity(:)     ! emissivity structure with input and output
-    !type (rttov_emis_refl), pointer :: emissivityOneProfile(:)  ! emissivity structure with input and output
-    !type (rttov_chanprof), pointer :: chanprof1(:)
-    type (rttov_radiance) :: radiances !, radiances1
-    type (rttov_transmission) :: transmission !, transmission1
-    !integer :: profileIndex2, tb1, tb2
+    type (rttov_radiance) :: radiances
+    type (rttov_transmission) :: transmission
     integer :: bodyIndex
     real(8) :: clearMwRadiance
     logical :: runObsOperatorWithClw
@@ -3165,7 +3162,7 @@ contains
             do profileIndex = 1, size(tvs_profiles_nl)
               surfaceTypes(profileIndex) = tvs_profiles_nl(profileIndex) % skin(1) % surftype
             end do
-            ! Setup the surface emissvity from column object to rttov emissivity
+            ! Setup the surface emissivity from column object to rttov emissivity
             call sse_setupEmissivityfromState(emissivity(1), obsSpaceData, tvs_bodyIndexFromBtIndex(:,sensorIndex), tvs_chanProf(1:btCount,sensorIndex), sensorHeaderIndexes, &
                 tvs_nsensors, tvs_lsensor, tvs_instrumentName, &
                 tvs_maxChannelNumber, tvs_channelOffset, tvs_ichan, surfaceTypes, &
@@ -3182,93 +3179,6 @@ contains
         end if
         
         !   2.3  Compute radiance with rttov_direct
-
-        !if (bgckMode .and. tvs_isInstrumHyperSpectral(instrum)) then
-        !  write(*,*) 'for bgck IR: call rttov_parallel_direct for each profile...'
-        !  call rttov_alloc_direct(           &
-        !      allocStatus,                   &
-        !      .true.,                        &
-        !      tvs_nchan(sensorIndex),        &
-        !      1,                             &
-        !      nlv_T,                         &
-        !      1,                             &
-        !      tvs_opts(sensorIndex),         &
-        !      tvs_coefs(sensorIndex),        &
-        !      chanprof=chanprof1,            &
-        !      emis_refl=emissivityOneProfile,&
-        !      transmission=transmission1,    &
-        !      radiance=radiances1,           &
-        !      init=.true.)
-        !  if (allocStatus /= 0) call utl_abort('tvs_rttov: memory allocation error in rttov_alloc_direct')
-          ! chanprof initialized for one profile
-        !  do channelIndex = 1, tvs_nchan(sensorIndex)
-        !    chanprof1(channelIndex) % prof = 1
-        !    chanprof1(channelIndex) % chan = channelIndex
-        !  end do
-        !  do profileIndex2 = 1, profileCount
-         !   tb1 = 1 + (profileIndex2-1) * tvs_nchan(sensorIndex) 
-         !   tb2 = profileIndex2 * tvs_nchan(sensorIndex)
-         !   emissivityOneProfile(1) % emis_in(:) = emissivity(1) % emis_in(tb1:tb2)
-         !   emissivityOneProfile(1) % calc_emis(:) = emissivity(1) % calc_emis(tb1:tb2)
-         !   nthreads = min(max_nthreads, tvs_nchan(sensorIndex))
-         !   call rttov_parallel_direct(                                                                &
-         !       errorStatus,                                                                           & ! out
-         !       tvs_opts(sensorIndex),                                                                 & ! in
-         !       tvs_coefs(sensorIndex),                                                                & ! in
-         !       chanprof1,                                                                             & ! in
-         !       tvs_profiles_nl(sensorHeaderIndexes(profileIndex2):sensorHeaderIndexes(profileIndex2)),& ! in
-         !       emissivityOneProfile,                                                                  &
-         !       transmission1,                                                                         & ! inout
-         !       radiances1,                                                                            & ! inout
-         !       nthreads=nthreads )
-
-            ! copy contents of single profile structures into complete structures
-         !   transmission % tau_total(tb1:tb2)             = transmission1 % tau_total(:)
-         !   transmission % tau_levels(:,tb1:tb2)          = transmission1 % tau_levels(:,:)
-         !   if (tvs_opts(sensorIndex) % rt_all % solar) then
-         !     transmission % tausun_levels_path1(:,tb1:tb2) = transmission1 % tausun_levels_path1(:,:)
-         !     transmission % tausun_levels_path2(:,tb1:tb2) = transmission1 % tausun_levels_path2(:,:)
-         !     transmission % tausun_total_path1(tb1:tb2)    = transmission1 % tausun_total_path1(:)
-         !     transmission % tausun_total_path2(tb1:tb2)    = transmission1 % tausun_total_path2(:)
-         !   end if
-         !   if (tvs_opts(sensorIndex) % scatt % hydrometeors) then
-         !     transmission % tau_levels_cld(:,tb1:tb2) = transmission1 % tau_levels_cld(:,:)
-         !     transmission % tau_total_cld(tb1:tb2)    = transmission1 % tau_total_cld(:)
-         !   end if
-         !   radiances % clear(tb1:tb2)      = radiances1 % clear(:)
-         !   radiances % total(tb1:tb2)      = radiances1 % total(:)
-         !   radiances % bt_clear(tb1:tb2)   = radiances1 % bt_clear(:)
-         !   radiances % bt(tb1:tb2)         = radiances1 % bt(:)
-         !   radiances % cloudy(tb1:tb2)     = radiances1 % cloudy(:)
-         !   radiances % overcast(:,tb1:tb2) = radiances1 % overcast(:,:)
-         !   radiances % quality(tb1:tb2)    = radiances1 % quality(:)
-         !   if (tvs_opts(sensorIndex) % rt_all % solar) then
-         !     radiances % refl_clear(tb1:tb2) = radiances1 % refl_clear(:)
-         !     radiances % refl(tb1:tb2)       = radiances1 % refl(:)
-         !   end if
-         !   if (tvs_opts(sensorIndex) % config % bt_overcast_calc) then
-         !     radiances % bt_overcast(:,tb1:tb2) = radiances1 % bt_overcast(:,:)
-         !   end if
-         !   
-         ! end do
-!
- !         call rttov_alloc_direct(           &
-  !            allocStatus,                   &
-   !           .false.,                       &
-   !           tvs_nchan(sensorIndex),        &
-   !           1,                             &
-   !           nlv_T,                         &
-   !           1,                             &
-   !           tvs_opts(sensorIndex),         &
-   !           tvs_coefs(sensorIndex),        &
-   !           chanprof=chanprof1,            &
-   !           emis_refl=emissivityOneProfile,&
-   !           transmission=transmission1,    &
-   !           radiance=radiances1,           &
-   !           init=.true.)
-   !       if (allocStatus /= 0) call utl_abort('tvs_rttov: memory deallocation error in rttov_alloc_direct')
-
-   !     else
 
         ! run clear-sky RTTOV, save the radiances in OBS_BTCL of obsSpaceData 
         if (runObsOperatorWithClw  .and. obs_columnActive_RB(obsSpaceData, OBS_BTCL)) then
@@ -3322,9 +3232,7 @@ contains
         !    2.4  Store hx in the structure tvs_radiance
         
         do btIndex = 1, btCount
-          profileIndex = tvs_chanProf(btIndex,sensorIndex) % prof
           channelIndex = tvs_chanProf(btIndex,sensorIndex) % chan
-          !headerIndex = sensorHeaderIndexes(profileIndex)
           tvs_radiance(headerIndex) % bt(channelIndex) = radiances % bt(btIndex)
 
           if (bgckMode) then
@@ -3423,9 +3331,7 @@ contains
 
         !    2.4  Store hx in the structure tvs_radiance        
         do btIndex = 1, btCountHydro
-          profileIndex = tvs_chanProfHydro(btIndex,sensorIndex) % prof
           channelIndex = tvs_chanprofHydro(btIndex,sensorIndex) % chan
-          !headerIndex = sensorHeaderIndexes(profileIndex)
           tvs_radiance(headerIndex) % bt(channelIndex) = radiances % bt(btIndex)
           if (runObsOperatorWithHydrometeors .and. obs_columnActive_RB(obsSpaceData, OBS_BTCL)) then
             !save the clear radiances in OBS_BTCL of obsSpaceData for later computation of scattering index
