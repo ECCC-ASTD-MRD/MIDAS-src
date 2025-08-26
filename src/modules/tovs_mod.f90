@@ -5959,7 +5959,7 @@ contains
     obs_loop: do headerIndex = 1, tvs_headerEnd
       sensorIndex = tvs_lsensor(headerIndex)
       if (sensorIndex == -1) cycle obs_loop
-
+     
       runObsOperatorWithHydrometeors_k = col_varExist(columnTrlOnAnlIncLev,'LWCR') .and. &
                                          col_varExist(columnTrlOnAnlIncLev,'IWCR') .and. &
                                          tvs_isInstrumHydro(tvs_instruments(sensorIndex))
@@ -5972,8 +5972,6 @@ contains
       sensorType = tvs_coefs(sensorIndex) % coef % sensor_type
 
       instrum = tvs_coefs(sensorIndex) % coef % id_inst
-      ! Set nthreads to actual number of threads which will be used.
-      nthreads = min(mmpi_numThread, profileCount)
       
       if (btCount > 0) then
         call rttov_alloc_k(                  &
@@ -6021,6 +6019,7 @@ contains
         radiances_k % total(:) = 1.0
         ! Set nthreads to actual number of threads which will be used.
         nthreads = min(mmpi_numThread, btCount)
+
         call rttov_parallel_k(                   &
             errorStatus,                         & ! out
             tvs_opts(sensorIndex),               & ! in
@@ -6159,7 +6158,7 @@ contains
         if (allocStatus /= 0) call utl_abort('tvs_rttov_k: memory deallocation error 2 in rttov_alloc_k')
       end if
     end do obs_loop
-
+  
     nullify(profiles)
 
     write(*,*) 'tvs_rttov_k: finished'
