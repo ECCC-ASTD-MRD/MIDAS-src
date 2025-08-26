@@ -3096,6 +3096,7 @@ contains
 
       if (btCount == 0 .and. btCountHydro==0) cycle obs_loop
 
+
       !    2.2  Prepare all input variables required by rttov.
 
       if (btCountHydro > 0 .and. (tvs_useSfcEmissObsSpace .or. allocated(tvs_emissivityFromTrl))) then
@@ -3196,6 +3197,25 @@ contains
           call utl_abort('tvs_rttov')
         end if
 
+        if (.not. beSilent) write(*,*) 'before rttov_parallel_direct...', sensorIndex, profileCount, btCount
+        nthreads = min(max_nthreads, btCount)
+        call rttov_parallel_direct(                  &
+            errorStatus,                             & ! out
+            tvs_opts(sensorIndex),                   & ! in
+            tvs_coefs(sensorIndex),                  & ! in
+            tvs_chanProf(1:btCount,sensorIndex),     & ! in
+            tvs_profiles_nl(sensorHeaderIndexes(:)), & ! in
+            emissivity,                              & ! inout
+            transmission,                            & ! inout
+            radiances,                               & ! inout
+            nthreads=nthreads      )
+        
+        if (.not. beSilent) write(*,*) 'after rttov_parallel_direct...'
+        if (errorStatus /= errorStatus_success) then
+          write(*,*) 'Error in rttov_parallel_direct',errorStatus
+          call utl_abort('tvs_rttov')
+        end if
+        
         !    2.4  Store hx in the structure tvs_radiance
         do btIndex = 1, btCount
           channelIndex = chanProf(btIndex) % chan
@@ -4804,6 +4824,140 @@ contains
     end if
 
   end subroutine tvs_setupPointers
+
+
+  !--------------------------------------------------------------------------
+  !  tvs_setupPointers2
+  !--------------------------------------------------------------------------
+  subroutine tvs_setupPointers2(runObsOperatorWithHydrometeors, sensorIndex, headerIndex, btCount, &
+      btCountHydro, hydroChannelsCount, sensorHeaderIndexes, &
+      obsSpaceData, irBgckMode_opt)
+    !
+    ! :Purpose: Allocate and initialize tvs_bodyIndexFromBtIndex*  tvs_chanProf*
+    !           module variables plus some other local variables.
+    !
+    implicit none
+    
+    ! Arguments:
+    logical,              intent(in)     :: runObsOperatorWithHydrometeors ! flag to indicate if hydrometeors are used for that sensor
+    integer,              intent(in)     :: sensorIndex                    ! sensor Index in NAMTOV namelist section
+    integer,              intent(in)     :: headerIndex
+    integer,              intent(out)    :: btCount                        ! number of BTs simulated using RTTOV
+    integer,              intent(out)    :: btCountHydro                   ! number of BTs simulated using Hydrometeors
+    integer,              intent(out)    :: hydroChannelsCount             ! number of channels simulated using Hydrometeors
+    integer,              intent(out)    :: sensorHeaderIndexes(:)         ! indexes of radiance observations for the currently processed sensor
+    type(struct_obs),     intent(inout)  :: obsSpaceData                   ! obsSpaceData structure
+    logical, optional,    intent(in)     :: irBgckMode_opt                 ! background check mode option
+
+    ! Locals:
+    integer :: hydroSensorIndex, channelIndex, profileCount
+    integer :: btIndex, profileIndex, bodyIndex, bodyIndexBeg, bodyIndexEnd
+    integer :: channelNumber
+    logical :: irBgckMode
+    integer :: maxChans
+
+    if (present(irBgckMode_opt)) then
+      irBgckMode = irBgckMode_opt
+    else
+      irBgckMode = .false.
+    end if
+    
+    if (.not. allocated(tvs_bodyIndexFromBtIndex)) then
+      ! These arays are overdimensionned for convenience
+      maxChans = maxval(tvs_nchan)
+      allocate(tvs_bodyIndexFromBtIndex(maxChans,tvs_nsensors))
+      allocate(tvs_bodyIndexFromBtIndexHydro(maxChans,tvs_nsensors))
+      allocate(tvs_chanProf(maxchans,tvs_nsensors))
+      allocate(tvs_chanProfHydro(maxChans,tvs_nsensors))
+      tvs_bodyIndexFromBtIndex(:,:) = -1
+      tvs_bodyIndexFromBtIndexHydro(:,:) = -1
+      tvs_chanProf(:,:) % chan = 0
+      tvs_chanProf(:,:) % prof = 0
+      tvs_chanProfHydro(:,:) % chan = 0
+      tvs_chanProfHydro(:,:) % prof = 0
+    end if
+
+    hydroSensorIndex = tvs_getHydrometeorsIndex(tvs_instruments(sensorIndex))
+    hydroChannelsCount = 0
+    if (hydroSensorIndex > 0) then
+      do channelIndex = 1, tvs_maxNumberOfChannels
+        if (tvs_channelsHydro(hydroSensorIndex,channelIndex) > 0) then
+          hydroChannelsCount = hydroChannelsCount + 1
+        end if
+      end do
+      if (hydroChannelsCount == 0) then
+        call utl_abort('tvs_setupPointers: you have to initialize channelsHydro(:,:) in NAMTOV namelist section')
+      end if
+    end if
+
+    profileCount = 0
+   
+    if (tvs_lsensor(headerIndex) == sensorIndex) then
+      profileCount = profileCount + 1
+      sensorHeaderIndexes(profileCount) = headerIndex
+    end if
+   
+    if (profileCount == 0) return
+
+    if (irBgckMode) then
+      btCount = profileCount * tvs_nchan(sensorIndex)
+      btCountHydro = 0
+    else
+      btCount = tvs_countRadiances(sensorHeaderIndexes, obsSpaceData)
+      if (runObsOperatorWithHydrometeors) then
+        btCountHydro = tvs_countRadiancesHydro(sensorHeaderIndexes, obsSpaceData, &
+            tvs_channelsHydro(hydroSensorIndex,1:hydroChannelsCount), sensorIndex)
+      else
+        btCountHydro = 0
+      end if
+      btCount = btCount - btCountHydro
+    end if
+    
+    !if (tvs_bodyIndexFromBtIndex(1,sensorIndex) == -1) then
+      if (irBgckMode) then
+        btIndex = 0
+        do profileIndex = 1, profileCount
+          do channelIndex = 1, tvs_nchan(sensorIndex)
+            btIndex = btIndex + 1
+            tvs_chanprof(btIndex,sensorIndex) % prof = profileIndex
+            tvs_chanprof(btIndex,sensorIndex) % chan = channelIndex
+          end do
+        end do
+        
+        do profileIndex = 1, profileCount
+          !headerIndex = sensorHeaderIndexes(profileIndex)
+          if (headerIndex <= 0) cycle
+          bodyIndexBeg = obs_headElem_i(obsSpaceData,OBS_RLN,headerIndex)
+          bodyIndexEnd = obs_headElem_i(obsSpaceData,OBS_NLV,headerIndex) + bodyIndexBeg - 1
+          do bodyIndex = bodyIndexBeg, bodyIndexEnd
+            call tvs_getChannelNumIndexFromPPP(obsSpaceData, headerIndex, bodyIndex, &
+                channelNumber, channelIndex )
+            if (channelIndex > 0) then
+              tvs_bodyIndexFromBtIndex((profileIndex-1)*tvs_nchan(sensorIndex)+channelIndex,sensorIndex) = bodyIndex
+            else
+              write(*,*) 'tvs_rttov: strange channel number',channelNumber
+            end if
+          end do
+        end do
+      else
+        if (btCountHydro > 0) then
+          call tvs_getChanprof(sensorHeaderIndexes, obsSpaceData, tvs_chanProf(1:btCount,sensorIndex), &
+              iptobs_cma_opt = tvs_bodyIndexFromBtIndex(:,sensorIndex), &
+              channelList_opt=tvs_channelsHydro(hydroSensorIndex,1:hydroChannelsCount), &
+              excludeChannelsFromList_opt=.true.)
+        else
+          call tvs_getChanprof(sensorHeaderIndexes, obsSpaceData, tvs_chanProf(1:btCount,sensorIndex), &
+              iptobs_cma_opt = tvs_bodyIndexFromBtIndex(:,sensorIndex))
+        end if
+      end if
+    !end if
+    if (btCountHydro > 0) then
+      call tvs_getChanprof(sensorHeaderIndexes, obsSpaceData, tvs_chanProfHydro(1:btCountHydro,sensorIndex), &
+          iptobs_cma_opt = tvs_bodyIndexFromBtIndexHydro(:,sensorIndex), &
+          channelList_opt=tvs_channelsHydro(hydroSensorIndex,1:hydroChannelsCount))
+    end if
+    
+  end subroutine tvs_setupPointers2
 
   !--------------------------------------------------------------------------
   !  tvs_rttov_tl
