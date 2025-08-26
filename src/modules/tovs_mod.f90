@@ -6036,7 +6036,7 @@ contains
     integer, allocatable               :: sensorHeaderIndexes(:) 
     integer                            :: allocStatus
     integer                            :: profileCount, btCount, btCountHydro
-    integer                            :: sensorIndex
+    integer                            :: sensorIndex, headerIndex
     integer                            :: nlv_T, nlv_M
     integer                            :: instrum
     integer                            :: nthreads
@@ -6054,25 +6054,25 @@ contains
     nlv_T = col_getNumLev(columnTrlOnAnlIncLev, 'TH')
     nlv_M = col_getNumLev(columnTrlOnAnlIncLev, 'MM')
         
-    ! Loop over all sensors specified by user
-  
-    sensor_loop: do sensorIndex = 1, tvs_nsensors
-      
+
+    !  loop over all obs.
+    obs_loop: do headerIndex = 1, tvs_headerEnd
+      sensorIndex = tvs_lsensor(headerIndex)
+      if (sensorIndex == -1) cycle obs_loop
+     
       runObsOperatorWithHydrometeors_k = col_varExist(columnTrlOnAnlIncLev,'LWCR') .and. &
                                          col_varExist(columnTrlOnAnlIncLev,'IWCR') .and. &
                                          tvs_isInstrumHydro(tvs_instruments(sensorIndex))
-      profileCount = tvs_countProfiles(sensorIndex)
+      
+      profileCount = 1
       call utl_reallocate(sensorHeaderIndexes, profileCount)
-      call tvs_setupPointers(runObsOperatorWithHydrometeors_k, sensorIndex, btCount, btCountHydro, &
+      call tvs_setupPointers2(runObsOperatorWithHydrometeors_k, sensorIndex, headerIndex, btCount, btCountHydro, &
           hydroChannelsCount, sensorHeaderIndexes, obsSpaceData)
       
-      if (profileCount == 0) cycle sensor_loop
-      if (btCount == 0 .and. btCountHydro == 0) cycle sensor_loop
+      if (btCount == 0 .and. btCountHydro == 0) cycle obs_loop
       
       sensorType = tvs_coefs(sensorIndex) % coef % sensor_type
       instrum = tvs_coefs(sensorIndex) % coef % id_inst
-      ! Set nthreads to actual number of threads which will be used.
-      nthreads = min(mmpi_numThread, profileCount)
       
       if (btCount > 0) then
         call rttov_alloc_k(                  &
@@ -6118,7 +6118,8 @@ contains
 
         radiances_k % bt = 1.0
         radiances_k % total(:) = 1.0
-
+        ! Set nthreads to actual number of threads which will be used.
+        nthreads = min(mmpi_numThread, btCount)
         call rttov_parallel_k(                               &
             errorStatus,                                     & ! out
             tvs_opts(sensorIndex),                           & ! in
@@ -6207,7 +6208,8 @@ contains
 
         radiances_k % bt = 1.0
         radiances_k % total(:) = 1.0
-
+        ! Set nthreads to actual number of threads which will be used.
+        nthreads = min(mmpi_numThread, btCountHydro)
         call rttov_parallel_k(                               &
             errorstatus,                                     & ! out
             tvs_opts(sensorIndex),                           & ! in
@@ -6254,7 +6256,7 @@ contains
             emis_refl_k=emissivity_k          )
         if (allocStatus /= 0) call utl_abort('tvs_rttov_k: memory deallocation error 2 in rttov_alloc_k')
       end if
-    end do sensor_loop
+    end do obs_loop
   
     nullify(profiles)
     if (allocated(tvs_bodyIndexFromBtIndex)) then
