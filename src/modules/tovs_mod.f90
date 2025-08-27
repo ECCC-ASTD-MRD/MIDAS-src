@@ -5902,6 +5902,7 @@ contains
     !$omp end parallel do
 
     ! 3.  Close up
+
     nullify(profiles)
 
     write(*,*) 'tvs_rttov_ad: Finished'
