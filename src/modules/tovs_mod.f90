@@ -3395,8 +3395,8 @@ contains
       end if ! if (btCountHydro > 0)
       
       if (.not. beSilent) call msg_memUsage('tvs_rttov')
-      !end do sensor_loop
     end do obs_loop
+    
     if (allocated(tvs_bodyIndexFromBtIndex)) then
       deallocate( tvs_bodyIndexFromBtIndex )
       deallocate( tvs_bodyIndexFromBtIndexHydro )
@@ -5263,8 +5263,6 @@ contains
         
         
       end do profileLoop
-
-      deallocate(surfTypeIsWater)
       
       ! allocate profiledata_tl structures
       if (btCount > 0) then
@@ -5483,7 +5481,7 @@ contains
       
     end do obs_loop
     
-
+    deallocate(surfTypeIsWater)
     nullify( profiles )
     if (allocated(tvs_bodyIndexFromBtIndex)) then
       deallocate( tvs_bodyIndexFromBtIndex )
@@ -5586,8 +5584,10 @@ contains
     !     2.  Computation of adjoint hx for tovs data only
 
     !  loop over all obs.
+    profileCount = 1
+    allocate(surfTypeIsWater(profileCount)) 
+    surfTypeIsWater(:) = .false.
     obs_loop: do headerIndex = 1, tvs_headerEnd
-!    sensor_loop:do sensorIndex = 1, tvs_nsensors
       sensorIndex = tvs_lsensor(headerIndex)
       if (sensorIndex == -1) cycle obs_loop
       runObsOperatorWithClw_ad = col_varExist(columnTrlOnAnlIncLev,'LWCR')           .and. &
@@ -5624,8 +5624,6 @@ contains
         allocate(rf_ad(nlv_M-1,profileCount))
         allocate(sf_ad(nlv_M-1,profileCount))
       end if
-      allocate(surfTypeIsWater(profileCount))
-      surfTypeIsWater(:) = .false.
 
       allocate(profiles_ad(profileCount))
       call rttov_alloc_profiles(        &
@@ -5989,7 +5987,7 @@ contains
       end if
       if (allocated(clw_ad)) deallocate(clw_ad)
       if (allocated(clwHydro_ad)) deallocate(clwHydro_ad)
-      deallocate(surfTypeIsWater)
+      
       if (allocated(ciw_ad)) then
         deallocate(ciw_ad)
         deallocate(rf_ad)
@@ -5999,7 +5997,7 @@ contains
  
 
     ! 3.  Close up
-
+    deallocate(surfTypeIsWater)
     nullify(profiles)
     if (allocated(tvs_bodyIndexFromBtIndex)) then
       deallocate( tvs_bodyIndexFromBtIndex )
