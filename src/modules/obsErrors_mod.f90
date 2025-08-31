@@ -241,15 +241,15 @@ contains
 
     ! Set default values for namelist NAMOER parameters
     mdl_cld_sw           = .false.
-    reassign_method      = 'MIDDLE'    ! Among UPPER, MIDDLE, BOTTOM
+    reassign_method      = 'MIDDLE'    ! Among UPPER, MIDDLE, BOTTOM, DIAG
     satsw(:)             = ''          ! satellites to be considered
     pressure_upper_limit = 70000.0     ! Pa
     pressure_lower_limit = 90000.0     ! Pa
     cloud_water_limit    = 1.0D-06     ! 10-6 kg kg-1
     cloud_fraction_limit = 0.01        ! 1%
 
-    print_debug  = .true.
-    diag_debug   = .true.
+    print_debug  = .false. !.true.
+    diag_debug   = .false. !.true.
 
     n_amv        = 0
 
@@ -440,6 +440,45 @@ contains
               new_zlev = mod_cld_bottom
             case ('DIAG')
               new_zlev = zlev
+
+              if (found_u) JDATA = bodyIndex_u
+              if (found_v) JDATA = bodyIndex_v      
+
+              IOBS     = obs_bodyElem_i(obsSpaceData,OBS_HIND,JDATA)
+              bufrCode = obs_bodyElem_i(obsSpaceData,OBS_VNM ,JDATA)
+              varLevel = vnl_varLevelFromVarnum(bufrCode)
+              nlev=COL_GETNUMLEV(columnhr,varLevel)
+
+              ! top
+              call obs_bodySet_r(obsSpaceData, OBS_PPP3, JDATA, mod_cld_top)
+              call obs_bodySet_i(obsSpaceData, OBS_LYR3, JDATA, 0)
+              layerIndex = 1
+              do levIndex = 2,NLEV - 1
+                ZPT = col_getPressure(columnhr,levIndex,IOBS,varLevel)
+                if ( mod_cld_top > ZPT ) layerIndex = levIndex
+              end do
+              call obs_bodySet_i(obsSpaceData, OBS_LYR3, JDATA, layerIndex)
+
+              ! middle
+              call obs_bodySet_r(obsSpaceData, OBS_PPP4, JDATA, mod_cld_middle)
+              call obs_bodySet_i(obsSpaceData, OBS_LYR4, JDATA, 0)
+              layerIndex = 1
+              do levIndex = 2,NLEV - 1
+                ZPT = col_getPressure(columnhr,levIndex,IOBS,varLevel)
+                if ( mod_cld_middle > ZPT ) layerIndex = levIndex
+              end do
+              call obs_bodySet_i(obsSpaceData, OBS_LYR4, JDATA, layerIndex)
+
+              ! bottom
+              call obs_bodySet_r(obsSpaceData, OBS_PPP5, JDATA, mod_cld_bottom)
+              call obs_bodySet_i(obsSpaceData, OBS_LYR5, JDATA, 0)
+              layerIndex = 1
+              do levIndex = 2,NLEV - 1
+                ZPT = col_getPressure(columnhr,levIndex,IOBS,varLevel)
+                if ( mod_cld_bottom > ZPT ) layerIndex = levIndex
+              end do
+              call obs_bodySet_i(obsSpaceData, OBS_LYR5, JDATA, layerIndex)
+
             case default
               call utl_abort('oer_reassignHeightUsingModelCloud_sw: Unsupported reassign method ' // trim(reassign_method) // ' select among TOP, MIDDLE, and BOTTOM')
             end select
@@ -476,8 +515,8 @@ contains
           ZPT = col_getPressure(columnhr,levIndex,IOBS,varLevel)
           if ( new_zlev > ZPT ) layerIndex = levIndex
         end do
-        ZPT = col_getPressure(columnhr,layerIndex,  IOBS,varLevel)
-        ZPB = col_getPressure(columnhr,layerIndex+1,IOBS,varLevel)
+        !ZPT = col_getPressure(columnhr,layerIndex,  IOBS,varLevel)
+        !ZPB = col_getPressure(columnhr,layerIndex+1,IOBS,varLevel)
         call obs_bodySet_i(obsSpaceData,OBS_LYR2,JDATA, layerIndex)
 
       end if
