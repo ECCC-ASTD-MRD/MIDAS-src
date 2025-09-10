@@ -2426,7 +2426,7 @@ contains
     ! Arguments:
     integer,           intent(in)    :: sensorHeaderIndexes(:)          ! indexes of radiance observations for the currently processed sensor
     type(struct_obs),  intent(inout) :: obsSpaceData                    ! obsSpaceData structure
-    integer,           intent(in)    :: channelListHydro(:) ! list of channel numbers to process using hydrometeors
+    integer,           intent(in)    :: channelListHydro(:)             ! list of channel numbers to process using hydrometeors
     integer,           intent(in)    :: sensorIndex                     ! sensor index in NAMTOV namelist section
     
     ! Locals:
@@ -3924,35 +3924,37 @@ contains
 
     ! Locals:
     character(len=20)  :: cfile3,cfile5
-    integer            :: iun3,iun5
+    integer,save       :: iun3,iun5
     integer            ::                        iv7
-    integer            :: ix1,ix2,ix3,ix4,ix5,        ix8,ix9,ix10,ix11,ix12
+    integer            :: ix1,ix2,ix3,ix4,ix5,        ix8,ix9,ix10
     integer            ::         iy3,iy4,iy5,        iy8,iy9,iy10
-    integer            :: iz1,iz2,iz3,iz4,iz5,        iz8,iz9,iz10,iz11,iz12
-    integer            :: ni3,nj3,nk3
-    integer            :: ni4,nj4,nk4
-    integer            :: ni5,nj5,nk5
+    integer            :: iz1,iz2,iz3,iz4,iz5,        iz8,iz9,iz10
+    integer, save      :: ni3,nj3,nk3
+    integer, save      :: ni4,nj4,nk4
+    integer, save      :: ni5,nj5,nk5
     integer            :: dateo,deet,npas,nbits,datyp
     integer            :: ip1,ip2,ip3
-    integer            :: ig13,ig23,ig33,ig43
-    integer            :: ig14,ig24,ig34,ig44
-    integer            :: ig15,ig25,ig35,ig45
+    integer, save      :: ig13,ig23,ig33,ig43
+    integer, save      :: ig14,ig24,ig34,ig44
+    integer, save      :: ig15,ig25,ig35,ig45
     integer            :: swa,lng,dltf,ubc,ex1,ex2,ex3
     integer            :: profileIndex, headerIndex
     character(len=1)   :: typvar
-    character(len=1)   :: grtyp3,grtyp4,grtyp5
-    character(len=2)   :: nomvar, snowvar
+    character(len=1), save :: grtyp3,grtyp4,grtyp5
+    character(len=2)   :: nomvar
+    character(len=2), save :: snowvar
     character(len=8)   :: etiket
     integer, external  :: fnom,fstouv,fstinf,fstprm,fstfrm,fclos
     integer, external  :: ezqkdef,ezdefset
     real(8)            :: zig1,zig2,zig3,zig4
-    integer            :: ig1obs,ig2obs,ig3obs,ig4obs
+    integer, save      :: ig1obs,ig2obs,ig3obs,ig4obs
     real (8)           :: alat, alon, zzlat, zzlon
     logical            :: skipAlbedo
     ! fields on input grid
-    real(8), allocatable :: glace(:,:), neige(:,:), alb(:,:)
+    real(8), save, allocatable :: glace(:,:), neige(:,:), alb(:,:)
     ! fields on output grid
-    real(8)              :: glace_intrpl(nprf,1), neige_intrpl(nprf,1), alb_intrpl(nprf,1)
+    real(8)            :: glace_intrpl(nprf,1), neige_intrpl(nprf,1), alb_intrpl(nprf,1)
+    logical, save      :: first=.true.
 
     ! printout header
     write(*,*) 
@@ -4003,97 +4005,99 @@ contains
     if (skipAlbedo) return
     
     !  For ice, snow and albedo variables -------------
+    if (first) then
+      iun3 = 0
+      iun5 = 0
 
-    iun3 = 0
-    iun5 = 0
+      ! File names
+      cfile3 = 'sfc4airs'          ! for ice fraction and snow cover
+      cfile5 = 'sfc4airs_newalb'   ! for albedo
 
-    ! File names
-    cfile3 = 'sfc4airs'          ! for ice fraction and snow cover
-    cfile5 = 'sfc4airs_newalb'   ! for albedo
+      ! fnom: make the connections with the external files name
+      ! success = 0
+      write(*,*) 
+      ix1 = fnom(iun3,cfile3,'RND+R/O',0)
+      write(*,*) 'file = sfc4airs         : fnom   : return = ', ix1
 
-    ! fnom: make the connections with the external files name
-    ! success = 0
-    write(*,*) 
-    ix1 = fnom(iun3,cfile3,'RND+R/O',0)
-    write(*,*) 'file = sfc4airs         : fnom   : return = ', ix1
+      iz1 = fnom(iun5,cfile5,'RND+R/O',0)
+      write(*,*) 'file = sfc4airs_newalb  : fnom   : return = ', iz1
 
-    iz1 = fnom(iun5,cfile5,'RND+R/O',0)
-    write(*,*) 'file = sfc4airs_newalb  : fnom   : return = ', iz1
+      ! fstouv: open the standard files
+      ! success = number of records found in the file
+      write(*,*) 
+      ix2 = fstouv(iun3,'RND')
+      write(*,*) 'file = sfc4airs         : fstouv : return = ', ix2
+      iz2 = fstouv(iun5,'RND')
+      write(*,*) 'file = sfc4airs_newalb  : fstouv : return = ', iz2
 
-    ! fstouv: open the standard files
-    ! success = number of records found in the file
-    write(*,*) 
-    ix2 = fstouv(iun3,'RND')
-    write(*,*) 'file = sfc4airs         : fstouv : return = ', ix2
-    iz2 = fstouv(iun5,'RND')
-    write(*,*) 'file = sfc4airs_newalb  : fstouv : return = ', iz2
+      ! fstinf: locate the records that matches the search keys
+      ! success = handle of the record found after the search
+      ! desired output = handle
+      write(*,*) 
+      ix3 = fstinf(iun3,ni3,nj3,nk3,-1,'',-1,-1,-1,'','LG')
+      write(*,*) 'variable = LG           : fstinf : return = ', ix3
 
-    ! fstinf: locate the records that matches the search keys
-    ! success = handle of the record found after the search
-    ! desired output = handle
-    write(*,*) 
-    ix3 = fstinf(iun3,ni3,nj3,nk3,-1,'',-1,-1,-1,'','LG')
-    write(*,*) 'variable = LG           : fstinf : return = ', ix3
-
-    snowvar='SD'
-    iy3 = fstinf(iun3,ni4,nj4,nk4,-1,'',-1,-1,-1,'',snowvar)
-    write(*,*) 'variable = ', snowvar, '           : fstinf : return = ', iy3
-    if (iy3  <  0) then
-      write(*,*) 'did not find ''SD'' so look for ''NE'''
-      snowvar='NE'
+      snowvar='SD'
       iy3 = fstinf(iun3,ni4,nj4,nk4,-1,'',-1,-1,-1,'',snowvar)
       write(*,*) 'variable = ', snowvar, '           : fstinf : return = ', iy3
+      if (iy3  <  0) then
+        write(*,*) 'did not find ''SD'' so look for ''NE'''
+        snowvar='NE'
+        iy3 = fstinf(iun3,ni4,nj4,nk4,-1,'',-1,-1,-1,'',snowvar)
+        write(*,*) 'variable = ', snowvar, '           : fstinf : return = ', iy3
+      end if
+
+      iz3 = fstinf(iun5,ni5,nj5,nk5,-1,'',-1,-1,-1,'','AL')
+      write(*,*) 'variable = AL           : fstinf : return = ', iz3
+
+      ! fstprm: get the description informations of the record given the key
+      ! success = 0
+      ! desired output = nix,njx,grtypx,igxx,ig1x,ig2x,ig3x,ig4x
+
+      write(*,*) 
+      ix4 = fstprm(ix3, dateo,deet,npas,ni3,nj3,nk3,nbits,datyp, &
+          ip1,ip2,ip3,typvar,nomvar,etiket,grtyp3,  &
+          ig13,ig23,ig33,ig43,swa,lng,dltf,ubc,ex1,ex2,ex3)
+      write(*,*) 'variable = LG           : fstprm : return = ', ix4
+
+      iy4 = fstprm(iy3, dateo,deet,npas,ni4,nj4,nk4,nbits,datyp, &
+          ip1,ip2,ip3,typvar,nomvar,etiket,grtyp4,  &
+          ig14,ig24,ig34,ig44,swa,lng,dltf,ubc,ex1,ex2,ex3)
+      write(*,*) 'variable = ', snowvar, '           : fstprm : return = ', iy4
+
+      iz4 = fstprm(iz3, dateo,deet,npas,ni5,nj5,nk5,nbits,datyp, &
+          ip1,ip2,ip3,typvar,nomvar,etiket,grtyp5,  &
+          ig15,ig25,ig35,ig45,swa,lng,dltf,ubc,ex1,ex2,ex3)
+      write(*,*) 'variable = AL           : fstprm : return = ', iz4
+
+      ! allocation of the field on the grid
+      allocate (glace(ni3,nj3))
+      allocate (neige(ni4,nj4))
+      allocate (alb  (ni5,nj5))
+
+      ! utl_fstlir: read records data (field on the grid) given the key
+      ! success = handle of the record
+      ! desired output = FIELD
+      write(*,*) 
+
+      ix5 = utl_fstlir(glace, iun3,ni3,nj3,nk3,-1,'',-1,-1,-1,'','LG')
+      write(*,*) 'variable = LG           : utl_fstlir : return = ', ix5
+      iy5 = utl_fstlir(neige, iun3,ni4,nj4,nk4,-1,'',-1,-1,-1,'',snowvar)
+      write(*,*) 'variable = ', snowvar, '           : utl_fstlir : return = ', iy5
+      iz5 = utl_fstlir(alb,   iun5,ni5,nj5,nk5,-1,'',-1,-1,-1,'','AL')
+      write(*,*) 'variable = AL           : utl_fstlir : return = ', iz5
+
+      ! int_CXGAIG: define the grid descriptors (integer form) of the
+      !          observation profile output grid
+      ! desired output = ig1OBS, ig2OBS, ig3OBS, ig4OBS
+      zig1 = 0.0d0
+      zig2 = 0.0d0
+      zig3 = 1.0d0
+      zig4 = 1.0d0
+
+      call int_cxgaig('L',ig1OBS,ig2OBS,ig3OBS,ig4OBS,zig1,zig2,zig3,zig4)
+      first = .false.
     end if
-
-    iz3 = fstinf(iun5,ni5,nj5,nk5,-1,'',-1,-1,-1,'','AL')
-    write(*,*) 'variable = AL           : fstinf : return = ', iz3
-
-    ! fstprm: get the description informations of the record given the key
-    ! success = 0
-    ! desired output = nix,njx,grtypx,igxx,ig1x,ig2x,ig3x,ig4x
-
-    write(*,*) 
-    ix4 = fstprm(ix3, dateo,deet,npas,ni3,nj3,nk3,nbits,datyp, &
-         ip1,ip2,ip3,typvar,nomvar,etiket,grtyp3,  &
-         ig13,ig23,ig33,ig43,swa,lng,dltf,ubc,ex1,ex2,ex3)
-    write(*,*) 'variable = LG           : fstprm : return = ', ix4
-
-    iy4 = fstprm(iy3, dateo,deet,npas,ni4,nj4,nk4,nbits,datyp, &
-         ip1,ip2,ip3,typvar,nomvar,etiket,grtyp4,  &
-         ig14,ig24,ig34,ig44,swa,lng,dltf,ubc,ex1,ex2,ex3)
-    write(*,*) 'variable = ', snowvar, '           : fstprm : return = ', iy4
-
-    iz4 = fstprm(iz3, dateo,deet,npas,ni5,nj5,nk5,nbits,datyp, &
-         ip1,ip2,ip3,typvar,nomvar,etiket,grtyp5,  &
-         ig15,ig25,ig35,ig45,swa,lng,dltf,ubc,ex1,ex2,ex3)
-    write(*,*) 'variable = AL           : fstprm : return = ', iz4
-
-    ! allocation of the field on the grid
-    allocate (glace(ni3,nj3))
-    allocate (neige(ni4,nj4))
-    allocate (alb  (ni5,nj5))
-
-    ! utl_fstlir: read records data (field on the grid) given the key
-    ! success = handle of the record
-    ! desired output = FIELD
-    write(*,*) 
-
-    ix5 = utl_fstlir(glace, iun3,ni3,nj3,nk3,-1,'',-1,-1,-1,'','LG')
-    write(*,*) 'variable = LG           : utl_fstlir : return = ', ix5
-    iy5 = utl_fstlir(neige, iun3,ni4,nj4,nk4,-1,'',-1,-1,-1,'',snowvar)
-    write(*,*) 'variable = ', snowvar, '           : utl_fstlir : return = ', iy5
-    iz5 = utl_fstlir(alb,   iun5,ni5,nj5,nk5,-1,'',-1,-1,-1,'','AL')
-    write(*,*) 'variable = AL           : utl_fstlir : return = ', iz5
-
-    ! int_CXGAIG: define the grid descriptors (integer form) of the
-    !          observation profile output grid
-    ! desired output = ig1OBS, ig2OBS, ig3OBS, ig4OBS
-    zig1 = 0.0d0
-    zig2 = 0.0d0
-    zig3 = 1.0d0
-    zig4 = 1.0d0
-
-    call int_cxgaig('L',ig1OBS,ig2OBS,ig3OBS,ig4OBS,zig1,zig2,zig3,zig4)
 
     ! int_EZGDEF: define the grid of the observations profiles (output grid)
     ! of type Y containing the lat-lon of profiles
@@ -4143,26 +4147,6 @@ contains
     iz10 = int_hInterpScalar(alb_intrpl,alb,interpDegree='NEAREST')
     write(*,*) 'variable = AL           : int_hInterpScalar  : return = ', iz10
 
-    ! fstfrm: close the standard files
-    ! success = 0
-    write(*,*) 
-    ix11 = fstfrm(iun3)
-    write(*,*) 'file = sfc4airs         : fstfrm : return = ', ix11
-    
-    iz11 = fstfrm(iun5)
-    write(*,*) 'file = sfc4airs_newalb  : fstfrm : return = ', iz11
- 
-    ! fclos: release the connections with the external files name
-    ! success = 0
-
-    write(*,*) 
-
-    ix12 = fclos(iun3)
-    write(*,*) 'file = sfc4airs         : fclos  : return = ', ix12
-
-    iz12 = fclos(iun5)
-    write(*,*) 'file = sfc4airs_newalb  : fclos  : return = ', iz12
-
     ! assign surface caracteristics to observation profiles
 
     do profileIndex = 1, nprf
@@ -4171,8 +4155,6 @@ contains
       tvs_surfaceParameters(headerIndex) % snow   = neige_intrpl(profileIndex,1)
       tvs_surfaceParameters(headerIndex) % albedo = alb_intrpl(profileIndex,1)
     end do
-
-    deallocate(glace,neige,alb)
 
   end subroutine tvs_interp_sfc
 
