@@ -3145,14 +3145,14 @@ contains
         !     get Hyperspectral IR emissivities
           emissivity(1) % emis_in(:) = 0.
           if (bgckMode) then
+            call utl_tmg_start(57,'emis_getIrEmissivity')
             call emis_getIrEmissivity (emissivity(1),tvs_nchan(sensorIndex),sensorIndex,profileCount,btCount,sensorHeaderIndexes)
+            call utl_tmg_stop(57)
           else
             call tvs_getHIREmissivities(sensorHeaderIndexes, obsSpaceData, emissivity(1))
           end if
-        end if
-        
+        end if     
         call tvs_getOtherEmissivities(tvs_chanProf(1:btCount,sensorIndex), sensorHeaderIndexes, sensorType, instrum, emissivity(1))
-        
         if (sensorType == sensor_id_mw) then
           if (allocated(tvs_emissivityFromTrl)) then
             ! Read surface emissivity from column when it's included as an analysis variable
@@ -3212,6 +3212,7 @@ contains
 
         if (.not. beSilent) write(*,*) 'before rttov_parallel_direct...', sensorIndex, profileCount, btCount
         nthreads = min(max_nthreads, btCount)
+        call utl_tmg_start(66,'rttov_parallel_direct')
         call rttov_parallel_direct(                  &
             errorStatus,                             & ! out
             tvs_opts(sensorIndex),                   & ! in
@@ -3222,7 +3223,7 @@ contains
             transmission,                            & ! inout
             radiances,                               & ! inout
             nthreads=nthreads      )
-        
+        call utl_tmg_stop(66)
         if (.not. beSilent) write(*,*) 'after rttov_parallel_direct...'
         if (errorStatus /= errorStatus_success) then
           write(*,*) 'Error in rttov_parallel_direct',errorStatus
@@ -3230,7 +3231,6 @@ contains
         end if
         
         !    2.4  Store hx in the structure tvs_radiance
-        
         do btIndex = 1, btCount
           channelIndex = tvs_chanProf(btIndex,sensorIndex) % chan
           tvs_radiance(headerIndex) % bt(channelIndex) = radiances % bt(btIndex)
@@ -3265,7 +3265,6 @@ contains
               tvs_emissivity(channelIndex,headerIndex) = emissivity(1) % emis_in(btIndex)
             end if
           end if
-          
         end do
 
         !    Deallocate memory
@@ -3280,6 +3279,7 @@ contains
             coefs=tvs_coefs(sensorIndex),&
             transmission=transmission,   &
             radiance=radiances,          &
+            emis_refl=emissivity,        &
             init=.true.)
         if (allocStatus /= 0) call utl_abort('tvs_rttov: memory deallocation error 1 in rttov_alloc_direct')
         if (atmsStyle) tvs_opts(sensorIndex) % scatt % hydrometeors =.true.
@@ -3784,6 +3784,7 @@ contains
     end if
 
     if (tvs_oldFashionIRSeaEmiss) then
+      call utl_tmg_start(61,'emi_sea')
       do profileIndex = 1, nprf
         !       find surface wind
         headerIndex = sensorHeaderIndexes(profileIndex)
@@ -3791,6 +3792,7 @@ contains
       end do
       ! find ocean emissivities  
       call emi_sea (em_oc, waven,satzang,wind_sfc,nprf,nchn)
+      call utl_tmg_stop(61)
     else
       thermal(:) = .true.
       call rttov_alloc_emis_refl(     &
