@@ -3200,6 +3200,7 @@ contains
 
         if (.not. beSilent) write(*,*) 'before rttov_parallel_direct...', sensorIndex, profileCount, btCount
         nthreads = min(max_nthreads, btCount)
+        call utl_tmg_start(66,'rttov_parallel_direct')
         call rttov_parallel_direct(                  &
             errorStatus,                             & ! out
             tvs_opts(sensorIndex),                   & ! in
@@ -3210,7 +3211,7 @@ contains
             transmission,                            & ! inout
             radiances,                               & ! inout
             nthreads=nthreads      )
-        
+        call utl_tmg_stop(66)
         if (.not. beSilent) write(*,*) 'after rttov_parallel_direct...'
         if (errorStatus /= errorStatus_success) then
           write(*,*) 'Error in rttov_parallel_direct',errorStatus
