@@ -1654,7 +1654,7 @@ contains
 
     ! 1.   Prepare atmospheric profiles for all tovs observation points for use in rttov
     ! .    -----------------------------------------------------------------------------
-    call tvs_fillProfiles(columnTrl,obsSpaceData,datestamp,"nl",beSilent)
+    call tvs_fillProfiles(columnTrl,obsSpaceData,datestamp,"nl",beSilent,bgckMode)
 
     if ( .not.beSilent ) call msg_memUsage('oop_tovs_nl')
 

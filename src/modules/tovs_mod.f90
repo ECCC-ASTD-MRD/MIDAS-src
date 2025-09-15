@@ -2564,7 +2564,7 @@ contains
   !--------------------------------------------------------------------------
   !  tvs_fillProfiles
   !--------------------------------------------------------------------------
-  subroutine tvs_fillProfiles(columnTrl, obsSpaceData, datestamp, profileType, beSilent)
+  subroutine tvs_fillProfiles(columnTrl, obsSpaceData, datestamp, profileType, beSilent, bgckMode_opt)
     !
     ! :Purpose:  to fill in tvs_profiles_nl structure before call to non-linear, 
     !            tangent-linear or adjoint of RTTOV
@@ -2576,7 +2576,8 @@ contains
     type(struct_obs),        intent(inout) :: obsSpaceData ! obsSpaceData structure
     integer,                 intent(in)    :: datestamp    ! CMC date stamp
     character(len=*),        intent(in)    :: profileType  ! profile type (could be 'nl' or 'tlad')
-    logical,                 intent(in)    :: beSilent     ! verbosity flag
+    logical,                 intent(in)    :: beSilent     !  verbosity flag
+    logical, optional,       intent(in)    :: bgckMode_opt ! background check mode
 
     ! Locals:
     integer :: instrum, iplatform
@@ -2594,6 +2595,7 @@ contains
     real(8), allocatable :: pressure_M(:,:)
     real(8), allocatable :: height(:,:)
     real(8), allocatable :: latitudes(:)
+    real(8), allocatable :: longitudes(:)
     real(8), allocatable :: ozone(:,:)
     character(len=4)     :: ozoneVarName
     real(8), allocatable :: clw   (:,:)
@@ -2607,11 +2609,15 @@ contains
     type(rttov_profile), pointer :: profiles(:)
     real(8), pointer :: column_ptr(:),column_ptrHU(:)
     real(8) :: zmax, wind
-
+    logical :: bgckMode
+    
     if ( .not. beSilent ) write(*,*) 'tvs_fillProfiles: Starting'
   
     if (tvs_headerEnd < 0) return    ! exit if there are no tovs data
 
+    bgckMode = .false.
+    if (present(bgckMode_opt)) bgckMode = bgckMode_opt
+    
     if ( tvs_numMWInstrumUsingCLW > 0 .and. .not. col_varExist(columnTrl,'LWCR') ) then
       call utl_abort('tvs_fillProfiles: if number of instrument to use CLW greater than zero, ' // &
                      'the LWCR variable must be included as an analysis variable in NAMSTATE. ')
@@ -2698,6 +2704,8 @@ contains
     year= ijour / 10000
     month = mod(ijour / 100,100)
     day = mod(ijour,100)
+    
+    if (bgckMode) call tvs_emis_read_climatology
 
     !  1.2   Read ozone climatology
 
@@ -2734,6 +2742,7 @@ contains
       allocate(sensorHeaderIndexes(profileCount))
       sensorHeaderIndexes(:) = -1
       allocate(latitudes(profileCount))
+      allocate(longitudes(profileCount))
       allocate(ozone(nlv_T,profileCount)) 
       allocate(pressure_T(nlv_T,profileCount))
       allocate(pressure_M(nlv_M,profileCount))
@@ -2795,13 +2804,13 @@ contains
               obsSpaceData, headerIndex, 0.d0)
         end if
         latitudes(profileCount) = obs_headElem_r(obsSpaceData,OBS_LAT,headerIndex) * MPC_DEGREES_PER_RADIAN_R8
+        longitudes(profileCount) = obs_headElem_r(obsSpaceData,OBS_LON,headerIndex) * MPC_DEGREES_PER_RADIAN_R8
         !1d-5 was chosen as a threshold because it is the high precision for latitudes in BUFR/BURP files
         if (latitudes(profileCount) > 90.d0 .and. (latitudes(profileCount)-90.d0) < 1.d-5) latitudes(profileCount) = 90.d0
         if (latitudes(profileCount) < -90.d0 .and. (-latitudes(profileCount)-90.d0) < 1.d-5) latitudes(profileCount) = -90.d0
         call validateRttovVariable(latitudes(profileCount), 'latitude', obsSpaceData, headerIndex, -90.d0, 90.d0) 
         
-        profiles(headerIndex) % longitude = obs_headElem_r(obsSpaceData,OBS_LON,headerIndex) * MPC_DEGREES_PER_RADIAN_R8
-
+        profiles(headerIndex) % longitude = longitudes(profileCount)
         surfTypeIsWater(profileCount) = ( tvs_ChangedStypValue(obsSpaceData,headerIndex) == surftype_sea )
 
         do levelIndex = 1, nlv_M
@@ -2980,6 +2989,8 @@ contains
         end if  ! runObsOperatorWithHydrometeors
       end do ! profileIndex
 
+      if (bgckMode .and. tvs_isInstrumHyperSpectral(tvs_coefs(sensorIndex) % coef % id_inst)) call tvs_interp_sfc(profileCount, latitudes, longitudes, sensorHeaderIndexes)
+
       ! Extract emissivity from background column object to be used in the computation
       ! of non-linear RTTOV
       if (col_varExist(columnTrl, 'EMMW')) then
@@ -2990,6 +3001,7 @@ contains
       deallocate(pressure_M)
       if (allocated(ozone)) deallocate(ozone)
       deallocate(latitudes)
+      deallocate(longitudes)
       deallocate(sensorHeaderIndexes)
       if (allocated(clw)) then
         deallocate(clw)
@@ -3090,9 +3102,6 @@ contains
     !   1.  Get number of threads available and allocate memory for some variables
 
     max_nthreads = mmpi_numThread
-
-    !   1.1   Read surface information
-    if (bgckMode) call tvs_emis_read_climatology
       
     !  loop over all obs.
     obs_loop: do headerIndex = 1, tvs_headerEnd
@@ -3725,30 +3734,26 @@ contains
     integer :: allocStatus
     integer :: channelIndex, profileIndex, headerIndex, errorStatus
     integer :: btIndex
-    integer :: ilat(nprf), ilon(nprf), surfType(nprf)
-    real(8) :: latitudes(nprf), longitudes(nprf), satzang(nprf)
-    real(8) :: wind_sfc(nprf), f_low(nprf), waven(nchn), em_oc(nchn,nprf), emi_mat(nchn,20)
+    integer :: surfType(nprf)
+    real(8) :: satzang(nprf)
+    real(8) :: wind_sfc(nprf), waven(nchn), em_oc(nchn,nprf), emi_mat(nchn,20)
     logical :: thermal(btCount)
     type(rttov_geometry) :: geometry(nprf)
     type(rttov_emis_refl), pointer :: emissivity(:)
     real(8) :: uOfWLandWSurfaceEmissivity(btcount)
     
     ! Information to extract (transvidage)
-    ! latitudes(nprf) -- latitude (-90 to 90)
-    ! longitudes(nprf) -- longitude (0 to 360)
     ! satzang(nprf) -- satellite zenith angle (deg)
 
     do profileIndex = 1, nprf
       headerIndex = sensorHeaderIndexes(profileIndex)
-      latitudes(profileIndex)  = tvs_profiles_nl(headerIndex) % latitude
-      longitudes(profileIndex) = tvs_profiles_nl(headerIndex) % longitude
       satzang(profileIndex)    = tvs_profiles_nl(headerIndex) % zenangle
     end do
 
     surfem1 % calc_emis(:) = .false.
     
     !  Assign surface properties from grid to profiles
-    call tvs_interp_sfc(ilat,ilon, nprf,latitudes,longitudes,sensorHeaderIndexes)
+    !call tvs_interp_sfc(nprf,latitudes,longitudes,sensorHeaderIndexes)
 
     !  Find the sensor bands (central) wavenumbers
     do channelIndex = 1, nchn      
@@ -3895,20 +3900,13 @@ contains
       end if
       
     end do
-    
-    ! Find the regional water fraction (here in a 15x15 pixel box centered on profile)
-    call tvs_pcnt_box (f_low, nprf, ilat, ilon, 7)
-
-    do profileIndex = 1, nprf
-      tvs_surfaceParameters(sensorHeaderIndexes(profileIndex)) % pcnt_reg = f_low(profileIndex)
-    end do
 
   end subroutine emis_getIrEmissivity
 
   !--------------------------------------------------------------------------
   !  tvs_interp_sfc
   !--------------------------------------------------------------------------
-  subroutine tvs_interp_sfc (ilat, ilon, nprf, latitudes, longitudes, sensorHeaderIndexes,skipAlbedo_opt)
+  subroutine tvs_interp_sfc (nprf, latitudes, longitudes, sensorHeaderIndexes,skipAlbedo_opt)
     !
     ! :Purpose: Associate surface albedo, ice fraction, snow depth 
     !           and ceres surface type and water fraction to observations profiles.
@@ -3917,8 +3915,6 @@ contains
 
     ! Arguments:
     integer,           intent(in)  :: nprf                      ! number of profiles
-    integer,           intent(out) :: ilat(nprf)                ! y-coordinate of profile
-    integer,           intent(out) :: ilon(nprf)                ! x-coordinate of profile 
     real(8),           intent(in)  :: latitudes(nprf)           ! latitude (-90s to 90n)
     real(8),           intent(in)  :: longitudes(nprf)          ! longitude (0 to 360)
     integer,           intent(in)  :: sensorHeaderIndexes(nprf) ! header indexes of radiance observations for the currently processed sensor
@@ -3949,6 +3945,8 @@ contains
     integer, external  :: fnom,fstouv,fstinf,fstprm,fstfrm,fclos
     integer, external  :: ezqkdef,ezdefset
     real(8)            :: zig1,zig2,zig3,zig4
+    real(8)            :: f_low(nprf)
+    integer            :: ilat(nprf), ilon(nprf)
     integer, save      :: ig1obs,ig2obs,ig3obs,ig4obs
     real (8)           :: alat, alon, zzlat, zzlon
     logical            :: skipAlbedo
@@ -4001,9 +3999,15 @@ contains
       headerIndex = sensorHeaderIndexes(profileIndex)
       tvs_surfaceParameters(headerIndex) % landType = surfaceType(ilon(profileIndex),ilat(profileIndex))
       tvs_surfaceParameters(headerIndex) % pcnt_wat = waterFraction(ilon(profileIndex),ilat(profileIndex))
-
     end do
 
+    ! Find the regional water fraction (here in a 15x15 pixel box centered on profile)
+    call tvs_pcnt_box (f_low, nprf, ilat, ilon, 7)
+    do profileIndex = 1, nprf
+      headerIndex = sensorHeaderIndexes(profileIndex)
+      tvs_surfaceParameters(headerIndex) % pcnt_reg = f_low(profileIndex)
+    end do
+    
     if (skipAlbedo) return
     
     !  For ice, snow and albedo variables -------------
