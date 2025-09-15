@@ -2690,6 +2690,8 @@ contains
     year= ijour / 10000
     month = mod(ijour / 100,100)
     day = mod(ijour,100)
+    
+    if (bgckMode) call tvs_emis_read_climatology
 
     if (bgckMode) call tvs_emis_read_climatology
 
@@ -2953,6 +2955,7 @@ contains
         countIrObs = countIrObs + 1
         IrHeaderIndexesList(countIrObs) = headerIndex
       end if
+
       ! Extract emissivity from background column object to be used in the computation
       ! of non-linear RTTOV
       if (col_varExist(columnTrl, 'EMMW')) then
@@ -3955,6 +3958,13 @@ contains
       tvs_surfaceParameters(headerIndex) % pcnt_reg = f_low(profileIndex)
     end do
 
+    ! Find the regional water fraction (here in a 15x15 pixel box centered on profile)
+    call tvs_pcnt_box (f_low, nprf, ilat, ilon, 7)
+    do profileIndex = 1, nprf
+      headerIndex = sensorHeaderIndexes(profileIndex)
+      tvs_surfaceParameters(headerIndex) % pcnt_reg = f_low(profileIndex)
+    end do
+    
     if (skipAlbedo) return
 
     !  For ice, snow and albedo variables -------------
