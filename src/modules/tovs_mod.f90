@@ -3066,10 +3066,9 @@ contains
     integer :: channelIndex
     integer :: hydroChannelsCount
     integer :: profileCount
-    integer :: profileIndex, levelIndex, btIndex, headerIndex
+    integer :: levelIndex, btIndex, headerIndex
     integer :: instrum
     integer :: sensorType        ! sensor type (1=infrared; 2=microwave; 3=high resolution; 4=polarimetric)
-    integer, allocatable :: sensorHeaderIndexes(:)
     integer :: surfaceType
     type (rttov_emis_refl), pointer  :: emissivity(:)     ! emissivity structure with input and output
     type (rttov_radiance) :: radiances
@@ -3413,8 +3412,8 @@ contains
     ! Locals:
     integer :: returnCode
     real(8) :: mWAtlasSurfaceEmissivity(size(chanprof))
-    integer :: btCount, profileCount
-    integer :: profileIndex, btIndex
+    integer :: btCount
+    integer :: btIndex
     
     if (useMWEmissivityAtlas) then
 
@@ -3546,7 +3545,6 @@ contains
          0.9192775350344998d0,-1.0369254272157462D-03, 2.8000594542037504D-05 ], (/Nparm,2,MaxWn/))
 
     real(8) :: a(MaxChan), b(MaxChan), cc(MaxChan)
-    real(8) :: ww
     integer :: bandIndex, channelIndex
 
     do channelIndex = 1 , nChannels
@@ -3705,7 +3703,7 @@ contains
     integer :: btIndex
     integer :: surfType
     real(8) :: satzang
-    real(8) :: wind_sfc, waven(nchn), em_oc(nchn), emi_mat(nchn,20)
+    real(8) :: wind_sfc, em_oc(nchn), emi_mat(nchn,20)
     logical :: thermal(btCount)
     type(rttov_geometry) :: geometry(1)
     type(rttov_emis_refl), pointer :: emissivity(:)
@@ -4610,7 +4608,7 @@ contains
   !--------------------------------------------------------------------------
   !  tvs_writeJacobianAscii
   !--------------------------------------------------------------------------
-  subroutine tvs_writeJacobianAscii(jacobian, jacobian_emiss, profiles, chanprof, obsSpaceData, satelliteName, instrumentName, &
+  subroutine tvs_writeJacobianAscii(jacobian, jacobian_emiss, profiles, obsSpaceData, satelliteName, instrumentName, &
                                     bodyIndexFromBtIndex, headerIndex, btCount, withMWHydro_opt)
     !
     ! :Purpose: Write the computed Jacobian into ASCII files
@@ -4625,8 +4623,7 @@ contains
     type(struct_obs),                intent(in)    :: obsSpaceData             ! ObsSpaceData structure
     character(len=15),               intent(in)    :: satelliteName            ! Satellite Name
     character(len=15),               intent(in)    :: instrumentName           ! Instrument Name
-    type (rttov_profile), pointer,   intent(in)    :: profiles(:)              ! Input profiles from background state
-    type (rttov_chanprof),           intent(in)    :: chanprof(:)              ! Chanprof structure    
+    type (rttov_profile), pointer,   intent(in)    :: profiles(:)              ! Input profiles from background state    
     integer,                         intent(in)    :: headerIndex              ! Sensor obsSpaceData header index
     logical, optional,               intent(in)    :: withMWHydro_opt          ! 
    
@@ -4929,7 +4926,7 @@ contains
                                           tvs_mwInstrumHydro_tl
       atmsStyle = runObsOperatorWithClw_tl .and. runObsOperatorWithHydrometeors_tl
       
-      call tvs_setupPointers2(runObsOperatorWithHydrometeors_tl, sensorIndex, headerIndex,  &
+      call tvs_setupPointers(runObsOperatorWithHydrometeors_tl, sensorIndex, headerIndex,  &
           btCount, btCountHydro, hydroChannelsCount, obsSpaceData)
       
       if (btCount == 0 .and. btCountHydro == 0) cycle  obs_loop
@@ -5363,7 +5360,7 @@ contains
                                           tvs_isInstrumHydro(tvs_instruments(sensorIndex)) .and. &
                                           tvs_mwInstrumHydro_tl
       atmsStyle = runObsOperatorWithClw_ad .and. runObsOperatorWithHydrometeors_ad 
-      call tvs_setupPointers2(runObsOperatorWithHydrometeors_ad, sensorIndex, headerIndex, btCount, btCountHydro, &
+      call tvs_setupPointers(runObsOperatorWithHydrometeors_ad, sensorIndex, headerIndex, btCount, btCountHydro, &
           hydroChannelsCount, obsSpaceData)
       
       if (btCount == 0 .and. btCountHydro == 0) cycle obs_loop
@@ -5811,7 +5808,7 @@ contains
                                          col_varExist(columnTrlOnAnlIncLev,'IWCR') .and. &
                                          tvs_isInstrumHydro(tvs_instruments(sensorIndex))
       
-      call tvs_setupPointers2(runObsOperatorWithHydrometeors_k, sensorIndex, headerIndex, btCount, btCountHydro, &
+      call tvs_setupPointers(runObsOperatorWithHydrometeors_k, sensorIndex, headerIndex, btCount, btCountHydro, &
           hydroChannelsCount, obsSpaceData)
       
       if (btCount == 0 .and. btCountHydro == 0) cycle obs_loop
@@ -5888,7 +5885,7 @@ contains
         end if
   
         ! Write Jacobian to ASCII files
-        call tvs_writeJacobianAscii(profiles_k, emissivity_k, profiles, tvs_chanProf(1:btCount,sensorIndex), &
+        call tvs_writeJacobianAscii(profiles_k, emissivity_k, profiles, &
             obsSpaceData, tvs_satelliteName(sensorIndex), tvs_instrumentName(sensorIndex), &
             tvs_bodyIndexFromBtIndex(:,sensorIndex), headerIndex, btCount)
 
@@ -5978,7 +5975,7 @@ contains
         end if
   
         ! Write Jacobian to ASCII files
-        call tvs_writeJacobianAscii(profiles_k, emissivity_k, profiles, tvs_chanProfHydro(1:btCountHydro,sensorIndex), &
+        call tvs_writeJacobianAscii(profiles_k, emissivity_k, profiles, &
             obsSpaceData, tvs_satelliteName(sensorIndex), tvs_instrumentName(sensorIndex), &
             tvs_bodyIndexFromBtIndexHydro(:,sensorIndex), headerIndex, btCountHydro, withMWHydro_opt=.true.)
 
