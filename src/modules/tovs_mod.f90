@@ -3201,20 +3201,18 @@ contains
           call utl_abort('tvs_rttov')
         end if
 
-        if (.not. beSilent) write(*,*) 'before rttov_parallel_direct...', sensorIndex, profileCount, btCount
+        if (.not. beSilent) write(*,*) 'before rttov_parallel_direct...', sensorIndex, btCount
         nthreads = min(max_nthreads, btCount)
-        call utl_tmg_start(66,'rttov_parallel_direct')
         call rttov_parallel_direct(                  &
             errorStatus,                             & ! out
             tvs_opts(sensorIndex),                   & ! in
             tvs_coefs(sensorIndex),                  & ! in
             tvs_chanProf(1:btCount,sensorIndex),     & ! in
-            tvs_profiles_nl(sensorHeaderIndexes(:)), & ! in
+            tvs_profiles_nl(headerIndex:headerIndex),& ! in
             emissivity,                              & ! inout
             transmission,                            & ! inout
             radiances,                               & ! inout
             nthreads=nthreads      )
-        call utl_tmg_stop(66)
         if (.not. beSilent) write(*,*) 'after rttov_parallel_direct...'
         if (errorStatus /= errorStatus_success) then
           write(*,*) 'Error in rttov_parallel_direct',errorStatus
@@ -3454,6 +3452,7 @@ contains
       end if
 
       btCount = size(chanprof)
+
       do btIndex = 1, btCount !loop on channels
         ! Now we have 0.75 in originalEmissivity(:) for land and sea ice
         ! and the MW atlas emissivity in mWAtlasSurfaceEmissivity(:)
@@ -3571,6 +3570,7 @@ contains
              - (angle- theta(3,bandIndex))**2.d0 ) / CC(channelIndex))
 
     end do
+      
 
 
   end subroutine comp_ir_emiss
@@ -3729,7 +3729,6 @@ contains
 
       !  Get the CERES emissivity matrix for all sensor wavenumbers and surface types
       call ceres_ematrix(emi_mat, tvs_coefs(sensorIndex) % coef % ff_cwn, nchn)
-
     else
 
       !  Get the Camel V2 emissivity climatology
@@ -3812,7 +3811,6 @@ contains
             ( 1.d0 - tvs_surfaceParameters(headerIndex) % pcnt_wat ) * emi_mat(channelIndex,tvs_surfaceParameters(headerIndex) % landType)
       end do
     else
-
       !       if water and CMC ice present then sea ice
       if (tvs_profiles_nl(headerIndex) % skin(1) % surftype == surftype_sea .and. tvs_surfaceParameters(headerIndex) % ice > 0.001) tvs_profiles_nl(headerIndex) % skin(1) % surftype = surftype_seaice
       !       if land and CMC snow present then snow
@@ -4698,7 +4696,6 @@ contains
 
     obsIdo = obs_headPrimaryKey(obsSpaceData, headerIndex)
     do btIndex = 1, btCount
-
       bodyIndex = bodyIndexFromBtIndex(btIndex)
 
       if (bodyIndex > 0) then
@@ -4857,12 +4854,11 @@ contains
     integer,              intent(out)    :: btCount                        ! number of BTs simulated using RTTOV
     integer,              intent(out)    :: btCountHydro                   ! number of BTs simulated using Hydrometeors
     integer,              intent(out)    :: hydroChannelsCount             ! number of channels simulated using Hydrometeors
-    integer,              intent(out)    :: sensorHeaderIndexes(:)         ! indexes of radiance observations for the currently processed sensor
     type(struct_obs),     intent(inout)  :: obsSpaceData                   ! obsSpaceData structure
     logical, optional,    intent(in)     :: irBgckMode_opt                 ! background check mode option
 
     ! Locals:
-    integer :: hydroSensorIndex, channelIndex, profileCount
+    integer :: hydroSensorIndex, channelIndex
     integer :: btIndex, profileIndex, bodyIndex, bodyIndexBeg, bodyIndexEnd
     integer :: channelNumber
     logical :: irBgckMode
@@ -4902,22 +4898,13 @@ contains
       end if
     end if
 
-    profileCount = 0
-   
-    if (tvs_lsensor(headerIndex) == sensorIndex) then
-      profileCount = profileCount + 1
-      sensorHeaderIndexes(profileCount) = headerIndex
-    end if
-   
-    if (profileCount == 0) return
-
     if (irBgckMode) then
-      btCount = profileCount * tvs_nchan(sensorIndex)
+      btCount = tvs_nchan(sensorIndex)
       btCountHydro = 0
     else
-      btCount = tvs_countRadiances(sensorHeaderIndexes, obsSpaceData)
+      btCount = tvs_countRadiances(headerIndex, obsSpaceData)
       if (runObsOperatorWithHydrometeors) then
-        btCountHydro = tvs_countRadiancesHydro(sensorHeaderIndexes, obsSpaceData, &
+        btCountHydro = tvs_countRadiancesHydro(headerIndex, obsSpaceData, &
             tvs_channelsHydro(hydroSensorIndex,1:hydroChannelsCount), sensorIndex)
       else
         btCountHydro = 0
@@ -4925,51 +4912,45 @@ contains
       btCount = btCount - btCountHydro
     end if
     
-    !if (tvs_bodyIndexFromBtIndex(1,sensorIndex) == -1) then
-      if (irBgckMode) then
-        btIndex = 0
-        do profileIndex = 1, profileCount
-          do channelIndex = 1, tvs_nchan(sensorIndex)
-            btIndex = btIndex + 1
-            tvs_chanprof(btIndex,sensorIndex) % prof = profileIndex
-            tvs_chanprof(btIndex,sensorIndex) % chan = channelIndex
-          end do
-        end do
+    if (irBgckMode) then
+      btIndex = 0
+      do channelIndex = 1, tvs_nchan(sensorIndex)
+        btIndex = btIndex + 1
+        tvs_chanprof(btIndex,sensorIndex) % prof = profileIndex
+        tvs_chanprof(btIndex,sensorIndex) % chan = channelIndex
+      end do
         
-        do profileIndex = 1, profileCount
-          !headerIndex = sensorHeaderIndexes(profileIndex)
-          if (headerIndex <= 0) cycle
-          bodyIndexBeg = obs_headElem_i(obsSpaceData,OBS_RLN,headerIndex)
-          bodyIndexEnd = obs_headElem_i(obsSpaceData,OBS_NLV,headerIndex) + bodyIndexBeg - 1
-          do bodyIndex = bodyIndexBeg, bodyIndexEnd
-            call tvs_getChannelNumIndexFromPPP(obsSpaceData, headerIndex, bodyIndex, &
-                channelNumber, channelIndex )
-            if (channelIndex > 0) then
-              tvs_bodyIndexFromBtIndex((profileIndex-1)*tvs_nchan(sensorIndex)+channelIndex,sensorIndex) = bodyIndex
-            else
-              write(*,*) 'tvs_rttov: strange channel number',channelNumber
-            end if
-          end do
-        end do
-      else
-        if (btCountHydro > 0) then
-          call tvs_getChanprof(sensorHeaderIndexes, obsSpaceData, tvs_chanProf(1:btCount,sensorIndex), &
-              iptobs_cma_opt = tvs_bodyIndexFromBtIndex(:,sensorIndex), &
-              channelList_opt=tvs_channelsHydro(hydroSensorIndex,1:hydroChannelsCount), &
-              excludeChannelsFromList_opt=.true.)
+      bodyIndexBeg = obs_headElem_i(obsSpaceData,OBS_RLN,headerIndex)
+      bodyIndexEnd = obs_headElem_i(obsSpaceData,OBS_NLV,headerIndex) + bodyIndexBeg - 1
+      do bodyIndex = bodyIndexBeg, bodyIndexEnd
+        call tvs_getChannelNumIndexFromPPP(obsSpaceData, headerIndex, bodyIndex, &
+            channelNumber, channelIndex )
+        if (channelIndex > 0) then
+          tvs_bodyIndexFromBtIndex((profileIndex-1)*tvs_nchan(sensorIndex)+channelIndex,sensorIndex) = bodyIndex
         else
-          call tvs_getChanprof(sensorHeaderIndexes, obsSpaceData, tvs_chanProf(1:btCount,sensorIndex), &
-              iptobs_cma_opt = tvs_bodyIndexFromBtIndex(:,sensorIndex))
+          write(*,*) 'tvs_rttov: strange channel number',channelNumber
         end if
+      end do
+
+    else
+      if (btCountHydro > 0) then
+        call tvs_getChanprof(headerIndex, obsSpaceData, tvs_chanProf(1:btCount,sensorIndex), &
+            iptobs_cma_opt = tvs_bodyIndexFromBtIndex(:,sensorIndex), &
+            channelList_opt=tvs_channelsHydro(hydroSensorIndex,1:hydroChannelsCount), &
+            excludeChannelsFromList_opt=.true.)
+      else
+        call tvs_getChanprof(headerIndex, obsSpaceData, tvs_chanProf(1:btCount,sensorIndex), &
+            iptobs_cma_opt = tvs_bodyIndexFromBtIndex(:,sensorIndex))
       end if
-    !end if
+    end if
+   
     if (btCountHydro > 0) then
-      call tvs_getChanprof(sensorHeaderIndexes, obsSpaceData, tvs_chanProfHydro(1:btCountHydro,sensorIndex), &
+      call tvs_getChanprof(headerIndex, obsSpaceData, tvs_chanProfHydro(1:btCountHydro,sensorIndex), &
           iptobs_cma_opt = tvs_bodyIndexFromBtIndexHydro(:,sensorIndex), &
           channelList_opt=tvs_channelsHydro(hydroSensorIndex,1:hydroChannelsCount))
     end if
     
-  end subroutine tvs_setupPointers2
+  end subroutine tvs_setupPointers
 
   !--------------------------------------------------------------------------
   !  tvs_rttov_tl
@@ -4989,6 +4970,7 @@ contains
     type(struct_vco), pointer :: vco_anl
     integer :: allocStatus
     integer :: sensorIndex
+    integer :: hydroChannelsCount
     integer :: ilowlvl_M,ilowlvl_T,headerIndex,nlv_M,nlv_T
     integer :: topThermo
     character(len=4) :: ozoneVarName
@@ -5230,7 +5212,7 @@ contains
                                               tvs_nsensors, tvs_lsensor, tvs_instrumentName, &
                                               tvs_maxChannelNumber, tvs_channelOffset, tvs_ichan, surfType, &
                                               emissivityProfDt_opt = tvs_emissivityFromTrl)
-            deallocate(surfTypes)
+            !deallocate(surfTypes)
           else if (tvs_useSfcEmissObsSpace) then
 
             ! Setup the surface emissivity from obsSpaceData Object
@@ -5353,7 +5335,7 @@ contains
             tvs_opts(sensorIndex),                           & ! in
             tvs_coefs(sensorIndex),                          & ! in
             tvs_chanProfHydro(1:btCountHydro,sensorIndex),   & ! in
-            profiles(sensorHeaderIndexes(:)),                & ! in
+            profiles(headerIndex:headerIndex),               & ! in
             profiles_tl,                                     & ! inout
             emissivity,                                      & ! in
             emissivity_tl,                                   & ! inout
@@ -5612,7 +5594,7 @@ contains
                                         tvs_nsensors, tvs_lsensor, tvs_instrumentName,                &
                                         tvs_maxChannelNumber, tvs_channelOffset, tvs_ichan, surfType, &
                                         emissivityProfDt_opt = tvs_emissivityFromTrl)
-            deallocate(surfTypes)
+            !deallocate(surfTypes)
           else if (tvs_useSfcEmissObsSpace) then
 
             ! Setup the surface emissivity from obsSpaceData Object
@@ -5801,7 +5783,7 @@ contains
                                           tvs_nsensors, tvs_lsensor, tvs_instrumentName, &
                                           tvs_maxChannelNumber, tvs_channelOffset, tvs_ichan, surfType, &
                                           columProfAd_opt = columnAnlInc)
-        deallocate(surfTypes)
+        !deallocate(surfTypes)
       end if
 
       if (btCount > 0) then
@@ -6058,6 +6040,7 @@ contains
         call tvs_writeJacobianAscii(profiles_k, emissivity_k, profiles, &
             obsSpaceData, tvs_satelliteName(sensorIndex), tvs_instrumentName(sensorIndex), &
             bodyIndexFromBtIndex, headerIndex, btCount)
+            tvs_bodyIndexFromBtIndex(:,sensorIndex), headerIndex, btCount)
 
         ! deallocate profiledata structures
         call rttov_alloc_k(                  &

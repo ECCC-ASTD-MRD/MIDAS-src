@@ -53,7 +53,6 @@ contains
     write(*,*) 'sse_emissFromObsSpace: Use emissivity from obsSpaceData'
 
     btCount = size(chanprof)
-
     do btIndex = 1, btCount !loop on channels
       bodyIndex = bodyIndexFromBtIndex(btIndex)
       emissObsSpace = obs_bodyElem_r(obsspacedata, OBS_SEM, bodyIndex)
