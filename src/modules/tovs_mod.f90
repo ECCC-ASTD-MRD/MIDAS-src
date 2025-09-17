@@ -2338,7 +2338,7 @@ contains
     logical,    optional, intent(in)  :: excludeChannelsFromList_opt ! .true. to exclude channels from list; .false. to select them  
 
     ! Locals:
-    integer :: btCount, profileIndex, bodyIndexBeg, bodyIndexEnd, bodyIndex, channelNumber
+    integer :: btCount, bodyIndexBeg, bodyIndexEnd, bodyIndex, channelNumber
     integer :: channelIndex
     logical :: isChannelInList, excludeChannelsFromList, selected
 
@@ -2369,7 +2369,7 @@ contains
           end if
           if (selected) then
             btCount = btCount + 1
-            chanprof(btCount) % prof = profileIndex
+            chanprof(btCount) % prof = 1
             chanprof(btCount) % chan = channelIndex
             if (present(iptobs_cma_opt)) iptobs_cma_opt(btCount) = bodyIndex
           end if
@@ -3065,7 +3065,6 @@ contains
     integer :: sensorIndex
     integer :: channelIndex
     integer :: hydroChannelsCount
-    integer :: profileCount
     integer :: levelIndex, btIndex, headerIndex
     integer :: instrum
     integer :: sensorType        ! sensor type (1=infrared; 2=microwave; 3=high resolution; 4=polarimetric)
@@ -3103,7 +3102,6 @@ contains
 
       sensorType = tvs_coefs(sensorIndex) % coef % sensor_type
       instrum = tvs_coefs(sensorIndex) % coef % id_inst
-      profileCount = 1
       call tvs_setupPointers(runObsOperatorWithHydrometeors, sensorIndex, headerIndex, btCount, btCountHydro, &
           hydroChannelsCount, obsSpaceData, &
           irBgckMode_opt= (bgckMode .and. tvs_isInstrumHyperSpectral(instrum) ) )
@@ -3149,17 +3147,12 @@ contains
             ! Read surface emissivity from column when it's included as an analysis variable
 
             ! Set the default surface emissivity values
-            !allocate(surfaceTypes(size(tvs_profiles_nl)))
-            !do profileIndex = 1, size(tvs_profiles_nl)
-            !  surfaceTypes(profileIndex) = tvs_profiles_nl(profileIndex) % skin(1) % surftype
-            !end do
             surfaceType = tvs_profiles_nl(headerIndex) % skin(1) % surftype
             ! Setup the surface emissivity from column object to rttov emissivity
             call sse_setupEmissivityfromState(emissivity(1), obsSpaceData, tvs_bodyIndexFromBtIndex(:,sensorIndex), tvs_chanProf(1:btCount,sensorIndex), headerIndex, &
                 tvs_nsensors, tvs_lsensor, tvs_instrumentName, &
                 tvs_maxChannelNumber, tvs_channelOffset, tvs_ichan, surfaceType, &
                 emissivityProfDt_opt = tvs_emissivityFromTrl)
-            !deallocate(surfaceTypes)
           else if (tvs_useSfcEmissObsSpace) then
 
             ! Setup the surface emissivity from obsSpaceData Object 
@@ -4633,11 +4626,12 @@ contains
     character(len=1024)            :: fileName
     integer                        :: btIndex, bodyIndex
     integer(8)                     :: obsIdd, obsIdo
-    integer                        :: err, iunit, numLev, numLay
+    integer                        :: err, numLev, numLay, iunit
     integer, external              :: fnom, fclos
     character(len = 12), parameter :: dirName = 'tvs_jacobian'
     logical                        :: withMWHydro
-
+    logical                        :: fileExists
+    
     if (present(withMWHydro_opt)) then
       withMWHydro = withMWHydro_opt
     else
@@ -4650,20 +4644,29 @@ contains
     if (err /= CLIB_OK ) then
       err = clib_mkdir_r(trim(dirName))
     end if
-
+    
     write(cmyidy,'(I4.4)') (mmpi_myidy + 1)
     write(cmyidx,'(I4.4)') (mmpi_myidx + 1)
     cmyid = trim(cmyidx) // '_' // trim(cmyidy)
-
     if (withMWHydro) then
       fileName = 'tvs_jacobian_withMWHYdro_' // trim(satelliteName) //'_'// trim(instrumentName) //'_'// cmyid
     else
       fileName = 'tvs_jacobian_' // trim(satelliteName) //'_'// trim(instrumentName) //'_'// cmyid
     end if
-    iunit = 0
-    err = fnom(iunit, trim(dirName) // '/' // trim(fileName), 'FTN+SEQ+R/W', 0)
+    fileName = trim(dirName) // '/' // trim(fileName)
+    
+    err = fnom(iunit, trim(fileName), 'FTN+SEQ+R/W', 0)
     if (err /= 0) then 
-      call utl_abort('tvs_writeJacobianAscii: Error writing Jacobian files')
+      call utl_abort('tvs_writeJacobianAscii: Error in fnom creating Jacobian outputfile ' // trim(filename))
+    end if
+    close(iunit)
+    inquire(file=fileName, exist=fileExists)
+    if (fileExists) then
+      open(file= trim(fileName), unit=iunit, position='APPEND', &
+          action='WRITE', form='FORMATTED', access='SEQUENTIAL', status='OLD')
+    else
+      open(file= trim(fileName), unit=iunit, position='APPEND', &
+          action='WRITE', form='FORMATTED', access='SEQUENTIAL', status='NEW')
     end if
     
     obsIdo = obs_headPrimaryKey(obsSpaceData, headerIndex)
@@ -4727,7 +4730,7 @@ contains
 
     ! Locals:
     integer :: hydroSensorIndex, channelIndex
-    integer :: btIndex, profileIndex, bodyIndex, bodyIndexBeg, bodyIndexEnd
+    integer :: btIndex, bodyIndex, bodyIndexBeg, bodyIndexEnd
     integer :: channelNumber
     logical :: irBgckMode
     integer :: maxChans
@@ -4784,7 +4787,7 @@ contains
       btIndex = 0
       do channelIndex = 1, tvs_nchan(sensorIndex)
         btIndex = btIndex + 1
-        tvs_chanprof(btIndex,sensorIndex) % prof = profileIndex
+        tvs_chanprof(btIndex,sensorIndex) % prof = 1
         tvs_chanprof(btIndex,sensorIndex) % chan = channelIndex
       end do
         
@@ -4794,7 +4797,7 @@ contains
         call tvs_getChannelNumIndexFromPPP(obsSpaceData, headerIndex, bodyIndex, &
             channelNumber, channelIndex )
         if (channelIndex > 0) then
-          tvs_bodyIndexFromBtIndex((profileIndex-1)*tvs_nchan(sensorIndex)+channelIndex,sensorIndex) = bodyIndex
+          tvs_bodyIndexFromBtIndex(channelIndex,sensorIndex) = bodyIndex
         else
           write(*,*) 'tvs_rttov: strange channel number',channelNumber
         end if
@@ -5061,16 +5064,11 @@ contains
             ! Set the default surface emissivity values
 
             ! Setup the emissivity_tl from column object
-            !allocate(surfTypes(size(profiles)))
-            !do profileIndex =  1, size(profiles)
-            !  surfTypes(profileIndex) =   profiles(profileIndex) % skin(1) % surftype
-            !end do
             surfType = profiles(headerIndex) % skin(1) % surftype
             call sse_setupEmissivityfromState(emissivity(1), obsSpaceData, tvs_bodyIndexFromBtIndex(:,sensorIndex), tvs_chanProf(1:btCount,sensorIndex), headerIndex, &
                                               tvs_nsensors, tvs_lsensor, tvs_instrumentName, &
                                               tvs_maxChannelNumber, tvs_channelOffset, tvs_ichan, surfType, &
                                               emissivityProfDt_opt = tvs_emissivityFromTrl)
-            !deallocate(surfTypes)
           else if (tvs_useSfcEmissObsSpace) then
   
             ! Setup the surface emissivity from obsSpaceData Object 
@@ -5084,14 +5082,9 @@ contains
         !  2.3  Compute tl radiance with rttov_tl
         
         if (col_varExist(columnAnlInc, 'EMMW') .and. sensorType == sensor_id_mw) then
-          !allocate(surfTypes(size(profiles)))
-          !do profileIndex =  1, size(profiles)
-          !  surfTypes(profileIndex) = profiles(profileIndex) % skin(1) % surftype
-          !end do
           surfType = profiles(headerIndex) % skin(1) % surftype
           call sse_setupEmissivityfromState(emissivity_tl(1), obsSpaceData, tvs_bodyIndexFromBtIndex(:,sensorIndex), tvs_chanProf(1:btCount,sensorIndex), headerIndex, &
               tvs_nsensors, tvs_lsensor, tvs_instrumentName, tvs_maxChannelNumber, tvs_channelOffset, tvs_ichan, surfType, columProfTl_opt  = columnAnlInc)
-          !deallocate(surfTypes)
         else
           emissivity_tl(1) % emis_in(:) = 0.0d0
         end if
@@ -5301,7 +5294,7 @@ contains
     type(rttov_emis_refl), pointer :: emissivity_ad(:) 
     type(rttov_transmission) :: transmission,transmission_ad
     type(rttov_radiance) :: radiances_ad, radiances
-    type(rttov_profile), pointer  :: profiles_ad(:) ! ad profiles buffer used in rttov calls
+    type(rttov_profile)  :: profiles_ad(1) ! ad profile buffer used in rttov calls
     type(rttov_profile), pointer  :: profiles(:)
     logical :: runObsOperatorWithClw_ad
     logical :: runObsOperatorWithHydrometeors_ad
@@ -5426,17 +5419,12 @@ contains
             ! Read surface emissivity from column when it's included as an analysis variable
 
             ! Setup the surface emissivity from column object to rttov emissivity
-            !allocate(surfTypes(size(profiles)))
-            !do profileIndex =  1, size(profiles)
-            !  surfTypes(profileIndex) = profiles(profileIndex) % skin(1) % surftype
-            !end do
             surfType = profiles(headerIndex) % skin(1) % surftype
             call sse_setupEmissivityfromState(emissivity(1), obsSpaceData, tvs_bodyIndexFromBtIndex(:,sensorIndex), &
                                         tvs_chanProf(1:btCount,sensorIndex), headerIndex,                           &
                                         tvs_nsensors, tvs_lsensor, tvs_instrumentName,                              &
                                         tvs_maxChannelNumber, tvs_channelOffset, tvs_ichan, surfType,               &
                                         emissivityProfDt_opt = tvs_emissivityFromTrl)
-            !deallocate(surfTypes)
           else if (tvs_useSfcEmissObsSpace) then
 
             ! Setup the surface emissivity from obsSpaceData Object 
@@ -5622,17 +5610,12 @@ contains
       ! Store surface emissivity adjoint into column object
       if (col_varExist(columnAnlInc, 'EMMW') .and. sensorType == sensor_id_mw) then
         ! Setup emissivity in column object from emissivity_ad
-        !allocate(surfTypes(size(profiles)))
-        !do profileIndex =  1, size(profiles)
-        !  surfTypes(profileIndex) = profiles(profileIndex) % skin(1) % surftype
-        !end do
         surfType = profiles(headerIndex) % skin(1) % surftype
         call sse_setupEmissivityfromState(emissivity_ad(1), obsSpaceData, tvs_bodyIndexFromBtIndex(:,sensorIndex), & 
                                           tvs_chanProf(1:btCount,sensorIndex), headerIndex, &
                                           tvs_nsensors, tvs_lsensor, tvs_instrumentName, &
                                           tvs_maxChannelNumber, tvs_channelOffset, tvs_ichan, surfType, &
                                           columProfAd_opt = columnAnlInc)
-        !deallocate(surfTypes)
       end if
       
       if (btCount > 0) then
@@ -5655,7 +5638,6 @@ contains
           coefs=tvs_coefs(sensorIndex), &
           init=.true.)
       if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory deallocation error in rttov_alloc_profiles')
-      deallocate(profiles_ad)
 
       !     .  2.1  Store adjoints in columnData object
       !     .       -----------------------------------
