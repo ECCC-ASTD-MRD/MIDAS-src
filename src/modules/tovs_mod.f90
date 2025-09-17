@@ -4667,11 +4667,10 @@ contains
     if (err /= CLIB_OK ) then
       err = clib_mkdir_r(trim(dirName))
     end if
-
+    
     write(cmyidy,'(I4.4)') (mmpi_myidy + 1)
     write(cmyidx,'(I4.4)') (mmpi_myidx + 1)
     cmyid = trim(cmyidx) // '_' // trim(cmyidy)
-
     if (withMWHydro) then
       fileName = 'tvs_jacobian_withMWHYdro_' // trim(satelliteName) //'_'// trim(instrumentName) //'_'// cmyid
     else
@@ -4859,7 +4858,7 @@ contains
 
     ! Locals:
     integer :: hydroSensorIndex, channelIndex
-    integer :: btIndex, profileIndex, bodyIndex, bodyIndexBeg, bodyIndexEnd
+    integer :: btIndex, bodyIndex, bodyIndexBeg, bodyIndexEnd
     integer :: channelNumber
     logical :: irBgckMode
     integer :: maxChans
@@ -4916,7 +4915,7 @@ contains
       btIndex = 0
       do channelIndex = 1, tvs_nchan(sensorIndex)
         btIndex = btIndex + 1
-        tvs_chanprof(btIndex,sensorIndex) % prof = profileIndex
+        tvs_chanprof(btIndex,sensorIndex) % prof = 1
         tvs_chanprof(btIndex,sensorIndex) % chan = channelIndex
       end do
         
@@ -4926,7 +4925,7 @@ contains
         call tvs_getChannelNumIndexFromPPP(obsSpaceData, headerIndex, bodyIndex, &
             channelNumber, channelIndex )
         if (channelIndex > 0) then
-          tvs_bodyIndexFromBtIndex((profileIndex-1)*tvs_nchan(sensorIndex)+channelIndex,sensorIndex) = bodyIndex
+          tvs_bodyIndexFromBtIndex(channelIndex,sensorIndex) = bodyIndex
         else
           write(*,*) 'tvs_rttov: strange channel number',channelNumber
         end if
@@ -5212,7 +5211,6 @@ contains
                                               tvs_nsensors, tvs_lsensor, tvs_instrumentName, &
                                               tvs_maxChannelNumber, tvs_channelOffset, tvs_ichan, surfType, &
                                               emissivityProfDt_opt = tvs_emissivityFromTrl)
-            !deallocate(surfTypes)
           else if (tvs_useSfcEmissObsSpace) then
 
             ! Setup the surface emissivity from obsSpaceData Object
@@ -5594,7 +5592,6 @@ contains
                                         tvs_nsensors, tvs_lsensor, tvs_instrumentName,                &
                                         tvs_maxChannelNumber, tvs_channelOffset, tvs_ichan, surfType, &
                                         emissivityProfDt_opt = tvs_emissivityFromTrl)
-            !deallocate(surfTypes)
           else if (tvs_useSfcEmissObsSpace) then
 
             ! Setup the surface emissivity from obsSpaceData Object
@@ -5783,7 +5780,6 @@ contains
                                           tvs_nsensors, tvs_lsensor, tvs_instrumentName, &
                                           tvs_maxChannelNumber, tvs_channelOffset, tvs_ichan, surfType, &
                                           columProfAd_opt = columnAnlInc)
-        !deallocate(surfTypes)
       end if
 
       if (btCount > 0) then
