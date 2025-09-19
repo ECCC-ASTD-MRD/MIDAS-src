@@ -3207,7 +3207,7 @@ contains
             errorStatus,                             & ! out
             tvs_opts(sensorIndex),                   & ! in
             tvs_coefs(sensorIndex),                  & ! in
-            tvs_chanProf(1:btCount,sensorIndex),     & ! in
+            tvs_chanProf(1:btCount),                 & ! in
             tvs_profiles_nl(headerIndex:headerIndex),& ! in
             emissivity,                              & ! inout
             transmission,                            & ! inout
@@ -4872,16 +4872,16 @@ contains
     if (.not. allocated(tvs_bodyIndexFromBtIndex)) then
       ! These arays are overdimensionned for convenience
       maxChans = maxval(tvs_nchan)
-      allocate(tvs_bodyIndexFromBtIndex(maxChans,tvs_nsensors))
-      allocate(tvs_bodyIndexFromBtIndexHydro(maxChans,tvs_nsensors))
-      allocate(tvs_chanProf(maxchans,tvs_nsensors))
-      allocate(tvs_chanProfHydro(maxChans,tvs_nsensors))
-      tvs_bodyIndexFromBtIndex(:,:) = -1
-      tvs_bodyIndexFromBtIndexHydro(:,:) = -1
-      tvs_chanProf(:,:) % chan = 0
-      tvs_chanProf(:,:) % prof = 0
-      tvs_chanProfHydro(:,:) % chan = 0
-      tvs_chanProfHydro(:,:) % prof = 0
+      allocate(tvs_bodyIndexFromBtIndex(maxChans))
+      allocate(tvs_bodyIndexFromBtIndexHydro(maxChans))
+      allocate(tvs_chanProf(maxchans))
+      allocate(tvs_chanProfHydro(maxChans))
+      tvs_bodyIndexFromBtIndex(:) = -1
+      tvs_bodyIndexFromBtIndexHydro(:) = -1
+      tvs_chanProf(:) % chan = 0
+      tvs_chanProf(:) % prof = 0
+      tvs_chanProfHydro(:) % chan = 0
+      tvs_chanProfHydro(:) % prof = 0
     end if
 
     hydroSensorIndex = tvs_getHydrometeorsIndex(tvs_instruments(sensorIndex))
@@ -4915,8 +4915,8 @@ contains
       btIndex = 0
       do channelIndex = 1, tvs_nchan(sensorIndex)
         btIndex = btIndex + 1
-        tvs_chanprof(btIndex,sensorIndex) % prof = 1
-        tvs_chanprof(btIndex,sensorIndex) % chan = channelIndex
+        tvs_chanprof(btIndex) % prof = 1
+        tvs_chanprof(btIndex) % chan = channelIndex
       end do
         
       bodyIndexBeg = obs_headElem_i(obsSpaceData,OBS_RLN,headerIndex)
@@ -4925,7 +4925,7 @@ contains
         call tvs_getChannelNumIndexFromPPP(obsSpaceData, headerIndex, bodyIndex, &
             channelNumber, channelIndex )
         if (channelIndex > 0) then
-          tvs_bodyIndexFromBtIndex(channelIndex,sensorIndex) = bodyIndex
+          tvs_bodyIndexFromBtIndex(channelIndex) = bodyIndex
         else
           write(*,*) 'tvs_rttov: strange channel number',channelNumber
         end if
@@ -4933,19 +4933,19 @@ contains
 
     else
       if (btCountHydro > 0) then
-        call tvs_getChanprof(headerIndex, obsSpaceData, tvs_chanProf(1:btCount,sensorIndex), &
-            iptobs_cma_opt = tvs_bodyIndexFromBtIndex(:,sensorIndex), &
+        call tvs_getChanprof(headerIndex, obsSpaceData, tvs_chanProf(1:btCount), &
+            iptobs_cma_opt = tvs_bodyIndexFromBtIndex, &
             channelList_opt=tvs_channelsHydro(hydroSensorIndex,1:hydroChannelsCount), &
             excludeChannelsFromList_opt=.true.)
       else
-        call tvs_getChanprof(headerIndex, obsSpaceData, tvs_chanProf(1:btCount,sensorIndex), &
-            iptobs_cma_opt = tvs_bodyIndexFromBtIndex(:,sensorIndex))
+        call tvs_getChanprof(headerIndex, obsSpaceData, tvs_chanProf(1:btCount), &
+            iptobs_cma_opt = tvs_bodyIndexFromBtIndex)
       end if
     end if
    
     if (btCountHydro > 0) then
-      call tvs_getChanprof(headerIndex, obsSpaceData, tvs_chanProfHydro(1:btCountHydro,sensorIndex), &
-          iptobs_cma_opt = tvs_bodyIndexFromBtIndexHydro(:,sensorIndex), &
+      call tvs_getChanprof(headerIndex, obsSpaceData, tvs_chanProfHydro(1:btCountHydro), &
+          iptobs_cma_opt = tvs_bodyIndexFromBtIndexHydro, &
           channelList_opt=tvs_channelsHydro(hydroSensorIndex,1:hydroChannelsCount))
     end if
     
@@ -5197,7 +5197,6 @@ contains
         !    get Hyperspecral IR emissivities
         if (tvs_isInstrumHyperSpectral(instrum)) call tvs_getHIREmissivities(headerIndex, &
             obsSpaceData, emissivity(1))
-
         call tvs_getOtherEmissivities(chanProf(1:btCount), headerIndex, sensorType, instrum, emissivity(1))
 
         if (sensorType == sensor_id_mw) then
@@ -5328,19 +5327,19 @@ contains
         emissivity_tl(1) % emis_in(:) = 0.0d0
         !  set nthreads to actual number of threads which will be used.
         nthreads = min(mmpi_numThread, btCountHydro)
-        call rttov_parallel_tl(                              &
-            errorStatus,                                     & ! out
-            tvs_opts(sensorIndex),                           & ! in
-            tvs_coefs(sensorIndex),                          & ! in
-            tvs_chanProfHydro(1:btCountHydro,sensorIndex),   & ! in
-            profiles(headerIndex:headerIndex),               & ! in
-            profiles_tl,                                     & ! inout
-            emissivity,                                      & ! in
-            emissivity_tl,                                   & ! inout
-            transmission,                                    & ! inout
-            transmission_tl,                                 & ! inout
-            radiances,                                       & ! inout
-            radiances_tl,                                    & ! inout
+        call rttov_parallel_tl(                  &
+            errorStatus,                         & ! out
+            tvs_opts(sensorIndex),               & ! in
+            tvs_coefs(sensorIndex),              & ! in
+            tvs_chanProfHydro(1:btCountHydro),   & ! in
+            profiles(headerIndex:headerIndex),   & ! in
+            profiles_tl,                         & ! inout
+            emissivity,                          & ! in
+            emissivity_tl,                       & ! inout
+            transmission,                        & ! inout
+            transmission_tl,                     & ! inout
+            radiances,                           & ! inout
+            radiances_tl,                        & ! inout
             nthreads=nthreads )                                ! in
         
         if (errorStatus /= errorStatus_success) then
@@ -5578,7 +5577,6 @@ contains
 
         !  get Hyperspectral IR emissivities
         if (tvs_isInstrumHyperSpectral(instrum)) call tvs_getHIREmissivities(headerIndex, obsSpaceData, emissivity(1))
-
         !     get non Hyperspectral IR emissivities
         call tvs_getOtherEmissivities(chanProf(1:btCount), headerIndex, sensorType, instrum, emissivity(1))
         if (sensorType == sensor_id_mw) then
