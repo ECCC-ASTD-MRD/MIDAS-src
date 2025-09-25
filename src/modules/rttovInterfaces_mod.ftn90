@@ -11,7 +11,7 @@ implicit none
 public
 
 #include "rttov_coeffname.interface"
-#include "rttov_parallel_direct.interface"
+
 #include "rttov_alloc_transmission.interface"
 #include "rttov_alloc_profiles.interface"
 #include "rttov_alloc_radiance.interface"
@@ -26,10 +26,11 @@ public
 #include "rttov_setup_emis_atlas.interface"
 #include "rttov_read_coefs.interface"
 #include "rttov_dealloc_coefs.interface"
-#include "rttov_parallel_tl.interface"
-#include "rttov_parallel_ad.interface"
+#include "rttov_parallel_direct.interface"
 #include "rttov_parallel_k.interface"
 #include "rttov_direct.interface"
+#include "rttov_tl.interface"
+#include "rttov_ad.interface"
 #include "rttov_user_check_options.interface"
 #include "rttov_init_transmission.interface"
 #include "rttov_init_profiles.interface"
