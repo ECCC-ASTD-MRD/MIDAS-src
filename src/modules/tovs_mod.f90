@@ -3190,7 +3190,7 @@ contains
           myOpts(myThread) % clw_absorption % clw_data = .false.
           call rttov_direct(                             &
               errorStatus,                               & ! out
-              myOpts(myThread),                     & ! in
+              myOpts(myThread),                          & ! in
               tvs_coefs(sensorIndex),                    & ! in
               chanProf(1:btCount),                       & ! in
               tvs_profiles_nl(headerIndex:headerIndex),  & ! in
@@ -3265,7 +3265,7 @@ contains
             nprofiles=1,                         & ! (not used)
             nlevels=nlv_T,                       &
             nsurfaces=1,                         &
-            opts=myOpts(myThread),          &
+            opts=myOpts(myThread),               &
             coefs=tvs_coefs(sensorIndex),        &
             transmission=transmission(myThread), &
             radiance=radiances(myThread),        &
@@ -3301,7 +3301,7 @@ contains
         if (.not. beSilent) write(*,*) 'before rttov_direct using hydroMeteors', sensorIndex, btCountHydro
         call rttov_direct(                                &
                 errorStatus,                              & ! out
-                myOpts(myThread),                    & ! in
+                myOpts(myThread),                         & ! in
                 tvs_coefs(sensorIndex),                   & ! in
                 chanProfHydro(1:btCountHydro),            & ! in
                 tvs_profiles_nl(headerIndex:headerIndex), & ! in
@@ -3410,11 +3410,11 @@ contains
         if (tvs_coefs(sensorIndex) % coef % sensor_type == sensor_id_mw) then
           if (.not. tvs_atlas(sensorIndex) % init) then
             call rttov_setup_emis_atlas( returnCode, &! out
-                tvs_opts(sensorIndex),              &! in
-                tvs_profiles_nl(1) % date(2),       &! in
-                atlas_type_mw,                      &! in
-                tvs_atlas(sensorIndex),             &! inout
-                atlas_id = mWAtlasId,               &! in ! 1 TELSEM2, 2 CNRM
+                tvs_opts(sensorIndex),               &! in
+                tvs_profiles_nl(1) % date(2),        &! in
+                atlas_type_mw,                       &! in
+                tvs_atlas(sensorIndex),              &! inout
+                atlas_id = mWAtlasId,                &! in ! 1 TELSEM2, 2 CNRM
                 coefs = tvs_coefs(sensorIndex)  )
             if (returnCode /= 0) then
               write(*,*) 'Error in rttov_setup_emis_atlas',returnCode
@@ -3446,21 +3446,6 @@ contains
     integer :: btIndex
     
     if (useMWEmissivityAtlas) then
-
-      !if (.not. allocated (tvs_atlas)) allocate(tvs_atlas(tvs_nsensors))
-      !if (.not. tvs_atlas(sensorIndex) % init) then
-      !  call rttov_setup_emis_atlas( returnCode, &! out
-      !       tvs_opts(sensorIndex),              &! in
-      !       tvs_profiles_nl(1) % date(2),       &! in
-      !       atlas_type_mw,                      &! in
-      !       tvs_atlas(sensorIndex),             &! inout
-      !       atlas_id = mWAtlasId,               &! in ! 1 TELSEM2, 2 CNRM
-      !       coefs = tvs_coefs(sensorIndex)  )
-      !  if (returnCode /= 0) then
-      !    write(*,*) 'Error in rttov_atlas_setup MW',returnCode
-      !    call utl_abort('tvs_getMWemissivityFromAtlas')
-      !  end if
-      !end if
    
       call rttov_get_emis(returnCode,              &  ! out
            tvs_opts(sensorIndex),                  &  ! in
@@ -4197,7 +4182,7 @@ contains
          890.d0,  735.d0,  605.d0,  470.d0,  340.d0,  140.d0 /)
 
     ! CERES emissivity per wavenumber and surface types
-    real(8), parameter ::  emi_tab(nb,20) = reshape((/                                      &
+    real(8), parameter ::  emi_tab(nb,20) = reshape((/                            &
          0.951d0, 0.989d0, 0.989d0, 0.989d0, 0.990d0, 0.991d0, 0.991d0, 0.990d0,  &
          0.990d0, 0.995d0, 1.000d0, 1.000d0, 1.000d0, 1.000d0,                    &
          0.956d0, 0.989d0, 0.989d0, 0.989d0, 0.990d0, 0.991d0, 0.991d0, 0.990d0,  &
