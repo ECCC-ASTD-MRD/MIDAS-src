@@ -3441,6 +3441,7 @@ contains
            tvs_coefs(sensorIndex),                  &  ! in
            tvs_atlas(sensorIndex),                  &  ! in
            mWAtlasSurfaceEmissivity)                   ! out
+
       if (returnCode /= 0) then
         write(*,*) 'Error in rttov_get_emis MW', returnCode
         call utl_abort('tvs_getMWemissivityFromAtlas')
