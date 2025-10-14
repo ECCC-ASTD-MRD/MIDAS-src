@@ -2886,7 +2886,7 @@ contains
       do  profileIndex = 1 , profileCount 
         headerIndex = sensorHeaderIndexes(profileIndex)
         profiles(headerIndex) % gas_units       = gas_unit_kg_per_kg ! all gas profiles are supposed to be provided in kg/kg (specific humidity, i.e. mass mixing ratio [kg/kg] over wet air)
-        profiles(headerIndex) % id              = '' ! profile id, up to 128 characters, to consider for use
+        profiles(headerIndex) % id              = trim(tvs_instrumentName(sensorIndex)) // " " // trim(tvs_satelliteName(sensorIndex)) 
         profiles(headerIndex) % date(1)         = year
         profiles(headerIndex) % date(2)         = month
         profiles(headerIndex) % date(3)         = day
@@ -3214,7 +3214,7 @@ contains
         write(*,*) 'before rttov_direct...', headerIndex, sensorIndex, btCount, myThread, chanProf(1) %prof, chanProf(1) %chan 
         call rttov_direct(                           &
             errorStatus,                             & ! out
-            myOpts(myThread),                   & ! in
+            myOpts(myThread),                        & ! in
             tvs_coefs(sensorIndex),                  & ! in
             chanProf(1:btCount),                     & ! in
             tvs_profiles_nl(headerIndex:headerIndex),& ! in
@@ -3284,7 +3284,7 @@ contains
             nprofiles=1,                         & 
             nlevels=nlv_T,                       &
             nsurfaces=1,                         &
-            opts=myOpts(myThread),          &
+            opts=myOpts(myThread),               &
             coefs=tvs_coefs(sensorIndex),        &
             radiance=radiances(myThread),        &
             transmission=transmission(myThread), &
@@ -5066,21 +5066,21 @@ contains
       ! allocate profiledata_tl structures
       if (btCount > 0) then
         if (atmsStyle) myOPts(myThread) % scatt % hydrometeors =.false.
-        call rttov_alloc_tl(                 &
-            allocStatus,                     &
-            .true.,                          &
-            btCount,                         &
-            1,                               &
-            nlv_M,                           &
-            1,                               &
-            myOPts(myThread),           &
-            tvs_coefs(sensorIndex),          &
+        call rttov_alloc_tl(                           &
+            allocStatus,                               &
+            .true.,                                    &
+            btCount,                                   &
+            1,                                         &
+            nlv_M,                                     &
+            1,                                         &
+            myOPts(myThread),                          &
+            tvs_coefs(sensorIndex),                    &
             transmission=transmission(myThread),       &
             transmission_tl=transmission_tl(myThread), &
             radiance=radiances(myThread),              &
             radiance_tl=radiances_tl(myThread),        &
-            emis_refl=emissivity,            &
-            emis_refl_tl=emissivity_tl,      &
+            emis_refl=emissivity,                      &
+            emis_refl_tl=emissivity_tl,                &
             init=.true.)
         if (allocStatus /= 0) call utl_abort('tvs_rttov_tl: memory allocation error 1 in rttov_alloc_tl')
         !   Prepare all input variables required by rttov.
