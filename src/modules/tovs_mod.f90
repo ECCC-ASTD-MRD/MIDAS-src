@@ -2922,6 +2922,12 @@ contains
           if (pressure_M(layerIndex+1,profileIndex) > pressure_T(layerIndex + topThermo - 1,profileIndex) .and. &
               pressure_M(layerIndex,profileIndex)   < pressure_T(layerIndex + topThermo - 1,profileIndex)) then
             profiles(headerIndex) % p(layerIndex) = pressure_T(layerIndex + topThermo - 1,profileIndex)
+          else
+            profiles(headerIndex) % p(layerIndex) = sqrt ( pressure_M(layerIndex,profileIndex) * pressure_M(layerIndex+1,profileIndex) )
+            if (layerIndex /= nlv_M - 1) then
+              write(*,*) "Warning: out of order levels found at non surface level ", layerIndex, profileIndex, sensorIndex, &
+                  profiles(headerIndex) % zenangle, profiles(headerIndex) % latitude, profiles(headerIndex) % longitude
+            end if
           end if
         end do
         call validateRttovVariable(profiles(headerIndex) % p_half(nlv_M), "pressure profile near surface", obsSpaceData, headerIndex, maximum_opt=2000.d0)
@@ -4855,7 +4861,7 @@ contains
     integer :: topThermo
     character(len=4) :: ozoneVarName
     logical :: surfTypeIsWater
-    real(8), pointer :: delTT(:), delHU(:), delP_M(:)
+    real(8), pointer :: delTT(:), delHU(:), delP_M(:),delP_T(:)
     real(8), pointer :: delO3(:)
     real(8), pointer :: delCLW(:)
     real(8), pointer :: delCIW(:), delRF(:), delSF(:)
@@ -4943,7 +4949,7 @@ contains
     !$omp        allocStatus, emissivity, emissivity_tl, surfTypeIsWater, &
     !$omp        chanprof, surfaceType, bodyIndexFromBtIndex, errorStatus, btIndex, &
     !$omp        bodyIndex, &
-    !$omp        delHU, delTT, delP_M, delO3, delCLW, delCIW, delRF, delSF, &
+    !$omp        delHU, delTT, delP_M, delP_T, delO3, delCLW, delCIW, delRF, delSF, &
     !$omp        ChanProfHydro, bodyIndexFromBtIndexHydro, headerIndex, myThread)
     obs_loop: do headerIndex = 1, tvs_headerEnd
       sensorIndex = tvs_lsensor(headerIndex)
@@ -5057,7 +5063,9 @@ contains
       profiles_tl(myThread) % near_surface(1) % wind_v10m = col_getElem(columnAnlInc,ilowlvl_M,headerIndex,'VV')
 
       delP_M => col_getColumn(columnAnlInc,headerIndex,'P_M')
+      delP_T => col_getColumn(columnAnlInc,headerIndex,'P_T')
       profiles_tl(myThread) % p_half(:) = delP_M(:) * MPC_MBAR_PER_PA_R8
+      profiles_tl(myThread) % p(:) = delP_T(topThermo:nlv_T-1) * MPC_MBAR_PER_PA_R8
       delTT => col_getColumn(columnAnlInc,headerIndex,'TT')
       profiles_tl(myThread) % t(:) = delTT(topThermo:nlv_T-1)
       delHU => col_getColumn(columnAnlInc,headerIndex,'HU')
@@ -5301,14 +5309,15 @@ contains
     integer :: topThermo
     real(8), allocatable :: tt_ad(:)
     real(8), allocatable :: hu_ad(:)
-    real(8), allocatable :: pressure_ad(:)  
+    real(8), allocatable :: pressure_ad_T(:)
+    real(8), allocatable :: pressure_ad_M(:)
     real(8), allocatable :: ozone_ad(:)
     character(len=4) :: ozoneVarName
     real(8), allocatable :: clw_ad(:),clwHydro_ad(:)
     real(8), allocatable :: ciw_ad(:), rf_ad(:), sf_ad(:)
     logical :: surfTypeIsWater
     real(8), pointer :: uu_column(:),vv_column(:),tt_column(:),hu_column(:)
-    real(8), pointer :: tg_column(:),p_column(:),o3_column(:),clw_column(:)
+    real(8), pointer :: tg_column(:),p_column_M(:),p_column_T(:),o3_column(:),clw_column(:)
     real(8), pointer :: ciw_column(:), rf_column(:),sf_column(:)
     integer :: btCount, btCountHydro
     integer :: instrum
@@ -5327,8 +5336,8 @@ contains
     logical :: atmsStyle
     type(rttov_chanprof) :: chanprof(tvs_maxNumberOfChannels)
     type(rttov_chanprof) :: chanprofHydro(tvs_maxNumberOfChannels)
-    integer         :: bodyIndexFromBtIndex(tvs_maxNumberOfChannels)
-    integer           :: bodyIndexFromBtIndexHydro(tvs_maxNumberOfChannels)
+    integer              :: bodyIndexFromBtIndex(tvs_maxNumberOfChannels)
+    integer              :: bodyIndexFromBtIndexHydro(tvs_maxNumberOfChannels)
     integer :: myThread
     type(rttov_options), allocatable :: myOPts(:) 
     integer, external :: omp_get_thread_num
@@ -5385,9 +5394,9 @@ contains
     !$omp        allocStatus, emissivity, emissivity_ad, surfTypeIsWater, &
     !$omp        chanprof, surfaceType, bodyIndexFromBtIndex, errorStatus, btIndex, &
     !$omp        bodyIndex, levelIndex, layerIndex, &
-    !$omp        tt_ad, hu_ad, pressure_ad, ozone_ad, clw_ad, clwHydro_ad, ciw_ad, rf_ad, sf_ad, &
+    !$omp        tt_ad, hu_ad, pressure_ad_T, pressure_ad_M, ozone_ad, clw_ad, clwHydro_ad, ciw_ad, rf_ad, sf_ad, &
     !$omp        uu_column ,vv_column ,tt_column, hu_column, &
-    !$omp        tg_column, p_column, o3_column, clw_column, &
+    !$omp        tg_column, p_column_M, p_column_T, o3_column, clw_column, &
     !$omp        ciw_column, rf_column, sf_column, &
     !$omp        ChanProfHydro, bodyIndexFromBtIndexHydro, headerIndex, myThread)
     obs_loop: do headerIndex = 1, tvs_headerEnd
@@ -5413,7 +5422,8 @@ contains
      
       allocate(tt_ad(nlv_M-1))
       allocate(hu_ad(nlv_M-1))
-      allocate(pressure_ad(nlv_M))
+      allocate(pressure_ad_M(nlv_M))
+      allocate(pressure_ad_T(nlv_T))
       if (tvs_useO3FromTrials_tl) then
         if (tvs_coefs(sensorIndex) % coef % nozone > 0) then
           allocate(ozone_ad(nlv_M-1))
@@ -5610,7 +5620,8 @@ contains
       !   2.0  Store adjoints in columnData object
       tt_ad(:) = 0.d0
       hu_ad(:) = 0.d0
-      pressure_ad(:) = 0.d0
+      pressure_ad_M(:) = 0.d0
+      pressure_ad_T(:) = 0.d0
       if (tvs_useO3FromTrials_tl) then
         if (tvs_coefs(sensorIndex) % coef % nozone > 0) ozone_ad(:) = 0.d0
       end if
@@ -5629,7 +5640,9 @@ contains
       tt_ad(:) = profiles_ad(myThread) % t
       hu_ad(:) = profiles_ad(myThread) % q
          
-      pressure_ad(:) = profiles_ad(myThread) % p_half(:)
+      pressure_ad_M(:) = profiles_ad(myThread) % p_half(:)
+      pressure_ad_T(:) = profiles_ad(myThread) % p(:)
+
       tg_column(1) = profiles_ad(myThread) % skin(1) % t 
       uu_column(ilowlvl_M) = profiles_ad(myThread) % near_surface(1) % wind_u10m
       vv_column(ilowlvl_M) = profiles_ad(myThread) % near_surface(1) % wind_v10m
@@ -5686,16 +5699,18 @@ contains
       !     .  2.1  Store adjoints in columnData object
       !     .       -----------------------------------
  
-      p_column  => col_getColumn(columnAnlInc, headerIndex, 'P_M')
+      p_column_M  => col_getColumn(columnAnlInc, headerIndex, 'P_M')
+      p_column_T  => col_getColumn(columnAnlInc, headerIndex, 'P_T')
       tt_column => col_getColumn(columnAnlInc, headerIndex, 'TT')
       hu_column => col_getColumn(columnAnlInc, headerIndex, 'HU')
       
       do levelIndex = 1, nlv_M
-        p_column(levelIndex) = p_column(levelIndex) + pressure_ad(levelIndex) * MPC_MBAR_PER_PA_R8
+        p_column_M(levelIndex) = p_column_M(levelIndex) + pressure_ad_M(levelIndex) * MPC_MBAR_PER_PA_R8
       end do
       do layerIndex = topThermo, nlv_T - 1
         tt_column(layerIndex) = tt_column(layerIndex) + tt_ad(layerIndex - topThermo + 1)
         hu_column(layerIndex) = hu_column(layerIndex) + hu_ad(layerIndex - topTHermo + 1)
+        p_column_T(layerIndex) = p_column_T(layerIndex) + pressure_ad_T(layerIndex - topThermo + 1) * MPC_MBAR_PER_PA_R8
       end do
 
       if (tvs_useO3FromTrials_tl) then
@@ -5753,7 +5768,8 @@ contains
 
       deallocate(tt_ad)
       deallocate(hu_ad)
-      deallocate(pressure_ad)
+      deallocate(pressure_ad_M)
+      deallocate(pressure_ad_T)
       if (tvs_useO3FromTrials_tl) then
         if (tvs_coefs(sensorIndex) % coef % nozone > 0) then
           deallocate(ozone_ad)
