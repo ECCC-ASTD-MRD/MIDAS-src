@@ -4677,6 +4677,7 @@ contains
     end if
     fileName = trim(dirName) // '/' // trim(fileName)
     
+    iunit = 0
     err = fnom(iunit, trim(fileName), 'FTN+SEQ+R/W', 0)
     if (err /= 0) then 
       call utl_abort('tvs_writeJacobianAscii: Error in fnom creating Jacobian outputfile ' // trim(filename))
