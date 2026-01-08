@@ -328,6 +328,7 @@ contains
 
     ! Locals:
     integer       :: jc, nchn, levelIndex, bitIndex, channelNumber, classIndex
+    integer       :: levelIndex2
     integer       :: columnIndex
     integer       :: iwindo, iwindo_alt
     integer       :: bodyIndex, bodyStart, bodyEnd, headerIndex
@@ -337,8 +338,9 @@ contains
     integer       :: count
     real(8)       :: t_effective
     real(8)       :: tg, p0, tskinRetrieved, ptop_T, qs
-    real(8), allocatable :: tt(:), height(:,:)
-    real(8), allocatable :: pressure(:,:)
+    real(8), allocatable :: tt(:), height(:)
+    real(8), allocatable :: pressure(:)
+    real(8), allocatable :: pressure_TH(:), tt_TH(:)
     real(8), allocatable :: btObsErr(:), btObs(:), btCalc(:), rcal_clr(:), sfctau(:)
     real(8), allocatable :: radObs(:), cloudyRadiance(:,:), transm(:,:), emi_sfc(:)
     real(8), allocatable :: ptop_bt(:), ptop_rd(:)
@@ -380,6 +382,7 @@ contains
     real(8), parameter :: sunzenmax=87.12d0
     real(8) :: minpavhrr(2:3)
     real(8) :: anisot,zlamb,zcloud,scos,del,deltaphi
+    real(8) :: weight
     integer :: ier,ijour,iloc(2:3),co2min(1),co2max(1)
     integer :: channelIndex,ilist_co2(nco2),ilist_co2_pair(nco2),ilist_he(nch_he)
     integer :: nlv_T,id,sensorIndex, qcid, nchannels
@@ -440,7 +443,7 @@ contains
     ! tg -- guess skin temperatures (deg K)
     ! p0 -- surface pressure (hPa)
     ! tt(nlv_T-1) -- temperature profiles on NWP model levels (deg K)
-    ! height(nlv_T-1,1) -- height profiles on NWP model levels (m)
+    ! height(nlv_T-1) -- height profiles on NWP model levels (m)
     ! qs -- surface specific humidity (kg/kg)
     ! btObsErr(nchn) -- observation error standard deviation
     ! btObs(nchn) -- observed brightness temperatures (deg K)
@@ -482,9 +485,11 @@ contains
     allocate(fate(nchn))
     if (liasi) allocate(cloudyRadiance_avhrr(NIR,nlv_T-1))
     allocate(maxwf(nchn))
-    allocate(pressure(nlv_T-1,1))
+    allocate(pressure(nlv_T-1))
+    allocate(pressure_TH(nlv_T))
     allocate(tt(nlv_T-1))
-    allocate(height(nlv_T-1,1))
+    allocate(tt_TH(nlv_T))
+    allocate(height(nlv_T-1))
     allocate(channelIndexes(nchn))
 
     difftop_min = 100000.d0
@@ -551,11 +556,24 @@ contains
         tg = col_getElem(columnTrlOnTrlLev, 1, headerIndex, 'TG')
         p0 = col_getElem(columnTrlOnTrlLev, 1, headerIndex, 'P0') * MPC_MBAR_PER_PA_R8
 
-        do levelIndex = 1, nlv_T - 1
-          tt(levelIndex) = col_getElem(columnTrlOnTrlLev, levelIndex+1, headerIndex, 'TT')
-          height(levelIndex,1) = col_getHeight(columnTrlOnTrlLev, levelIndex+1, headerIndex, 'TH')
-          pressure(levelIndex,1)= col_getPressure(columnTrlOnTrlLev, levelIndex+1, headerIndex, 'TH') * MPC_MBAR_PER_PA_R8
+        do levelIndex = 1, nlv_T
+          tt_TH(levelIndex) = col_getElem(columnTrlOnTrlLev, levelIndex, headerIndex, 'TT')
+          pressure_TH(levelIndex)= col_getPressure(columnTrlOnTrlLev, levelIndex, headerIndex, 'TH') * MPC_MBAR_PER_PA_R8
         end do
+        do levelIndex = 1, nlv_T - 1
+          height(levelIndex) = col_getHeight(columnTrlOnTrlLev, levelIndex+1, headerIndex, 'MM')
+          pressure(levelIndex)= col_getPressure(columnTrlOnTrlLev, levelIndex+1, headerIndex, 'MM') * MPC_MBAR_PER_PA_R8
+        end do
+        !to be consistent with the new vertical discretization introduced in RTTOV14 we need temperature on momentum levels => interpolation
+        do levelIndex = 1, nlv_T - 1
+          do levelIndex2 = 1,  nlv_T
+            if (pressure(levelIndex) > pressure_TH(levelIndex2) .and. pressure(levelIndex) < pressure_TH(levelIndex2+1) ) then
+              weight = log(pressure(levelIndex)/pressure_TH(levelIndex2)) / log(pressure_TH(levelIndex2+1)/pressure_TH(levelIndex2))
+              tt(levelIndex) = weight * tt_TH(levelIndex2 + 1)+ (1.d0 -weight) * tt_TH(levelIndex2)
+            end if
+          end do
+        end do
+        
         qs = col_getElem(columnTrlOnTrlLev, nlv_T, headerIndex, 'HU')
 
         bodyStart   = obs_headElem_i(obsSpaceData, OBS_RLN, headerIndex)
@@ -577,7 +595,6 @@ contains
             channelIndexes(nchannels) = channelIndex
             btObsErr(channelIndex) = obs_bodyElem_r(obsSpaceData,OBS_OER,bodyIndex)
             btObs(channelIndex) = obs_bodyElem_r(obsSpaceData,OBS_VAR,bodyIndex)
-
             !  Flag check on observed BTs ***
             if (.not.liasi .and. flg_flagIsOn(obsSpaceData,bodyIndex,flg_02erroneous)) then
               rejflag(channelIndex,9) = 1
@@ -654,7 +671,7 @@ contains
 
         !  Set height fields to 'height above ground' fields
         do levelIndex = 1, nlv_T - 1
-          height(levelIndex,1) = height(levelIndex,1) - height(nlv_T-1,1)
+          height(levelIndex) = height(levelIndex) - height(nlv_T-1)
         end do
 
         ! ///// ---------------------------------------------------- /////
@@ -694,11 +711,11 @@ contains
 
         !iopt2=1 : calcul de la hauteur en hPa ptop_mb et du ntop_mb correspondant
         call cloud_height(ptop_mb, ntop_mb, btObs, cldflag, tt, &
-             height(:,1), p0, pressure(:,1), ichref, lev_start, iopt2)
+             height, p0, pressure, ichref, lev_start, iopt2)
 
         !iopt1=2 : calcul de la hauteur em metres ptop_eq et du ntop_eq correspondant
         call cloud_height(ptop_eq, ntop_eq, btObs, cldflag, tt, &
-             height(:,1), p0, pressure(:,1), ichref, lev_start, iopt1)
+             height, p0, pressure, ichref, lev_start, iopt1)
 
         if (liasi) then
           ! appel de RTTOV pour calculer les radiances des 3 canaux IR (3b, 4 et 5) de AVHRR 3
@@ -735,7 +752,7 @@ contains
             end if
 
             call cloud_height (ptop_eq_avhrr(classIndex),ntop_eq_avhrr(classIndex), btObs_avhrr(:,classIndex),cldflag_avhrr(classIndex),tt, &
-                 height(:,1),p0,pressure,ichref_avhrr(classIndex),lev_start_avhrr(classIndex),iopt1)
+                 height,p0,pressure,ichref_avhrr(classIndex),lev_start_avhrr(classIndex),iopt1)
           end do
 
         end if
@@ -743,12 +760,12 @@ contains
         !  -- Clear/cloudy profile detection using the garand & nadon algorithm
 
         call garand1998nadon(cldflag, btObs, tg, tt, &
-             height(:,1), ptop_eq, ntop_eq, ichref)
+             height, ptop_eq, ntop_eq, ichref)
 
         if (liasi) then
           do classIndex=1,nClassAVHRR
             call garand1998nadon(cldflag_avhrr(classIndex), btObs_avhrr(:,classIndex), tg, tt, &
-                 height(:,1), ptop_eq_avhrr(classIndex), ntop_eq_avhrr(classIndex), ichref_avhrr(classIndex))
+                 height, ptop_eq_avhrr(classIndex), ntop_eq_avhrr(classIndex), ichref_avhrr(classIndex))
           end do
         end if
 
@@ -897,14 +914,14 @@ contains
         end do
         !here the case for which one of the channelindex is -1 is treated in cloud_top
         call cloud_top(ptop_bt, ptop_rd, ntop_bt, ntop_rd, &
-             btObs, tt, height(:,1), rcal_clr, p0, radObs, cloudyRadiance, pressure(:,1), &
+             btObs, tt, height, rcal_clr, p0, radObs, cloudyRadiance, pressure, &
              cldflag, lev_start, iopt2, ihgt, ilist_he, rejflag_opt=rejflag,ichref_opt=ichref)
 
         if (liasi) then
           lev_start_avhrr(:) = 0
           do classIndex = 1, nClassAVHRR
             call cloud_top(ptop_bt_avhrr(:,classIndex), ptop_rd_avhrr(:,classIndex), ntop_bt_avhrr(:,classIndex), ntop_rd_avhrr(:,classIndex), &
-                 btObs_avhrr(:,classIndex), tt, height(:,1), rcal_clr_avhrr, p0, radObs_avhrr(:,classIndex), cloudyRadiance_avhrr,pressure(:,1), &
+                 btObs_avhrr(:,classIndex), tt, height, rcal_clr_avhrr, p0, radObs_avhrr(:,classIndex), cloudyRadiance_avhrr,pressure, &
                  cldflag_avhrr(classIndex), lev_start_avhrr(classIndex), iopt2, ihgt, ilist_avhrr)
           end do
         end if
@@ -946,20 +963,21 @@ contains
         end if
         !  Cloud top based on co2 slicing
 
-        co2min = minloc( abs( pressure(:,1) - pco2min ) )
-        co2max = minloc( abs( pressure(:,1) - pco2max ) )
 
+        co2min = minloc( abs( pressure(:) - pco2min ) )
+        co2max = minloc( abs( pressure(:) - pco2max ) )
+        
         lev_start = max( min(lev_start,co2max(1)), co2min(1) )
 
         call co2_slicing(ptop_co2, ntop_co2, fcloud_co2, &
-             rcal_clr, cloudyRadiance, radObs, p0, pressure(:,1), cldflag, rejflag, &
+             rcal_clr, cloudyRadiance, radObs, p0, pressure, cldflag, rejflag, &
              lev_start, ichref, ilist_co2, ilist_co2_pair)
 
         !  -- Find consensus cloud top and fraction
 
         call seltop(etop, vtop, ecf, vcf, ngood, heff, ptop_co2, fcloud_co2, &
              cfsub, ptop_mb, p0, cldflag,gncldflag )
-
+       
         if (liasi) then
           ! Correction pour les nuages trop bas:
           ! en principe Pco2 < Heff.
@@ -1021,8 +1039,9 @@ contains
           end if
         end if
 
-        !  -- Find minimum level of sensitivity for channel assimilation not sensible to clouds
-        call min_pres_new (maxwf, minp, pmin, dtaudp1, p0, transm(:,2:nlv_T), pressure(:,1), cldflag, modelTopIndex)
+        !  -- Find minimum level of sensitivity for channel assimilation not sensible to clouds        
+        call min_pres_new (maxwf, minp, pmin, dtaudp1, p0, transm(:,2:nlv_T), pressure, cldflag, modelTopIndex)
+       
         !  -- ASSIMILATION OF OBSERVATIONS WHEN CLOUDY PROFILES
 
         ! *** Test # 3 ***
@@ -1189,7 +1208,9 @@ contains
     deallocate(channelIndexes)
     deallocate(height)
     deallocate(tt)
+    deallocate(tt_TH)
     deallocate(pressure)
+    deallocate(pressure_TH)
     deallocate(maxwf)
     if (liasi) deallocate(cloudyRadiance_avhrr)
     deallocate(fate)
