@@ -2733,7 +2733,7 @@ contains
         rainFlux(:) = qlim_getMinValueCloud('RF')
         snowFlux(:) = qlim_getMinValueCloud('SF')
         cloudFraction(:) = qlim_getMinValueCloud('CLDR')
-      end if
+      end
       surfTypeIsWater = .false.
 
       if (bgckMode) then
@@ -2780,7 +2780,7 @@ contains
       if (latitude > 90.d0 .and. (latitude-90.d0) < 1.d-5) latitude = 90.d0
       if (latitude < -90.d0 .and. (-latitude-90.d0) < 1.d-5) latitude = -90.d0
       call validateRttovVariable(latitude, 'latitude', obsSpaceData, headerIndex, -90.d0, 90.d0)
-
+      
       profiles(headerIndex) % longitude = longitude
       surfTypeIsWater = ( tvs_ChangedStypValue(obsSpaceData,headerIndex) == surftype_sea )
 
@@ -2897,20 +2897,8 @@ contains
       profiles(headerIndex) % icede_param     = 0
       profiles(headerIndex) % Be              = 0.4d0 ! earth magnetic field strength (gauss) (must be non zero)
       profiles(headerIndex) % cosbk           = 0.0d0 ! cosine of the angle between the earth magnetic field and wave propagation direction
-      profiles(headerIndex) % p_half(:) = pressure_M(:)
+      profiles(headerIndex) % p_half(:) = pressure_M(:
 
-      do layerIndex = 1, nlv_M - 1
-        if (pressure_M(layerIndex+1) > pressure_T(layerIndex + topThermo - 1) .and. &
-            pressure_M(layerIndex)   < pressure_T(layerIndex + topThermo - 1)) then
-          profiles(headerIndex) % p(layerIndex) = pressure_T(layerIndex + topThermo - 1)
-        end if
-      end do
-      call validateRttovVariable(profiles(headerIndex) % p_half(nlv_M), "pressure profile near surface", obsSpaceData, headerIndex, maximum_opt=2000.d0)
-      call validateRttovVariable(profiles(headerIndex) % p_half(1), "pressure profile near top", obsSpaceData, headerIndex, 0.d0)
-
-      column_ptr => col_getColumn(columnTrl, headerIndex,'TT')
-      profiles(headerIndex) % t(:) = column_ptr(topThermo:nlv_T-1)
-      call validateRttovProfile(profiles(headerIndex) % t, 'temperature', tmin, tmax, obsSpaceData, headerIndex)
       if (tvs_coefs(sensorIndex) % coef % nozone > 0) then
         profiles(headerIndex) % o3(:) = ozone(topThermo:nlv_T-1) * microg2kg
         call validateRttovProfile(profiles(headerIndex) % o3, 'ozone', o3min, o3max, obsSpaceData, headerIndex)
@@ -2939,6 +2927,7 @@ contains
               profiles(headerIndex) % hydro(hydro_index_snow,layerIndex) > qlim_getMinValueCloud('SF') .or. &
               profiles(headerIndex) % hydro(hydro_index_clw,layerIndex) > qlim_getMinValueCloud('LWCR') .or. &
               profiles(headerIndex) % hydro(hydro_index_ciw,layerIndex) > qlim_getMinValueCloud('IWCR')) then
+
             ! set to overcast cloud, if CLDR not part of control variables
             if (col_varExist(columnTrl,'CLDR')) then
               profiles(headerIndex) % hydro_frac(1,layerIndex) = cloudFraction(layerIndex)
@@ -2955,7 +2944,6 @@ contains
         countIrObs = countIrObs + 1
         IrHeaderIndexesList(countIrObs) = headerIndex
       end if
-
       ! Extract emissivity from background column object to be used in the computation
       ! of non-linear RTTOV
       if (col_varExist(columnTrl, 'EMMW')) then
@@ -2974,14 +2962,14 @@ contains
 
     end do obs_loop
 
+    if (countIrObs > 0) call tvs_interp_sfc(obsSpaceData, IrHeaderIndexesList(1:countIrObs))
+    deallocate(IrHeaderIndexesList)
+
     deallocate(pressure_T)
     deallocate(pressure_M)
     if (allocated(ozone)) deallocate(ozone)
     deallocate (height)
-
-    if (countIrObs > 0) call tvs_interp_sfc(obsSpaceData, IrHeaderIndexesList(1:countIrObs))
-    deallocate(IrHeaderIndexesList)
-
+    
   end subroutine tvs_fillProfiles
 
   !--------------------------------------------------------------------------
@@ -3574,7 +3562,7 @@ contains
   !--------------------------------------------------------------------------
   !  tvs_pcnt_box
   !--------------------------------------------------------------------------
-  subroutine tvs_pcnt_box(f_low, nprf, ilat, ilon, ireduc)
+  subroutine tvs_pcnt_box(f_low, ilat, ilon, ireduc)
     !
     ! :Purpose: Computes a low resolution feature form a high
     !           resolution one by averaging.
@@ -3583,66 +3571,62 @@ contains
     implicit none
 
     ! Arguments:
-    integer, intent(in)   :: nprf              ! Number of profiles
-    real(8), intent(out)  :: f_low(nprf)       ! Low resolution field
-    integer, intent(in)   :: ilat(nprf)        ! Y-coordinate of profile
-    integer, intent(in)   :: ilon(nprf)        ! X-coordinate of profile
-    integer, intent(in)   :: ireduc            ! Means a 2xireduc+1 by 2xireduc+1 averaging
+    real(8), intent(out)  :: f_low       ! Low resolution field 
+    integer, intent(in)   :: ilat        ! Y-coordinate of profile
+    integer, intent(in)   :: ilon        ! X-coordinate of profile
+    integer, intent(in)   :: ireduc      ! Means a 2xireduc+1 by 2xireduc+1 averaging
 
     ! Locals
     integer :: nplon, jdlo1, jdlo2, jlon1, jlon2
-    integer :: nx, ilat1, ilat2, ilon1, ilon2, profileIndex, lonIndex, latIndex
+    integer :: nx, ilat1, ilat2, ilon1, ilon2, lonIndex, latIndex
+   
+    nplon = 0
 
-    profiles : do profileIndex = 1, nprf
+    ! normal limits
 
-      nplon = 0
+    ilat1=max(ilat-ireduc,1)
+    ilat2=min(ilat+ireduc,kslat)
+    ilon1=max(ilon-ireduc,1)
+    ilon2=min(ilon+ireduc,kslon)
 
-      ! normal limits
+    if (ilon1 == 1 .or. ilon2 == kslon) then
+      ! border cases for longitudes
+      jdlo1 = ilon-ireduc
+      jdlo2 = ilon+ireduc
 
-      ilat1=max(ilat(profileIndex)-ireduc,1)
-      ilat2=min(ilat(profileIndex)+ireduc,kslat)
-      ilon1=max(ilon(profileIndex)-ireduc,1)
-      ilon2=min(ilon(profileIndex)+ireduc,kslon)
-
-      if (ilon1 == 1 .or. ilon2 == kslon) then
-        ! border cases for longitudes
-        jdlo1 = ilon(profileIndex)-ireduc
-        jdlo2 = ilon(profileIndex)+ireduc
-
-        if (jdlo1 <= 0) then
-          nplon = 1
-          jlon1 = kslon + jdlo1
-          jlon2 = kslon
-        else if (jdlo2 > kslon) then
-          nplon = 1
-          jlon1 = 1
-          jlon2 = jdlo2 - kslon
-        end if
+      if (jdlo1 <= 0) then
+        nplon = 1
+        jlon1 = kslon + jdlo1
+        jlon2 = kslon
+      else if (jdlo2 > kslon) then
+        nplon = 1
+        jlon1 = 1
+        jlon2 = jdlo2 - kslon
       end if
+    end if
 
-      nx = 0
-      f_low(profileIndex) = 0.d0
 
-      do latIndex = ilat1, ilat2
+    nx = 0
+    f_low(profileIndex) = 0.d0
+     
+    do latIndex = ilat1, ilat2
 
-        do lonIndex = ilon1, ilon2
+      do lonIndex = ilon1, ilon2
+        nx = nx + 1
+        f_low(profileIndex) = f_low(profileIndex) + waterFraction(lonIndex,latIndex)         
+      end do
+        
+      if (nplon == 1) then
+        ! additional cases at border 1-kslon
+        do lonIndex = jlon1, jlon2
           nx = nx + 1
           f_low(profileIndex) = f_low(profileIndex) + waterFraction(lonIndex,latIndex)
         end do
+      end if
 
-        if (nplon == 1) then
-          ! additional cases at border 1-kslon
-          do lonIndex = jlon1, jlon2
-            nx = nx + 1
-            f_low(profileIndex) = f_low(profileIndex) + waterFraction(lonIndex,latIndex)
-          end do
-        end if
-
-      end do
-
-      f_low(profileIndex) = f_low(profileIndex) / dble(nx)
-
-    end do profiles
+    end do
+      
+    f_low(profileIndex) = f_low(profileIndex) / dble(nx)
 
   end subroutine tvs_pcnt_box
 
@@ -3925,32 +3909,25 @@ contains
       longitudes(profileIndex) = obs_headElem_r(obsSpaceData,OBS_LON,headerIndex) * MPC_DEGREES_PER_RADIAN_R8
       ! get lat and lon within limits if necessary
       zzlat = min(latitudes(profileIndex),89.999d0)
-      zzlat = max(Zzlat,-89.999d0)
-
-      zzlon = min(longitudes(profileIndex),359.999d0)
+      zzlat = max(Zzlat,-89.999
+      
+      zzlon = min(longitude(profileIndex),359.999d0)
       zzlon = max(zzlon,0.d0)
 
       !  Find in which surface field pixel is located the observation profile
 
-      ! Note : CERES grid at 1/6 resolution
+      ! Note : CERES grid at 1/6 resolution 
       !         N-S : starts at N pole and excludes S pole
       !         W-E : starts at longitude 0 and excludes longitude 360
 
-      ilat(profileIndex) = max( nint((zzlat + 90.d0) * alat),1)
+      ilat(profileIndex) = max( nint((zzlat + 90.d0) * alat),1) 
       ilon(profileIndex) = nint(zzlon * alon) + 1
       if (ilon(profileIndex) > kslon) ilon(profileIndex) = 1
 
       !  Assign surface caracteristics to observation profiles
       tvs_surfaceParameters(headerIndex) % landType = surfaceType(ilon(profileIndex),ilat(profileIndex))
       tvs_surfaceParameters(headerIndex) % pcnt_wat = waterFraction(ilon(profileIndex),ilat(profileIndex))
-    end do
-
-    ! Find the regional water fraction (here in a 15x15 pixel box centered on profile)
-    call tvs_pcnt_box (f_low, nprf, ilat, ilon, 7)
-    do profileIndex = 1, nprf
-      headerIndex = headerIndexList(profileIndex)
-      tvs_surfaceParameters(headerIndex) % pcnt_reg = f_low(profileIndex)
-    end do
+   end do
 
     ! Find the regional water fraction (here in a 15x15 pixel box centered on profile)
     call tvs_pcnt_box (f_low, nprf, ilat, ilon, 7)
@@ -4060,8 +4037,8 @@ contains
     ! of type Y containing the lat-lon of profiles
     ! success = token to identify the grid
     ! desired output = token
-    write(*,*)
-    iv7 = int_ezgdef(nprf,1,'Y','L',ig1obs,ig2obs,ig3obs,ig4obs,longitudes,latitudes)
+    write(*,*) 
+    iv7 = int_ezgdef(1,1,'Y','L',ig1obs,ig2obs,ig3obs,ig4obs,longitude,latitude)
     write(*,*) 'apply to all variables  : int_EZGDEF : return = ', iv7
 
     ! EZQKDEF: define the grid of the records data (input grid)
