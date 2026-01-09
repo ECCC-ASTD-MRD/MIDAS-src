@@ -272,7 +272,7 @@ contains
     type(struct_obs),                          intent(in)    :: obsSpaceData                ! ObsSpaceData object
     integer,                                   intent(in)    :: bodyIndexFromBtIndex(:)     ! Provides the bodyIndex in ObsSpaceData based on btIndex
     type(rttov_chanprof),                      intent(in)    :: chanprof(:)                 ! Profile and channel index object
-    integer,                                   intent(in)    :: headerIndex               ! Sensor obsSpaceData header Indexes
+    integer,                                   intent(in)    :: headerIndex                 ! Sensor obsSpaceData header Index
     integer,                                   intent(in)    :: nSensor                     ! Number of individual sensors.
     integer,                                   intent(in)    :: sensorList(:)               ! Sensor number for each profile (tvs_lsensor)
     character(len=15),                         intent(in)    :: instrumentName(:)           ! Satellite name (tvs_instrumentName)
@@ -358,7 +358,7 @@ contains
   !--------------------------------------------------------------------------
   !  sse_extractEmissivityCol
   !--------------------------------------------------------------------------
-  subroutine sse_extractEmissivityCol(column, emissivityFromTrl, profileCount, sensorHeaderIndexes, headerEnd)
+  subroutine sse_extractEmissivityCol(column, emissivityFromTrl, headerIndex, headerEnd)
     !
     !:Purpose: Extract emissivity from column objects
     !
@@ -367,8 +367,7 @@ contains
     ! Arguments:
     type(struct_columnData),         intent(in)      :: column                   ! column structure
     real(8), allocatable,            intent(inout)   :: emissivityFromTrl(:, :)  ! Extract emissivity
-    integer,                         intent(in)      :: profileCount             ! Profile count
-    integer,                         intent(in)      :: sensorHeaderIndexes(:)   ! Sensor header index
+    integer,                         intent(in)      :: headerIndex              ! Sensor header index
     integer,                         intent(in)      :: headerEnd                ! end headerIndex for TOVS observations
     
     ! Locals:
@@ -379,10 +378,8 @@ contains
    
     if (.not. allocated(emissivityFromTrl)) allocate(emissivityFromTrl(headerEnd, emissTrlNumChan))
 
-    do profileIndex = 1 , profileCount 
-      headerIndex = sensorHeaderIndexes(profileIndex)
-      emissivityFromTrl(headerIndex, :) = col_getColumn(column, headerIndex, 'EMMW')
-    end do
+    emissivityFromTrl(headerIndex, :) = col_getColumn(column, headerIndex, 'EMMW')
+  
   end subroutine sse_extractEmissivityCol
 
   !--------------------------------------------------------------------------

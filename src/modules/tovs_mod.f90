@@ -2558,28 +2558,27 @@ contains
     ! Locals:
     integer :: instrum, iplatform
     integer :: sensorIndex, headmax
-    integer :: profileCount, headerIndex
-    integer :: profileIndex, levelIndex, layerIndex
+    integer :: headerIndex
+    integer :: levelIndex, layerIndex
     integer :: ilowlvl_M,ilowlvl_T,nlv_M,nlv_T
     integer :: ierr,day,month,year,ijour,itime
     integer :: topThermo
     integer :: allocStatus    
-    integer, external ::  newdate
-    integer, allocatable :: sensorHeaderIndexes(:)  
+    integer, external ::  newdate  
     type(struct_vco), pointer :: vco
-    real(8), allocatable :: pressure_T(:,:)
-    real(8), allocatable :: pressure_M(:,:)
-    real(8), allocatable :: height(:,:)
-    real(8), allocatable :: latitudes(:)
-    real(8), allocatable :: longitudes(:)
-    real(8), allocatable :: ozone(:,:)
+    real(8), allocatable :: pressure_T(:)
+    real(8), allocatable :: pressure_M(:)
+    real(8), allocatable :: height(:)
+    real(8) :: latitude
+    real(8) :: longitude
+    real(8), allocatable :: ozone(:)
     character(len=4)     :: ozoneVarName
-    real(8), allocatable :: clw   (:,:)
-    real(8), allocatable :: ciw   (:,:)
-    real(8), allocatable :: rainflux  (:,:)
-    real(8), allocatable :: snowflux  (:,:)
-    real(8), allocatable :: cloudFraction(:,:)
-    logical, allocatable :: surfTypeIsWater(:)
+    real(8), allocatable :: clw   (:)
+    real(8), allocatable :: ciw   (:)
+    real(8), allocatable :: rainflux  (:)
+    real(8), allocatable :: snowflux  (:)
+    real(8), allocatable :: cloudFraction(:)
+    logical :: surfTypeIsWater
     logical :: runObsOperatorWithClw
     logical :: runObsOperatorWithHydrometeors
     type(rttov_profile), pointer :: profiles(:)
@@ -2658,7 +2657,11 @@ contains
     
     nlv_M = col_getNumLev(columnTrl,'MM')
     nlv_T = col_getNumLev(columnTrl,'TH')
-
+    allocate(ozone(nlv_T)) 
+    allocate(pressure_T(nlv_T))
+    allocate(pressure_M(nlv_M))
+    allocate (height(nlv_T))
+    if (.not. allocated(tvs_transmission)) call tvs_allocTransmission(nlv_T)
     ilowlvl_M = nlv_M
     ilowlvl_T = nlv_T
      
@@ -2689,25 +2692,15 @@ contains
    
     !     2.  Fill profiles structure
     
-    ! loop over all instruments
-    sensor_loop: do sensorIndex=1, tvs_nsensors
-
+    ! loop over all obs.
+    bobs: do headerIndex = 1, tvs_headerEnd
+      
+      sensorIndex =  tvs_lsensor(headerIndex)
       runObsOperatorWithClw = (col_varExist(columnTrl,'LWCR') .and. tvs_numMWInstrumUsingCLW /= 0 .and. & 
                                tvs_isInstrumUsingCLW(tvs_instruments(sensorIndex)))
 
       runObsOperatorWithHydrometeors = (col_varExist(columnTrl,'LWCR') .and. col_varExist(columnTrl,'IWCR') .and. &
                                         tvs_isInstrumHydro(tvs_instruments(sensorIndex)))
-
-      ! first loop over all obs.
-      bobs1: do headerIndex = 1, tvs_headerEnd
-        if (tvs_lsensor(headerIndex) == sensorIndex) then
-          headmax = headerIndex
-        end if
-      end do bobs1
-
-      profileCount = tvs_countProfiles(sensorIndex)
-
-      if (profileCount == 0) cycle sensor_loop
 
       if (tvs_coefs(sensorIndex) % coef % fmv_model_ver >= 9) then
         zmax = zenmax_hi
@@ -2715,279 +2708,248 @@ contains
         zmax = zenmax_lo
       end if
       
-      allocate(sensorHeaderIndexes(profileCount))
-      sensorHeaderIndexes(:) = -1
-      allocate(latitudes(profileCount))
-      allocate(longitudes(profileCount))
-      allocate(ozone(nlv_T,profileCount)) 
-      allocate(pressure_T(nlv_T,profileCount))
-      allocate(pressure_M(nlv_M,profileCount))
-
       if (runObsOperatorWithClw .or. runObsOperatorWithHydrometeors) then
-        allocate(clw(nlv_T,profileCount))
-        clw(:,:) = qlim_getMinValueCloud('LWCR')
+        allocate(clw(nlv_T))
+        clw(:) = qlim_getMinValueCloud('LWCR')
       end if
       if (runObsOperatorWithHydrometeors) then
-        allocate(ciw          (nlv_T,profileCount))
-        allocate(rainFlux     (nlv_T,profileCount))
-        allocate(snowFlux     (nlv_T,profileCount))
-        allocate(cloudFraction(nlv_T,profileCount))
-        ciw(:,:) = qlim_getMinValueCloud('IWCR')
-        rainFlux(:,:) = qlim_getMinValueCloud('RF')
-        snowFlux(:,:) = qlim_getMinValueCloud('SF')
-        cloudFraction(:,:) = qlim_getMinValueCloud('CLDR')
+        allocate(ciw          (nlv_T))
+        allocate(rainFlux     (nlv_T))
+        allocate(snowFlux     (nlv_T))
+        allocate(cloudFraction(nlv_T))
+        ciw(:) = qlim_getMinValueCloud('IWCR')
+        rainFlux(:) = qlim_getMinValueCloud('RF')
+        snowFlux(:) = qlim_getMinValueCloud('SF')
+        cloudFraction(:) = qlim_getMinValueCloud('CLDR')
       end if
-      allocate(surfTypeIsWater(profileCount)) 
-      surfTypeIsWater(:) = .false.
+      surfTypeIsWater = .false.
       
-      allocate (height(nlv_T,profileCount))
-      
-      if (.not. allocated(tvs_transmission)) call tvs_allocTransmission(nlv_T)
-      
-      profileCount = 0
-      ! second loop over all obs.
-      bobs2: do headerIndex = 1, headmax
-        if (tvs_lsensor(headerIndex) /= sensorIndex) cycle bobs2
-        profileCount = profileCount + 1
-        sensorHeaderIndexes(profileCount) = headerIndex
-        if (bgckMode) then
-          if (.not. associated(tvs_radiance(headerIndex) % clear)) then 
-            allocate(tvs_radiance(headerIndex) % clear ( tvs_nchan(sensorIndex)))
-            !  allocate overcast black cloud sky radiance output
-            allocate(tvs_radiance(headerIndex) % overcast (nlv_T-1,tvs_nchan(sensorIndex)))
-          end if
+      if (bgckMode) then
+        if (.not. associated(tvs_radiance(headerIndex) % clear)) then 
+          allocate(tvs_radiance(headerIndex) % clear ( tvs_nchan(sensorIndex)))
+          !  allocate overcast black cloud sky radiance output
+          allocate(tvs_radiance(headerIndex) % overcast (nlv_T-1,tvs_nchan(sensorIndex)))
         end if
+      end if
 
-        call rttov_alloc_profiles(                      &
-             err = allocStatus,                         &
-             alloc = .true.,                            &
-             profiles=profiles(headerIndex:headerIndex),&
-             nlevels=nlv_M,                             &
-             nsurfaces = 1,                             &
-             opts= tvs_opts(sensorIndex),               &
-             coefs=tvs_coefs(sensorIndex),              &
-             init=.true. )
-        if (allocStatus /= 0) call utl_abort('tvs_fillProfiles: memory allocation error in rttov_alloc_profiles')
+      call rttov_alloc_profiles(                      &
+          err = allocStatus,                         &
+          alloc = .true.,                            &
+          profiles=profiles(headerIndex:headerIndex),&
+          nlevels=nlv_M,                             &
+          nsurfaces = 1,                             &
+          opts= tvs_opts(sensorIndex),               &
+          coefs=tvs_coefs(sensorIndex),              &
+          init=.true. )
+      if (allocStatus /= 0) call utl_abort('tvs_fillProfiles: memory allocation error in rttov_alloc_profiles')
 
-        !    extract land/sea/sea-ice flag (0=land, 1=sea, 2=sea-ice)
-        profiles(headerIndex) % skin(1) % surftype = tvs_ChangedStypValue(obsSpaceData,headerIndex)
+      !    extract land/sea/sea-ice flag (0=land, 1=sea, 2=sea-ice)
+      profiles(headerIndex) % skin(1) % surftype = tvs_ChangedStypValue(obsSpaceData,headerIndex)
 
-        !    extract satellite zenith and azimuth angle, 
-        !    sun zenith angle, cloud fraction, latitude and longitude
-        profiles(headerIndex) % zenangle   = obs_headElem_r(obsSpaceData,OBS_SZA,headerIndex)
+      !    extract satellite zenith and azimuth angle, 
+      !    sun zenith angle, cloud fraction, latitude and longitude
+      profiles(headerIndex) % zenangle   = obs_headElem_r(obsSpaceData,OBS_SZA,headerIndex)
 
-        call validateRttovVariable(profiles(headerIndex) % zenangle, "satellite zenith angle", &
-            obsSpaceData, headerIndex, 0.d0, zmax)
+      call validateRttovVariable(profiles(headerIndex) % zenangle, "satellite zenith angle", &
+          obsSpaceData, headerIndex, 0.d0, zmax)
  
-        profiles(headerIndex) % azangle = tvs_getCorrectedSatelliteAzimuth(obsSpaceData, headerIndex)
-        profiles(headerIndex) % sunazangle  = obs_headElem_r(obsSpaceData,OBS_SAZ,headerIndex) ! necessaire pour radiation solaire
-        iplatform = tvs_coefs(sensorIndex) % coef % id_platform
-        instrum = tvs_coefs(sensorIndex) % coef % id_inst
-        profiles(headerIndex) % sunzenangle = obs_headElem_r(obsSpaceData,OBS_SUN,headerIndex)
-        if (tvs_opts(sensorIndex) % rt_all % solar) then
-          call validateRttovVariable(profiles(headerIndex) % sunzenangle, "sun zenith angle", &
-              obsSpaceData, headerIndex, 0.d0)
-        end if
-        latitudes(profileCount) = obs_headElem_r(obsSpaceData,OBS_LAT,headerIndex) * MPC_DEGREES_PER_RADIAN_R8
-        longitudes(profileCount) = obs_headElem_r(obsSpaceData,OBS_LON,headerIndex) * MPC_DEGREES_PER_RADIAN_R8
-        !1d-5 was chosen as a threshold because it is the high precision for latitudes in BUFR/BURP files
-        if (latitudes(profileCount) > 90.d0 .and. (latitudes(profileCount)-90.d0) < 1.d-5) latitudes(profileCount) = 90.d0
-        if (latitudes(profileCount) < -90.d0 .and. (-latitudes(profileCount)-90.d0) < 1.d-5) latitudes(profileCount) = -90.d0
-        call validateRttovVariable(latitudes(profileCount), 'latitude', obsSpaceData, headerIndex, -90.d0, 90.d0) 
+      profiles(headerIndex) % azangle = tvs_getCorrectedSatelliteAzimuth(obsSpaceData, headerIndex)
+      profiles(headerIndex) % sunazangle  = obs_headElem_r(obsSpaceData,OBS_SAZ,headerIndex) ! necessaire pour radiation solaire
+      iplatform = tvs_coefs(sensorIndex) % coef % id_platform
+      instrum = tvs_coefs(sensorIndex) % coef % id_inst
+      profiles(headerIndex) % sunzenangle = obs_headElem_r(obsSpaceData,OBS_SUN,headerIndex)
+      if (tvs_opts(sensorIndex) % rt_all % solar) then
+        call validateRttovVariable(profiles(headerIndex) % sunzenangle, "sun zenith angle", &
+            obsSpaceData, headerIndex, 0.d0)
+      end if
+      latitude = obs_headElem_r(obsSpaceData,OBS_LAT,headerIndex) * MPC_DEGREES_PER_RADIAN_R8
+      longitude = obs_headElem_r(obsSpaceData,OBS_LON,headerIndex) * MPC_DEGREES_PER_RADIAN_R8
+      !1d-5 was chosen as a threshold because it is the high precision for latitudes in BUFR/BURP files
+      if (latitude > 90.d0 .and. (latitude-90.d0) < 1.d-5) latitude = 90.d0
+      if (latitudes < -90.d0 .and. (-latitude-90.d0) < 1.d-5) latitude = -90.d0
+      call validateRttovVariable(latitudes, 'latitude', obsSpaceData, headerIndex, -90.d0, 90.d0) 
         
-        profiles(headerIndex) % longitude = longitudes(profileCount)
-        surfTypeIsWater(profileCount) = ( tvs_ChangedStypValue(obsSpaceData,headerIndex) == surftype_sea )
+      profiles(headerIndex) % longitude = longitude
+      surfTypeIsWater = ( tvs_ChangedStypValue(obsSpaceData,headerIndex) == surftype_sea )
 
-        do levelIndex = 1, nlv_M
-          pressure_M(levelIndex,profileCount) = col_getPressure(columnTrl,levelIndex,headerIndex,'MM') * MPC_MBAR_PER_PA_R8
-        end do
-        do levelIndex = 1, nlv_T
-          pressure_T(levelIndex,profileCount) = col_getPressure(columnTrl,levelIndex,headerIndex,'TH') * MPC_MBAR_PER_PA_R8
-          height(levelIndex,profileCount) = col_getHeight(columnTrl,levelIndex,headerIndex,'TH') ! in meters
-          if ((runObsOperatorWithClw .and. surfTypeIsWater(profileCount)) .or. &
-              (runObsOperatorWithHydrometeors .and. surfTypeIsWater(profileCount))) then
-
-            ! cloud liquid water content
-            clw(levelIndex,profileCount) = col_getElem(columnTrl,levelIndex,headerIndex,'LWCR')
-            if (clw(levelIndex,profileCount) < qlim_getMinValueCloud('LWCR') .or. &
-                clw(levelIndex,profileCount) > qlim_getMaxValueCloud('LWCR')) then
-              write(*,*) 'tvs_fillProfiles: clw=' , clw(:,profileCount) 
-              call utl_abort('tvs_fillProfiles: columnTrl has clw outside RTTOV bounds')
-            end if
-
-            clw(levelIndex,profileCount) = clw(levelIndex,profileCount) * tvs_cloudScaleFactor
+      do levelIndex = 1, nlv_M
+        pressure_M(levelIndex) = col_getPressure(columnTrl,levelIndex,headerIndex,'MM') * MPC_MBAR_PER_PA_R8
+      end do
+      do levelIndex = 1, nlv_T
+        pressure_T(levelIndex) = col_getPressure(columnTrl,levelIndex,headerIndex,'TH') * MPC_MBAR_PER_PA_R8
+        height(levelIndex) = col_getHeight(columnTrl,levelIndex,headerIndex,'TH') ! in meters
+        if ((runObsOperatorWithClw .and. surfTypeIsWater) .or. &
+            (runObsOperatorWithHydrometeors .and. surfTypeIsWater)) then
+          ! cloud liquid water content
+          clw(levelIndex) = col_getElem(columnTrl,levelIndex,headerIndex,'LWCR')
+          if (clw(levelIndex) < qlim_getMinValueCloud('LWCR') .or. &
+              clw(levelIndex) > qlim_getMaxValueCloud('LWCR')) then
+            write(*,*) 'tvs_fillProfiles: clw=' , clw(:) 
+            call utl_abort('tvs_fillProfiles: columnTrl has clw outside RTTOV bounds')
           end if
-          if (runObsOperatorWithHydrometeors .and. surfTypeIsWater(profileCount)) then
-            ! cloud ice water content
-            ciw(levelIndex,profileCount) = col_getElem(columnTrl,levelIndex,headerIndex,'IWCR')
-            if (ciw(levelIndex,profileCount) < qlim_getMinValueCloud('IWCR') .or. &
-                ciw(levelIndex,profileCount) > qlim_getMaxValueCloud('IWCR')) then
-              write(*,*) 'tvs_fillProfiles: ciw=' , ciw(:,profileCount) 
-              call utl_abort('tvs_fillProfiles: columnTrl has ciw outside RTTOV bounds')
-            end if
+          
+          clw(levelIndex) = clw(levelIndex) * tvs_cloudScaleFactor
+        end if
+        if (runObsOperatorWithHydrometeors .and. surfTypeIsWater) then
+          ! cloud ice water content
+          ciw(levelIndex) = col_getElem(columnTrl,levelIndex,headerIndex,'IWCR')
+          if (ciw(levelIndex) < qlim_getMinValueCloud('IWCR') .or. &
+              ciw(levelIndex) > qlim_getMaxValueCloud('IWCR')) then
+            write(*,*) 'tvs_fillProfiles: ciw=' , ciw(:) 
+            call utl_abort('tvs_fillProfiles: columnTrl has ciw outside RTTOV bounds')
+          end if
+          
+          ! rain flux (zero, if not part of control variables)
+          if (col_varExist(columnTrl,'RF')) then
+            rainFlux(levelIndex) = col_getElem(columnTrl,levelIndex,headerIndex,'RF')
+          end if
+          if (rainFlux(levelIndex) < qlim_getMinValueCloud('RF') .or. &
+              rainFlux(levelIndex) > qlim_getMaxValueCloud('RF')) then
+            write(*,*) 'tvs_fillProfiles: rainFlux=' , rainFlux(:) 
+            call utl_abort('tvs_fillProfiles: columnTrl has rain flux outside RTTOV bounds')
+          end if
+          
+          ! snow flux (zero, if not part of control variables)
+          if (col_varExist(columnTrl,'SF')) then
+            snowFlux(levelIndex) = col_getElem(columnTrl,levelIndex,headerIndex,'SF')
+          end if
+          if (snowFlux(levelIndex) < qlim_getMinValueCloud('SF') .or. &
+              snowFlux(levelIndex) > qlim_getMaxValueCloud('SF')) then
+            write(*,*) 'tvs_fillProfiles: snowFlux=' , snowFlux(:) 
+            call utl_abort('tvs_fillProfiles: columnTrl has snow flux outside RTTOV bounds')
+          end if
+          
+          ! cloud fraction (zero, if not part of control variables)
+          if (col_varExist(columnTrl,'CLDR')) then
+            cloudFraction(levelIndex) = col_getElem(columnTrl,levelIndex,headerIndex,'CLDR')
+          end if
+          if (cloudFraction(levelIndex) < qlim_getMinValueCloud('CLDR') .or. &
+              cloudFraction(levelIndex) > qlim_getMaxValueCloud('CLDR')) then
+            write(*,*) 'tvs_fillProfiles: cloudFraction=' , cloudFraction(:) 
+            call utl_abort('tvs_fillProfiles: columnTrl has cloud fraction outside RTTOV bounds')
+          end if
+          
+          ciw(levelIndex) = ciw(levelIndex) * tvs_cloudScaleFactor
+          rainFlux(levelIndex) = rainFlux(levelIndex) * tvs_cloudScaleFactor
+          snowFlux(levelIndex) = snowFlux(levelIndex) * tvs_cloudScaleFactor
+          
+        end if ! runObsOperatorWithHydrometeors .and. surfTypeIsWater
+      end do ! levelIndex
+      
+      ! Constituents assumed to be in micrograms/kg
+      if (tvs_coefs(sensorIndex) % coef % nozone > 0 .and. tvs_useO3FromTrials) then
+        ! Get ozone from trial field
+        column_ptr => col_getColumn(columnTrl, headerIndex, trim(ozoneVarName) )
+        ozone(:) = column_ptr(:)
+      else if (tvs_coefs(sensorIndex) % coef % nozone > 0 .and. .not. tvs_useO3FromTrials) then
+        ! Get ozone profiles (ug/kg) from climatology
+        column_ptr => col_getColumn(columnTrl, headerIndex,'TT' )
+        column_ptrHU => col_getColumn(columnTrl, headerIndex,'HU' )
+        call clm_setColumn(nlv_T,pressure_T(:)*MPC_PA_PER_MBAR_R8, &
+            height(:),latitudes(profileCount), &
+            obs_headElem_r(obsSpaceData,OBS_LON,headerIndex)*MPC_DEGREES_PER_RADIAN_R8, &
+            profileCount,maxsize,BUFR_NECH_O3,tt_opt=column_ptr,hu_opt=column_ptrHU, &
+            climatProfile_opt=ozone(:))
+      end if
 
-            ! rain flux (zero, if not part of control variables)
-            if (col_varExist(columnTrl,'RF')) then
-              rainFlux(levelIndex,profileCount) = col_getElem(columnTrl,levelIndex,headerIndex,'RF')
-            end if
-            if (rainFlux(levelIndex,profileCount) < qlim_getMinValueCloud('RF') .or. &
-                rainFlux(levelIndex,profileCount) > qlim_getMaxValueCloud('RF')) then
-              write(*,*) 'tvs_fillProfiles: rainFlux=' , rainFlux(:,profileCount) 
-              call utl_abort('tvs_fillProfiles: columnTrl has rain flux outside RTTOV bounds')
-            end if
+      !   2.5  Fill profile structure
 
-            ! snow flux (zero, if not part of control variables)
-            if (col_varExist(columnTrl,'SF')) then
-              snowFlux(levelIndex,profileCount) = col_getElem(columnTrl,levelIndex,headerIndex,'SF')
-            end if
-            if (snowFlux(levelIndex,profileCount) < qlim_getMinValueCloud('SF') .or. &
-                snowFlux(levelIndex,profileCount) > qlim_getMaxValueCloud('SF')) then
-              write(*,*) 'tvs_fillProfiles: snowFlux=' , snowFlux(:,profileCount) 
-              call utl_abort('tvs_fillProfiles: columnTrl has snow flux outside RTTOV bounds')
-            end if
+      profiles(headerIndex) % gas_units       = gas_unit_kg_per_kg ! all gas profiles are supposed to be provided in kg/kg (specific humidity, i.e. mass mixing ratio [kg/kg] over wet air)
+      profiles(headerIndex) % id              = trim(tvs_instrumentName(sensorIndex)) // " " // trim(tvs_satelliteName(sensorIndex)) 
+      profiles(headerIndex) % date(1)         = year
+      profiles(headerIndex) % date(2)         = month
+      profiles(headerIndex) % date(3)         = day
+      profiles(headerIndex) % latitude        = latitude
+      profiles(headerIndex) % elevation       = 0.001d0 * col_getHeight(columnTrl,ilowlvl_T,headerIndex,'TH') ! unite km
+      call validateRttovVariable(profiles(headerIndex) % elevation, "elevation", obsSpaceData, headerIndex, maximum_opt=elevmax)
+      profiles(headerIndex) % skin(1) % watertype = watertype_ocean_water !utilise pour calcul rayonnement solaire reflechi seulement
+      profiles(headerIndex) % skin(1) % t         = col_getElem(columnTrl,1,headerIndex,'TG')
+      call validateRttovVariable( profiles(headerIndex) % skin(1) % t, "skin temperature", obsSpaceData, headerIndex, tmin, tmax) 
+      profiles(headerIndex) % skin(1) % salinity  = 35.d0 ! for FASTEM-4 only to revise (practical salinity units)
+      profiles(headerIndex) % skin(1) % fastem(:) = 0.0d0
+      profiles(headerIndex) % skin(1) % snow_fraction  = 0.d0 ! Surface coverage snow fraction(0-1), used only by IR emissivity atlas
+      profiles(headerIndex) % near_surface(1) % wind_u10m = col_getElem(columnTrl,ilowlvl_M,headerIndex,'UU')
+      profiles(headerIndex) % near_surface(1) % wind_v10m = col_getElem(columnTrl,ilowlvl_M,headerIndex,'VV')
+      wind = sqrt( profiles(headerIndex) % near_surface(1) % wind_u10m ** 2 + &
+          profiles(headerIndex) % near_surface(1) % wind_v10m ** 2 )
+      if ( wind > wmax ) then
+        write(*,*) 'tvs_fillProfiles: !!! WARNING !!!'
+        write(*,*) 'tvs_fillProfiles: INVALID 10m wind speed'
+        write(*,*) 'tvs_fillProfiles: headerIndex ', headerIndex, " !"
+        write(*,*) 'tvs_fillProfiles: modulus ', wind, ' larger than ', wmax, 'set to zero !'
+        profiles(headerIndex) % near_surface(1) % wind_u10m = 0.d0
+        profiles(headerIndex) % near_surface(1) % wind_v10m = 0.d0
+        call rejectObs(obsSpaceData, headerIndex)
+      end if
+      profiles(headerIndex) % near_surface(1) % wind_fetch = 100000.0d0 ! Wind fetch (in meter for rttov10 ?) used to calculate reflection of solar radiation by sea surface
+      profiles(headerIndex) % icede_param     = 0
+      profiles(headerIndex) % Be              = 0.4d0 ! earth magnetic field strength (gauss) (must be non zero)
+      profiles(headerIndex) % cosbk           = 0.0d0 ! cosine of the angle between the earth magnetic field and wave propagation direction
+      profiles(headerIndex) % p_half(:) = pressure_M(:)
 
-            ! cloud fraction (zero, if not part of control variables)
+      do layerIndex = 1, nlv_M - 1
+        if (pressure_M(layerIndex+1) > pressure_T(layerIndex + topThermo - 1) .and. &
+            pressure_M(layerIndex)   < pressure_T(layerIndex + topThermo - 1)) then
+          profiles(headerIndex) % p(layerIndex) = pressure_T(layerIndex + topThermo - 1)
+        end if
+      end do
+      call validateRttovVariable(profiles(headerIndex) % p_half(nlv_M), "pressure profile near surface", obsSpaceData, headerIndex, maximum_opt=2000.d0)
+      call validateRttovVariable(profiles(headerIndex) % p_half(1), "pressure profile near top", obsSpaceData, headerIndex, 0.d0) 
+        
+      column_ptr => col_getColumn(columnTrl, headerIndex,'TT')
+      profiles(headerIndex) % t(:) = column_ptr(topThermo:nlv_T-1)
+      call validateRttovProfile(profiles(headerIndex) % t, 'temperature', tmin, tmax, obsSpaceData, headerIndex)
+        
+      if (tvs_coefs(sensorIndex) % coef % nozone > 0) then
+        profiles(headerIndex) % o3(:) = ozone(topThermo:nlv_T-1) * microg2kg
+        call validateRttovProfile(profiles(headerIndex) % o3, 'ozone', o3min, o3max, obsSpaceData, headerIndex)
+      end if
+
+      column_ptr => col_getColumn(columnTrl, headerIndex,'HU' )
+      profiles(headerIndex) % q = column_ptr(topThermo:nlv_T-1)
+      call validateRttovProfile(profiles(headerIndex) % q, 'water vapor', qmin, qmax, obsSpaceData, headerIndex)
+      profiles(headerIndex) % ctp = 1013.25d0
+      profiles(headerIndex) % cfraction = 0.d0
+      if (runObsOperatorWithClw) then
+        profiles(headerIndex) % clw = clw(topThermo:nlv_T-1)
+      end if
+      if (runObsOperatorWithHydrometeors) then
+        profiles(headerIndex) % mmr_hydro = .true.                                   ! Hydrometeor units: False => g.m-3, True => kg/kg
+        profiles(headerIndex) % flux_conversion(hydro_index_rain) = flux_conv_rain   ! Hydrometeor units are rain flux
+        profiles(headerIndex) % flux_conversion(hydro_index_snow) = flux_conv_snow   ! Hydrometeor units are snow flux
+        profiles(headerIndex) % flux_conversion(hydro_index_clw) = flux_conv_none    ! Hydrometeor units determined by profile % mmr_hydro
+        profiles(headerIndex) % flux_conversion(hydro_index_ciw) = flux_conv_none    ! Hydrometeor units determined by profile % mmr_hydro
+        profiles(headerIndex) % hydro(hydro_index_rain,:) = rainFlux(topThermo:nlv_T-1)
+        profiles(headerIndex) % hydro(hydro_index_snow,:) = snowFlux(topThermo:nlv_T-1)
+        profiles(headerIndex) % hydro(hydro_index_clw,:) = clw(topThermo:nlv_T-1)
+        profiles(headerIndex) % hydro(hydro_index_ciw,:) = ciw(topThermo:nlv_T-1)
+        do layerIndex = 1, nlv_T - 1
+          if (profiles(headerIndex) % hydro(hydro_index_rain,layerIndex) > qlim_getMinValueCloud('RF') .or. &
+              profiles(headerIndex) % hydro(hydro_index_snow,layerIndex) > qlim_getMinValueCloud('SF') .or. &
+              profiles(headerIndex) % hydro(hydro_index_clw,layerIndex) > qlim_getMinValueCloud('LWCR') .or. &
+              profiles(headerIndex) % hydro(hydro_index_ciw,layerIndex) > qlim_getMinValueCloud('IWCR')) then
+            
+            ! set to overcast cloud, if CLDR not part of control variables
             if (col_varExist(columnTrl,'CLDR')) then
-              cloudFraction(levelIndex,profileCount) = col_getElem(columnTrl,levelIndex,headerIndex,'CLDR')
-            end if
-            if (cloudFraction(levelIndex,profileCount) < qlim_getMinValueCloud('CLDR') .or. &
-                cloudFraction(levelIndex,profileCount) > qlim_getMaxValueCloud('CLDR')) then
-              write(*,*) 'tvs_fillProfiles: cloudFraction=' , cloudFraction(:,profileCount) 
-              call utl_abort('tvs_fillProfiles: columnTrl has cloud fraction outside RTTOV bounds')
-            end if
-
-            ciw(levelIndex,profileCount) = ciw(levelIndex,profileCount) * tvs_cloudScaleFactor
-            rainFlux(levelIndex,profileCount) = rainFlux(levelIndex,profileCount) * tvs_cloudScaleFactor
-            snowFlux(levelIndex,profileCount) = snowFlux(levelIndex,profileCount) * tvs_cloudScaleFactor
-
-          end if ! runObsOperatorWithHydrometeors .and. surfTypeIsWater
-        end do ! levelIndex
-        
-        ! Constituents assumed to be in micrograms/kg
-        if (tvs_coefs(sensorIndex) % coef % nozone > 0 .and. tvs_useO3FromTrials) then
-          ! Get ozone from trial field
-          column_ptr => col_getColumn(columnTrl, headerIndex, trim(ozoneVarName) )
-          ozone(:,profileCount) = column_ptr(:)
-        else if (tvs_coefs(sensorIndex) % coef % nozone > 0 .and. .not. tvs_useO3FromTrials) then
-          ! Get ozone profiles (ug/kg) from climatology
-          column_ptr => col_getColumn(columnTrl, headerIndex,'TT' )
-          column_ptrHU => col_getColumn(columnTrl, headerIndex,'HU' )
-          call clm_setColumn(nlv_T,pressure_T(:,profileCount)*MPC_PA_PER_MBAR_R8, &
-                             height(:,profileCount),latitudes(profileCount), &
-                             obs_headElem_r(obsSpaceData,OBS_LON,headerIndex)*MPC_DEGREES_PER_RADIAN_R8, &
-                             profileCount,maxsize,BUFR_NECH_O3,tt_opt=column_ptr,hu_opt=column_ptrHU, &
-                             climatProfile_opt=ozone(:,profileCount))
-        end if
-
-      end do bobs2
-
-      !   2.5  Fill profiles structure
-
-      do  profileIndex = 1 , profileCount 
-        headerIndex = sensorHeaderIndexes(profileIndex)
-        profiles(headerIndex) % gas_units       = gas_unit_kg_per_kg ! all gas profiles are supposed to be provided in kg/kg (specific humidity, i.e. mass mixing ratio [kg/kg] over wet air)
-        profiles(headerIndex) % id              = trim(tvs_instrumentName(sensorIndex)) // " " // trim(tvs_satelliteName(sensorIndex)) 
-        profiles(headerIndex) % date(1)         = year
-        profiles(headerIndex) % date(2)         = month
-        profiles(headerIndex) % date(3)         = day
-        profiles(headerIndex) % latitude        = latitudes(profileIndex)
-        profiles(headerIndex) % elevation       = 0.001d0 * col_getHeight(columnTrl,ilowlvl_T,headerIndex,'TH') ! unite km
-        call validateRttovVariable(profiles(headerIndex) % elevation, "elevation", obsSpaceData, headerIndex, maximum_opt=elevmax)
-        profiles(headerIndex) % skin(1) % watertype = watertype_ocean_water !utilise pour calcul rayonnement solaire reflechi seulement
-        profiles(headerIndex) % skin(1) % t         = col_getElem(columnTrl,1,headerIndex,'TG')
-        call validateRttovVariable( profiles(headerIndex) % skin(1) % t, "skin temperature", obsSpaceData, headerIndex, tmin, tmax) 
-        profiles(headerIndex) % skin(1) % salinity  = 35.d0 ! for FASTEM-4 only to revise (practical salinity units)
-        profiles(headerIndex) % skin(1) % fastem(:) = 0.0d0
-        profiles(headerIndex) % skin(1) % snow_fraction  = 0.d0 ! Surface coverage snow fraction(0-1), used only by IR emissivity atlas
-        profiles(headerIndex) % near_surface(1) % wind_u10m = col_getElem(columnTrl,ilowlvl_M,headerIndex,'UU')
-        profiles(headerIndex) % near_surface(1) % wind_v10m = col_getElem(columnTrl,ilowlvl_M,headerIndex,'VV')
-        wind = sqrt( profiles(headerIndex) % near_surface(1) % wind_u10m ** 2 + &
-            profiles(headerIndex) % near_surface(1) % wind_v10m ** 2 )
-        if ( wind > wmax ) then
-          write(*,*) 'tvs_fillProfiles: !!! WARNING !!!'
-          write(*,*) 'tvs_fillProfiles: INVALID 10m wind speed'
-          write(*,*) 'tvs_fillProfiles: headerIndex ', headerIndex, " !"
-          write(*,*) 'tvs_fillProfiles: modulus ', wind, ' larger than ', wmax, 'set to zero !'
-          profiles(headerIndex) % near_surface(1) % wind_u10m = 0.d0
-          profiles(headerIndex) % near_surface(1) % wind_v10m = 0.d0
-          call rejectObs(obsSpaceData, headerIndex)
-        end if
-        profiles(headerIndex) % near_surface(1) % wind_fetch = 100000.0d0 ! Wind fetch (in meter for rttov10 ?) used to calculate reflection of solar radiation by sea surface
-        profiles(headerIndex) % icede_param     = 0
-        profiles(headerIndex) % Be              = 0.4d0 ! earth magnetic field strength (gauss) (must be non zero)
-        profiles(headerIndex) % cosbk           = 0.0d0 ! cosine of the angle between the earth magnetic field and wave propagation direction
-        profiles(headerIndex) % p_half(:) = pressure_M(:,profileIndex)
-
-        do layerIndex = 1, nlv_M - 1
-          if (pressure_M(layerIndex+1,profileIndex) > pressure_T(layerIndex + topThermo - 1,profileIndex) .and. &
-              pressure_M(layerIndex,profileIndex)   < pressure_T(layerIndex + topThermo - 1,profileIndex)) then
-            profiles(headerIndex) % p(layerIndex) = pressure_T(layerIndex + topThermo - 1,profileIndex)
-          end if
-        end do
-        call validateRttovVariable(profiles(headerIndex) % p_half(nlv_M), "pressure profile near surface", obsSpaceData, headerIndex, maximum_opt=2000.d0)
-        call validateRttovVariable(profiles(headerIndex) % p_half(1), "pressure profile near top", obsSpaceData, headerIndex, 0.d0) 
-        
-        column_ptr => col_getColumn(columnTrl, headerIndex,'TT')
-        profiles(headerIndex) % t(:) = column_ptr(topThermo:nlv_T-1)
-        call validateRttovProfile(profiles(headerIndex) % t, 'temperature', tmin, tmax, obsSpaceData, headerIndex)
-        
-        if (tvs_coefs(sensorIndex) % coef % nozone > 0) then
-          profiles(headerIndex) % o3(:) = ozone(topThermo:nlv_T-1,profileIndex) * microg2kg
-          call validateRttovProfile(profiles(headerIndex) % o3, 'ozone', o3min, o3max, obsSpaceData, headerIndex)
-        end if
-
-        column_ptr => col_getColumn(columnTrl, headerIndex,'HU' )
-        profiles(headerIndex) % q = column_ptr(topThermo:nlv_T-1)
-        call validateRttovProfile(profiles(headerIndex) % q, 'water vapor', qmin, qmax, obsSpaceData, headerIndex)
-        profiles(headerIndex) % ctp = 1013.25d0
-        profiles(headerIndex) % cfraction = 0.d0
-        if (runObsOperatorWithClw) then
-          profiles(headerIndex) % clw = clw(topThermo:nlv_T-1,profileIndex)
-        end if
-        if (runObsOperatorWithHydrometeors) then
-          profiles(headerIndex) % mmr_hydro = .true.                                   ! Hydrometeor units: False => g.m-3, True => kg/kg
-          profiles(headerIndex) % flux_conversion(hydro_index_rain) = flux_conv_rain   ! Hydrometeor units are rain flux
-          profiles(headerIndex) % flux_conversion(hydro_index_snow) = flux_conv_snow   ! Hydrometeor units are snow flux
-          profiles(headerIndex) % flux_conversion(hydro_index_clw) = flux_conv_none    ! Hydrometeor units determined by profile % mmr_hydro
-          profiles(headerIndex) % flux_conversion(hydro_index_ciw) = flux_conv_none    ! Hydrometeor units determined by profile % mmr_hydro
-          profiles(headerIndex) % hydro(hydro_index_rain,:) = rainFlux(topThermo:nlv_T-1,profileIndex)
-          profiles(headerIndex) % hydro(hydro_index_snow,:) = snowFlux(topThermo:nlv_T-1,profileIndex)
-          profiles(headerIndex) % hydro(hydro_index_clw,:) = clw(topThermo:nlv_T-1,profileIndex)
-          profiles(headerIndex) % hydro(hydro_index_ciw,:) = ciw(topThermo:nlv_T-1,profileIndex)
-          do layerIndex = 1, nlv_T - 1
-            if (profiles(headerIndex) % hydro(hydro_index_rain,layerIndex) > qlim_getMinValueCloud('RF') .or. &
-                profiles(headerIndex) % hydro(hydro_index_snow,layerIndex) > qlim_getMinValueCloud('SF') .or. &
-                profiles(headerIndex) % hydro(hydro_index_clw,layerIndex) > qlim_getMinValueCloud('LWCR') .or. &
-                profiles(headerIndex) % hydro(hydro_index_ciw,layerIndex) > qlim_getMinValueCloud('IWCR')) then
-              
-              ! set to overcast cloud, if CLDR not part of control variables
-              if (col_varExist(columnTrl,'CLDR')) then
-                profiles(headerIndex) % hydro_frac(1,layerIndex) = cloudFraction(layerIndex,profileIndex)
-              else
-                profiles(headerIndex) % hydro_frac(1,layerIndex) = 1.0d0
-              end if
+              profiles(headerIndex) % hydro_frac(1,layerIndex) = cloudFraction(layerIndex)
             else
-              profiles(headerIndex) % hydro_frac(1,layerIndex) = qlim_getMinValueCloud('CLDR')  
+              profiles(headerIndex) % hydro_frac(1,layerIndex) = 1.0d0
             end if
+          else
+            profiles(headerIndex) % hydro_frac(1,layerIndex) = qlim_getMinValueCloud('CLDR')  
+          end if
+            
+        end do ! layerIndex
+      end if  ! runObsOperatorWithHydrometeors
 
-          end do ! layerIndex
-        end if  ! runObsOperatorWithHydrometeors
-      end do ! profileIndex
-
-      if (bgckMode .and. tvs_isInstrumHyperSpectral(tvs_coefs(sensorIndex) % coef % id_inst)) call tvs_interp_sfc(profileCount, latitudes, longitudes, sensorHeaderIndexes)
+      if (bgckMode .and. tvs_isInstrumHyperSpectral(tvs_coefs(sensorIndex) % coef % id_inst)) call tvs_interp_sfc(latitude, longitude, headerIndex)
 
       ! Extract emissivity from background column object to be used in the computation
       ! of non-linear RTTOV
       if (col_varExist(columnTrl, 'EMMW')) then
-        call sse_extractEmissivityCol(columnTrl, tvs_emissivityFromTrl, profileCount, sensorHeaderIndexes, tvs_headerEnd)
+        call sse_extractEmissivityCol(columnTrl, tvs_emissivityFromTrl, headerIndex, tvs_headerEnd)
       end if
-
-      deallocate(pressure_T)
-      deallocate(pressure_M)
-      if (allocated(ozone)) deallocate(ozone)
-      deallocate(latitudes)
-      deallocate(longitudes)
-      deallocate(sensorHeaderIndexes)
+  
       if (allocated(clw)) then
         deallocate(clw)
       end if
@@ -2997,11 +2959,14 @@ contains
         deallocate(snowFlux)
         deallocate(cloudFraction)
       end if
-      deallocate(surfTypeIsWater)
-      deallocate (height)
      
-    end do sensor_loop
+    end do bobs
 
+    deallocate(pressure_T)
+    deallocate(pressure_M)
+    if (allocated(ozone)) deallocate(ozone)
+    deallocate (height)
+    
   end subroutine tvs_fillProfiles
 
   !--------------------------------------------------------------------------
@@ -3585,7 +3550,7 @@ contains
   !--------------------------------------------------------------------------
   !  tvs_pcnt_box
   !--------------------------------------------------------------------------
-  subroutine tvs_pcnt_box(f_low, nprf, ilat, ilon, ireduc)
+  subroutine tvs_pcnt_box(f_low, ilat, ilon, ireduc)
     !
     ! :Purpose: Computes a low resolution feature form a high
     !           resolution one by averaging.
@@ -3594,66 +3559,61 @@ contains
     implicit none
 
     ! Arguments:
-    integer, intent(in)   :: nprf              ! Number of profiles
-    real(8), intent(out)  :: f_low(nprf)       ! Low resolution field 
-    integer, intent(in)   :: ilat(nprf)        ! Y-coordinate of profile
-    integer, intent(in)   :: ilon(nprf)        ! X-coordinate of profile
-    integer, intent(in)   :: ireduc            ! Means a 2xireduc+1 by 2xireduc+1 averaging
+    real(8), intent(out)  :: f_low       ! Low resolution field 
+    integer, intent(in)   :: ilat        ! Y-coordinate of profile
+    integer, intent(in)   :: ilon        ! X-coordinate of profile
+    integer, intent(in)   :: ireduc      ! Means a 2xireduc+1 by 2xireduc+1 averaging
 
     ! Locals
     integer :: nplon, jdlo1, jdlo2, jlon1, jlon2
-    integer :: nx, ilat1, ilat2, ilon1, ilon2, profileIndex, lonIndex, latIndex
+    integer :: nx, ilat1, ilat2, ilon1, ilon2, lonIndex, latIndex
    
-    profiles : do profileIndex = 1, nprf
+    nplon = 0
 
-      nplon = 0
+    ! normal limits
 
-      ! normal limits
+    ilat1=max(ilat-ireduc,1)
+    ilat2=min(ilat+ireduc,kslat)
+    ilon1=max(ilon-ireduc,1)
+    ilon2=min(ilon+ireduc,kslon)
 
-      ilat1=max(ilat(profileIndex)-ireduc,1)
-      ilat2=min(ilat(profileIndex)+ireduc,kslat)
-      ilon1=max(ilon(profileIndex)-ireduc,1)
-      ilon2=min(ilon(profileIndex)+ireduc,kslon)
+    if (ilon1 == 1 .or. ilon2 == kslon) then
+      ! border cases for longitudes
+      jdlo1 = ilon-ireduc
+      jdlo2 = ilon+ireduc
 
-      if (ilon1 == 1 .or. ilon2 == kslon) then
-        ! border cases for longitudes
-        jdlo1 = ilon(profileIndex)-ireduc
-        jdlo2 = ilon(profileIndex)+ireduc
-
-        if (jdlo1 <= 0) then
-          nplon = 1
-          jlon1 = kslon + jdlo1
-          jlon2 = kslon
-        else if (jdlo2 > kslon) then
-          nplon = 1
-          jlon1 = 1
-          jlon2 = jdlo2 - kslon
-        end if
+      if (jdlo1 <= 0) then
+        nplon = 1
+        jlon1 = kslon + jdlo1
+        jlon2 = kslon
+      else if (jdlo2 > kslon) then
+        nplon = 1
+        jlon1 = 1
+        jlon2 = jdlo2 - kslon
       end if
+    end if
 
-      nx = 0
-      f_low(profileIndex) = 0.d0
+    nx = 0
+    f_low(profileIndex) = 0.d0
      
-      do latIndex = ilat1, ilat2
+    do latIndex = ilat1, ilat2
 
-        do lonIndex = ilon1, ilon2
+      do lonIndex = ilon1, ilon2
+        nx = nx + 1
+        f_low(profileIndex) = f_low(profileIndex) + waterFraction(lonIndex,latIndex)         
+      end do
+        
+      if (nplon == 1) then
+        ! additional cases at border 1-kslon
+        do lonIndex = jlon1, jlon2
           nx = nx + 1
           f_low(profileIndex) = f_low(profileIndex) + waterFraction(lonIndex,latIndex)         
         end do
-        
-        if (nplon == 1) then
-          ! additional cases at border 1-kslon
-          do lonIndex = jlon1, jlon2
-            nx = nx + 1
-            f_low(profileIndex) = f_low(profileIndex) + waterFraction(lonIndex,latIndex)         
-          end do
-        end if
+      end if
 
-      end do
+    end do
       
-      f_low(profileIndex) = f_low(profileIndex) / dble(nx)
-
-    end do profiles
+    f_low(profileIndex) = f_low(profileIndex) / dble(nx)
 
   end subroutine tvs_pcnt_box
 
@@ -3860,7 +3820,7 @@ contains
   !--------------------------------------------------------------------------
   !  tvs_interp_sfc
   !--------------------------------------------------------------------------
-  subroutine tvs_interp_sfc (nprf, latitudes, longitudes, sensorHeaderIndexes, skipAlbedo_opt)
+  subroutine tvs_interp_sfc (latitude, longitude, headerIndex, skipAlbedo_opt)
     !
     ! :Purpose: Associate surface albedo, ice fraction, snow depth 
     !           and ceres surface type and water fraction to observations profiles.
@@ -3868,11 +3828,10 @@ contains
     implicit none
 
     ! Arguments:
-    integer,           intent(in)  :: nprf                      ! number of profiles
-    real(8),           intent(in)  :: latitudes(nprf)           ! latitude (-90s to 90n)
-    real(8),           intent(in)  :: longitudes(nprf)          ! longitude (0 to 360)
-    integer,           intent(in)  :: sensorHeaderIndexes(nprf) ! header indexes of radiance observations for the currently processed sensor
-    logical,optional,  intent(in)  :: skipAlbedo_opt            ! skip the section of code about Albedo  
+    real(8),           intent(in)  :: latitude           ! latitude (-90s to 90n)
+    real(8),           intent(in)  :: longitude          ! longitude (0 to 360)
+    integer,           intent(in)  :: headerIndex        ! header index of the current radiance observations
+    logical,optional,  intent(in)  :: skipAlbedo_opt     ! skip the section of code about Albedo  
 
     ! Locals:
     character(len=20)  :: cfile3,cfile5
@@ -3899,15 +3858,15 @@ contains
     integer, external  :: fnom,fstouv,fstinf,fstprm,fstfrm,fclos
     integer, external  :: ezqkdef,ezdefset
     real(8)            :: zig1,zig2,zig3,zig4
-    real(8)            :: f_low(nprf)
-    integer            :: ilat(nprf), ilon(nprf)
+    real(8)            :: f_low
+    integer            :: ilat, ilon
     integer, save      :: ig1obs,ig2obs,ig3obs,ig4obs
     real (8)           :: alat, alon, zzlat, zzlon
     logical            :: skipAlbedo
     ! fields on input grid
     real(8), save, allocatable :: glace(:,:), neige(:,:), alb(:,:)
     ! fields on output grid
-    real(8)            :: glace_intrpl(nprf,1), neige_intrpl(nprf,1), alb_intrpl(nprf,1)
+    real(8)            :: glace_intrpl(1,1), neige_intrpl(1,1), alb_intrpl(1,1)
     logical, save      :: first=.true.
 
     ! printout header
@@ -3930,37 +3889,31 @@ contains
     alat = dble(kslat)/180.d0
     alon = dble(kslon)/360.d0
 
-    do profileIndex=1, nprf
 
-      ! get lat and lon within limits if necessary
-      zzlat = min(latitudes(profileIndex),89.999d0)
-      zzlat = max(Zzlat,-89.999d0)
+    ! get lat and lon within limits if necessary
+    zzlat = min(latitude,89.999d0)
+    zzlat = max(Zzlat,-89.999d0)
       
-      zzlon = min(longitudes(profileIndex),359.999d0)
-      zzlon = max(zzlon,0.d0)
+    zzlon = min(longitude,359.999d0)
+    zzlon = max(zzlon,0.d0)
 
-      !  Find in which surface field pixel is located the observation profile
+    !  Find in which surface field pixel is located the observation profile
 
-      ! Note : CERES grid at 1/6 resolution 
-      !         N-S : starts at N pole and excludes S pole
-      !         W-E : starts at longitude 0 and excludes longitude 360
+    ! Note : CERES grid at 1/6 resolution 
+    !         N-S : starts at N pole and excludes S pole
+    !         W-E : starts at longitude 0 and excludes longitude 360
 
-      ilat(profileIndex) = max( nint((zzlat + 90.d0) * alat),1) 
-      ilon(profileIndex) = nint(zzlon * alon) + 1
-      if (ilon(profileIndex) > kslon) ilon(profileIndex) = 1
+    ilat = max( nint((zzlat + 90.d0) * alat),1) 
+    ilon = nint(zzlon * alon) + 1
+    if (ilon > kslon) ilon = 1
 
-      !  Assign surface caracteristics to observation profiles
-      headerIndex = sensorHeaderIndexes(profileIndex)
-      tvs_surfaceParameters(headerIndex) % landType = surfaceType(ilon(profileIndex),ilat(profileIndex))
-      tvs_surfaceParameters(headerIndex) % pcnt_wat = waterFraction(ilon(profileIndex),ilat(profileIndex))
-    end do
+    !  Assign surface caracteristics to observation profiles
+    tvs_surfaceParameters(headerIndex) % landType = surfaceType(ilon,ilat)
+    tvs_surfaceParameters(headerIndex) % pcnt_wat = waterFraction(ilon,ilat)
 
     ! Find the regional water fraction (here in a 15x15 pixel box centered on profile)
-    call tvs_pcnt_box (f_low, nprf, ilat, ilon, 7)
-    do profileIndex = 1, nprf
-      headerIndex = sensorHeaderIndexes(profileIndex)
-      tvs_surfaceParameters(headerIndex) % pcnt_reg = f_low(profileIndex)
-    end do
+    call tvs_pcnt_box (f_low, ilat, ilon, 7)
+    tvs_surfaceParameters(headerIndex) % pcnt_reg = f_low(profileIndex)
     
     if (skipAlbedo) return
     
@@ -4064,7 +4017,7 @@ contains
     ! success = token to identify the grid
     ! desired output = token
     write(*,*) 
-    iv7 = int_ezgdef(nprf,1,'Y','L',ig1obs,ig2obs,ig3obs,ig4obs,longitudes,latitudes)
+    iv7 = int_ezgdef(1,1,'Y','L',ig1obs,ig2obs,ig3obs,ig4obs,longitude,latitude)
     write(*,*) 'apply to all variables  : int_EZGDEF : return = ', iv7
     
     ! EZQKDEF: define the grid of the records data (input grid)
@@ -4109,12 +4062,9 @@ contains
 
     ! assign surface caracteristics to observation profiles
 
-    do profileIndex = 1, nprf
-      headerIndex = sensorHeaderIndexes(profileIndex)
-      tvs_surfaceParameters(headerIndex) % ice    = glace_intrpl(profileIndex,1)
-      tvs_surfaceParameters(headerIndex) % snow   = neige_intrpl(profileIndex,1)
-      tvs_surfaceParameters(headerIndex) % albedo = alb_intrpl(profileIndex,1)
-    end do
+    tvs_surfaceParameters(headerIndex) % ice    = glace_intrpl(1,1)
+    tvs_surfaceParameters(headerIndex) % snow   = neige_intrpl(1,1)
+    tvs_surfaceParameters(headerIndex) % albedo = alb_intrpl(1,1)
 
   end subroutine tvs_interp_sfc
 
