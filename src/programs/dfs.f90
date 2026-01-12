@@ -1154,7 +1154,7 @@ contains
 
     ! Locals
     integer            :: obsIndex
-    real(8)            :: latitude(1), longitude(1), satelliteZenithAngle
+    real(8)            :: latitude, longitude, satelliteZenithAngle
     integer            :: date, hour
     real(8), parameter :: epsilon=0.01d0
     integer, parameter :: boxSize=7
@@ -1187,14 +1187,14 @@ contains
           if (.not. utl_isEqual(latList(obsindex),MPC_missingValue_R8) ) then
             definedConditions =  definedConditions + 1
 
-            if (abs(latList(obsIndex)-latitude(1)) < epsilon) &
+            if (abs(latList(obsIndex)-latitude) < epsilon) &
                 satisfiedConditions = satisfiedConditions + 1
           end if
 
           if (.not. utl_isEqual(lonList(obsindex),MPC_missingValue_R8) ) then
             definedConditions =  definedConditions + 1
 
-            if (abs(lonList(obsIndex)-longitude(1)) < epsilon) &
+            if (abs(lonList(obsIndex)-longitude) < epsilon) &
                 satisfiedConditions = satisfiedConditions + 1
           end if
 

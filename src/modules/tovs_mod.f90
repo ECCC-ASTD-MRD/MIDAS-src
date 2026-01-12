@@ -3607,26 +3607,26 @@ contains
 
 
     nx = 0
-    f_low(profileIndex) = 0.d0
+    f_low = 0.d0
      
     do latIndex = ilat1, ilat2
 
       do lonIndex = ilon1, ilon2
         nx = nx + 1
-        f_low(profileIndex) = f_low(profileIndex) + waterFraction(lonIndex,latIndex)         
+        f_low = f_low + waterFraction(lonIndex,latIndex)         
       end do
         
       if (nplon == 1) then
         ! additional cases at border 1-kslon
         do lonIndex = jlon1, jlon2
           nx = nx + 1
-          f_low(profileIndex) = f_low(profileIndex) + waterFraction(lonIndex,latIndex)
+          f_low = f_low + waterFraction(lonIndex,latIndex)         
         end do
       end if
 
     end do
       
-    f_low(profileIndex) = f_low(profileIndex) / dble(nx)
+    f_low = f_low / dble(nx)
 
   end subroutine tvs_pcnt_box
 
@@ -3888,7 +3888,7 @@ contains
     write(*,*)
     write(*,*) 'SUBROUTINE tvs_interp_sfc'
     write(*,*) '---------------------'
-    write(*,*) ' called multiple time by bunch of ',nprf,' profiles'
+    write(*,*) ' called multiple time profile by profile'
     write(*,*) ' <RETURN CODES> SHOULD NOT BE NEGATIVE'
     write(*,*) '---------------------------------------------------'
 
@@ -4038,7 +4038,7 @@ contains
     ! success = token to identify the grid
     ! desired output = token
     write(*,*) 
-    iv7 = int_ezgdef(1,1,'Y','L',ig1obs,ig2obs,ig3obs,ig4obs,longitude,latitude)
+    iv7 = int_ezgdef(1,1,'Y','L',ig1obs,ig2obs,ig3obs,ig4obs,[longitude],[latitude])
     write(*,*) 'apply to all variables  : int_EZGDEF : return = ', iv7
 
     ! EZQKDEF: define the grid of the records data (input grid)
