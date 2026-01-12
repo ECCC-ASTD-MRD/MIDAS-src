@@ -372,7 +372,6 @@ contains
     
     ! Locals:
     integer :: emissTrlNumChan
-    integer :: profileIndex, headerIndex
   
     emissTrlNumChan = col_getNumLev(column, 'OT', varName_opt = 'EMMW')
    

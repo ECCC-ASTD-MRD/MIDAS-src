@@ -2557,7 +2557,7 @@ contains
 
     ! Locals:
     integer :: instrum, iplatform
-    integer :: sensorIndex, headmax
+    integer :: sensorIndex
     integer :: headerIndex
     integer :: levelIndex, layerIndex
     integer :: ilowlvl_M,ilowlvl_T,nlv_M,nlv_T
@@ -2696,6 +2696,7 @@ contains
     bobs: do headerIndex = 1, tvs_headerEnd
       
       sensorIndex =  tvs_lsensor(headerIndex)
+      if (sensorIndex == -1) cycle
       runObsOperatorWithClw = (col_varExist(columnTrl,'LWCR') .and. tvs_numMWInstrumUsingCLW /= 0 .and. & 
                                tvs_isInstrumUsingCLW(tvs_instruments(sensorIndex)))
 
@@ -2732,7 +2733,7 @@ contains
         end if
       end if
 
-      call rttov_alloc_profiles(                      &
+      call rttov_alloc_profiles(                     &
           err = allocStatus,                         &
           alloc = .true.,                            &
           profiles=profiles(headerIndex:headerIndex),&
@@ -2766,8 +2767,8 @@ contains
       longitude = obs_headElem_r(obsSpaceData,OBS_LON,headerIndex) * MPC_DEGREES_PER_RADIAN_R8
       !1d-5 was chosen as a threshold because it is the high precision for latitudes in BUFR/BURP files
       if (latitude > 90.d0 .and. (latitude-90.d0) < 1.d-5) latitude = 90.d0
-      if (latitudes < -90.d0 .and. (-latitude-90.d0) < 1.d-5) latitude = -90.d0
-      call validateRttovVariable(latitudes, 'latitude', obsSpaceData, headerIndex, -90.d0, 90.d0) 
+      if (latitude < -90.d0 .and. (-latitude-90.d0) < 1.d-5) latitude = -90.d0
+      call validateRttovVariable(latitude, 'latitude', obsSpaceData, headerIndex, -90.d0, 90.d0) 
         
       profiles(headerIndex) % longitude = longitude
       surfTypeIsWater = ( tvs_ChangedStypValue(obsSpaceData,headerIndex) == surftype_sea )
@@ -2846,9 +2847,9 @@ contains
         column_ptr => col_getColumn(columnTrl, headerIndex,'TT' )
         column_ptrHU => col_getColumn(columnTrl, headerIndex,'HU' )
         call clm_setColumn(nlv_T,pressure_T(:)*MPC_PA_PER_MBAR_R8, &
-            height(:),latitudes(profileCount), &
+            height(:),latitude, &
             obs_headElem_r(obsSpaceData,OBS_LON,headerIndex)*MPC_DEGREES_PER_RADIAN_R8, &
-            profileCount,maxsize,BUFR_NECH_O3,tt_opt=column_ptr,hu_opt=column_ptrHU, &
+            headerIndex,maxsize,BUFR_NECH_O3,tt_opt=column_ptr,hu_opt=column_ptrHU, &
             climatProfile_opt=ozone(:))
       end if
 
@@ -3594,26 +3595,26 @@ contains
     end if
 
     nx = 0
-    f_low(profileIndex) = 0.d0
+    f_low = 0.d0
      
     do latIndex = ilat1, ilat2
 
       do lonIndex = ilon1, ilon2
         nx = nx + 1
-        f_low(profileIndex) = f_low(profileIndex) + waterFraction(lonIndex,latIndex)         
+        f_low = f_low + waterFraction(lonIndex,latIndex)         
       end do
         
       if (nplon == 1) then
         ! additional cases at border 1-kslon
         do lonIndex = jlon1, jlon2
           nx = nx + 1
-          f_low(profileIndex) = f_low(profileIndex) + waterFraction(lonIndex,latIndex)         
+          f_low = f_low + waterFraction(lonIndex,latIndex)         
         end do
       end if
 
     end do
       
-    f_low(profileIndex) = f_low(profileIndex) / dble(nx)
+    f_low = f_low / dble(nx)
 
   end subroutine tvs_pcnt_box
 
@@ -3849,7 +3850,6 @@ contains
     integer, save      :: ig14,ig24,ig34,ig44
     integer, save      :: ig15,ig25,ig35,ig45
     integer            :: swa,lng,dltf,ubc,ex1,ex2,ex3
-    integer            :: profileIndex, headerIndex
     character(len=1)   :: typvar
     character(len=1), save :: grtyp3,grtyp4,grtyp5
     character(len=2)   :: nomvar
@@ -3873,7 +3873,7 @@ contains
     write(*,*) 
     write(*,*) 'SUBROUTINE tvs_interp_sfc'
     write(*,*) '---------------------'
-    write(*,*) ' called multiple time by bunch of ',nprf,' profiles'
+    write(*,*) ' called multiple time profile by profile'
     write(*,*) ' <RETURN CODES> SHOULD NOT BE NEGATIVE'
     write(*,*) '---------------------------------------------------'
 
@@ -3913,7 +3913,7 @@ contains
 
     ! Find the regional water fraction (here in a 15x15 pixel box centered on profile)
     call tvs_pcnt_box (f_low, ilat, ilon, 7)
-    tvs_surfaceParameters(headerIndex) % pcnt_reg = f_low(profileIndex)
+    tvs_surfaceParameters(headerIndex) % pcnt_reg = f_low
     
     if (skipAlbedo) return
     
@@ -4017,7 +4017,7 @@ contains
     ! success = token to identify the grid
     ! desired output = token
     write(*,*) 
-    iv7 = int_ezgdef(1,1,'Y','L',ig1obs,ig2obs,ig3obs,ig4obs,longitude,latitude)
+    iv7 = int_ezgdef(1,1,'Y','L',ig1obs,ig2obs,ig3obs,ig4obs,[longitude],[latitude])
     write(*,*) 'apply to all variables  : int_EZGDEF : return = ', iv7
     
     ! EZQKDEF: define the grid of the records data (input grid)

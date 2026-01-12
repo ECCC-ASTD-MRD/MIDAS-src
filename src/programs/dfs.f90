@@ -1154,7 +1154,7 @@ contains
 
     ! Locals
     integer            :: obsIndex
-    real(8)            :: latitude(1), longitude(1), satelliteZenithAngle
+    real(8)            :: latitude, longitude, satelliteZenithAngle
     integer            :: date, hour
     real(8), parameter :: epsilon=0.01d0
     integer, parameter :: boxSize=7
@@ -1163,7 +1163,7 @@ contains
 
     latitude = obs_headElem_r(obsSpaceData,OBS_LAT,headerIndex) * MPC_DEGREES_PER_RADIAN_R8
     longitude = obs_headElem_r(obsSpaceData,OBS_LON,headerIndex) * MPC_DEGREES_PER_RADIAN_R8
-    call tvs_interp_sfc (1, latitude, longitude, [headerIndex], skipAlbedo_opt= .true.)
+    call tvs_interp_sfc (latitude, longitude, headerIndex, skipAlbedo_opt= .true.)
 
     highResWaterFraction = tvs_surfaceParameters(headerIndex) % pcnt_wat
 
@@ -1187,14 +1187,14 @@ contains
           if (latList(obsindex) /= MPC_missingValue_R8) then
             definedConditions =  definedConditions + 1
 
-            if (abs(latList(obsIndex)-latitude(1)) < epsilon) &
+            if (abs(latList(obsIndex)-latitude) < epsilon) &
                 satisfiedConditions = satisfiedConditions + 1
           end if
 
           if (lonList(obsindex) /= MPC_missingValue_R8) then
             definedConditions =  definedConditions + 1
 
-            if (abs(lonList(obsIndex)-longitude(1)) < epsilon) &
+            if (abs(lonList(obsIndex)-longitude) < epsilon) &
                 satisfiedConditions = satisfiedConditions + 1
           end if
 
