@@ -2559,12 +2559,13 @@ contains
     integer :: instrum, iplatform
     integer :: sensorIndex
     integer :: headerIndex
-    integer :: levelIndex, layerIndex
+    integer :: levelIndex, layerIndex, countIrObs
     integer :: ilowlvl_M,ilowlvl_T,nlv_M,nlv_T
     integer :: ierr,day,month,year,ijour,itime
     integer :: topThermo
     integer :: allocStatus    
-    integer, external ::  newdate  
+    integer, external ::  newdate
+    integer, allocatable :: IrHeaderIndexesList(:)  
     type(struct_vco), pointer :: vco
     real(8), allocatable :: pressure_T(:)
     real(8), allocatable :: pressure_M(:)
@@ -2692,11 +2693,13 @@ contains
    
     !     2.  Fill profiles structure
     
+    countIrObs = 0
+    allocate (IrHeaderIndexesList(tvs_headerEnd))
     ! loop over all obs.
-    bobs: do headerIndex = 1, tvs_headerEnd
+    obs_loop: do headerIndex = 1, tvs_headerEnd
       
       sensorIndex =  tvs_lsensor(headerIndex)
-      if (sensorIndex == -1) cycle
+      if (sensorIndex == -1) cycle obs_loop
       runObsOperatorWithClw = (col_varExist(columnTrl,'LWCR') .and. tvs_numMWInstrumUsingCLW /= 0 .and. & 
                                tvs_isInstrumUsingCLW(tvs_instruments(sensorIndex)))
 
@@ -2943,8 +2946,10 @@ contains
         end do ! layerIndex
       end if  ! runObsOperatorWithHydrometeors
 
-      if (bgckMode .and. tvs_isInstrumHyperSpectral(tvs_coefs(sensorIndex) % coef % id_inst)) call tvs_interp_sfc(latitude, longitude, headerIndex)
-
+      if (bgckMode .and. tvs_isInstrumHyperSpectral(tvs_coefs(sensorIndex) % coef % id_inst)) then
+        countIrObs = countIrObs + 1
+        IrHeaderIndexesList(countIrObs) = headerIndex
+      end if
       ! Extract emissivity from background column object to be used in the computation
       ! of non-linear RTTOV
       if (col_varExist(columnTrl, 'EMMW')) then
@@ -2961,12 +2966,15 @@ contains
         deallocate(cloudFraction)
       end if
      
-    end do bobs
+    end do obs_loop
 
     deallocate(pressure_T)
     deallocate(pressure_M)
     if (allocated(ozone)) deallocate(ozone)
     deallocate (height)
+
+    if (countIrObs > 0) call tvs_interp_sfc(obsSpaceData, IrHeaderIndexesList(1:countIrObs))
+    deallocate(IrHeaderIndexesList)
     
   end subroutine tvs_fillProfiles
 
@@ -3551,7 +3559,7 @@ contains
   !--------------------------------------------------------------------------
   !  tvs_pcnt_box
   !--------------------------------------------------------------------------
-  subroutine tvs_pcnt_box(f_low, ilat, ilon, ireduc)
+  subroutine tvs_pcnt_box(f_low, nprf, ilat, ilon, ireduc)
     !
     ! :Purpose: Computes a low resolution feature form a high
     !           resolution one by averaging.
@@ -3560,61 +3568,66 @@ contains
     implicit none
 
     ! Arguments:
-    real(8), intent(out)  :: f_low       ! Low resolution field 
-    integer, intent(in)   :: ilat        ! Y-coordinate of profile
-    integer, intent(in)   :: ilon        ! X-coordinate of profile
-    integer, intent(in)   :: ireduc      ! Means a 2xireduc+1 by 2xireduc+1 averaging
+    integer, intent(in)   :: nprf              ! Number of profiles
+    real(8), intent(out)  :: f_low(nprf)       ! Low resolution field 
+    integer, intent(in)   :: ilat(nprf)        ! Y-coordinate of profile
+    integer, intent(in)   :: ilon(nprf)        ! X-coordinate of profile
+    integer, intent(in)   :: ireduc            ! Means a 2xireduc+1 by 2xireduc+1 averaging
 
     ! Locals
     integer :: nplon, jdlo1, jdlo2, jlon1, jlon2
-    integer :: nx, ilat1, ilat2, ilon1, ilon2, lonIndex, latIndex
+    integer :: nx, ilat1, ilat2, ilon1, ilon2, profileIndex, lonIndex, latIndex
    
-    nplon = 0
+    profiles : do profileIndex = 1, nprf
 
-    ! normal limits
+      nplon = 0
 
-    ilat1=max(ilat-ireduc,1)
-    ilat2=min(ilat+ireduc,kslat)
-    ilon1=max(ilon-ireduc,1)
-    ilon2=min(ilon+ireduc,kslon)
+      ! normal limits
 
-    if (ilon1 == 1 .or. ilon2 == kslon) then
-      ! border cases for longitudes
-      jdlo1 = ilon-ireduc
-      jdlo2 = ilon+ireduc
+      ilat1=max(ilat(profileIndex)-ireduc,1)
+      ilat2=min(ilat(profileIndex)+ireduc,kslat)
+      ilon1=max(ilon(profileIndex)-ireduc,1)
+      ilon2=min(ilon(profileIndex)+ireduc,kslon)
 
-      if (jdlo1 <= 0) then
-        nplon = 1
-        jlon1 = kslon + jdlo1
-        jlon2 = kslon
-      else if (jdlo2 > kslon) then
-        nplon = 1
-        jlon1 = 1
-        jlon2 = jdlo2 - kslon
+      if (ilon1 == 1 .or. ilon2 == kslon) then
+        ! border cases for longitudes
+        jdlo1 = ilon(profileIndex)-ireduc
+        jdlo2 = ilon(profileIndex)+ireduc
+
+        if (jdlo1 <= 0) then
+          nplon = 1
+          jlon1 = kslon + jdlo1
+          jlon2 = kslon
+        else if (jdlo2 > kslon) then
+          nplon = 1
+          jlon1 = 1
+          jlon2 = jdlo2 - kslon
+        end if
       end if
-    end if
 
-    nx = 0
-    f_low = 0.d0
+      nx = 0
+      f_low(profileIndex) = 0.d0
      
-    do latIndex = ilat1, ilat2
+      do latIndex = ilat1, ilat2
 
-      do lonIndex = ilon1, ilon2
-        nx = nx + 1
-        f_low = f_low + waterFraction(lonIndex,latIndex)         
-      end do
-        
-      if (nplon == 1) then
-        ! additional cases at border 1-kslon
-        do lonIndex = jlon1, jlon2
+        do lonIndex = ilon1, ilon2
           nx = nx + 1
-          f_low = f_low + waterFraction(lonIndex,latIndex)         
+          f_low(profileIndex) = f_low(profileIndex) + waterFraction(lonIndex,latIndex)         
         end do
-      end if
+        
+        if (nplon == 1) then
+          ! additional cases at border 1-kslon
+          do lonIndex = jlon1, jlon2
+            nx = nx + 1
+            f_low(profileIndex) = f_low(profileIndex) + waterFraction(lonIndex,latIndex)         
+          end do
+        end if
 
-    end do
+      end do
       
-    f_low = f_low / dble(nx)
+      f_low(profileIndex) = f_low(profileIndex) / dble(nx)
+
+    end do profiles
 
   end subroutine tvs_pcnt_box
 
@@ -3821,7 +3834,7 @@ contains
   !--------------------------------------------------------------------------
   !  tvs_interp_sfc
   !--------------------------------------------------------------------------
-  subroutine tvs_interp_sfc (latitude, longitude, headerIndex, skipAlbedo_opt)
+  subroutine tvs_interp_sfc (obsSpaceData, headerIndexList, skipAlbedo_opt)
     !
     ! :Purpose: Associate surface albedo, ice fraction, snow depth 
     !           and ceres surface type and water fraction to observations profiles.
@@ -3829,10 +3842,9 @@ contains
     implicit none
 
     ! Arguments:
-    real(8),           intent(in)  :: latitude           ! latitude (-90s to 90n)
-    real(8),           intent(in)  :: longitude          ! longitude (0 to 360)
-    integer,           intent(in)  :: headerIndex        ! header index of the current radiance observations
-    logical,optional,  intent(in)  :: skipAlbedo_opt     ! skip the section of code about Albedo  
+    type(struct_obs),  intent(inout) :: obsSpaceData       ! obsSpaceData object
+    integer,           intent(in)    :: headerIndexList(:) ! header index list of IR radiance observations
+    logical,optional,  intent(in)    :: skipAlbedo_opt     ! skip the section of code about Albedo  
 
     ! Locals:
     character(len=20)  :: cfile3,cfile5
@@ -3850,6 +3862,7 @@ contains
     integer, save      :: ig14,ig24,ig34,ig44
     integer, save      :: ig15,ig25,ig35,ig45
     integer            :: swa,lng,dltf,ubc,ex1,ex2,ex3
+    integer            :: profileIndex, headerIndex, nprf
     character(len=1)   :: typvar
     character(len=1), save :: grtyp3,grtyp4,grtyp5
     character(len=2)   :: nomvar
@@ -3858,22 +3871,25 @@ contains
     integer, external  :: fnom,fstouv,fstinf,fstprm,fstfrm,fclos
     integer, external  :: ezqkdef,ezdefset
     real(8)            :: zig1,zig2,zig3,zig4
-    real(8)            :: f_low
-    integer            :: ilat, ilon
+    real(8)            :: f_low(size(headerIndexList))
+    integer            :: ilat(size(headerIndexList)), ilon(size(headerIndexList))
     integer, save      :: ig1obs,ig2obs,ig3obs,ig4obs
     real (8)           :: alat, alon, zzlat, zzlon
     logical            :: skipAlbedo
     ! fields on input grid
     real(8), save, allocatable :: glace(:,:), neige(:,:), alb(:,:)
     ! fields on output grid
-    real(8)            :: glace_intrpl(1,1), neige_intrpl(1,1), alb_intrpl(1,1)
+    real(8)            :: glace_intrpl(size(headerIndexList),1), neige_intrpl(size(headerIndexList),1), alb_intrpl(size(headerIndexList),1)
+    real(8)            :: latitudes(size(headerIndexList)), longitudes(size(headerIndexList))
     logical, save      :: first=.true.
 
+    nprf = size(headerIndexList)
+    
     ! printout header
     write(*,*) 
     write(*,*) 'SUBROUTINE tvs_interp_sfc'
     write(*,*) '---------------------'
-    write(*,*) ' called multiple time profile by profile'
+    write(*,*) ' called multiple time by bunch of ',nprf,' profiles'
     write(*,*) ' <RETURN CODES> SHOULD NOT BE NEGATIVE'
     write(*,*) '---------------------------------------------------'
 
@@ -3885,35 +3901,41 @@ contains
 
     ! --- FOR CERES VARIABLES -------------
     !  Get number of pixels per degree of lat or lon
-
     alat = dble(kslat)/180.d0
     alon = dble(kslon)/360.d0
 
-
-    ! get lat and lon within limits if necessary
-    zzlat = min(latitude,89.999d0)
-    zzlat = max(Zzlat,-89.999d0)
+    do profileIndex = 1, nprf
+      headerIndex = headerIndexList(profileIndex)
+      latitudes(profileIndex) = obs_headElem_r(obsSpaceData,OBS_LAT,headerIndex) * MPC_DEGREES_PER_RADIAN_R8
+      longitudes(profileIndex) = obs_headElem_r(obsSpaceData,OBS_LON,headerIndex) * MPC_DEGREES_PER_RADIAN_R8
+      ! get lat and lon within limits if necessary
+      zzlat = min(latitudes(profileIndex),89.999d0)
+      zzlat = max(Zzlat,-89.999d0)
       
-    zzlon = min(longitude,359.999d0)
-    zzlon = max(zzlon,0.d0)
+      zzlon = min(longitudes(profileIndex),359.999d0)
+      zzlon = max(zzlon,0.d0)
 
-    !  Find in which surface field pixel is located the observation profile
+      !  Find in which surface field pixel is located the observation profile
 
-    ! Note : CERES grid at 1/6 resolution 
-    !         N-S : starts at N pole and excludes S pole
-    !         W-E : starts at longitude 0 and excludes longitude 360
+      ! Note : CERES grid at 1/6 resolution 
+      !         N-S : starts at N pole and excludes S pole
+      !         W-E : starts at longitude 0 and excludes longitude 360
 
-    ilat = max( nint((zzlat + 90.d0) * alat),1) 
-    ilon = nint(zzlon * alon) + 1
-    if (ilon > kslon) ilon = 1
+      ilat(profileIndex) = max( nint((zzlat + 90.d0) * alat),1) 
+      ilon(profileIndex) = nint(zzlon * alon) + 1
+      if (ilon(profileIndex) > kslon) ilon(profileIndex) = 1
 
-    !  Assign surface caracteristics to observation profiles
-    tvs_surfaceParameters(headerIndex) % landType = surfaceType(ilon,ilat)
-    tvs_surfaceParameters(headerIndex) % pcnt_wat = waterFraction(ilon,ilat)
+      !  Assign surface caracteristics to observation profiles
+      tvs_surfaceParameters(headerIndex) % landType = surfaceType(ilon(profileIndex),ilat(profileIndex))
+      tvs_surfaceParameters(headerIndex) % pcnt_wat = waterFraction(ilon(profileIndex),ilat(profileIndex))
+    end do
 
     ! Find the regional water fraction (here in a 15x15 pixel box centered on profile)
-    call tvs_pcnt_box (f_low, ilat, ilon, 7)
-    tvs_surfaceParameters(headerIndex) % pcnt_reg = f_low
+    call tvs_pcnt_box (f_low, nprf, ilat, ilon, 7)
+    do profileIndex = 1, nprf
+      headerIndex = headerIndexList(profileIndex)
+      tvs_surfaceParameters(headerIndex) % pcnt_reg = f_low(profileIndex)
+    end do
     
     if (skipAlbedo) return
     
@@ -4017,7 +4039,7 @@ contains
     ! success = token to identify the grid
     ! desired output = token
     write(*,*) 
-    iv7 = int_ezgdef(1,1,'Y','L',ig1obs,ig2obs,ig3obs,ig4obs,[longitude],[latitude])
+    iv7 = int_ezgdef(nprf,1,'Y','L',ig1obs,ig2obs,ig3obs,ig4obs,longitudes,latitudes)
     write(*,*) 'apply to all variables  : int_EZGDEF : return = ', iv7
     
     ! EZQKDEF: define the grid of the records data (input grid)
@@ -4062,9 +4084,12 @@ contains
 
     ! assign surface caracteristics to observation profiles
 
-    tvs_surfaceParameters(headerIndex) % ice    = glace_intrpl(1,1)
-    tvs_surfaceParameters(headerIndex) % snow   = neige_intrpl(1,1)
-    tvs_surfaceParameters(headerIndex) % albedo = alb_intrpl(1,1)
+    do profileIndex = 1, nprf
+      headerIndex = headerIndexList(profileIndex)
+      tvs_surfaceParameters(headerIndex) % ice    = glace_intrpl(profileIndex,1)
+      tvs_surfaceParameters(headerIndex) % snow   = neige_intrpl(profileIndex,1)
+      tvs_surfaceParameters(headerIndex) % albedo = alb_intrpl(profileIndex,1)
+    end do
 
   end subroutine tvs_interp_sfc
 
