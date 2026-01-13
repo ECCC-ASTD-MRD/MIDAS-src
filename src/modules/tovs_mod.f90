@@ -3070,7 +3070,7 @@ contains
     !$omp        allocStatus, emissivity, &
     !$omp        chanProf, surfaceType, bodyIndexFromBtIndex, errorStatus, btIndex, &
     !$omp        clearMwRadiance, bodyIndex, channelIndex, levelIndex,&
-    !$omp        ChanProfHydro, bodyIndexFromBtIndexHydro, headerIndex, myThread)
+    !$omp        chanProfHydro, bodyIndexFromBtIndexHydro, headerIndex, myThread)
     obs_loop: do headerIndex = 1, tvs_headerEnd
       sensorIndex = tvs_lsensor(headerIndex)
       myThread = omp_get_thread_num()
@@ -4895,7 +4895,7 @@ contains
     !$omp parallel do default(shared) schedule(dynamic) private(sensorIndex, &
     !$omp        runObsOperatorWithClw_tl, runObsOperatorWithHydrometeors_tl, atmsStyle, sensorType, &
     !$omp        instrum, btCount, btCountHydro, obsOMP,&
-    !$omp        allocStatus, emissivity, emissivity_tl, surfTypeIsWater, &
+    !$omp        allocStatus, emissivity, emissivity_tl, surfTypeIsWater, surfType, &
     !$omp        chanprof, surfaceType, bodyIndexFromBtIndex, errorStatus, btIndex, &
     !$omp        bodyIndex, &
     !$omp        delHU, delTT, delP_M, delO3, delCLW, delCIW, delRF, delSF, &
@@ -4927,18 +4927,18 @@ contains
       sensorType = tvs_coefs(sensorIndex) % coef % sensor_type
       instrum = tvs_coefs(sensorIndex) % coef % id_inst
 
-      call rttov_alloc_profiles(          &
-          allocStatus,                    &
-          .true.,                         &
+      call rttov_alloc_profiles(                   &
+          allocStatus,                             &
+          .true.,                                  &    
           profiles=profiles_tl(myThread:myThread), &
-          nlevels=nlv_M,                  &
-          nsurfaces=1,                    &
-          opts=myOPts(myThread),     &
-          coefs=tvs_coefs(sensorIndex),   &
+          nlevels=nlv_M,                           &
+          nsurfaces=1,                             &
+          opts=myOPts(myThread),                   &
+          coefs=tvs_coefs(sensorIndex),            &
           init=.true. )
       if (allocStatus /= 0) call utl_abort('tvs_rttov_tl: memory allocation error in rttov_alloc_profiles')
       
-      profiles_tl(myTHread) % gas_units = gas_unit_kg_per_kg ! all gas profiles should be provided in kg/kg
+      profiles_tl(myThread) % gas_units = gas_unit_kg_per_kg ! all gas profiles should be provided in kg/kg
       if (tvs_coefs(sensorIndex) % coef % nozone > 0) then
         if (tvs_useO3FromTrials_tl) then
           delO3 => col_getColumn(columnAnlInc,headerIndex,trim(ozoneVarName))
@@ -5165,9 +5165,9 @@ contains
             profiles_tl(myThread),               & ! inout
             emissivity,                          & ! in
             emissivity_tl,                       & ! inout
-            transmission(myThread),                        & ! inout
-            transmission_tl(myThread),                     & ! inout
-            radiances(myThread),                           & ! inout
+            transmission(myThread),              & ! inout
+            transmission_tl(myThread),           & ! inout
+            radiances(myThread),                 & ! inout
             radiances_tl(myThread) ) 
             
         if (errorStatus /= errorStatus_success) then
@@ -5325,7 +5325,7 @@ contains
     !$omp parallel do default(shared) schedule(dynamic) private(sensorIndex, &
     !$omp        runObsOperatorWithClw_ad, runObsOperatorWithHydrometeors_ad, atmsStyle, sensorType, &
     !$omp        instrum, btCount, btCountHydro,&
-    !$omp        allocStatus, emissivity, emissivity_ad, surfTypeIsWater, &
+    !$omp        allocStatus, emissivity, emissivity_ad, surfTypeIsWater, surfType, &
     !$omp        chanprof, surfaceType, bodyIndexFromBtIndex, errorStatus, btIndex, &
     !$omp        bodyIndex, levelIndex, layerIndex, &
     !$omp        tt_ad, hu_ad, pressure_ad, ozone_ad, clw_ad, clwHydro_ad, ciw_ad, rf_ad, sf_ad, &
@@ -5413,10 +5413,10 @@ contains
 
             ! Setup the surface emissivity from column object to rttov emissivity
             surfType = profiles(headerIndex) % skin(1) % surftype
-            call sse_setupEmissivityfromState(emissivity(1), obsSpaceData, bodyIndexFromBtIndex, &
-                                        chanProf(1:btCount), headerIndex,                           &
-                                        tvs_nsensors, tvs_lsensor, tvs_instrumentName,                              &
-                                        tvs_maxChannelNumber, tvs_channelOffset, tvs_ichan, surfType,               &
+            call sse_setupEmissivityfromState(emissivity(1), obsSpaceData, bodyIndexFromBtIndex,      &
+                                        chanProf(1:btCount), headerIndex,                             &
+                                        tvs_nsensors, tvs_lsensor, tvs_instrumentName,                &
+                                        tvs_maxChannelNumber, tvs_channelOffset, tvs_ichan, surfType, &
                                         emissivityProfDt_opt = tvs_emissivityFromTrl)
           else if (tvs_useSfcEmissObsSpace) then
 
