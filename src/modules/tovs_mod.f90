@@ -2962,13 +2962,13 @@ contains
 
     end do obs_loop
 
-    if (countIrObs > 0) call tvs_interp_sfc(obsSpaceData, IrHeaderIndexesList(1:countIrObs))
-    deallocate(IrHeaderIndexesList)
-
     deallocate(pressure_T)
     deallocate(pressure_M)
     if (allocated(ozone)) deallocate(ozone)
     deallocate (height)
+
+    if (countIrObs > 0) call tvs_interp_sfc(obsSpaceData, IrHeaderIndexesList(1:countIrObs))
+    deallocate(IrHeaderIndexesList)
     
   end subroutine tvs_fillProfiles
 
@@ -3562,7 +3562,7 @@ contains
   !--------------------------------------------------------------------------
   !  tvs_pcnt_box
   !--------------------------------------------------------------------------
-  subroutine tvs_pcnt_box(f_low, ilat, ilon, ireduc)
+  subroutine tvs_pcnt_box(f_low, nprf, ilat, ilon, ireduc)
     !
     ! :Purpose: Computes a low resolution feature form a high
     !           resolution one by averaging.
@@ -3571,62 +3571,66 @@ contains
     implicit none
 
     ! Arguments:
-    real(8), intent(out)  :: f_low       ! Low resolution field 
-    integer, intent(in)   :: ilat        ! Y-coordinate of profile
-    integer, intent(in)   :: ilon        ! X-coordinate of profile
-    integer, intent(in)   :: ireduc      ! Means a 2xireduc+1 by 2xireduc+1 averaging
+    integer, intent(in)   :: nprf              ! Number of profiles
+    real(8), intent(out)  :: f_low(nprf)       ! Low resolution field 
+    integer, intent(in)   :: ilat(nprf)        ! Y-coordinate of profile
+    integer, intent(in)   :: ilon(nprf)        ! X-coordinate of profile
+    integer, intent(in)   :: ireduc            ! Means a 2xireduc+1 by 2xireduc+1 averaging
 
     ! Locals
     integer :: nplon, jdlo1, jdlo2, jlon1, jlon2
-    integer :: nx, ilat1, ilat2, ilon1, ilon2, lonIndex, latIndex
+    integer :: nx, ilat1, ilat2, ilon1, ilon2, profileIndex, lonIndex, latIndex
    
-    nplon = 0
+    profiles : do profileIndex = 1, nprf
 
-    ! normal limits
+      nplon = 0
 
-    ilat1=max(ilat-ireduc,1)
-    ilat2=min(ilat+ireduc,kslat)
-    ilon1=max(ilon-ireduc,1)
-    ilon2=min(ilon+ireduc,kslon)
+      ! normal limits
 
-    if (ilon1 == 1 .or. ilon2 == kslon) then
-      ! border cases for longitudes
-      jdlo1 = ilon-ireduc
-      jdlo2 = ilon+ireduc
+      ilat1=max(ilat(profileIndex)-ireduc,1)
+      ilat2=min(ilat(profileIndex)+ireduc,kslat)
+      ilon1=max(ilon(profileIndex)-ireduc,1)
+      ilon2=min(ilon(profileIndex)+ireduc,kslon)
 
-      if (jdlo1 <= 0) then
-        nplon = 1
-        jlon1 = kslon + jdlo1
-        jlon2 = kslon
-      else if (jdlo2 > kslon) then
-        nplon = 1
-        jlon1 = 1
-        jlon2 = jdlo2 - kslon
+      if (ilon1 == 1 .or. ilon2 == kslon) then
+        ! border cases for longitudes
+        jdlo1 = ilon(profileIndex)-ireduc
+        jdlo2 = ilon(profileIndex)+ireduc
+
+        if (jdlo1 <= 0) then
+          nplon = 1
+          jlon1 = kslon + jdlo1
+          jlon2 = kslon
+        else if (jdlo2 > kslon) then
+          nplon = 1
+          jlon1 = 1
+          jlon2 = jdlo2 - kslon
+        end if
       end if
-    end if
 
-
-    nx = 0
-    f_low = 0.d0
+      nx = 0
+      f_low(profileIndex) = 0.d0
      
-    do latIndex = ilat1, ilat2
+      do latIndex = ilat1, ilat2
 
-      do lonIndex = ilon1, ilon2
-        nx = nx + 1
-        f_low = f_low + waterFraction(lonIndex,latIndex)         
-      end do
-        
-      if (nplon == 1) then
-        ! additional cases at border 1-kslon
-        do lonIndex = jlon1, jlon2
+        do lonIndex = ilon1, ilon2
           nx = nx + 1
-          f_low = f_low + waterFraction(lonIndex,latIndex)         
+          f_low(profileIndex) = f_low(profileIndex) + waterFraction(lonIndex,latIndex)         
         end do
-      end if
+        
+        if (nplon == 1) then
+          ! additional cases at border 1-kslon
+          do lonIndex = jlon1, jlon2
+            nx = nx + 1
+            f_low(profileIndex) = f_low(profileIndex) + waterFraction(lonIndex,latIndex)         
+          end do
+        end if
 
-    end do
+      end do
       
-    f_low = f_low / dble(nx)
+      f_low(profileIndex) = f_low(profileIndex) / dble(nx)
+
+    end do profiles
 
   end subroutine tvs_pcnt_box
 
@@ -3888,7 +3892,7 @@ contains
     write(*,*)
     write(*,*) 'SUBROUTINE tvs_interp_sfc'
     write(*,*) '---------------------'
-    write(*,*) ' called multiple time profile by profile'
+    write(*,*) ' called multiple time by bunch of ',nprf,' profiles'
     write(*,*) ' <RETURN CODES> SHOULD NOT BE NEGATIVE'
     write(*,*) '---------------------------------------------------'
 
@@ -3932,7 +3936,7 @@ contains
     ! Find the regional water fraction (here in a 15x15 pixel box centered on profile)
     call tvs_pcnt_box (f_low, nprf, ilat, ilon, 7)
     do profileIndex = 1, nprf
-      headerIndex = sensorHeaderIndexes(profileIndex)
+      headerIndex = headerIndexList(profileIndex)
       tvs_surfaceParameters(headerIndex) % pcnt_reg = f_low(profileIndex)
     end do
     
@@ -4038,7 +4042,7 @@ contains
     ! success = token to identify the grid
     ! desired output = token
     write(*,*) 
-    iv7 = int_ezgdef(1,1,'Y','L',ig1obs,ig2obs,ig3obs,ig4obs,[longitude],[latitude])
+    iv7 = int_ezgdef(nprf,1,'Y','L',ig1obs,ig2obs,ig3obs,ig4obs,longitudes,latitudes)
     write(*,*) 'apply to all variables  : int_EZGDEF : return = ', iv7
 
     ! EZQKDEF: define the grid of the records data (input grid)
