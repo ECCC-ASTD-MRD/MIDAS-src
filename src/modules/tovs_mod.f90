@@ -3041,8 +3041,8 @@ contains
     integer :: sensorType        ! sensor type (1=infrared; 2=microwave; 3=high resolution; 4=polarimetric)
     integer :: surfaceType
     type (rttov_emis_refl), pointer  :: emissivity(:)     ! emissivity structure with input and output
-    type (rttov_radiance),allocatable :: radiances(:)
-    type (rttov_transmission), allocatable :: transmission(:)
+    type (rttov_radiance)     :: radiances(0:mmpi_numthread-1)
+    type (rttov_transmission) :: transmission(0:mmpi_numthread-1)
     integer :: bodyIndex
     real(8) :: clearMwRadiance
     logical :: runObsOperatorWithClw
@@ -3054,19 +3054,12 @@ contains
     integer              :: bodyIndexFromBtIndex(tvs_maxNumberOfChannels)
     integer              :: bodyIndexFromBtIndexHydro(tvs_maxNumberOfChannels)
     integer, external :: omp_get_thread_num
-    type(rttov_options), allocatable :: myOPts(:) 
+    type(rttov_options) :: myOPts(0:mmpi_numthread-1) 
 
     if (tvs_headerEnd < 0) return       ! exit if there are not tovs data
     
     if (.not. beSilent) write(*,*) 'tvs_rttov: Starting'
     if (.not. beSilent) call msg_memUsage('tvs_rttov')
-
-    !   1.  allocate memory for some variables
-    
-    allocate(transmission(0:mmpi_numthread-1))
-    allocate(radiances(0:mmpi_numthread-1))
-    allocate(myOPts(0:mmpi_numthread-1))
-
 
     call tvs_initMWAtlasEmissivity()
     
@@ -3357,10 +3350,6 @@ contains
     end do obs_loop
     !$omp end parallel do
     
-    deallocate(transmission)
-    deallocate(radiances)
-    deallocate(myOPts)
-    
     write(*,*) 'tvs_rttov: Finished'
 
   end subroutine tvs_rttov
@@ -3421,14 +3410,14 @@ contains
     
     if (useMWEmissivityAtlas) then
    
-      call rttov_get_emis(returnCode,              &  ! out
-           tvs_opts(sensorIndex),                  &  ! in
-           chanprof,                               &  ! in
-           tvs_profiles_nl(headerIndex:headerIndex),& ! in
-           1,                                      &  ! in isurf only one type of surface
-           tvs_coefs(sensorIndex),                 &  ! in
-           tvs_atlas(sensorIndex),                 &  ! in
-           mWAtlasSurfaceEmissivity)                  ! out
+      call rttov_get_emis(returnCode,               &  ! out
+           tvs_opts(sensorIndex),                   &  ! in
+           chanprof,                                &  ! in
+           tvs_profiles_nl(headerIndex:headerIndex),&  ! in
+           1,                                       &  ! in isurf only one type of surface
+           tvs_coefs(sensorIndex),                  &  ! in
+           tvs_atlas(sensorIndex),                  &  ! in
+           mWAtlasSurfaceEmissivity)                   ! out
     
       if (returnCode /= 0) then
         write(*,*) 'Error in rttov_get_emis MW', returnCode
@@ -4845,11 +4834,11 @@ contains
     type(rttov_emis_refl), pointer :: emissivity(:)
     type(rttov_emis_refl), pointer :: emissivity_tl(:)
     
-    type(rttov_radiance),allocatable :: radiances(:)   ! radiances full structure buffer used in rttov calls
-    type(rttov_radiance),allocatable :: radiances_tl(:)  ! tl radiances full structure buffer used in rttov calls
-    type(rttov_transmission),allocatable :: transmission (:)      ! transmission
-    type(rttov_transmission),allocatable :: transmission_tl(:)    ! transmission tl
-    type(rttov_profile),allocatable :: profiles_tl(:) ! tl profiles buffer used in rttov calls
+    type(rttov_radiance) :: radiances(0:mmpi_numthread-1)   ! radiances full structure buffer used in rttov calls
+    type(rttov_radiance) :: radiances_tl(0:mmpi_numthread-1)  ! tl radiances full structure buffer used in rttov calls
+    type(rttov_transmission) :: transmission (0:mmpi_numthread-1)   ! transmission
+    type(rttov_transmission) :: transmission_tl(0:mmpi_numthread-1) ! transmission tl
+    type(rttov_profile)      :: profiles_tl(0:mmpi_numthread-1)     ! tl profiles buffer used in rttov calls
     logical :: runObsOperatorWithClw_tl
     logical :: runObsOperatorWithHydrometeors_tl
     logical :: atmsStyle
@@ -4861,7 +4850,7 @@ contains
     integer       :: bodyIndexFromBtIndexHydro(tvs_maxNumberOfChannels)
     integer       :: myThread
     integer, external :: omp_get_thread_num
-    type(rttov_options), allocatable :: myOPts(:)
+    type(rttov_options) :: myOPts(0:mmpi_numthread-1)
     
     if (tvs_headerEnd < 0) return       ! exit if there are not tovs data
 
@@ -4897,18 +4886,8 @@ contains
       topThermo = 1
     end if
     write(*,*) "tvs_rttov_tl: nlv_M, nlv_T, topThermo = ",  nlv_M, nlv_T, topThermo
-      
-    !     1.  Get number of threads available and allocate memory for some variables
-    !     .   ---------------------------------------------------------------------- 
-    
-     allocate(transmission(0:mmpi_numthread-1))
-     allocate(radiances(0:mmpi_numthread-1))
-     allocate(transmission_tl(0:mmpi_numthread-1))
-     allocate(radiances_tl(0:mmpi_numthread-1))
-     allocate(profiles_tl(0:mmpi_numthread-1))
-     allocate(myOPts(0:mmpi_numthread-1))
-
-     call tvs_initMWAtlasEmissivity()
+   
+    call tvs_initMWAtlasEmissivity()
      
      ! 2.  Computation of hx for tovs data only
     ! Loop over all observation
@@ -5243,12 +5222,7 @@ contains
     !$omp end parallel do
     
     nullify( profiles )
-    deallocate(transmission)
-    deallocate(radiances)
-    deallocate(transmission_tl)
-    deallocate(radiances_tl)
-    deallocate(profiles_tl)
-    deallocate(myOPts)
+    
     write(*,*) 'tvs_rttov_tl: Finished'
 
   end subroutine tvs_rttov_tl
@@ -5294,9 +5268,11 @@ contains
     integer :: surfType
     type(rttov_emis_refl), pointer :: emissivity(:)
     type(rttov_emis_refl), pointer :: emissivity_ad(:) 
-    type(rttov_transmission), allocatable :: transmission(:),transmission_ad(:)
-    type(rttov_radiance), allocatable :: radiances_ad(:), radiances(:)
-    type(rttov_profile) , allocatable :: profiles_ad(:) ! ad profile buffer used in rttov calls
+    type(rttov_transmission) :: transmission(0:mmpi_numthread-1)
+    type(rttov_transmission) :: transmission_ad(0:mmpi_numthread-1)
+    type(rttov_radiance)     :: radiances(0:mmpi_numthread-1)
+    type(rttov_radiance)     :: radiances_ad(0:mmpi_numthread-1)
+    type(rttov_profile)      :: profiles_ad(0:mmpi_numthread-1) ! ad profile buffer used in rttov calls
     type(rttov_profile), pointer  :: profiles(:)
     logical :: runObsOperatorWithClw_ad
     logical :: runObsOperatorWithHydrometeors_ad
@@ -5306,7 +5282,7 @@ contains
     integer         :: bodyIndexFromBtIndex(tvs_maxNumberOfChannels)
     integer           :: bodyIndexFromBtIndexHydro(tvs_maxNumberOfChannels)
     integer :: myThread
-    type(rttov_options), allocatable :: myOPts(:) 
+    type(rttov_options) :: myOPts(0:mmpi_numthread-1) 
     integer, external :: omp_get_thread_num
     
     if (tvs_headerEnd < 0) return      ! exit if there are not tovs data
@@ -5342,15 +5318,6 @@ contains
     end if
 
     call tvs_initMWAtlasEmissivity()
-
-    !     1.  Get number of threads available and allocate memory for some variables
-
-     allocate(transmission(0:mmpi_numthread-1))
-     allocate(radiances(0:mmpi_numthread-1))
-     allocate(transmission_ad(0:mmpi_numthread-1))
-     allocate(radiances_ad(0:mmpi_numthread-1))
-     allocate(profiles_ad(0:mmpi_numthread-1))
-     allocate(myOPts(0:mmpi_numthread-1))
 
     !     2.  Computation of adjoint hx for tovs data only
 
@@ -5748,12 +5715,7 @@ contains
 
     ! 3.  Close up
     nullify(profiles)
-    deallocate(transmission)
-    deallocate(radiances)
-    deallocate(transmission_ad)
-    deallocate(radiances_ad)
-    deallocate(profiles_ad)
-    deallocate(myOPts)
+    
     write(*,*) 'tvs_rttov_ad: Finished'
 
   end subroutine tvs_rttov_ad
