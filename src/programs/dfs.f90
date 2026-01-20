@@ -1159,19 +1159,16 @@ contains
     real(8), parameter :: epsilon=0.01d0
     integer, parameter :: boxSize=7
     integer            :: definedConditions, satisfiedConditions
-    integer            :: latIndex(1), lonIndex(1), observationIndex(1)
     real(8)            :: lowResWaterFraction(1), highResWaterFraction
 
-    latitude(1) = obs_headElem_r(obsSpaceData,OBS_LAT,headerIndex) * MPC_DEGREES_PER_RADIAN_R8
-    longitude(1) = obs_headElem_r(obsSpaceData,OBS_LON,headerIndex) * MPC_DEGREES_PER_RADIAN_R8
-    observationIndex(1)=headerIndex
-    call tvs_interp_sfc (latIndex, lonIndex, 1, latitude, longitude, observationIndex, skipAlbedo_opt= .true.)
+    latitude = obs_headElem_r(obsSpaceData,OBS_LAT,headerIndex) * MPC_DEGREES_PER_RADIAN_R8
+    longitude = obs_headElem_r(obsSpaceData,OBS_LON,headerIndex) * MPC_DEGREES_PER_RADIAN_R8
+    call tvs_interp_sfc (obsSpaceData, [headerIndex], skipAlbedo_opt= .true.)
 
     highResWaterFraction = tvs_surfaceParameters(headerIndex) % pcnt_wat
 
     ! Find the regional water fraction (here in a 15x15 pixel box centered on profile)
-
-    call tvs_pcnt_box (lowResWaterFraction, 1 ,latIndex,lonIndex, boxSize)
+    lowResWaterFraction = tvs_surfaceParameters(headerIndex) % pcnt_reg
 
     waterFractionTest : if (highResWaterFraction < highResWaterFractionThreshold .or. lowResWaterFraction(1) < lowResWaterFractionThreshold) then
       selected= .false.

@@ -30,7 +30,7 @@ contains
   !--------------------------------------------------------------------------
   ! sse_emissFromObsSpace
   !--------------------------------------------------------------------------
-  subroutine sse_emissFromObsSpace(obsSpaceData, updatedEmissivity, bodyIndexFromBtIndex, chanprof, sensorHeaderIndexes)
+  subroutine sse_emissFromObsSpace(obsSpaceData, updatedEmissivity, bodyIndexFromBtIndex, chanprof, headerIndex)
     !
     !:Purpose: Reading emissivity from ObsSpaceData
     !
@@ -41,35 +41,26 @@ contains
     type(rttov_emis_refl),   intent(inout) :: updatedEmissivity       ! Update emissivity 
     integer,                 intent(in)    :: bodyIndexFromBtIndex(:) ! Provides the bodyIndex in ObsSpaceData based on btIndex
     type(rttov_chanprof),    intent(in)    :: chanprof(:)             ! Profile and channel index object
-    integer,                 intent(in)    :: sensorHeaderIndexes(:)  ! Sensor obsSpaceDate header Indexes
+    integer,                 intent(in)    :: headerIndex             ! Sensor obsSpaceDate header Index
 
     ! Locals:
-    integer :: btCount, profileCount
-    integer :: profileIndex, btIndex
-    integer :: bodyIndex, headerIndex
+    integer :: btCount
+    integer :: btIndex
+    integer :: bodyIndex
     real(8) :: emissObsSpace
     integer :: sfcType
 
     write(*,*) 'sse_emissFromObsSpace: Use emissivity from obsSpaceData'
 
     btCount = size(chanprof)
-    profileCount = size(sensorHeaderIndexes)
     
-    do profileIndex = 1, profileCount !loop on profiles
-
-      headerIndex = sensorHeaderIndexes(profileIndex)
-
-      do btIndex = 1, btCount !loop on channels
-        if (chanprof(btIndex)%prof == profileIndex) then
-          bodyIndex = bodyIndexFromBtIndex(btIndex)
-          emissObsSpace = obs_bodyElem_r(obsspacedata, OBS_SEM, bodyIndex)
-          sfcType = obs_headElem_i(obsspacedata, OBS_STYP, headerIndex)
-
-          if (sfcType == 0 .and. emissObsSpace > 0.d0 .and. emissObsSpace <= 1.d0 ) then
-            updatedEmissivity%emis_in(btIndex) = emissObsSpace
-          end if
-        end if
-      end do
+    do btIndex = 1, btCount !loop on channels
+      bodyIndex = bodyIndexFromBtIndex(btIndex)
+      emissObsSpace = obs_bodyElem_r(obsspacedata, OBS_SEM, bodyIndex)
+      sfcType = obs_headElem_i(obsspacedata, OBS_STYP, headerIndex)
+      if (sfcType == 0 .and. emissObsSpace > 0.d0 .and. emissObsSpace <= 1.d0 ) then
+        updatedEmissivity%emis_in(btIndex) = emissObsSpace
+      end if
     end do
 
   end subroutine sse_emissFromObsSpace
@@ -263,7 +254,7 @@ contains
   !  sse_setupEmissivityfromState
   !--------------------------------------------------------------------------
   subroutine sse_setupEmissivityfromState(emissivity_inout, obsSpaceData, bodyIndexFromBtIndex, & 
-                                   chanprof, sensorHeaderIndexes, &
+                                   chanprof, headerIndex, &
                                    nSensor, sensorList, instrumentName, tovsMaxChanneNum, &
                                    tovsChannelOffset, tovsIChan, surftype, &
                                    columProfTl_opt, columProfAd_opt, emissivityProfDt_opt)
@@ -281,21 +272,21 @@ contains
     type(struct_obs),                          intent(in)    :: obsSpaceData                ! ObsSpaceData object
     integer,                                   intent(in)    :: bodyIndexFromBtIndex(:)     ! Provides the bodyIndex in ObsSpaceData based on btIndex
     type(rttov_chanprof),                      intent(in)    :: chanprof(:)                 ! Profile and channel index object
-    integer,                                   intent(in)    :: sensorHeaderIndexes(:)      ! Sensor obsSpaceData header Indexes
+    integer,                                   intent(in)    :: headerIndex                 ! Sensor obsSpaceData header Index
     integer,                                   intent(in)    :: nSensor                     ! Number of individual sensors.
     integer,                                   intent(in)    :: sensorList(:)               ! Sensor number for each profile (tvs_lsensor)
     character(len=15),                         intent(in)    :: instrumentName(:)           ! Satellite name (tvs_instrumentName)
     integer,                                   intent(in)    :: tovsMaxChanneNum            ! Max. value for channel number (tvs_maxChannelNumber)
     integer,                                   intent(in)    :: tovsChannelOffset(:)        ! RTTOV channel mapping offset (tvs_channelOffset)
     integer,                                   intent(in)    :: tovsIChan(:,:)              ! List of channels per instrument (tvs_ichan)
-    integer,                                   intent(in)    :: surftype(:)                 ! Surface type of the profile (land/sea)
+    integer,                                   intent(in)    :: surftype                    ! Surface type of the profile (land/sea)
     type(struct_columnData), target, optional, intent(inout) :: columProfAd_opt             ! Column object for rttov adjoint computation
     type(struct_columnData), target, optional, intent(in)    :: columProfTl_opt             ! Column object for rttov tangent computation 
     real(8), optional, target,                 intent(in)    :: emissivityProfDt_opt(:,:)   ! Column object for rttov direct computation
 
     ! Locals:
-    integer                          :: profileIndex, btIndex, sensorIndex
-    integer                          :: bodyIndex, headerIndex
+    integer                          :: btIndex, sensorIndex
+    integer                          :: bodyIndex
     integer                          :: channelNumber, channelIndex
     integer                          :: btCount, numSourceFile
     real(8), pointer                 :: emissivityCol(:), emissivityTovsIndex(:,:)
@@ -341,9 +332,6 @@ contains
     btCount = size(chanprof)
     do btIndex = 1, btCount
       bodyIndex = bodyIndexFromBtIndex(btIndex)
-      profileIndex = chanprof(btIndex)%prof
-      headerIndex = sensorHeaderIndexes(profileIndex)
-
       call sse_getChannelNumIndexFromPPP(obsSpaceData, headerIndex, bodyIndex, &
                                          channelNumber, channelIndex, &
                                          sensorList, tovsMaxChanneNum, tovsChannelOffset, &
@@ -356,7 +344,7 @@ contains
         emissivityCol => col_getColumn(column, headerIndex,'EMMW')
         emissivityCol(channelNumber) = emissivity_inout%emis_out(btIndex)
       else if (profType == 'dt') then
-        if (surftype(headerIndex) == surftype_land .and. &
+        if (surftype == surftype_land .and. &
            emissivityTovsIndex(headerIndex, channelNumber) > 0.d0 .and. &
            emissivityTovsIndex(headerIndex, channelNumber) <= 1.d0) then
 
@@ -370,7 +358,7 @@ contains
   !--------------------------------------------------------------------------
   !  sse_extractEmissivityCol
   !--------------------------------------------------------------------------
-  subroutine sse_extractEmissivityCol(column, emissivityFromTrl, profileCount, sensorHeaderIndexes, headerEnd)
+  subroutine sse_extractEmissivityCol(column, emissivityFromTrl, headerIndex, headerEnd)
     !
     !:Purpose: Extract emissivity from column objects
     !
@@ -379,22 +367,18 @@ contains
     ! Arguments:
     type(struct_columnData),         intent(in)      :: column                   ! column structure
     real(8), allocatable,            intent(inout)   :: emissivityFromTrl(:, :)  ! Extract emissivity
-    integer,                         intent(in)      :: profileCount             ! Profile count
-    integer,                         intent(in)      :: sensorHeaderIndexes(:)   ! Sensor header index
+    integer,                         intent(in)      :: headerIndex              ! Sensor header index
     integer,                         intent(in)      :: headerEnd                ! end headerIndex for TOVS observations
     
     ! Locals:
     integer :: emissTrlNumChan
-    integer :: profileIndex, headerIndex
   
     emissTrlNumChan = col_getNumLev(column, 'OT', varName_opt = 'EMMW')
    
     if (.not. allocated(emissivityFromTrl)) allocate(emissivityFromTrl(headerEnd, emissTrlNumChan))
 
-    do profileIndex = 1 , profileCount 
-      headerIndex = sensorHeaderIndexes(profileIndex)
-      emissivityFromTrl(headerIndex, :) = col_getColumn(column, headerIndex, 'EMMW')
-    end do
+    emissivityFromTrl(headerIndex, :) = col_getColumn(column, headerIndex, 'EMMW')
+  
   end subroutine sse_extractEmissivityCol
 
   !--------------------------------------------------------------------------

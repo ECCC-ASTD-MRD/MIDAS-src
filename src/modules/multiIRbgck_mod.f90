@@ -356,7 +356,7 @@ contains
     real(8) :: cfrac_avhrr
     real(8) :: avhrr_surfem1(NIR)
     real(8) :: albedoThreshold(NIR)
-    integer :: ksurf,ltype
+    integer :: ksurf, landType
     integer :: cldflag, lev_start   
     integer :: gncldflag
     integer :: ichref
@@ -452,7 +452,7 @@ contains
     ! satelliteZenithAngle -- satellite zenith angle (deg)
     ! albedo -- surface albedo (0-1)
     ! ice -- ice fraction (0-1)
-    ! ltype -- surface type (1,...,20)
+    ! landType -- surface type (1,...,20)
     ! pcnt_wat -- water fraction (0-1)
     ! pcnt_reg -- water fraction in the area (0-1)
     ! radObs(nchn) -- observed radiances (mW/m2/sr/cm-1)
@@ -628,8 +628,8 @@ contains
         end if
         albedo =  tvs_surfaceParameters(headerIndex) % albedo
         ice =  tvs_surfaceParameters(headerIndex) % ice
-        ltype =  tvs_surfaceParameters(headerIndex) % ltype
-        if (ltype == 20) ksurf = 2
+        landType =  tvs_surfaceParameters(headerIndex) % landType
+        if (landType == 20) ksurf = 2
         pcnt_wat =  tvs_surfaceParameters(headerIndex) % pcnt_wat
         pcnt_reg =  tvs_surfaceParameters(headerIndex) % pcnt_reg
            
