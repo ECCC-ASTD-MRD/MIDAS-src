@@ -5031,6 +5031,7 @@ contains
 
      ! 2.  Computation of hx for tovs data only
     ! Loop over all observation
+
     !$omp parallel do default(shared) schedule(dynamic) private(sensorIndex, &
     !$omp        runObsOperatorWithClw_tl, runObsOperatorWithHydrometeors_tl, atmsStyle, sensorType, &
     !$omp        instrum, btCount, btCountHydro, obsOMP,&
@@ -5038,7 +5039,7 @@ contains
 
     !$omp        chanprof, surfaceType, bodyIndexFromBtIndex, errorStatus, btIndex, &
     !$omp        bodyIndex, &
-    !$omp        delHU, delTT, delP_M, delO3, delCLW, delCIW, delRF, delSF, &
+    !$omp        delHU, delTT, delP_M, delP_T, delO3, delCLW, delCIW, delRF, delSF, &
     !$omp        ChanProfHydro, bodyIndexFromBtIndexHydro, headerIndex, myThread)
     obs_loop: do headerIndex = 1, tvs_headerEnd
       sensorIndex = tvs_lsensor(headerIndex)
@@ -5489,9 +5490,9 @@ contains
     !$omp        allocStatus, emissivity, emissivity_ad, surfTypeIsWater, surfType, &
     !$omp        chanprof, surfaceType, bodyIndexFromBtIndex, errorStatus, btIndex, &
     !$omp        bodyIndex, levelIndex, layerIndex, &
-    !$omp        tt_ad, hu_ad, pressure_ad, ozone_ad, clw_ad, clwHydro_ad, ciw_ad, rf_ad, sf_ad, &
+    !$omp        tt_ad, hu_ad, pressure_ad_M, pressure_ad_T, ozone_ad, clw_ad, clwHydro_ad, ciw_ad, rf_ad, sf_ad, &
     !$omp        uu_column ,vv_column ,tt_column, hu_column, &
-    !$omp        tg_column, p_column, o3_column, clw_column, &
+    !$omp        tg_column, p_column_M, p_column_T, o3_column, clw_column, &
     !$omp        ciw_column, rf_column, sf_column, &
     !$omp        ChanProfHydro, bodyIndexFromBtIndexHydro, headerIndex, myThread)
     obs_loop: do headerIndex = 1, tvs_headerEnd
