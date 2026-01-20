@@ -76,7 +76,7 @@ module sqliteRead_mod
     call fSQL_prepare(db, querySqlite , stmt, stat)
     write(*,*) 'sqlr_readSqlite_avhrr: obs_getNchanAvhr=',obs_getNchanAvhrr()
     do headerIndex = headerIndexBegin, headerIndexEnd
-      obsIdo = obs_headPrimaryKey(obsdat, headerIndex)
+      obsIdo = int(obs_headPrimaryKey(obsdat, headerIndex))
       call fSQL_bind_param(stmt, param_index = 1, int_var = obsIdo)
       call fSQL_exec_stmt(stmt)
       call fSQL_get_many(stmt, nrows = numberAvhrrRows , ncols = numberAvhrrColumns , mode = FSQL_REAL)
@@ -142,12 +142,12 @@ module sqliteRead_mod
     integer(8), allocatable  :: bodyHeadKeys(:), bodyPrimaryKeys(:)
     integer(8), allocatable  :: tempBodyKeys(:,:)
     logical                  :: finishedWithHeader
-    real(pre_obsReal)        :: elevReal, xlat, xlon, vertCoord
-    real                     :: elev    , obsLat, obsLon, elevFact
+    real(pre_obsReal)        :: elev, xlat, xlon, vertCoord, elevFact
+    real                     :: elev_r4, obsLat, obsLon
     real                     :: beamAzimuth, beamRangeStart, beamRangeEnd, beamElevation
-    real(pre_obsReal)        :: beamAzimuthReal, beamElevationReal
+    real(pre_obsReal)        :: beamAzimuthReal, beamElevationReal, vertCoordFact
     real(pre_obsReal)        :: beamLat, beamLon, beamHeight, beamDistance, beamRange
-    integer                  :: vertCoordType, vertCoordFact, ierr, idProf
+    integer                  :: vertCoordType, ierr, idProf
     real                     :: zenithReal, solarZenithReal, CloudCoverReal, solarAzimuthReal
     integer                  :: roQcFlag
     real(pre_obsReal)        :: geoidUndulation, earthLocRadCurv, obsValue, obsError
@@ -186,7 +186,7 @@ module sqliteRead_mod
          'CENTER_ELEVATION        ', 'RANGE_START             ', 'RANGE_END               ',       &
          'ID_PROF                 ', 'CHARTINDEX              ', 'TRACK_CELL_NO           ',       &
          'MOD_WIND_SPD            '/)
-    real(8),                   allocatable :: bodyValues(:,:), codtypInFileList(:,:)
+    real(8), allocatable :: bodyValues(:,:), codtypInFileList(:,:)
     logical :: beamRangeFound
     real(pre_obsReal)           :: missingValue
 
@@ -211,7 +211,7 @@ module sqliteRead_mod
     namelist /NAMSQLal/   numberElem,listElem,sqlExtraDat,sqlExtraHeader,sqlNull
     namelist /NAMSQLgl/   numberElem,listElem,sqlExtraDat,sqlExtraHeader,sqlNull
     namelist /NAMSQLradar/numberElem,listElem,sqlExtraDat,sqlExtraHeader,sqlNull
-    namelist /NAMSQLsst/  numberElem,listElem,sqlExtraDat,sqlExtraHeader,sqlNull, &
+    namelist /NAMSQLocean/numberElem,listElem,sqlExtraDat,sqlExtraHeader,sqlNull, &
                           sqlExtraDat_sat,sqlExtraHeader_sat,codtyp_sat
 
     missingValue = real(MPC_missingValue_R8,pre_obsReal)
@@ -223,7 +223,7 @@ module sqliteRead_mod
     call sqlu_getColumnValuesNum(codtypInFileList, fileName=trim(fileName), &
                                  tableName='header', sqlColumnNames=(/'codtyp'/), &
                                  extraQuery_opt='group by codtyp')
-    write(*,*) 'sqlr_readSqlite: codtyp array = ', codtypInFileList(:,:)
+    write(*,*) 'sqlr_readSqlite: codtyp array = ', nint(codtypInFileList(:,:))
 
     ! Default namelist variable values
     sqlExtraHeader     = ''
@@ -239,8 +239,10 @@ module sqliteRead_mod
     ! Set the type of vertical coordinate
     vertCoordType  = obs_vcoHeight
     select case(trim(familyType))
-      case('RA','PR','AL','RO','SF','TM','SC','GL','HY','GP')
+      case('RA','PR','AL','RO','SF','SC','GL','HY','GP')
         vertCoordType = obs_vcoHeight
+      case('OS', 'SH')
+        vertCoordType = obs_vcoOceanDepth
       case('UA','AI','SW')
         vertCoordType = obs_vcoPressure
       case('TO')
@@ -251,18 +253,18 @@ module sqliteRead_mod
 
     ! Set multiplying factor for vertical coordinate
     select case(trim(familyType))
-      case('SF','TM','SC')
-        vertCoordFact = 0
+      case('SF','SC')
+        vertCoordFact = 0.0d0
       case default
-        vertCoordFact = 1
+        vertCoordFact = 1.0d0
     end select
 
     ! Set multiplying factor used when adding elevation to vcoord
     select case(trim(familyType))
-      case('PR','SF','TM','GP')
-        elevFact=1.0
+      case('PR','SF','GP')
+        elevFact = 1.0d0
       case default
-        elevFact=0.0
+        elevFact = 0.0d0
     end select
 
     ! Read appropriate namelist based on obs family
@@ -304,12 +306,12 @@ module sqliteRead_mod
         read(utl_flnml, nml = NAMSQLsc, iostat = ierr)
         if (ierr /= 0) call utl_abort('sqlr_readSqlite: Error reading namelist: NAMSQLsc')
         if (mmpi_myid == 0) write(*, nml = NAMSQLsc)
-      case ('TM')
-        read(utl_flnml, nml = NAMSQLsst, iostat = ierr)
-        if (ierr /= 0) call utl_abort('sqlr_readSqlite: Error reading namelist: NAMSQLsst')
-        if (mmpi_myid == 0) write(*, nml = NAMSQLsst)
+      case ('OS', 'SH')
+        read(utl_flnml, nml = NAMSQLocean, iostat = ierr)
+        if (ierr /= 0) call utl_abort('sqlr_readSqlite: Error reading namelist: NAMSQLocean')
+        if (mmpi_myid == 0) write(*, nml = NAMSQLocean)
         do rowIndex = 1, size(codtypInFileList,1)
-          if (any(nint(codtypInFileList(rowIndex,1)) == codtyp_sat(:))) then
+          if (any(nint(codtypInFileList(rowIndex, 1)) == codtyp_sat(:))) then
             write(*,*) 'sqlr_readSqlite: Found satellite SST observation in file:', &
                        nint(codtypInFileList(rowIndex,1))
             sqlExtraHeader = sqlExtraHeader_sat
@@ -329,7 +331,7 @@ module sqliteRead_mod
     end select
     call utl_tmg_stop(181)
 
-    if (numberElem /= MPC_missingValue_R4) then
+    if ( numberElem /= MPC_missingValue_INT ) then
       call utl_abort('sqlr_readSqlite: check namelist, numberElem should be removed')
     end if
     numberElem = count(transfer(listElem, 'a', len(listElem)) == ',') + 1
@@ -491,8 +493,8 @@ module sqliteRead_mod
         landSea     = MPC_missingValue_INT
         sensor      = MPC_missingValue_INT
         cloudCoverReal = MPC_missingValue_R4
-        elev = 0.
-        elevReal = 0.
+        elev_r4 = 0.0
+        elev    = 0.0d0
         solarAzimuthReal = MPC_missingValue_R4
         solarZenithReal  = MPC_missingValue_R4
         zenithReal = MPC_missingValue_R4
@@ -508,7 +510,7 @@ module sqliteRead_mod
         if (trim(familyType) == 'TO') then
           call obs_headSet_i(obsdat, OBS_TTYP, headerIndex, terrainType)
         end if
-        call obs_headSet_r(obsdat, OBS_ALT, headerIndex, elevReal)
+        call obs_headSet_r(obsdat, OBS_ALT, headerIndex, elev)
 
         call obs_setFamily(obsdat, trim(familyType), headerIndex)
         call obs_setHeadPrimaryKey(obsdat, headerIndex, headPrimaryKey)
@@ -541,10 +543,11 @@ module sqliteRead_mod
               call fSQL_get_column(stmt, COL_INDEX = columnIndex, int_var   = obsStatus)
               call obs_headSet_i(obsdat, OBS_ST1, headerIndex, obsStatus)
             case('ELEV','ANTENNA_ALTITUDE')
-              call fSQL_get_column(stmt, COL_INDEX = columnIndex, real_var  = elev, REAL_MISSING=MPC_missingValue_R4)
-              elevReal=elev
+              call fSQL_get_column(stmt, COL_INDEX = columnIndex, real_var  = elev_r4, &
+                                   real_missing = MPC_missingValue_R4)
+              elev = real(elev_r4, 8)
               if (trim(familyType) /= 'TO') then
-                call obs_headSet_r(obsdat, OBS_ALT ,headerIndex, elevReal)
+                call obs_headSet_r(obsdat, OBS_ALT ,headerIndex, elev)
               end if
             case('LAND_SEA')
               call fSQL_get_column(stmt, COL_INDEX = columnIndex, int_var   = landSea, INT_MISSING=MPC_missingValue_INT)
@@ -662,8 +665,9 @@ module sqliteRead_mod
         select case(trim(bodySqlNames(columnIndex)))
           case('VCOORD')
             vertCoord = bodyValues(rowIndex,columnIndex)
-            if (trim(familyType) /= 'RA' .and. trim(familyType) /= 'TO') then
-              vertCoord = vertCoord * vertCoordFact + elevReal * elevFact
+            if (trim(familyType) /= 'RA' .and. trim(familyType) /= 'TO' .and. &
+                trim(familyType) /= 'OS') then
+              vertCoord = vertCoord * vertCoordFact + elev * elevFact
             end if
             call obs_bodySet_r(obsdat, OBS_PPP, bodyIndex, vertCoord)
           case('VCOORD_TYPE')
@@ -674,7 +678,7 @@ module sqliteRead_mod
             call obs_bodySet_i(obsdat, OBS_VNM, bodyIndex, obsVarno)
           case('OBSVALUE')
             obsValue = bodyValues(rowIndex,columnIndex)
-            if (trim(familyType) == 'TO' .and. obsValue == MPC_missingValue_R8) then
+            if (trim(familyType) == 'TO' .and. utl_isEqual(obsValue, obs_missingValue_R)) then
               ! Is this really needed???
               obsValue = real(MPC_missingValue_R8,pre_obsReal)
             end if
@@ -705,7 +709,7 @@ module sqliteRead_mod
             beamAzimuthReal   = beamAzimuth   * MPC_RADIANS_PER_DEGREE_R8
 
             call rdv_getlatlonHRfromRange(xlat, xlon, beamElevationReal, beamAzimuthReal, & !in
-                                          elevReal, beamRange,                            & !in
+                                          elev, beamRange,                                & !in
                                           beamLat, beamLon, beamHeight, beamDistance)       !out
             call obs_bodySet_r(obsdat, OBS_LATD, bodyIndex, beamLat)
             call obs_bodySet_r(obsdat, OBS_LOND, bodyIndex, beamLon)
@@ -716,7 +720,7 @@ module sqliteRead_mod
       if (beamRangeFound) call obs_bodySet_r(obsdat, OBS_PPP, bodyIndex, beamHeight)
 
       ! Activate the 'rejected by selection process' bit if observed value is missing
-      if (obsValue == MPC_missingValue_R8) then
+      if (utl_isEqual(obsValue, obs_missingValue_R)) then
         call flg_setFlag(obsdat, bodyIndex, flg_11rejSelect)
       end if
 
@@ -727,7 +731,7 @@ module sqliteRead_mod
         ! Add an extra row to the obsSpaceData body table
         ! to contain quantity later calculated by ovt_transformObsValue
         call obs_setBodyPrimaryKey(obsdat, bodyIndex+1, int(-1,8))
-        call sqlr_addExtraDataRow(obsdat, vertCoord * vertCoordFact + elevReal * elevFact, &
+        call sqlr_addExtraDataRow(obsdat, vertCoord * vertCoordFact + elev * elevFact, &
                                   ovt_getDestinationBufrCode(obsVarno), &
                                   vertCoordType, bodyIndex+1)
         bodyIndex = bodyIndex + 1
@@ -735,7 +739,7 @@ module sqliteRead_mod
         if (ovt_isWindObs(obsVarno)) then
           ! Add an extra row for the other wind component
           call obs_setBodyPrimaryKey(obsdat, bodyIndex+1, int(-1,8))
-          call sqlr_addExtraDataRow(obsdat, vertCoord * vertCoordFact + elevReal * elevFact, &
+          call sqlr_addExtraDataRow(obsdat, vertCoord * vertCoordFact + elev * elevFact, &
                                     ovt_getDestinationBufrCode(obsVarno,extra_opt=.true.), &
                                     vertCoordType, bodyIndex+1)
           bodyIndex = bodyIndex + 1
@@ -884,6 +888,9 @@ module sqliteRead_mod
     character(len=*)   , intent(in)    :: familyType ! Observation Family Type
     integer            , intent(in)    :: fileNumber ! FILE NUMBER ASSOCIATED WITH db
 
+    ! Constants:
+    integer, parameter          :: columnNameLen = 21 ! length of longest column name which is 'truth_based_sim_emiss'
+
     ! Locals:
     type(fSQL_statement)        :: stmt ! prepared statement for  SQLite
     type(fSQL_status)           :: stat ! type error status
@@ -894,7 +901,7 @@ module sqliteRead_mod
     integer                     :: headerIndex, bodyIndex
     character(len = 4)          :: item
     integer                     :: updateBodyList(20), updateHeaderList(20), ierr
-    character(len = 20)         :: columnName
+    character(len = columnNameLen) :: columnName
     character(len = 512)        :: query
     character(len = 356)        :: itemCharBody, columnNameCharBody, itemCharHeader, columnNameCharHeader
     logical                     :: back, nonEmptyBodyColumn, nonEmptyBodyColumn_mpiglobal
@@ -1038,9 +1045,9 @@ module sqliteRead_mod
           obsNlv = obs_headElem_i(obsdat, OBS_NLV, headerIndex)
 
           BODYCHCK: do bodyIndex = obsRln, obsNlv + obsRln - 1
-            columnValue = obs_bodyElem_r(obsdat, updateBodyList(itemIndex), bodyIndex)
+            columnValue = real(obs_bodyElem_r(obsdat, updateBodyList(itemIndex), bodyIndex), 4)
 
-            if (columnValue /= obs_missingValue_R) then
+            if (.not. utl_isEqual(real(columnValue, pre_obsReal), obs_missingValue_R)) then
               nonEmptyBodyColumn = .true.
               exit HEADERCHCK
             end if
@@ -1095,9 +1102,9 @@ module sqliteRead_mod
           obsIdf = obs_headElem_i(obsdat, OBS_IDF, headerIndex)
           if (obsIdf /= fileNumber) cycle HEADERCHCK2
 
-          columnValue = obs_headelem_r(obsdat, updateHeaderList(itemIndex), headerIndex)
+          columnValue = real(obs_headelem_r(obsdat, updateHeaderList(itemIndex), headerIndex), 4)
 
-          if (columnValue /= obs_missingValue_R) then
+          if (.not. utl_isEqual(real(columnValue, pre_obsReal), obs_missingValue_R)) then
             nonEmptyHeaderColumn = .true.
             exit HEADERCHCK2
           end if
@@ -1125,7 +1132,7 @@ module sqliteRead_mod
     write(*,*) 'sqlr_updateSqlite: update query --->  ', query
     call fSQL_do_many(db, 'PRAGMA  synchronous = OFF; PRAGMA journal_mode = OFF;')
     call fSQL_prepare(db, query , stmt, stat)
-    if (fSQL_error(stat) /= FSQL_OK) call sqlu_handleError(stat, 'fSQL_prepare : ')
+    call sqlu_handleError(stat, 'fSQL_prepare : ')
     call fSQL_begin(db)
 
     HEADER1: do headerIndex = 1, obs_numHeader(obsdat)
@@ -1146,10 +1153,10 @@ module sqliteRead_mod
 
         do itemIndex = 1, numberUpdateBodyItems
 
-          obsValue = obs_bodyElem_r(obsdat, OBS_VAR, bodyIndex)
-          if (obsValue /= obs_missingValue_R) then
-            romp = obs_bodyElem_r(obsdat, updateBodyList(itemIndex), bodyIndex)
-            if (romp == obs_missingValue_R) then
+          obsValue = real(obs_bodyElem_r(obsdat, OBS_VAR, bodyIndex), 4)
+          if (.not. utl_isEqual(real(obsValue, pre_obsReal), obs_missingValue_R)) then
+            romp = real(obs_bodyElem_r(obsdat, updateBodyList(itemIndex), bodyIndex), 4)
+            if (utl_isEqual(real(romp, pre_obsReal), obs_missingValue_R)) then
               call fSQL_bind_param(stmt, param_index = itemIndex + 1) ! sql null values
             else
               scaleFactor=1.0
@@ -1192,7 +1199,7 @@ module sqliteRead_mod
       write(*,*) 'sqlr_updateSqlite: update query --->  ', query
       call fSQL_do_many(db, 'PRAGMA  synchronous = OFF; PRAGMA journal_mode = OFF;')
       call fSQL_prepare(db, query , stmt, stat)
-      if (fSQL_error(stat) /= FSQL_OK) call sqlu_handleError(stat, 'fSQL_prepare : ')
+      call sqlu_handleError(stat, 'fSQL_prepare : ')
       call fSQL_begin(db)
 
       HEADER2: do headerIndex = 1, obs_numHeader(obsdat)
@@ -1211,8 +1218,8 @@ module sqliteRead_mod
         end if
 
         do itemIndex = 1, numberUpdateHeaderItems
-          romp = obs_headElem_r(obsdat, updateHeaderList(itemIndex), headerIndex)
-          if (romp == obs_missingValue_R) then
+          romp = real(obs_headElem_r(obsdat, updateHeaderList(itemIndex), headerIndex), 4)
+          if (utl_isEqual(real(romp, pre_obsReal), obs_missingValue_R)) then
             call fSQL_bind_param(stmt, param_index = lastMandatoryIndex + itemIndex) ! sql null values
           else
             call fSQL_bind_param(stmt, param_index = lastMandatoryIndex + itemIndex, real_var = romp)
@@ -1229,9 +1236,7 @@ module sqliteRead_mod
     end if
 
     call fSQL_commit(db, stat)
-    if (fSQL_error(stat)  /= FSQL_OK) then
-      call sqlu_handleError(stat, 'sqlr_updateSqlite: fSQL_commit')
-    end if
+    call sqlu_handleError(stat, 'sqlr_updateSqlite: fSQL_commit')
     write(*,*) 'sqlr_updateSqlite: End ===================  ', trim(familyType)
 
   end subroutine sqlr_updateSqlite
@@ -1265,7 +1270,7 @@ module sqliteRead_mod
     write(*,*) 'sqlr_addCloudParametersandEmissivity: Create query = ', trim(query)
 
     call fSQL_do(db, trim(query), stat)
-    if (fSQL_error(stat) /= FSQL_OK) call sqlu_handleError(stat, 'fSQL_do : ')
+    call sqlu_handleError(stat, 'fSQL_do : ')
 
     ! Insert values in the table
     query = 'insert into cld_params(id_obs,ETOP,VTOP,ECF,VCF,HE,ZTSR,NCO2,ZTM,ZTGM,ZLQM,ZPS) ' // &
@@ -1273,24 +1278,24 @@ module sqliteRead_mod
     write(*,*) 'sqlr_addCloudParametersandEmissivity: Insert query = ', trim(query)
 
     call fSQL_prepare(db, query, stmt, stat)
-    if (fSQL_error(stat) /= FSQL_OK) call sqlu_handleError(stat, 'fSQL_prepare : ')
+    call sqlu_handleError(stat, 'fSQL_prepare : ')
     call fSQL_begin(db)
     numberInsert=0
     HEADER: do headerIndex = 1, obs_numHeader(obsdat)
       obsIdf = obs_headElem_i(obsdat, OBS_IDF, headerIndex)
       if (obsIdf /= fileNumber) cycle HEADER
-      obsIdo   = obs_headPrimaryKey(obsdat, headerIndex)
-      ETOP = obs_headElem_r(obsdat, OBS_ETOP, headerIndex)
-      VTOP = obs_headElem_r(obsdat, OBS_VTOP, headerIndex)
-      ECF  = obs_headElem_r(obsdat, OBS_ECF,  headerIndex)
-      VCF  = obs_headElem_r(obsdat, OBS_VCF,  headerIndex)
-      HE   = obs_headElem_r(obsdat, OBS_HE,   headerIndex)
-      ZTSR = obs_headElem_r(obsdat, OBS_ZTSR, headerIndex)
-      NCO2 = obs_headElem_i(obsdat, OBS_NCO2, headerIndex)
-      ZTM  = obs_headElem_r(obsdat, OBS_ZTM,  headerIndex)
-      ZTGM = obs_headElem_r(obsdat, OBS_ZTGM, headerIndex)
-      ZLQM = obs_headElem_r(obsdat, OBS_ZLQM, headerIndex)
-      ZPS  = obs_headElem_r(obsdat, OBS_ZPS,  headerIndex)
+      obsIdo   = int(obs_headPrimaryKey(obsdat, headerIndex))
+      ETOP = real(obs_headElem_r(obsdat, OBS_ETOP, headerIndex), 4)
+      VTOP = real(obs_headElem_r(obsdat, OBS_VTOP, headerIndex), 4)
+      ECF  = real(obs_headElem_r(obsdat, OBS_ECF,  headerIndex), 4)
+      VCF  = real(obs_headElem_r(obsdat, OBS_VCF,  headerIndex), 4)
+      HE   = real(obs_headElem_r(obsdat, OBS_HE,   headerIndex), 4)
+      ZTSR = real(obs_headElem_r(obsdat, OBS_ZTSR, headerIndex), 4)
+      ZTM  = real(obs_headElem_r(obsdat, OBS_ZTM,  headerIndex), 4)
+      ZTGM = real(obs_headElem_r(obsdat, OBS_ZTGM, headerIndex), 4)
+      ZLQM = real(obs_headElem_r(obsdat, OBS_ZLQM, headerIndex), 4)
+      ZPS  = real(obs_headElem_r(obsdat, OBS_ZPS,  headerIndex), 4)
+      NCO2 =      obs_headElem_i(obsdat, OBS_NCO2, headerIndex)
 
       call fSQL_bind_param(stmt, param_index = 1, int_var  = obsIdo)
       call fSQL_bind_param(stmt, param_index = 2, real_var = ETOP)
@@ -1393,7 +1398,7 @@ module sqliteRead_mod
 
     call fSQL_begin(db)
     call fSQL_prepare(db, query, stmt, stat)
-    if (fSQL_error(stat) /= FSQL_OK) call sqlu_handleError(stat, 'fSQL_prepare : ')
+    call sqlu_handleError(stat, 'fSQL_prepare : ')
 
     numberInsert=0
     HEADER: do headerIndex = 1, obs_numHeader(obsdat)
@@ -1410,12 +1415,12 @@ module sqliteRead_mod
         obsVarno      = obs_bodyElem_i(obsdat, OBS_VNM , bodyIndex)
         obsFlag       = obs_bodyElem_i(obsdat, OBS_FLG , bodyIndex)
         vertCoordType = obs_bodyElem_i(obsdat, OBS_VCO , bodyIndex)
-        obsValue      = obs_bodyElem_r(obsdat, OBS_VAR , bodyIndex)
-        OMA           = obs_bodyElem_r(obsdat, OBS_OMA , bodyIndex)
-        OMP           = obs_bodyElem_r(obsdat, OBS_OMP , bodyIndex)
-        OER           = obs_bodyElem_r(obsdat, OBS_OER , bodyIndex)
-        FGE           = obs_bodyElem_r(obsdat, OBS_HPHT, bodyIndex)
-        PPP           = obs_bodyElem_r(obsdat, OBS_PPP , bodyIndex)
+        obsValue      = real(obs_bodyElem_r(obsdat, OBS_VAR , bodyIndex), 4)
+        OMA           = real(obs_bodyElem_r(obsdat, OBS_OMA , bodyIndex), 4)
+        OMP           = real(obs_bodyElem_r(obsdat, OBS_OMP , bodyIndex), 4)
+        OER           = real(obs_bodyElem_r(obsdat, OBS_OER , bodyIndex), 4)
+        FGE           = real(obs_bodyElem_r(obsdat, OBS_HPHT, bodyIndex), 4)
+        PPP           = real(obs_bodyElem_r(obsdat, OBS_PPP , bodyIndex), 4)
 
         llok = .false.
         do insertItem = 1, numberInsertItems
@@ -1428,28 +1433,28 @@ module sqliteRead_mod
               call fSQL_bind_param(stmt, param_index = 1, int8_var = headPrimaryKey)
               call fSQL_bind_param(stmt, param_index = 2, int_var  = obsVarno)
               call fSQL_bind_param(stmt, param_index = 3, real_var = PPP)
-              if (obsValue == obs_missingValue_R) then          ! sql null values
+              if (utl_isEqual(real(obsValue, pre_obsReal), obs_missingValue_R)) then          ! sql null values
                 call fSQL_bind_param(stmt, param_index = 4)
               else
                 call fSQL_bind_param(stmt, param_index = 4, real_var = obsValue)
               end if
               call fSQL_bind_param(stmt, param_index = 5, int_var  = obsFlag)
-              if (OMA == obs_missingValue_R) then
+              if (utl_isEqual(real(OMA, pre_obsReal), obs_missingValue_R)) then
                 call fSQL_bind_param(stmt, param_index = 6)
               else
                 call fSQL_bind_param(stmt, param_index = 6, real_var = OMA)
               end if
-              if (OMP == obs_missingValue_R) then
+              if (utl_isEqual(real(OMP, pre_obsReal), obs_missingValue_R)) then
                 call fSQL_bind_param(stmt, param_index = 7)
               else
                 call fSQL_bind_param(stmt, param_index = 7, real_var = OMP)
               end if
-              if (FGE == obs_missingValue_R) then
+              if (utl_isEqual(real(FGE, pre_obsReal), obs_missingValue_R)) then
                 call fSQL_bind_param(stmt, param_index = 8)
               else
                 call fSQL_bind_param(stmt, param_index = 8, real_var = FGE)
               end if
-              if (OER == obs_missingValue_R) then
+              if (utl_isEqual(real(OER, pre_obsReal), obs_missingValue_R)) then
                 call fSQL_bind_param(stmt, param_index = 9)
               else
                 call fSQL_bind_param(stmt, param_index = 9, real_var = OER)
@@ -1459,28 +1464,28 @@ module sqliteRead_mod
               call fSQL_bind_param(stmt, param_index = 2, int_var  = obsVarno)
               call fSQL_bind_param(stmt, param_index = 3, real_var = PPP)
               call fSQL_bind_param(stmt, param_index = 4, int_var  = vertCoordType)
-              if (obsValue == obs_missingValue_R) then
+              if (utl_isEqual(real(obsValue, pre_obsReal), obs_missingValue_R)) then
                 call fSQL_bind_param(stmt, param_index = 5)
               else
                 call fSQL_bind_param(stmt, param_index = 5, real_var = obsValue)
               end if
               call fSQL_bind_param(stmt, param_index = 6, int_var  = obsFlag)
-              if (OMA == obs_missingValue_R) then
+              if (utl_isEqual(real(OMA, pre_obsReal), obs_missingValue_R)) then
                 call fSQL_bind_param(stmt, param_index = 7)
               else
                 call fSQL_bind_param(stmt, param_index = 7, real_var = OMA)
               end if
-              if (OMP == obs_missingValue_R) then
+              if (utl_isEqual(real(OMP, pre_obsReal), obs_missingValue_R)) then
                 call fSQL_bind_param(stmt, param_index = 8)
               else
                 call fSQL_bind_param(stmt, param_index = 8, real_var = OMP)
               end if
-              if (FGE == obs_missingValue_R) then
+              if (utl_isEqual(real(FGE, pre_obsReal), obs_missingValue_R)) then
                 call fSQL_bind_param(stmt, param_index = 9)
               else
                 call fSQL_bind_param(stmt, param_index = 9, real_var = FGE)
               end if
-              if (OER == obs_missingValue_R) then
+              if (utl_isEqual(real(OER, pre_obsReal), obs_missingValue_R)) then
                 call fSQL_bind_param(stmt, param_index = 10)
               else
                 call fSQL_bind_param(stmt, param_index = 10, real_var = OER)
@@ -1516,23 +1521,86 @@ module sqliteRead_mod
     character(len=*),    intent(in)    :: fileName
 
     ! Locals:
-    character(len = 128) :: query
-    type(fSQL_STATEMENT) :: statement ! prepared statement for SQLite
+    integer              :: ierr
+    character(len = 200) :: query
     type(fSQL_STATUS)    :: status
+    logical, save        :: firstCall = .true.
+
+    ! Namelist variables:
+    logical :: vacuum ! choose to physically remove deleted rows
+
+    namelist /namSqlClean/ vacuum
+
+    vacuum = .false.
+
+    if ( .not. utl_isNamelistPresent('namSqlClean','./flnml') ) then
+      if (mmpi_myid == 0) then
+        write(*,*) 'namSqlClean is missing in the namelist. The default values will be taken'
+      end if
+    else
+      ! read in the namelist namwritediag
+      call utl_tmg_start(181,'low-level--readNML')
+      read(utl_flnml,nml=namSqlClean,iostat=ierr)
+      if (ierr /= 0) call utl_abort('sqlr_cleanSqlite: Error reading namelist')
+      call utl_tmg_stop(181)
+    end if
+    if (mmpi_myid == 0 .and. firstCall) then
+      write(*,nml = namSqlClean)
+      firstCall = .false.
+    end if
 
     call fSQL_open(db, fileName, status)
     if (fSQL_error(status) /= FSQL_OK) then
       write(*,*) 'sqlr_cleanSqlite: ERROR: ', fSQL_errmsg(status)
     end if
-    ! Mark for deletion all records with bit 11 (2048) set
-    query = ' delete from data where flag & 2048;'
-    call fSQL_prepare(db, query, statement, status)
-    if (fSQL_error(status) /= FSQL_OK) &
-      call sqlu_handleError(status, 'thinning fSQL_prepare : ')
-    call fSQL_begin(db)
-    call fSQL_exec_stmt(statement)
-    call fSQL_finalize(statement)
-    call fSQL_commit(db)
+
+    ! Delete all records in data table with bit 11 (2048) set
+    write(*,*) 'sqlr_cleanSqlite: delete data rows'
+    query = ' delete from data where flag & 2048 = 2048;'
+    call fSQL_do_many(db, query, status)
+    call sqlu_handleError(status, 'thinning fSQL_do_many delete from data: ')
+
+    ! Create indexes
+    write(*,*) 'sqlr_cleanSqlite: create indexes'
+    query = ' create index if not exists idx_header_id_obs on header(id_obs);' // &
+            ' create index if not exists idx_data_id_obs on data(id_obs);'
+    call fSQL_do_many(db, query, status)
+    call sqlu_handleError(status, 'thinning fSQL_do_many create indexes: ')
+
+    ! Delete all records in header table for which no records remain in data table
+    write(*,*) 'sqlr_cleanSqlite: delete header rows'
+    query = ' delete from header where not exists (select * from data where data.id_obs = header.id_obs);'
+    call fSQL_do_many(db, query, status)
+    call sqlu_handleError(status, 'thinning fSQL_do_many delete from header: ')
+
+    ! Check if avhrr table exists
+    if (sqlu_sqlTableExists(trim(fileName), 'avhrr')) then
+      write(*,*) 'sqlr_cleanSqlite: create index on avhrr table'
+      query = ' create index if not exists idx_avhrr_id_obs on avhrr(id_obs);'
+      call fSQL_do_many(db, query, status)
+      call sqlu_handleError(status, 'thinning fSQL_do_many create index on avhrr: ')
+
+      write(*,*) 'sqlr_cleanSqlite: delete header rows'
+      query = ' delete from avhrr where not exists (select * from data where data.id_obs = avhrr.id_obs);'
+      call fSQL_do_many(db, query, status)
+      call sqlu_handleError(status, 'thinning fSQL_do_many delete from avhrr: ')
+    end if
+
+    ! Drop indexes
+    write(*,*) 'sqlr_cleanSqlite: drop indexes'
+    query = ' drop index if exists idx_header_id_obs;' // &
+            ' drop index if exists idx_data_id_obs;' // &
+            ' drop index if exists idx_avhrr_id_obs;'
+    call fSQL_do_many(db, query, status)
+    call sqlu_handleError(status, 'thinning fSQL_do_many drop indexes: ')
+
+    if (vacuum) then
+      write(*,*) 'sqlr_cleanSqlite: vacuum the file'
+      query = ' vacuum;'
+      call fSQL_do_many(db, query, status)
+      call sqlu_handleError(status, 'thinning fSQL_do_many vacuum: ')
+    end if
+
     write(*,*) 'sqlr_cleanSqlite: closed database -->', trim(FileName)
     call fSQL_close(db, status)
 
@@ -1560,8 +1628,8 @@ module sqliteRead_mod
     integer, parameter     :: obsStatus = 3072
     real                   :: obsValue, OMA, OMP, OER, FGE, PPP, lon, lat, altitude
     integer                :: numberInsertions, numHeaders, headerIndex, bodyIndex, obsNlv, obsRln
-    character(len = 512)   :: queryData, queryHeader, queryCreate
-    character(len = 12)    :: idStation
+    character(len=512)     :: queryData, queryHeader, queryCreate
+    character(len=obs_stnidLength) :: idStation
     character(len=256)     :: fileName, fileNameDir
     character(len=4)       :: cmyidx, cmyidy
 
@@ -1611,7 +1679,7 @@ module sqliteRead_mod
                   &an_error real, fg_error real, obs_error real);'
 
     call fSQL_do_many(db, queryCreate, stat)
-    if (fSQL_error(stat) /= FSQL_OK) call sqlu_handleError(stat, 'sqlr_writePseudoSSTobs: fSQL_do_many with query: '//trim(queryCreate))
+    call sqlu_handleError(stat, 'sqlr_writePseudoSSTobs: fSQL_do_many with query: '//trim(queryCreate))
 
     queryHeader = ' insert into header (id_obs, id_stn, lat, lon, date, time, codtyp, elev, status) values(?,?,?,?,?,?,?,?,?); '
     queryData = 'insert into data (id_data, id_obs, varno, vcoord, vcoord_type, obsvalue, flag, oma, oma0, ompt, fg_error, &
@@ -1622,9 +1690,9 @@ module sqliteRead_mod
 
     call fSQL_begin(db)
     call fSQL_prepare(db, queryData, stmtData, stat)
-    if (fSQL_error(stat) /= FSQL_OK) call sqlu_handleError(stat, 'sqlr_writePseudoSSTobs: fSQL_prepare:')
+    call sqlu_handleError(stat, 'sqlr_writePseudoSSTobs: fSQL_prepare:')
     call fSQL_prepare(db, queryHeader, stmtHeader, stat)
-    if (fSQL_error(stat) /= FSQL_OK) call sqlu_handleError(stat, 'sqlr_writePseudoSSTobs: fSQL_prepare:')
+    call sqlu_handleError(stat, 'sqlr_writePseudoSSTobs: fSQL_prepare:')
 
     numberInsertions = 0
 
@@ -1638,12 +1706,12 @@ module sqliteRead_mod
       obsRln    = obs_headElem_i(obsData, OBS_RLN, headerIndex)
       obsNlv    = obs_headElem_i(obsData, OBS_NLV, headerIndex)
       idStation = obs_elem_c    (obsData, 'STID' , headerIndex)
-      altitude  = obs_headElem_r(obsData, OBS_ALT, headerIndex)
-      lon       = obs_headElem_r(obsData, OBS_LON, headerIndex) * MPC_DEGREES_PER_RADIAN_R8
-      lat       = obs_headElem_r(obsData, OBS_LAT, headerIndex) * MPC_DEGREES_PER_RADIAN_R8
+      altitude  = real(obs_headElem_r(obsData, OBS_ALT, headerIndex), 4)
+      lon       = real(obs_headElem_r(obsData, OBS_LON, headerIndex) * MPC_DEGREES_PER_RADIAN_R8, 4)
+      lat       = real(obs_headElem_r(obsData, OBS_LAT, headerIndex) * MPC_DEGREES_PER_RADIAN_R8, 4)
       if (lon > 180.) lon = lon - 360.
       date      = obs_headElem_i(obsData, OBS_DAT, headerIndex)
-      time      = obs_headElem_i(obsData, OBS_ETM, headerIndex) * 100.
+      time      = obs_headElem_i(obsData, OBS_ETM, headerIndex) * 100
 
       idObs = idObs + 1
       call fSQL_bind_param(stmtHeader, param_index = 1, int_var  = idObs)
@@ -1661,12 +1729,12 @@ module sqliteRead_mod
 
         obsVarno      = obs_bodyElem_i(obsData, OBS_VNM , bodyIndex)
         obsFlag       = obs_bodyElem_i(obsData, OBS_FLG , bodyIndex)
-        obsValue      = obs_bodyElem_r(obsData, OBS_VAR , bodyIndex)
-        OMA           = obs_bodyElem_r(obsData, OBS_OMA , bodyIndex)
-        OMP           = obs_bodyElem_r(obsData, OBS_OMP , bodyIndex)
-        OER           = obs_bodyElem_r(obsData, OBS_OER , bodyIndex)
-        FGE           = obs_bodyElem_r(obsData, OBS_HPHT, bodyIndex)
-        PPP           = obs_bodyElem_r(obsData, OBS_PPP , bodyIndex)
+        obsValue      = real(obs_bodyElem_r(obsData, OBS_VAR , bodyIndex), 4)
+        OMA           = real(obs_bodyElem_r(obsData, OBS_OMA , bodyIndex), 4)
+        OMP           = real(obs_bodyElem_r(obsData, OBS_OMP , bodyIndex), 4)
+        OER           = real(obs_bodyElem_r(obsData, OBS_OER , bodyIndex), 4)
+        FGE           = real(obs_bodyElem_r(obsData, OBS_HPHT, bodyIndex), 4)
+        PPP           = real(obs_bodyElem_r(obsData, OBS_PPP , bodyIndex), 4)
         ASS           = obs_bodyElem_i(obsData, OBS_ASS , bodyIndex)
 
         ! insert order: id_obs,varno,vcoord,vcoord_type,obsvalue,flag,oma,oma0,ompt,fg_error,obs_error
@@ -1678,24 +1746,24 @@ module sqliteRead_mod
         call fSQL_bind_param(stmtData, param_index = 5)
         call fSQL_bind_param(stmtData, param_index = 6, real_var = obsValue)
         call fSQL_bind_param(stmtData, param_index = 7, int_var  = obsFlag)
-        if (OMA == obs_missingValue_R) then
+        if (utl_isEqual(real(OMA, pre_obsReal), obs_missingValue_R)) then
           call fSQL_bind_param(stmtData, param_index = 8)
           call fSQL_bind_param(stmtData, param_index = 9)
         else
           call fSQL_bind_param(stmtData, param_index = 8, real_var = OMA)
           call fSQL_bind_param(stmtData, param_index = 9, real_var = OMA)
         end if
-        if (OMP == obs_missingValue_R) then
+        if (utl_isEqual(real(OMP, pre_obsReal), obs_missingValue_R)) then
           call fSQL_bind_param(stmtData, param_index = 10)
         else
           call fSQL_bind_param(stmtData, param_index = 10, real_var = OMP)
         end if
-        if (FGE == obs_missingValue_R) then
+        if (utl_isEqual(real(FGE, pre_obsReal), obs_missingValue_R)) then
           call fSQL_bind_param(stmtData, param_index = 11)
         else
           call fSQL_bind_param(stmtData, param_index = 11, real_var = FGE)
         end if
-        if (OER == obs_missingValue_R) then
+        if (utl_isEqual(real(OER, pre_obsReal), obs_missingValue_R)) then
           call fSQL_bind_param(stmtData, param_index = 12)
         else
           call fSQL_bind_param(stmtData, param_index = 12, real_var = OER)
@@ -1775,9 +1843,7 @@ module sqliteRead_mod
                   &an_error real, fg_error real, obs_error real);'
 
     call fSQL_do_many(db, queryCreate, stat)
-    if (fSQL_error(stat) /= FSQL_OK) then
-      call sqlu_handleError(stat, 'sqlr_writeEmptyPseudoSSTobsFile: fSQL_do_many with query: '//trim(queryCreate))
-    end if
+    call sqlu_handleError(stat, 'sqlr_writeEmptyPseudoSSTobsFile: fSQL_do_many with query: '//trim(queryCreate))
 
     queryHeader = ' insert into header (id_obs, id_stn, lat, lon, date, time, codtyp, elev, status) values(?,?,?,?,?,?,?,?,?); '
     queryData = 'insert into data (id_data, id_obs, varno, vcoord, vcoord_type, obsvalue, flag, oma, oma0, ompt, fg_error, &
@@ -1788,9 +1854,9 @@ module sqliteRead_mod
 
     call fSQL_begin(db)
     call fSQL_prepare(db, queryData, stmtData, stat)
-    if (fSQL_error(stat) /= FSQL_OK) call sqlu_handleError(stat, 'sqlr_writeEmptyPseudoSSTobsFile: fSQL_prepare:')
+    call sqlu_handleError(stat, 'sqlr_writeEmptyPseudoSSTobsFile: fSQL_prepare:')
     call fSQL_prepare(db, queryHeader, stmtHeader, stat)
-    if (fSQL_error(stat) /= FSQL_OK) call sqlu_handleError(stat, 'sqlr_writeEmptyPseudoSSTobsFile: fSQL_prepare:')
+    call sqlu_handleError(stat, 'sqlr_writeEmptyPseudoSSTobsFile: fSQL_prepare:')
 
     call fSQL_commit(db)
     call fSQL_close(db, stat)

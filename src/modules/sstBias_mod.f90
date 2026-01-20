@@ -181,7 +181,7 @@ module sstBias_mod
 
     ! Locals:
     integer, parameter        :: maxPointsSearch = 200000
-    type(kdtree2), pointer    :: tree => null()
+    type(kdtree2), pointer    :: tree
     real(kdkind), allocatable :: positionArray(:,:)
     type(kdtree2_result)      :: searchResults(maxPointsSearch)
     real(kdkind)              :: refPosition(3)
@@ -197,6 +197,7 @@ module sstBias_mod
     real(8)                   :: currentObs
     character(len=50)         :: instrumentString
 
+    nullify(tree)
     countObsLoc = 0
 
     ! count local observations for the given instrument
@@ -363,7 +364,7 @@ module sstBias_mod
     character(len=*), intent(in)             :: dayOrNight           ! look for daytime or nighttime obs
 
     ! Locals:
-    type(kdtree2), pointer      :: tree => null()
+    type(kdtree2), pointer      :: tree
     real(kdkind), allocatable   :: positionArray(:,:)
     integer, parameter          :: maxPointsSearch = 200000
     type(kdtree2_result)        :: searchResults(maxPointsSearch)
@@ -388,6 +389,8 @@ module sstBias_mod
     write(*,*) ''
     write(*,*) 'sstb_getGriddedBias: computing bias for: '//trim(sensor)//' '//trim(dayOrNight)
     write(*,*) 'sstb_getGriddedBias: the current processor contains ', nobsLoc, ' data out of ', nobsGlob
+
+    nullify(tree)
 
     if (dayOrNight == 'day') then
       extension = 'D'
@@ -494,8 +497,8 @@ module sstBias_mod
                 localLatIndex = gridPointIndexes(2, searchResults(localIndex)%idx)
                 difference = satelliteGrid(localLonIndex, localLatIndex) - &
                              insituGrid(localLonIndex, localLatIndex)
-                if (insituGrid   (localLonIndex, localLatIndex) /= MPC_missingValue_R8 .and. &
-                    satelliteGrid(localLonIndex, localLatIndex) /= MPC_missingValue_R8 .and. &
+                if (.not. utl_isEqual(insituGrid   (localLonIndex, localLatIndex), MPC_missingValue_R8) .and. &
+                    .not. utl_isEqual(satelliteGrid(localLonIndex, localLatIndex), MPC_missingValue_R8) .and. &
                     abs(difference) < maxBias) then
                   distance = sqrt(searchResults(localIndex)%dis)
                   lengthscale = 1000.d0 * searchRadius_ptr(lonIndex, latIndex, 1)

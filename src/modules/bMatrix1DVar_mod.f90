@@ -43,7 +43,6 @@ module bMatrix1DVar_mod
   integer                       :: bmat1D_numExcludeVarScaling
   character(len=4), allocatable :: bmat1D_excludeVarScaling(:)
 
-  type(struct_hco), pointer :: hco_yGrid
   logical             :: initialized = .false.
   integer             :: numVarLev
   integer             :: cvDim_mpilocal
@@ -124,7 +123,7 @@ contains
     integer :: ierr
     integer :: varIndex
 
-    call utl_tmg_start(50, '--Bmatrix')
+    call utl_tmg_start(50,'--Bmatrix')
 
     ! default values for namelist variables
     scaleFactorHI(:) = 0.d0
@@ -189,14 +188,14 @@ contains
       case ('HI')
         !- 1.1 Time-Mean Homogeneous and Isotropic...
         write(*,*) 'bmat1D_bsetup: Setting up the modular GLOBAL HI 1D covariances...'
-        call utl_tmg_start(51, '----B_HI_Setup')
+        call utl_tmg_start(51,'----B_HI_Setup')
         call bmat1D_SetupBHi(vco_in, obsSpaceData, cvdim)
         call utl_tmg_stop(51)
         write(*,*) ' bmat1D_bsetup: cvdim= ', cvdim
       case ('ENS')
         !- 1.2 ensemble based
         write(*,*) 'bmat1D_bsetup: Setting up the ensemble based 1D matrix.'
-        call utl_tmg_start(54, '----B_ENS_Setup')
+        call utl_tmg_start(54,'----B_ENS_Setup')
         call bmat1D_SetupBEns(vco_in, hco_in, obsSpaceData, cvdim)
         call utl_tmg_stop(54)
         write(*,*) ' bmat1D_bsetup: cvdim= ', cvdim
@@ -254,7 +253,7 @@ contains
     ! Locals:
     integer :: levelIndex
     integer :: Vcode_anl
-    type(struct_vco), pointer :: vco_file => null()
+    type(struct_vco), pointer :: vco_file
     type(struct_vco), target  :: vco_1Dvar
     type(struct_vco), pointer :: vco_anl
     integer :: locationIndex, varIndex
@@ -264,6 +263,7 @@ contains
     real(8), allocatable :: multFactor(:)
     integer :: varListEmiss, nlevEmiss
 
+    nullify(vco_file)
     if (.not. (gsv_varExist(varName='TT') .and.  &
                gsv_varExist(varName='UU') .and.  &
                gsv_varExist(varName='VV') .and.  &
@@ -309,7 +309,7 @@ contains
       scaleFactorHITG = 0.0d0
     end if
 
-    if ( sum(scaleFactorHI(1:vco_maxNumLevels)) == 0.0d0 ) then
+    if ( utl_isEqual(sum(scaleFactorHI(1:vco_maxNumLevels)), 0.0d0) ) then
       if ( mmpi_myid == 0 ) write(*,*) 'bmat1D_setupBHi: scaleFactorHI=0, skipping rest of setup'
       cvDim_out = 0
       return
@@ -506,9 +506,9 @@ contains
     ! Locals:
     character(len=256) :: ensPathName = 'ensemble'
     character(len=256) :: ensFileName
-    type(struct_vco), pointer :: vco_file => null()
-    type(struct_vco), pointer :: vco_ens => null()
-    type(struct_hco), pointer :: hco_ens => null()
+    type(struct_vco), pointer :: vco_file
+    type(struct_vco), pointer :: vco_ens
+    type(struct_hco), pointer :: hco_ens
     type(struct_gsv)          :: stateVector, stateVectorMean
     integer, allocatable :: dateStampList(:)
     character(len=12) :: hInterpolationDegree='LINEAR' ! select degree of horizontal interpolation (if needed)
@@ -530,7 +530,7 @@ contains
     real(8), allocatable :: lineVector(:,:), meanPressureProfile(:), multFactor(:)
     integer, allocatable :: varLevColFromVarLevBmat(:)
     character(len=4), allocatable :: varNameFromVarLevIndexBmat(:)
-    character(len=2) :: varLevel
+    character(len=4) :: varLevel
     integer :: numVarLevHi, nLonLatPosLandHi, nLonLatPosSeaHi
     type(struct_vco), target :: vco_1DvarHi
     real(8), allocatable :: bMatLandHi(:,:,:), bMatSeaHi(:,:,:)
@@ -538,6 +538,10 @@ contains
 
     if (mmpi_myid == 0) write(*,*) 'bmat1D_setupBEns: Starting'
     call msg_memUsage('bmat1D_setupBEns', mpiAll_opt=.false.)
+
+    nullify(vco_file)
+    nullify(vco_ens)
+    nullify(hco_ens)
 
     if (nEns <= 0) then
       if (mmpi_myid == 0) write(*,*) 'bmat1D_setupBEns: no Ensemble members, skipping rest of setup'
@@ -596,7 +600,7 @@ contains
                                  profM_opt=pressureProfileFile_M)
           call czp_calcPressureProfileUsingStdAtm(pressureProfileFile_M,          & ! INOUT
                                                   vco_in%nLev_M)   ! IN
-        else if(vco_in%Vcode == 5002 .or. vco_in%Vcode == 5005 .or. vco_in%Vcode == 5100) then
+        else if(vco_in%Vcode == 5002 .or. vco_in%Vcode == 5005) then
           pSurfRef = 101000.D0
           call czp_fetch1DLevels(vco_in, pSurfRef, sfcValueLS_opt=pSurfRef, &
                                  profM_opt=pressureProfileInc_M)
@@ -875,7 +879,7 @@ contains
       end if
 
       ! Apply background error correlation scale factor between TG and other variables
-      if (scaleFactorEnsTGCorrelation /= 1.0d0) then
+      if (.not. utl_isEqual(scaleFactorEnsTGCorrelation, 1.0d0)) then
         do varLevIndex1 = 1, numVarLev
           do varLevIndex2 = 1, numVarLev
             if ((varNameFromVarLevIndexBmat(varLevIndex1) == 'TG' .and. varNameFromVarLevIndexBmat(varLevIndex2) /= 'TG') .or. &
@@ -1045,7 +1049,7 @@ contains
         longitude = MPC_missingValue_R8
       end if
       if (mmpi_myId == 0) then
-        if (latitude /= MPC_missingValue_R8 .and. longitude /= MPC_missingValue_R8) then
+        if (.not. utl_isEqual(latitude, MPC_missingValue_R8) .and. .not. utl_isEqual(longitude, MPC_missingValue_R8)) then
           outBmatrix(dumpedIndex, :, :) = bEns(columnIndex, :, :)
           outLats(dumpedIndex) = latitude
           outLons(dumpedIndex) = longitude
@@ -1054,7 +1058,7 @@ contains
           tag = 3 * taskIndex
           call mmpi_recv(latitude,  tag  , taskIndex)
           call mmpi_recv(longitude, tag+1, taskIndex)
-          if (latitude /= MPC_missingValue_R8 .and. longitude /= MPC_missingValue_R8) then
+          if (.not. utl_isEqual(latitude, MPC_missingValue_R8) .and. .not. utl_isEqual(longitude, MPC_missingValue_R8)) then
             call mmpi_recv(tempoBmatrix(:,:), tag+2, taskIndex)
             globalDumpedIndex = dumpedIndex + obsOffset(taskIndex)
             outBmatrix(globalDumpedIndex, :, :) = tempoBmatrix(:, :)
@@ -1128,7 +1132,7 @@ contains
     bMatSqrtSeaTmp(:,:,:) = bMatSqrtSea(:,:,:)
 
     ! Inflate Emissivity Error if specified
-    if (inflateEmissErr /= MPC_missingValue_R8 .and. col_varExist(column, 'EMMW')) then
+    if (.not. utl_isEqual(inflateEmissErr, MPC_missingValue_R8) .and. col_varExist(column, 'EMMW')) then
 
       ! Get number of levels in the surface emssivity analysis variable
       nlevEmiss = col_getNumLev(column, 'OT', varname_opt = 'EMMW')
@@ -1278,7 +1282,7 @@ contains
     bMatSqrtEnsTmp(:,:,:) = bMatSqrtEns(:,:,:)
 
     ! Inflate emissivity error if specified
-    if (inflateEmissErr /= MPC_missingValue_R8 .and. col_varExist(column, 'EMMW')) then
+    if (.not. utl_isEqual(inflateEmissErr, MPC_missingValue_R8) .and. col_varExist(column, 'EMMW')) then
 
       ! Get number of levels in the surface emssivity analysis variable
       nlevEmiss = col_getNumLev(column, 'OT', varname_opt = 'EMMW')
@@ -1412,18 +1416,18 @@ contains
       if ( .not. bmatActive(bmatIndex) ) cycle bmat_loop
       subVector => cvm_getSubVector( controlVector, bmatLabelList(bmatIndex) )
 
-      call utl_tmg_start(50, '--Bmatrix')
+      call utl_tmg_start(50,'--Bmatrix')
       select case( trim(bmatTypeList(bmatIndex)) )
       case ('HI')
         !- 1.1 Time-Mean Homogeneous and Isotropic...
-        call utl_tmg_start(52, '----B_HI_TL')
+        call utl_tmg_start(52,'----B_HI_TL')
         call bmat1D_bsqrtHi(subVector,   & ! IN
                             column,      & ! OUT
                             obsspacedata) ! IN
         call utl_tmg_stop(52)
       case ('ENS')
         !- 1.2 Ensemble based
-        call utl_tmg_start(57, '----B_ENS_TL')
+        call utl_tmg_start(57,'----B_ENS_TL')
         call bmat1D_bsqrtEns(subVector, &  ! IN
                               column)      ! OUT
         call utl_tmg_stop(57)
@@ -1461,18 +1465,18 @@ contains
       if ( .not. bmatActive(bmatIndex) ) cycle bmat_loop
       subVector => cvm_getSubVector( controlVector, bmatLabelList(bmatIndex) )
 
-      call utl_tmg_start(50, '--Bmatrix')
+      call utl_tmg_start(50,'--Bmatrix')
       select case( trim(bmatTypeList(bmatIndex)) )
       case ('HI')
         !- Time-Mean Homogeneous and Isotropic...
-        call utl_tmg_start(53, '----B_HI_AD')
+        call utl_tmg_start(53,'----B_HI_AD')
         call bmat1D_bsqrtHiAd(subvector,  &  ! IN
                               column,     &  ! OUT
                               obSSpaceData ) ! IN
         call utl_tmg_stop(53)
       case ('ENS')
         !- Ensemble based
-        call utl_tmg_start(61, '----B_ENS_AD')
+        call utl_tmg_start(61,'----B_ENS_AD')
         call bmat1D_bsqrtEnsAd(subvector, &  ! IN
                                 column )     ! OUT
         call utl_tmg_stop(61)

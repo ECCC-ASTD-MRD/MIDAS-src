@@ -10,7 +10,7 @@ module calcHeightAndPressure_mod
   !           pressure or height values are either computed or retrieved using
   !           the vgrid (https://gitlab.science.gc.ca/RPN-SI/vgrid) library.
   !           When computation is required (for instance to compute height on a
-  !           GEM-P, represented on pressure coordinates), thermodynamical 
+  !           GEM-P, represented on pressure coordinates), thermodynamical
   !           variables are required, typically `P0`, `TT` and `HU`.
   !           Height and pressure values are obtained for both thermodynamical
   !           and momentum levels and labeled `Z_T` (`P_T`) and `Z_M` (`P_M`).
@@ -41,6 +41,7 @@ module calcHeightAndPressure_mod
   public :: czp_calcPressureProfileUsingStdAtm
   public :: czp_ensureCompatibleTops
   public :: czp_fetch3DLevels, czp_fetch1DLevels, czp_fetch1DdPdPs
+  public :: czp_fetch1DPressureLevels
 
   interface czp_fetch3DLevels
     module procedure fetch3DLevels_r8
@@ -49,6 +50,9 @@ module calcHeightAndPressure_mod
   interface czp_fetch1DLevels
     module procedure fetch1DLevels_r8
   end interface czp_fetch1DLevels
+  interface czp_fetch1DPressureLevels
+    module procedure fetch1DPressureLevels_r8
+  end interface czp_fetch1DPressureLevels
   interface czp_fetch1DdPdPs
     module procedure fetch1DdPdPs_r8
   end interface czp_fetch1DdPdPs
@@ -109,7 +113,7 @@ module calcHeightAndPressure_mod
   real(8), allocatable :: coeff_T_P0_delP1_col(:),   coeff_T_P0_dP_delPT_col(:)
   real(8), allocatable :: coeff_T_P0_dP_delP0_col(:)
 
-  real(8), parameter :: lowestLandAltitudeOnEarth_r8 = -420.d0 ! Dead Sea altitude 
+  real(8), parameter :: lowestLandAltitudeOnEarth_r8 = -420.d0 ! Dead Sea altitude
   real(8), parameter :: lowestLandAltitudeOnEarth_r4 = -420.0
 
 contains
@@ -137,13 +141,23 @@ contains
     type(struct_gsv), intent(inout) :: statevector  ! statevector that will contain the Z_*/P_* fields
 
     ! Locals:
+    type(struct_vco), pointer :: vco
     integer                   :: Vcode
 
     call msg('calcZandP_gsv_nl (czp)', 'START', verb_opt=2)
 
+    vco => gsv_getVco(statevector)
+    Vcode = vco_getVcode(vco)
+
+    if (Vcode == 0) return
+
+    if (statevector%mpi_distribution == 'VarsLevs') then
+      call utl_abort('calcZandP_gsv_nl (czp): Pressure and height computation is not compatible with a VarsLevs mpi distribution')
+    end if
+
     Vcode = vco_getVcode(gsv_getVco(statevector))
 
-    if (Vcode == 5002 .or. Vcode == 5005 .or. Vcode == 5100) then
+    if (Vcode == 5002 .or. Vcode == 5005 .or. Vcode == 2001) then
       ! if P_T, P_M not allocated : do nothing
       if (gsv_varExist(statevector, 'P_*')) then
         call calcPressure_gsv_nl(statevector)
@@ -163,6 +177,10 @@ contains
       else
         call utl_abort('calcZandP_gsv_nl (czp): Height is not allocated in stateVector')
       end if
+    else
+      write(*,*)
+      write(*,*) ' Vcode = ', Vcode
+      call utl_abort('calcZandP_gsv_nl (czp): not implemented')
     end if
 
     call msg('calcZandP_gsv_nl (czp)', 'END', verb_opt=2)
@@ -228,6 +246,8 @@ contains
 
       end if
     else
+      write(*,*)
+      write(*,*) ' Vcode = ', Vcode
       call utl_abort('calcZandP_gsv_tl (czp): not implemented')
     end if
 
@@ -295,6 +315,8 @@ contains
 
       end if
     else
+      write(*,*)
+      write(*,*) ' Vcode = ', Vcode
       call utl_abort('calcZandP_gsv_ad (czp): not implemented')
     end if
 
@@ -314,6 +336,7 @@ contains
     type(struct_gsv), intent(inout) :: statevector
 
     ! Locals:
+    type(struct_vco), pointer :: vco
     integer :: Vcode
     real(4), pointer :: ptr_PT_r4(:,:,:,:), ptr_PM_r4(:,:,:,:)
     real(8), pointer :: ptr_PT_r8(:,:,:,:), ptr_PM_r8(:,:,:,:)
@@ -323,8 +346,10 @@ contains
     call utl_tmg_start(172,'low-level--czp_calcHeight_nl')
     call msg('calcHeight_gsv_nl (czp)', 'START', verb_opt=2)
 
-    Vcode = vco_getVcode(gsv_getVco(statevector))
-    if (Vcode == 5005 .or. Vcode == 5002 .or. Vcode == 5100) then
+    vco => gsv_getVco(statevector)
+    Vcode = vco_getVcode(vco)
+
+    if (Vcode == 5005 .or. Vcode == 5002) then
       if ( gsv_getDataKind(statevector) == 4 ) then
         call gsv_getField(statevector, ptr_PT_r4, 'P_T')
         call gsv_getField(statevector, ptr_PM_r4, 'P_M')
@@ -348,8 +373,6 @@ contains
       end if
 
     else if (Vcode == 21001) then
-      ! Development notes (@mad001) 
-      !   probably some some gsv_varExist(statevector,.) needed for GEM-H
       if ( gsv_getDataKind(statevector) == 4 ) then
         call gsv_getField(statevector, ptr_ZT_r4, 'Z_T')
         call gsv_getField(statevector, ptr_ZM_r4, 'Z_M')
@@ -359,6 +382,25 @@ contains
         call gsv_getField(statevector, ptr_ZM_r8, 'Z_M')
         call calcHeight_gsv_nl_vcode2100x_r8(statevector, ptr_ZT_r8, ptr_ZM_r8)
       end if
+
+    else if (Vcode == 2001) then
+      if ( gsv_getDataKind(statevector) == 4 ) then
+        call gsv_getField(statevector, ptr_PT_r4, 'P_T')
+        call gsv_getField(statevector, ptr_PM_r4, 'P_M')
+        call gsv_getField(statevector, ptr_ZT_r4, 'Z_T')
+        call gsv_getField(statevector, ptr_ZM_r4, 'Z_M')
+        call calcHeight_gsv_nl_vcode2001( statevector, &
+                                          PTin_r4_opt=ptr_PT_r4, &
+                                          PMin_r4_opt=ptr_PM_r4, &
+                                          ZTout_r4_opt=ptr_ZT_r4, &
+                                          ZMout_r4_opt=ptr_ZM_r4)
+      else
+        call utl_abort('calcHeight_gsv_nl (czp): not implemented for r8 and 2001')
+      end if
+    else
+      write(*,*)
+      write(*,*) ' Vcode = ', Vcode
+      call utl_abort('calcHeight_gsv_nl (czp): not implemented')
     end if
 
     if ( gsv_getDataKind(statevector) == 4 ) then
@@ -380,7 +422,7 @@ contains
     call msg('calcHeight_gsv_nl (czp)', 'END', verb_opt=2)
     call utl_tmg_stop(172)
   end subroutine calcHeight_gsv_nl
-  
+
   !---------------------------------------------------------
   ! czp_calcReturnHeight_gsv_nl
   !---------------------------------------------------------
@@ -407,13 +449,16 @@ contains
     real(8), optional, pointer, intent(inout) :: ZMout_r8_opt(:,:,:,:)
 
     ! Locals:
-    integer :: Vcode
+    type(struct_vco), pointer :: vco
+    integer                   :: Vcode
 
     call utl_tmg_start(172,'low-level--czp_calcHeight_nl')
     call msg('czp_calcReturnHeight_gsv_nl', 'START', verb_opt=2)
 
-    Vcode = vco_getVcode(gsv_getVco(statevector))
-    if (Vcode == 5005 .or. Vcode == 5002 .or. Vcode == 5100) then
+    vco => gsv_getVco(statevector)
+    Vcode = vco_getVcode(vco)
+
+    if (Vcode == 5005 .or. Vcode == 5002) then
       if ( gsv_getDataKind(statevector) == 4 ) then
         if ( .not. (present(PTin_r4_opt) .and. present(PMin_r4_opt))) then
           call utl_abort('czp_calcReturnHeight_gsv_nl: dataKind=4: P{T,M}out_r4_opt expected')
@@ -422,8 +467,8 @@ contains
           call utl_abort('czp_calcReturnHeight_gsv_nl: dataKind=4: Z{T,M}out_r4_opt expected')
         end if
         call calcHeight_gsv_nl_vcode5xxx( statevector, &
-                                          PTin_r4_opt=PTin_r4_opt, & 
-                                          PMin_r4_opt=PMin_r4_opt, & 
+                                          PTin_r4_opt=PTin_r4_opt, &
+                                          PMin_r4_opt=PMin_r4_opt, &
                                           ZTout_r4_opt=ZTout_r4_opt, &
                                           ZMout_r4_opt=ZMout_r4_opt)
       else ! datakind = 8
@@ -452,10 +497,15 @@ contains
         end if
         call calcHeight_gsv_nl_vcode2100x_r8(statevector, ZTout_r8_opt, ZMout_r8_opt)
       end if
+
+    else
+      write(*,*)
+      write(*,*) ' Vcode = ', Vcode
+      call utl_abort('czp_calcReturnHeight_gsv_nl: not implemented')
     end if
 
     call msg('czp_calcReturnHeight_gsv_nl', 'END', verb_opt=2)
-    call utl_tmg_stop(172) 
+    call utl_tmg_stop(172)
   end subroutine czp_calcReturnHeight_gsv_nl
 
   !---------------------------------------------------------
@@ -463,7 +513,7 @@ contains
   !---------------------------------------------------------
   subroutine calcHeight_gsv_nl_vcode2100x_r4(statevector, Z_T, Z_M)
     !
-    ! :Purpose: Retrieve heights for GEM-H statevector, return height values 
+    ! :Purpose: Retrieve heights for GEM-H statevector, return height values
     !           in pointer arguments.
     !           real(4) version
     !
@@ -474,104 +524,130 @@ contains
     real(4), pointer,  intent(inout) :: Z_T(:,:,:,:)
     real(4), pointer,  intent(inout) :: Z_M(:,:,:,:)
 
-    ! Locals:
-    integer ::  numStep, stepIndex
-    real(kind=8), pointer       :: Hsfc(:,:)
-    real(kind=4), allocatable   :: Hsfc4(:,:)
-    real(kind=4), pointer       :: GZHeightM_out(:,:,:), GZHeightT_out(:,:,:)
-
     call msg('calcHeight_gsv_nl_vcode2100x_r4 (czp)', 'START', verb_opt=4)
 
-    allocate(Hsfc4(statevector%myLonBeg:statevector%myLonEnd, &
-                   statevector%myLatBeg:statevector%myLatEnd))
-    Hsfc => gsv_getHeightSfc(statevector)
-    Hsfc4 = real(Hsfc,4)
-
-    numStep = statevector%numStep
-
-    do stepIndex = 1, numStep
-
-      call fetch3DLevels_r4(gsv_getVco(statevector), Hsfc4, &
-                            fldM_opt=GZHeightM_out, fldT_opt=GZHeightT_out)
-      Z_M(:,:,:,stepIndex) = gz2alt_r4(statevector, GZHeightM_out, skipDiagLevel=.true.)
-      Z_T(:,:,:,stepIndex) = gz2alt_r4(statevector, GZHeightT_out, skipDiagLevel=.true.)
-      deallocate(GZHeightM_out, GZHeightT_out)
-
-    end do
-
-    deallocate(Hsfc4)
+    call calcGeopotHeight_gsv_nl_vcode2100x_r4(statevector, Z_T, Z_M)
+    call gz2alt_gsv_r4(statevector, Z_T, .false.)
+    call gz2alt_gsv_r4(statevector, Z_M, .false.)
 
     call msg('calcHeight_gsv_nl_vcode2100x_r4 (czp)', 'END', verb_opt=4)
+
   end subroutine calcHeight_gsv_nl_vcode2100x_r4
 
   !---------------------------------------------------------
-  ! gz2alt_r4
+  ! calcGeopotHeight_gsv_nl_vcode2100x_r4
   !---------------------------------------------------------
-  function gz2alt_r4(statevector, gzHeight, skipDiagLevel) result(alt)
+  subroutine calcGeopotHeight_gsv_nl_vcode2100x_r4(statevector, Z_T, Z_M)
     !
-    ! :Purpose: Conversion of geopotential height to geometric
-    !           altitude.  (solution proposed by J. Aparicio)
-    !           real(4) version.
+    ! :Purpose: Retrieve geopotential heights for GEM-H statevector, return height values
+    !           in pointer arguments.
+    !           real(4) version
     !
     implicit none
 
     ! Arguments:
-    type(struct_gsv),      intent(in)   :: statevector
-    real(kind=4), pointer, intent(in)   :: gzHeight(:,:,:)
-    logical,               intent(in)   :: skipDiagLevel
-    ! Result:
-    real(kind=4), allocatable           :: alt(:,:,:)
+    type(struct_gsv),  intent(in)    :: statevector  ! reference statevector containing surface height
+    real(4), pointer,  intent(inout) :: Z_T(:,:,:,:) ! computed statevector height values on thermodynamic levels
+    real(4), pointer,  intent(inout) :: Z_M(:,:,:,:) ! computed statevector height values on momentum levels
 
     ! Locals:
-    integer                             :: nLon, nLat, nLev
-    type(struct_hco), pointer           :: hco
-    real(kind=8)                        :: latitude
-    real(kind=4)                        :: gzH, b1, b2, A2, A3
-    integer                             :: lonIndex, latIndex, levIndex, levEnd
-    
-    ! gzHeight comes from external `vgd_levels` which does not know the
-    ! mpi shifted indexes
-    nLon = ubound(gzHeight, 1)
-    nLat = ubound(gzHeight, 2)
-    nLev = ubound(gzHeight, 3)
-    allocate(alt(nLon, nLat, nLev))
+    integer ::  numStep, stepIndex
+    real(8), pointer       :: Hsfc(:,:), HsfcLS(:,:)
+    real(4), allocatable   :: Hsfc_r4(:,:), HsfcLS_r4(:,:)
+    real(4), pointer       :: GZHeightM_out(:,:,:), GZHeightT_out(:,:,:)
+    type(struct_vco), pointer :: vco_ptr
+
+    call msg('calcGeopotHeight_gsv_nl_vcode2100x_r4 (czp)', 'START', verb_opt=4)
+
+    allocate(Hsfc_r4(statevector%myLonBeg:statevector%myLonEnd, &
+                     statevector%myLatBeg:statevector%myLatEnd))
+    Hsfc => gsv_getHeightSfc(statevector)
+    Hsfc_r4 = real(Hsfc,4)
+
+    vco_ptr => gsv_getVco(statevector)
+    numStep = statevector%numStep
+
+    do stepIndex = 1, numStep
+      if (vco_ptr%sleveCoord) then
+        allocate(HsfcLS_r4(statevector%myLonBeg:statevector%myLonEnd, &
+                           statevector%myLatBeg:statevector%myLatEnd))
+        HsfcLS => gsv_getHeightSfcLS(statevector)
+        HsfcLS_r4 = real(HsfcLS,4)
+
+        call fetch3DLevels_r4(gsv_getVco(statevector), sfcFld=Hsfc_r4, sfcFldLS_opt=HsfcLS_r4, &
+                              fldM_opt=GZHeightM_out, fldT_opt=GZHeightT_out)
+
+        deallocate(HsfcLS_r4)
+      else
+        call fetch3DLevels_r4(gsv_getVco(statevector), Hsfc_r4, &
+                              fldM_opt=GZHeightM_out, fldT_opt=GZHeightT_out)
+      end if
+      Z_M(:,:,:,stepIndex) = GZHeightM_out(:,:,:)
+      Z_T(:,:,:,stepIndex) = GZHeightT_out(:,:,:)
+      deallocate(GZHeightM_out, GZHeightT_out)
+
+    end do
+
+    deallocate(Hsfc_r4)
+
+    call msg('calcGeopotHeight_gsv_nl_vcode2100x_r4 (czp)', 'END', verb_opt=4)
+  end subroutine calcGeopotHeight_gsv_nl_vcode2100x_r4
+
+  !---------------------------------------------------------
+  ! gz2alt_gsv_r4
+  !---------------------------------------------------------
+  subroutine gz2alt_gsv_r4(statevector, Z_MT, skipDiagLevel)
+    !
+    ! :Purpose: Conversion of geopotential height to geometric
+    !           altitude.
+    !           real(4) version
+    !
+    implicit none
+
+    ! Arguments:
+    type(struct_gsv),  intent(in)    :: statevector   ! statevector needed for dimensions and latitudes
+    real(4), pointer,  intent(inout) :: Z_MT(:,:,:,:) ! Geopotential height pointer converted to geometric altitude
+    logical,           intent(in)    :: skipDiagLevel ! To control the conversion or not for diagnostic levels
+
+    ! Locals:
+    type(struct_hco), pointer :: hco
+    real(4), allocatable      :: gzH(:)
+    real(4)                   :: latitude
+    integer                   :: nLev, levEnd
+    integer                   :: lonIndex, latIndex, stepIndex
 
     hco => gsv_getHco(statevector)
+    nLev = ubound(Z_MT, 3)
 
     if (skipDiagLevel) then
       ! To mimic the legacy approach in calcHeight_gsv_nl_vcode5xxx
-      alt(:,:,nLev) = gzHeight(:,:,nLev)
       levEnd = nLev -1
     else
       levEnd = nLev
     end if
 
-    do lonIndex = 1, nLon
-      do latIndex = 1, nLat
-        do levIndex = 1, levEnd
-          ! explicit shift of indexes
-          latitude = real(hco%lat2d_4( lonIndex+statevector%myLonBeg-1, &
-                                       latIndex+statevector%myLatBeg-1), 8)
-          gzH = gzHeight(lonIndex, latIndex, levIndex)
-          ! gzH(alt) = g0 * (1 + b1*alt + b2*alt**2)
-          b1 = real(-2.d0/ec_wgs_a*(1.0+ec_wgs_f+ec_wgs_m-2*ec_wgs_f*latitude**2), 4)
-          b2 = real(3.d0/ec_wgs_a**2, 4)
-          ! reversed series coefficients (Abramowitz and Stegun 3.6.25)
-          A2 = -b1/2.0
-          A3 = b1**2/2.0 - b2/3.0
-          alt(lonIndex, latIndex, levIndex) = gzH + A2*gzH**2 + A3*gzH**3
+    allocate(gzH(levEnd))
+
+    do stepIndex = 1, statevector%numStep
+      do latIndex = statevector%myLatBeg, statevector%myLatEnd
+        do lonIndex = statevector%myLonBeg, statevector%myLonEnd
+          latitude = hco%lat2d_4(lonIndex,latIndex)
+          gzH(:) = Z_MT(lonIndex, latIndex, 1:levEnd, stepIndex)
+          Z_MT(lonIndex, latIndex, 1:levEnd, stepIndex) = phf_convertGZtoZ(gzH,latitude,levEnd)
         end do
       end do
     end do
 
-  end function gz2alt_r4
+    deallocate(gzH)
+
+  end subroutine gz2alt_gsv_r4
 
   !---------------------------------------------------------
   ! calcHeight_gsv_nl_vcode2100x_r8
   !---------------------------------------------------------
   subroutine calcHeight_gsv_nl_vcode2100x_r8(statevector, Z_T, Z_M)
     !
-    ! :Purpose: Retrieve heights for GEM-H statevector, return height values 
+    ! :Purpose: Retrieve heights for GEM-H statevector, return height values
     !           in pointer arguments.
     !           real(8) version
     !
@@ -582,12 +658,38 @@ contains
     real(8), pointer,  intent(inout) :: Z_T(:,:,:,:)
     real(8), pointer,  intent(inout) :: Z_M(:,:,:,:)
 
+    call msg('calcHeight_gsv_nl_vcode2100x_r8 (czp)', 'START', verb_opt=4)
+
+    call calcGeopotHeight_gsv_nl_vcode2100x_r8(statevector, Z_T, Z_M)
+    call gz2alt_gsv_r8(statevector, Z_T, .false.)
+    call gz2alt_gsv_r8(statevector, Z_M, .false.)
+
+    call msg('calcHeight_gsv_nl_vcode2100x_r8 (czp)', 'END', verb_opt=4)
+  end subroutine calcHeight_gsv_nl_vcode2100x_r8
+
+  !---------------------------------------------------------
+  ! calcGeopotHeight_gsv_nl_vcode2100x_r8
+  !---------------------------------------------------------
+  subroutine calcGeopotHeight_gsv_nl_vcode2100x_r8(statevector, Z_T, Z_M)
+    !
+    ! :Purpose: Retrieve geopotential heights for GEM-H statevector, return height values
+    !           in pointer arguments.
+    !           real(8) version
+    !
+    implicit none
+
+    ! Arguments:
+    type(struct_gsv),  intent(in)    :: statevector  ! reference statevector containing surface height
+    real(8), pointer,  intent(inout) :: Z_T(:,:,:,:) ! computed statevector height values on thermodynamic levels
+    real(8), pointer,  intent(inout) :: Z_M(:,:,:,:) ! computed statevector height values on momentum levels
+
     ! Locals:
-    integer ::  numStep, stepIndex
-    real(kind=8),     pointer :: Hsfc(:,:), GZHeightM_out(:,:,:), GZHeightT_out(:,:,:)
+    integer            :: numStep, stepIndex
+    real(8), pointer   :: Hsfc(:,:), HsfcLS(:,:)
+    real(8), pointer   :: GZHeightM_out(:,:,:), GZHeightT_out(:,:,:)
     type(struct_vco), pointer :: vco_ptr
 
-    call msg('calcHeight_gsv_nl_vcode2100x_r8 (czp)', 'START', verb_opt=4)
+    call msg('calcGeopotHeight_gsv_nl_vcode2100x_r8 (czp)', 'START', verb_opt=4)
 
     Hsfc => gsv_getHeightSfc(statevector)
     numStep = statevector%numStep
@@ -596,82 +698,70 @@ contains
     do stepIndex = 1, numStep
       if (vco_ptr%sleveCoord) then
         ! Need to get MELS!
-        call fetch3DLevels_r8(vco_ptr, sfcFld=Hsfc, sfcFldLS_opt=Hsfc, &
+        HsfcLS => gsv_getHeightSfcLS(statevector)
+        call fetch3DLevels_r8(vco_ptr, sfcFld=Hsfc, sfcFldLS_opt=HsfcLS, &
                               fldM_opt=GZHeightM_out, fldT_opt=GZHeightT_out)
       else
         call fetch3DLevels_r8(vco_ptr, sfcFld=Hsfc, &
                               fldM_opt=GZHeightM_out, fldT_opt=GZHeightT_out)
       end if
-      Z_M(:,:,:,stepIndex) = gz2alt_r8(statevector, GZHeightM_out, skipDiagLevel=.true.)
-      Z_T(:,:,:,stepIndex) = gz2alt_r8(statevector, GZHeightT_out, skipDiagLevel=.true.)
+      Z_M(:,:,:,stepIndex) = GZHeightM_out(:,:,:)
+      Z_T(:,:,:,stepIndex) = GZHeightT_out(:,:,:)
       deallocate(GZHeightM_out, GZHeightT_out)
 
     end do
 
-    call msg('calcHeight_gsv_nl_vcode2100x_r8 (czp)', 'END', verb_opt=4)
-  end subroutine calcHeight_gsv_nl_vcode2100x_r8
+    call msg('calcGeopotHeight_gsv_nl_vcode2100x_r8 (czp)', 'END', verb_opt=4)
+  end subroutine calcGeopotHeight_gsv_nl_vcode2100x_r8
 
   !---------------------------------------------------------
-  ! gz2alt_r8
+  ! gz2alt_gsv_r8
   !---------------------------------------------------------
-  function gz2alt_r8(statevector, gzHeight, skipDiagLevel) result(alt)
+  subroutine gz2alt_gsv_r8(statevector, Z_MT, skipDiagLevel)
     !
     ! :Purpose: Conversion of geopotential height to geometric
-    !           altitude.  (solution proposed by J. Aparicio)
-    !           real(8) version.
+    !           altitude.
+    !           real(8) version
     !
     implicit none
 
     ! Arguments:
-    type(struct_gsv),      intent(in)   :: statevector
-    real(kind=8), pointer, intent(in)   :: gzHeight(:,:,:)
-    logical, optional, intent(in)       :: skipDiagLevel
-    ! Result:
-    real(kind=8), allocatable           :: alt(:,:,:)
+    type(struct_gsv),      intent(in)    :: statevector   ! statevector needed for dimensions and latitudes
+    real(8), pointer,      intent(inout) :: Z_MT(:,:,:,:) ! Geopotential height pointer converted to geometric altitude
+    logical,               intent(in)    :: skipDiagLevel ! To control the conversion or not for diagnostic levels
 
     ! Locals:
-    integer                             :: nLon, nLat, nLev
-    type(struct_hco), pointer           :: hco
-    real(kind=8)                        :: latitude
-    real(kind=8)                        :: gzH, b1, b2, A2, A3
-    integer                             :: lonIndex, latIndex, levIndex, levEnd
-
-    ! gzHeight comes from external `vgd_levels` which does not know the
-    ! mpi shifted indexes
-    nLon = ubound(gzHeight, 1)
-    nLat = ubound(gzHeight, 2)
-    nLev = ubound(gzHeight, 3)
-    allocate(alt(nLon, nLat, nLev))
+    type(struct_hco), pointer :: hco
+    real(8), allocatable      :: gzH(:)
+    real(8)                   :: latitude
+    integer                   :: nLev, levEnd
+    integer                   :: lonIndex, latIndex, stepIndex
 
     hco => gsv_getHco(statevector)
+    nLev = ubound(Z_MT, 3)
 
     if (skipDiagLevel) then
       ! To mimic the legacy approach in calcHeight_gsv_nl_vcode5xxx
-      alt(:,:,nLev) = gzHeight(:,:,nLev)
       levEnd = nLev -1
     else
       levEnd = nLev
     end if
-    
-    do lonIndex = 1, nLon
-      do latIndex = 1, nLat
-        do levIndex = 1, levEnd
-          ! explicit shift of indexes
-          latitude = hco%lat2d_4( lonIndex+statevector%myLonBeg-1,&
-                                  latIndex+statevector%myLatBeg-1)
-          gzH = gzHeight(lonIndex, latIndex, levIndex)
-          ! gzH(alt) = g0 * (1 + b1*alt + b2*alt**2)
-          b1 = -2.0D0/ec_wgs_a*(1.0D0+ec_wgs_f+ec_wgs_m-2*ec_wgs_f*latitude**2)
-          b2 = 3.0D0/ec_wgs_a**2
-          ! reversed series coefficients (Abramowitz and Stegun 3.6.25)
-          A2 = -b1/2.0D0
-          A3 = b1**2/2.0D0 - b2/3.0D0
-          alt(lonIndex, latIndex, levIndex) = gzH + A2*gzH**2 + A3*gzH**3
+
+    allocate(gzH(levEnd))
+
+    do stepIndex = 1, statevector%numStep
+      do latIndex = statevector%myLatBeg, statevector%myLatEnd
+        do lonIndex = statevector%myLonBeg, statevector%myLonEnd
+          latitude = real(hco%lat2d_4(lonIndex,latIndex),8)
+          gzH(:) = Z_MT(lonIndex, latIndex, 1:levEnd, stepIndex)
+          Z_MT(lonIndex, latIndex, 1:levEnd, stepIndex) = phf_convertGZtoZ(gzH,latitude,levEnd)
         end do
       end do
     end do
 
-  end function gz2alt_r8
+    deallocate(gzH)
+
+  end subroutine gz2alt_gsv_r8
 
   !---------------------------------------------------------
   ! calcHeight_gsv_nl_vcode5xxx
@@ -682,7 +772,7 @@ contains
                                           ZTout_r4_opt, ZMout_r4_opt, &
                                           ZTout_r8_opt, ZMout_r8_opt)
     !
-    ! :Purpose: Compute heights for GEM-P statevector, return height values 
+    ! :Purpose: Compute heights for GEM-P statevector, return height values
     !           in pointer arguments.
     !           Assumptions:
     !           1) nlev_T = nlev_M+1 (for vcode=5002)
@@ -741,11 +831,11 @@ contains
     if (Vcode == 5002 .and. nlev_T /= nlev_M+1) then
       call utl_abort('calcHeight_gsv_nl_vcode5xxx (czp): nlev_T is not equal to nlev_M+1!')
     end if
-    if ((Vcode == 5005 .or. Vcode == 5100) .and. nlev_T /= nlev_M) then
+    if ((Vcode == 5005) .and. nlev_T /= nlev_M) then
       call utl_abort('calcHeight_gsv_nl_vcode5xxx (czp): nlev_T is not equal to nlev_M!')
     end if
 
-    if (Vcode == 5005 .or. Vcode == 5100) then
+    if (Vcode == 5005) then
       status = vgd_get( vco_ptr%vgrid, &
                         key='DHM - height of the diagnostic level (m)', &
                         value=heightSfcOffset_M_r4)
@@ -778,7 +868,7 @@ contains
       if ( .not. (present(ZTout_r4_opt) .and. present(ZMout_r4_opt))) then
         call utl_abort('calcHeight_gsv_nl_vcode5xxx (czp): dataKind=4: Z{T,M}out_r4_opt expected')
       end if
-      height_M_ptr_r4 => ZMout_r4_opt 
+      height_M_ptr_r4 => ZMout_r4_opt
       height_T_ptr_r4 => ZTout_r4_opt
 
       ! initialize the height pointer to zero
@@ -799,7 +889,7 @@ contains
       if ( .not. (present(ZTout_r8_opt) .and. present(ZMout_r8_opt))) then
         call utl_abort('calcHeight_gsv_nl_vcode5xxx (czp): dataKind=8: Z{T,M}out_r8_opt expected')
       end if
-      height_M_ptr_r8 => ZMout_r8_opt 
+      height_M_ptr_r8 => ZMout_r8_opt
       height_T_ptr_r8 => ZTout_r8_opt
 
       ! initialize the height pointer to zero
@@ -849,7 +939,7 @@ contains
           ! compute altitude on bottom momentum level
           if (Vcode == 5002) then
             height_M(nlev_M) = rMT
-          else if (Vcode == 5005 .or. Vcode == 5100) then
+          else if (Vcode == 5005) then
             height_M(nlev_M) = rMT + heightSfcOffset_M_r4
           end if
 
@@ -889,7 +979,7 @@ contains
 
             if (Vcode == 5002) then
               lev_T = lev_M + 1
-            else if (Vcode == 5005 .or. Vcode == 5100) then
+            else if (Vcode == 5005) then
               lev_T = lev_M
             end if
 
@@ -949,7 +1039,7 @@ contains
             delThick   = (-MPC_RGAS_DRY_AIR_R8 / Rgh) * tv(1) * ratioP
             height_T(1) = height_M(1) + delThick
 
-          else if (Vcode == 5005 .or. Vcode == 5100) then if_computeHeight_gsv_nl_vcodes
+          else if (Vcode == 5005) then if_computeHeight_gsv_nl_vcodes
             height_T(nlev_T) = rMT + heightSfcOffset_T_r4
 
             do lev_T = 1, nlev_T-2
@@ -1043,6 +1133,284 @@ contains
   end subroutine calcHeight_gsv_nl_vcode5xxx
 
   !---------------------------------------------------------
+  ! calcHeight_gsv_nl_vcode2001
+  !---------------------------------------------------------
+  subroutine calcHeight_gsv_nl_vcode2001( statevector, &
+                                          PTin_r4_opt, PMin_r4_opt, &
+                                          PTin_r8_opt, PMin_r8_opt, &
+                                          ZTout_r4_opt, ZMout_r4_opt, &
+                                          ZTout_r8_opt, ZMout_r8_opt)
+    !
+    ! :Purpose: Compute heights for pressure coordinate statevector, return height values
+    !           in pointer arguments.
+    !           NOTE: With Vcode=2001,  *_T and *_M are identical since pressure coordinate is not staggered.
+    !
+    implicit none
+
+    ! Arguments:
+    type(struct_gsv),           intent(in)    :: statevector           ! statevector needed to compute the Z_*/P_* fields
+    real(4), pointer, optional, intent(in)    :: PTin_r4_opt(:,:,:,:)  ! real(4) pressure for thermo-level variables
+    real(4), pointer, optional, intent(in)    :: PMin_r4_opt(:,:,:,:)  ! real(4) pressure for momentum-level variables
+    real(8), pointer, optional, intent(in)    :: PTin_r8_opt(:,:,:,:)  ! real(8) pressure for thermo-level variables
+    real(8), pointer, optional, intent(in)    :: PMin_r8_opt(:,:,:,:)  ! real(8) pressure for momentum-level variables
+    real(4), pointer, optional, intent(inout) :: ZTout_r4_opt(:,:,:,:) ! real(4) height for thermo-level variables
+    real(4), pointer, optional, intent(inout) :: ZMout_r4_opt(:,:,:,:) ! real(4) height for momentum-level variables
+    real(8), pointer, optional, intent(inout) :: ZTout_r8_opt(:,:,:,:) ! real(8) height for thermo-level variables
+    real(8), pointer, optional, intent(inout) :: ZMout_r8_opt(:,:,:,:) ! real(8) height for momentum-level variables
+
+    ! Locals:
+    integer ::  levIndex, nlev, Vcode
+    integer ::  numStep, stepIndex, latIndex, lonIndex, presLevIndexAboveSfc
+    real(4) ::  lat_4
+    real(8) ::  delThick, ratioP
+    real(8) ::  pres, pres_p1, pres_m1
+    real(8) ::  hu, tt, Pr, cmp, h0, Rgh, P0, dh, rMt, tvMean
+    real(8) ::  sLat, lat_8
+    real(8), allocatable :: tv(:), height(:)
+    real(4), pointer     :: height_T_ptr_r4(:,:,:,:)
+    real(4), pointer     :: height_M_ptr_r4(:,:,:,:)
+    real(4), pointer     :: hu_ptr_r4(:,:,:,:),tt_ptr_r4(:,:,:,:)
+    real(4), pointer     :: Pres_ptr_r4(:,:,:,:)
+    real(4), pointer     :: P0_ptr_r4(:,:,:,:)
+    real(8), pointer     :: height_T_ptr_r8(:,:,:,:), height_M_ptr_r8(:,:,:,:)
+    real(8), pointer     :: Pres_ptr_r8(:,:,:,:)
+    real(8), pointer     :: P0_ptr_r8(:,:,:,:)
+    real(8), pointer     :: hu_ptr_r8(:,:,:,:),tt_ptr_r8(:,:,:,:)
+    real(8), pointer     :: HeightSfc_ptr_r8(:,:)
+    type(struct_vco), pointer :: vco_ptr
+
+    call msg('calcHeight_gsv_nl_vcode2001 (czp)', 'START', verb_opt=4)
+
+    nlev = gsv_getNumLev(statevector,'TH')
+    vco_ptr => gsv_getVco(statevector)
+    Vcode = vco_getVcode(vco_ptr)
+    numStep = statevector%numStep
+
+    allocate(tv(nlev))
+    allocate(height(nlev))
+
+    if ( statevector%dataKind == 4 ) then
+      if ( .not. (present(PTin_r4_opt) .and. present(PMin_r4_opt))) then
+        call utl_abort('calcHeight_gsv_nl_vcode2001 (czp): dataKind=4: P{T,M}in_r4_opt expected')
+      end if
+      Pres_ptr_r4 => PTin_r4_opt
+
+      if ( .not. (present(ZTout_r4_opt) .and. present(ZMout_r4_opt))) then
+        call utl_abort('calcHeight_gsv_nl_vcode2001 (czp): dataKind=4: Z{T,M}out_r4_opt expected')
+      end if
+      height_M_ptr_r4 => ZMout_r4_opt
+      height_T_ptr_r4 => ZTout_r4_opt
+
+      ! initialize the height pointer to zero
+      height_M_ptr_r4(:,:,:,:) = 0.0
+      height_T_ptr_r4(:,:,:,:) = 0.0
+
+      call gsv_getField(statevector,hu_ptr_r4,'HU')
+      call gsv_getField(statevector,tt_ptr_r4,'TT')
+      call gsv_getField(statevector,P0_ptr_r4,'P0')
+
+    else ! datakind = 8
+      if ( .not. (present(PTin_r8_opt) .and. present(PMin_r8_opt))) then
+        call utl_abort('calcHeight_gsv_nl_vcode2001 (czp): dataKind=8: P{T,M}in_r8_opt expected')
+      end if
+      Pres_ptr_r8 => PTin_r8_opt
+
+      if ( .not. (present(ZTout_r8_opt) .and. present(ZMout_r8_opt))) then
+        call utl_abort('calcHeight_gsv_nl_vcode2001 (czp): dataKind=8: Z{T,M}out_r8_opt expected')
+      end if
+      height_M_ptr_r8 => ZMout_r8_opt
+      height_T_ptr_r8 => ZTout_r8_opt
+
+      ! initialize the height pointer to zero
+      height_M_ptr_r8(:,:,:,:) = 0.0d0
+      height_T_ptr_r8(:,:,:,:) = 0.0d0
+
+      call gsv_getField(statevector,hu_ptr_r8,'HU')
+      call gsv_getField(statevector,tt_ptr_r8,'TT')
+      call gsv_getField(statevector,P0_ptr_r8,'P0')
+    end if
+
+    heightSfc_ptr_r8 => gsv_getHeightSfc(statevector)
+
+    do_computeHeight_gsv_nl : do stepIndex = 1, numStep
+      !$OMP PARALLEL DO PRIVATE(latIndex, lonIndex, height, lat_4, lat_8, sLat, levIndex, &
+      !$OMP                     hu, tt, Pr, cmp, tv, rMT, presLevIndexAboveSfc, P0, Pres, &
+      !$OMP                     ratioP, h0, Rgh, tvMean, dh, delThick, Pres_p1, Pres_m1)
+      do latIndex = statevector%myLatBeg, statevector%myLatEnd
+        do lonIndex = statevector%myLonBeg, statevector%myLonEnd
+
+          height(:) = 0.0D0
+
+          ! Latitude
+          lat_4 = statevector%hco%lat2d_4(lonIndex,latIndex)
+          lat_8 = real(lat_4,8)
+          sLat = sin(lat_8)
+
+          ! Compute virtual temperature on pressure levels (corrected of compressibility)
+          do levIndex = 1, nlev
+            if ( statevector%dataKind == 4 ) then
+              hu = real(hu_ptr_r4(lonIndex,latIndex,levIndex,stepIndex),8)
+              tt = real(tt_ptr_r4(lonIndex,latIndex,levIndex,stepIndex),8)
+              Pr = real(Pres_ptr_r4(lonIndex,latIndex,levIndex,stepIndex),8)
+            else
+              hu = hu_ptr_r8(lonIndex,latIndex,levIndex,stepIndex)
+              tt = tt_ptr_r8(lonIndex,latIndex,levIndex,stepIndex)
+              Pr = Pres_ptr_r8(lonIndex,latIndex,levIndex,stepIndex)
+            end if
+            cmp = gpscompressibility(Pr,tt,hu)
+
+            tv(levIndex) = phf_fotvt8(tt,hu) * cmp
+          end do
+
+          rMT = HeightSfc_ptr_r8(lonIndex,latIndex)
+
+          ! Set altitude at surface level
+          height(nlev) = rMT
+
+          ! Find the pressure level ABOVE the surface level
+          presLevIndexAboveSfc = -1
+          if ( statevector%dataKind == 4 ) then
+            P0 = real(P0_ptr_r4(lonIndex,latIndex,1,stepIndex),8)
+          else
+            P0 = P0_ptr_r8(lonIndex,latIndex,1,stepIndex)
+          end if
+          do levIndex = nlev-1, 1, -1
+            if ( statevector%dataKind == 4 ) then
+              Pres = real(Pres_ptr_r4(lonIndex,latIndex,levIndex,stepIndex),8)
+            else
+              Pres = Pres_ptr_r8(lonIndex,latIndex,levIndex,stepIndex)
+            end if
+            if (Pres < P0) then
+              presLevIndexAboveSfc = levIndex
+              exit
+            end if
+          end do
+          if (presLevIndexAboveSfc == -1) then
+            call utl_abort('calcHeight_gsv_nl_vcode2001 (czp): problem finding pressure level above the surface')
+          end if
+
+          !
+          !- Compute altitude ABOVE the surface
+          !
+
+          ! First level above the surface
+          if ( statevector%dataKind == 4 ) then
+            Pres = real(Pres_ptr_r4(lonIndex,latIndex,presLevIndexAboveSfc,stepIndex), 8)
+            P0   = real(P0_ptr_r4(lonIndex,latIndex,1,stepIndex), 8)
+          else
+            Pres = Pres_ptr_r8(lonIndex,latIndex,presLevIndexAboveSfc,stepIndex)
+            P0   = P0_ptr_r8(lonIndex,latIndex,1,stepIndex)
+          end if
+
+          ratioP   = log( Pres / P0 )
+          h0       = rMT
+          Rgh      = phf_gravityalt(sLat,h0)
+          tvMean   = (tv(presLevIndexAboveSfc) + tv(nLev)) / 2.d0
+          dh       = (-MPC_RGAS_DRY_AIR_R8 / Rgh) * tvMean * ratioP
+          Rgh      = phf_gravityalt(sLat, h0+0.5D0*dh)
+          delThick = (-MPC_RGAS_DRY_AIR_R8 / Rgh) * tvMean * ratioP
+
+          height(presLevIndexAboveSfc) = rMT + delThick
+
+          ! Loop UPWARD
+          do levIndex = presLevIndexAboveSfc - 1, 1, -1
+            if ( statevector%dataKind == 4 ) then
+              Pres    = real(Pres_ptr_r4(lonIndex,latIndex,levIndex,stepIndex),8)
+              Pres_p1 = real(Pres_ptr_r4(lonIndex,latIndex,levIndex+1,stepIndex),8)
+            else
+              Pres    = Pres_ptr_r8(lonIndex,latIndex,levIndex,stepIndex)
+              Pres_p1 = Pres_ptr_r8(lonIndex,latIndex,levIndex+1,stepIndex)
+            end if
+
+            ratioP   = log( Pres / Pres_p1 )
+            h0       = height(levIndex+1)
+            Rgh      = phf_gravityalt(sLat,h0)
+            tvMean   = (tv(levIndex) + tv(levIndex+1)) / 2.d0
+            dh       = (-MPC_RGAS_DRY_AIR_R8 / Rgh) * tvMean * ratioP
+            Rgh      = phf_gravityalt(sLat, h0+0.5D0*dh)
+            delThick = (-MPC_RGAS_DRY_AIR_R8 / Rgh) * tvMean * ratioP
+
+            height(levIndex) = height(levIndex+1) + delThick
+          end do
+
+          !
+          !- Compute altitude UNDER the surface
+          !
+          if (presLevIndexAboveSfc+1 /= nLev) then
+
+            ! First level under the surface
+            if ( statevector%dataKind == 4 ) then
+              Pres = real(Pres_ptr_r4(lonIndex,latIndex,presLevIndexAboveSfc+1,stepIndex), 8)
+              P0   = real(P0_ptr_r4(lonIndex,latIndex,1,stepIndex), 8)
+            else
+              Pres = Pres_ptr_r8(lonIndex,latIndex,presLevIndexAboveSfc+1,stepIndex)
+              P0   = P0_ptr_r8(lonIndex,latIndex,1,stepIndex)
+            end if
+
+            ratioP   = log( Pres / P0 )
+            h0       = rMT
+            Rgh      = phf_gravityalt(sLat,h0)
+            tvMean   = (tv(presLevIndexAboveSfc+1) + tv(nLev)) / 2.d0
+            dh       = (-MPC_RGAS_DRY_AIR_R8 / Rgh) * tvMean * ratioP
+            Rgh      = phf_gravityalt(sLat, h0+0.5D0*dh)
+            delThick = (-MPC_RGAS_DRY_AIR_R8 / Rgh) * tvMean * ratioP
+
+            height(presLevIndexAboveSfc+1) = rMT + delThick
+
+            ! Loop DOWNWARD
+            do levIndex = presLevIndexAboveSfc+2, nLev-1
+              if ( statevector%dataKind == 4 ) then
+                Pres    = real(Pres_ptr_r4(lonIndex,latIndex,levIndex,stepIndex),8)
+                Pres_m1 = real(Pres_ptr_r4(lonIndex,latIndex,levIndex-1,stepIndex),8)
+              else
+                Pres    = Pres_ptr_r8(lonIndex,latIndex,levIndex,stepIndex)
+                Pres_m1 = Pres_ptr_r8(lonIndex,latIndex,levIndex-1,stepIndex)
+              end if
+
+              ratioP   = log( Pres / Pres_m1 )
+              h0       = height(levIndex-1)
+              Rgh      = phf_gravityalt(sLat,h0)
+              tvMean   = (tv(levIndex) + tv(levIndex-1)) / 2.d0
+              dh       = (-MPC_RGAS_DRY_AIR_R8 / Rgh) * tvMean * ratioP
+              Rgh      = phf_gravityalt(sLat, h0+0.5D0*dh)
+              delThick = (-MPC_RGAS_DRY_AIR_R8 / Rgh) * tvMean * ratioP
+
+              height(levIndex) = height(levIndex-1) + delThick
+            end do
+          end if
+
+          !
+          !- Fill the height array
+          !
+          if ( statevector%dataKind == 4 ) then
+            do levIndex = 1, nlev
+              height_T_ptr_r4(lonIndex,latIndex,levIndex,stepIndex) &
+                  = real(height(levIndex),4)
+              height_M_ptr_r4(lonIndex,latIndex,levIndex,stepIndex) &
+                  = real(height(levIndex),4)
+            end do
+          else
+            height_T_ptr_r8(lonIndex,latIndex,1:nlev,stepIndex) &
+                = height(1:nlev)
+            height_M_ptr_r8(lonIndex,latIndex,1:nlev,stepIndex) &
+                = height(1:nlev)
+          end if
+
+        end do
+      end do
+      !$OMP end parallel do
+    end do do_computeHeight_gsv_nl
+
+    deallocate(height)
+    deallocate(tv)
+
+    call msg('calcHeight_gsv_nl_vcode2001 (czp)', 'statevector%addHeightSfcOffset='&
+             //str(statevector%addHeightSfcOffset), verb_opt=2)
+    call msg('calcHeight_gsv_nl_vcode2001 (czp)', 'END', verb_opt=4)
+
+  end subroutine calcHeight_gsv_nl_vcode2001
+
+  !---------------------------------------------------------
   ! calcHeight_gsv_tl
   !---------------------------------------------------------
   subroutine calcHeight_gsv_tl(statevector,statevectorRef)
@@ -1056,12 +1424,15 @@ contains
     type(struct_gsv), intent(in)    :: statevectorRef
 
     ! Locals:
-    integer :: Vcode
+    type(struct_vco), pointer :: vco
+    integer                   :: Vcode
 
     call utl_tmg_start(173,'low-level--czp_calcHeight_tl')
     call msg('calcHeight_gsv_tl (czp)', 'START', verb_opt=2)
 
-    Vcode = vco_getVcode(gsv_getVco(statevectorRef))
+    vco => gsv_getVco(statevectorRef)
+    Vcode = vco_getVcode(vco)
+
     if (Vcode == 5005 .or. Vcode == 5002) then
       if ( .not. gsv_varExist(statevector,'P_*')  ) then
         call utl_abort('calcHeight_gsv_tl (czp): for vcode 5xxx, variables P_T and P_M must be allocated in gridstatevector')
@@ -1085,6 +1456,8 @@ contains
       end if
       call calcHeight_gsv_tl_vcode2100x
     else
+      write(*,*)
+      write(*,*) ' Vcode = ', Vcode
       call utl_abort('calcHeight_gsv_tl (czp): not implemented')
     end if
 
@@ -1101,7 +1474,7 @@ contains
         ! Locals:
         real(pre_incrReal), pointer :: delHeight_M_ptr_r48(:,:,:,:)
         real(pre_incrReal), pointer :: delHeight_T_ptr_r48(:,:,:,:)
-        
+
         call msg('calcHeight_gsv_tl_vcode2100x (czp)', 'START', verb_opt=4)
 
         call gsv_getField(statevector,delHeight_M_ptr_r48,'Z_M')
@@ -1342,12 +1715,15 @@ contains
     type(struct_gsv), intent(in)    :: statevectorRef
 
     ! Locals:
+    type(struct_vco), pointer :: vco
     integer :: Vcode
 
     call utl_tmg_start(174,'low-level--czp_calcHeight_ad')
     call msg('calcHeight_gsv_ad', 'START', verb_opt=2)
 
-    Vcode = vco_getVcode(gsv_getVco(statevectorRef))
+    vco => gsv_getVco(statevectorRef)
+    Vcode = vco_getVcode(vco)
+
     if (Vcode == 5005 .or. Vcode == 5002) then
       if ( .not. gsv_varExist(statevector,'P_*')  ) then
         call utl_abort('calcHeight_gsv_ad (czp): for vcode 5xxx, variables P_M and P_T must be allocated in gridstatevector')
@@ -1371,6 +1747,8 @@ contains
       end if
       call calcHeight_gsv_ad_vcode2100x
     else
+      write(*,*)
+      write(*,*) ' Vcode = ', Vcode
       call utl_abort('calcHeight_gsv_ad (czp): not implemented')
     end if
 
@@ -1384,14 +1762,10 @@ contains
       subroutine calcHeight_gsv_ad_vcode2100x
         implicit none
 
-        ! Locals:
-        real(pre_incrReal), pointer :: delHeight_M_ptr_r48(:,:,:,:)
-        real(pre_incrReal), pointer :: delHeight_T_ptr_r48(:,:,:,:)
-        
         call msg('calcHeight_gsv_ad_vcode2100x (czp)', 'START', verb_opt=4)
 
         ! Do nothing since height increments are always zero with an height-based coordinate
-        
+
         call msg('calcHeight_gsv_ad_vcode2100x (czp)', 'END', verb_opt=4)
 
       end subroutine calcHeight_gsv_ad_vcode2100x
@@ -1688,6 +2062,7 @@ contains
     type(struct_gsv),  intent(inout) :: statevector
 
     ! Locals:
+    type(struct_vco), pointer :: vco
     integer :: Vcode
     real(4), pointer :: ptr_ZT_r4(:,:,:,:), ptr_ZM_r4(:,:,:,:)
     real(8), pointer :: ptr_ZT_r8(:,:,:,:), ptr_ZM_r8(:,:,:,:)
@@ -1697,8 +2072,10 @@ contains
     call utl_tmg_start(177,'low-level--czp_calcPressure_nl')
     call msg('calcPressure_gsv_nl (czp)', 'START', verb_opt=2)
 
-    Vcode = vco_getVcode(gsv_getVco(statevector))
-    if (Vcode == 5005 .or. Vcode == 5002 .or. Vcode == 5100) then
+    vco => gsv_getVco(statevector)
+    Vcode = vco_getVcode(vco)
+
+    if (Vcode == 5005 .or. Vcode == 5002) then
       if ( gsv_getDataKind(statevector) == 4 ) then
         call gsv_getField(statevector, ptr_PT_r4, 'P_T')
         call gsv_getField(statevector, ptr_PM_r4, 'P_M')
@@ -1711,16 +2088,12 @@ contains
                                               ptr_PT_r8, ptr_PM_r8)
       end if
     else if (Vcode == 21001) then
-      ! Development notes (@mad001)
-      !   probably some some gsv_varExist(statevector,.) needed for GEM-H
       if ( gsv_getDataKind(statevector) == 4 ) then
         call gsv_getField(statevector, ptr_ZT_r4, 'Z_T')
         call gsv_getField(statevector, ptr_ZM_r4, 'Z_M')
         call gsv_getField(statevector, ptr_PT_r4, 'P_T')
         call gsv_getField(statevector, ptr_PM_r4, 'P_M')
         call calcPressure_gsv_nl_vcode2100x(statevector, &
-                                            ZTin_r4_opt=ptr_ZT_r4, &
-                                            ZMin_r4_opt=ptr_ZM_r4, &
                                             PTout_r4_opt=ptr_PT_r4, &
                                             PMout_r4_opt=ptr_PM_r4)
       else
@@ -1729,11 +2102,25 @@ contains
         call gsv_getField(statevector, ptr_PT_r8, 'P_T')
         call gsv_getField(statevector, ptr_PM_r8, 'P_M')
         call calcPressure_gsv_nl_vcode2100x(statevector, &
-                                            ZTin_r8_opt=ptr_ZT_r8, &
-                                            ZMin_r8_opt=ptr_ZM_r8, &
                                             PTout_r8_opt=ptr_PT_r8, &
                                             PMout_r8_opt=ptr_PM_r8)
       end if
+    else if (Vcode == 2001) then
+      if ( gsv_getDataKind(statevector) == 4 ) then
+        call gsv_getField(statevector, ptr_PT_r4, 'P_T')
+        call gsv_getField(statevector, ptr_PM_r4, 'P_M')
+        call calcPressure_gsv_nl_vcode2001_r4(statevector, &
+                                              ptr_PT_r4, ptr_PM_r4)
+      else
+        call gsv_getField(statevector, ptr_PT_r8, 'P_T')
+        call gsv_getField(statevector, ptr_PM_r8, 'P_M')
+        call calcPressure_gsv_nl_vcode2001_r8(statevector, &
+                                              ptr_PT_r8, ptr_PM_r8)
+      end if
+    else
+      write(*,*)
+      write(*,*) ' Vcode = ', Vcode
+      call utl_abort('calcPressure_gsv_nl (czp): not implemented')
     end if
 
     if ( gsv_getDataKind(statevector) == 4 ) then
@@ -1762,7 +2149,7 @@ contains
   subroutine czp_calcReturnPressure_gsv_nl( statevector, &
                                             ZTin_r4_opt, ZMin_r4_opt, &
                                             ZTin_r8_opt, ZMin_r8_opt, &
-                                            PTout_r4_opt, PMout_r4_opt, & 
+                                            PTout_r4_opt, PMout_r4_opt, &
                                             PTout_r8_opt, PMout_r8_opt)
     !
     ! :Purpose: Compute or retrieve pressures and return values in pointer arguments.
@@ -1782,13 +2169,16 @@ contains
     real(8), optional, pointer, intent(inout) :: PMout_r8_opt(:,:,:,:)
 
     ! Locals:
-    integer :: Vcode
+    type(struct_vco), pointer :: vco
+    integer                   :: Vcode
 
     call utl_tmg_start(177,'low-level--czp_calcPressure_nl')
     call msg('czp_calcReturnPressure_gsv_nl', 'START', verb_opt=2)
 
-    Vcode = vco_getVcode(gsv_getVco(statevector))
-    if (Vcode == 5005 .or. Vcode == 5002 .or. Vcode == 5100) then
+    vco => gsv_getVco(statevector)
+    Vcode = vco_getVcode(vco)
+
+    if (Vcode == 5005 .or. Vcode == 5002) then
       if ( gsv_getDataKind(statevector) == 4 ) then
         if ( .not. (present(PTout_r4_opt) .and. present(PMout_r4_opt))) then
           call utl_abort('czp_calcReturnPressure_gsv_nl: dataKind=4: P{T,M}out_r4_opt expected')
@@ -1809,8 +2199,6 @@ contains
           call utl_abort('czp_calcReturnPressure_gsv_nl: dataKind=4: P{T,M}out_r4_opt expected')
         end if
         call calcPressure_gsv_nl_vcode2100x(statevector, &
-                                            ZTin_r4_opt=ZTin_r4_opt, &
-                                            ZMin_r4_opt=ZMin_r4_opt, &
                                             PTout_r4_opt=PTout_r4_opt, &
                                             PMout_r4_opt=PMout_r4_opt)
       else ! datakind = 8
@@ -1821,23 +2209,23 @@ contains
           call utl_abort('czp_calcReturnPressure_gsv_nl: dataKind=8: P{T,M}out_r8_opt expected')
         end if
         call calcPressure_gsv_nl_vcode2100x(statevector, &
-                                            ZTin_r8_opt=ZTin_r8_opt, &
-                                            ZMin_r8_opt=ZMin_r8_opt, &
                                             PTout_r8_opt=PTout_r8_opt, &
                                             PMout_r8_opt=PMout_r8_opt)
       end if
+    else
+      write(*,*)
+      write(*,*) ' Vcode = ', Vcode
+      call utl_abort('czp_calcReturnPressure_gsv_nl: not implemented')
     end if
 
     call msg('czp_calcReturnPressure_gsv_nl', 'END', verb_opt=2)
     call utl_tmg_stop(177)
   end subroutine czp_calcReturnPressure_gsv_nl
-  
+
   !---------------------------------------------------------
   ! calcPressure_gsv_nl_vcode2100x
   !---------------------------------------------------------
   subroutine calcPressure_gsv_nl_vcode2100x(statevector, &
-                                            ZTin_r4_opt, ZMin_r4_opt, &
-                                            ZTin_r8_opt, ZMin_r8_opt, &
                                             PTout_r4_opt, PMout_r4_opt, &
                                             PTout_r8_opt, PMout_r8_opt)
     !
@@ -1848,10 +2236,6 @@ contains
 
     ! Arguments:
     type(struct_gsv),           intent(in)    :: statevector
-    real(4), pointer, optional, intent(in)    :: ZTin_r4_opt(:,:,:,:)
-    real(4), pointer, optional, intent(in)    :: ZMin_r4_opt(:,:,:,:)
-    real(8), pointer, optional, intent(in)    :: ZTin_r8_opt(:,:,:,:)
-    real(8), pointer, optional, intent(in)    :: ZMin_r8_opt(:,:,:,:)
     real(4), pointer, optional, intent(inout) :: PTout_r4_opt(:,:,:,:)
     real(4), pointer, optional, intent(inout) :: PMout_r4_opt(:,:,:,:)
     real(8), pointer, optional, intent(inout) :: PTout_r8_opt(:,:,:,:)
@@ -1880,7 +2264,7 @@ contains
     type(struct_vco), pointer :: vco_ptr
 
     call msg('calcPressure_gsv_nl_vcode2100x (czp)', 'START', verb_opt=4)
-    
+
     nlev_T = gsv_getNumLev(statevector,'TH')
     nlev_M = gsv_getNumLev(statevector,'MM')
     numStep = statevector%numStep
@@ -1906,15 +2290,17 @@ contains
       call utl_abort('calcPressure_gsv_nl_vcode2100x (czp): addHeightSfcOffset cannot be .false. for vcode2100x')
     end if
 
-    allocate(pressure_T(nlev_T))
-    allocate(pressure_M(nlev_M))
-
+    !
+    !- Compute geopotential heights and set pointers
+    !
     if ( statevector%dataKind == 4 ) then
-      if ( .not. (present(ZTin_r4_opt) .and. present(ZMin_r4_opt))) then
-        call utl_abort('calcPressure_gsv_nl_vcode2100x (czp): dataKind=4: Z{T,M}in_r4_opt expected')
-      end if
-      height_T_ptr_r4 => ZTin_r4_opt
-      height_M_ptr_r4 => ZMin_r4_opt
+      allocate(height_T_ptr_r4(statevector%myLonBeg:statevector%myLonEnd, &
+                               statevector%myLatBeg:statevector%myLatEnd, &
+                               nlev_T, statevector%numStep))
+      allocate(height_M_ptr_r4(statevector%myLonBeg:statevector%myLonEnd, &
+                               statevector%myLatBeg:statevector%myLatEnd, &
+                               nlev_M, statevector%numStep))
+      call calcGeopotHeight_gsv_nl_vcode2100x_r4(statevector, height_T_ptr_r4, height_M_ptr_r4)
 
       if ( .not. (present(PTout_r4_opt) .and. present(PMout_r4_opt))) then
         call utl_abort('calcPressure_gsv_nl_vcode2100x (czp): dataKind=4: P{T,M}out_r4_opt expected')
@@ -1924,16 +2310,18 @@ contains
       call gsv_getField(statevector,hu_ptr_r4,'HU')
       call gsv_getField(statevector,tt_ptr_r4,'TT')
       call gsv_getField(statevector,P0_ptr_r4,'P0')
-      
-      ! initialize the pressure pointer to zero
+
+      ! Initialize the pressure pointer to zero
       P_M_ptr_r4(:,:,:,:) = 0.0
       P_T_ptr_r4(:,:,:,:) = 0.0
     else ! datakind = 8
-      if ( .not. (present(ZTin_r8_opt) .and. present(ZMin_r8_opt))) then
-        call utl_abort('calcPressure_gsv_nl_vcode2100x (czp): dataKind=4: Z{T,M}in_r8_opt expected')
-      end if
-      height_T_ptr_r8 => ZTin_r8_opt
-      height_M_ptr_r8 => ZMin_r8_opt
+      allocate(height_T_ptr_r8(statevector%myLonBeg:statevector%myLonEnd, &
+                               statevector%myLatBeg:statevector%myLatEnd, &
+                               nlev_T, statevector%numStep))
+      allocate(height_M_ptr_r8(statevector%myLonBeg:statevector%myLonEnd, &
+                               statevector%myLatBeg:statevector%myLatEnd, &
+                               nlev_M, statevector%numStep))
+      call calcGeopotHeight_gsv_nl_vcode2100x_r8(statevector, height_T_ptr_r8, height_M_ptr_r8)
 
       if ( .not. (present(PTout_r8_opt) .and. present(PMout_r8_opt))) then
         call utl_abort('calcPressure_gsv_nl_vcode2100x (czp): dataKind=8: P{T,M}_r8_opt expected')
@@ -1943,15 +2331,21 @@ contains
       call gsv_getField(statevector,hu_ptr_r8,'HU')
       call gsv_getField(statevector,tt_ptr_r8,'TT')
       call gsv_getField(statevector,P0_ptr_r8,'P0')
-      
-      ! initialize the pressure pointer to zero
+
+      ! Initialize the pressure pointer to zero
       P_M_ptr_r8(:,:,:,:) = 0.0d0
       P_T_ptr_r8(:,:,:,:) = 0.0d0
     end if
     HeightSfc_ptr_r8 => gsv_getHeightSfc(statevector)
 
+    allocate(pressure_T(nlev_T))
+    allocate(pressure_M(nlev_M))
+
+    !
+    !- Convert geopotential heights to pressure
+    !
     ! Development notes (@mad001)
-    !   if feasible, consider reusing the same code for both 
+    !   if feasible, consider reusing the same code for both
     !   `calcPressure_{gsv,col}_nl_vcode2100x`
     do_computePressure_gsv_nl: do stepIndex = 1, numStep
       do latIndex = statevector%myLatBeg, statevector%myLatEnd
@@ -1989,10 +2383,10 @@ contains
           else
             Z_T = height_T_ptr_r8(lonIndex,latIndex,nlev_T,stepIndex)
           end if
-          cmp = gpscompressibility(P0,tt,hu) 
+          cmp = gpscompressibility(P0,tt,hu)
           tv(nlev_T) = tv0*cmp
           dh = Z_T - rMT
-          Rgh = phf_gravityalt(sLat, rMT+0.5D0*dh)
+          Rgh = ec_rg
           pressure_T(nlev_T) = P0*exp(-Rgh*dh/MPC_RGAS_DRY_AIR_R8/tv(nlev_T))
 
           ! momentum diagnostic level
@@ -2002,10 +2396,10 @@ contains
             Z_M = height_M_ptr_r8(lonIndex,latIndex,nlev_M,stepIndex)
           end if
           dh = Z_M - rMT
-          Rgh = phf_gravityalt(sLat, rMT+0.5D0*dh)
+          Rgh = ec_rg
           pressure_M(nlev_M) = P0*exp(-Rgh*dh/MPC_RGAS_DRY_AIR_R8/tv(nlev_T))
 
-          ! compute pressure on all levels above except the last 
+          ! compute pressure on all levels above except the last
           do lev_M = nlev_M-1, 1, -1
             lev_T = lev_M ! thermo level just below
             if ( statevector%dataKind == 4 ) then
@@ -2023,10 +2417,10 @@ contains
             end if
             tv0 = phf_fotvt8(tt,hu)
             dh = Z_M - Z_M1
-            Rgh = phf_gravityalt(sLat, Z_M1+0.5D0*dh)
+            Rgh = ec_rg
 
             ! approximation of tv from pressure on previous momentum level
-            cmp = gpscompressibility(pressure_M(lev_M+1),tt,hu) 
+            cmp = gpscompressibility(pressure_M(lev_M+1),tt,hu)
             tv(lev_T) = tv0*cmp
             pressure_M(lev_M) = pressure_M(lev_M+1) * &
                                 exp(-Rgh*dh/MPC_RGAS_DRY_AIR_R8/tv(lev_T))
@@ -2068,6 +2462,13 @@ contains
       end do ! latIndex
     end do do_computePressure_gsv_nl
 
+    if ( statevector%dataKind == 4 ) then
+      deallocate(height_T_ptr_r4)
+      deallocate(height_M_ptr_r4)
+    else
+      deallocate(height_T_ptr_r8)
+      deallocate(height_M_ptr_r8)
+    end if
     deallocate(pressure_T)
     deallocate(pressure_M)
     deallocate(tv)
@@ -2091,38 +2492,28 @@ contains
     real(8),           pointer, intent(inout) :: P_M(:,:,:,:)
 
     ! Locals:
-    real(kind=8), allocatable   :: Psfc(:,:), PsfcLS(:,:)
+    real(kind=8), allocatable   :: Psfc(:,:)
     real(kind=8), pointer       :: PressureM_out(:,:,:), PressureT_out(:,:,:)
-    real(kind=8), pointer       :: field_Psfc(:,:,:,:), field_PsfcLS(:,:,:,:)
+    real(kind=8), pointer       :: field_Psfc(:,:,:,:)
     integer                     :: stepIndex, numStep, Vcode
+    type(struct_vco), pointer   :: vco
 
     call msg('calcPressure_gsv_nl_vcode5xxx_r8 (czp)', 'START', verb_opt=4)
 
-    Vcode = vco_getVcode(gsv_getVco(statevector))
+    vco => gsv_getVco(statevector)
+    Vcode = vco_getVcode(vco)
 
     allocate(Psfc(statevector%myLonBeg:statevector%myLonEnd, &
                   statevector%myLatBeg:statevector%myLatEnd))
     call gsv_getField(statevector,field_Psfc,'P0')
-
-    if (Vcode == 5100) then
-      allocate(PsfcLS(statevector%myLonBeg:statevector%myLonEnd, &
-                      statevector%myLatBeg:statevector%myLatEnd))
-      call gsv_getField(statevector,field_PsfcLS,'P0LS')
-    end if
 
     numStep = statevector%numStep
 
     do stepIndex = 1, numStep
       Psfc(:,:) = field_Psfc(:,:,1,stepIndex)
 
-      if (Vcode == 5100) then
-        PsfcLS(:,:) = field_PsfcLS(:,:,1,stepIndex)
-        call fetch3DLevels_r8(gsv_getVco(statevector), Psfc, sfcFldLS_opt=PsfcLS, &
-                              fldM_opt=PressureM_out, fldT_opt=PressureT_out)
-      else
-        call fetch3DLevels_r8(gsv_getVco(statevector), Psfc, &
-                              fldM_opt=PressureM_out, fldT_opt=PressureT_out)
-      end if
+      call fetch3DLevels_r8(gsv_getVco(statevector), Psfc, &
+                            fldM_opt=PressureM_out, fldT_opt=PressureT_out)
       P_M(:,:,:,stepIndex) = PressureM_out(:,:,:)
       P_T(:,:,:,stepIndex) = PressureT_out(:,:,:)
       deallocate(PressureM_out, PressureT_out)
@@ -2130,7 +2521,6 @@ contains
     end do
 
     deallocate(Psfc)
-    if (Vcode == 5100) deallocate(PsfcLS)
 
     call msg('calcPressure_gsv_nl_vcode5xxx_r8 (czp)', 'END', verb_opt=4)
   end subroutine calcPressure_gsv_nl_vcode5xxx_r8
@@ -2151,38 +2541,28 @@ contains
     real(4),           pointer, intent(inout) :: P_M(:,:,:,:)
 
     ! Locals:
-    real(kind=4), allocatable   :: Psfc(:,:), PsfcLS(:,:)
+    real(kind=4), allocatable   :: Psfc(:,:)
     real(kind=4), pointer       :: PressureM_out(:,:,:), PressureT_out(:,:,:)
-    real(kind=4), pointer       :: field_Psfc(:,:,:,:), field_PsfcLS(:,:,:,:)
+    real(kind=4), pointer       :: field_Psfc(:,:,:,:)
     integer                     :: stepIndex, numStep, Vcode
+    type(struct_vco), pointer   :: vco
 
     call msg('calcPressure_gsv_nl_vcode5xxx_r4 (czp)', 'START', verb_opt=4)
 
-    Vcode = vco_getVcode(gsv_getVco(statevector))
+    vco => gsv_getVco(statevector)
+    Vcode = vco_getVcode(vco)
 
     allocate(Psfc(statevector%myLonBeg:statevector%myLonEnd, &
                   statevector%myLatBeg:statevector%myLatEnd))
     call gsv_getField(statevector,field_Psfc,'P0')
-
-    if (Vcode == 5100) then
-      allocate(PsfcLS(statevector%myLonBeg:statevector%myLonEnd, &
-                      statevector%myLatBeg:statevector%myLatEnd))
-      call gsv_getField(statevector,field_PsfcLS,'P0LS')
-    end if
 
     numStep = statevector%numStep
 
     do stepIndex = 1, numStep
       Psfc(:,:) = field_Psfc(:,:,1,stepIndex)
 
-      if (Vcode == 5100) then
-        PsfcLS(:,:) = field_PsfcLS(:,:,1,stepIndex)
-        call fetch3DLevels_r4(gsv_getVco(statevector), Psfc, sfcFldLS_opt=PsfcLS, & 
-                              fldM_opt=PressureM_out, fldT_opt=PressureT_out)
-      else
-        call fetch3DLevels_r4(gsv_getVco(statevector), Psfc, &
-                              fldM_opt=PressureM_out, fldT_opt=PressureT_out)
-      end if
+      call fetch3DLevels_r4(gsv_getVco(statevector), Psfc, &
+                            fldM_opt=PressureM_out, fldT_opt=PressureT_out)
       P_M(:,:,:,stepIndex) = PressureM_out(:,:,:)
       P_T(:,:,:,stepIndex) = PressureT_out(:,:,:)
       deallocate(PressureM_out, PressureT_out)
@@ -2190,10 +2570,105 @@ contains
     end do
 
     deallocate(Psfc)
-    if (Vcode == 5100) deallocate(PsfcLS)
 
     call msg('calcPressure_gsv_nl_vcode5xxx_r4 (czp)', 'START', verb_opt=4)
   end subroutine calcPressure_gsv_nl_vcode5xxx_r4
+
+  !---------------------------------------------------------
+  ! calcPressure_gsv_nl_vcode2001_r8
+  !---------------------------------------------------------
+  subroutine calcPressure_gsv_nl_vcode2001_r8(statevector, P_T, P_M)
+    !
+    ! :Purpose: Pressure retrieval for pressure coordinate real(8) statevector, values
+    !           values returned in pointers.
+    !           NOTE: With Vcode=2001,  P_T and P_M are identical since pressure coordinate is not staggered.
+    !
+    implicit none
+
+    ! Arguments:
+    type(struct_gsv),           intent(in)    :: statevector  ! statevector needed to compute P_* fields
+    real(8),           pointer, intent(inout) :: P_T(:,:,:,:) ! pressure for thermo-level variables
+    real(8),           pointer, intent(inout) :: P_M(:,:,:,:) ! pressure for momentum-level variables
+
+    ! Locals:
+    real(8), pointer       :: field_Psfc(:,:,:,:)
+    real(4)                :: pressure
+    integer                :: stepIndex, numStep, levIndex, nLev, surfLevIndex, levKind
+
+    call msg('calcPressure_gsv_nl_vcode2001_r8 (czp)', 'START', verb_opt=4)
+
+    nLev = statevector%vco%nLev_T
+
+    ! Set the pressure/static levels
+    levKind = 2
+    do levIndex = 1, nLev - 1
+      call convip(statevector%vco%ip1_M(levIndex), pressure, levKind, -1, ' ', .false.)
+      write(*,*) levIndex, statevector%vco%ip1_M(levIndex), pressure * mpc_pa_per_mbar_r8
+      P_M(:,:,levIndex,:) = real(pressure,8) * mpc_pa_per_mbar_r8 ! hPa -> Pa
+      P_T(:,:,levIndex,:) = real(pressure,8) * mpc_pa_per_mbar_r8 ! hPa -> Pa
+    end do
+
+    ! Set the surface/dynamic level
+    call gsv_getField(statevector,field_Psfc,'P0')
+    numStep = statevector%numStep
+    surfLevIndex = nLev
+    do stepIndex = 1, numStep
+      write(*,*) surfLevIndex, stepIndex, minval(field_Psfc(:,:,1,stepIndex)), maxval(field_Psfc(:,:,1,stepIndex))
+      P_M(:,:,surfLevIndex,stepIndex) = field_Psfc(:,:,1,stepIndex)
+      P_T(:,:,surfLevIndex,stepIndex) = field_Psfc(:,:,1,stepIndex)
+    end do
+
+    call msg('calcPressure_gsv_nl_vcode2001_r8 (czp)', 'END', verb_opt=4)
+
+  end subroutine calcPressure_gsv_nl_vcode2001_r8
+
+  !---------------------------------------------------------
+  ! calcPressure_gsv_nl_vcode2001_r4
+  !---------------------------------------------------------
+  subroutine calcPressure_gsv_nl_vcode2001_r4(statevector, P_T, P_M)
+    !
+    ! :Purpose: Pressure retrieval for pressure coordinate real(4) statevector, values
+    !           values returned in pointers.
+    !           NOTE: With Vcode=2001,  P_T and P_M are identical since pressure coordinate is not staggered.
+    !
+    implicit none
+
+    ! Arguments:
+    type(struct_gsv),           intent(in)    :: statevector  ! statevector needed to compute P_* fields
+    real(4),           pointer, intent(inout) :: P_T(:,:,:,:) ! pressure for thermo-level variables
+    real(4),           pointer, intent(inout) :: P_M(:,:,:,:) ! pressure for momentum-level variables
+
+    ! Locals:
+    real(4), pointer       :: field_Psfc(:,:,:,:)
+    real(4)                :: pressure
+    integer                :: stepIndex, numStep, levIndex, nLev, surfLevIndex, levKind
+
+    call msg('calcPressure_gsv_nl_vcode2001_r8 (czp)', 'START', verb_opt=4)
+
+    nLev = statevector%vco%nLev_T
+
+    ! Set the pressure/static levels
+    levKind = 2
+    do levIndex = 1, nLev - 1
+      call convip(statevector%vco%ip1_M(levIndex), pressure, levKind, -1, ' ', .false.)
+      write(*,*) levIndex, statevector%vco%ip1_M(levIndex), pressure * mpc_pa_per_mbar_r4
+      P_M(:,:,levIndex,:) = pressure * mpc_pa_per_mbar_r4 ! hPa -> Pa
+      P_T(:,:,levIndex,:) = pressure * mpc_pa_per_mbar_r4 ! hPa -> Pa
+    end do
+
+    ! Set the surface/dynamic level
+    call gsv_getField(statevector,field_Psfc,'P0')
+    numStep = statevector%numStep
+    surfLevIndex = nLev
+    do stepIndex = 1, numStep
+      write(*,*) surfLevIndex, stepIndex,  minval(field_Psfc(:,:,1,stepIndex)), maxval(field_Psfc(:,:,1,stepIndex))
+      P_M(:,:,surfLevIndex,stepIndex) = field_Psfc(:,:,1,stepIndex)
+      P_T(:,:,surfLevIndex,stepIndex) = field_Psfc(:,:,1,stepIndex)
+    end do
+
+    call msg('calcPressure_gsv_nl_vcode2001_r4 (czp)', 'END', verb_opt=4)
+
+  end subroutine calcPressure_gsv_nl_vcode2001_r4
 
   !---------------------------------------------------------
   ! calcPressure_gsv_tl
@@ -2209,12 +2684,15 @@ contains
     type(struct_gsv), intent(in)    :: statevectorRef   ! statevector containing needed reference fields
 
     ! Locals:
-    integer :: Vcode
+    type(struct_vco), pointer :: vco
+    integer                   :: Vcode
 
     call utl_tmg_start(178,'low-level--czp_calcPressure_tl')
     call msg('calcPressure_gsv_tl (czp)', 'START', verb_opt=2)
 
-    Vcode = vco_getVcode(gsv_getVco(statevectorRef))
+    vco => gsv_getVco(statevectorRef)
+    Vcode = vco_getVcode(vco)
+
     if (Vcode == 5005 .or. Vcode == 5002) then
       if ( .not. gsv_varExist(statevector,'P_*')  ) then
         call utl_abort('calcPressure_gsv_tl (czp): for vcode 5xxx, variables P_T and P_M must be allocated in gridstatevector')
@@ -2227,9 +2705,6 @@ contains
       if ( .not. gsv_varExist(statevector,'P_*')  ) then
         call utl_abort('calcPressure_gsv_tl (czp): for vcode 2100x, variables P_T and P_M must be allocated in gridstatevector')
       end if
-      if ( .not. gsv_varExist(statevector,'Z_*')  ) then
-        call utl_abort('calcPressure_gsv_tl (czp): for vcode 2100x, variables Z_T and Z_M must be allocated in gridstatevector')
-      end if
       if ( .not. gsv_varExist(statevector,'TT')  ) then
         call utl_abort('calcPressure_gsv_tl (czp): for vcode 2100x, variable TT must be allocated in gridstatevector')
       end if
@@ -2241,6 +2716,8 @@ contains
       end if
       call calcPressure_gsv_tl_vcode2100x
     else
+      write(*,*)
+      write(*,*) ' Vcode = ', Vcode
       call utl_abort('calcPressure_gsv_tl (czp): not implemented')
     end if
 
@@ -2257,11 +2734,11 @@ contains
 
         ! Locals:
         integer ::  stepIndex, latIndex, lonIndex, numStep
-        integer ::  lev_M,lev_T,nlev_M,nlev_T,status
- 
+        integer ::  lev_M,lev_T,nlev_M,nlev_T
+
         real(4) ::  lat_4
         real(8) ::  hu, tt, cmp, Rgh, p0, dh, tv0, rMt, tv
-        real(8) ::  Z_T, Z_M, Z_M1, p_T, p_M, p_M1, logP
+        real(8) ::  Z_T, Z_M, Z_M1, p_T, p_M, p_M1
         real(8) ::  delTT, delHU, delP0, delTV0, delTV, delCMP
         real(8) ::  delTV0delTT, delTV0delHU, delCMPdelP0, delCMPdelTT, delCMPdelHU, delCMPdelP_M1
         real(8) ::  delTVdelTV0, delTVdelCMP, delP_delP0, delP_delTV, delP_delP_M1, delLogP
@@ -2269,13 +2746,13 @@ contains
         real(8) ::  scaleFactorBottom
 
         real(8), allocatable :: delP_T(:), delP_M(:)
-        
+
         real(pre_incrReal), pointer     :: delTT_ptr_r48(:,:,:,:)
         real(pre_incrReal), pointer     :: delHU_ptr_r48(:,:,:,:)
         real(pre_incrReal), pointer     :: delP_T_ptr_r48(:,:,:,:)
         real(pre_incrReal), pointer     :: delP_M_ptr_r48(:,:,:,:)
         real(pre_incrReal), pointer     :: delPsfc_ptr_r48(:,:,:,:)
-        
+
         real(8), pointer     :: TT_ptr(:,:,:,:)
         real(8), pointer     :: HU_ptr(:,:,:,:)
         real(8), pointer     :: P_T_ptr(:,:,:,:)
@@ -2295,6 +2772,14 @@ contains
         allocate(delP_T(nlev_T))
         allocate(delP_M(nlev_M))
 
+        allocate(Z_T_ptr(statevectorRef%myLonBeg:statevectorRef%myLonEnd, &
+                         statevectorRef%myLatBeg:statevectorRef%myLatEnd, &
+                         nlev_T, numStep))
+        allocate(Z_M_ptr(statevectorRef%myLonBeg:statevectorRef%myLonEnd, &
+                         statevectorRef%myLatBeg:statevectorRef%myLatEnd, &
+                         nlev_M, numStep))
+        call calcGeopotHeight_gsv_nl_vcode2100x_r8(statevectorRef, Z_T_ptr, Z_M_ptr)
+
         nullify(deltt_ptr_r48)
         nullify(delhu_ptr_r48)
         nullify(delP_T_ptr_r48)
@@ -2304,11 +2789,9 @@ contains
         nullify(hu_ptr)
         nullify(P_T_ptr)
         nullify(P_M_ptr)
-        nullify(Z_T_ptr)
-        nullify(Z_M_ptr)
         nullify(Psfc_ptr)
         nullify(HeightSfc_ptr)
-        
+
         call gsv_getField(statevector,deltt_ptr_r48,'TT')
         call gsv_getField(statevector,delhu_ptr_r48,'HU')
         call gsv_getField(statevector,delP_T_ptr_r48,'P_T')
@@ -2318,19 +2801,17 @@ contains
         call gsv_getField(statevectorRef,hu_ptr,'HU')
         call gsv_getField(statevectorRef,P_T_ptr,'P_T')
         call gsv_getField(statevectorRef,P_M_ptr,'P_M')
-        call gsv_getField(statevectorRef,Z_T_ptr,'Z_T')
-        call gsv_getField(statevectorRef,Z_M_ptr,'Z_M')
         call gsv_getField(statevectorRef,Psfc_ptr,'P0')
 
         heightSfc_ptr => gsv_getHeightSfc(statevectorRef)
-        
+
         do_computePressure_gsv_tl: do stepIndex = 1, numStep
           do latIndex = statevector%myLatBeg, statevector%myLatEnd
             do lonIndex = statevector%myLonBeg, statevector%myLonEnd
 
               delP_T(:) = 0.0D0
               delP_M(:) = 0.0D0
-              
+
               ! latitude
               lat_4 = statevector%hco%lat2d_4(lonIndex,latIndex)
               lat_8 = real(lat_4,8)
@@ -2350,9 +2831,9 @@ contains
               Z_M   = Z_M_ptr(lonIndex,latIndex,nlev_M,stepIndex)
 
               tv0 = phf_fotvt8(tt,hu)
-              cmp = gpscompressibility(P0,tt,hu) 
+              cmp = gpscompressibility(P0,tt,hu)
               tv  = tv0*cmp
-              
+
               delTV0delTT = 1.0D0 + MPC_DELTA_R8*hu
               delTV0delHU = MPC_DELTA_R8*tt
               delTVdelTV0 = cmp
@@ -2364,22 +2845,22 @@ contains
               delTT = deltt_ptr_r48(lonIndex,latIndex,nlev_T,stepIndex)
               delHU = delhu_ptr_r48(lonIndex,latIndex,nlev_T,stepIndex)
               delP0 = delPsfc_ptr_r48(lonIndex,latIndex,1,stepIndex)
-              
+
               ! Virtual temperature
               delTV0 = delTT*delTV0delTT + delHU*delTV0delHU
               delCMP = delP0*delCMPdelP0 + delTT*delCMPdelTT + delHU*delCMPdelHU
               delTV  = delTV0*delTVdelTV0 + delCMP*delTVdelCMP
-              
+
               ! Thermo diagnostic level, NL: pressure = P0*exp(-Rgh*dh/MPC_RGAS_DRY_AIR_R8/tv)
               dh = Z_T - rMT
-              Rgh = phf_gravityalt(sLat, rMT+0.5D0*dh)
+              Rgh = ec_rg
               delP_delP0 = p_T/P0
               delP_delTV = p_T*Rgh*dh/MPC_RGAS_DRY_AIR_R8/tv**2
               delP_T(nlev_T) = delP0*delP_delP0 + delTV*delP_delTV
 
               ! Momentum diagnostic level, NL: pressure = P0*exp(-Rgh*dh/MPC_RGAS_DRY_AIR_R8/tv)
               dh = Z_M - rMT
-              Rgh = phf_gravityalt(sLat, rMT+0.5D0*dh)
+              Rgh = ec_rg
               delP_delP0 = p_M/P0
               delP_delTV = p_M*Rgh*dh/MPC_RGAS_DRY_AIR_R8/tv**2
               delP_M(nlev_M) = delP0*delP_delP0 + delTV*delP_delTV
@@ -2389,7 +2870,7 @@ contains
               !
               do lev_M = nlev_M-1, 1, -1
                 lev_T = lev_M ! thermo level just below
-                
+
                 hu    = hu_ptr(lonIndex,latIndex,lev_T,stepIndex)
                 tt    = tt_ptr(lonIndex,latIndex,lev_T,stepIndex)
                 Z_M   = Z_M_ptr(lonIndex,latIndex,lev_M ,stepIndex)
@@ -2398,14 +2879,14 @@ contains
                 P_M   = P_M_ptr(lonIndex,latIndex,lev_M,stepIndex)
                 P_M1  = P_M_ptr(lonIndex,latIndex,lev_M+1,stepIndex)
                 P_T   = P_T_ptr(lonIndex,latIndex,lev_T,stepIndex)
-                
+
                 tv0 = phf_fotvt8(tt,hu)
-                cmp = gpscompressibility(P_M1,tt,hu) 
+                cmp = gpscompressibility(P_M1,tt,hu)
                 tv  = tv0*cmp
                 dh  = Z_M - Z_M1
-                Rgh = phf_gravityalt(sLat, Z_M1+0.5D0*dh)
+                Rgh = ec_rg
                 scaleFactorBottom = (Z_T-Z_M1)/(Z_M-Z_M1)
-                
+
                 delTV0delTT  = 1.0D0 + MPC_DELTA_R8*hu
                 delTV0delHU  = MPC_DELTA_R8*tt
                 delTVdelTV0  = cmp
@@ -2431,7 +2912,7 @@ contains
                 delLogP = (1.0D0-scaleFactorBottom) / p_M1 * delP_M(lev_M+1) + &
                            scaleFactorBottom / p_M * delP_M(lev_M)
                 delP_T(lev_T) = p_T * delLogP
-                
+
               end do
 
               !
@@ -2439,16 +2920,18 @@ contains
               !
               delP_T_ptr_r48(lonIndex,latIndex,1:nlev_T,stepIndex)=delP_T(1:nlev_T)
               delP_M_ptr_r48(lonIndex,latIndex,1:nlev_M,stepIndex)=delP_M(1:nlev_M)
- 
+
             end do ! lonIndex
           end do ! latIndex
         end do do_computePressure_gsv_tl
 
+        deallocate(Z_T_ptr)
+        deallocate(Z_M_ptr)
         deallocate(delP_M)
         deallocate(delP_T)
-        
+
         call msg('calcPressure_gsv_tl_vcode2100x (czp)', 'END', verb_opt=4)
-        
+
       end subroutine calcPressure_gsv_tl_vcode2100x
 
       !---------------------------------------------------------
@@ -2599,12 +3082,15 @@ contains
     type(struct_gsv), intent(in)    :: statevectorRef ! statevector containing needed reference fields
 
     ! Locals:
-    integer :: Vcode
+    type(struct_vco), pointer :: vco
+    integer                   :: Vcode
 
     call utl_tmg_start(179,'low-level--czp_calcPressure_ad')
     call msg('calcPressure_gsv_ad (czp)', 'START', verb_opt=2)
 
-    Vcode = vco_getVcode(gsv_getVco(statevectorRef))
+    vco => gsv_getVco(statevectorRef)
+    Vcode = vco_getVcode(vco)
+
     if (Vcode == 5005 .or. Vcode == 5002) then
       if ( .not. gsv_varExist(statevector,'P_*')  ) then
         call utl_abort('calcPressure_gsv_ad (czp): for vcode 5xxx, variables P_M and P_T must be allocated in gridstatevector')
@@ -2617,9 +3103,6 @@ contains
       if ( .not. gsv_varExist(statevector,'P_*')  ) then
         call utl_abort('calcPressure_gsv_ad (czp): for vcode 2100x, variables P_T and P_M must be allocated in gridstatevector')
       end if
-      if ( .not. gsv_varExist(statevector,'Z_*')  ) then
-        call utl_abort('calcPressure_gsv_ad (czp): for vcode 2100x, variables Z_T and Z_M must be allocated in gridstatevector')
-      end if
       if ( .not. gsv_varExist(statevector,'TT')  ) then
         call utl_abort('calcPressure_gsv_ad (czp): for vcode 2100x, variable TT must be allocated in gridstatevector')
       end if
@@ -2631,6 +3114,8 @@ contains
       end if
       call calcPressure_gsv_ad_vcode2100x
     else
+      write(*,*)
+      write(*,*) ' Vcode = ', Vcode
       call utl_abort('calcPressure_gsv_ad (czp): not implemented')
     end if
 
@@ -2647,11 +3132,11 @@ contains
 
         ! Locals:
         integer ::  stepIndex, latIndex, lonIndex, numStep
-        integer ::  lev_M,lev_T,nlev_M,nlev_T,status
- 
+        integer ::  lev_M,lev_T,nlev_M,nlev_T
+
         real(4) ::  lat_4
         real(8) ::  hu, tt, cmp, Rgh, p0, dh, tv0, rMt, tv
-        real(8) ::  Z_T, Z_M, Z_M1, p_T, p_M, p_M1, logP
+        real(8) ::  Z_T, Z_M, Z_M1, p_T, p_M, p_M1
         real(8) ::  delTT, delHU, delP0, delTV0, delTV, delCMP
         real(8) ::  delTV0delTT, delTV0delHU, delCMPdelP0, delCMPdelTT, delCMPdelHU, delCMPdelP_M1
         real(8) ::  delTVdelTV0, delTVdelCMP, delP_delP0, delP_delTV, delP_delP_M1, delLogP
@@ -2665,7 +3150,7 @@ contains
         real(pre_incrReal), pointer :: delP_T_ptr_r48(:,:,:,:)
         real(pre_incrReal), pointer :: delP_M_ptr_r48(:,:,:,:)
         real(pre_incrReal), pointer :: delPsfc_ptr_r48(:,:,:,:)
-        
+
         real(8), pointer     :: TT_ptr(:,:,:,:)
         real(8), pointer     :: HU_ptr(:,:,:,:)
         real(8), pointer     :: P_T_ptr(:,:,:,:)
@@ -2675,7 +3160,7 @@ contains
         real(8), pointer     :: Psfc_ptr(:,:,:,:)
 
         real(8), pointer     :: heightSfc_ptr(:,:)
-        
+
         call msg('calcPressure_gsv_ad_vcode2100x (czp)', 'START', verb_opt=4)
 
         nlev_T = gsv_getNumLev(statevector,'TH')
@@ -2684,6 +3169,14 @@ contains
 
         allocate(delP_T(nlev_T))
         allocate(delP_M(nlev_M))
+
+        allocate(Z_T_ptr(statevectorRef%myLonBeg:statevectorRef%myLonEnd, &
+                         statevectorRef%myLatBeg:statevectorRef%myLatEnd, &
+                         nlev_T, numStep))
+        allocate(Z_M_ptr(statevectorRef%myLonBeg:statevectorRef%myLonEnd, &
+                         statevectorRef%myLatBeg:statevectorRef%myLatEnd, &
+                         nlev_M, numStep))
+        call calcGeopotHeight_gsv_nl_vcode2100x_r8(statevectorRef, Z_T_ptr, Z_M_ptr)
 
         nullify(deltt_ptr_r48)
         nullify(delhu_ptr_r48)
@@ -2694,11 +3187,9 @@ contains
         nullify(hu_ptr)
         nullify(P_T_ptr)
         nullify(P_M_ptr)
-        nullify(Z_T_ptr)
-        nullify(Z_M_ptr)
         nullify(Psfc_ptr)
         nullify(heightSfc_ptr)
-        
+
         call gsv_getField(statevector,deltt_ptr_r48,'TT')
         call gsv_getField(statevector,delhu_ptr_r48,'HU')
         call gsv_getField(statevector,delP_T_ptr_r48,'P_T')
@@ -2708,8 +3199,6 @@ contains
         call gsv_getField(statevectorRef,hu_ptr,'HU')
         call gsv_getField(statevectorRef,P_T_ptr,'P_T')
         call gsv_getField(statevectorRef,P_M_ptr,'P_M')
-        call gsv_getField(statevectorRef,Z_T_ptr,'Z_T')
-        call gsv_getField(statevectorRef,Z_M_ptr,'Z_M')
         call gsv_getField(statevectorRef,Psfc_ptr,'P0')
 
         heightSfc_ptr => gsv_getHeightSfc(statevectorRef)
@@ -2733,7 +3222,7 @@ contains
               !
               do lev_M = 1, nlev_M-1
                 lev_T = lev_M ! thermo level just below
-                
+
                 hu    = hu_ptr(lonIndex,latIndex,lev_T,stepIndex)
                 tt    = tt_ptr(lonIndex,latIndex,lev_T,stepIndex)
                 Z_M   = Z_M_ptr(lonIndex,latIndex,lev_M ,stepIndex)
@@ -2744,10 +3233,10 @@ contains
                 P_T   = P_T_ptr(lonIndex,latIndex,lev_T,stepIndex)
 
                 tv0 = phf_fotvt8(tt,hu)
-                cmp = gpscompressibility(P_M1,tt,hu) 
+                cmp = gpscompressibility(P_M1,tt,hu)
                 tv  = tv0*cmp
                 dh  = Z_M - Z_M1
-                Rgh = phf_gravityalt(sLat, Z_M1+0.5D0*dh)
+                Rgh = ec_rg
                 scaleFactorBottom = (Z_T-Z_M1)/(Z_M-Z_M1)
 
                 delTV0delTT  = 1.0D0 + MPC_DELTA_R8*hu
@@ -2759,12 +3248,12 @@ contains
                 delCMPdelP_M1= 0.d0 ! simplification
                 delCMPdelTT  = 0.d0 ! simplification
                 delCMPdelHU  = 0.d0 ! simplification
-                
+
                 ! Interpolation on thermo pressure
                 delLogP = p_T * delP_T(lev_T)
                 delP_M(lev_M+1) = delP_M(lev_M+1) + (1.0D0-scaleFactorBottom) / p_M1 * delLogP
                 delP_M(lev_M)   = delP_M(lev_M)   + scaleFactorBottom / p_M * delLogP
-                
+
                 ! Pressure increment on momentum level
                 delP_M(lev_M+1) = delP_M(lev_M+1) + delP_M(lev_M)*delP_delP_M1
                 delTV = delP_M(lev_M)*delP_delTV
@@ -2776,13 +3265,13 @@ contains
                 delP_M(lev_M+1) = delP_M(lev_M+1) + delCMP*delCMPdelP_M1
                 delTT = delCMP*delCMPdelTT
                 delHU = delCMP*delCMPdelHU
-                
+
                 delTT = delTT + delTV0*delTV0delTT
                 delHU = delHU + delTV0*delTV0delHU
 
                 delhu_ptr_r48(lonIndex,latIndex,lev_T,stepIndex) = delhu_ptr_r48(lonIndex,latIndex,lev_T,stepIndex) + delHU
                 deltt_ptr_r48(lonIndex,latIndex,lev_T,stepIndex) = deltt_ptr_r48(lonIndex,latIndex,lev_T,stepIndex) + delTT
-                
+
               end do
 
               !
@@ -2799,7 +3288,7 @@ contains
               Z_M   = Z_M_ptr(lonIndex,latIndex,nlev_M,stepIndex)
 
               tv0 = phf_fotvt8(tt,hu)
-              cmp = gpscompressibility(P0,tt,hu) 
+              cmp = gpscompressibility(P0,tt,hu)
               tv  = tv0*cmp
 
               delTV0delTT = 1.0D0 + MPC_DELTA_R8*hu
@@ -2809,10 +3298,10 @@ contains
               delCMPdelP0 = 0.d0 ! simplification
               delCMPdelTT = 0.d0 ! simplification
               delCMPdelHU = 0.d0 ! simplification
-              
+
               ! Momentum diagnostic level
               dh = Z_M - rMT
-              Rgh = phf_gravityalt(sLat, rMT+0.5D0*dh)
+              Rgh = ec_rg
               delP_delP0 = p_M/P0
               delP_delTV = p_M*Rgh*dh/MPC_RGAS_DRY_AIR_R8/tv**2
               delP0 = delP_M(nlev_M)*delP_delP0
@@ -2820,7 +3309,7 @@ contains
 
               ! Thermo diagnostic level
               dh = Z_T - rMT
-              Rgh = phf_gravityalt(sLat, rMT+0.5D0*dh)
+              Rgh = ec_rg
               delP_delP0 = p_T/P0
               delP_delTV = p_T*Rgh*dh/MPC_RGAS_DRY_AIR_R8/tv**2
               delP0 = delP0 + delP_T(nlev_T)*delP_delP0
@@ -2833,7 +3322,7 @@ contains
               delP0 = delP0 + delCMP*delCMPdelP0
               delTT = delCMP*delCMPdelTT
               delHU = delCMP*delCMPdelHU
-              
+
               delTT = delTT + delTV0*delTV0delTT
               delHU = delHU + delTV0*delTV0delHU
 
@@ -2849,7 +3338,7 @@ contains
         deallocate(delP_T)
 
         call msg('calcPressure_gsv_ad_vcode2100x (czp)', 'END', verb_opt=4)
-        
+
       end subroutine calcPressure_gsv_ad_vcode2100x
 
       !---------------------------------------------------------
@@ -3012,7 +3501,7 @@ contains
     call msg('calcZandP_col_nl (czp)', 'START', verb_opt=2)
 
     Vcode = vco_getVcode(col_getVco(column))
-    if (Vcode == 5002 .or. Vcode == 5005 .or. Vcode == 5100) then
+    if (Vcode == 5002 .or. Vcode == 5005) then
       ! if P_T, P_M not allocated : do nothing
       if (col_varExist(column,'P_*')) then
         call calcPressure_col_nl(column)
@@ -3028,8 +3517,12 @@ contains
           call calcPressure_col_nl(column)
         end if
       end if
+    else
+      write(*,*)
+      write(*,*) ' Vcode = ', Vcode
+      call utl_abort('calcZandP_col_nl (czp): not implemented')
     end if
-  
+
     call msg('calcZandP_col_nl (czp)', 'END', verb_opt=2)
   end subroutine calcZandP_col_nl
 
@@ -3073,6 +3566,8 @@ contains
         end if
       end if
     else
+      write(*,*)
+      write(*,*) ' Vcode = ', Vcode
       call utl_abort('calcZandP_col_tl (czp): not implemented')
     end if
 
@@ -3118,6 +3613,8 @@ contains
         end if
       end if
     else
+      write(*,*)
+      write(*,*) ' Vcode = ', Vcode
       call utl_abort('calcZandP_col_ad (czp): not implelmented')
     end if
 
@@ -3156,16 +3653,17 @@ contains
   !---------------------------------------------------------
   ! czp_calcReturnHeight_col_nl
   !---------------------------------------------------------
-  subroutine czp_calcReturnHeight_col_nl(column, Z_T, Z_M)
+  subroutine czp_calcReturnHeight_col_nl(column, Z_T, Z_M, heightType_opt)
     !
     ! :Purpose: Return heights on the column.
     !
     implicit none
 
     ! Arguments:
-    type(struct_columnData),  intent(in)    :: column   ! reference column containing temperature and geopotential
-    real(8), pointer,         intent(inout) :: Z_T(:,:) ! computed column height values on thermodynamic levels
-    real(8), pointer,         intent(inout) :: Z_M(:,:) ! computed column height values on momentum levels
+    type(struct_columnData),    intent(in)    :: column   ! reference column containing temperature and geopotential
+    real(8), pointer,           intent(inout) :: Z_T(:,:) ! computed column height values on thermodynamic levels
+    real(8), pointer,           intent(inout) :: Z_M(:,:) ! computed column height values on momentum levels
+    character(len=*), optional, intent(in)    :: heightType_opt ! Altitude or Geopotential height (used for vcode2100x only)
 
     ! Locals:
     integer :: vcode
@@ -3174,7 +3672,7 @@ contains
     call msg('czp_calcReturnHeight_col_nl (czp)', 'START', verb_opt=2)
 
     Vcode = vco_getVcode(col_getVco(column))
-    if (Vcode == 5005 .or. Vcode == 5002 .or. Vcode == 5100) then
+    if (Vcode == 5005 .or. Vcode == 5002) then
       p0Exists = col_varExist(column,'P0')
       ttExists = col_varExist(column,'TT')
       huExists = col_varExist(column,'HU')
@@ -3183,7 +3681,11 @@ contains
       end if
       call calcHeight_col_nl_vcode5xxx(column, Z_T, Z_M)
     else if (Vcode == 21001) then
-      call calcHeight_col_nl_vcode2100x(column, Z_T, Z_M)
+      call calcHeight_col_nl_vcode2100x(column, Z_T, Z_M, heightType_opt)
+    else
+      write(*,*)
+      write(*,*) ' Vcode = ', Vcode
+      call utl_abort('czp_calcReturnHeight_col_nl (czp): not implemented')
     end if
 
     call msg('czp_calcReturnHeight_col_nl (czp)', 'END', verb_opt=2)
@@ -3192,24 +3694,67 @@ contains
   !---------------------------------------------------------
   ! calcHeight_col_nl_vcode2100x
   !---------------------------------------------------------
-  subroutine calcHeight_col_nl_vcode2100x(column, Z_T, Z_M)
+  subroutine calcHeight_col_nl_vcode2100x(column, Z_T, Z_M, heightType_opt)
     !
     ! :Purpose: Return heights on a GEM-H column.
     !
     implicit none
 
     ! Arguments:
-    type(struct_columnData),  intent(in)    :: column   ! reference column containing temperature and geopotential
+    type(struct_columnData),    intent(in)    :: column   ! reference column containing temperature and geopotential
+    real(8), pointer,           intent(inout) :: Z_T(:,:) ! computed column height values on thermodynamic levels
+    real(8), pointer,           intent(inout) :: Z_M(:,:) ! computed column height values on momentum levels
+    character(len=*), optional, intent(in)    :: heightType_opt ! Altitude or Geopotential height
+
+    ! Locals:
+    character(len=12) :: heightType
+
+    call msg('calcHeight_col_nl_vcode2100x (czp)', 'START', verb_opt=4)
+    if ( col_getNumCol(column) <= 0 ) then
+      call msg('calcHeight_col_nl_vcode2100x (czp)',&
+           'END (number of columns <= 0)', verb_opt=2)
+      return
+    end if
+
+    if (present(heightType_opt)) then
+      heightType = heightType_opt
+      if (trim(heightType) /= 'altitude' .and. trim(heightType) /= 'geopotHeight') then
+        call utl_abort('calcHeight_col_nl_vcode2100x (czp): heightType must equal altitude or geopotHeight')
+      end if
+    else
+      heightType = 'altitude'
+    end if
+
+    call calcGeopotHeight_col_nl_vcode2100x(column, Z_T, Z_M)
+    if (trim(heightType) == 'altitude') then
+      call gz2alt_col(column, Z_T, .false.)
+      call gz2alt_col(column, Z_M, .false.)
+    end if
+
+    call msg('calcHeight_col_nl_vcode2100x (czp)', 'END', verb_opt=4)
+  end subroutine calcHeight_col_nl_vcode2100x
+
+  !---------------------------------------------------------
+  ! calcGeopotHeight_col_nl_vcode2100x
+  !---------------------------------------------------------
+  subroutine calcGeopotHeight_col_nl_vcode2100x(column, Z_T, Z_M)
+    !
+    ! :Purpose: Return geopotential heights on a GEM-H column.
+    !
+    implicit none
+
+    ! Arguments:
+    type(struct_columnData),  intent(in)    :: column   ! reference column containing surface height
     real(8), pointer,         intent(inout) :: Z_T(:,:) ! computed column height values on thermodynamic levels
     real(8), pointer,         intent(inout) :: Z_M(:,:) ! computed column height values on momentum levels
 
     ! Locals:
-    real(8), allocatable      :: hSfc(:,:)
+    real(8), allocatable      :: hSfc(:,:), hSfcLS(:,:)
     real(8), pointer          :: hPtrM(:,:,:), hPtrT(:,:,:)
     type(struct_vco), pointer :: vco_ptr
     integer                   :: numCol, colIndex
 
-    call msg('calcHeight_col_nl_vcode2100x (czp)', 'START', verb_opt=4)
+    call msg('calcGeopotHeight_col_nl_vcode2100x (czp)', 'START', verb_opt=4)
     if ( col_getNumCol(column) <= 0 ) then
       call msg('calcHeight_col_nl_vcode2100x (czp)',&
            'END (number of columns <= 0)', verb_opt=2)
@@ -3225,19 +3770,68 @@ contains
     vco_ptr => col_getVco(column)
     if (vco_ptr%sleveCoord) then
       ! Need to get MELS
-      call fetch3DLevels_r8(vco_ptr, sfcFld=hSfc, sfcFldLS_opt=hSfc, &
+      allocate(hSfcLS(1, numCol))
+      do colIndex = 1, numCol
+        hSfcLS(1,colIndex) = col_getHeightLS(column,colIndex, 'SF')
+      end do
+      call fetch3DLevels_r8(vco_ptr, sfcFld=hSfc, sfcFldLS_opt=hSfcLS, &
                             fldM_opt=hPtrM, fldT_opt=hPtrT)
+      deallocate(hSfcLS)
     else
       call fetch3DLevels_r8(vco_ptr, sfcFld=hSfc, &
                             fldM_opt=hPtrM, fldT_opt=hPtrT)
     end if
+
     Z_M(:,:) = transpose(hPtrM(1,:,:))
     Z_T(:,:) = transpose(hPtrT(1,:,:))
     deallocate(hPtrM, hPtrT)
 
     deallocate(hSfc)
-    call msg('calcHeight_col_nl_vcode2100x (czp)', 'END', verb_opt=4)
-  end subroutine calcHeight_col_nl_vcode2100x
+    call msg('calcGeopotHeight_col_nl_vcode2100x (czp)', 'END', verb_opt=4)
+  end subroutine calcGeopotHeight_col_nl_vcode2100x
+
+  !---------------------------------------------------------
+  ! gz2alt_col
+  !---------------------------------------------------------
+  subroutine gz2alt_col(column, Z_MT, skipDiagLevel)
+    !
+    ! :Purpose: Conversion of geopotential height to geometric
+    !           altitude.
+    !
+    implicit none
+
+    ! Arguments:
+    type(struct_columnData),  intent(in) :: column        ! reference column
+    real(8), pointer,  intent(inout)     :: Z_MT(:,:)     ! computed column height values on thermo or momentum levels
+    logical, intent(in)                  :: skipDiagLevel ! option to skip diagnotic level
+
+    ! Locals:
+    real(8), allocatable        :: gzH(:)
+    real(8)                     :: latitude
+    integer                     :: numCol, nLev, levEnd
+    integer                     :: colIndex
+
+    numCol = col_getNumCol(column)
+    nLev = ubound(Z_MT, 1)
+
+    if (skipDiagLevel) then
+      ! To mimic the legacy approach in calcHeight_col_nl_vcode5xxx
+      levEnd = nLev -1
+    else
+      levEnd = nLev
+    end if
+
+    allocate(gzH(levEnd))
+
+    do colIndex = 1, numCol
+      latitude = real(col_getLat(column, colIndex),8)
+      gzH(:) = Z_MT(1:levEnd, colIndex)
+      Z_MT(1:levEnd, colIndex) = phf_convertGZtoZ(gzH,latitude,levEnd)
+    end do
+
+    deallocate(gzH)
+
+  end subroutine gz2alt_col
 
   !---------------------------------------------------------
   ! calcHeight_col_nl_vcode5xxx
@@ -3280,11 +3874,11 @@ contains
     if (Vcode == 5002 .and. nlev_T /= nlev_M+1) then
       call utl_abort('calcHeight_col_nl_vcode5xxx (czp): nlev_T is not equal to nlev_M+1!')
     end if
-    if ((Vcode == 5005 .or. Vcode == 5100) .and. nlev_T /= nlev_M) then
+    if (Vcode == 5005 .and. nlev_T /= nlev_M) then
       call utl_abort('calcHeight_col_nl_vcode5xxx (czp): nlev_T is not equal to nlev_M!')
     end if
 
-    if (Vcode == 5005 .or. Vcode == 5100) then
+    if (Vcode == 5005) then
       status = vgd_get( vco_ptr%vgrid, &
                         key='DHM - height of the diagnostic level (m)', &
                         value=heightSfcOffset_M_r4)
@@ -3313,7 +3907,7 @@ contains
 
       height_T(:) = 0.0D0
       height_M(:) = 0.0D0
- 
+
       ! column%lat populated in innovation_mod from obsSpaceData latitudes
       lat = col_getLat(column, colIndex)
       sLat = sin(lat)
@@ -3333,7 +3927,7 @@ contains
       ! compute altitude on bottom momentum level
       if (Vcode == 5002) then
         height_M(nlev_M) = rMT
-      else if (Vcode == 5005 .or. Vcode == 5100) then
+      else if (Vcode == 5005) then
         height_M(nlev_M) = rMT + heightSfcOffset_M_r4
       end if
 
@@ -3361,7 +3955,7 @@ contains
 
           if (Vcode == 5002) then
             lev_T = lev_M + 1
-          else if (Vcode == 5005 .or. Vcode == 5100) then
+          else if (Vcode == 5005) then
            lev_T = lev_M
           end if
 
@@ -3401,7 +3995,7 @@ contains
           delThick   = (-MPC_RGAS_DRY_AIR_R8 / Rgh) * tv(1) * ratioP
           height_T(1) = height_M(1) + delThick
 
-        else if (Vcode == 5005 .or. Vcode == 5100) then if_computeHeight_col_nl_vcodes
+        else if (Vcode == 5005) then if_computeHeight_col_nl_vcodes
           height_T(nlev_T) = rMT + heightSfcOffset_T_r4
 
           do lev_T = 1, nlev_T-2
@@ -3493,6 +4087,8 @@ contains
       end if
       call calcHeight_col_tl_vcode2100x
     else
+      write(*,*)
+      write(*,*) ' Vcode = ', Vcode
       call utl_abort('calcHeight_col_tl (czp): not implemented')
     end if
 
@@ -3515,9 +4111,9 @@ contains
         ! Height increments are always zero with an height-based coordinate
         delHeight_M_ptr(:,:) = 0.0d0
         delHeight_T_ptr(:,:) = 0.0d0
-        
+
         call msg('calcHeight_col_tl_vcode5xxx (czp)', 'END', verb_opt=4)
-        
+
       end subroutine calcHeight_col_tl_vcode2100x
 
       !---------------------------------------------------------
@@ -3542,6 +4138,11 @@ contains
         nlev_M = col_getNumLev(columnIncRef,'MM')
 
         numColumns = col_getNumCol(columnInc)
+        if (numColumns <= 0) then
+          call msg('calcHeight_col_tl_vcode5xxx (czp)',&
+               'END (number of columns <= 0)', verb_opt=2)
+          return
+        end if
 
         allocate(delThick(nlev_T,numColumns))
         delThick(:,:) = 0.0d0
@@ -3716,6 +4317,8 @@ contains
       end if
       call calcHeight_col_ad_vcode2100x
     else
+      write(*,*)
+      write(*,*) ' Vcode = ', Vcode
       call utl_abort('calcHeight_col_ad (czp): not implemented')
     end if
 
@@ -3728,12 +4331,11 @@ contains
       !---------------------------------------------------------
       subroutine calcHeight_col_ad_vcode2100x
         implicit none
-        real(8), pointer  :: delHeight_M_ptr(:,:),delHeight_T_ptr(:,:)
 
         call msg('calcHeight_col_ad_vcode2100x (czp)', 'START', verb_opt=4)
 
         ! Do nothing since height increments are always zero with an height-based coordinate
-        
+
         call msg('calcHeight_col_ad_vcode5xxx (czp)', 'END', verb_opt=4)
 
       end subroutine calcHeight_col_ad_vcode2100x
@@ -3760,6 +4362,11 @@ contains
         nlev_T = col_getNumLev(columnIncRef,'TH')
         nlev_M = col_getNumLev(columnIncRef,'MM')
         numColumns = col_getNumCol(columnIncRef)
+        if (numColumns <= 0) then
+          call msg('calcHeight_col_ad_vcode5xxx (czp)',&
+               'END (number of columns <= 0)', verb_opt=2)
+          return
+        end if
 
         allocate(delHeight_M(nlev_M,numColumns))
         allocate(delThick(0:nlev_T,numColumns))
@@ -4004,7 +4611,7 @@ contains
     call msg('czp_calcReturnPressure_col_nl (czp)', 'START', verb_opt=2)
 
     Vcode = vco_getVcode(col_getVco(column))
-    if (Vcode == 5005 .or. Vcode == 5002 .or. Vcode == 5100) then
+    if (Vcode == 5005 .or. Vcode == 5002) then
       if ( .not. col_varExist(column,'P0')  ) then
         call utl_abort('czp_calcReturnPressure_col_nl (czp): for vcode 5xxx, variable P0 must be allocated in column')
       end if
@@ -4032,10 +4639,8 @@ contains
     !
     implicit none
     ! Development notes (@mad001)
-    !   if feasible, consider reusing the same code for both 
+    !   if feasible, consider reusing the same code for both
     !   `calcPressure_{gsv,col}_nl_vcode2100x`
-    !   (@mab001) Also should remove need for `Z_T/M` to be allocated in column
-    !   and use local array instead.
 
     ! Arguments:
     type(struct_columnData),  intent(in)    :: column   ! reference column
@@ -4044,6 +4649,7 @@ contains
 
     ! Locals:
     real(8), allocatable  :: tv(:)
+    real(8), pointer      :: Z_T_ptr(:,:), Z_M_ptr(:,:)
     integer :: numCol, nLev_T, nLev_M
     integer :: colIndex, lev_T, lev_M
     real(8) :: lat, sLat
@@ -4057,6 +4663,16 @@ contains
     nLev_M = col_getNumLev(column, 'MM')
     nLev_T = col_getNumLev(column, 'TH')
 
+    !
+    !- Compute geopotential heights
+    !
+    allocate(Z_T_ptr(nLev_T,numCol))
+    allocate(Z_M_ptr(nLev_M,numCol))
+    call calcGeopotHeight_col_nl_vcode2100x(column, Z_T_ptr, Z_M_ptr)
+
+    !
+    !- Convert geopotential heights to pressure
+    !
     allocate(tv(nLev_T))
 
     do_onAllcolumns: do colIndex = 1, col_getNumCol(column)
@@ -4074,17 +4690,17 @@ contains
       tv0 = phf_fotvt8(tt,hu)
 
       ! thermo diagnostic level
-      Z_T = col_getHeight(column, nLev_T, colIndex, 'TH')
+      Z_T = Z_T_ptr(nLev_T,colIndex)
       cmp = gpscompressibility(P0,tt,hu)
       tv(nlev_T) = tv0*cmp
       dh = Z_T - rMT
-      Rgh = phf_gravityalt(sLat, rMT+0.5D0*dh)
+      Rgh = ec_rg
       P_T(nlev_T, colIndex) = P0*exp(-Rgh*dh/MPC_RGAS_DRY_AIR_R8/tv(nlev_T))
 
       ! momentum diagnostic level
-      Z_M = col_getHeight(column,nLev_M,colIndex,'MM')
+      Z_M = Z_M_ptr(nLev_M,colIndex)
       dh = Z_M - rMT
-      Rgh = phf_gravityalt(sLat, rMT+0.5D0*dh)
+      Rgh = ec_rg
       P_M(nlev_M, colIndex) = P0*exp(-Rgh*dh/MPC_RGAS_DRY_AIR_R8/tv(nlev_T))
 
       call msg('calcPressure_col_nl_vcode2100x (czp)', &
@@ -4099,15 +4715,15 @@ contains
       ! compute pressure on all levels above except the last
       do lev_M = nlev_M-1, 1, -1
         lev_T = lev_M ! thermo level just below
-        hu   = col_getElem(  column, lev_T,   colIndex, 'HU')
-        tt   = col_getElem(  column, lev_T,   colIndex, 'TT')
-        Z_M  = col_getHeight(column, lev_M,   colIndex, 'MM')
-        Z_M1 = col_getHeight(column, lev_M+1, colIndex, 'MM')
-        Z_T  = col_getHeight(column, lev_T,   colIndex, 'TH')
+        hu   = col_getElem(column, lev_T,   colIndex, 'HU')
+        tt   = col_getElem(column, lev_T,   colIndex, 'TT')
+        Z_M  = Z_M_ptr(lev_M  ,colIndex)
+        Z_M1 = Z_M_ptr(lev_M+1,colIndex)
+        Z_T  = Z_T_ptr(lev_T  ,colIndex)
 
         tv0 = phf_fotvt8(tt,hu)
         dh = Z_M - Z_M1
-        Rgh = phf_gravityalt(sLat, Z_M1+0.5D0*dh)
+        Rgh = ec_rg
 
         ! approximation of tv from pressure on previous momentum level
         cmp = gpscompressibility(P_M(lev_M+1, colIndex),tt,hu)
@@ -4134,6 +4750,8 @@ contains
       end do
     end do do_onAllColumns
 
+    deallocate(Z_T_ptr)
+    deallocate(Z_M_ptr)
     deallocate(tv)
 
     call msg('calcPressure_col_nl_vcode2100x (czp)', 'END', verb_opt=4)
@@ -4151,8 +4769,8 @@ contains
     real(8), pointer,         intent(inout) :: P_M(:,:) ! computed column pressure values on momentum levels
 
     ! Locals:
-    real(kind=8), allocatable :: Psfc(:,:), PsfcLS(:,:)
-    real(kind=8), pointer     :: zppobsM(:,:,:), zppobsT(:,:,:)
+    real(8), allocatable :: Psfc(:,:)
+    real(8), pointer     :: zppobsM(:,:,:), zppobsT(:,:,:)
     integer :: headerIndex, Vcode
 
     call msg('calcPressure_col_nl_vcode5xxx (czp)', 'START', verb_opt=4)
@@ -4173,22 +4791,7 @@ contains
       Psfc(1,headerIndex) = col_getElem(column,1,headerIndex,'P0')
     end do
 
-    if (Vcode == 5100) then
-      if (.not.col_varExist(column,'P0LS')) then
-        call utl_abort('calcPressure_col_nl (czp): P0LS must be present as an analysis variable!')
-      end if
-
-      allocate(PsfcLS(1,col_getNumCol(column)))
-      do headerIndex = 1,col_getNumCol(column)
-        PsfcLS(1,headerIndex) = col_getElem(column,1,headerIndex,'P0LS')
-      end do
-
-      call fetch3DLevels_r8(col_getVco(column), Psfc ,sfcFldLS_opt=PsfcLS, &
-                            fldM_opt=zppobsM, fldT_opt=zppobsT)
-      deallocate(PsfcLS)
-    else
-      call fetch3DLevels_r8(col_getVco(column), Psfc ,fldM_opt=zppobsM, fldT_opt=zppobsT)
-    end if
+    call fetch3DLevels_r8(col_getVco(column), Psfc ,fldM_opt=zppobsM, fldT_opt=zppobsT)
     P_M(:,:) = transpose(zppobsM(1,:,:))
     P_T(:,:) = transpose(zppobsT(1,:,:))
     deallocate(zppobsM, zppobsT)
@@ -4231,9 +4834,6 @@ contains
       if ( .not. col_varExist(columnInc,'P_*')  ) then
         call utl_abort('calcPressure_col_tl (czp): for vcode 2100x, variables P_M and P_T must be allocated in column')
       end if
-      if ( .not. col_varExist(columnInc,'Z_*')  ) then
-        call utl_abort('calcPressure_col_tl (czp): for vcode 2100x, variables Z_M and Z_T must be allocated in column')
-      end if
       if ( .not. col_varExist(columnInc,'TT')  ) then
         call utl_abort('calcPressure_col_tl (czp): for vcode 2100x, variable TT must be allocated in column')
       end if
@@ -4245,6 +4845,8 @@ contains
       end if
       call calcPressure_col_tl_vcode2100x
     else
+      write(*,*)
+      write(*,*) ' Vcode = ', Vcode
       call utl_abort('calcPressure_col_tl (czp): not implemented')
     end if
 
@@ -4258,34 +4860,40 @@ contains
         implicit none
 
         ! Locals:
-        integer ::  colIndex
+        integer ::  numCol, colIndex
         integer ::  lev_M, lev_T, nlev_M, nlev_T
- 
+
         real(8) ::  hu, tt, cmp, Rgh, p0, dh, tv0, rMt, tv
-        real(8) ::  Z_T, Z_M, Z_M1, p_T, p_M, p_M1, logP
+        real(8) ::  Z_T, Z_M, Z_M1, p_T, p_M, p_M1
         real(8) ::  delTT, delHU, delP0, delTV0, delTV, delCMP
         real(8) ::  delTV0delTT, delTV0delHU, delCMPdelP0, delCMPdelTT, delCMPdelHU, delCMPdelP_M1
         real(8) ::  delTVdelTV0, delTVdelCMP, delP_delP0, delP_delTV, delP_delP_M1, delLogP
         real(8) ::  sLat, lat
         real(8) ::  scaleFactorBottom
 
+        real(8), pointer  :: Z_T_ptr(:,:), Z_M_ptr(:,:)
         real(8), pointer  :: delP_T_ptr(:,:), delP_M_ptr(:,:)
 
         real(8), allocatable :: delP_T(:), delP_M(:)
-        
+
         call msg('calcPressure_col_tl_vcode2100x (czp)', 'START', verb_opt=4)
 
+        numCol = col_getNumCol(columnIncRef)
         nlev_T = col_getNumLev(columnIncRef,'TH')
         nlev_M = col_getNumLev(columnIncRef,'MM')
+
+        allocate(Z_T_ptr(nLev_T,numCol))
+        allocate(Z_M_ptr(nLev_M,numCol))
+        call calcGeopotHeight_col_nl_vcode2100x(columnIncRef, Z_T_ptr, Z_M_ptr)
 
         allocate(delP_T(nlev_T))
         allocate(delP_M(nlev_M))
 
         delP_M_ptr => col_getAllColumns(columnInc,'P_M')
         delP_T_ptr => col_getAllColumns(columnInc,'P_T')
-        
-        do_onAllcolumns: do colIndex = 1, col_getNumCol(columnInc)
-          
+
+        do_onAllcolumns: do colIndex = 1, numCol
+
           delP_T(:) = 0.0D0
           delP_M(:) = 0.0D0
 
@@ -4303,11 +4911,11 @@ contains
           p_T = col_getElem(columnIncRef, nLev_T, colIndex, 'P_T')
           p_M = col_getElem(columnIncRef, nLev_M, colIndex, 'P_M')
           p0  = col_getElem(columnIncRef,      1, colIndex, 'P0')
-          Z_T = col_getElem(columnIncRef, nLev_T, colIndex, 'Z_T')
-          Z_M = col_getElem(columnIncRef, nLev_M, colIndex, 'Z_M')
- 
+          Z_T = Z_T_ptr(nLev_T,colIndex)
+          Z_M = Z_M_ptr(nLev_M,colIndex)
+
           tv0 = phf_fotvt8(tt,hu)
-          cmp = gpscompressibility(P0,tt,hu) 
+          cmp = gpscompressibility(P0,tt,hu)
           tv  = tv0*cmp
 
           delTV0delTT = 1.0D0 + MPC_DELTA_R8*hu
@@ -4326,17 +4934,17 @@ contains
           delTV0 = delTT*delTV0delTT + delHU*delTV0delHU
           delCMP = delP0*delCMPdelP0 + delTT*delCMPdelTT + delHU*delCMPdelHU
           delTV  = delTV0*delTVdelTV0 + delCMP*delTVdelCMP
-              
+
           ! Thermo diagnostic level, NL: pressure = P0*exp(-Rgh*dh/MPC_RGAS_DRY_AIR_R8/tv)
           dh = Z_T - rMT
-          Rgh = phf_gravityalt(sLat, rMT+0.5D0*dh)
+          Rgh = ec_rg
           delP_delP0 = p_T/P0
           delP_delTV = p_T*Rgh*dh/MPC_RGAS_DRY_AIR_R8/tv**2
           delP_T(nlev_T) = delP0*delP_delP0 + delTV*delP_delTV
 
           ! Momentum diagnostic level, NL: pressure = P0*exp(-Rgh*dh/MPC_RGAS_DRY_AIR_R8/tv)
           dh = Z_M - rMT
-          Rgh = phf_gravityalt(sLat, rMT+0.5D0*dh)
+          Rgh = ec_rg
           delP_delP0 = p_M/P0
           delP_delTV = p_M*Rgh*dh/MPC_RGAS_DRY_AIR_R8/tv**2
           delP_M(nlev_M) = delP0*delP_delP0 + delTV*delP_delTV
@@ -4346,23 +4954,23 @@ contains
           !
           do lev_M = nlev_M-1, 1, -1
             lev_T = lev_M ! thermo level just below
- 
+
             hu    = col_getElem(columnIncRef, lev_T  , colIndex, 'HU')
             tt    = col_getElem(columnIncRef, lev_T  , colIndex, 'TT')
-            Z_M   = col_getElem(columnIncRef, lev_M  , colIndex, 'Z_M')
-            Z_M1  = col_getElem(columnIncRef, lev_M+1, colIndex, 'Z_M')
-            Z_T   = col_getElem(columnIncRef, lev_T  , colIndex, 'Z_T')
+            Z_M   = Z_M_ptr(lev_M  ,colIndex)
+            Z_M1  = Z_M_ptr(lev_M+1,colIndex)
+            Z_T   = Z_T_ptr(lev_T  ,colIndex)
             P_M   = col_getElem(columnIncRef, lev_M  , colIndex, 'P_M')
             P_M1  = col_getElem(columnIncRef, lev_M+1, colIndex, 'P_M')
             P_T   = col_getElem(columnIncRef, lev_T  , colIndex, 'P_T')
-            
+
             tv0 = phf_fotvt8(tt,hu)
-            cmp = gpscompressibility(P_M1,tt,hu) 
+            cmp = gpscompressibility(P_M1,tt,hu)
             tv  = tv0*cmp
             dh  = Z_M - Z_M1
-            Rgh = phf_gravityalt(sLat, Z_M1+0.5D0*dh)
+            Rgh = ec_rg
             scaleFactorBottom = (Z_T-Z_M1)/(Z_M-Z_M1)
-            
+
             delTV0delTT  = 1.0D0 + MPC_DELTA_R8*hu
             delTV0delHU  = MPC_DELTA_R8*tt
             delTVdelTV0  = cmp
@@ -4372,24 +4980,24 @@ contains
             delCMPdelP_M1= 0.d0 ! simplification
             delCMPdelTT  = 0.d0 ! simplification
             delCMPdelHU  = 0.d0 ! simplification
-            
+
             delHU = col_getElem(columnInc, lev_T, colIndex, 'HU')
             delTT = col_getElem(columnInc, lev_T, colIndex, 'TT')
-            
+
             ! Virtual temperature
             delTV0 = delTT*delTV0delTT + delHU*delTV0delHU
             delCMP = delP_M(lev_M+1)*delCMPdelP_M1 + delTT*delCMPdelTT + delHU*delCMPdelHU
 
             delTV  = delTV0*delTVdelTV0 + delCMP*delTVdelCMP
-            
+
             ! Pressure increment on momentum level
             delP_M(lev_M) = delP_M(lev_M+1)*delP_delP_M1 + delTV*delP_delTV
-            
+
             ! Interpolation on thermo pressure
             delLogP = (1.0D0-scaleFactorBottom) / p_M1 * delP_M(lev_M+1) + &
                       scaleFactorBottom / p_M * delP_M(lev_M)
             delP_T(lev_T) = p_T * delLogP
-            
+
           end do
 
           !
@@ -4400,9 +5008,11 @@ contains
 
         end do do_onAllcolumns
 
+        deallocate(Z_T_ptr)
+        deallocate(Z_M_ptr)
         deallocate(delP_M)
         deallocate(delP_T)
-        
+
         call msg('calcPressure_col_tl_vcode2100x (czp)', 'END', verb_opt=4)
 
       end subroutine calcPressure_col_tl_vcode2100x
@@ -4514,9 +5124,6 @@ contains
       if ( .not. col_varExist(columnInc,'P_*')  ) then
         call utl_abort('calcPressure_col_ad (czp): for vcode 2100x, variables P_M and P_T must be allocated in column')
       end if
-      if ( .not. col_varExist(columnInc,'Z_*')  ) then
-        call utl_abort('calcPressure_col_ad (czp): for vcode 2100x, variables Z_M and Z_T must be allocated in column')
-      end if
       if ( .not. col_varExist(columnInc,'TT')  ) then
         call utl_abort('calcPressure_col_ad (czp): for vcode 2100x, variable TT must be allocated in column')
       end if
@@ -4528,6 +5135,8 @@ contains
       end if
       call calcPressure_col_ad_vcode2100x
     else
+      write(*,*)
+      write(*,*) ' Vcode = ', Vcode
       call utl_abort('calcPressure_col_ad (czp): not implemented')
     end if
 
@@ -4541,26 +5150,32 @@ contains
         implicit none
 
         ! Locals:
-        integer ::  colIndex
+        integer ::  numCol, colIndex
         integer ::  lev_M, lev_T, nlev_M, nlev_T
- 
+
         real(8) ::  hu, tt, cmp, Rgh, p0, dh, tv0, rMt, tv
-        real(8) ::  Z_T, Z_M, Z_M1, p_T, p_M, p_M1, logP
+        real(8) ::  Z_T, Z_M, Z_M1, p_T, p_M, p_M1
         real(8) ::  delTT, delHU, delP0, delTV0, delTV, delCMP
         real(8) ::  delTV0delTT, delTV0delHU, delCMPdelP0, delCMPdelTT, delCMPdelHU, delCMPdelP_M1
         real(8) ::  delTVdelTV0, delTVdelCMP, delP_delP0, delP_delTV, delP_delP_M1, delLogP
         real(8) ::  sLat, lat
         real(8) ::  scaleFactorBottom
 
+        real(8), pointer  :: Z_T_ptr(:,:), Z_M_ptr(:,:)
         real(8), pointer  :: delP_T_ptr(:,:), delP_M_ptr(:,:)
         real(8), pointer  :: delTT_ptr(:,:), delHU_ptr(:,:), delP0_ptr(:,:)
-        
+
         real(8), allocatable :: delP_T(:), delP_M(:)
-        
+
         call msg('calcPressure_col_ad_vcode2100x (czp)', 'START', verb_opt=4)
 
+        numCol = col_getNumCol(columnIncRef)
         nlev_T = col_getNumLev(columnIncRef,'TH')
         nlev_M = col_getNumLev(columnIncRef,'MM')
+
+        allocate(Z_T_ptr(nLev_T,numCol))
+        allocate(Z_M_ptr(nLev_M,numCol))
+        call calcGeopotHeight_col_nl_vcode2100x(columnIncRef, Z_T_ptr, Z_M_ptr)
 
         allocate(delP_T(nlev_T))
         allocate(delP_M(nlev_M))
@@ -4570,9 +5185,9 @@ contains
         delTT_ptr  => col_getAllColumns(columnInc,'TT')
         delHU_ptr  => col_getAllColumns(columnInc,'HU')
         delP0_ptr  => col_getAllColumns(columnInc,'P0')
-        
-        do_onAllcolumns: do colIndex = 1, col_getNumCol(columnInc)
-          
+
+        do_onAllcolumns: do colIndex = 1, numCol
+
           ! latitude
           lat = col_getLat(columnInc, colIndex)
           sLat = sin(lat)
@@ -4588,23 +5203,23 @@ contains
           !
           do lev_M = 1, nlev_M-1
             lev_T = lev_M ! thermo level just below
- 
+
             hu    = col_getElem(columnIncRef, lev_T  , colIndex, 'HU')
             tt    = col_getElem(columnIncRef, lev_T  , colIndex, 'TT')
-            Z_M   = col_getElem(columnIncRef, lev_M  , colIndex, 'Z_M')
-            Z_M1  = col_getElem(columnIncRef, lev_M+1, colIndex, 'Z_M')
-            Z_T   = col_getElem(columnIncRef, lev_T  , colIndex, 'Z_T')
+            Z_M   = Z_M_ptr(lev_M  ,colIndex)
+            Z_M1  = Z_M_ptr(lev_M+1,colIndex)
+            Z_T   = Z_T_ptr(lev_T  ,colIndex)
             P_M   = col_getElem(columnIncRef, lev_M  , colIndex, 'P_M')
             P_M1  = col_getElem(columnIncRef, lev_M+1, colIndex, 'P_M')
             P_T   = col_getElem(columnIncRef, lev_T  , colIndex, 'P_T')
-            
+
             tv0 = phf_fotvt8(tt,hu)
-            cmp = gpscompressibility(P_M1,tt,hu) 
+            cmp = gpscompressibility(P_M1,tt,hu)
             tv  = tv0*cmp
             dh  = Z_M - Z_M1
-            Rgh = phf_gravityalt(sLat, Z_M1+0.5D0*dh)
+            Rgh = ec_rg
             scaleFactorBottom = (Z_T-Z_M1)/(Z_M-Z_M1)
-            
+
             delTV0delTT  = 1.0D0 + MPC_DELTA_R8*hu
             delTV0delHU  = MPC_DELTA_R8*tt
             delTVdelTV0  = cmp
@@ -4614,32 +5229,32 @@ contains
             delCMPdelP_M1= 0.d0 ! simplification
             delCMPdelTT  = 0.d0 ! simplification
             delCMPdelHU  = 0.d0 ! simplification
-            
+
             ! Interpolation on thermo pressure
             delLogP = p_T * delP_T(lev_T)
             delP_M(lev_M+1) = delP_M(lev_M+1) + (1.0D0-scaleFactorBottom) / p_M1 * delLogP
             delP_M(lev_M)   = delP_M(lev_M)   + scaleFactorBottom / p_M * delLogP
-            
+
             ! Pressure increment on momentum level
             delP_M(lev_M+1) = delP_M(lev_M+1) + delP_M(lev_M)*delP_delP_M1
             delTV = delP_M(lev_M)*delP_delTV
-            
+
             ! Virtual temperature
             delTV0 = delTV*delTVdelTV0
             delCMP = delTV*delTVdelCMP
-            
+
             delP_M(lev_M+1) = delP_M(lev_M+1) + delCMP*delCMPdelP_M1
             delTT = delCMP*delCMPdelTT
             delHU = delCMP*delCMPdelHU
-            
+
             delTT = delTT + delTV0*delTV0delTT
             delHU = delHU + delTV0*delTV0delHU
-            
+
             delHU_ptr(lev_T,colIndex) = delHU_ptr(lev_T,colIndex) + delHU
             delTT_ptr(lev_T,colIndex) = delTT_ptr(lev_T,colIndex) + delTT
-            
+
           end do
-          
+
           !
           !- Compute pressure on diagnostic levels
           !
@@ -4650,11 +5265,11 @@ contains
           p_T   = col_getElem(columnIncRef, nLev_T, colIndex, 'P_T')
           p_M   = col_getElem(columnIncRef, nLev_M, colIndex, 'P_M')
           p0    = col_getElem(columnIncRef, 1, colIndex, 'P0')
-          Z_T   = col_getElem(columnIncRef, nLev_T, colIndex, 'Z_T')
-          Z_M   = col_getElem(columnIncRef, nLev_M, colIndex, 'Z_M')
- 
+          Z_T   = Z_T_ptr(nLev_T,colIndex)
+          Z_M   = Z_M_ptr(nLev_M,colIndex)
+
           tv0 = phf_fotvt8(tt,hu)
-          cmp = gpscompressibility(P0,tt,hu) 
+          cmp = gpscompressibility(P0,tt,hu)
           tv  = tv0*cmp
 
           delTV0delTT = 1.0D0 + MPC_DELTA_R8*hu
@@ -4667,7 +5282,7 @@ contains
 
           ! Momentum diagnostic level
           dh = Z_M - rMT
-          Rgh = phf_gravityalt(sLat, rMT+0.5D0*dh)
+          Rgh = ec_rg
           delP_delP0 = p_M/P0
           delP_delTV = p_M*Rgh*dh/MPC_RGAS_DRY_AIR_R8/tv**2
           delP0 = delP_M(nlev_M)*delP_delP0
@@ -4675,32 +5290,34 @@ contains
 
           ! Thermo diagnostic level
           dh = Z_T - rMT
-          Rgh = phf_gravityalt(sLat, rMT+0.5D0*dh)
+          Rgh = ec_rg
           delP_delP0 = p_T/P0
           delP_delTV = p_T*Rgh*dh/MPC_RGAS_DRY_AIR_R8/tv**2
           delP0 = delP0 + delP_T(nlev_T)*delP_delP0
           delTV = delTV + delP_T(nlev_T)*delP_delTV
-          
+
           ! Virtual temperature
           delTV0 = delTV*delTVdelTV0
           delCMP = delTV*delTVdelCMP
-          
+
           delP0 = delP0 + delCMP*delCMPdelP0
           delTT = delCMP*delCMPdelTT
           delHU = delCMP*delCMPdelHU
-          
+
           delTT = delTT + delTV0*delTV0delTT
           delHU = delHU + delTV0*delTV0delHU
-          
+
           delHU_ptr(nlev_T,colIndex) = delHU_ptr(nlev_T,colIndex) + delHU
           delTT_ptr(nlev_T,colIndex) = delTT_ptr(nlev_T,colIndex) + delTT
           delP0_ptr(     1,colIndex) = delP0_ptr(     1,colIndex) + delP0
-          
+
         end do do_onAllcolumns
 
+        deallocate(Z_T_ptr)
+        deallocate(Z_M_ptr)
         deallocate(delP_M)
         deallocate(delP_T)
-        
+
         call msg('calcPressure_col_ad_vcode2100x (czp)', 'END', verb_opt=4)
 
       end subroutine calcPressure_col_ad_vcode2100x
@@ -4792,21 +5409,21 @@ contains
     !           Example of a Standard Atmosphere Layer
     !
     !           \- (presTop, heightTop)
-    !            \  
+    !            \
     !             \  gammaT (laspe rate in the layer)
-    !              \  
-    !               \- (tempBot, presBot, heightBot) 
+    !              \
+    !               \- (tempBot, presBot, heightBot)
     !
     implicit none
-    
+
     ! Arguments:
     integer, intent(in)    :: nLev                      ! Number of vertical levels
-    real(8), intent(inout) :: height2pres_profile(nLev) ! Input: Height profile, Output: Pressure profile 
-    
+    real(8), intent(inout) :: height2pres_profile(nLev) ! Input: Height profile, Output: Pressure profile
+
     ! Locals:
     real(8) :: height_profile(nLev)
-    real(8) :: lapseRate, heightTop, heightBot, presTop, presBot, tempBot, gravity 
-    
+    real(8) :: lapseRate, heightTop, heightBot, presTop, presBot, tempBot, gravity
+
     integer :: levIndex, layerIndex, associatedLayerIndex
 
     integer, parameter :: nLayer=7 ! see https://en.wikipedia.org/wiki/U.S._Standard_Atmosphere#1976_version
@@ -4816,7 +5433,7 @@ contains
     real(8) :: tbase(0:nLayer) = (/    15.D0,  -56.5D0,  -56.5D0,  -44.5D0,   -2.5D0,   -2.5D0,  -58.5D0, -86.28D0/)
 
     logical :: zeroLapseRate
-    
+
     !- Make sure that heights are in increasing order
     if (height2pres_profile(2) > height2pres_profile(1)) then
       height_profile(:) = height2pres_profile(:)
@@ -4846,7 +5463,7 @@ contains
     do levIndex = 1, nLev
 
       heightTop = height_profile(levIndex)
-      
+
       !- Find the corresponding layer
       do layerIndex = 1, nLayer
         if (heightTop >= zbase(layerIndex-1) .and. heightTop < zbase(layerIndex)) then
@@ -4917,7 +5534,7 @@ contains
 
     if (present(fldM_opt)) then
       nullify(fldM_opt)
-      if (vco_getVcode(vco) == 5100 .and. .not.present(sfcFldLS_opt) ) then
+      if (vco%sleveCoord .and. .not.present(sfcFldLS_opt) ) then
         call utl_abort('fetch3DLevels_r8: require sfcFldLS_opt for SLEVE')
       end if
       status = vgd_levels(vco%vgrid, ip1_list=vco%ip1_M, &
@@ -4931,7 +5548,7 @@ contains
 
     if (present(fldT_opt)) then
       nullify(fldT_opt)
-      if (vco_getVcode(vco) == 5100 .and. .not.present(sfcFldLS_opt) ) then
+      if (vco%sleveCoord .and. .not.present(sfcFldLS_opt) ) then
         call utl_abort('fetch3DLevels_r8: require sfcFldLS_opt for SLEVE')
       end if
       status = vgd_levels(vco%vgrid, ip1_list=vco%ip1_T, &
@@ -4979,7 +5596,7 @@ contains
 
     if (present(fldM_opt)) then
       nullify(fldM_opt)
-      if (vco_getVcode(vco) == 5100 .and. .not.present(sfcFldLS_opt) ) then
+      if (vco%sleveCoord .and. .not.present(sfcFldLS_opt) ) then
         call utl_abort('fetch3DLevels_r4: require sfcFldLS_opt for SLEVE')
       end if
       status = vgd_levels(vco%vgrid, ip1_list=vco%ip1_M, &
@@ -4993,7 +5610,7 @@ contains
 
     if (present(fldT_opt)) then
       nullify(fldT_opt)
-      if (vco_getVcode(vco) == 5100 .and. .not.present(sfcFldLS_opt) ) then
+      if (vco%sleveCoord .and. .not.present(sfcFldLS_opt) ) then
         call utl_abort('fetch3DLevels_r4: require sfcFldLS_opt for SLEVE')
       end if
       status = vgd_levels(vco%vgrid, ip1_list=vco%ip1_T, &
@@ -5063,12 +5680,49 @@ contains
   end subroutine fetch1DLevels_r8
 
   !---------------------------------------------------------
+  ! fetch1DPressureLevels_r8
+  !---------------------------------------------------------
+  subroutine fetch1DPressureLevels_r8(vco, profile)
+    !
+    ! :Purpose: Profile query for pressure coordinate vCode = 2001. Return vertical profile
+    !           profile on non-stagerred levels; real(8) flavor.
+    !
+    implicit none
+
+    ! Arguments:
+    type(struct_vco), pointer,  intent(in)    :: vco          ! Vertical descriptor
+    real(8), pointer,           intent(inout) :: profile(:)   ! Non-stagerred levels profile
+
+    ! Locals:
+    integer :: levKind, levIndex, nLev
+    real(4) :: pressure
+
+    if ( vco_getVcode(vco) /= 2001 ) then
+      call utl_abort('fetch1DPressureLevels_r8: only compatible with vCode = 2001')
+    end if
+
+    nLev = vco_getNumLev(vco,'MM')
+    allocate(profile(nLev))
+
+    ! Set the pressure/static levels
+    levKind = 2
+    do levIndex = 1, nLev
+      call convip(vco%ip1_M(levIndex), pressure, levKind, -1, ' ', .false.)
+      profile(levIndex) = real(pressure,8) * mpc_pa_per_mbar_r8 ! hPa -> Pa
+    end do
+
+    ! Set the surface/dynamic level
+    profile(nLev) = profile(nLev-1) ! same pressure then nLev-1
+
+  end subroutine fetch1DPressureLevels_r8
+
+  !---------------------------------------------------------
   ! fetch1DdPdPs_r8
   !---------------------------------------------------------
   subroutine fetch1DdPdPs_r8(vco, sfcValue, profM_opt, profT_opt)
     !
     ! :Purpose: Main vgd_levels wrapper for iderivative profile query. Return vertical
-    !           coordinate profile for both momentum and thermodynamic levels; 
+    !           coordinate profile for both momentum and thermodynamic levels;
     !           real(8) flavor.
     !
     implicit none
@@ -5133,7 +5787,7 @@ contains
     ! locals:
     integer :: nAbove, numLevSource, numLevDest
     real(8) :: sourceModelTop
-    real(8)           :: refSfc(1,1), refSfcLS(1,1)
+    real(8)           :: refSfc(1,1)
     real(8), pointer  :: sourceLevels(:,:,:)
     real(8), pointer  :: destLevels(:,:,:)
 
@@ -5157,7 +5811,7 @@ contains
 
       if (vco_sourceGrid%sleveCoord) then
         ! Need to get MELS?
-        
+
         ! height on momentum levels of source grid
         call fetch3DLevels_r8(vco_sourceGrid, refSfc, sfcFldLS_opt=refSfc, &
                               fldM_opt=sourceLevels)
@@ -5187,30 +5841,19 @@ contains
         write(*,*) 'czp_ensureCompatibleTops: destHeightLevels   = ', destLevels(1,1,:)
         call utl_abort('czp_ensureCompatibleTops: top of destination grid more than one level higher than top of source grid')
       end if
-      
+
     else
       if ( vco_getVcode(vco_sourceGrid) == 21001 ) then
         call utl_abort('czp_ensureCompatibleTops: sourceGrid is on vCode = 21001')
       end if
-      
+
       ! dummy pressure value
-      refSfc(1,1)   = 100.0D3 !100 kPa
-      refSfcLS(1,1) = 100.0D3 !100 kPa
+      refSfc(1,1)   = 100.0D3 ! 1000 hPa
 
       ! pressure on momentum levels of source grid
-      if (vco_getVcode(vco_sourceGrid) == 5100) then
-        call fetch3DLevels_r8(vco_sourceGrid, refSfc, sfcFldLS_opt=refSfcLS, &
-                              fldM_opt=sourceLevels)
-      else
-        call fetch3DLevels_r8(vco_sourceGrid, refSfc, fldM_opt=sourceLevels)
-      end if
+      call fetch3DLevels_r8(vco_sourceGrid, refSfc, fldM_opt=sourceLevels)
       ! pressure on momentum levels of destination grid
-      if (vco_getVcode(vco_destGrid) == 5100) then
-        call fetch3DLevels_r8(vco_destGrid, refSfc, sfcFldLS_opt=refSfcLS, &
-                              fldM_opt=destLevels)
-      else
-        call fetch3DLevels_r8(vco_destGrid, refSfc, fldM_opt=destLevels)
-      end if
+      call fetch3DLevels_r8(vco_destGrid, refSfc, fldM_opt=destLevels)
 
       ! count number of levels where output grid is higher than input grid
       sourceModelTop = sourceLevels(1,1,1)
@@ -5231,7 +5874,7 @@ contains
 
     deallocate(sourceLevels)
     deallocate(destLevels)
-    
+
   end subroutine czp_ensureCompatibleTops
 
   !---------------------------------------------------------------------
@@ -5885,14 +6528,14 @@ contains
     real(8)              :: gpscompressibility_P0_2
 
     ! Locals:
-    real(8), parameter   :: a0= 1.58123D-6
+    ! real(8), parameter   :: a0= 1.58123D-6 ! unused
     real(8), parameter   :: a1=-2.9331D-8
     real(8), parameter   :: a2= 1.1043D-10
     real(8), parameter   :: b0= 5.707D-6
     real(8), parameter   :: b1=-2.051D-8
     real(8), parameter   :: c0= 1.9898D-4
     real(8), parameter   :: c1=-2.376D-6
-    real(8), parameter   :: d = 1.83D-11
+    ! real(8), parameter   :: d = 1.83D-11 ! unused
     real(8), parameter   :: e =-0.765D-8
     real(8)         :: x,tc,pt,tc2,x2
     real(8)         :: d_x,d_tc,d_tc2,d_x2

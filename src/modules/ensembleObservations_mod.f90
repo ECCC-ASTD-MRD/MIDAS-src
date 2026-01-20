@@ -28,6 +28,7 @@ MODULE ensembleObservations_mod
   use varnamelist_mod
   use localizationFunction_mod
   use obsFlags_mod
+  use verticalCoord_mod
   use, intrinsic :: iso_c_binding, only : c_ptr, c_f_pointer
 
   implicit none
@@ -85,19 +86,25 @@ MODULE ensembleObservations_mod
     real(8), allocatable          :: obsValue(:)      ! the observed value
     integer, allocatable          :: assFlag(:)       ! assimilation flag
     integer, allocatable          :: codTyp(:)        ! observation code type
+    integer, allocatable          :: varNum(:)        ! observation bufr code
+    integer, allocatable          :: channel(:)       ! tovs channel
   end type struct_eob
 
   type(kdtree2), pointer :: tree => null()
 
   type struct_eobOutput
-    real(8) :: distMax(codtyp_maxNumber)
-    real(8) :: distMean(codtyp_maxNumber)
-    real(8) :: locFun(codtyp_maxNumber)
-    real(8) :: obsErr(codtyp_maxNumber)
-    real(8) :: ensSpread(codtyp_maxNumber)
-    real(8) :: trace(codtyp_maxNumber)
-    real(8) :: vertTop(codtyp_maxNumber)
-    real(8) :: vertBottom(codtyp_maxNumber)
+    logical              :: allocated      = .false.
+    real(8), allocatable :: distMax(:,:)
+    real(8), allocatable :: distMean(:,:)
+    real(8), allocatable :: locFun(:,:)
+    real(8), allocatable :: obsErr(:,:)
+    real(8), allocatable :: ensSpread(:,:)
+    real(8), allocatable :: trace(:,:)
+    real(8), allocatable :: vertTop(:,:)
+    real(8), allocatable :: vertBottom(:,:)
+    integer, allocatable :: physVar(:,:) ! physical Variable, can be bufr code or tovs channel
+    integer, allocatable :: numSelected(:,:)
+    integer, allocatable :: numRejected(:,:)
   end type struct_eobOutput
 
   ! namelist variables
@@ -300,6 +307,8 @@ CONTAINS
     allocate(ensObs%deterYb(ensObs%numObs))
     allocate(ensObs%assFlag(ensObs%numObs))
     allocate(ensObs%codTyp(ensObs%numObs))
+    allocate(ensObs%varNum(ensObs%numObs))
+    allocate(ensObs%channel(ensObs%numObs))
 
     ensObs%allocated = .true.
 
@@ -328,6 +337,8 @@ CONTAINS
     deallocate(ensObs%deterYb)
     deallocate(ensObs%assFlag)
     deallocate(ensObs%codTyp)
+    deallocate(ensObs%varNum)
+    deallocate(ensObs%channel)
 
     if (ensObs%Yb_window /= MPI_WIN_NULL) then
       ! using shared memory
@@ -389,6 +400,8 @@ CONTAINS
     ensObs%deterYb(:)       = 0.0d0
     ensObs%assFlag(:)       = 0
     ensObs%codTyp(:)        = 0
+    ensObs%varNum(:)        = 0
+    ensObs%channel(:)       = 0
 
     call msg_memUsage('eob_zero')
 
@@ -482,6 +495,8 @@ CONTAINS
         ensObsClean%obsValue(obsCleanIndex)      = ensObs%obsValue(obsIndex)
         ensObsClean%assFlag(obsCleanIndex)       = ensObs%assFlag(obsIndex)
         ensObsClean%codTyp(obsCleanIndex)        = ensObs%codTyp(obsIndex)
+        ensObsClean%varNum(obsCleanIndex)        = ensObs%varNum(obsIndex)
+        ensObsClean%channel(obsCleanIndex)       = ensObs%channel(obsIndex)
       end if
     end do
 
@@ -525,6 +540,8 @@ CONTAINS
     ensObsOut%obsValue(:)      = ensObsIn%obsValue(:)
     ensObsOut%assFlag(:)       = ensObsIn%assFlag(:)
     ensObsOut%codTyp(:)        = ensObsIn%codTyp(:)
+    ensObsOut%varNum(:)        = ensObsIn%varNum(:)
+    ensObsOut%channel(:)       = ensObsIn%channel(:)
     ensObsOut%typeVertCoord    = ensObsIn%typeVertCoord
 
   end subroutine eob_copy
@@ -642,6 +659,8 @@ CONTAINS
     call mmpi_gatherv(ensObsClean%deterYb,      ensObs_mpiglobal%deterYb,      allNumObs, displs, ensObsClean%numObs)
     call mmpi_gatherv(ensObsClean%assFlag,      ensObs_mpiglobal%assFlag,      allNumObs, displs, ensObsClean%numObs)
     call mmpi_gatherv(ensObsClean%codTyp,       ensObs_mpiglobal%codTyp,       allNumObs, displs, ensObsClean%numObs)
+    call mmpi_gatherv(ensObsClean%varNum,       ensObs_mpiglobal%varNum,       allNumObs, displs, ensObsClean%numObs)
+    call mmpi_gatherv(ensObsClean%channel,      ensObs_mpiglobal%channel,      allNumObs, displs, ensObsClean%numObs)
     if (allocated(ensObsClean%obsErrInv_sim)) then
       call mmpi_gatherv(ensObsClean%obsErrInv_sim, ensObs_mpiglobal%obsErrInv_sim, allNumObs, displs, ensObsClean%numObs)
     end if
@@ -678,18 +697,20 @@ CONTAINS
 
     deallocate(tempBuffer)
 
-    call mmpi_bcast(ensObs_mpiglobal%lat, ensObs_mpiglobal%numObs)
-    call mmpi_bcast(ensObs_mpiglobal%lon, ensObs_mpiglobal%numObs)
+    call mmpi_bcast(ensObs_mpiglobal%lat,          ensObs_mpiglobal%numObs)
+    call mmpi_bcast(ensObs_mpiglobal%lon,          ensObs_mpiglobal%numObs)
     call mmpi_bcast(ensObs_mpiglobal%vertLocation, ensObs_mpiglobal%numObs)
-    call mmpi_bcast(ensObs_mpiglobal%obsValue, ensObs_mpiglobal%numObs)
-    call mmpi_bcast(ensObs_mpiglobal%obsErrInv, ensObs_mpiglobal%numObs)
+    call mmpi_bcast(ensObs_mpiglobal%obsValue,     ensObs_mpiglobal%numObs)
+    call mmpi_bcast(ensObs_mpiglobal%obsErrInv,    ensObs_mpiglobal%numObs)
     if (allocated(ensObs_mpiglobal%obsErrInv_sim)) then
       call mmpi_bcast(ensObs_mpiglobal%obsErrInv_sim, ensObs_mpiglobal%numObs)
     end if
-    call mmpi_bcast(ensObs_mpiglobal%meanYb, ensObs_mpiglobal%numObs)
+    call mmpi_bcast(ensObs_mpiglobal%meanYb,  ensObs_mpiglobal%numObs)
     call mmpi_bcast(ensObs_mpiglobal%deterYb, ensObs_mpiglobal%numObs)
     call mmpi_bcast(ensObs_mpiglobal%assFlag, ensObs_mpiglobal%numObs)
     call mmpi_bcast(ensObs_mpiglobal%codTyp,  ensObs_mpiglobal%numObs)
+    call mmpi_bcast(ensObs_mpiglobal%varNum,  ensObs_mpiglobal%numObs)
+    call mmpi_bcast(ensObs_mpiglobal%channel, ensObs_mpiglobal%numObs)
 
     ! For shared memory we only need to send data to the other node masters
     nsize = ensObs_mpiglobal%numMembers*ensObs_mpiglobal%numObs
@@ -1041,7 +1062,7 @@ CONTAINS
     real(8)         , intent(in)  :: hLocalize             ! horizontal localization distance
     real(8)         , intent(in)  :: vLocalize             ! vertical localization distance
     integer         , intent(out) :: numObsFound           ! total number of local obs within the local volume
-    logical         , intent(in)  :: localSelectionOutput  ! output information about the selection of observations
+    integer         , intent(in)  :: localSelectionOutput  ! output information about the selection of observations
     integer         , intent(in)  :: maxNumLocalObsPerType ! maximum number of each obs type assimilated locally
     character(len=*), intent(in)  :: localObsSorting       ! sort method: HORIZONTAL distance, LOCFUN, or MINTRACE
     ! Result:
@@ -1057,10 +1078,12 @@ CONTAINS
     integer                           :: numObsSelectedByCodtyp(codtyp_maxNumber)    ! number of selected observations for each type
     integer                           :: numObsNotSelectedByCodtyp(codtyp_maxNumber) ! number of not selected observations for each type
     integer                           :: codTyp
+    logical                           :: selectedObs
     real(8)                           :: hDistance, vDistance
     real(8), allocatable              :: sortValue(:)         ! values used to sort the kdtree results, choice of values is given by localObsSorting
     integer, allocatable              :: sortIndex(:)         ! sorted indices of the kdtree results
     real(8), allocatable              :: locFun(:)            ! localization function of observations inside the localization volume
+    integer, save                     :: physVarMax = 1000    ! maximal number of tovs channel or bufr codes per codtype
 
     ! create the kdtree on the first call
     if (.not. associated(tree)) then
@@ -1110,7 +1133,7 @@ CONTAINS
       hDistance           = sqrt(searchResults(localObsIndex)%dis)
       vDistance           = abs( vertLocation - ensObs%vertLocation(bodyIndex) )
       locFun(localObsindex) = lfn_Response(hDistance,hLocalize)
-      if ( vLocalize > 0.0d0 .and. vertLocation /= MPC_missingValue_R8 ) then
+      if ( vLocalize > 0.0d0 .and. .not. utl_isEqual(vertLocation, MPC_missingValue_R8) ) then
          locFun(localObsIndex) = locFun(localObsindex) * lfn_Response(vDistance,vLocalize)
       endif
       sortIndex(localObsIndex) = localObsIndex
@@ -1135,11 +1158,12 @@ CONTAINS
       endif
     endif
 
-    if(localSelectionOutput) then
+    if (localSelectionOutput /= 0) then
+      call eob_allocateOutput(eobOut,physVarMax)
       call eob_zeroOutput(eobOut)
     endif
 
-    if ( vLocalize > 0.0d0 .and. vertLocation /= MPC_missingValue_R8 ) then
+    if ( vLocalize > 0.0d0 .and. .not. utl_isEqual(vertLocation, MPC_missingValue_R8) ) then
       ! copy search results to output vectors, only those within vertical localization distance
       numObsFound      = 0
       numObsSelected   = 0
@@ -1153,19 +1177,21 @@ CONTAINS
         if (locFun(localObsIndex) > 0.0d0 .and. ensObs%assFlag(bodyIndex) == 1) then
           numObsFound  = numObsFound + 1
           codTyp       = ensObs%codTyp(bodyIndex)
+          selectedObs = .false.
           ! select the observation if the maximum numbers have not been reached
           if (numObsSelectedByCodtyp(codTyp) < maxNumLocalObsPerType .and. &
               numObsSelected < maxNumLocalObs) then
+            selectedObs                       = .true.
             numObsSelected                    = numObsSelected + 1
             localBodyIndices(numObsSelected)  = bodyIndex
             locFunSelected(numObsSelected)    = locFun(localObsIndex)
             numObsSelectedByCodtyp(codTyp)    = numObsSelectedByCodtyp(codTyp) + 1
-            if(localSelectionOutput) then
-              call eob_updateOutput(eobOut, ensObs, searchResults, codTyp, &
-                                    localObsIndex, bodyIndex, vertLocation, locFun)
-            end if
           else
             numObsNotSelectedByCodtyp(codTyp) = numObsNotSelectedByCodtyp(codTyp) + 1
+          end if
+          if (localSelectionOutput /= 0) then
+            call eob_updateOutput(eobOut, ensObs, searchResults, codTyp, localObsIndex, &
+                                  bodyIndex, vertLocation, locFun, selectedObs)
           end if
         end if
       end do
@@ -1189,18 +1215,83 @@ CONTAINS
     end if
 
     ! send information about this grid point to an output text file
-    if(localSelectionOutput) then
+    if (localSelectionOutput /= 0) then
       call eob_writeOutput(eobOut, lat, lon, vertlocation, &
                            numObsSelectedByCodtyp, numObsNotSelectedByCodtyp, &
-                           numObsFound, numObsSelected)
+                           localSelectionOutput)
     end if
 
+    call eob_deallocateOutput(eobOut)
     deallocate(locFun)
     deallocate(sortIndex)
     deallocate(sortValue)
     deallocate(searchResults)
 
   end function eob_getLocalBodyIndices
+
+  !--------------------------------------------------------------------------
+  ! eob_allocateOutput
+  !--------------------------------------------------------------------------
+  subroutine eob_allocateOutput(eobOut,maxNum)
+    !
+    !:Purpose: Allocate an eobOut object
+    !
+    implicit none
+
+    ! Arguments:
+    type(struct_eobOutput), intent(inout) :: eobOut ! eobOutput object
+    integer,                intent(in)    :: maxNum ! number of Tovs channels or bufr codes
+
+    if (eobOut%allocated) then
+      write(*,*) 'eob_allocateOutput: this object is already allocated, deallocating first.'
+      call eob_deallocateOutput(eobOut)
+    end if
+
+    allocate(eobOut%distMax(codtyp_maxNumber,maxNum))
+    allocate(eobOut%distMean(codtyp_maxNumber,maxNum))
+    allocate(eobOut%locFun(codtyp_maxNumber,maxNum))
+    allocate(eobOut%obsErr(codtyp_maxNumber,maxNum))
+    allocate(eobOut%ensSpread(codtyp_maxNumber,maxNum))
+    allocate(eobOut%trace(codtyp_maxNumber,maxNum))
+    allocate(eobOut%vertTop(codtyp_maxNumber,maxNum))
+    allocate(eobOut%vertBottom(codtyp_maxNumber,maxNum))
+    allocate(eobOut%physVar(codtyp_maxNumber,maxNum))
+    allocate(eobOut%numSelected(codtyp_maxNumber,maxNum))
+    allocate(eobOut%numRejected(codtyp_maxNumber,maxNum))
+
+    eobOut%allocated = .true.
+
+  end subroutine eob_allocateOutput
+
+  !--------------------------------------------------------------------------
+  ! eob_deallocateOutput
+  !--------------------------------------------------------------------------
+  subroutine eob_deallocateOutput(eobOut)
+    !
+    !:Purpose: dellocate an eobOut object
+    !
+    implicit none
+
+    ! Arguments:
+    type(struct_eobOutput), intent(inout) :: eobOut ! eobOutput object
+
+    if (.not. eobOut%allocated) return
+
+    deallocate(eobOut%distMax)
+    deallocate(eobOut%distMean)
+    deallocate(eobOut%locFun)
+    deallocate(eobOut%obsErr)
+    deallocate(eobOut%ensSpread)
+    deallocate(eobOut%trace)
+    deallocate(eobOut%vertTop)
+    deallocate(eobOut%vertBottom)
+    deallocate(eobOut%physVar)
+    deallocate(eobOut%numSelected)
+    deallocate(eobOut%numRejected)
+
+    eobOut%allocated = .false.
+
+  end subroutine eob_deallocateOutput
 
   !--------------------------------------------------------------------------
   ! eob_zeroOutput
@@ -1214,22 +1305,25 @@ CONTAINS
     ! Arguments:
     type(struct_eobOutput), intent(inout) :: eobOut ! eobOutput object
 
-    eobOut%distMax(:)    = 0.0d0
-    eobOut%distMean(:)   = 0.0d0
-    eobOut%vertTop(:)    = 0.0d0
-    eobOut%vertBottom(:) = 0.0d0
-    eobOut%locFun(:)     = 0.0d0
-    eobOut%trace(:)      = 0.0d0
-    eobOut%obsErr(:)     = 0.0d0
-    eobOut%ensSpread(:)  = 0.0d0
+    eobOut%distMax(:,:)     = 0.0d0
+    eobOut%distMean(:,:)    = 0.0d0
+    eobOut%vertTop(:,:)     = 0.0d0
+    eobOut%vertBottom(:,:)  = 0.0d0
+    eobOut%locFun(:,:)      = 0.0d0
+    eobOut%trace(:,:)       = 0.0d0
+    eobOut%obsErr(:,:)      = 0.0d0
+    eobOut%ensSpread(:,:)   = 0.0d0
+    eobOut%physVar(:,:)     = 0
+    eobOut%numSelected(:,:) = 0
+    eobOut%numRejected(:,:) = 0
 
   end subroutine eob_zeroOutput
 
   !--------------------------------------------------------------------------
   ! eob_updateOutput
   !--------------------------------------------------------------------------
-  subroutine eob_updateOutput(eobOut, ensObs, searchResults, codTyp, &
-                              localObsIndex, bodyIndex, vertLocation, locFun)
+  subroutine eob_updateOutput(eobOut, ensObs, searchResults, codTyp, localObsIndex, &
+                              bodyIndex, vertLocation, locFun, selectedObs)
     !
     !:Purpose:  Update the values of a struct_eobOutput variable
     !
@@ -1244,25 +1338,55 @@ CONTAINS
     integer,                intent(in)    :: bodyIndex        ! ensObs index
     real(8),                intent(in)    :: vertLocation     ! grid point vert location
     real(8),                intent(in)    :: locFun(:)        ! Localization function
+    logical,                intent(in)    :: selectedObs      ! Obs is selected or not
 
-    eobOut%distMax(codTyp)    = max(eobOut%distMax(codTyp), &
-                                     sqrt(searchResults(localObsIndex)%dis))
-    eobOut%vertBottom(codTyp) = max(eobOut%vertBottom(codTyp), &
-                                     vertLocation-ensObs%vertLocation(bodyIndex))
-    eobOut%vertTop(codTyp)    = min(eobOut%vertTop(codTyp), &
-                                     vertLocation-ensObs%vertLocation(bodyIndex))
-    eobOut%locFun(codTyp)     = eobOut%locFun(codTyp) + &
-                                locFun(localObsIndex)
-    eobOut%distMean(codTyp)   = eobOut%distMean(codTyp) + &
-                                sqrt(searchResults(localObsIndex)%dis)
-    eobOut%trace(codTyp)      = eobOut%trace(codTyp) + &
-                                locFun(localObsIndex) * &
-                                sum(ensObs%Yb_r4(:,bodyIndex)**2) * &
-                                ensObs%obsErrInv(bodyIndex)
-    eobOut%obsErr(codTyp)     = eobOut%obsErr(codTyp) + &
-                                1.0d0 / max(ensObs%obsErrInv(bodyIndex),1.0d-30)
-    eobOut%ensSpread(codTyp)  = eobOut%ensSpread(codTyp) + &
-                                sum(ensObs%Yb_r4(:,bodyIndex)**2)
+    ! Locals:
+    integer :: physVarIndex, physVarMax
+    integer :: physVar
+
+    physVarMax = size(eobOut%physVar,2)
+
+    ! Let's find physVar and its index in eobOut
+    if (tvs_isIdBurpTovs(codTyp)) then
+      physVar = ensObs%channel(bodyIndex)
+    else
+      physVar = ensObs%varNum(bodyIndex)
+    endif
+    MAXNUM_LOOP: do physVarIndex = 1, physVarMax
+      if (eobOut%physVar(codTyp,physVarIndex) == physVar) then
+        exit MAXNUM_LOOP
+      elseif (eobOut%physVar(codTyp,physVarIndex) == 0) then
+         eobOut%physVar(codTyp,physVarIndex) = physVar
+        exit MAXNUM_LOOP
+      endif
+    end do MAXNUM_LOOP
+    if (physVarIndex > physVarMax) then
+      call utl_abort('midas-letkf: physVarMax exceeded in eobOut. Increase physVarMax in eob_getLocalBodyIndices().')
+    endif
+
+    if (selectedObs) then
+      eobOut%distMax(codTyp,physVarIndex)     = max(eobOut%distMax(codTyp,physVarIndex), &
+                                               sqrt(searchResults(localObsIndex)%dis))
+      eobOut%vertBottom(codTyp,physVarIndex)  = max(eobOut%vertBottom(codTyp,physVarIndex), &
+                                               vertLocation-ensObs%vertLocation(bodyIndex))
+      eobOut%vertTop(codTyp,physVarIndex)     = min(eobOut%vertTop(codTyp,physVarIndex), &
+                                               vertLocation-ensObs%vertLocation(bodyIndex))
+      eobOut%locFun(codTyp,physVarIndex)      = eobOut%locFun(codTyp,physVarIndex) + &
+                                               locFun(localObsIndex)
+      eobOut%distMean(codTyp,physVarIndex)    = eobOut%distMean(codTyp,physVarIndex) + &
+                                               sqrt(searchResults(localObsIndex)%dis)
+      eobOut%trace(codTyp,physVarIndex)       = eobOut%trace(codTyp,physVarIndex) + &
+                                               locFun(localObsIndex) * &
+                                               sum(ensObs%Yb_r4(:,bodyIndex)**2) * &
+                                               ensObs%obsErrInv(bodyIndex)
+      eobOut%obsErr(codTyp,physVarIndex)      = eobOut%obsErr(codTyp,physVarIndex) + &
+                                               1.0d0 / max(ensObs%obsErrInv(bodyIndex),1.0d-30)
+      eobOut%ensSpread(codTyp,physVarIndex)   = eobOut%ensSpread(codTyp,physVarIndex) + &
+                                               sum(ensObs%Yb_r4(:,bodyIndex)**2)/(size(ensObs%Yb_r4,1)-1)
+      eobOut%numSelected(codTyp,physVarIndex) = eobOut%numSelected(codTyp,physVarIndex) + 1
+    else
+      eobOut%numRejected(codTyp,physVarIndex) = eobOut%numRejected(codTyp,physVarIndex) + 1
+    endif
 
   end subroutine eob_updateOutput
 
@@ -1271,9 +1395,9 @@ CONTAINS
   !--------------------------------------------------------------------------
   subroutine eob_writeOutput(eobOut, lat, lon, vertlocation, &
                              numObsSelectedByCodtyp, numObsNotSelectedByCodtyp, &
-                             numObsFound, numObsSelected)
+                             localSelectionOutput)
     !
-    !:Purpose:  Create a text file eob_glbi_XXXXX with XXXX the mpi task
+    !:Purpose:  Create a text file eob_glbi_XXXXX with XXXXX the mpi task
     !           and append the variable struct_eobOutput to the text file.
     !
     implicit none
@@ -1283,20 +1407,22 @@ CONTAINS
     real(8),                intent(in)    :: lat, lon, vertlocation       ! LETKF gridpoint location
     integer,                intent(in)    :: numObsSelectedByCodtyp(:)    ! number of selected observations for each type
     integer,                intent(in)    :: numObsNotSelectedByCodtyp(:) ! number of not selected observations for each type
-    integer,                intent(in)    :: numObsFound                  ! number of obs within the local volume
-    integer,                intent(in)    :: numObsSelected               ! number of obs selected
+    integer,                intent(in)    :: localSelectionOutput         ! output information about the selection of observations
 
     ! Locals:
-    character(len=50)                  :: outfilename          ! filename for the output
-    integer                            :: fclos, funit, ierr
-    integer                            :: codTyp
-    logical, save                      :: firstcall = .true.   ! firstcall to create the ouput and its header
+    character(len=50)   :: outfilename          ! filename for the output
+    integer             :: fclos, funit, ierr
+    integer             :: codTyp, physVarIndex
+    logical             :: file_exists
+    real(8)             :: distMax, distMean, locFun, obsErr, ensSpread
+    real(8)             :: trace, vertTop, vertBottom
+    integer             :: numSelected, numRejected
 
     write(outfilename, '(I5.5)') mmpi_myid ! we assume there are less than 100 000 mpi tasks...
     outfilename = './eob_glbi_'//trim(adjustl(outfilename))
-    if (firstcall) then
-      firstcall = .false.
-      call utl_open_asciifile(outfilename,funit)
+    inquire(file=trim(outfilename), exist=file_exists)
+    call utl_open_asciifile(outfilename,funit)
+    if (.not. file_exists) then
       write(funit,'(12(A,1X))') 'gdp', &
             'lat', &
             'lon', &
@@ -1311,6 +1437,7 @@ CONTAINS
             'sumtrace'
       write(funit,'(12(A,1X))') 'typ', &
             'codtyp', &
+            'physvar', &
             'numsel', &
             'numrej', &
             'dist', &
@@ -1321,8 +1448,6 @@ CONTAINS
             'sumtrace', &
             'meanerr', &
             'meanspd'
-    else
-      call utl_open_asciifile(outfilename,funit)
     endif
 
     ! generic information about the gridpoint
@@ -1333,36 +1458,74 @@ CONTAINS
           maxval(eobOut%distMax), &
           maxval(eobOut%vertBottom), &
           minval(eobOut%vertTop), &
-          numObsFound, &
-          numObsSelected, &
-          sum(eobOut%distMean) / real(max(1,numObsSelected)), &
-          sum(eobOut%locFun)   / real(max(1,numObsSelected)), &
+          sum(eobOut%numSelected) + sum(eobOut%numRejected), &
+          sum(eobOut%numSelected), &
+          sum(eobOut%distMean) / real(max(1,sum(eobOut%numSelected))), &
+          sum(eobOut%locFun)   / real(max(1,sum(eobOut%numSelected))), &
           sum(eobOut%trace)
-    ! followed by more detailed information for each observation type
-    do codTyp = 1, size(numObsSelectedByCodtyp)
-      if ((numObsSelectedByCodtyp(codTyp) + numObsNotSelectedByCodtyp(codTyp)) /= 0) then
-        eobOut%distMean(codTyp)  = eobOut%distMean(codTyp) /  &
-                                   real(max(1,numObsSelectedByCodtyp(codTyp)))
-        eobOut%locFun(codTyp)    = eobOut%locFun(codTyp) /    &
-                                   real(max(1,numObsSelectedByCodtyp(codTyp)))
-        eobOut%obsErr(codTyp)    = eobOut%obsErr(codTyp) /    &
-                                   real(max(1,numObsSelectedByCodtyp(codTyp)))
-        eobOut%ensSpread(codTyp) = eobOut%ensSpread(codTyp) / &
-                                   real(max(1,numObsSelectedByCodtyp(codTyp)))
-        write(funit,'(*(A3,1X,I3,2(1X,I7),1X,F12.2,2(1X,F7.2),1X,F12.2,4(1X,ES9.2)))') 'typ', &
+
+    ! assemble by codtyp
+    if (localSelectionOutput == 1) then
+      do codTyp = 1, size(numObsSelectedByCodtyp)
+        if ((numObsSelectedByCodtyp(codTyp) + numObsNotSelectedByCodtyp(codTyp)) /= 0) then
+          numSelected  = sum(eobOut%numSelected(codTyp,:))
+          numRejected  = sum(eobOut%numRejected(codTyp,:))
+          distMax      = maxval(eobOut%distMax(codTyp,:))
+          vertBottom   = minval(eobOut%vertBottom(codTyp,:))
+          vertTop      = maxval(eobOut%vertTop(codTyp,:))
+          distMean     = sum(eobOut%distMean(codTyp,:))  / real(max(1,numSelected))
+          locFun       = sum(eobOut%locFun(codTyp,:))    / real(max(1,numSelected))
+          trace        = sum(eobOut%trace(codTyp,:))
+          obsErr       = sum(eobOut%obsErr(codTyp,:))    / real(max(1,numSelected))
+          ensSpread    = sum(eobOut%ensSpread(codTyp,:)) / real(max(1,numSelected))
+          write(funit,'(*(A3,1X,I3,1X,I5,2(1X,I7),1X,F12.2,2(1X,F7.2),1X,F12.2,4(1X,ES9.2)))') 'typ', &
               codTyp, &
-              numObsSelectedByCodtyp(codTyp), &
-              numObsNotSelectedByCodtyp(codTyp), &
-              eobOut%distMax(codTyp), &
-              eobOut%vertBottom(codTyp), &
-              eobOut%vertTop(codTyp), &
-              eobOut%distMean(codTyp), &
-              eobOut%locFun(codTyp), &
-              eobOut%trace(codTyp), &
-              eobOut%obsErr(codTyp), &
-              eobOut%ensSpread(codTyp)
-      end if
-    end do
+              0, &
+              numSelected, &
+              numRejected, &
+              distMax, &
+              vertBottom, &
+              vertTop, &
+              distMean, &
+              locFun, &
+              trace, &
+              obsErr, &
+              ensSpread
+        end if
+      end do
+    ! assemble by (codtyp,physvar)
+    else if (localSelectionOutput == 2) then
+      do codTyp = 1, size(numObsSelectedByCodtyp)
+        if ((numObsSelectedByCodtyp(codTyp) + numObsNotSelectedByCodtyp(codTyp)) /= 0) then
+          ! each line in the output file is a pair (codtyp,physvar)
+          do physVarIndex = 1, count(eobOut%physvar(codTyp,:)/=0)
+            distMean  = eobOut%distMean(codTyp,physVarIndex) /  &
+                              real(max(1,eobOut%numSelected(codTyp,physVarIndex)))
+            locFun    = eobOut%locFun(codTyp,physVarIndex) /    &
+                              real(max(1,eobOut%numSelected(codTyp,physVarIndex)))
+            obsErr    = eobOut%obsErr(codTyp,physVarIndex) /    &
+                              real(max(1,eobOut%numSelected(codTyp,physVarIndex)))
+            ensSpread = eobOut%ensSpread(codTyp,physVarIndex) / &
+                              real(max(1,eobOut%numSelected(codTyp,physVarIndex)))
+            write(funit,'(*(A3,1X,I3,1X,I5,2(1X,I7),1X,F12.2,2(1X,F7.2),1X,F12.2,4(1X,ES9.2)))') 'typ', &
+                codTyp, &
+                eobOut%physVar(codTyp,physVarIndex), &
+                eobOut%numSelected(codTyp,physVarIndex), &
+                eobOut%numRejected(codTyp,physVarIndex), &
+                eobOut%distMax(codTyp,physVarIndex), &
+                eobOut%vertBottom(codTyp,physVarIndex), &
+                eobOut%vertTop(codTyp,physVarIndex), &
+                distMean, &
+                locFun, &
+                eobOut%trace(codTyp,physVarIndex), &
+                obsErr, &
+                ensSpread
+          end do
+        end if
+      end do
+    else
+      call utl_abort('eob_writeOutput: localSelectionOutput value should be 1 or 2.')
+    endif
 
     ierr = fclos(funit)
 
@@ -1381,6 +1544,7 @@ CONTAINS
     call obs_extractObsRealHeaderColumn(ensObs%lon, ensObs%obsSpaceData, OBS_LON)
     call obs_extractObsRealBodyColumn(ensObs%obsValue, ensObs%obsSpaceData, OBS_VAR)
     call obs_extractObsIntHeaderColumn(ensObs%codTyp, ensObs%obsSpaceData, OBS_ITY)
+    call obs_extractObsIntBodyColumn(ensObs%varNum, ensObs%obsSpaceData, OBS_VNM)
 
   end subroutine eob_setLatLonObsCod
 
@@ -1575,7 +1739,7 @@ CONTAINS
     integer          :: obsIndex, headerIndex, channelIndex, numTovsLevels, sensorIndex
     integer          :: levIndex, levIndexBelow, levIndexAbove, nLev_M
     integer          :: varNumber(ensObs%numObs), obsVcoCode(ensObs%numObs), codType(ensObs%numObs)
-    real(8)          :: obsHeight, interpFactor, obsPPP(ensObs%numObs)
+    real(8)          :: obsHeight, interpFactor, minDepthColumnMeanTrl, obsPPP(ensObs%numObs)
     real(8), pointer :: sfcPres_ptr(:,:), presM_ptr(:,:), heightM_ptr(:,:)
     type(rttov_profile), pointer :: profiles(:)
     type(struct_vco),    pointer :: vco_ptr
@@ -1587,6 +1751,11 @@ CONTAINS
     call obs_extractObsIntBodyColumn(varNumber, ensObs%obsSpaceData, OBS_VNM)
     call obs_extractObsIntBodyColumn(obsVcoCode, ensObs%obsSpaceData, OBS_VCO)
     call obs_extractObsIntHeaderColumn(codType, ensObs%obsSpaceData, OBS_ITY)
+
+    if (ensObs%typeVertCoord == 'depth') then
+      vco_ptr => col_getVco(columnMeanTrl)
+      minDepthColumnMeanTrl = minval(vco_ptr%depths(:))
+    end if
 
     if (ensObs%typeVertCoord == 'logPressure') then
 
@@ -1686,6 +1855,7 @@ CONTAINS
         channelIndex = max(0,min(channelIndex,tvs_maxChannelNumber+1))
         channelIndex = channelIndex - tvs_channelOffset(sensorIndex)
         channelIndex = utl_findloc(tvs_ichan(:,sensorIndex), channelIndex)
+        ensObs%channel(obsIndex) = channelIndex
         if (channelIndex > 0 .and. ensObs%assFlag(obsIndex)==1) then
           call max_transmission(tvs_transmission(headerIndex), numTovsLevels, &
                                 channelIndex, profiles(headerIndex)%p_half, ensObs%vertLocation(obsIndex))
@@ -1697,15 +1867,17 @@ CONTAINS
           ensObs%vertLocation(obsIndex) = log(500.0D2)
         end if
 
-      else if (varNumber(obsIndex) == BUFR_SST) then
+      else if (varNumber(obsIndex) == bufr_sst   .or. &
+               varNumber(obsIndex) == bufr_tprof .or. &
+               varNumber(obsIndex) == bufr_sprof) then
 
         if (ensObs%typeVertCoord /= 'depth') then
-          call utl_abort('eob_setVertLocation: SST obs only compatible with ocean depth coordinate')
+          call utl_abort('eob_setVertLocation: Ocean obs only compatible with ocean depth coordinate')
         end if
 
-        ! SST observations
-        vco_ptr => col_getVco(columnMeanTrl)
-        ensObs%vertLocation(obsIndex) = minval(vco_ptr%depths(:))
+        ! Ocean observations
+        ! The variable 'minDepthColumnMeanTrl' is only initialized if ensObs%typeVertCoord == 'depth'
+        ensObs%vertLocation(obsIndex) = minDepthColumnMeanTrl
 
       else if(ensObs%assFlag(obsIndex)==1) then
 
@@ -1759,7 +1931,9 @@ CONTAINS
     call obs_extractObsRealBodyColumn_r4(ensObs%Yb_r4(memberIndex,:), ensObs%obsSpaceData, OBS_OMP)
 
     ! now compute HX = Y - (Y-HX)
-    ensObs%Yb_r4(memberIndex,:) = ensObs%obsValue(:) - ensObs%Yb_r4(memberIndex,:)
+    ! TODO: simplify the floating point precision conversions
+    !    ensObs%Yb_r4(memberIndex,:) = real(ensObs%obsValue(:),4) - ensObs%Yb_r4(memberIndex,:)
+    ensObs%Yb_r4(memberIndex,:) = real( ensObs%obsValue(:) - real(ensObs%Yb_r4(memberIndex,:),8), 4)
 
   end subroutine eob_setYb
 
@@ -1782,7 +1956,9 @@ CONTAINS
     call obs_extractObsRealBodyColumn_r4(ensObs%Ya_r4(memberIndex,:), ensObs%obsSpaceData, obsColumnName)
 
     ! now compute HX = Y - (Y-HX)
-    ensObs%Ya_r4(memberIndex,:) = ensObs%obsValue(:) - ensObs%Ya_r4(memberIndex,:)
+    ! TODO: simplify the floating point precision conversions
+    !    ensObs%Ya_r4(memberIndex,:) = real(ensObs%obsValue(:),4) - ensObs%Ya_r4(memberIndex,:)
+    ensObs%Ya_r4(memberIndex,:) = real( ensObs%obsValue(:) - real(ensObs%Ya_r4(memberIndex,:),8), 4)
 
   end subroutine eob_setYa
 
@@ -1874,8 +2050,10 @@ CONTAINS
     integer :: obsIndex
 
     do obsIndex = 1, ensObs%numObs
-      ensObs%meanYb(obsIndex) = sum(ensObs%Yb_r4(:,obsIndex)) / ensObs%numMembers
-      ensObs%Yb_r4(:,obsIndex) = ensObs%Yb_r4(:,obsIndex) - ensObs%meanYb(obsIndex)
+      ensObs%meanYb(obsIndex) = real(sum(ensObs%Yb_r4(:,obsIndex)) / ensObs%numMembers, 8)
+      ! TODO: simplify the floating point precision conversions
+      !   ensObs%Yb_r4(:,obsIndex) = ensObs%Yb_r4(:,obsIndex) - real(ensObs%meanYb(obsIndex),4)
+      ensObs%Yb_r4(:,obsIndex) = real( real(ensObs%Yb_r4(:,obsIndex),8) - ensObs%meanYb(obsIndex) ,4)
     end do
 
     ensObs%meanRemoved = .true.
@@ -1908,9 +2086,12 @@ CONTAINS
     allocate(ensObs%randPert_r4(ensObs%numMembers,ensObs%numObs))
 
     do obsIndex = 1, ensObs%numObs
-      sigObs = obs_bodyElem_r(ensObs%obsSpaceData, OBS_OER, obsIndex)
+      sigObs = real(obs_bodyElem_r(ensObs%obsSpaceData, OBS_OER, obsIndex), 4)
       do memberIndex = 1, ensObs%numMembers
-        ensObs%randPert_r4(memberIndex,obsIndex) = sigObs * rng_gaussian()
+        ! TODO: simplify the floating point precision conversions
+        !    ensObs%randPert_r4(memberIndex,obsIndex) = sigObs * real(rng_gaussian(),4)
+        ! or rng_gaussian() could also provide a 'real(4)' directly.
+        ensObs%randPert_r4(memberIndex,obsIndex) = real( real(sigObs,8) * rng_gaussian(), 4)
       end do
 
       meanRandPert = sum(ensObs%randPert_r4(:,obsIndex)) / real(ensObs%numMembers,4)
@@ -1996,11 +2177,11 @@ CONTAINS
 
       do bodyIndex = bodyIndexBeg, bodyIndexEnd
         if (obs_bodyElem_i(ensObs%obsSpaceData, OBS_ASS, bodyIndex) == obs_notAssimilated) cycle
-        sigo = obs_bodyElem_r(ensObs%obsSpaceData, OBS_OER, bodyIndex)
-        sigb = obs_bodyElem_r(ensObs%obsSpaceData, OBS_HPHT, bodyIndex)
+        sigo = real(obs_bodyElem_r(ensObs%obsSpaceData, OBS_OER, bodyIndex), 4)
+        sigb = real(obs_bodyElem_r(ensObs%obsSpaceData, OBS_HPHT, bodyIndex), 4)
         ! cut off at reject_limit standard deviations
         sig = reject_limit*(sigo**2 + sigb**2)**0.5
-        omp = abs(obs_bodyElem_r(ensObs%obsSpaceData, OBS_OMP, bodyIndex))
+        omp = real(abs(obs_bodyElem_r(ensObs%obsSpaceData, OBS_OMP, bodyIndex)), 4)
         if (omp > sig) then
           call obs_bodySet_i(ensObs%obsSpaceData, OBS_ASS, bodyIndex, obs_notAssimilated)
           call flg_setFlag(ensObs%obsSpaceData, bodyIndex, flg_09rejBgck)

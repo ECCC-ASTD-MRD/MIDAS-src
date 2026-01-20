@@ -400,7 +400,8 @@ module bMatrixChem_mod
     allocate(zsp(bgStats%numVarLev,2,mymCount))
     allocate(zsp2(bgStats%numVarLev,2,mymCount))
 
-    !$OMP PARALLEL DO PRIVATE(jn,jm,levelIndex,ila_mpiglobal,ila_mpilocal,zsp2,zsp,icount)
+    !$OMP PARALLEL DO PRIVATE(jn,jm,levelIndex,ila_mpiglobal,ila_mpilocal, &
+    !$OMP  zsp2,zsp,icount)
     do jn = mynBeg, mynEnd, mynSkip
 
       icount = 0
@@ -541,7 +542,8 @@ module bMatrixChem_mod
     allocate(zsp(bgStats%numVarLev,2,mymCount))
     allocate(zsp2(bgStats%numVarLev,2,mymCount))
 
-    !$OMP PARALLEL DO PRIVATE(JN,JM,levelIndex,ILA_MPILOCAL,ILA_MPIGLOBAL,zsp,zsp2,icount)
+    !$OMP PARALLEL DO PRIVATE(JN,JM,levelIndex,ILA_MPILOCAL,ILA_MPIGLOBAL,zsp, &
+    !$OMP  zsp2,icount)
     do jn = mynBeg, mynEnd, mynSkip
 
       icount = 0
@@ -965,7 +967,7 @@ module bMatrixChem_mod
 
     ! Locals:
     real(8), allocatable :: cv_maxmpilocal(:)
-    real(8), pointer :: cv_allmaxmpilocal(:,:) => null()
+    real(8), pointer :: cv_allmaxmpilocal(:,:)
     integer, allocatable :: allnBeg(:),allnEnd(:),allnSkip(:)
     integer, allocatable :: allmBeg(:),allmEnd(:),allmSkip(:)
     integer :: levelIndex, jn, jm, jproc, ila_mpiglobal, jdim_mpilocal, jdim_mpiglobal, cvDim_maxmpilocal
@@ -1095,7 +1097,7 @@ module bMatrixChem_mod
 
     ! Locals:
     real(4), allocatable :: cv_maxmpilocal(:)
-    real(4), pointer :: cv_allmaxmpilocal(:,:) => null()
+    real(4), pointer :: cv_allmaxmpilocal(:,:)
     integer, allocatable :: allnBeg(:),allnEnd(:),allnSkip(:)
     integer, allocatable :: allmBeg(:),allmEnd(:),allmSkip(:)
     integer :: levelIndex, jn, jm, jproc, ila_mpiglobal, jdim_mpilocal, jdim_mpiglobal, cvDim_maxmpilocal

@@ -4,7 +4,7 @@ module tovs_mod
   !
   !:Purpose:  Derived types, public variables and procedures related to RTTOV
   !
-  
+
   use rttovInterfaces_mod
   use rttov_types, only :           &
        rttov_coefs                 ,&
@@ -65,7 +65,7 @@ module tovs_mod
        flux_conv_none              ,&
        flux_conv_rain              ,&
        flux_conv_snow
-  
+
   use rttov_kinds, only : jpim, jplm, jprv
   use rttov_emis_atlas_mod
   use midasMpi_mod
@@ -76,7 +76,7 @@ module tovs_mod
   use mathPhysConstants_mod
   use climatologies_mod
   use bufr_mod
-  use columnData_mod 
+  use columnData_mod
   use verticalCoord_mod
   use codePrecision_mod
   use humidityLimits_mod
@@ -106,7 +106,7 @@ module tovs_mod
   public :: tvs_useSfcEmissObsSpace, tvs_emis_read_climatology, tvs_pcnt_box
   public :: tvs_rttov_tl, tvs_rttov_ad, tvs_rttov_k
   public :: tvs_checkAllskyChanNum, tvs_isChanNumInAllskyNamtovList
-  
+
   type surface_params
     real(8)   :: albedo   ! surface albedo (0-1)
     real(8)   :: ice      ! ice cover (0-1)
@@ -148,7 +148,7 @@ module tovs_mod
   type(surface_params), public, protected, allocatable :: tvs_surfaceParameters(:) ! surface parameters
   type(rttov_transmission), public, protected , allocatable :: tvs_transmission(:) ! transmittances all profiles for HIR quality control
   type(rttov_coefs), public, protected, allocatable         :: tvs_coefs(:)      ! rttov coefficients
-  type(rttov_options), public, protected, allocatable       :: tvs_opts(:)       ! rttov options  
+  type(rttov_options), public, protected, allocatable       :: tvs_opts(:)       ! rttov options
   type(rttov_radiance), public, protected, allocatable      :: tvs_radiance(:)   ! radiances organized by profile
 
   ! Private module parameters
@@ -162,7 +162,7 @@ module tovs_mod
 
   ! Private module variables
   logical :: tvs_useO3FromTrials ! Determine if ozone model field (.true.) or climatology (.false.) is used
-  logical :: tvs_useO3FromTrials_tl ! Determine if ozone if part of assimilation control variable 
+  logical :: tvs_useO3FromTrials_tl ! Determine if ozone if part of assimilation control variable
   integer :: tvs_maxNumberOfRadiances ! Max no of computed radiances for one sensor
   integer :: tvs_numMWInstrumUsingCLW
   integer :: tvs_numMWInstrumHydro
@@ -185,8 +185,8 @@ module tovs_mod
   character(len=8) :: radiativeTransferCode            ! RadiativeTransferCode : TOVS radiation model used
   real(8), allocatable :: tvs_emissivityFromTrl(:,:) ! Surface emissivities extracted from trial
   ! High resolution surface fields
-  integer :: surfaceType(kslon,kslat)  
-  real(8) :: waterFraction(kslon,kslat) 
+  integer :: surfaceType(kslon,kslat)
+  real(8) :: waterFraction(kslon,kslat)
   type(rttov_profile), target, allocatable :: tvs_profiles_nl(:)    ! all profiles on trial vertical coordinate for nl obs operator
   type(rttov_profile), target, allocatable :: tvs_profiles_tlad(:)  ! all profiles on increments vertical coordinates for linearized obs. operator
 
@@ -219,7 +219,7 @@ contains
     implicit none
 
     ! Arguments:
-    integer, intent(in) :: maxChannelNumber  ! maximum number of channels for all sensors 
+    integer, intent(in) :: maxChannelNumber  ! maximum number of channels for all sensors
 
     allocate(tvs_emissivity(maxChannelNumber,tvs_headerEnd))
 
@@ -228,9 +228,9 @@ contains
   !--------------------------------------------------------------------------
   !  validateRttovVariable
   !--------------------------------------------------------------------------
-  subroutine validateRttovVariable(value, variableName, obsSpaceData, headerIndex, minimum_opt, maximum_opt) 
+  subroutine validateRttovVariable(value, variableName, obsSpaceData, headerIndex, minimum_opt, maximum_opt)
     !
-    ! :Purpose:  check variable validity for RTTOV, 
+    ! :Purpose:  check variable validity for RTTOV,
     !            if invalid replace by acceptable value and reject
     !
     implicit none
@@ -239,7 +239,7 @@ contains
     real(8),           intent(inout) :: value           ! value of the RTTOV input variable to check for validity
     character(len=*),  intent(in)    :: variableName    ! Name of the checked variable for output in listings
     type(struct_obs),  intent(inout) :: obsSpaceData    ! obsSpaceData object
-    integer,           intent(in)    :: headerIndex     ! observation index in obsSpaceData header table 
+    integer,           intent(in)    :: headerIndex     ! observation index in obsSpaceData header table
     real(8), optional, intent(in)    :: minimum_opt     ! Minimum acceptable value
     real(8), optional, intent(in)    :: maximum_opt     ! Maximum acceptable value
 
@@ -251,13 +251,13 @@ contains
     else
       minimum = - huge(0.d0)
     end if
-    
+
     if (present(maximum_opt)) then
       maximum = maximum_opt
     else
       maximum = huge(0.d0)
     end if
-    
+
     if (value < minimum .or. value > maximum) then
       write(*,*) 'validateRttovVariable: !!! WARNING !!!'
       write(*,*) 'validateRttovVariable: INVALID ' // trim(variableName)
@@ -273,9 +273,9 @@ contains
   !--------------------------------------------------------------------------
   !  validateRttovProfile
   !--------------------------------------------------------------------------
-  subroutine validateRttovProfile(profile, profileName, minimum, maximum, obsSpaceData, headerIndex) 
+  subroutine validateRttovProfile(profile, profileName, minimum, maximum, obsSpaceData, headerIndex)
     !
-    ! :Purpose:  check profile validity for RTTOV, 
+    ! :Purpose:  check profile validity for RTTOV,
     !            if invalid replace by acceptable value(s) and reject
     !
     implicit none
@@ -291,9 +291,9 @@ contains
     ! Locals:
     logical                         :: ltest(size(profile))
     integer                         :: levelIndex
-    
+
     ltest(:) = (profile(:) > maximum .or. profile(:) < minimum)
-    
+
     if (any(ltest)) then
       write(*,*) 'validateRttovProfile: !!! WARNING !!!'
       write(*,*) 'validateRttovProfile: some INVALID ' // trim(profileName)
@@ -303,14 +303,14 @@ contains
           write(*,*) 'validateRttovProfile: ', profile(levelIndex), &
               'should be between ', minimum, ' and ', maximum
           profile(levelIndex) = max(minimum, min(profile(levelIndex), maximum) )
-          write(*,*) 'validateRttovProfile: replaced with ', profile(levelIndex) 
+          write(*,*) 'validateRttovProfile: replaced with ', profile(levelIndex)
         end if
       end do
       call rejectObs(obsSpaceData, headerIndex)
     end if
-    
+
   end subroutine validateRttovProfile
-  
+
   !--------------------------------------------------------------------------
   ! rejectObs
   !--------------------------------------------------------------------------
@@ -326,16 +326,16 @@ contains
 
     ! Locals:
     integer :: bodyIndex
-    
+
     call obs_set_current_body_list(obsSpaceData, headerIndex)
-    BODY:do 
+    BODY:do
       bodyIndex = obs_getBodyIndex(obsSpaceData)
       if (bodyIndex < 0) exit BODY
       call obs_bodySet_i(obsSpaceData, OBS_ASS, bodyIndex, obs_notAssimilated)
     end do BODY
-    
+
   end subroutine rejectObs
-  
+
   !--------------------------------------------------------------------------
   ! tvs_setupAlloc
   !--------------------------------------------------------------------------
@@ -347,7 +347,7 @@ contains
 
     ! Arguments:
     type(struct_obs), intent(inout) :: obsSpaceData  ! obsSpaceData structure
-    
+
     ! Locals:
     integer :: satelliteCode, instrumentCode, iplatform, isat, instrum
     integer :: idatyp, sensorIndex
@@ -366,7 +366,7 @@ contains
     logical :: atmsStyle
     integer :: extensionIndex
     integer, parameter :: nExtensions = 3
-    character(len=4), parameter :: extensionList(nExtensions) = ['.bin', '.dat', '.nc '] 
+    character(len=4), parameter :: extensionList(nExtensions) = ['.bin', '.dat', '.nc ']
 
     if (tvs_nsensors == 0) return
 
@@ -374,7 +374,7 @@ contains
     !      Construct a list of channels for each sensor.
     !      Construct a list of sensor number for each profile
 
-    write(*,*) 'tvs_setupAlloc: Starting' 
+    write(*,*) 'tvs_setupAlloc: Starting'
 
     allocate(tvs_nchan(tvs_nsensors))
     allocate(tvs_ichan(tvs_maxNumberOfChannels,tvs_nsensors))
@@ -384,7 +384,7 @@ contains
     allocate(tvs_isReallyPresentMpiGlobal(tvs_nsensors))
     allocate(sensorTotalNumberOfProfiles(tvs_nsensors))
 
-    tvs_nchan(:) = 0 
+    tvs_nchan(:) = 0
     tvs_ichan(:,:) = 0
     sensorTotalNumberOfProfiles(:) = 0
     tvs_isReallyPresent(:) = .true.
@@ -406,7 +406,7 @@ contains
         cycle HEADER   ! Proceed to the next headerIndex
       end if
       tvs_headerEnd = headerIndex
-     
+
       !    Construct list of channels for each sensor:
       !          map burp satellite info to RTTOV platform and satellite.
       satelliteCode = obs_headElem_i(obsSpaceData,OBS_SAT,headerIndex)
@@ -443,7 +443,7 @@ contains
       ! Loop over all body indices (still in the 'TO' family)
       ! Set the body list & start at the beginning of the list
       call obs_set_current_body_list(obsSpaceData, headerIndex)
-      BODY: do 
+      BODY: do
         bodyIndex = obs_getBodyIndex(obsSpaceData)
         if (bodyIndex < 0) exit BODY
         if (nosensor > 0) then
@@ -454,34 +454,34 @@ contains
               tvs_nchan(nosensor) = tvs_nchan(nosensor) + 1
               tvs_ichan(tvs_nchan(nosensor),nosensor) = channelNumber
             end if
-            
+
             if (tvs_debug .and. mmpi_myid == 0 .and. &
                  trim(tvs_instrumentName(nosensor)) == 'AMSUA') then
               write(*,*) 'test channelNumber:', headerIndex, bodyIndex, nosensor, &
                    tvs_satelliteName(nosensor), channelNumber, channelIndex
             end if
           end if
-        else           
+        else
           ! set to notAssimilated if instrument not in NAMTOV namelist
           call obs_bodySet_i(obsSpaceData, OBS_ASS, bodyIndex, obs_notAssimilated)
         end if
       end do BODY
-    end do HEADER    
-   
+    end do HEADER
+
     tvs_maxNumberOfRadiances = maxval(tvs_nchan(:) * sensorTotalNumberOfProfiles(:))
     deallocate(sensorTotalNumberOfProfiles)
 
-    if (.not. tvs_userDefinedDoAzimuthCorrection) then 
-      ! tvs_doAzimuthCorrection user defined values will be overwriten by the old default values 
+    if (.not. tvs_userDefinedDoAzimuthCorrection) then
+      ! tvs_doAzimuthCorrection user defined values will be overwriten by the old default values
       do sensorIndex = 1, tvs_nsensors
         tvs_doAzimuthCorrection(sensorIndex) = ( tvs_platforms(sensorIndex) /= platform_id_eos .and. &
-             ( tvs_instruments(sensorIndex) == inst_id_amsua .or. tvs_instruments(sensorIndex) == inst_id_mhs )  )     
+             ( tvs_instruments(sensorIndex) == inst_id_amsua .or. tvs_instruments(sensorIndex) == inst_id_mhs )  )
       end do
       if (mmpi_myId == 0) write(*,*) ' tvs_setupAlloc: Warning tvs_doAzimuthCorrection user defined values overwriten by the old default values'
     end if
 
-    if (.not. tvs_userDefinedIsAzimuthValid) then 
-      ! tvs_isAzimuthValid  user defined values will be overwriten by the current default values 
+    if (.not. tvs_userDefinedIsAzimuthValid) then
+      ! tvs_isAzimuthValid  user defined values will be overwriten by the current default values
       do sensorIndex = 1, tvs_nsensors
         tvs_isAzimuthValid(sensorIndex) = .not. ( tvs_isInstrumGeostationary(tvs_instruments(sensorIndex)) )
       end do
@@ -496,7 +496,7 @@ contains
              tvs_doAzimuthCorrection(sensorIndex), tvs_isAzimuthValid(sensorIndex)
       end do
     end if
-    
+
     ! Sort list of channels in ascending order.Also force at least one channel, if none are found.
     do sensorIndex = 1, tvs_nsensors
       call isort(tvs_ichan(:,sensorIndex),tvs_nchan(sensorIndex))
@@ -508,20 +508,20 @@ contains
     end do
 
     write(*,*) ' tvs_setupAlloc: tvs_headerEnd = ', tvs_headerEnd
-    
+
     allocate(ichanMpiGlobal(tvs_maxNumberOfChannels,tvs_nsensors))
     do sensorIndex = 1, tvs_nsensors
       call tvs_getCommonChannelSet(tvs_ichan(:,sensorIndex),tvs_nchanMpiGlobal(sensorIndex), ichanMpiGlobal(:,sensorIndex))
       write(*,*) 'sensorIndex,tvs_nchan(sensorIndex),tvs_nchanMpiGlobal(sensorIndex)', sensorIndex, tvs_nchan(sensorIndex),tvs_nchanMpiGlobal(sensorIndex)
     end do
     deallocate(ichanMpiGlobal)
-    
+
     if (mmpi_myid == 0) then
       allocate(logicalBuffer(mmpi_nprocs))
     else
       allocate(logicalBuffer(1))
     end if
-    
+
     do sensorIndex = 1, tvs_nsensors
       call mmpi_gather( tvs_isReallyPresent( sensorIndex ) , logicalBuffer )
       if (mmpi_myid == 0) then
@@ -532,9 +532,9 @@ contains
       end if
       call mmpi_bcast( tvs_isReallyPresentMpiGlobal ( sensorIndex ) )
     end do
-    
+
     deallocate(logicalBuffer)
-    
+
     if (tvs_debug .and. mmpi_myid == 0) then
       do sensorIndex = 1, tvs_nsensors
         write(*,*) 'sensorIndex, tvs_instrumentName(sensorIndex), tvs_satelliteName(sensorIndex)'
@@ -543,7 +543,7 @@ contains
         write(*,*) tvs_channelOffset(sensorIndex), tvs_nchan(sensorIndex)
         write(*,*) 'tvs_ichan(1:tvs_nchan(sensorIndex),sensorIndex)'
         write(*,*) tvs_ichan(1:tvs_nchan(sensorIndex),sensorIndex)
-        write(*,*) 
+        write(*,*)
       end do
     end if
 
@@ -568,8 +568,8 @@ contains
                                           tvs_isInstrumHydro(tvs_instruments(sensorIndex)))
 
         !Special care is needed for intruments similar to ATMS for which we do both clw and hydro
-        atmsStyle = runObsOperatorWithClw .and. runObsOperatorWithHydrometeors 
-        
+        atmsStyle = runObsOperatorWithClw .and. runObsOperatorWithHydrometeors
+
         !< General configuration options
         tvs_opts(sensorIndex) % config % apply_reg_limits = .true. ! if true application of profiles limits
         tvs_opts(sensorIndex) % config % verbose = .false. ! verbose output
@@ -583,8 +583,8 @@ contains
         tvs_opts(sensorIndex) % rt_all % solar = .false.  ! to model solar component in the near IR (2000 cm-1 et plus)
         !tvs_opts(sensorIndex) % rt_ir % addclouds = .false. ! to account for scattering due to clouds
         tvs_opts(sensorIndex) % surface % ir_sea_emis_model = 2 ! ISEM (ir_sea_emis_model 1) useful for GEORAD
-                                                                ! 2 selects IREMIS which is more sophisticated 
-        tvs_opts(sensorIndex) % pcrttov % enable_pcrttov = .false. ! to carry out principal component calculations 
+                                                                ! 2 selects IREMIS which is more sophisticated
+        tvs_opts(sensorIndex) % pcrttov % enable_pcrttov = .false. ! to carry out principal component calculations
         tvs_opts(sensorIndex) % pcrttov % rec_rad = .false. ! to reconstruct radiances from principal components
         !< MW RT options
         tvs_opts(sensorIndex) % clw_absorption % clw_data = tvs_isInstrumUsingCLW(tvs_instruments(sensorIndex)) ! disponibilite du profil d'eau liquide
@@ -600,15 +600,15 @@ contains
         tvs_opts(sensorIndex) % rt_all % co_data  = .false.
         tvs_opts(sensorIndex) % rt_all % ch4_data = .false.
 
-        if (runObsOperatorWithHydrometeors) then  
+        if (runObsOperatorWithHydrometeors) then
           tvs_opts(sensorIndex) % surface % use_foam_fraction = .false.
           tvs_opts(sensorIndex) % scatt % hydrometeors =.true.
         end if
-        
+
         errorStatus = errorStatus_success
         call utl_tmg_start(16,'----RttovSetup')
         write(*,*) ' sensorIndex,tvs_nchan(sensorIndex)', sensorIndex, tvs_nchan(sensorIndex)
-        
+
         path = './'
         fullNameWithPath1 = 'NOTFOUND'
         fullNameWithPath2 = 'NOTFOUND'
@@ -641,7 +641,7 @@ contains
             end if
           end if
         end if
-        
+
         write(*,*) 'tvs_setupAlloc: calling rttov_read_coefs with path= ', trim(path)
         call rttov_read_coefs(                              &
             errorStatus,                                    &! out
@@ -650,7 +650,7 @@ contains
             instrument=tvs_listSensors(:,sensorIndex),      &! in
             path=path,                                      &
             channels=tvs_ichan(1:tvs_nchan(sensorIndex),sensorIndex) ) ! in option
-        
+
         if (errorStatus /= errorStatus_success) then
           write(*,*) 'rttov_read_coefs: fatal error reading coefficients',errorStatus,sensorIndex,tvs_listSensors(1:3,sensorIndex)
           call utl_abort('tvs_setupAlloc')
@@ -660,7 +660,7 @@ contains
           errorStatus = ram_remove(fullNameWithPath1)
           if (runObsOperatorWithHydrometeors) errorStatus = ram_remove(fullNameWithPath2)
         end if
-       
+
         call utl_tmg_stop(16)
 
         tvs_opts(sensorIndex) % rt_all % o3_data = ( tvs_coefs(sensorIndex) % coef % nozone > 0 ) ! profil d'ozone disponible
@@ -675,7 +675,7 @@ contains
         end if
         if (atmsStyle) tvs_opts(sensorIndex) % clw_absorption % clw_data = .true.
       end do
-      
+
       !   4. Memory allocations for radiative tranfer model variables
 
       ! Radiance by profile
@@ -690,7 +690,7 @@ contains
       end do
 
     end if !if (radiativeTransferCode == 'RTTOV')
-  
+
     write(*,*) 'Leaving tvs_setupAlloc'
 
   end subroutine tvs_setupAlloc
@@ -701,8 +701,8 @@ contains
   subroutine tvs_getProfile(profiles, profileType)
     !
     ! :Purpose: sets profiles as a pointer of type rttov_profile
-    !           based on profileType equal to nl or tlad. 
-    ! 
+    !           based on profileType equal to nl or tlad.
+    !
     implicit none
 
     ! Arguments:
@@ -726,7 +726,7 @@ contains
   subroutine tvs_allocTransmission(nlv_T)
     !
     ! :Purpose: Allocate the global rttov transmission structure used
-    !           when this is needed for some purpose (e.g. used in 
+    !           when this is needed for some purpose (e.g. used in
     !           LETKF to determine peak pressure level of each radiance
     !           channel for vertical localization).
     !
@@ -792,7 +792,7 @@ contains
     logical :: oldFashionIRLandEmiss ! if .true. use of the old CERES based land emissivity instead of Borbas 2xxx
     logical :: irEmissAngularCorrection ! apply emissivity angular correction for hyperspectral IR when using RTTOV built-in land emissivity atlas
     logical :: useWaterFraction ! use of water fraction to compute hyperspectral IR surface emissivity when using RTTOV built-in land emissivity atlas
-    
+
     namelist /NAMTOV/ nsensors, csatid, cinstrumentid
     namelist /NAMTOV/ ldbgtov,useO3FromTrials, useO3FromTrials_tl
     namelist /NAMTOV/ crtmodl
@@ -802,11 +802,11 @@ contains
     namelist /NAMTOV/ channelsHydro, channelsUsingClw
     namelist /NAMTOV/ doAzimuthCorrection, userDefinedDoAzimuthCorrection
     namelist /NAMTOV/ isAzimuthValid, userDefinedIsAzimuthValid
-    namelist /NAMTOV/ cloudScaleFactor, cloudScaleFactor_tl 
+    namelist /NAMTOV/ cloudScaleFactor, cloudScaleFactor_tl
     namelist /NAMTOV/ mwAllskyAssim, copyCoefficientFileToRamDisk, computeJacobian
     namelist /NAMTOV/ oldFashionIRSeaEmiss, oldFashionIRLandEmiss, irEmissAngularCorrection
     namelist /NAMTOV/ useWaterFraction
-    
+
     ! Use MW surface emissivity from ObsSpaceData
     tvs_useSfcEmissObsSpace = .false.
     tvs_headerEnd = -1
@@ -818,7 +818,7 @@ contains
       write(*,*) '           Skipping tvs_setup.'
       return
     end if
- 
+
     !   1.1 Default values for namelist variables
     nsensors = MPC_missingValue_INT
     csatid(:) = '***UNDEFINED***'
@@ -848,7 +848,7 @@ contains
     oldFashionIRLandEmiss = .true.
     irEmissAngularCorrection = .false.
     useWaterFraction = .true.
-    
+
     !   1.2 Read the NAMELIST NAMTOV to modify them
     call utl_tmg_start(181,'low-level--readNML')
     read(utl_flnml, nml=namtov, iostat=ierr)
@@ -862,7 +862,7 @@ contains
       call utl_abort('tvs_setup: check namelist section NAMTOV; nsensors should be removed as it is' // &
           ' now computed by Midas from cinstrumentid and csatid arrays')
     end if
-    
+
     tvs_nsensors = 0
     sensor_loop:do sensorIndex = 1, tvs_maxNumberOfSensors
       if (cinstrumentid(sensorIndex) /= "***UNDEFINED***" .and. &
@@ -872,7 +872,7 @@ contains
         exit sensor_loop
       end if
     end do sensor_loop
-    
+
     tvs_debug = ldbgtov
     radiativeTransferCode = crtmodl
     tvs_useO3FromTrials = useO3FromTrials
@@ -885,8 +885,8 @@ contains
     tvs_userDefinedIsAzimuthValid = userDefinedIsAzimuthValid
     tvs_doAzimuthCorrection(:) =  doAzimuthCorrection(:)
     tvs_isAzimuthValid(:) =  isAzimuthValid(:)
-    tvs_cloudScaleFactor = cloudScaleFactor 
-    tvs_cloudScaleFactor_tl = cloudScaleFactor_tl 
+    tvs_cloudScaleFactor = cloudScaleFactor
+    tvs_cloudScaleFactor_tl = cloudScaleFactor_tl
     tvs_mwAllskyAssim = mwAllskyAssim
     tvs_copyCoefficientFileToRamDisk = copyCoefficientFileToRamDisk
     tvs_computeJacobian = computeJacobian
@@ -896,10 +896,10 @@ contains
     tvs_oldFashionIRLandEmiss = oldFashionIRLandEmiss
     tvs_irEmissAngularCorrection = irEmissAngularCorrection
     tvs_useWaterFraction = useWaterFraction
-    
+
     !  1.4 Validate namelist values
     if (tvs_nsensors == 0) then
-      if (mmpi_myid == 0) then 
+      if (mmpi_myid == 0) then
         write(*,*) ' ====================================================='
         write(*,*) ' tvs_setup: Number of sensors is zero, skipping setup'
         write(*,*) ' ====================================================='
@@ -919,7 +919,7 @@ contains
 
     !  1.5 Print the content of this NAMELIST
     if (mmpi_myid == 0) then
-      write(*,'(A)') 
+      write(*,'(A)')
       write(*,'(3X,A)') '- Parameters used for TOVS processing (read in NAMTOV)'
       write(*,'(3X,A)') '  ----------------------------------------------------'
       write(*,'(6X,A,2X,L1)') 'TOVS debug                           : ', tvs_debug
@@ -932,9 +932,9 @@ contains
       write(*,'(6X,A,2X,I3)') 'Number of sensors                    : ', tvs_nsensors
       write(*,"(6X,'Satellite ids          : ',10A10)") (tvs_satelliteName(sensorIndex), sensorIndex=1,tvs_nsensors)
       write(*,"(6X,'Instrument ids         : ',10A10)") (tvs_instrumentName(sensorIndex), sensorIndex=1,tvs_nsensors)
-      write(*,'(A)') 
-      write(*,'(A)') 
-      write(*,'(A)') 
+      write(*,'(A)')
+      write(*,'(A)')
+      write(*,'(A)')
       write(*,'(3X,A)') '- Reading and initialization in preparation to the TOVS processing'
       write(*,'(5X,A)') '----------------------------------------------------------------'
     end if
@@ -1031,9 +1031,9 @@ contains
         nlv_T = tvs_coefs(sensorIndex) % coef % nlevels
         ! deallocate model profiles atmospheric arrays with RTTOV levels dimension
         call rttov_alloc_profiles(err=allocStatus, alloc=.false., profiles=tvs_profiles_nl(headerIndex:headerIndex), nlevels=nlv_T, &
-            nsurfaces=1, opts=tvs_opts(sensorIndex), coefs=tvs_coefs(sensorIndex), init=.false. ) 
+            nsurfaces=1, opts=tvs_opts(sensorIndex), coefs=tvs_coefs(sensorIndex), init=.false. )
         if (allocStatus /= 0) call utl_abort('tvs_cleanup: memory deallocation error for tvs_profiles_nl')
-        call rttov_alloc_profiles(err=allocStatus, alloc=.false., profiles=tvs_profiles_tlad(headerIndex:headerIndex), nlevels=nlv_T, & 
+        call rttov_alloc_profiles(err=allocStatus, alloc=.false., profiles=tvs_profiles_tlad(headerIndex:headerIndex), nlevels=nlv_T, &
              nsurfaces=1, opts=tvs_opts(sensorIndex), coefs=tvs_coefs(sensorIndex), init=.false. )
         if (allocStatus /= 0) call utl_abort('tvs_cleanup: memory deallocation error for tvs_profiles_tlad')
       end do
@@ -1164,6 +1164,10 @@ contains
         tempocsatid = 'himawari' // trim(tvs_satelliteName(sensorIndex) (7:15))
       else if (tvs_satelliteName(sensorIndex) == 'FY-3C') then
         TEMPOCSATID = 'FY3-3'
+      else if (tvs_satelliteName(sensorIndex) == 'FY-3D') then
+        TEMPOCSATID = 'FY3-4'
+      else if (tvs_satelliteName(sensorIndex) == 'FY-3E') then
+        TEMPOCSATID = 'FY3-5'
       else
         call up2low(tvs_satelliteName(sensorIndex),tempocsatid)
       end if
@@ -1203,9 +1207,9 @@ contains
         tvs_instruments(sensorIndex) = inst_id_goesim
       else if (tvs_satelliteName(sensorIndex)(1:5) == 'MTSAT') then   ! autre cas particulier
         tvs_instruments(sensorIndex) = inst_id_gmsim
-      else                                                            ! cas general                 
+      else                                                            ! cas general
         call up2low(tvs_instrumentName(sensorIndex),tempo_inst)
-        do instrumentIndex = 0, ninst -1 
+        do instrumentIndex = 0, ninst -1
           if (trim(tempo_inst) == trim(inst_name(instrumentIndex))) then
             tvs_instruments(sensorIndex) = instrumentIndex
           end if
@@ -1247,11 +1251,11 @@ contains
     ! Argument:
     integer, intent(out) :: idatypListSize ! number of BUFR codtyp in the list
     integer, intent(out) :: idatypList(:)  ! list of radiance BUFR codtyp
-    
+
     ! Locals:
     logical, save :: firstCall=.true.
     integer, save :: ninst_tovs
-    integer :: ierr, instrumentIndex 
+    integer :: ierr, instrumentIndex
     integer, save :: list_inst(ninst)
 
     ! Namelist variables:
@@ -1261,7 +1265,7 @@ contains
     idatypList(:) = MPC_missingValue_int
     if (tvs_nsensors == 0) then
       ! no tovs data will be read, therefore false
-      idatypListSize = 0      
+      idatypListSize = 0
       return
     end if
 
@@ -1312,14 +1316,14 @@ contains
     integer             :: profileCount
     ! Local:
     integer :: headerIndex
-    
+
     profileCount = 0
     do headerIndex = 1, tvs_headerEnd
       if (tvs_lsensor(headerIndex) == sensorIndex) then
         profileCount = profileCount + 1
       end if
     end do
-    
+
   end function tvs_countProfiles
 
   !--------------------------------------------------------------------------
@@ -1327,18 +1331,18 @@ contains
   !--------------------------------------------------------------------------
   logical function tvs_isIdBurpTovs(idatyp)
     !
-    ! :Purpose: Function to check if the given idatyp (a.k.a. codtyp) 
+    ! :Purpose: Function to check if the given idatyp (a.k.a. codtyp)
     !           corresponds to a radiance
     !
     implicit none
 
     ! Arguments:
     integer, intent(in) :: idatyp  ! BUFR codtyp
-    
+
     ! Locals:
     logical, save :: firstCall=.true.
     integer, save :: ninst_tovs
-    integer :: ierr, instrumentIndex 
+    integer :: ierr, instrumentIndex
     integer, save :: list_inst(ninst)
 
     ! Namelist variables:
@@ -1378,7 +1382,7 @@ contains
       if ( ninst_tovs == 0 ) call utl_abort('tvs_isIdBurpTovs: Empty namtovsinst namelist')
       firstCall = .false.
     end if
-    
+
     tvs_isIdBurpTovs = .false.
 
     do instrumentIndex = 1, ninst_tovs
@@ -1395,18 +1399,18 @@ contains
   !--------------------------------------------------------------------------
   logical function tvs_isIdBurpHyperSpectral(idatyp)
     !
-    ! :Purpose: Function to check if the given idatyp (a.k.a. codtyp) 
+    ! :Purpose: Function to check if the given idatyp (a.k.a. codtyp)
     !           corresponds to a hyper-spectral infrared radiance
     !
     implicit none
 
     ! Argument:
     integer, intent(in) :: idatyp ! BUFR codtyp
-    
+
     ! Locals:
     logical, save :: firstCall=.true.
     integer, save :: ninst_hyper
-    integer :: ierr, instrumentIndex 
+    integer :: ierr, instrumentIndex
     integer, save :: list_inst(ninst)
 
     ! Namelist variables:
@@ -1552,7 +1556,7 @@ contains
         end if
       end do
     end if
-    
+
   end function tvs_getInstrumentId
 
   !--------------------------------------------------------------------------
@@ -1569,14 +1573,14 @@ contains
     integer, intent(in) :: instrum     ! input RTTOV instrument code
 
     ! Locals:
-    integer :: ierr, instrumentIndex 
+    integer :: ierr, instrumentIndex
     integer, save :: list_inst(maxsize), ninst_hir
     logical, save :: firstCall = .true.
 
     ! Namelist variables:
     character (len=8) :: name_inst(maxsize) ! List of instrument names for hyperspectral IR
     namelist /NAMHYPER/ name_inst
-    
+
     if (firstCall) then
       if (utl_isNamelistPresent('NAMHYPER', './flnml')) then
         call utl_abort('tvs_isInstrumHyperSpectral: NAMHYPER namelist section should be now in flnml_static !')
@@ -1631,7 +1635,7 @@ contains
     character(len=*), intent(in) :: instrumentName ! Instrument name
 
     !Locals:
-    integer :: ierr, instrumentIndex 
+    integer :: ierr, instrumentIndex
     integer, save :: ninst_hir
     logical, save :: firstCall = .true.
     character (len=8) :: name2
@@ -1687,7 +1691,7 @@ contains
     integer, intent(in) :: instrum ! input RTTOV instrument code
 
     ! Locals:
-    integer :: ierr, instrumentIndex 
+    integer :: ierr, instrumentIndex
     integer, save :: list_inst(maxsize), ninst_geo
     logical, save :: firstCall = .true.
 
@@ -1731,7 +1735,7 @@ contains
         exit
       end if
     end do
-    
+
   end function tvs_isInstrumGeostationary
 
   !--------------------------------------------------------------------------
@@ -1749,7 +1753,7 @@ contains
     logical             :: idExist
 
     ! Locals:
-    integer :: instrumentIndex 
+    integer :: instrumentIndex
 
     idExist = .false.
     do instrumentIndex = 1, tvs_numMWInstrumUsingCLW
@@ -1776,7 +1780,7 @@ contains
     integer             :: clwIndex
 
     ! Locals:
-    integer :: instrumentIndex 
+    integer :: instrumentIndex
 
     clwIndex = -1
     do instrumentIndex = 1, tvs_numMWInstrumUsingCLW
@@ -1803,7 +1807,7 @@ contains
     logical             :: idExist
 
     idExist = tvs_getHydrometeorsIndex(instrumId) > 0
-    
+
   end function tvs_isInstrumHydro
 
   !--------------------------------------------------------------------------
@@ -1821,7 +1825,7 @@ contains
     integer             :: hydrometeorsIndex
 
     ! Locals:
-    integer :: instrumentIndex 
+    integer :: instrumentIndex
 
     hydrometeorsIndex = -1
     do instrumentIndex = 1, tvs_numMWInstrumHydro
@@ -1832,20 +1836,20 @@ contains
     end do
 
   end function tvs_getHydrometeorsIndex
-  
+
   !--------------------------------------------------------------------------
   !  tvs_checkAllskyChanNum
   !--------------------------------------------------------------------------
   subroutine tvs_checkAllskyChanNum(useStateDepSigmaObs)
     !
-    ! :Purpose: Check all-sky channel numbers in the array filled with symmetricObsErr ascii 
+    ! :Purpose: Check all-sky channel numbers in the array filled with symmetricObsErr ascii
     !           file match the all-sky channel numbers from NAMTOV.
     !
     implicit none
 
     ! Argument:
     logical, intent(in) :: useStateDepSigmaObs(:,:) ! array filled with symmetricObsErr ascii
-    
+
     ! Locals:
     integer :: sensorIndex, sensorIndex2, instrumId
     integer :: chanNum, chanNumWithOffset
@@ -1857,7 +1861,7 @@ contains
       if (.not. tvs_mwAllskyAssim .or. .not. any(useStateDepSigmaObs(:,sensorIndex))) cycle sensorLoop
 
       instrumId = tvs_instruments(sensorIndex)
-    
+
       ! all-sky HU
       if (tvs_isInstrumHydro(instrumId)) then
         sensorIndex2 = tvs_getHydrometeorsIndex(instrumId)
@@ -1879,7 +1883,7 @@ contains
                     ', chanNumWithOffsetStart=', chanNumWithOffsetStart, &
                     ', chanNumWithOffsetEnd=', chanNumWithOffsetEnd, &
                     ', useStateDepSigmaObs=', useStateDepSigmaObs(chanNumWithOffsetStart:chanNumWithOffsetEnd,sensorIndex)
-                    
+
           call utl_abort('tvs_checkAllskyChanNum: numChanInAsciiList /= numChan in tvs_channelsHydro')
         end if
 
@@ -1926,13 +1930,13 @@ contains
         if (numChanInAsciiList /= numChanInNamtovList) then
           write(*,*) 'tvs_checkAllskyChanNum: sensorIndex=', sensorIndex, &
                     ', numChanInAsciiList=', numChanInAsciiList, &
-                    ', numChanInNamtovList=', numChanInNamtovList, &            
+                    ', numChanInNamtovList=', numChanInNamtovList, &
                     ', chanNumWithOffsetStart=', chanNumWithOffsetStart, &
                     ', chanNumWithOffsetEnd=', chanNumWithOffsetEnd, &
                     ', useStateDepSigmaObs=', useStateDepSigmaObs(chanNumWithOffsetStart:chanNumWithOffsetEnd,sensorIndex)
-                    
+
           call utl_abort('tvs_checkAllskyChanNum: numChanInAsciiList /= numChan in tvs_channelsUsingClw')
-        end if          
+        end if
 
         ! check channel list from NAMTOV match channel list from symmetricObsErr ascii file
         do chanNumWithOffset = chanNumWithOffsetStart, chanNumWithOffsetEnd
@@ -1981,8 +1985,8 @@ contains
     logical :: isChannelInNamtovList
 
     ! Locals:
-    integer :: sensorIndex2 
-    
+    integer :: sensorIndex2
+
     isChannelInNamtovList = .false.
 
     ! all-sky HU
@@ -2083,8 +2087,8 @@ contains
     ! Arguments:
     integer, intent(in)  :: instrumburp  ! BUFR satellite instrument (element #2019)
     integer, intent(out) :: instrum      ! RTTOV instrument ID numbers (e.g. 3 for  AMSUA)
-  
-    ! Locals:  
+
+    ! Locals:
     integer :: instrumentIndex, numinstburp
     integer, parameter :: mxinstrumburp = 100
     logical, save :: firstCall = .true.
@@ -2103,7 +2107,7 @@ contains
       if (utl_isNamelistPresent('NAMINST', './flnml')) then
         call utl_abort('tvs_mapInstrum: NAMINST namelist section should be now in flnml_static !')
       end if
-      
+
       ! set the default values
       listburp(:) = -1
       listinstrum(:) = 'XXXXXXXX'
@@ -2185,10 +2189,10 @@ contains
       end do
       firstCall = .false.
       if (ninst_geo == 0) then
-        write(*,*) 'tvs_isNameGeostationary: Warning : empty namgeobufr namelist !' 
+        write(*,*) 'tvs_isNameGeostationary: Warning : empty namgeobufr namelist !'
       end if
     end if
-    
+
     tvs_isNameGeostationary = .false.
     do instrumentIndex = 1, ninst_geo
       if (trim(instrumentName) == trim(name_inst(instrumentIndex))) then
@@ -2196,7 +2200,7 @@ contains
         exit
       end if
     end do
-    
+
   end function tvs_isNameGeostationary
 
   !--------------------------------------------------------------------------
@@ -2232,7 +2236,7 @@ contains
     !      NPP              17
     ! ========          ===========================
     !
-    ! :Example: 
+    ! :Example:
     !          NOAA15, which has a BUFR satellite identifier value of 206,
     !          is mapped into the following:
     !          RTTOV platform  =  1,
@@ -2244,7 +2248,7 @@ contains
     !     :isat: RTTOV satellite ID numbers (e.g. 15)
     !
     implicit none
-    
+
     ! Arguments:
     integer, intent(in)  :: isatburp   ! BUFR satellite identifier
     integer, intent(out) :: iplatform  ! RTTOV platform ID numbers (e.g. 1 for  NOAA)
@@ -2263,7 +2267,7 @@ contains
 
     namelist /NAMSAT/ listburp, listplat, listsat
 
-    !     Fill tables from namelist at the first call 
+    !     Fill tables from namelist at the first call
     if (firstCall) then
       if (utl_isNamelistPresent('NAMSAT', './flnml')) then
         call utl_abort('tvs_mapSat: NAMSAT namelist section should be now in flnml_static !')
@@ -2316,7 +2320,7 @@ contains
   !  tvs_getChanProf
   !--------------------------------------------------------------------------
   subroutine tvs_getChanprof(headerIndex, obsSpaceData, chanprof, iptobs_cma_opt, channelList_opt, excludeChannelsFromList_opt)
-    ! 
+    !
     ! :Purpose: subroutine to initialize the chanprof structure used by RTTOV
     !
     implicit none
@@ -2325,9 +2329,9 @@ contains
     integer,              intent(in)  :: headerIndex                 ! index of radiance observations in header table for the currently processed sensor
     type(struct_obs),     intent(in)  :: obsSpaceData                ! obsSpaceData structure
     type(rttov_chanprof), intent(out) :: chanprof(:)                 ! chanprof RTTOV structure
-    integer,    optional, intent(out) :: iptobs_cma_opt(:)           ! list of observation locations in obsSpace Data body table 
+    integer,    optional, intent(out) :: iptobs_cma_opt(:)           ! list of observation locations in obsSpace Data body table
     integer,    optional, intent(in)  :: channelList_opt(:)          ! list of channel to select or exclude
-    logical,    optional, intent(in)  :: excludeChannelsFromList_opt ! .true. to exclude channels from list; .false. to select them  
+    logical,    optional, intent(in)  :: excludeChannelsFromList_opt ! .true. to exclude channels from list; .false. to select them
 
     ! Locals:
     integer :: btCount, bodyIndexBeg, bodyIndexEnd, bodyIndex, channelNumber
@@ -2339,8 +2343,8 @@ contains
     excludeChannelsFromList = .false.
     if (present(excludeChannelsFromList_opt)) then
       excludeChannelsFromList = excludeChannelsFromList_opt
-    end if 
-    
+    end if
+
     btCount = 0
     if (headerIndex <= 0) return
     bodyIndexBeg = obs_headElem_i(obsSpaceData,OBS_RLN,headerIndex)
@@ -2370,7 +2374,7 @@ contains
         end if
       end if
     end do
-  
+
   end subroutine tvs_getChanprof
 
   !--------------------------------------------------------------------------
@@ -2378,14 +2382,14 @@ contains
   !--------------------------------------------------------------------------
   integer function tvs_countRadiances(headerIndex, obsSpaceData)
     !
-    ! :Purpose: to count all radiances suitable for assimilation for a given headerIndex 
+    ! :Purpose: to count all radiances suitable for assimilation for a given headerIndex
     !
     implicit none
 
     ! Arguments:
     integer,           intent(in)    :: headerIndex  ! index in header table of radiance observations for the currently processed sensor
     type(struct_obs),  intent(inout) :: obsSpaceData ! obsSpaceData structure
-    
+
     ! Locals:
     integer :: bodyIndex, bodyIndexBeg, bodyIndexEnd
 
@@ -2396,9 +2400,9 @@ contains
     do bodyIndex = bodyIndexBeg, bodyIndexEnd
       if (obs_bodyElem_i(obsSpaceData,OBS_ASS,bodyIndex) == obs_assimilated) tvs_countRadiances  = tvs_countRadiances + 1
     end do
- 
+
   end function tvs_countRadiances
-  
+
   !--------------------------------------------------------------------------
   !  tvs_countRadiancesHydro
   !--------------------------------------------------------------------------
@@ -2413,7 +2417,7 @@ contains
     type(struct_obs),  intent(inout) :: obsSpaceData         ! obsSpaceData structure
     integer,           intent(in)    :: channelListHydro(:)  ! list of channel numbers to process using hydrometeors
     integer,           intent(in)    :: sensorIndex          ! sensor index in NAMTOV namelist section
-    
+
     ! Locals:
     integer :: bodyIndex, channelNumber,  bodyIndexBeg, bodyIndexEnd
 
@@ -2430,8 +2434,8 @@ contains
           tvs_countRadiancesHydro  = tvs_countRadiancesHydro + 1
         end if
       end if
-    end do 
-  
+    end do
+
   end function tvs_countRadiancesHydro
 
   !--------------------------------------------------------------------------
@@ -2446,10 +2450,10 @@ contains
     ! Arguments:
     integer,          intent(in) :: headerIndex  ! observation index in obsSpaceData header table
     type(struct_obs), intent(in) :: obsSpaceData ! obsSpaceData structure
-    
+
     ! Locals:
     integer :: terrainType
-    integer :: landSea 
+    integer :: landSea
 
     terrainType = obs_headElem_i(obsSpaceData,OBS_TTYP,headerIndex)
     landSea     = obs_headElem_i(obsSpaceData,OBS_STYP,headerIndex)
@@ -2509,10 +2513,10 @@ contains
     integer,                intent(in)    :: sensorType             ! RTTOV sensor type
     integer,                intent(in)    :: instrument             ! RTTOV instrument code
     type(rttov_emis_refl),  intent(inout) :: surfem                 ! RTTOV surface emissivity/reflectivity structure
-    
+
     ! Locals:
     integer :: btIndex, surfaceType
-    
+
     surfaceType = tvs_profiles_nl(headerIndex) % skin(1) % surftype
     do btIndex = 1, size(chanprof)
       if ( sensorType == sensor_id_mw ) then
@@ -2534,15 +2538,15 @@ contains
         call utl_abort('tvs_getOtherEmissivities. invalid sensor type or unknown IR instrument')
       end if
     end do
-   
+
   end subroutine tvs_getOtherEmissivities
-  
+
   !--------------------------------------------------------------------------
   !  tvs_fillProfiles
   !--------------------------------------------------------------------------
   subroutine tvs_fillProfiles(columnTrl, obsSpaceData, datestamp, profileType, beSilent, bgckMode_opt)
     !
-    ! :Purpose:  to fill in tvs_profiles_nl structure before call to non-linear, 
+    ! :Purpose:  to fill in tvs_profiles_nl structure before call to non-linear,
     !            tangent-linear or adjoint of RTTOV
     !
     implicit none
@@ -2563,9 +2567,9 @@ contains
     integer :: ilowlvl_M,ilowlvl_T,nlv_M,nlv_T
     integer :: ierr,day,month,year,ijour,itime
     integer :: topThermo
-    integer :: allocStatus    
+    integer :: allocStatus
     integer, external ::  newdate
-    integer, allocatable :: IrHeaderIndexesList(:)  
+    integer, allocatable :: IrHeaderIndexesList(:)
     type(struct_vco), pointer :: vco
     real(8), allocatable :: pressure_T(:)
     real(8), allocatable :: pressure_M(:)
@@ -2586,14 +2590,14 @@ contains
     real(8), pointer :: column_ptr(:),column_ptrHU(:)
     real(8) :: zmax, wind
     logical :: bgckMode
-    
+
     if ( .not. beSilent ) write(*,*) 'tvs_fillProfiles: Starting'
-  
+
     if (tvs_headerEnd < 0) return    ! exit if there are no tovs data
 
     bgckMode = .false.
     if (present(bgckMode_opt)) bgckMode = bgckMode_opt
-    
+
     if ( tvs_numMWInstrumUsingCLW > 0 .and. .not. col_varExist(columnTrl,'LWCR') ) then
       call utl_abort('tvs_fillProfiles: if number of instrument to use CLW greater than zero, ' // &
                      'the LWCR variable must be included as an analysis variable in NAMSTATE. ')
@@ -2625,7 +2629,7 @@ contains
         .not. col_varExist(columnTrl,'O3L') ) then
       call utl_abort('tvs_fillProfiles: if tvs_useO3FromTrials is set to .true. the ozone variable ' // &
                      'must be included as an analysis variable in NAMSTATE. ')
-    else if (tvs_useO3FromTrials) then 
+    else if (tvs_useO3FromTrials) then
       if (col_varExist(columnTrl,'TO3') ) then
         ozoneVarName = 'TO3'
       else
@@ -2655,17 +2659,17 @@ contains
     !
     !     1.    Set index for model's lowest level and model top
     !     .     ------------------------------------------------
-    
+
     nlv_M = col_getNumLev(columnTrl,'MM')
     nlv_T = col_getNumLev(columnTrl,'TH')
-    allocate(ozone(nlv_T)) 
+    allocate(ozone(nlv_T))
     allocate(pressure_T(nlv_T))
     allocate(pressure_M(nlv_M))
     allocate (height(nlv_T))
     if (.not. allocated(tvs_transmission)) call tvs_allocTransmission(nlv_T)
     ilowlvl_M = nlv_M
     ilowlvl_T = nlv_T
-     
+
     vco => col_getVco(columnTrl)
     ! We want a set of thermodynamical levels sandwidched by two momentum levels.
     ! With model coordinate 5002 we have to skip the first thermodynamical level (which is by the way higher than 0.1 hPa) to achieve that.
@@ -2675,7 +2679,7 @@ contains
     else
       topThermo = 1
     end if
-    
+
     ierr = newdate(datestamp,ijour,itime,-3)
     if (ierr < 0) then
       write(*,*) 'Invalid datestamp ',datestamp,ijour,itime,ierr
@@ -2684,23 +2688,23 @@ contains
     year= ijour / 10000
     month = mod(ijour / 100,100)
     day = mod(ijour,100)
-    
+
     if (bgckMode) call tvs_emis_read_climatology
 
     !  1.2   Read ozone climatology
 
     if (.not. tvs_useO3FromTrials) call clm_readFields()
-   
+
     !     2.  Fill profiles structure
-    
+
     countIrObs = 0
     allocate (IrHeaderIndexesList(tvs_headerEnd))
     ! loop over all obs.
     obs_loop: do headerIndex = 1, tvs_headerEnd
-      
+
       sensorIndex =  tvs_lsensor(headerIndex)
       if (sensorIndex == -1) cycle obs_loop
-      runObsOperatorWithClw = (col_varExist(columnTrl,'LWCR') .and. tvs_numMWInstrumUsingCLW /= 0 .and. & 
+      runObsOperatorWithClw = (col_varExist(columnTrl,'LWCR') .and. tvs_numMWInstrumUsingCLW /= 0 .and. &
                                tvs_isInstrumUsingCLW(tvs_instruments(sensorIndex)))
 
       runObsOperatorWithHydrometeors = (col_varExist(columnTrl,'LWCR') .and. col_varExist(columnTrl,'IWCR') .and. &
@@ -2711,7 +2715,7 @@ contains
       else
         zmax = zenmax_lo
       end if
-      
+
       if (runObsOperatorWithClw .or. runObsOperatorWithHydrometeors) then
         allocate(clw(nlv_T))
         clw(:) = qlim_getMinValueCloud('LWCR')
@@ -2727,9 +2731,9 @@ contains
         cloudFraction(:) = qlim_getMinValueCloud('CLDR')
       end if
       surfTypeIsWater = .false.
-      
+
       if (bgckMode) then
-        if (.not. associated(tvs_radiance(headerIndex) % clear)) then 
+        if (.not. associated(tvs_radiance(headerIndex) % clear)) then
           allocate(tvs_radiance(headerIndex) % clear ( tvs_nchan(sensorIndex)))
           !  allocate overcast black cloud sky radiance output
           allocate(tvs_radiance(headerIndex) % overcast (nlv_T-1,tvs_nchan(sensorIndex)))
@@ -2750,13 +2754,13 @@ contains
       !    extract land/sea/sea-ice flag (0=land, 1=sea, 2=sea-ice)
       profiles(headerIndex) % skin(1) % surftype = tvs_ChangedStypValue(obsSpaceData,headerIndex)
 
-      !    extract satellite zenith and azimuth angle, 
+      !    extract satellite zenith and azimuth angle,
       !    sun zenith angle, cloud fraction, latitude and longitude
       profiles(headerIndex) % zenangle   = obs_headElem_r(obsSpaceData,OBS_SZA,headerIndex)
 
       call validateRttovVariable(profiles(headerIndex) % zenangle, "satellite zenith angle", &
           obsSpaceData, headerIndex, 0.d0, zmax)
- 
+
       profiles(headerIndex) % azangle = tvs_getCorrectedSatelliteAzimuth(obsSpaceData, headerIndex)
       profiles(headerIndex) % sunazangle  = obs_headElem_r(obsSpaceData,OBS_SAZ,headerIndex) ! necessaire pour radiation solaire
       iplatform = tvs_coefs(sensorIndex) % coef % id_platform
@@ -2771,8 +2775,8 @@ contains
       !1d-5 was chosen as a threshold because it is the high precision for latitudes in BUFR/BURP files
       if (latitude > 90.d0 .and. (latitude-90.d0) < 1.d-5) latitude = 90.d0
       if (latitude < -90.d0 .and. (-latitude-90.d0) < 1.d-5) latitude = -90.d0
-      call validateRttovVariable(latitude, 'latitude', obsSpaceData, headerIndex, -90.d0, 90.d0) 
-        
+      call validateRttovVariable(latitude, 'latitude', obsSpaceData, headerIndex, -90.d0, 90.d0)
+
       profiles(headerIndex) % longitude = longitude
       surfTypeIsWater = ( tvs_ChangedStypValue(obsSpaceData,headerIndex) == surftype_sea )
 
@@ -2788,10 +2792,10 @@ contains
           clw(levelIndex) = col_getElem(columnTrl,levelIndex,headerIndex,'LWCR')
           if (clw(levelIndex) < qlim_getMinValueCloud('LWCR') .or. &
               clw(levelIndex) > qlim_getMaxValueCloud('LWCR')) then
-            write(*,*) 'tvs_fillProfiles: clw=' , clw(:) 
+            write(*,*) 'tvs_fillProfiles: clw=' , clw(:)
             call utl_abort('tvs_fillProfiles: columnTrl has clw outside RTTOV bounds')
           end if
-          
+
           clw(levelIndex) = clw(levelIndex) * tvs_cloudScaleFactor
         end if
         if (runObsOperatorWithHydrometeors .and. surfTypeIsWater) then
@@ -2799,47 +2803,47 @@ contains
           ciw(levelIndex) = col_getElem(columnTrl,levelIndex,headerIndex,'IWCR')
           if (ciw(levelIndex) < qlim_getMinValueCloud('IWCR') .or. &
               ciw(levelIndex) > qlim_getMaxValueCloud('IWCR')) then
-            write(*,*) 'tvs_fillProfiles: ciw=' , ciw(:) 
+            write(*,*) 'tvs_fillProfiles: ciw=' , ciw(:)
             call utl_abort('tvs_fillProfiles: columnTrl has ciw outside RTTOV bounds')
           end if
-          
+
           ! rain flux (zero, if not part of control variables)
           if (col_varExist(columnTrl,'RF')) then
             rainFlux(levelIndex) = col_getElem(columnTrl,levelIndex,headerIndex,'RF')
           end if
           if (rainFlux(levelIndex) < qlim_getMinValueCloud('RF') .or. &
               rainFlux(levelIndex) > qlim_getMaxValueCloud('RF')) then
-            write(*,*) 'tvs_fillProfiles: rainFlux=' , rainFlux(:) 
+            write(*,*) 'tvs_fillProfiles: rainFlux=' , rainFlux(:)
             call utl_abort('tvs_fillProfiles: columnTrl has rain flux outside RTTOV bounds')
           end if
-          
+
           ! snow flux (zero, if not part of control variables)
           if (col_varExist(columnTrl,'SF')) then
             snowFlux(levelIndex) = col_getElem(columnTrl,levelIndex,headerIndex,'SF')
           end if
           if (snowFlux(levelIndex) < qlim_getMinValueCloud('SF') .or. &
               snowFlux(levelIndex) > qlim_getMaxValueCloud('SF')) then
-            write(*,*) 'tvs_fillProfiles: snowFlux=' , snowFlux(:) 
+            write(*,*) 'tvs_fillProfiles: snowFlux=' , snowFlux(:)
             call utl_abort('tvs_fillProfiles: columnTrl has snow flux outside RTTOV bounds')
           end if
-          
+
           ! cloud fraction (zero, if not part of control variables)
           if (col_varExist(columnTrl,'CLDR')) then
             cloudFraction(levelIndex) = col_getElem(columnTrl,levelIndex,headerIndex,'CLDR')
           end if
           if (cloudFraction(levelIndex) < qlim_getMinValueCloud('CLDR') .or. &
               cloudFraction(levelIndex) > qlim_getMaxValueCloud('CLDR')) then
-            write(*,*) 'tvs_fillProfiles: cloudFraction=' , cloudFraction(:) 
+            write(*,*) 'tvs_fillProfiles: cloudFraction=' , cloudFraction(:)
             call utl_abort('tvs_fillProfiles: columnTrl has cloud fraction outside RTTOV bounds')
           end if
-          
+
           ciw(levelIndex) = ciw(levelIndex) * tvs_cloudScaleFactor
           rainFlux(levelIndex) = rainFlux(levelIndex) * tvs_cloudScaleFactor
           snowFlux(levelIndex) = snowFlux(levelIndex) * tvs_cloudScaleFactor
-          
+
         end if ! runObsOperatorWithHydrometeors .and. surfTypeIsWater
       end do ! levelIndex
-      
+
       ! Constituents assumed to be in micrograms/kg
       if (tvs_coefs(sensorIndex) % coef % nozone > 0 .and. tvs_useO3FromTrials) then
         ! Get ozone from trial field
@@ -2859,7 +2863,7 @@ contains
       !   2.5  Fill profile structure
 
       profiles(headerIndex) % gas_units       = gas_unit_kg_per_kg ! all gas profiles are supposed to be provided in kg/kg (specific humidity, i.e. mass mixing ratio [kg/kg] over wet air)
-      profiles(headerIndex) % id              = trim(tvs_instrumentName(sensorIndex)) // " " // trim(tvs_satelliteName(sensorIndex)) 
+      profiles(headerIndex) % id              = trim(tvs_instrumentName(sensorIndex)) // " " // trim(tvs_satelliteName(sensorIndex))
       profiles(headerIndex) % date(1)         = year
       profiles(headerIndex) % date(2)         = month
       profiles(headerIndex) % date(3)         = day
@@ -2868,7 +2872,7 @@ contains
       call validateRttovVariable(profiles(headerIndex) % elevation, "elevation", obsSpaceData, headerIndex, maximum_opt=elevmax)
       profiles(headerIndex) % skin(1) % watertype = watertype_ocean_water !utilise pour calcul rayonnement solaire reflechi seulement
       profiles(headerIndex) % skin(1) % t         = col_getElem(columnTrl,1,headerIndex,'TG')
-      call validateRttovVariable( profiles(headerIndex) % skin(1) % t, "skin temperature", obsSpaceData, headerIndex, tmin, tmax) 
+      call validateRttovVariable( profiles(headerIndex) % skin(1) % t, "skin temperature", obsSpaceData, headerIndex, tmin, tmax)
       profiles(headerIndex) % skin(1) % salinity  = 35.d0 ! for FASTEM-4 only to revise (practical salinity units)
       profiles(headerIndex) % skin(1) % fastem(:) = 0.0d0
       profiles(headerIndex) % skin(1) % snow_fraction  = 0.d0 ! Surface coverage snow fraction(0-1), used only by IR emissivity atlas
@@ -2898,12 +2902,12 @@ contains
         end if
       end do
       call validateRttovVariable(profiles(headerIndex) % p_half(nlv_M), "pressure profile near surface", obsSpaceData, headerIndex, maximum_opt=2000.d0)
-      call validateRttovVariable(profiles(headerIndex) % p_half(1), "pressure profile near top", obsSpaceData, headerIndex, 0.d0) 
-        
+      call validateRttovVariable(profiles(headerIndex) % p_half(1), "pressure profile near top", obsSpaceData, headerIndex, 0.d0)
+
       column_ptr => col_getColumn(columnTrl, headerIndex,'TT')
       profiles(headerIndex) % t(:) = column_ptr(topThermo:nlv_T-1)
       call validateRttovProfile(profiles(headerIndex) % t, 'temperature', tmin, tmax, obsSpaceData, headerIndex)
-        
+
       if (tvs_coefs(sensorIndex) % coef % nozone > 0) then
         profiles(headerIndex) % o3(:) = ozone(topThermo:nlv_T-1) * microg2kg
         call validateRttovProfile(profiles(headerIndex) % o3, 'ozone', o3min, o3max, obsSpaceData, headerIndex)
@@ -2932,7 +2936,7 @@ contains
               profiles(headerIndex) % hydro(hydro_index_snow,layerIndex) > qlim_getMinValueCloud('SF') .or. &
               profiles(headerIndex) % hydro(hydro_index_clw,layerIndex) > qlim_getMinValueCloud('LWCR') .or. &
               profiles(headerIndex) % hydro(hydro_index_ciw,layerIndex) > qlim_getMinValueCloud('IWCR')) then
-            
+
             ! set to overcast cloud, if CLDR not part of control variables
             if (col_varExist(columnTrl,'CLDR')) then
               profiles(headerIndex) % hydro_frac(1,layerIndex) = cloudFraction(layerIndex)
@@ -2940,9 +2944,9 @@ contains
               profiles(headerIndex) % hydro_frac(1,layerIndex) = 1.0d0
             end if
           else
-            profiles(headerIndex) % hydro_frac(1,layerIndex) = qlim_getMinValueCloud('CLDR')  
+            profiles(headerIndex) % hydro_frac(1,layerIndex) = qlim_getMinValueCloud('CLDR')
           end if
-            
+
         end do ! layerIndex
       end if  ! runObsOperatorWithHydrometeors
 
@@ -2955,7 +2959,7 @@ contains
       if (col_varExist(columnTrl, 'EMMW')) then
         call sse_extractEmissivityCol(columnTrl, tvs_emissivityFromTrl, headerIndex, tvs_headerEnd)
       end if
-  
+
       if (allocated(clw)) then
         deallocate(clw)
       end if
@@ -2965,7 +2969,7 @@ contains
         deallocate(snowFlux)
         deallocate(cloudFraction)
       end if
-     
+
     end do obs_loop
 
     deallocate(pressure_T)
@@ -2975,7 +2979,7 @@ contains
 
     if (countIrObs > 0) call tvs_interp_sfc(obsSpaceData, IrHeaderIndexesList(1:countIrObs))
     deallocate(IrHeaderIndexesList)
-    
+
   end subroutine tvs_fillProfiles
 
   !--------------------------------------------------------------------------
@@ -3025,7 +3029,7 @@ contains
 
     ! Arguments:
     type(struct_obs),  intent(inout) :: obsSpaceData          ! obsSpaceData structure
-    logical,           intent(in)    :: bgckMode              ! flag to transfer transmittances and cloudy overcast radiances in bgck mode 
+    logical,           intent(in)    :: bgckMode              ! flag to transfer transmittances and cloudy overcast radiances in bgck mode
     logical,           intent(in)    :: beSilent              ! verbosity flag
 
     ! Locals:
@@ -3054,15 +3058,15 @@ contains
     integer              :: bodyIndexFromBtIndex(tvs_maxNumberOfChannels)
     integer              :: bodyIndexFromBtIndexHydro(tvs_maxNumberOfChannels)
     integer, external :: omp_get_thread_num
-    type(rttov_options) :: myOPts(0:mmpi_numthread-1) 
+    type(rttov_options) :: myOPts(0:mmpi_numthread-1)
 
     if (tvs_headerEnd < 0) return       ! exit if there are not tovs data
-    
+
     if (.not. beSilent) write(*,*) 'tvs_rttov: Starting'
     if (.not. beSilent) call msg_memUsage('tvs_rttov')
 
     call tvs_initMWAtlasEmissivity()
-    
+
     !  loop over all obs.
     !$omp parallel do default(shared) schedule(dynamic) private(sensorIndex, nlv_T, &
     !$omp        runObsOperatorWithClw, runObsOperatorWithHydrometeors, atmsStyle, sensorType, &
@@ -3079,11 +3083,11 @@ contains
       nlv_T = tvs_profiles_nl(headerIndex) % nlevels
       runObsOperatorWithClw = (tvs_numMWInstrumUsingCLW /= 0 .and. &
           tvs_isInstrumUsingCLW(tvs_instruments(sensorIndex)) )
-          
+
       runObsOperatorWithHydrometeors = (tvs_numMWInstrumHydro /= 0 .and. &
           tvs_isInstrumHydro(tvs_instruments(sensorIndex)) )
 
-      atmsStyle = runObsOperatorWithClw .and. runObsOperatorWithHydrometeors 
+      atmsStyle = runObsOperatorWithClw .and. runObsOperatorWithHydrometeors
 
       sensorType = tvs_coefs(sensorIndex) % coef % sensor_type
       instrum = tvs_coefs(sensorIndex) % coef % id_inst
@@ -3091,11 +3095,11 @@ contains
           obsSpaceData, chanProf, chanProfHydro, bodyIndexFromBtIndex, bodyIndexFromBtIndexHydro, &
           irBgckMode_opt= (bgckMode .and. tvs_isInstrumHyperSpectral(instrum) ) )
 
-      if (btCount == 0 .and. btCountHydro==0) cycle obs_loop      
-      
+      if (btCount == 0 .and. btCountHydro==0) cycle obs_loop
+
       !    2.2  Prepare all input variables required by rttov.
 
-      if (btCountHydro > 0 .and. (tvs_useSfcEmissObsSpace .or. allocated(tvs_emissivityFromTrl))) then 
+      if (btCountHydro > 0 .and. (tvs_useSfcEmissObsSpace .or. allocated(tvs_emissivityFromTrl))) then
         call utl_abort('tvs_rttov: inclusion of surface emissivity in the analysis variable or read from ObsSpaceData is not yet supported when hydrometeors are involved')
       end if
 
@@ -3105,7 +3109,7 @@ contains
             allocStatus,                         &
             alloc=.true.,                        &
             nchanprof=btCount,                   &
-            nprofiles=1,                         & 
+            nprofiles=1,                         &
             nlevels=nlv_T,                       &
             nsurfaces=1,                         &
             opts=myOpts(myThread),               &
@@ -3114,9 +3118,9 @@ contains
             radiance=radiances(myThread),        &
             emis_refl=emissivity,                &
             init=.true.)
-      
+
         if (allocStatus /= 0) call utl_abort('tvs_rttov: memory allocation error 1 in rttov_alloc_direct')
-        
+
         if (tvs_isInstrumHyperSpectral(instrum)) then
         !     get Hyperspectral IR emissivities
           emissivity(1) % emis_in(:) = 0.
@@ -3125,7 +3129,7 @@ contains
           else
             call tvs_getHIREmissivities(headerIndex, obsSpaceData, emissivity(1))
           end if
-        end if     
+        end if
         call tvs_getOtherEmissivities(chanProf(1:btCount), headerIndex, sensorType, instrum, emissivity(1))
         if (sensorType == sensor_id_mw) then
           if (allocated(tvs_emissivityFromTrl)) then
@@ -3140,19 +3144,19 @@ contains
                 emissivityProfDt_opt = tvs_emissivityFromTrl)
           else if (tvs_useSfcEmissObsSpace) then
 
-            ! Setup the surface emissivity from obsSpaceData Object 
+            ! Setup the surface emissivity from obsSpaceData Object
             call sse_emissFromObsSpace(obsSpaceData, emissivity(1), bodyIndexFromBtIndex, chanProf(1:btCount), headerIndex)
           else
             ! Read surface emissivity from emissivity atlas
             call tvs_getMWemissivityFromAtlas(emissivity(1), sensorIndex, chanProf(1:btCount), headerIndex)
           end if
         end if
-        
+
         !   2.3  Compute radiance with rttov_direct
 
-        ! run clear-sky RTTOV, save the radiances in OBS_BTCL of obsSpaceData 
+        ! run clear-sky RTTOV, save the radiances in OBS_BTCL of obsSpaceData
         if (runObsOperatorWithClw  .and. obs_columnActive_RB(obsSpaceData, OBS_BTCL)) then
-            
+
           !this is enough for RTTOV to discard the information of the clw profile
           myOpts(myThread) % clw_absorption % clw_data = .false.
           call rttov_direct(                             &
@@ -3163,7 +3167,7 @@ contains
               tvs_profiles_nl(headerIndex:headerIndex),  & ! in
               emissivity,                                & ! inout
               transmission(myThread),                    & ! inout
-              radiances(myThread)    )   
+              radiances(myThread)    )
 
           ! save in obsSpaceData
           do btIndex = 1, btCount
@@ -3175,10 +3179,10 @@ contains
           end do
           ! restore the option to the correct value to compute cloud affected microwave radiance
           myOpts(myThread) % clw_absorption % clw_data = .true.
-            
+
         end if
 
-        write(*,*) 'before rttov_direct...', headerIndex, sensorIndex, btCount, myThread, chanProf(1) %prof, chanProf(1) %chan 
+        write(*,*) 'before rttov_direct...', headerIndex, sensorIndex, btCount, myThread, chanProf(1) %prof, chanProf(1) %chan
         call rttov_direct(                           &
             errorStatus,                             & ! out
             myOpts(myThread),                        & ! in
@@ -3193,7 +3197,7 @@ contains
           write(*,*) 'Error in rttov_direct',errorStatus
           call utl_abort('tvs_rttov')
         end if
-        
+
         !    2.4  Store hx in the structure tvs_radiance
         do btIndex = 1, btCount
           channelIndex = chanProf(btIndex) % chan
@@ -3207,12 +3211,12 @@ contains
                   radiances(myThread) % overcast(levelIndex,btIndex)
             end do
           end if
-          
+
           do levelIndex = 1, nlv_T
             tvs_transmission(headerIndex) % tau_levels(levelIndex,channelIndex) = &
                 transmission(myThread) % tau_levels(levelIndex,btIndex)
           end do
-          
+
           tvs_transmission(headerIndex) % tau_total(channelIndex) = &
               transmission(myThread) % tau_total(btIndex)
           if (allocated(tvs_emissivity)) then
@@ -3241,14 +3245,14 @@ contains
         if (allocStatus /= 0) call utl_abort('tvs_rttov: memory deallocation error 1 in rttov_alloc_direct')
         if (atmsStyle) myOpts(myThread) % scatt % hydrometeors =.true.
       end if ! if (btCount > 0)
-      
+
       if (btCountHydro > 0) then
         if (atmsStyle) myOpts(myThread) % clw_absorption % clw_data = .false.
         call rttov_alloc_direct(                 &
             allocStatus,                         &
             alloc=.true.,                        &
             nchanprof=btCountHydro,              &
-            nprofiles=1,                         & 
+            nprofiles=1,                         &
             nlevels=nlv_T,                       &
             nsurfaces=1,                         &
             opts=myOpts(myThread),               &
@@ -3258,12 +3262,12 @@ contains
             emis_refl=emissivity,                &
             init=.true.)
         if (allocStatus /= 0) call utl_abort('tvs_rttov: memory allocation error 2 in rttov_alloc_direct')
-        
+
         call tvs_getOtherEmissivities(chanProfHydro(1:btCountHydro), headerIndex, sensorType, instrum, emissivity(1))
-        
+
         call tvs_getMWemissivityFromAtlas(emissivity(1), sensorIndex, chanProfHydro(1:btCountHydro), &
                                           headerIndex)
-      
+
         !   2.3  Compute radiance with rttov_direct
         if (.not. beSilent) write(*,*) 'before rttov_direct using hydroMeteors', sensorIndex, btCountHydro
         call rttov_direct(                                &
@@ -3274,15 +3278,15 @@ contains
                 tvs_profiles_nl(headerIndex:headerIndex), & ! in
                 emissivity,                               & ! inout
                 transmission(myThread),                   & ! inout
-                radiances(myThread)  )   
-        
+                radiances(myThread)  )
+
         if (.not. beSilent) write(*,*) 'after rttov_direct using hydroMeteors'
         if (errorStatus /= errorStatus_success) then
           write(*,*) 'Error in rttov_direct using hydroMeteors', errorStatus
           call utl_abort('tvs_rttov')
         end if
 
-        !    2.4  Store hx in the structure tvs_radiance        
+        !    2.4  Store hx in the structure tvs_radiance
         do btIndex = 1, btCountHydro
           channelIndex = chanprofHydro(btIndex) % chan
           tvs_radiance(headerIndex) % bt(channelIndex) = radiances(myThread) % bt(btIndex)
@@ -3296,7 +3300,7 @@ contains
             end if
           end if
           if (bgckMode) then
-            if (.not. associated(tvs_radiance(headerIndex) % clear)) then 
+            if (.not. associated(tvs_radiance(headerIndex) % clear)) then
               allocate(tvs_radiance(headerIndex) % clear(tvs_nchan(sensorIndex)))
               !  allocate overcast black cloud sky radiance output
               allocate(tvs_radiance(headerIndex) % overcast(nlv_T-1,tvs_nchan(sensorIndex)))
@@ -3322,7 +3326,7 @@ contains
               tvs_transmission(headerIndex) % tau_levels(levelIndex,channelIndex) = &
                   transmission(myThread) % tau_levels(levelIndex,btIndex)
             end do
-          
+
             tvs_transmission(headerIndex) % tau_total(channelIndex) = &
                 transmission(myThread) % tau_total(btIndex)
           end if
@@ -3345,11 +3349,11 @@ contains
         if (allocStatus /= 0) call utl_abort('tvs_rttov: memory deallocation error 2 in rttov_alloc_direct')
         if (atmsStyle) myOpts(myThread) % clw_absorption % clw_data = .true.
       end if ! if (btCountHydro > 0)
-      
+
       if (.not. beSilent) call msg_memUsage('tvs_rttov')
     end do obs_loop
     !$omp end parallel do
-    
+
     write(*,*) 'tvs_rttov: Finished'
 
   end subroutine tvs_rttov
@@ -3360,13 +3364,13 @@ contains
   !--------------------------------------------------------------------------
   subroutine tvs_initMWAtlasEmissivity()
     implicit none
-    
+
     ! Locals:
     integer :: returnCode
     integer :: sensorIndex
 
     if (useMWEmissivityAtlas) then
-    
+
       if (.not. allocated (tvs_atlas)) allocate(tvs_atlas(tvs_nsensors))
 
       do sensorIndex = 1, tvs_nsensors
@@ -3387,7 +3391,7 @@ contains
         end if
       end do
     end if
-    
+
   end subroutine tvs_initMWAtlasEmissivity
 
   !--------------------------------------------------------------------------
@@ -3398,7 +3402,7 @@ contains
 
     ! Arguments:
     type(rttov_emis_refl), intent(inout) :: updatedEmissivity      ! emissivity from atlas where possible
-    integer,               intent(in)    :: sensorIndex            ! sensor Index 
+    integer,               intent(in)    :: sensorIndex            ! sensor Index
     type(rttov_chanprof),  intent(in)    :: chanprof(:)            ! chanprof RTTOV structure
     integer,               intent(in)    :: headerIndex            ! index of radiance observations for the currently processed sensor
 
@@ -3407,9 +3411,9 @@ contains
     real(8) :: mWAtlasSurfaceEmissivity(size(chanprof))
     integer :: btCount
     integer :: btIndex
-    
+
     if (useMWEmissivityAtlas) then
-   
+
       call rttov_get_emis(returnCode,               &  ! out
            tvs_opts(sensorIndex),                   &  ! in
            chanprof,                                &  ! in
@@ -3418,12 +3422,12 @@ contains
            tvs_coefs(sensorIndex),                  &  ! in
            tvs_atlas(sensorIndex),                  &  ! in
            mWAtlasSurfaceEmissivity)                   ! out
-    
+
       if (returnCode /= 0) then
         write(*,*) 'Error in rttov_get_emis MW', returnCode
         call utl_abort('tvs_getMWemissivityFromAtlas')
       end if
-      btCount = size(chanprof)  
+      btCount = size(chanprof)
       do btIndex = 1, btCount !loop on channels
         ! Now we have 0.75 in originalEmissivity(:) for land and sea ice
         ! and the MW atlas emissivity in mWAtlasSurfaceEmissivity(:)
@@ -3434,9 +3438,9 @@ contains
         end if
         ! Note that emissivity above sea-ice is not modified
       end do
-      
+
     end if
-    
+
   end subroutine tvs_getMWemissivityFromAtlas
 
   !--------------------------------------------------------------------------
@@ -3463,7 +3467,7 @@ contains
 
     real(8), parameter :: Theta(Nparm,MaxWn) = reshape([  &
          1700.381d0, 25.28534d0, 144.1023d0,      &
-         1738.149d0, 25.67787d0, 146.6139d0,      & 
+         1738.149d0, 25.67787d0, 146.6139d0,      &
          1769.553d0, 26.05250d0, 148.6586d0,      &
          1778.610d0, 26.12333d0, 149.5127d0,      &
          1794.245d0, 26.18523d0, 150.5874d0,      &
@@ -3482,7 +3486,7 @@ contains
          1610.696d0, 26.48602d0, 142.2768d0,      &
          1503.969d0, 24.97931d0, 133.4392d0 ], (/Nparm, MaxWn/))
 
-    real(8), parameter ::  C(Nparm,2,MaxWn) = reshape([                                  &
+    real(8), parameter ::  C(Nparm,2,MaxWn) = reshape([                          &
          0.9715104043561414d0,-1.2034233230944147D-06, -5.8742655960993913D-07,  &
          0.9263932848727608d0,-9.4908630939690859D-04, 2.2831134823358876D-05,   &
          0.9732503924722753d0,-1.2007007329295099D-06, -5.8767355551283423D-07,  &
@@ -3520,7 +3524,7 @@ contains
          0.9828819693848310d0,-7.4086701870172759D-07, -6.2949258820534062D-07,  &
          0.9329616683158125d0,-1.0728027288012200D-03, 2.7209071863380586D-05,   &
          0.9767410313266288d0,-9.1750038410238915D-07, -7.9177921107781349D-07,  &
-         0.9192775350344998d0,-1.0369254272157462D-03, 2.8000594542037504D-05 ], (/Nparm,2,MaxWn/))
+         0.9192775350344998d0,-1.0369254272157462D-03, 2.8000594542037504D-05 ], (/Nparm, 2, MaxWn/))
 
     real(8) :: a(MaxChan), b(MaxChan), cc(MaxChan)
     integer :: bandIndex, channelIndex
@@ -3529,19 +3533,19 @@ contains
 
       bandIndex = Mchannel(channelIndex)
 
-      a(channelIndex) = c(1,1,bandIndex) + c(2,1,bandIndex) * wind    &  
+      a(channelIndex) = c(1,1,bandIndex) + c(2,1,bandIndex) * wind    &
           + c(3,1,bandIndex) * wind * wind
       b(channelIndex) = c(1,2,bandIndex) + c(2,2,bandIndex) * wind    &
           + c(3,2,bandIndex)* wind * wind
-      
+
       cc(channelIndex) = Theta(1,bandIndex) + Theta(2,bandIndex) * wind
 
-      emiss(channelIndex) = a(channelIndex) + (b(channelIndex) - a(channelIndex)) *   & 
+      emiss(channelIndex) = a(channelIndex) + (b(channelIndex) - a(channelIndex)) *   &
              exp(( (theta(3,bandIndex) - 60.d0)**2.d0              &
              - (angle- theta(3,bandIndex))**2.d0 ) / CC(channelIndex))
-       
+
     end do
-      
+
 
   end subroutine comp_ir_emiss
 
@@ -3558,7 +3562,7 @@ contains
 
     ! Arguments:
     integer, intent(in)   :: nprf              ! Number of profiles
-    real(8), intent(out)  :: f_low(nprf)       ! Low resolution field 
+    real(8), intent(out)  :: f_low(nprf)       ! Low resolution field
     integer, intent(in)   :: ilat(nprf)        ! Y-coordinate of profile
     integer, intent(in)   :: ilon(nprf)        ! X-coordinate of profile
     integer, intent(in)   :: ireduc            ! Means a 2xireduc+1 by 2xireduc+1 averaging
@@ -3566,7 +3570,7 @@ contains
     ! Locals
     integer :: nplon, jdlo1, jdlo2, jlon1, jlon2
     integer :: nx, ilat1, ilat2, ilon1, ilon2, profileIndex, lonIndex, latIndex
-   
+
     profiles : do profileIndex = 1, nprf
 
       nplon = 0
@@ -3596,24 +3600,24 @@ contains
 
       nx = 0
       f_low(profileIndex) = 0.d0
-     
+
       do latIndex = ilat1, ilat2
 
         do lonIndex = ilon1, ilon2
           nx = nx + 1
-          f_low(profileIndex) = f_low(profileIndex) + waterFraction(lonIndex,latIndex)         
+          f_low(profileIndex) = f_low(profileIndex) + waterFraction(lonIndex,latIndex)
         end do
-        
+
         if (nplon == 1) then
           ! additional cases at border 1-kslon
           do lonIndex = jlon1, jlon2
             nx = nx + 1
-            f_low(profileIndex) = f_low(profileIndex) + waterFraction(lonIndex,latIndex)         
+            f_low(profileIndex) = f_low(profileIndex) + waterFraction(lonIndex,latIndex)
           end do
         end if
 
       end do
-      
+
       f_low(profileIndex) = f_low(profileIndex) / dble(nx)
 
     end do profiles
@@ -3628,7 +3632,7 @@ contains
     ! :Purpose: Read information about ceres surface type and water fraction.
     !
     implicit none
-    
+
     ! Locals:
     integer            :: nisf,njsf,nksf
     integer            :: niwa,njwa,nkwa
@@ -3653,7 +3657,7 @@ contains
       write(*,*) 'THESE NUMBER SHOULD NOT BE NEGATIVE WHEN DOING AIRS BACKGROUND CHECK'
       call utl_abort('Problem with file ceres_global.std in tvs_emis_read_climatology ')
     end if
-   
+
   end subroutine tvs_emis_read_climatology
 
   !--------------------------------------------------------------------------
@@ -3663,11 +3667,11 @@ contains
     !
     ! :Purpose: Assign new ir surface emissivities based on
     !           cmc analysis surface albedo, sea ice fraction and snow mask
-    !           in addition to ceres surface type and water fraction. 
+    !           in addition to ceres surface type and water fraction.
     !           This is a subroutine that can apply to any IR instrument.
     !
     implicit none
-   
+
     ! Arguments:
     integer,               intent(in)    :: btCount     ! Total number of observations treated
     type(rttov_emis_refl), intent(inout) :: surfem1     ! IR surface emissivity estimate (0-1)
@@ -3693,14 +3697,14 @@ contains
     satzang = tvs_profiles_nl(headerIndex) % zenangle
 
     surfem1 % calc_emis(:) = .false.
-    
+
     if (tvs_oldFashionIRLandEmiss) then
 
       !  Get the CERES emissivity matrix for all sensor wavenumbers and surface types
       call ceres_ematrix(emi_mat, tvs_coefs(sensorIndex) % coef % ff_cwn, nchn)
-      
+
     else
-      
+
       !  Get the Camel V2 emissivity climatology
       if (.not. allocated (tvs_atlas)) allocate(tvs_atlas(tvs_nsensors))
       if (.not. tvs_atlas(sensorIndex) % init) then
@@ -3713,18 +3717,18 @@ contains
             coefs = tvs_coefs(sensorIndex),      & ! in
             ir_atlas_read_std = .false.,         & ! in
             ir_atlas_ang_corr = tvs_irEmissAngularCorrection ) ! in
-            
+
         if (errorStatus /= 0) then
           write(*,*) 'Error in rttov_atlas_setup IR', errorStatus
           call utl_abort('emis_getIrEmissivity')
         end if
       end if
-      
+
     end if
 
     if (tvs_oldFashionIRSeaEmiss) then
       wind_sfc = min(sqrt(tvs_profiles_nl(headerIndex) % near_surface(1) % wind_u10m**2 + tvs_profiles_nl(headerIndex) % near_surface(1) % wind_v10m**2 + 1.d-12),15.d0)
-      ! find ocean emissivities  
+      ! find ocean emissivities
       call emi_sea (em_oc, tvs_coefs(sensorIndex) % coef % ff_cwn,satzang,wind_sfc,nchn)
     else
       thermal(:) = .true.
@@ -3770,7 +3774,7 @@ contains
     if (tvs_profiles_nl(headerIndex) % skin(1) % surftype == surftype_land .and. tvs_surfaceParameters(headerIndex) % snow > 0.999) tvs_surfaceParameters(headerIndex) % albedo = 0.6
       !       if albedo too high no water
     if (tvs_surfaceParameters(headerIndex) % albedo >= 0.55) tvs_surfaceParameters(headerIndex) % pcnt_wat = 0.
-     
+
     if (tvs_oldFashionIRLandEmiss) then
       !       if water and CMC ice present then sea ice
       if (tvs_profiles_nl(headerIndex) % skin(1) % surftype == surftype_sea .and. tvs_surfaceParameters(headerIndex) % ice > 0.001) tvs_surfaceParameters(headerIndex) % landType = 20
@@ -3815,7 +3819,7 @@ contains
             end do
           end if
         end if
-        
+
       end if
 
   end subroutine emis_getIrEmissivity
@@ -3825,7 +3829,7 @@ contains
   !--------------------------------------------------------------------------
   subroutine tvs_interp_sfc (obsSpaceData, headerIndexList, skipAlbedo_opt)
     !
-    ! :Purpose: Associate surface albedo, ice fraction, snow depth 
+    ! :Purpose: Associate surface albedo, ice fraction, snow depth
     !           and ceres surface type and water fraction to observations profiles.
     !
     implicit none
@@ -3833,7 +3837,7 @@ contains
     ! Arguments:
     type(struct_obs),  intent(inout) :: obsSpaceData       ! obsSpaceData object
     integer,           intent(in)    :: headerIndexList(:) ! header index list of IR radiance observations
-    logical,optional,  intent(in)    :: skipAlbedo_opt     ! skip the section of code about Albedo  
+    logical,optional,  intent(in)    :: skipAlbedo_opt     ! skip the section of code about Albedo
 
     ! Locals:
     character(len=20)  :: cfile3,cfile5
@@ -3873,9 +3877,9 @@ contains
     logical, save      :: first=.true.
 
     nprf = size(headerIndexList)
-    
+
     ! printout header
-    write(*,*) 
+    write(*,*)
     write(*,*) 'SUBROUTINE tvs_interp_sfc'
     write(*,*) '---------------------'
     write(*,*) ' called multiple time by bunch of ',nprf,' profiles'
@@ -3900,17 +3904,17 @@ contains
       ! get lat and lon within limits if necessary
       zzlat = min(latitudes(profileIndex),89.999d0)
       zzlat = max(Zzlat,-89.999d0)
-      
+
       zzlon = min(longitudes(profileIndex),359.999d0)
       zzlon = max(zzlon,0.d0)
 
       !  Find in which surface field pixel is located the observation profile
 
-      ! Note : CERES grid at 1/6 resolution 
+      ! Note : CERES grid at 1/6 resolution
       !         N-S : starts at N pole and excludes S pole
       !         W-E : starts at longitude 0 and excludes longitude 360
 
-      ilat(profileIndex) = max( nint((zzlat + 90.d0) * alat),1) 
+      ilat(profileIndex) = max( nint((zzlat + 90.d0) * alat),1)
       ilon(profileIndex) = nint(zzlon * alon) + 1
       if (ilon(profileIndex) > kslon) ilon(profileIndex) = 1
 
@@ -3925,9 +3929,9 @@ contains
       headerIndex = headerIndexList(profileIndex)
       tvs_surfaceParameters(headerIndex) % pcnt_reg = f_low(profileIndex)
     end do
-    
+
     if (skipAlbedo) return
-    
+
     !  For ice, snow and albedo variables -------------
     if (first) then
       iun3 = 0
@@ -3939,7 +3943,7 @@ contains
 
       ! fnom: make the connections with the external files name
       ! success = 0
-      write(*,*) 
+      write(*,*)
       ix1 = fnom(iun3,cfile3,'RND+R/O',0)
       write(*,*) 'file = sfc4airs         : fnom   : return = ', ix1
 
@@ -3948,7 +3952,7 @@ contains
 
       ! fstouv: open the standard files
       ! success = number of records found in the file
-      write(*,*) 
+      write(*,*)
       ix2 = fstouv(iun3,'RND')
       write(*,*) 'file = sfc4airs         : fstouv : return = ', ix2
       iz2 = fstouv(iun5,'RND')
@@ -3957,7 +3961,7 @@ contains
       ! fstinf: locate the records that matches the search keys
       ! success = handle of the record found after the search
       ! desired output = handle
-      write(*,*) 
+      write(*,*)
       ix3 = fstinf(iun3,ni3,nj3,nk3,-1,'',-1,-1,-1,'','LG')
       write(*,*) 'variable = LG           : fstinf : return = ', ix3
 
@@ -3978,7 +3982,7 @@ contains
       ! success = 0
       ! desired output = nix,njx,grtypx,igxx,ig1x,ig2x,ig3x,ig4x
 
-      write(*,*) 
+      write(*,*)
       ix4 = fstprm(ix3, dateo,deet,npas,ni3,nj3,nk3,nbits,datyp, &
           ip1,ip2,ip3,typvar,nomvar,etiket,grtyp3,  &
           ig13,ig23,ig33,ig43,swa,lng,dltf,ubc,ex1,ex2,ex3)
@@ -4002,7 +4006,7 @@ contains
       ! utl_fstlir: read records data (field on the grid) given the key
       ! success = handle of the record
       ! desired output = FIELD
-      write(*,*) 
+      write(*,*)
 
       ix5 = utl_fstlir(glace, iun3,ni3,nj3,nk3,-1,'',-1,-1,-1,'','LG')
       write(*,*) 'variable = LG           : utl_fstlir : return = ', ix5
@@ -4027,10 +4031,10 @@ contains
     ! of type Y containing the lat-lon of profiles
     ! success = token to identify the grid
     ! desired output = token
-    write(*,*) 
+    write(*,*)
     iv7 = int_ezgdef(nprf,1,'Y','L',ig1obs,ig2obs,ig3obs,ig4obs,longitudes,latitudes)
     write(*,*) 'apply to all variables  : int_EZGDEF : return = ', iv7
-    
+
     ! EZQKDEF: define the grid of the records data (input grid)
     ! success = token to identify the grid
     ! desired output = token
@@ -4039,17 +4043,17 @@ contains
     ! int_hInterpScalar: interpolation of the field on the input grid to observation profiles
     ! success = 0
     ! desired output = FIELD_intrpl
-    write(*,*) 
+    write(*,*)
     ix8 = ezqkdef(ni3,nj3,grtyp3,ig13,ig23,ig33,ig43,iun3)
     write(*,*) 'variable = LG           : ezqkdef  : return = ', ix8
-    
+
     ix9 = ezdefset(iv7,ix8)
     write(*,*) 'variable = LG           : ezdefset : return = ', ix9
 
     ix10 = int_hInterpScalar(glace_intrpl,glace,interpDegree='NEAREST')
     write(*,*) 'variable = LG           : int_hInterpScalar  : return = ', ix10
 
-    write(*,*) 
+    write(*,*)
 
     iy8 = ezqkdef(ni4,nj4,grtyp4,ig14,ig24,ig34,ig44,iun3)
     write(*,*) 'variable = ', snowvar, '           : ezqkdef  : return = ', iy8
@@ -4060,7 +4064,7 @@ contains
     iy10 = int_hInterpScalar(neige_intrpl,neige,interpDegree='NEAREST')
     write(*,*) 'variable = ', snowvar, '           : int_hInterpScalar  : return = ', iy10
 
-    write(*,*) 
+    write(*,*)
 
     iz8 = ezqkdef(ni5,nj5,grtyp5,ig15,ig25,ig35,ig45,iun5)
     write(*,*) 'variable = AL           : ezqkdef  : return = ', iz8
@@ -4090,10 +4094,10 @@ contains
     ! :Purpose: Set up emissivity versus fixed wavenumbers and surface types.
     !
     ! :CERES:
-    ! Emissivity data available at low spectral resolution: only 14 values 
+    ! Emissivity data available at low spectral resolution: only 14 values
     ! to cover the entire spectrum. Thus, this can be used as a nominal value.
     ! The error associated with this emissivity can roughly be estimated to
-    ! increase with lower emissivity as : (1-EMI)*0.5 
+    ! increase with lower emissivity as : (1-EMI)*0.5
     ! (i.e. as large as 0.10 for EMI=0.80 but better than 0.01 for EMI > 0.98)
     ! -No dependence on viewing angle is assumed.
     ! -Not to be used for oceans uncovered by ice.
@@ -4104,7 +4108,7 @@ contains
     !
     ! ====  ==========  ==========  ==========  ===========  ==========  ==========  =========  =========  =========  =========  =========  =============
     ! Band       1          2           3           4           5            6           7          8          9          10         11          12
-    !       2200-1900   1900-1700   1700-1400   1400-1250    1250-1100   1100-980     980-800    800-670    670-540    540-400    400-280    280-0 
+    !       2200-1900   1900-1700   1700-1400   1400-1250    1250-1100   1100-980     980-800    800-670    670-540    540-400    400-280    280-0
     ! ====  ==========  ==========  ==========  ===========  ==========  ==========  =========  =========  =========  =========  =========  =============
     !
     ! Two additional LW spectral intervals have been added in beyond 2200cm-1.
@@ -4186,7 +4190,7 @@ contains
          0.984d0, 0.988d0, 0.988d0, 0.988d0, 0.988d0, 0.988d0, 0.988d0, 0.988d0,  &
          0.988d0, 0.988d0, 0.988d0, 0.988d0, 0.988d0, 0.988d0,                    &
          0.964d0, 0.979d0, 0.979d0, 0.979d0, 0.979d0, 0.979d0, 0.979d0, 0.979d0,  &
-         0.979d0, 0.979d0, 0.979d0, 0.979d0, 0.979d0, 0.979d0  /), (/nb,20/))
+         0.979d0, 0.979d0, 0.979d0, 0.979d0, 0.979d0, 0.979d0  /), (/nb, 20/))
 
     do typeIndex = 1, 20
       do channelIndex = 1, nchn
@@ -4240,7 +4244,7 @@ contains
 
     ! Locals:
     integer     :: channelIndex, bandIndex
-    integer     :: imem(nChannels) 
+    integer     :: imem(nChannels)
     integer     :: mchan(2)
     real(8)     :: dum
     real(8)     :: emi2(2)
@@ -4282,15 +4286,15 @@ contains
         end do
 
       end if
-   
+
       mchan(1) = imem(channelIndex)
       mchan(2) = imem(channelIndex) + 1
- 
+
       dum = ( wnum(channelIndex) - refw(mchan(1)) ) / ( refw(mchan(2)) - refw(mchan(1)) )
 
       call comp_ir_emiss(emi2, wind, angle, 2, mchan)
 
-      ! interpolation/extrapolation in wavenumber 
+      ! interpolation/extrapolation in wavenumber
 
       em_oc(channelIndex) = emi2(1) + ( emi2(2) - emi2(1) ) * dum
 
@@ -4317,7 +4321,7 @@ contains
     integer :: allChannelIndex, channelIndex
     integer, allocatable :: listGlobal(:)
     logical :: found
-     
+
     if (size(channels) > tvs_maxChannelNumber) then
       write(*,*) 'You need to increase tvs_maxChannelNumber in tovsNL_mod !',size(channels), tvs_maxChannelNumber
       call utl_abort('tvs_getCommonChannelSet')
@@ -4356,7 +4360,7 @@ contains
         end if
       end do
     end if
-    
+
     call mmpi_bcast(countUniqueChannel)
     call mmpi_bcast(listAll(1:countUniqueChannel), countUniqueChannel)
 
@@ -4416,19 +4420,19 @@ contains
         write(*,*) 'tvs_printDetailledOmfStatistics: warning unknown radiance codtyp present check NAMTOVSINST', idatyp
         cycle HEADER
       end if
-       
+
       sensorIndex = tvs_lsensor(headerIndex)
 
       ! Set the body list
       ! (& start at the beginning of the list)
       call obs_set_current_body_list(obsSpaceData, headerIndex)
       count = 0
-      BODY: do 
+      BODY: do
         bodyIndex = obs_getBodyIndex(obsSpaceData)
         if (bodyIndex < 0) exit BODY
-        
+
         ! Only consider if flagged for assimilation
-        if (obs_bodyElem_i(obsSpaceData,OBS_ASS,bodyIndex) /= obs_assimilated) cycle BODY                
+        if (obs_bodyElem_i(obsSpaceData,OBS_ASS,bodyIndex) /= obs_assimilated) cycle BODY
 
         call tvs_getChannelNumIndexFromPPP(obsSpaceData, headerIndex, bodyIndex, &
                                            rttovChannelNumber, channelIndex )
@@ -4449,7 +4453,7 @@ contains
 
         sigmaObs = obs_bodyElem_r(obsSpaceData,OBS_OER,bodyIndex)
 
-        if (sigmaObs == MPC_missingValue_R8) cycle body
+        if ( utl_isEqual(sigmaObs, MPC_missingValue_R8) ) cycle body
 
         count = count + 1
         inobsch(bufrChannelNumber,sensorIndex) = inobsch(bufrChannelNumber,sensorIndex) + 1
@@ -4526,7 +4530,7 @@ contains
 
     ! Locals:
     logical, save              :: firstCall =.true.
-    integer                    :: channelNumber, sensorIndex, channelIndex 
+    integer                    :: channelNumber, sensorIndex, channelIndex
     integer, allocatable, save :: savedChannelIndexes(:,:)
 
     if (firstCall) then
@@ -4550,7 +4554,7 @@ contains
     if (channelIndex_out == -1) then
       write(*,*) 'channel number requested = ', channelNumber_in
       write(*,*) 'idsat = ', idsat
-      write(*,*) 'tvs_getLocalChannelIndexFromChannelNumber: warning channel not found'  
+      write(*,*) 'tvs_getLocalChannelIndexFromChannelNumber: warning channel not found'
     end if
 
   end subroutine tvs_getLocalChannelIndexFromChannelNumber
@@ -4602,10 +4606,10 @@ contains
     type(struct_obs),                intent(in)    :: obsSpaceData             ! ObsSpaceData structure
     character(len=15),               intent(in)    :: satelliteName            ! Satellite Name
     character(len=15),               intent(in)    :: instrumentName           ! Instrument Name
-    type (rttov_profile), pointer,   intent(in)    :: profiles(:)              ! Input profiles from background state    
+    type (rttov_profile), pointer,   intent(in)    :: profiles(:)              ! Input profiles from background state
     integer,                         intent(in)    :: headerIndex              ! Sensor obsSpaceData header index
-    logical, optional,               intent(in)    :: withMWHydro_opt          ! 
-   
+    logical, optional,               intent(in)    :: withMWHydro_opt          !
+
     ! Locals:
     character(len=4)               :: cmyidx, cmyidy, strNumLev, strNumLay
     character(len=9)               :: cmyid
@@ -4617,7 +4621,7 @@ contains
     character(len = 12), parameter :: dirName = 'tvs_jacobian'
     logical                        :: withMWHydro
     logical                        :: fileExists
-    
+
     if (present(withMWHydro_opt)) then
       withMWHydro = withMWHydro_opt
     else
@@ -4630,7 +4634,7 @@ contains
     if (err /= CLIB_OK ) then
       err = clib_mkdir_r(trim(dirName))
     end if
-    
+
     write(cmyidy,'(I4.4)') (mmpi_myidy + 1)
     write(cmyidx,'(I4.4)') (mmpi_myidx + 1)
     cmyid = trim(cmyidx) // '_' // trim(cmyidy)
@@ -4640,10 +4644,10 @@ contains
       fileName = 'tvs_jacobian_' // trim(satelliteName) //'_'// trim(instrumentName) //'_'// cmyid
     end if
     fileName = trim(dirName) // '/' // trim(fileName)
-    
+
     iunit = 0
     err = fnom(iunit, trim(fileName), 'FTN+SEQ+R/W', 0)
-    if (err /= 0) then 
+    if (err /= 0) then
       call utl_abort('tvs_writeJacobianAscii: Error in fnom creating Jacobian outputfile ' // trim(filename))
     end if
     close(iunit)
@@ -4655,10 +4659,10 @@ contains
       open(file= trim(fileName), unit=iunit, position='APPEND', &
           action='WRITE', form='FORMATTED', access='SEQUENTIAL', status='NEW')
     end if
-    
+
     obsIdo = obs_headPrimaryKey(obsSpaceData, headerIndex)
     do btIndex = 1, btCount
-     
+
       bodyIndex = bodyIndexFromBtIndex(btIndex)
 
       if (bodyIndex > 0) then
@@ -4690,7 +4694,7 @@ contains
     end do
 
     err = fclos(iunit)
-    
+
   end subroutine tvs_writeJacobianAscii
 
   !--------------------------------------------------------------------------
@@ -4704,7 +4708,7 @@ contains
     !           plus some other local variables.
     !
     implicit none
-    
+
     ! Arguments:
     logical,              intent(in)     :: runObsOperatorWithHydrometeors ! flag to indicate if hydrometeors are used for that sensor
     integer,              intent(in)     :: sensorIndex                    ! sensor Index in NAMTOV namelist section
@@ -4712,7 +4716,7 @@ contains
     integer,              intent(out)    :: btCount                        ! number of BTs simulated using RTTOV
     integer,              intent(out)    :: btCountHydro                   ! number of BTs simulated using Hydrometeors
     type(struct_obs),     intent(inout)  :: obsSpaceData                   ! obsSpaceData structure
-    
+
     logical, optional,    intent(in)     :: irBgckMode_opt                 ! background check mode option
     type(rttov_chanprof), intent(out)    :: chanprof(:)                    !
     type(rttov_chanprof), intent(out)    :: chanprofHydro(:)               !
@@ -4730,7 +4734,7 @@ contains
     else
       irBgckMode = .false.
     end if
-    
+
     hydroSensorIndex = tvs_getHydrometeorsIndex(tvs_instruments(sensorIndex))
     hydroChannelsCount = 0
     if (hydroSensorIndex > 0) then
@@ -4757,7 +4761,7 @@ contains
       end if
       btCount = btCount - btCountHydro
     end if
-    
+
     if (irBgckMode) then
       btIndex = 0
       do channelIndex = 1, tvs_nchan(sensorIndex)
@@ -4765,7 +4769,7 @@ contains
         chanprof(btIndex) % prof = 1
         chanprof(btIndex) % chan = channelIndex
       end do
-        
+
       bodyIndexBeg = obs_headElem_i(obsSpaceData,OBS_RLN,headerIndex)
       bodyIndexEnd = obs_headElem_i(obsSpaceData,OBS_NLV,headerIndex) + bodyIndexBeg - 1
       do bodyIndex = bodyIndexBeg, bodyIndexEnd
@@ -4789,13 +4793,13 @@ contains
             iptobs_cma_opt = bodyIndexFromBtIndex)
       end if
     end if
-   
+
     if (btCountHydro > 0) then
       call tvs_getChanprof(headerIndex, obsSpaceData, chanProfHydro(1:btCountHydro), &
           iptobs_cma_opt = bodyIndexFromBtIndexHydro, &
           channelList_opt=tvs_channelsHydro(hydroSensorIndex,1:hydroChannelsCount))
     end if
-    
+
   end subroutine tvs_setupPointers
 
   !--------------------------------------------------------------------------
@@ -4804,7 +4808,7 @@ contains
   subroutine tvs_rttov_tl(columnAnlInc, columnTrlOnAnlIncLev, obsSpaceData)
     !
     ! :Purpose: Tangent linear of computation of radiance with rttov_tl
-    !   
+    !
     implicit none
 
     ! Arguments:
@@ -4830,10 +4834,10 @@ contains
     integer :: sensorType   !sensor type(1=infrared; 2=microwave; 3=high resolution, 4=polarimetric)
     integer :: errorStatus
     integer :: surfType
-    
+
     type(rttov_emis_refl), pointer :: emissivity(:)
     type(rttov_emis_refl), pointer :: emissivity_tl(:)
-    
+
     type(rttov_radiance) :: radiances(0:mmpi_numthread-1)   ! radiances full structure buffer used in rttov calls
     type(rttov_radiance) :: radiances_tl(0:mmpi_numthread-1)  ! tl radiances full structure buffer used in rttov calls
     type(rttov_transmission) :: transmission (0:mmpi_numthread-1)   ! transmission
@@ -4851,7 +4855,7 @@ contains
     integer       :: myThread
     integer, external :: omp_get_thread_num
     type(rttov_options) :: myOPts(0:mmpi_numthread-1)
-    
+
     if (tvs_headerEnd < 0) return       ! exit if there are not tovs data
 
     write(*,*) 'tvs_rttov_tl: Starting'
@@ -4860,19 +4864,19 @@ contains
 
     if (tvs_useO3FromTrials .and. .not. col_varExist(columnTrlOnAnlIncLev,'TO3') .and. .not.  col_varExist(columnTrlOnAnlIncLev,'O3L') ) then
       call utl_abort('tvs_rttov_tl: if tvs_useO3FromTrials is set to .true. the ozone variable must be included as an analysis variable in NAMSTATE.')
-    else if (tvs_useO3FromTrials) then 
+    else if (tvs_useO3FromTrials) then
       if (col_varExist(columnTrlOnAnlIncLev,'TO3')) then
         ozoneVarName = 'TO3'
       else
         ozoneVarName = 'O3L'
-      end if 
+      end if
     end if
 
     !  1.  Set index for model's lowest level and model top
 
     nlv_M = col_getNumLev(columnTrlOnAnlIncLev,'MM')
     nlv_T = col_getNumLev(columnTrlOnAnlIncLev,'TH')
-    
+
     ilowlvl_M = nlv_M
     ilowlvl_T = nlv_T
 
@@ -4886,12 +4890,12 @@ contains
       topThermo = 1
     end if
     write(*,*) "tvs_rttov_tl: nlv_M, nlv_T, topThermo = ",  nlv_M, nlv_T, topThermo
-   
+
     call tvs_initMWAtlasEmissivity()
-     
+
      ! 2.  Computation of hx for tovs data only
     ! Loop over all observation
- 
+
     !$omp parallel do default(shared) schedule(dynamic) private(sensorIndex, &
     !$omp        runObsOperatorWithClw_tl, runObsOperatorWithHydrometeors_tl, atmsStyle, sensorType, &
     !$omp        instrum, btCount, btCountHydro, obsOMP,&
@@ -4903,9 +4907,9 @@ contains
     obs_loop: do headerIndex = 1, tvs_headerEnd
       sensorIndex = tvs_lsensor(headerIndex)
       if (sensorIndex == -1) cycle obs_loop
-      
+
       surfTypeIsWater = ( tvs_ChangedStypValue(obsSpaceData,headerIndex) == surftype_sea )
-      
+
       runObsOperatorWithClw_tl = col_varExist(columnTrlOnAnlIncLev,'LWCR') .and. &
                                  tvs_isInstrumUsingCLW(tvs_instruments(sensorIndex)) .and. &
                                  tvs_mwInstrumUsingCLW_tl
@@ -4914,11 +4918,11 @@ contains
                                           tvs_isInstrumHydro(tvs_instruments(sensorIndex)) .and. &
                                           tvs_mwInstrumHydro_tl
       atmsStyle = runObsOperatorWithClw_tl .and. runObsOperatorWithHydrometeors_tl
-      
+
       call tvs_setupPointers(runObsOperatorWithHydrometeors_tl, sensorIndex, headerIndex,  &
           btCount, btCountHydro, obsSpaceData, chanProf, chanProfHydro, &
           bodyIndexFromBtIndex, bodyIndexFromBtIndexHydro)
-      
+
       if (btCount == 0 .and. btCountHydro == 0) cycle  obs_loop
       myThread = omp_get_thread_num()
       myOpts(myThread) = tvs_opts(sensorIndex)
@@ -4929,7 +4933,7 @@ contains
 
       call rttov_alloc_profiles(                   &
           allocStatus,                             &
-          .true.,                                  &    
+          .true.,                                  &
           profiles=profiles_tl(myThread:myThread), &
           nlevels=nlv_M,                           &
           nsurfaces=1,                             &
@@ -4937,7 +4941,7 @@ contains
           coefs=tvs_coefs(sensorIndex),            &
           init=.true. )
       if (allocStatus /= 0) call utl_abort('tvs_rttov_tl: memory allocation error in rttov_alloc_profiles')
-      
+
       profiles_tl(myThread) % gas_units = gas_unit_kg_per_kg ! all gas profiles should be provided in kg/kg
       if (tvs_coefs(sensorIndex) % coef % nozone > 0) then
         if (tvs_useO3FromTrials_tl) then
@@ -4949,7 +4953,7 @@ contains
       end if
 
       ! using the zero CLW value for land FOV
-      if (runObsOperatorWithClw_tl) then 
+      if (runObsOperatorWithClw_tl) then
         if (surfTypeIsWater) then
           delCLW => col_getColumn(columnAnlInc,headerIndex,'LWCR')
           profiles_tl(myThread) % clw(:) = tvs_cloudScaleFactor_tl * delCLW(topThermo:nlv_T-1)
@@ -4958,7 +4962,7 @@ contains
         end if
       end if
 
-      if (runObsOperatorWithHydrometeors_tl) then 
+      if (runObsOperatorWithHydrometeors_tl) then
         if (surfTypeIsWater) then
           profiles_tl(myThread) % mmr_hydro = .true.                                   ! Hydrometeor units: False => g.m-3, True => kg/kg
           profiles_tl(myThread) % flux_conversion(hydro_index_rain) = flux_conv_rain   ! Hydrometeor units are rain flux
@@ -4996,7 +5000,7 @@ contains
 
         profiles_tl(myThread) % hydro_frac(:,:) = 0.d0   ! no perturbation on cloud fraction as it is a binary variable (0.0 or 1.0) in this implementation
       end if ! if (runObsOperatorWithHydrometeors_tl)
-        
+
       profiles_tl(myThread) % ctp             = 0.0d0
       profiles_tl(myThread) % cfraction       = 0.0d0
       profiles_tl(myThread) % zenangle        = 0.0d0
@@ -5017,7 +5021,7 @@ contains
       profiles_tl(myThread) % t(:) = delTT(topThermo:nlv_T-1)
       delHU => col_getColumn(columnAnlInc,headerIndex,'HU')
       profiles_tl(myThread) % q(:) = delHU(topThermo:nlv_T-1)
-      
+
       ! allocate profiledata_tl structures
       if (btCount > 0) then
         if (atmsStyle) myOPts(myThread) % scatt % hydrometeors =.false.
@@ -5039,13 +5043,13 @@ contains
             init=.true.)
         if (allocStatus /= 0) call utl_abort('tvs_rttov_tl: memory allocation error 1 in rttov_alloc_tl')
         !   Prepare all input variables required by rttov.
-       
+
         !    get Hyperspecral IR emissivities
         if (tvs_isInstrumHyperSpectral(instrum)) call tvs_getHIREmissivities(headerIndex, &
             obsSpaceData, emissivity(1))
-       
+
         call tvs_getOtherEmissivities(chanProf(1:btCount), headerIndex, sensorType, instrum, emissivity(1))
-        
+
         if (sensorType == sensor_id_mw) then
           if (col_varExist(columnAnlInc, 'EMMW')) then
             ! Read surface emissivity from column when it's included as an analysis variable
@@ -5058,17 +5062,17 @@ contains
                                               tvs_maxChannelNumber, tvs_channelOffset, tvs_ichan, surfType, &
                                               emissivityProfDt_opt = tvs_emissivityFromTrl)
           else if (tvs_useSfcEmissObsSpace) then
-  
-            ! Setup the surface emissivity from obsSpaceData Object 
-            call sse_emissFromObsSpace(obsSpaceData, emissivity(1), bodyIndexFromBtIndex, chanProf(1:btCount), headerIndex)    
+
+            ! Setup the surface emissivity from obsSpaceData Object
+            call sse_emissFromObsSpace(obsSpaceData, emissivity(1), bodyIndexFromBtIndex, chanProf(1:btCount), headerIndex)
           else
             ! Read surface emissivity from emissivity atlas
             call tvs_getMWemissivityFromAtlas(emissivity(1), sensorIndex, chanProf(1:btCount), headerIndex)
           end if
         end if
-  
+
         !  2.3  Compute tl radiance with rttov_tl
-        
+
         if (col_varExist(columnAnlInc, 'EMMW') .and. sensorType == sensor_id_mw) then
           surfType = profiles(headerIndex) % skin(1) % surftype
           call sse_setupEmissivityfromState(emissivity_tl(1), obsSpaceData, bodyIndexFromBtIndex, chanProf(1:btCount), headerIndex, &
@@ -5088,8 +5092,8 @@ contains
             transmission(myThread),             & ! inout
             transmission_tl(myThread),          & ! inout
             radiances(myThread),                & ! inout
-            radiances_tl(myThread))  
-       
+            radiances_tl(myThread))
+
         if (errorStatus /= errorStatus_success) then
           write(*,*) 'Error in rttov_tl', errorStatus
           write(*,*) 'temperature           profile=',profiles(headerIndex) % t(:)
@@ -5098,7 +5102,7 @@ contains
         end if
 
         !  2.4  Store hx in obsSpaceData,OBS_WORK
-      
+
         do btIndex = 1, btCount
           bodyIndex = bodyIndexFromBtIndex(btIndex)
           call obs_bodySet_r(obsSpaceData,OBS_WORK,bodyIndex, &
@@ -5109,7 +5113,7 @@ contains
                 chanProf(btIndex) % chan, radiances_tl(myThread) % bt(btIndex), obsOMP
           end if
         end do
-        
+
         call rttov_alloc_tl(                          &
            allocStatus,                               &
            alloc=.false.,                             &
@@ -5128,11 +5132,11 @@ contains
         if (allocStatus /= 0) call utl_abort('tvs_rttov_tl: memory deallocation 1 error in rttov_alloc_tl')
         if (atmsStyle) myOPts(myThread) % scatt % hydrometeors =.true.
       end if ! if (btCount > 0)
-      
+
       if (btCountHydro > 0) then
         if (atmsStyle) myOPts(myThread) % clw_absorption % clw_data = .false.
         call rttov_alloc_tl(                           &
-            allocStatus,                               &  
+            allocStatus,                               &
             alloc=.true.,                              &
             nprofiles=1,                               &
             nchanprof=btCountHydro,                    &
@@ -5148,13 +5152,13 @@ contains
             emis_refl_tl=emissivity_tl,                &
             init=.true.)
         if (allocStatus /= 0) call utl_abort('tvs_rttov_tl: memory allocation error 2 in rttov_alloc_tl')
-        
+
         ! Prepare all input variables required by rttov using Hydrometeors
         call tvs_getOtherEmissivities(chanProfHydro(1:btCountHydro), headerIndex, sensorType, instrum, emissivity(1))
 
         call tvs_getMWemissivityFromAtlas(emissivity(1), sensorIndex, &
             chanProfHydro(1:btCountHydro), headerIndex)
-        
+
         emissivity_tl(1) % emis_in(:) = 0.0d0
         call rttov_tl(                           &
             errorStatus,                         & ! out
@@ -5168,8 +5172,8 @@ contains
             transmission(myThread),              & ! inout
             transmission_tl(myThread),           & ! inout
             radiances(myThread),                 & ! inout
-            radiances_tl(myThread) ) 
-            
+            radiances_tl(myThread) )
+
         if (errorStatus /= errorStatus_success) then
           write(*,*) 'Error in rttov_tl with Hydrometeors', errorStatus
           write(*,*) 'temperature           profile=',profiles(headerIndex) % t(:)
@@ -5178,7 +5182,7 @@ contains
         end if
 
         !  2.4  Store hx in obsSpaceData,OBS_WORK
-      
+
         do btIndex = 1, btCountHydro
           bodyIndex = bodyIndexFromBtIndexHydro(btIndex)
           call obs_bodySet_r(obsSpaceData,OBS_WORK,bodyIndex, &
@@ -5207,7 +5211,7 @@ contains
         if (allocStatus /= 0) call utl_abort('tvs_rttov_tl: memory deallocation error 2 in rttov_alloc_tl')
         if (atmsStyle) myOPts(myThread) % clw_absorption % clw_data = .true.
       end if  ! if (btCountHydro > 0)
-      
+
       call rttov_alloc_profiles(                   &
           allocStatus,                             &
           alloc=.false.,                           &
@@ -5217,12 +5221,12 @@ contains
           opts=myOPts(myThread),                   &
           coefs=tvs_coefs(sensorIndex) )
       if (allocStatus /= 0) call utl_abort('tvs_rttov_tl: memory deallocation error in rttov_alloc_profiles')
-      
+
     end do obs_loop
     !$omp end parallel do
-    
+
     nullify( profiles )
-    
+
     write(*,*) 'tvs_rttov_tl: Finished'
 
   end subroutine tvs_rttov_tl
@@ -5238,12 +5242,12 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_columnData), intent(inout)    :: columnAnlInc         ! column structure for pertubation profile 
+    type(struct_columnData), intent(inout)    :: columnAnlInc         ! column structure for pertubation profile
     type(struct_columnData), intent(in)       :: columnTrlOnAnlIncLev ! column structure for background profile
     type(struct_obs),        intent(inout)    :: obsSpaceData         ! obsSpaceData structure
 
     ! Locals:
-    type(struct_vco), pointer :: vco_anl 
+    type(struct_vco), pointer :: vco_anl
     integer :: allocStatus
     integer :: sensorIndex
     integer :: ilowlvl_T,ilowlvl_M,headerIndex,nlv_M,nlv_T
@@ -5251,7 +5255,7 @@ contains
     integer :: topThermo
     real(8), allocatable :: tt_ad(:)
     real(8), allocatable :: hu_ad(:)
-    real(8), allocatable :: pressure_ad(:)  
+    real(8), allocatable :: pressure_ad(:)
     real(8), allocatable :: ozone_ad(:)
     character(len=4) :: ozoneVarName
     real(8), allocatable :: clw_ad(:),clwHydro_ad(:)
@@ -5263,11 +5267,11 @@ contains
     integer :: btCount, btCountHydro
     integer :: instrum
     integer :: btIndex, bodyIndex
-    integer :: sensorType   ! sensor type (1=infrared; 2=microwave; 3=high resolution, 4=polarimetric)  
+    integer :: sensorType   ! sensor type (1=infrared; 2=microwave; 3=high resolution, 4=polarimetric)
     integer :: errorStatus
     integer :: surfType
     type(rttov_emis_refl), pointer :: emissivity(:)
-    type(rttov_emis_refl), pointer :: emissivity_ad(:) 
+    type(rttov_emis_refl), pointer :: emissivity_ad(:)
     type(rttov_transmission) :: transmission(0:mmpi_numthread-1)
     type(rttov_transmission) :: transmission_ad(0:mmpi_numthread-1)
     type(rttov_radiance)     :: radiances(0:mmpi_numthread-1)
@@ -5282,9 +5286,9 @@ contains
     integer         :: bodyIndexFromBtIndex(tvs_maxNumberOfChannels)
     integer           :: bodyIndexFromBtIndexHydro(tvs_maxNumberOfChannels)
     integer :: myThread
-    type(rttov_options) :: myOPts(0:mmpi_numthread-1) 
+    type(rttov_options) :: myOPts(0:mmpi_numthread-1)
     integer, external :: omp_get_thread_num
-    
+
     if (tvs_headerEnd < 0) return      ! exit if there are not tovs data
     write(*,*) 'tvs_rttov_ad: Starting'
 
@@ -5292,7 +5296,7 @@ contains
 
     if (tvs_useO3FromTrials .and. .not. col_varExist(columnTrlOnAnlIncLev,'TO3') .and. .not.  col_varExist(columnTrlOnAnlIncLev,'O3L') ) then
       call utl_abort('tvs_rttov_ad: if tvs_useO3FromTrials is set to .true. the ozone variable must be included as an analysis variable in NAMSTATE.')
-    else if (tvs_useO3FromTrials) then 
+    else if (tvs_useO3FromTrials) then
       if (col_varExist(columnTrlOnAnlIncLev,'TO3')) then
         ozoneVarName = 'TO3'
       else
@@ -5339,21 +5343,21 @@ contains
       runObsOperatorWithClw_ad = col_varExist(columnTrlOnAnlIncLev,'LWCR')           .and. &
                                  tvs_isInstrumUsingCLW(tvs_instruments(sensorIndex)) .and. &
                                  tvs_mwInstrumUsingCLW_tl
-      
+
       runObsOperatorWithHydrometeors_ad = col_varExist(columnTrlOnAnlIncLev,'LWCR')        .and. &
                                           col_varExist(columnTrlOnAnlIncLev,'IWCR')        .and. &
                                           tvs_isInstrumHydro(tvs_instruments(sensorIndex)) .and. &
                                           tvs_mwInstrumHydro_tl
-      atmsStyle = runObsOperatorWithClw_ad .and. runObsOperatorWithHydrometeors_ad 
+      atmsStyle = runObsOperatorWithClw_ad .and. runObsOperatorWithHydrometeors_ad
       call tvs_setupPointers(runObsOperatorWithHydrometeors_ad, sensorIndex, headerIndex, btCount, btCountHydro, &
           obsSpaceData, chanProf, chanProfHydro, bodyIndexFromBtIndex, bodyIndexFromBtIndexHydro)
-      
+
       if (btCount == 0 .and. btCountHydro == 0) cycle obs_loop
       myThread = omp_get_thread_num()
       myOpts(myThread) = tvs_opts(sensorIndex)
       sensorType = tvs_coefs(sensorIndex) % coef % sensor_type
       instrum = tvs_coefs(sensorIndex) % coef % id_inst
-     
+
       allocate(tt_ad(nlv_M-1))
       allocate(hu_ad(nlv_M-1))
       allocate(pressure_ad(nlv_M))
@@ -5400,10 +5404,10 @@ contains
             emis_refl_ad=emissivity_ad,                &
             init=.true.)
         if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory allocation error 1 in rttov_alloc_ad')
-        
+
         !  get Hyperspectral IR emissivities
         if (tvs_isInstrumHyperSpectral(instrum)) call tvs_getHIREmissivities(headerIndex, obsSpaceData, emissivity(1))
-   
+
         !     get non Hyperspectral IR emissivities
         call tvs_getOtherEmissivities(chanProf(1:btCount), headerIndex, sensorType, instrum, emissivity(1))
 
@@ -5420,19 +5424,19 @@ contains
                                         emissivityProfDt_opt = tvs_emissivityFromTrl)
           else if (tvs_useSfcEmissObsSpace) then
 
-            ! Setup the surface emissivity from obsSpaceData Object 
+            ! Setup the surface emissivity from obsSpaceData Object
             call sse_emissFromObsSpace(obsSpaceData, emissivity(1), bodyIndexFromBtIndex, chanProf(1:btCount), headerIndex)
           else
             ! Read surface emissivity from emissivity atlas
             call tvs_getMWemissivityFromAtlas(emissivity(1), sensorIndex, chanProf(1:btCount), headerIndex)
           end if
         end if
-        
+
         do btIndex = 1, btCount
           bodyIndex = bodyIndexFromBtIndex(btIndex)
           radiances_ad(myThread) % bt( btIndex ) = obs_bodyElem_r(obsSpaceData,OBS_WORK,bodyIndex)
         end do
-      
+
         emissivity_ad(1) % emis_in(:) = 0.0d0
         emissivity_ad(1) % emis_out(:) = 0.0d0
         call rttov_ad(                         &
@@ -5468,7 +5472,7 @@ contains
             radiance_ad=radiances_ad(myThread),        &
             emis_refl=emissivity)
         if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory deallocation error 1 in rttov_alloc_ad')
-        
+
         if (atmsStyle) myOPts(myThread) % scatt % hydrometeors =.true.
       end if ! if (btCount > 0)
 
@@ -5496,22 +5500,22 @@ contains
             emis_refl_ad=emissivity_ad,                &
             init=.true.)
         if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory allocation error 2 in rttov_alloc_ad')
-        
+
         !     get non Hyperspectral IR emissivities
         call tvs_getOtherEmissivities(chanProfHydro(1:btCountHydro), headerIndex, &
             sensorType, instrum, emissivity(1))
 
         call tvs_getMWemissivityFromAtlas(emissivity(1), sensorIndex, &
             chanProfHydro(1:btCountHydro), headerIndex)
-        
+
         do btIndex = 1, btCountHydro
           bodyIndex = bodyIndexFromBtIndexHydro(btIndex)
           radiances_ad(myThread) % bt( btIndex ) = obs_bodyElem_r(obsSpaceData,OBS_WORK,bodyIndex)
         end do
-      
+
         emissivity_ad(1) % emis_in(:) = 0.0d0
         emissivity_ad(1) % emis_out(:) = 0.0d0
-        
+
         !  2.3  Compute ad radiance with rttov_ad
         call rttov_ad(                         &
             errorStatus,                       &! out
@@ -5530,7 +5534,7 @@ contains
           write(*,*) 'Error in rttov_ad with Hydrometeors', errorStatus
           call utl_abort('tvs_rttov_ad')
         end if
-      
+
         call rttov_alloc_ad(                           &
             allocStatus,                               &
             alloc=.false.,                             &
@@ -5564,29 +5568,29 @@ contains
         rf_ad(:) = 0.d0
         sf_ad(:) = 0.d0
       end if
-      
+
       tg_column => col_getColumn(columnAnlInc,headerIndex,'TG')
       uu_column => col_getColumn(columnAnlInc,headerIndex,'UU')
       vv_column => col_getColumn(columnAnlInc,headerIndex,'VV')
 
       tt_ad(:) = profiles_ad(myThread) % t
       hu_ad(:) = profiles_ad(myThread) % q
-         
+
       pressure_ad(:) = profiles_ad(myThread) % p_half(:)
-      tg_column(1) = profiles_ad(myThread) % skin(1) % t 
+      tg_column(1) = profiles_ad(myThread) % skin(1) % t
       uu_column(ilowlvl_M) = profiles_ad(myThread) % near_surface(1) % wind_u10m
       vv_column(ilowlvl_M) = profiles_ad(myThread) % near_surface(1) % wind_v10m
- 
+
       if (tvs_useO3FromTrials) then
         if (tvs_coefs(sensorIndex) % coef % nozone > 0) then
           ozone_ad(:) =  profiles_ad(myThread) % o3(:)
         end if
       end if
-        
+
       if (runObsOperatorWithClw_ad) then
         clw_ad(:) = profiles_ad(myThread) % clw(:)
       end if
-      
+
       if (runObsOperatorWithHydrometeors_ad .and. btCountHydro > 0) then
         rf_ad(:) = profiles_ad(myThread) % hydro(hydro_index_rain,:)
         sf_ad(:) = profiles_ad(myThread) % hydro(hydro_index_snow,:)
@@ -5598,13 +5602,13 @@ contains
       if (col_varExist(columnAnlInc, 'EMMW') .and. sensorType == sensor_id_mw) then
         ! Setup emissivity in column object from emissivity_ad
         surfType = profiles(headerIndex) % skin(1) % surftype
-        call sse_setupEmissivityfromState(emissivity_ad(1), obsSpaceData, bodyIndexFromBtIndex, & 
+        call sse_setupEmissivityfromState(emissivity_ad(1), obsSpaceData, bodyIndexFromBtIndex, &
                                           chanProf(1:btCount), headerIndex, &
                                           tvs_nsensors, tvs_lsensor, tvs_instrumentName, &
                                           tvs_maxChannelNumber, tvs_channelOffset, tvs_ichan, surfType, &
                                           columProfAd_opt = columnAnlInc)
       end if
-      
+
       if (btCount > 0) then
         call rttov_alloc_emis_refl( &
             allocStatus,        &
@@ -5614,7 +5618,7 @@ contains
             myOPts(myThread) )
         if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory deallocation error in rttov_alloc_emis_refl')
       end if
-      
+
       call rttov_alloc_profiles(                   &
           allocStatus,                             &
           alloc=.false.,                           &
@@ -5628,11 +5632,11 @@ contains
 
       !     .  2.1  Store adjoints in columnData object
       !     .       -----------------------------------
- 
+
       p_column  => col_getColumn(columnAnlInc, headerIndex, 'P_M')
       tt_column => col_getColumn(columnAnlInc, headerIndex, 'TT')
       hu_column => col_getColumn(columnAnlInc, headerIndex, 'HU')
-      
+
       do levelIndex = 1, nlv_M
         p_column(levelIndex) = p_column(levelIndex) + pressure_ad(levelIndex) * MPC_MBAR_PER_PA_R8
       end do
@@ -5650,7 +5654,7 @@ contains
         end if
       end if
 
-      if (runObsOperatorWithClw_ad) then 
+      if (runObsOperatorWithClw_ad) then
         surfTypeIsWater = (tvs_ChangedStypValue(obsSpaceData,headerIndex) == surftype_sea)
         if (surfTypeIsWater) then
           clw_column => col_getColumn(columnAnlInc, headerIndex, 'LWCR')
@@ -5660,7 +5664,7 @@ contains
           end do
         end if
       end if
-    
+
       if (runObsOperatorWithHydrometeors_ad) then
         surfTypeIsWater = (tvs_ChangedStypValue(obsSpaceData,headerIndex) == surftype_sea)
         if (surfTypeIsWater) then
@@ -5704,7 +5708,7 @@ contains
       end if
       if (allocated(clw_ad)) deallocate(clw_ad)
       if (allocated(clwHydro_ad)) deallocate(clwHydro_ad)
-      
+
       if (allocated(ciw_ad)) then
         deallocate(ciw_ad)
         deallocate(rf_ad)
@@ -5715,7 +5719,7 @@ contains
 
     ! 3.  Close up
     nullify(profiles)
-    
+
     write(*,*) 'tvs_rttov_ad: Finished'
 
   end subroutine tvs_rttov_ad
@@ -5728,7 +5732,7 @@ contains
     ! :Purpose: Compute the Jacobian of radiance using rttov_k
     !
     implicit none
-  
+
     ! Arguments:
     type(struct_obs),        intent(inout) :: obsSpaceData         ! obsSpaceData structure
     type(struct_columnData), intent(in)    :: columnTrlOnAnlIncLev ! column structure for background profile
@@ -5740,8 +5744,8 @@ contains
     type(rttov_profile), pointer       :: profiles_k(:)
     type(rttov_transmission)           :: transmission
     type(rttov_transmission)           :: transmission_k
-    type(rttov_radiance)               :: radiances 
-    type(rttov_radiance)               :: radiances_k  
+    type(rttov_radiance)               :: radiances
+    type(rttov_radiance)               :: radiances_k
     integer                            :: allocStatus
     integer                            :: btCount, btCountHydro
     integer                            :: sensorIndex, headerIndex
@@ -5755,35 +5759,35 @@ contains
     type(rttov_chanprof)               :: chanprofHydro(tvs_maxNumberOfChannels)
     integer                            :: bodyIndexFromBtIndex(tvs_maxNumberOfChannels)
     integer                            :: bodyIndexFromBtIndexHydro(tvs_maxNumberOfChannels)
-    
+
     if (tvs_headerEnd < 0) return ! exit if there are not tovs data
-  
+
     call tvs_getProfile(profiles, 'nl')
-  
+
     ! Set index for model's lowest level and model top
-  
+
     nlv_T = col_getNumLev(columnTrlOnAnlIncLev, 'TH')
     nlv_M = col_getNumLev(columnTrlOnAnlIncLev, 'MM')
-    
+
     call tvs_initMWAtlasEmissivity()
-    
+
     !  loop over all obs.
     obs_loop: do headerIndex = 1, tvs_headerEnd
       sensorIndex = tvs_lsensor(headerIndex)
       if (sensorIndex == -1) cycle obs_loop
-     
+
       runObsOperatorWithHydrometeors_k = col_varExist(columnTrlOnAnlIncLev,'LWCR') .and. &
                                          col_varExist(columnTrlOnAnlIncLev,'IWCR') .and. &
                                          tvs_isInstrumHydro(tvs_instruments(sensorIndex))
-      
+
       call tvs_setupPointers(runObsOperatorWithHydrometeors_k, sensorIndex, headerIndex, btCount, btCountHydro, &
           obsSpaceData, chanProf, chanProfHydro, bodyIndexFromBtIndex, bodyIndexFromBtIndexHydro)
-      
+
       if (btCount == 0 .and. btCountHydro == 0) cycle obs_loop
-      
+
       sensorType = tvs_coefs(sensorIndex) % coef % sensor_type
       instrum = tvs_coefs(sensorIndex) % coef % id_inst
-      
+
       if (btCount > 0) then
         call rttov_alloc_k(                  &
             allocStatus,                     &
@@ -5802,26 +5806,26 @@ contains
             emis_refl=emissivity,            &
             emis_refl_k=emissivity_k,        &
             init=.true.)
-       
+
         if (allocStatus /= 0) call utl_abort('tvs_rttov_k: memory allocation error in rttov_alloc_k')
-  
+
         ! Prepare all input variables required by rttov.
-    
+
         write(*,*) 'tvs_rttov_k: Get surface emissiviy'
         !    get Hyperspecral IR emissivities
         if (tvs_isInstrumHyperSpectral(instrum)) call tvs_getHIREmissivities(headerIndex, &
                                                           obsSpaceData, emissivity(1))
-  
+
         call tvs_getOtherEmissivities(chanProf(1:btCount), headerIndex, sensorType, instrum, emissivity(1))
-  
+
         if (sensorType == sensor_id_mw) then
           call tvs_getMWemissivityFromAtlas(emissivity(1), sensorIndex, chanProf(1:btCount), headerIndex)
         end if
-   
+
         ! Intialize variables'
         emissivity_k(1) % emis_in(:) = 0.0
         emissivity_k(1) % emis_out(:) = 0.0
-  
+
         call rttov_init_profiles(profiles_k)
         call rttov_init_transmission(transmission_k)
         call rttov_init_radiance(radiances_k)
@@ -5844,14 +5848,14 @@ contains
             radiances,                           & ! inout
             radiances_k,                         & ! inout
             nthreads=nthreads )                    ! in
-                   
+
         if (errorStatus /= errorStatus_success) then
           write(*,*) "Error in rttov_parallel_k", errorStatus
           write(*,*) 'temperature profile=', profiles(headerIndex) % t(:)
           write(*,*) 'temperature Jacobian profile=', profiles_k(1) % t(:)
           call utl_abort('tovs_rttov_k')
         end if
-  
+
         ! Write Jacobian to ASCII files
         call tvs_writeJacobianAscii(profiles_k, emissivity_k, profiles, &
             obsSpaceData, tvs_satelliteName(sensorIndex), tvs_instrumentName(sensorIndex), &
@@ -5876,7 +5880,7 @@ contains
             emis_refl_k=emissivity_k          )
         if (allocStatus /= 0) call utl_abort('tvs_rttov_k: memory deallocation error in rttov_alloc_k')
       end if  !if (btCount > 0)
-      
+
       if (btCountHydro > 0) then
         call rttov_alloc_k(                     &
             allocStatus,                        &
@@ -5895,23 +5899,23 @@ contains
             emis_refl=emissivity,               &
             emis_refl_k=emissivity_k,           &
             init=.true.)
-       
+
         if (allocStatus /= 0) call utl_abort('tvs_rttov_k: memory allocation error 2 in rttov_alloc_k')
-  
+
         ! Prepare all input variables required by rttov.
-    
+
         write(*,*) 'tvs_rttov_k: Get surface emissivity with Hydrometeors'
-  
+
         call tvs_getOtherEmissivities(chanProfHydro(1:btCountHydro), headerIndex, sensorType, instrum, emissivity(1))
-  
+
         if (sensorType == sensor_id_mw) then
           call tvs_getMWemissivityFromAtlas(emissivity(1), sensorIndex, chanProfHydro(1:btCountHydro), headerIndex)
         end if
-   
+
         ! Intialize variables'
         emissivity_k(1) % emis_in(:) = 0.0
         emissivity_k(1) % emis_out(:) = 0.0
-  
+
         call rttov_init_profiles(profiles_k)
         call rttov_init_transmission(transmission_k)
         call rttov_init_radiance(radiances_k)
@@ -5934,14 +5938,14 @@ contains
             radiances,                           & ! inout
             radiances_k,                         & ! inout
             nthreads=nthreads )                    ! in
-                   
+
         if (errorstatus /= errorStatus_success) then
           write(*,*) "Error 2 in rttov_parallel_k", errorstatus
           write(*,*) 'temperature profile=', profiles(headerIndex) % t(:)
           write(*,*) 'temperature Jacobian profile=', profiles_k(1) % t(:)
           call utl_abort('tovs_rttov_k')
         end if
-  
+
         ! Write Jacobian to ASCII files
         call tvs_writeJacobianAscii(profiles_k, emissivity_k, profiles, &
             obsSpaceData, tvs_satelliteName(sensorIndex), tvs_instrumentName(sensorIndex), &
@@ -5967,11 +5971,11 @@ contains
         if (allocStatus /= 0) call utl_abort('tvs_rttov_k: memory deallocation error 2 in rttov_alloc_k')
       end if
     end do obs_loop
-  
+
     nullify(profiles)
-   
+
     write(*,*) 'tvs_rttov_k: finished'
-    
+
   end subroutine tvs_rttov_k
 
 end module tovs_mod

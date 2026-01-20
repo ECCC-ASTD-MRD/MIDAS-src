@@ -17,6 +17,7 @@ module utilities_mod
   ! Public procedures
   public :: utl_readNml, utl_flnml, utl_flnml_static
   public :: utl_fstlir,  utl_fstlir_r4, utl_fstecr
+  public :: utl_unitConvMultFactor_r8, utl_unitConvMultFactor_r4
   public :: utl_matSqrt, utl_matInverse, utl_eigenDecomp, utl_fastInverse
   public :: utl_pseudo_inverse, utl_fastMatMul
   public :: utl_writeStatus, utl_getfldprm, utl_abort
@@ -35,6 +36,7 @@ module utilities_mod
   public :: utl_tmg_start, utl_tmg_stop, utl_medianIndex
   public :: utl_fileType, utl_checkNetCDFstatus
   public :: utl_varPresentInNetcdfFile
+
   ! module interfaces
   ! -----------------
 
@@ -76,6 +78,7 @@ module utilities_mod
   end interface utl_reAllocate
 
   interface utl_findloc
+    module procedure utl_findloc_logical
     module procedure utl_findloc_char
     module procedure utl_findloc_int
   end interface utl_findloc
@@ -95,6 +98,8 @@ module utilities_mod
     module procedure utl_isEqual_real8
     module procedure utl_isEqual_real4Arrays
     module procedure utl_isEqual_real8Arrays
+    module procedure utl_isEqual_real4ArraysScalar
+    module procedure utl_isEqual_real8ArraysScalar
   end interface utl_isEqual
 
   ! For namelist reading
@@ -502,6 +507,114 @@ contains
     call utl_tmg_stop(184)
 
   end subroutine utl_fastMatMul
+
+  !--------------------------------------------------------------------------
+  ! utl_unitConvMultFactor_r4
+  !--------------------------------------------------------------------------
+  function utl_unitConvMultFactor_r4(varName, direction) result(multFactor)
+    !
+    !:Purpose: Return the multiplicative factor for unit conversion between
+    !          FST files and MIDAS (real 4 version)
+    !
+    implicit none
+
+    ! arguments
+    character(len=*), intent(in) :: varName
+    character(len=*), intent(in) :: direction ! toFSTfile (writing) or fromFSTfile (reading)
+    ! output
+    real(4) :: multFactor
+
+    if (trim(direction) /= 'toFSTfile' .and. trim(direction) /= 'fromFSTfile' ) then
+      call utl_abort('utl_unitConvMultFactor: invalid direction ' // direction )
+    end if
+
+    ! Multiplicative factor for data conversion
+    select case(trim(varName))
+    case ('P0','PB','UP')
+      if (trim(direction) == 'fromFSTfile' ) then
+        multFactor = mpc_pa_per_mbar_r4 ! hPa -> Pa
+      else
+        multFactor = 0.01 ! Pa -> hPa
+      end if
+    case ('UU','VV','UV')
+      if (trim(direction) == 'fromFSTfile' ) then
+        multFactor = mpc_m_per_s_per_knot_r4 ! knots -> m/s
+      else
+        multFactor = mpc_knots_per_m_per_s_r4 ! m/s -> knots
+      end if
+    case ('GZ')
+      if (trim(direction) == 'fromFSTfile' ) then
+        multFactor = 10.0 ! dam -> m
+      else
+        multFactor = real(1.0d0 / 10.0d0,4) ! m -> dam
+      end if
+    case ('TO3','O3L')
+      if (trim(direction) == 'fromFSTfile' ) then
+        multFactor = 1.0E9 * mpc_molar_mass_O3_r4 / &
+                     mpc_molar_mass_dry_air_r4 ! vmr -> micrograms/kg
+      else
+        multFactor = 1.0E-9 * mpc_molar_mass_dry_air_r4 / &
+                     mpc_molar_mass_O3_r4 ! micrograms/kg -> vmr
+      end if
+    case default
+      multFactor = 1.0
+    end select
+
+  end function utl_unitConvMultFactor_r4
+
+  !--------------------------------------------------------------------------
+  ! utl_unitConvMultFactor_r8
+  !--------------------------------------------------------------------------
+  function utl_unitConvMultFactor_r8(varName, direction) result(multFactor)
+    !
+    !:Purpose: Return the multiplicative factor for unit conversion between
+    !          FST files and MIDAS (real 8 version)
+    !
+    implicit none
+
+    ! arguments
+    character(len=*), intent(in) :: varName
+    character(len=*), intent(in) :: direction ! toFSTfile (writing) or fromFSTfile (reading)
+    ! output
+    real(8) :: multFactor
+
+    if (trim(direction) /= 'toFSTfile' .and. trim(direction) /= 'fromFSTfile' ) then
+      call utl_abort('utl_unitConvMultFactor: invalid direction ' // direction )
+    end if
+
+    ! Multiplicative factor for data conversion
+    select case(trim(varName))
+    case ('P0','UP','PB')
+      if (trim(direction) == 'fromFSTfile' ) then
+        multFactor = mpc_pa_per_mbar_r8 ! hPa -> Pa
+      else
+        multFactor = 0.01d0 ! Pa -> hPa
+      end if
+    case ('UU','VV','UV')
+      if (trim(direction) == 'fromFSTfile' ) then
+        multFactor = mpc_m_per_s_per_knot_r8 ! knots -> m/s
+      else
+        multFactor = mpc_knots_per_m_per_s_r8 ! m/s -> knots
+      end if
+    case ('GZ')
+      if (trim(direction) == 'fromFSTfile' ) then
+        multFactor = 10.0d0 ! dam -> m
+      else
+        multFactor = 1.0d0 / 10.0d0 ! m -> dam
+      end if
+    case ('TO3','O3L')
+      if (trim(direction) == 'fromFSTfile' ) then
+        multFactor = 1.0d9 * mpc_molar_mass_O3_r8 / &
+                     mpc_molar_mass_dry_air_r8 ! vmr -> micrograms/kg
+      else
+        multFactor = 1.0d-9 * mpc_molar_mass_dry_air_r8 / &
+                     mpc_molar_mass_O3_r8 ! micrograms/kg -> vmr
+      end if
+    case default
+      multFactor = 1.d0
+    end select
+
+  end function utl_unitConvMultFactor_r8
 
   subroutine utl_matsqrt(matrix, rank, exponentSign, printInformation_opt )
     !
@@ -1100,14 +1213,14 @@ contains
     do k=1,ktrials
        if(cdvar.eq.'U1') then
           clnomvar_3='UT1'
-          ier = fstinl(kinmpg(k),INI,INJ, INK, kstampv, ' ', -1, -1, -1, &
+          ier = fstinl(kinmpg(k),INI,INJ, INK, -1, ' ', -1, -1, -1, &
                ' ',clnomvar_3,ikeys, knlev, knmaxlev)
        else if(cdvar.eq.'V1') then
           clnomvar_3='VT1'
-          ier = fstinl(kinmpg(k),ini,inj, ink, kstampv, ' ', -1, -1, -1, &
+          ier = fstinl(kinmpg(k),ini,inj, ink, -1, ' ', -1, -1, -1, &
                ' ',clnomvar_3,ikeys, knlev, knmaxlev)
        else
-          ier = fstinl(kinmpg(k),INI,INJ, INK, kstampv, ' ', -1, -1, -1, &
+          ier = fstinl(kinmpg(k),INI,INJ, INK, -1, ' ', -1, -1, -1, &
                ' ',cdvar,IKEYS, KNLEV, knmaxlev)
        end if
        !
@@ -1562,6 +1675,7 @@ contains
 
     elemId=0
     if (NListSize.gt.Nmax-1) then
+       write(*,*) 'utl_get_stringId: NListSize > Nmax-1 (', NListSize, '>', Nmax-1, ')'
        call utl_abort('utl_get_stringId: Dimension error, NListSize > Nmax-1.')
     else if (NListSize.gt.0) then
        if (nobslev.eq.1) then
@@ -2836,6 +2950,55 @@ contains
   end function utl_copyFile
 
   !--------------------------------------------------------------------------
+  ! utl_findloc_logical
+  !--------------------------------------------------------------------------
+  function utl_findloc_logical(logicalArray, value_opt) result(location)
+    !
+    !:Purpose: A modified version of the fortran function `findloc`.
+    !          If multiple matches are found in the array, a warning
+    !          message is printed to the listing.
+    !
+    implicit none
+
+    ! Arguments:
+    logical,           intent(in) :: logicalArray(:)
+    logical, optional, intent(in) :: value_opt
+    ! Result:
+    integer             :: location
+
+    ! Locals:
+    integer :: numFound, arrayIndex
+    logical :: value
+
+    if (present(value_opt)) then
+      value = value_opt
+    else
+      value = .true.
+    end if
+
+    numFound = 0
+    LOOP: do arrayIndex = 1, size(logicalArray)
+      if (logicalArray(arrayIndex) .eqv. value) then
+        numFound = numFound + 1
+        ! return the first location found
+        if (numFound == 1) location = arrayIndex
+      end if
+    end do LOOP
+
+    ! give warning if more than 1 found
+    if (numFound > 1) then
+      write(*,*) 'utl_findloc_logical: found multiple locations of ', value
+      write(*,*) 'utl_findloc_logical: number locations found =  ', numFound
+    end if
+
+    ! return zero if not found
+    if (numFound == 0) then
+      location = 0
+    end if
+
+  end function utl_findloc_logical
+
+  !--------------------------------------------------------------------------
   ! utl_findloc_char
   !--------------------------------------------------------------------------
   function utl_findloc_char(charArray, value) result(location)
@@ -2881,7 +3044,7 @@ contains
   !--------------------------------------------------------------------------
   ! utl_findloc_int
   !--------------------------------------------------------------------------
-  function utl_findloc_int(intArray, value) result(location)
+  function utl_findloc_int(intArray, intValue) result(location)
     !
     !:Purpose: A modified version of the fortran function `findloc`.
     !          If multiple matches are found in the array, a warning
@@ -2891,7 +3054,7 @@ contains
 
     ! Arguments:
     integer, intent(in) :: intArray(:)
-    integer, intent(in) :: value
+    integer, intent(in) :: intValue
     ! Result:
     integer             :: location
 
@@ -2900,7 +3063,7 @@ contains
 
     numFound = 0
     LOOP: do arrayIndex = 1, size(intArray)
-      if (intArray(arrayIndex) == value) then
+      if (intArray(arrayIndex) == intValue) then
         numFound = numFound + 1
         ! return the first location found
         if (numFound == 1) location = arrayIndex
@@ -2909,7 +3072,7 @@ contains
 
     ! give warning if more than 1 found
     if (numFound > 1) then
-      write(*,*) 'utl_findloc_int: found multiple locations of ', value
+      write(*,*) 'utl_findloc_int: found multiple locations of ', intValue
       write(*,*) 'utl_findloc_int: number locations found =  ', numFound
     end if
 
@@ -2923,7 +3086,7 @@ contains
   !--------------------------------------------------------------------------
   ! utl_findlocs_char
   !--------------------------------------------------------------------------
-  function utl_findlocs_char(charArray, value) result(locations)
+  subroutine utl_findlocs_char(charArray, charValue, locations)
     !
     !:Purpose: A modified version of the fortran function `findloc`.
     !          Returns an array of all matches found in the array.
@@ -2931,10 +3094,9 @@ contains
     implicit none
 
     ! Arguments:
-    character(len=*), intent(in) :: charArray(:)
-    character(len=*), intent(in) :: value
-    ! Result:
-    integer, allocatable         :: locations(:)
+    character(len=*),     intent(in)  :: charArray(:)
+    character(len=*),     intent(in)  :: charValue
+    integer, allocatable, intent(out) :: locations(:)
 
     ! Locals:
     integer :: numFound, arrayIndex
@@ -2944,7 +3106,7 @@ contains
     ! count number of matches found
     numFound = 0
     do arrayIndex = 1, size(charArray)
-      if (trim(charArray(arrayIndex)) == trim(value)) numFound = numFound + 1
+      if (trim(charArray(arrayIndex)) == trim(charValue)) numFound = numFound + 1
     end do
 
     if (numFound > 0) then
@@ -2953,7 +3115,7 @@ contains
       allocate(locations(numFound))
       numFound = 0
       do arrayIndex = 1, size(charArray)
-        if (trim(charArray(arrayIndex)) == trim(value)) then
+        if (trim(charArray(arrayIndex)) == trim(charValue)) then
           numFound = numFound + 1
           locations(numFound) = arrayIndex
         end if
@@ -2967,12 +3129,12 @@ contains
 
     end if
 
-  end function utl_findlocs_char
+  end subroutine utl_findlocs_char
 
   !--------------------------------------------------------------------------
   ! utl_findlocs_int
   !--------------------------------------------------------------------------
-  function utl_findlocs_int(intArray, value) result(locations)
+  subroutine utl_findlocs_int(intArray, intValue, locations)
     !
     !:Purpose: A modified version of the fortran function `findloc`.
     !          Returns an array of all matches found in the array.
@@ -2980,10 +3142,9 @@ contains
     implicit none
 
     ! Arguments:
-    integer, intent(in)  :: intArray(:)
-    integer, intent(in)  :: value
-    ! Result:
-    integer, allocatable :: locations(:)
+    integer,              intent(in)  :: intArray(:)
+    integer,              intent(in)  :: intValue
+    integer, allocatable, intent(out) :: locations(:)
 
     ! Locals:
     integer :: numFound, arrayIndex
@@ -2993,7 +3154,7 @@ contains
     ! count number of matches found
     numFound = 0
     do arrayIndex = 1, size(intArray)
-      if (intArray(arrayIndex) == value) numFound = numFound + 1
+      if (intArray(arrayIndex) == intValue) numFound = numFound + 1
     end do
 
     if (numFound > 0) then
@@ -3002,7 +3163,7 @@ contains
       allocate(locations(numFound))
       numFound = 0
       do arrayIndex = 1, size(intArray)
-        if (intArray(arrayIndex) == value) then
+        if (intArray(arrayIndex) == intValue) then
           numFound = numFound + 1
           locations(numFound) = arrayIndex
         end if
@@ -3016,7 +3177,7 @@ contains
 
     end if
 
-  end function utl_findlocs_int
+  end subroutine utl_findlocs_int
 
   !--------------------------------------------------------------------------
   ! utl_randomOrderInt
@@ -3328,7 +3489,10 @@ contains
   function utl_isEqual_real4Arrays(firstArray, secondArray) result(areTheyEqual)
     !
     ! :Purpose: Checks if two arrays of real(4) values are pair-wise
-    !           equal according to the machine precision
+    !           equal according to the machine precision.
+    !           It returns an array of logical values comparing the two arrays index by index.
+    !           If the arrays are not of the same size, it will return an array of '.false.'
+    !           of the same size as 'firstArray'.
     !           All arguments are single precision floating point numbers, real(4).
     !
     implicit none
@@ -3337,23 +3501,19 @@ contains
     real(4), intent(in) :: firstArray(:)  ! First  array of real(4) values to compare with the second value
     real(4), intent(in) :: secondArray(:) ! Second array of real(4) values to compare with the first value
     ! Result:
-    logical :: areTheyEqual
+    logical :: areTheyEqual(size(firstArray)) ! Array of logical values
 
     ! Locals:
     integer :: arrayIndex
 
     ! If the arrays does not have the same sizes, they can't be equal
     if ( size(firstArray) /= size(secondArray) ) then
-      areTheyEqual = .false.
+      areTheyEqual(:) = .false.
       return
     end if
 
     do arrayIndex = 1, size(firstArray)
-      ! If one value is different, then they are different so return
-      if ( .not. utl_isEqual(firstArray(arrayIndex), secondArray(arrayIndex)) ) then
-        areTheyEqual = .false.
-        return
-      end if
+      areTheyEqual(arrayIndex) = utl_isEqual(firstArray(arrayIndex), secondArray(arrayIndex))
     end do
 
     ! If we didn't catch any different value in the array, then the
@@ -3368,7 +3528,10 @@ contains
   function utl_isEqual_real8Arrays(firstArray, secondArray) result(areTheyEqual)
     !
     ! :Purpose: Checks if two arrays of real(8) values are pair-wise
-    !           equal according to the machine precision
+    !           equal according to the machine precision.
+    !           It returns an array of logical values comparing the two arrays index by index.
+    !           If the arrays are not of the same size, it will return an array of '.false.'
+    !           of the same size as 'firstArray'.
     !           All arguments are double precision floating point numbers, real(8).
     !
     implicit none
@@ -3377,29 +3540,75 @@ contains
     real(8), intent(in) :: firstArray(:)  ! First  array of real(8) values to compare with the second value
     real(8), intent(in) :: secondArray(:) ! Second array of real(8) values to compare with the first value
     ! Result:
-    logical :: areTheyEqual
+    logical :: areTheyEqual(size(firstArray))
 
     ! Locals:
     integer :: arrayIndex
 
     ! If the arrays does not have the same sizes, they can't be equal
     if ( size(firstArray) /= size(secondArray) ) then
-      areTheyEqual = .false.
+      areTheyEqual(:) = .false.
       return
     end if
 
     do arrayIndex = 1, size(firstArray)
-      ! If one value is different, then they are different so return
-      if ( .not. utl_isEqual(firstArray(arrayIndex), secondArray(arrayIndex)) ) then
-        areTheyEqual = .false.
-        return
-      end if
+      areTheyEqual(arrayIndex) = utl_isEqual(firstArray(arrayIndex), secondArray(arrayIndex))
     end do
 
-    ! If we didn't catch any different value in the array, then the
-    ! arrays are equal.
-    areTheyEqual = .true.
-
   end function utl_isEqual_real8Arrays
+
+  !--------------------------------------------------------------------------
+  ! utl_isEqual_real4ArraysScalar
+  !--------------------------------------------------------------------------
+  function utl_isEqual_real4ArraysScalar(array, scalar) result(areTheyEqual)
+    !
+    ! :Purpose: Checks if values of an array of real(4) are equal to a scalar
+    !           equal according to the machine precision.
+    !           It returns an array of logical values comparing each value of the array to the scalar.
+    !           All arguments are single precision floating point numbers, real(4).
+    !
+    implicit none
+
+    ! Arguments:
+    real(4), intent(in) :: array(:) ! Array of real(4) values to compare with the second value
+    real(4), intent(in) :: scalar   ! A real(4)' scalar to compare with the values in the array
+    ! Result:
+    logical :: areTheyEqual(size(array))
+
+    ! Locals:
+    integer :: arrayIndex
+
+    do arrayIndex = 1, size(array)
+      areTheyEqual(arrayIndex) = utl_isEqual(array(arrayIndex), scalar)
+    end do
+
+  end function utl_isEqual_real4ArraysScalar
+
+  !--------------------------------------------------------------------------
+  ! utl_isEqual_real8ArraysScalar
+  !--------------------------------------------------------------------------
+  function utl_isEqual_real8ArraysScalar(array, scalar) result(areTheyEqual)
+    !
+    ! :Purpose: Checks if values of an array of real(8) are equal to a scalar
+    !           equal according to the machine precision.
+    !           It returns an array of logical values comparing each value of the array to the scalar.
+    !           All arguments are double precision floating point numbers, real(8).
+    !
+    implicit none
+
+    ! Arguments:
+    real(8), intent(in) :: array(:) ! Array of real(8) values to compare with the second value
+    real(8), intent(in) :: scalar   ! A real(8)' scalar to compare with the values in the array
+    ! Result:
+    logical :: areTheyEqual(size(array))
+
+    ! Locals:
+    integer :: arrayIndex
+
+    do arrayIndex = 1, size(array)
+      areTheyEqual(arrayIndex) = utl_isEqual(array(arrayIndex), scalar)
+    end do
+
+  end function utl_isEqual_real8ArraysScalar
 
 end module utilities_mod

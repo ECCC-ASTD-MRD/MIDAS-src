@@ -682,7 +682,7 @@ contains
     integer              :: headIndex, bodyIndex, bodyIndexBegin, bodyIndexEnd
     integer              :: obsSpaceColIndex, ierr, numRows, numColumns
     real(8)              :: obsPPP, matdata_r8(1,1)
-    character(len=4)     :: obsSpaceColumnName
+    character(len=lenSqlName) :: obsSpaceColumnName
     character(len=lenSqlName) :: sqlColumnName, vnmSqlName, pppSqlName, varSqlName
     character(len=3000)  :: query
     logical              :: midasBodyTableExists
@@ -1024,7 +1024,7 @@ contains
     numRowsHeadTable = size(headCharValues,1)
 
     ! Set the STATION ID
-    stIdSqlName = odbf_sqlNameFromObsSpaceName('STID')
+    call odbf_sqlNameFromObsSpaceName('STID', stIdSqlName)
     columnIndex = utl_findloc(headCharSqlNames(:), trim(stIdSqlName(1)))
     if (columnIndex == 0) then
       call utl_abort('odbf_copyToObsSpaceHeadChar: Station ID column not found in sql table')
@@ -1040,7 +1040,7 @@ contains
     end do
 
     ! Set the codeType (obs_ity) from a character column containing the obs type
-    codeTypeSqlName = odbf_sqlNameFromObsSpaceName('ITY')
+    call odbf_sqlNameFromObsSpaceName('ITY', codeTypeSqlName)
     columnIndex = utl_findloc(headCharSqlNames(:), trim(codeTypeSqlName(1)))
     if (columnIndex == 0) then
       call utl_abort('odbf_copyToObsSpaceHeadChar: Obs type column not found in sql table')
@@ -1221,7 +1221,7 @@ contains
     end do
 
     ! figure out column indexes for observation values (OBS_VAR)
-    obsValueSqlNames = odbf_sqlNameFromObsSpaceName('VAR')
+    call odbf_sqlNameFromObsSpaceName('VAR', obsValueSqlNames)
     numObsValues = size(obsValueSqlNames)
     allocate(obsVarNoList(numObsValues))
     allocate(bodyColumnIndexObsValueList(numObsValues))
@@ -1267,8 +1267,7 @@ contains
         end if
 
         ! check if obs value is null/missing
-        if ( bodyValues(bodyTableIndex,bodyColumnIndexObsValueList(obsValueIndex)) == &
-             MPC_missingValue_R8 ) then
+        if ( utl_isEqual(bodyValues(bodyTableIndex,bodyColumnIndexObsValueList(obsValueIndex)), MPC_missingValue_R8) ) then
           cycle obsValueIndex_loop
         end if
 
@@ -1463,7 +1462,7 @@ contains
         if (obs_columnActive_RB(obsdat, OBS_SEM)) then
           do bodyIndex = bodyIndexStart, bodyIndexEnd
             surfEmiss = obs_bodyElem_r(obsdat, OBS_SEM, bodyIndex)
-            if (surfEmiss /= MPC_missingValue_R8) then
+            if ( .not. utl_isEqual(surfEmiss, MPC_missingValue_R8) ) then
               surfEmiss = surfEmiss * 0.01D0
             end if
             call obs_bodySet_r(obsdat, OBS_SEM, bodyIndex, surfEmiss)
@@ -1479,7 +1478,7 @@ contains
   !--------------------------------------------------------------------------
   ! odbf_sqlNameFromObsSpaceName
   !--------------------------------------------------------------------------
-  function odbf_sqlNameFromObsSpaceName(obsSpaceName) result(sqlName)
+  subroutine odbf_sqlNameFromObsSpaceName(obsSpaceName, sqlName)
     !
     ! :Purpose: Return the corresponding sql file column name for a
     !           given obsSpaceData column name from the matching
@@ -1488,18 +1487,17 @@ contains
     implicit none
 
     ! Arguments:
-    character(len=*), intent(in)           :: obsSpaceName
-    ! Result:
-    character(len=lenSqlName), allocatable :: sqlName(:)
+    character(len=*),                       intent(in)  :: obsSpaceName
+    character(len=lenSqlName), allocatable, intent(out) :: sqlName(:)
 
     ! Locals:
-    integer                   :: numMatchFound, matchFoundIndex
-    integer, allocatable      :: matchIndexList(:)
+    integer              :: numMatchFound, matchFoundIndex
+    integer, allocatable :: matchIndexList(:)
 
     if (allocated(sqlName)) deallocate(sqlName)
 
     ! first try the body matching list
-    matchIndexList = utl_findlocs(bodyMatchList(obsColIndex,:), trim(obsSpaceName))
+    call utl_findlocs(bodyMatchList(obsColIndex,:), trim(obsSpaceName), matchIndexList)
     if (matchIndexList(1) > 0) then
       numMatchFound = size(matchIndexList)
       allocate(sqlName(numMatchFound))
@@ -1510,7 +1508,7 @@ contains
     end if
 
     ! now try the header matching list
-    matchIndexList = utl_findlocs(headMatchList(obsColIndex,:), trim(obsSpaceName))
+    call utl_findlocs(headMatchList(obsColIndex,:), trim(obsSpaceName), matchIndexList)
     if (matchIndexList(1) > 0) then
       numMatchFound = size(matchIndexList)
       allocate(sqlName(numMatchFound))
@@ -1524,7 +1522,7 @@ contains
     write(*,*) 'odbf_sqlNameFromObsSpaceName: requested obsSpace name = ', trim(obsSpaceName)
     call utl_abort('odbf_sqlNameFromObsSpaceName: obsSpace name not found in matching list')
 
-  end function odbf_sqlNameFromObsSpaceName
+  end subroutine odbf_sqlNameFromObsSpaceName
 
   !--------------------------------------------------------------------------
   ! odbf_midasTabColFromObsSpaceName
@@ -1575,8 +1573,8 @@ contains
     integer                      :: varNo
 
     ! Locals:
-    integer           :: matchIndex
-    character(len=10) :: varNoStr
+    integer                   :: matchIndex
+    character(len=lenSqlName) :: varNoStr
 
     matchIndex = utl_findloc(varNoList(sqlColIndex,:), trim(sqlName))
     if (matchIndex > 0) then
@@ -1828,7 +1826,7 @@ contains
         if (obs_columnDataType(obsSpaceColIndexSource) == 'real') then
           updateValue_r = obs_headElem_r(obsdat, obsSpaceColIndexSource, headIndex)
 
-          if ( updateValue_r == obs_missingValue_R ) then
+          if ( utl_isEqual(updateValue_r, obs_missingValue_R) ) then
             call fSQL_bind_param(stmt, PARAM_INDEX=columnParamIndex)  ! sql null values
           else
             call fSQL_bind_param(stmt, PARAM_INDEX=columnParamIndex, REAL8_VAR=updateValue_r)
@@ -1980,7 +1978,7 @@ contains
 
         BODY1: do bodyIndex = bodyIndexBegin, bodyIndexEnd
           obsValue = obs_bodyElem_r(obsdat, OBS_VAR, bodyIndex)
-          if ( obsValue == obs_missingValue_R ) cycle BODY1
+          if ( utl_isEqual(obsValue, obs_missingValue_R) ) cycle BODY1
           maxNumBody = maxNumBody + 1
         end do BODY1
       end do HEADER1
@@ -2015,7 +2013,7 @@ contains
 
           ! do not try to update if the observed value is missing
           obsValue = obs_bodyElem_r(obsdat, OBS_VAR, bodyIndex)
-          if ( obsValue == obs_missingValue_R ) cycle BODY
+          if (  utl_isEqual(obsValue, obs_missingValue_R) ) cycle BODY
 
           midasKey = midasKey + 1
           call fSQL_bind_param(stmt, PARAM_INDEX=1, INT_VAR=midasKey)
@@ -2085,7 +2083,7 @@ contains
 
         ! do not try to update if the observed value is missing
         obsValue = obs_bodyElem_r(obsdat, OBS_VAR, bodyIndex)
-        if ( obsValue == obs_missingValue_R ) cycle BODY2
+        if ( utl_isEqual(obsValue, obs_missingValue_R) ) cycle BODY2
 
         obsIdd = obs_bodyPrimaryKey(obsdat, bodyIndex)
         call fSQL_bind_param(stmt, PARAM_INDEX=1, INT8_VAR=obsIdd)
@@ -2104,7 +2102,7 @@ contains
               updateValue_r =updateValue_r * 100.0D0
             end if
 
-            if ( updateValue_r == obs_missingValue_R ) then
+            if (  utl_isEqual(updateValue_r, obs_missingValue_R) ) then
               call fSQL_bind_param(stmt, PARAM_INDEX=columnParamIndex)  ! sql null values
             else
               call fSQL_bind_param(stmt, PARAM_INDEX=columnParamIndex, REAL8_VAR=updateValue_r)
@@ -2359,7 +2357,7 @@ contains
     call fSQL_exec_stmt(stmt)
 
     ! Remove rows with missing obsvalue in body table.
-    varSqlName = odbf_sqlnamefromobsspacename('VAR')
+    call odbf_sqlNameFromObsSpaceName('VAR', varSqlName)
     query = 'delete from '// trim(bodyTableName) //' where '// trim(varSqlName(1)) // ' is null;'
 
     write(*,*) 'odbf_clean: query = ', trim(query)

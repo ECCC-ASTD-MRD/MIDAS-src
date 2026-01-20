@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # SSM package to add latex math:
-. ssmuse-sh -p /fs/ssm/eccc/cmd/cmds/env/python/py39_2022.05.24_rhel-8-icelake-64
+. r.load.dot eccc/cmd/cmds/env/python/py39_2022.07.06_all
 
 # ARGUMENTS SPECIFY DIRECTORIES OF MIDAS SOURCE CODE AND DESTINATION
 
@@ -210,7 +210,7 @@ EOF
 
 done
 
-revision=$(${toplevel}/midas.version.sh)
+revision=$(${toplevel}/midas.version)
 
 # GENERATE THE MAIN PAGE
 
@@ -349,19 +349,6 @@ cd $ORIG_PWD
 echo "======================================== ============= =================================" >> tmg_information.rst
 
 # GENERATE LIST OF NAMELISTS USED FOR EACH PROGRAM
-
-# Build dependency tree
-echo "Building dependency tree"
-echo "Sourcing config"
-cd ${toplevel}/src
-source ./config.dot.sh
-GITDESC=$(cd ${toplevel}; ./midas.version.sh)
-if [ "${MIDAS_COMPILE_APPEND_VERSION_ID_BUILDDIR}" = true ]; then
-    OBJBLD_PATH=${toplevel}/compiledir/midas_bld-${GITDESC}/${ARCH}/
-else
-    OBJBLD_PATH=${toplevel}/compiledir/midas_bld/${ARCH}/
-fi
-make depend
 
 cat > ${ORIG_PWD}/namelists_in_each_program.rst << 'EOF'
 
