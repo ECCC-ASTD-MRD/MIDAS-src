@@ -333,7 +333,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
     real(8), allocatable :: geopotential(:)
     real(8) :: heightSfc(1), geopotentialSfc(1)
 
-    if (.not.beSilent) write(*,*) 'Entering subroutine oop_ppp_nl', destObsColumn
+    if (.not.beSilent) write(*,*) 'Entering subroutine oop_ppp_nl' !, destObsColumn
 
     zexp = MPC_RGAS_DRY_AIR_R8 * temperatureLapseRate / ec_rg
 
@@ -358,20 +358,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
           obs_bodyElem_r(obsSpaceData,OBS_PPP2,bodyIndex) == MPC_missingValue_R4) then
         zlev=obs_bodyElem_r(obsSpaceData,OBS_PPP,bodyIndex)
       else
-        select case(destObsColumn)
-        case (OBS_OMP3)
-          zlev=obs_bodyElem_r(obsSpaceData,OBS_PPP3,bodyIndex)
-          method='TOP'
-        case (OBS_OMP4)
-          zlev=obs_bodyElem_r(obsSpaceData,OBS_PPP4,bodyIndex)
-          method="AVG"
-        case (OBS_OMP5)
-          zlev=obs_bodyElem_r(obsSpaceData,OBS_PPP5,bodyIndex)
-          method="BOT"
-        case default
-          zlev=obs_bodyElem_r(obsSpaceData,OBS_PPP2,bodyIndex) ! using this re-assigned height
-        end select
-        !write(*,*) 'OBS_PPP2 on ', destObsColumn, OBS_PPP2, OBS_PPP3, OBS_PPP4, method
+        zlev=obs_bodyElem_r(obsSpaceData,OBS_PPP2,bodyIndex)
       end if
 
       if ( ixtr == obs_xtrInside ) then
@@ -380,24 +367,12 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
         if (cdfam /= 'SW' .or. obs_bodyElem_r(obsSpaceData,OBS_PPP2,bodyIndex) == MPC_missingValue_R4) then
           ilyr = obs_bodyElem_i(obsSpaceData,OBS_LYR,bodyIndex)
         else
-          select case(destObsColumn)
-          case (OBS_OMP3)
-            ilyr = obs_bodyElem_i(obsSpaceData,OBS_LYR3,bodyIndex)
-          case (OBS_OMP4)
-            ilyr = obs_bodyElem_i(obsSpaceData,OBS_LYR4,bodyIndex)
-          case (OBS_OMP5)
-            ilyr = obs_bodyElem_i(obsSpaceData,OBS_LYR5,bodyIndex)
-          case default
-            ilyr = obs_bodyElem_i(obsSpaceData,OBS_LYR2,bodyIndex)
-          end select
+          ilyr = obs_bodyElem_i(obsSpaceData,OBS_LYR2,bodyIndex)
         end if
         varName = vnl_varNameFromVarnum(bufrCode)
         varLevel = vnl_varLevelFromVarnum(bufrCode)
         zpt= col_getPressure(columnTrlOnTrlLev,ilyr  ,headerIndex,varLevel)
         zpb= col_getPressure(columnTrlOnTrlLev,ilyr+1,headerIndex,varLevel)
-        !if (destObsColumn == OBS_OMP2) then
-        !  write(*,*) zlev, zpt, zpb, zpt
-        !end if
         zwb  = log(zlev/zpt)/log(zpb/zpt)
         zwt  = 1.d0 - zwb
         lat = obs_headElem_r(obsSpaceData,OBS_LAT,headerIndex)
@@ -443,42 +418,21 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
 
       ! for DEBUG
       if (obs_bodyElem_r(obsSpaceData,OBS_PPP2,bodyIndex) /= MPC_missingValue_R4) then
-        if (destObsColumn == OBS_OMP) then
-          ! find time difference
-          obsDate = obs_headElem_i(obsSpaceData, OBS_DAT, headerIndex)
-          obsTime = obs_headElem_i(obsSpaceData, OBS_ETM, headerIndex)
-          call tim_getStepObsIndex(obsStepIndex_r8, tim_getDatestamp(), &
-                                  obsDate, obsTime, tim_nstepobs)
-          obsStepIndex = nint(obsStepIndex_r8)
-          write(*, '(A12,2x,A9,2x,3(I8,2x),5(F7.2,2x))') 'model_cloud:', &
+        ! find time difference
+        obsDate = obs_headElem_i(obsSpaceData, OBS_DAT, headerIndex)
+        obsTime = obs_headElem_i(obsSpaceData, OBS_ETM, headerIndex)
+        call tim_getStepObsIndex(obsStepIndex_r8, tim_getDatestamp(), &
+                                obsDate, obsTime, tim_nstepobs)
+        obsStepIndex = nint(obsStepIndex_r8)
+        write(*, '(A12,2x,A9,2x,3(I8,2x),5(F7.2,2x),F9.4)') 'model_cloud:', &
                                         obs_elem_c(obsSpaceData,'STID',headerIndex), &
                                         headerIndex, bodyIndex, obsStepIndex, &
                                         obs_headElem_r(obsSpaceData,OBS_LAT,headerIndex)*MPC_DEGREES_PER_RADIAN_R8, &
                                         obs_headElem_r(obsSpaceData,OBS_LON,headerIndex)*MPC_DEGREES_PER_RADIAN_R8, &
                                         obs_bodyElem_r(obsSpaceData,OBS_VAR,bodyIndex), &
                                         obs_bodyElem_r(obsSpaceData,OBS_PPP,bodyIndex)/100., &
-                                        zlev/100.
-        else if (destObsColumn == OBS_OMP5) then
-          ! find time difference
-          obsDate = obs_headElem_i(obsSpaceData, OBS_DAT, headerIndex)
-          obsTime = obs_headElem_i(obsSpaceData, OBS_ETM, headerIndex)
-          call tim_getStepObsIndex(obsStepIndex_r8, tim_getDatestamp(), &
-                                  obsDate, obsTime, tim_nstepobs)
-          obsStepIndex = nint(obsStepIndex_r8)
-          write(*, '(A17,2x,A9,2x,3(I8,2x),A5,2x,3(F7.2,2x),4(F7.2,2x,F9.4,2x),F7.2)') &
-                                        'model_diag_cloud:', &
-                                        obs_elem_c(obsSpaceData,'STID',headerIndex), &
-                                        headerIndex, bodyIndex, obsStepIndex, &
-                                        trim(varName), &
-                                        obs_headElem_r(obsSpaceData,OBS_LAT,headerIndex)*MPC_DEGREES_PER_RADIAN_R8, &
-                                        obs_headElem_r(obsSpaceData,OBS_LON,headerIndex)*MPC_DEGREES_PER_RADIAN_R8, &
-                                        obs_bodyElem_r(obsSpaceData,OBS_VAR,bodyIndex), &
-                                        obs_bodyElem_r(obsSpaceData,OBS_PPP, bodyIndex)/100., obs_bodyElem_r(obsSpaceData,OBS_OMP, bodyIndex), &
-                                        obs_bodyElem_r(obsSpaceData,OBS_PPP3,bodyIndex)/100., obs_bodyElem_r(obsSpaceData,OBS_OMP3,bodyIndex), &
-                                        obs_bodyElem_r(obsSpaceData,OBS_PPP4,bodyIndex)/100., obs_bodyElem_r(obsSpaceData,OBS_OMP4,bodyIndex), &
-                                        obs_bodyElem_r(obsSpaceData,OBS_PPP5,bodyIndex)/100., obs_bodyElem_r(obsSpaceData,OBS_OMP5,bodyIndex), &
-                                        obs_bodyElem_r(obsSpaceData,OBS_PPP2,bodyIndex)/100.
-        end if
+                                        zlev/100., &
+                                        zomp
       end if
 
     end do body

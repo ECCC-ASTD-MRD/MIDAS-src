@@ -563,9 +563,9 @@ contains
 
     call oop_ppp_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, 'SW', destObsColumn)
     !write(*,*) 'SW ', OBS_PPP2
-    call oop_ppp_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, 'SW', OBS_OMP3)
-    call oop_ppp_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, 'SW', OBS_OMP4)
-    call oop_ppp_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, 'SW', OBS_OMP5)
+    !call oop_ppp_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, 'SW', OBS_OMP3)
+    !call oop_ppp_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, 'SW', OBS_OMP4)
+    !call oop_ppp_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, 'SW', OBS_OMP5)
 
     ! Surface (SF, UA, SC, GP and RA families)
     call oop_sfc_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, 'SF', destObsColumn)

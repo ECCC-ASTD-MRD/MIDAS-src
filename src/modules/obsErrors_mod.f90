@@ -439,46 +439,8 @@ contains
             case ('BOTTOM')
               new_zlev = mod_cld_bottom
             case ('DIAG')
+              ! do not adjust height but to get model cloud information
               new_zlev = zlev
-
-              if (found_u) JDATA = bodyIndex_u
-              if (found_v) JDATA = bodyIndex_v      
-
-              IOBS     = obs_bodyElem_i(obsSpaceData,OBS_HIND,JDATA)
-              bufrCode = obs_bodyElem_i(obsSpaceData,OBS_VNM ,JDATA)
-              varLevel = vnl_varLevelFromVarnum(bufrCode)
-              nlev=COL_GETNUMLEV(columnhr,varLevel)
-
-              ! top
-              call obs_bodySet_r(obsSpaceData, OBS_PPP3, JDATA, mod_cld_top)
-              call obs_bodySet_i(obsSpaceData, OBS_LYR3, JDATA, 0)
-              layerIndex = 1
-              do levIndex = 2,NLEV - 1
-                ZPT = col_getPressure(columnhr,levIndex,IOBS,varLevel)
-                if ( mod_cld_top > ZPT ) layerIndex = levIndex
-              end do
-              call obs_bodySet_i(obsSpaceData, OBS_LYR3, JDATA, layerIndex)
-
-              ! middle
-              call obs_bodySet_r(obsSpaceData, OBS_PPP4, JDATA, mod_cld_middle)
-              call obs_bodySet_i(obsSpaceData, OBS_LYR4, JDATA, 0)
-              layerIndex = 1
-              do levIndex = 2,NLEV - 1
-                ZPT = col_getPressure(columnhr,levIndex,IOBS,varLevel)
-                if ( mod_cld_middle > ZPT ) layerIndex = levIndex
-              end do
-              call obs_bodySet_i(obsSpaceData, OBS_LYR4, JDATA, layerIndex)
-
-              ! bottom
-              call obs_bodySet_r(obsSpaceData, OBS_PPP5, JDATA, mod_cld_bottom)
-              call obs_bodySet_i(obsSpaceData, OBS_LYR5, JDATA, 0)
-              layerIndex = 1
-              do levIndex = 2,NLEV - 1
-                ZPT = col_getPressure(columnhr,levIndex,IOBS,varLevel)
-                if ( mod_cld_bottom > ZPT ) layerIndex = levIndex
-              end do
-              call obs_bodySet_i(obsSpaceData, OBS_LYR5, JDATA, layerIndex)
-
             case default
               call utl_abort('oer_reassignHeightUsingModelCloud_sw: Unsupported reassign method ' // trim(reassign_method) // ' select among TOP, MIDDLE, and BOTTOM')
             end select
