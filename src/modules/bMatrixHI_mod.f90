@@ -113,8 +113,8 @@ CONTAINS
     integer                  :: jm, jn, latPerPE, lonPerPE, latPerPEmax, lonPerPEmax, Vcode_anl, maxMyNla
     logical                  :: llfound, lExists
     real(8)                  :: pSurfRef, hSurfRef
-    real(8), pointer         :: vertCoordProfile_M(:),vertCoordProfile_T(:)
-    type(struct_vco),pointer :: vco_file => null()
+    real(8),         pointer :: vertCoordProfile_M(:),vertCoordProfile_T(:)
+    type(struct_vco),pointer :: vco_file
     character(len=8)         :: bFileName = './bgcov'
 
     NAMELIST /NAMBHI/ntrunc,scaleFactor,scaleFactorLQ,scaleFactorCC,scaleTG,numModeZero,squareSqrt,TweakTG,ReadWrite_sqrt,stddevMode
@@ -124,6 +124,7 @@ CONTAINS
 
     nullify(vertCoordProfile_T)
     nullify(vertCoordProfile_M)
+    nullify(vco_file)
 
     if ( present(mode_opt) ) then
        if ( trim(mode_opt) == 'Analysis' .or. trim(mode_opt) == 'BackgroundCheck') then
@@ -167,7 +168,7 @@ CONTAINS
       endif
     enddo
 
-    if ( sum(scaleFactor(1:vco_maxNumLevels)) == 0.0d0 ) then
+    if ( utl_isEqual(sum(scaleFactor(1:vco_maxNumLevels)),0.0d0) ) then
       if ( mmpi_myid == 0 ) write(*,*) 'bmatrixHI: scaleFactor=0, skipping rest of setup'
       cvdim_out = 0
       return
@@ -713,7 +714,7 @@ CONTAINS
         zfact = corvert(jk1+numVarLev,jk1+numVarLev)
         do jlat = 1, nj_l
           zcoriolis = abs(2.d0*ec_Omega*gst_getrmu(jlat,gstID))
-          if(zfact.gt.0.0d0.and.zcoriolis.ne.0.0d0) then
+          if( zfact > 0.0d0 .and. .not. utl_isEqual(zcoriolis,0.0d0) ) then
             zfact2 = 1.0d0/(zfact*zcoriolis*zcoriolis)
           else
             zfact2 = 0.0d0
@@ -735,7 +736,7 @@ CONTAINS
           zfact = zfact+PtoT(nlev_T+1,jk1,klatPtoT)*zpsips(jk1)
         enddo
         zcoriolis = abs(2.d0*ec_Omega*gst_getrmu(jlat,gstID))
-        if(zfact.gt.0.0d0.and.zcoriolis.ne.0.0d0) then
+        if( zfact > 0.0d0 .and. .not. utl_isEqual(zcoriolis,0.0d0) ) then
           zfact2 = 1.0d0/(zfact*zcoriolis*zcoriolis)
         else
           zfact2 = 0.0d0
@@ -1534,12 +1535,14 @@ CONTAINS
     do jk = 1, numVarLev
       dsummed = 0.d0
       do jn = 0, ntrunc
-        dsummed = dsummed+ dble(rstddev(jk,jn)**2)*sqrt(((2.d0*jn)+1.d0)/2.d0)
+        dsummed = dsummed + dble(rstddev(jk,jn)**2)*sqrt(((2.d0*jn)+1.d0)/2.d0)
       enddo
       dsummed = sqrt(dsummed)
-      do jn = 0, ntrunc
-        if(dsummed.gt.1.d-30) rstddev(jk,jn) = rstddev(jk,jn)/dsummed
-      enddo
+      if(dsummed>1.d-30) then
+        do jn = 0, ntrunc
+          rstddev(jk,jn) = rstddev(jk,jn)/dsummed
+        enddo
+      end if
     enddo
 
     !     CONVERT THE SPECTRAL COEFFICIENTS OF THE CORRELATION FUNCTION
@@ -2404,7 +2407,7 @@ CONTAINS
             jlev2 = jlev-ilev1+1
             do jlat = myLatBeg, myLatEnd
               do jlon = myLonBeg, myLonEnd
-                field_r4(jlon,jlat,jlev2) = gd(jlon,jlat,jlev)
+                field_r4(jlon,jlat,jlev2) = real(gd(jlon,jlat,jlev),4)
               enddo
             enddo
           enddo
@@ -2763,7 +2766,7 @@ CONTAINS
 
     ! Locals:
     real(8), allocatable :: cv_maxmpilocal(:)
-    real(8), pointer :: cv_allmaxmpilocal(:,:) => null()
+    real(8), pointer :: cv_allmaxmpilocal(:,:)
     integer, allocatable :: allnBeg(:),allnEnd(:),allnSkip(:)
     integer, allocatable :: allmBeg(:),allmEnd(:),allmSkip(:)
     integer :: jlev, jn, jm, jproc, ila_mpiglobal, jdim_mpilocal, jdim_mpiglobal, cvDim_maxmpilocal
@@ -2886,7 +2889,7 @@ CONTAINS
 
     ! Locals:
     real(4), allocatable :: cv_maxmpilocal(:)
-    real(4), pointer :: cv_allmaxmpilocal(:,:) => null()
+    real(4), pointer :: cv_allmaxmpilocal(:,:)
     integer, allocatable :: allnBeg(:),allnEnd(:),allnSkip(:)
     integer, allocatable :: allmBeg(:),allmEnd(:),allmSkip(:)
     integer :: jlev, jn, jm, jproc, ila_mpiglobal, jdim_mpilocal, jdim_mpiglobal, cvDim_maxmpilocal

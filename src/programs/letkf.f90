@@ -146,7 +146,7 @@ program midas_letkf
   !
   !          * Some of the other relevant namelist blocks used to configure the
   !            letkf analysis are listed in the following table:
-  ! 
+  !
   !======================== ============== ==============================================================
   ! Program/Module           Namelist       Description of what is controlled
   !======================== ============== ==============================================================
@@ -156,8 +156,8 @@ program midas_letkf
   !                                         the background state and the analysis
   !======================== ============== ==============================================================
   !
-  use version_mod
   use midasMpi_mod
+  use version_mod
   use mathPhysConstants_mod
   use fileNames_mod
   use ensembleObservations_mod
@@ -182,7 +182,7 @@ program midas_letkf
   use enkf_mod
   use ensPostProcess_mod
   use message_mod
-  
+
   implicit none
 
   type(struct_obs), target  :: obsSpaceData
@@ -201,6 +201,7 @@ program midas_letkf
   type(struct_columnData)   :: column
 
   type(struct_eob), target  :: ensObs, ensObs_mpiglobal
+  type(struct_eob), target  :: ensObs_mpiglobal_analysis
   type(struct_eob), pointer :: ensObsGain, ensObsGain_mpiglobal
 
   type(struct_vco), pointer :: vco_ens => null()
@@ -226,6 +227,12 @@ program midas_letkf
   type(struct_enkfInterpInfo) :: wInterpInfo
 
   real(4), pointer :: field_Psfc(:,:,:,:)
+
+  character(len=50)    :: outfilename ! filename for the dfs output
+  integer              :: fclos, funit
+  integer              :: obsIndex, localBodyIndex, gridIndex
+  real(8)              :: Ya_anom, Ya_mean
+  type(struct_enkfDFS) :: enkfDFS
 
   ! derived type variable with all namelist variables
   type(struct_enkfNML) :: enkfNML
@@ -278,11 +285,17 @@ program midas_letkf
                      trim(enkfNML%algorithm))
     end if
   end if
-  
+
   ! check for NO varying horizontal localization lengthscale in letkf with modulated ensembles.
-  if (.not. all(enkfNML%hLocalize(2:4) == enkfNML%hLocalize(1)) .and. useModulatedEns) then
+  if (.not. all( utl_isEqual(enkfNML%hLocalize(2:4),enkfNML%hLocalize(1)) ) .and. useModulatedEns) then
     call utl_abort('midas-letkf: Varying horizontal localization lengthscales is NOT allowed in ' // &
                    'letkf with modulated ensembles')
+  end if
+
+  if ( enkfNML%outputDFS .and. ( .not. enkfNML%outputEnsObs ) ) then
+    write(*,*) 'midas-letkf: outputDFS requires outputEnsObs.'
+    write(*,*) 'midas-letkf: outputDFS set to false.'
+    enkfNML%outputDFS = .false.
   end if
 
   !
@@ -413,13 +426,13 @@ program midas_letkf
     call gsv_zero(stateVector4Dmod)
   end if
 
-  !- 2.9 Allocate statevector related to an analysis ensemble member  
+  !- 2.9 Allocate statevector related to an analysis ensemble member
   call gsv_allocate(stateVectorMemberAnl, tim_nstepobsinc, hco_ens, vco_ens, &
                     dateStamp_opt = tim_getDateStamp(),  &
                     mpi_local_opt = .true., mpi_distribution_opt = 'Tiles', &
                     dataKind_opt = 4, allocHeightSfc_opt = .true.)
   call gsv_zero(stateVectorMemberAnl)
-  
+
   !- 2.10 Allocate statevector for storing state with heights and pressures allocated (for s2c_nl)
   call gsv_allocate(stateVectorWithZandP4D, tim_nstepobs, hco_ens, vco_ens, &
                     dateStamp_opt = tim_getDateStamp(),  &
@@ -436,7 +449,7 @@ program midas_letkf
 
   !- 2.12 If desired, read a deterministic state for recentering the ensemble
   if (enkfNML%recenterInputEns) then
-  
+
     call msg('midas-letkf', 'Read a deterministic state for recentering the ensemble.')
     call gsv_allocate(stateVectorRecenter, tim_nstepobs, hco_ens, vco_ens, &
                       dateStamp_opt = tim_getDateStamp(),  &
@@ -444,7 +457,7 @@ program midas_letkf
                       dataKind_opt = 4, allocHeightSfc_opt = .false., &
                       allocHeight_opt = .false., allocPressure_opt = .false.)
     call gsv_zero(stateVectorRecenter)
-    
+
     call fln_ensTrlFileName(recenterFileName, './', tim_getDateStamp())
 
     do stepIndex = 1, tim_nstepobs
@@ -452,13 +465,13 @@ program midas_letkf
                             stepIndex_opt = stepIndex, containsFullField_opt = .true., &
                             readHeightSfc_opt = .false.)
     end do
-    
+
     call ens_recenter(ensembleTrl4D, stateVectorRecenter, recenteringCoeffScalar_opt = 1.0d0)
     call gsv_deallocate(stateVectorRecenter)
     call msg('midas-letkf', 'Recentering the ensemble completed.')
-    
+
   end if
-  
+
   !- 2.13 Compute ensemble mean and copy to meanTrl and meanAnl stateVectors
   call ens_computeMean(ensembleTrl4D)
   call ens_copyEnsMean(ensembleTrl4D, stateVectorMeanTrl4D)
@@ -467,7 +480,7 @@ program midas_letkf
   else
     call gsv_copy(stateVectorMeanTrl4D, stateVectorMeanAnl)
   end if
-  
+
   !- 2.14 Add posterior random additive inflation, if requested
   if (enkfNML%alphaRandomPertPrior > 0.0D0) then
     call msg('midas-letkf', 'Apply random additive inflation to prior ensemble.')
@@ -493,7 +506,7 @@ program midas_letkf
     end if
   else
     do memberIndex = 1, enkfNML%nEns
-  
+
       write(*,*) ''
       write(*,*) 'midas-letkf: apply nonlinear H to ensemble member ', memberIndex
       call msg_memUsage('midas-letkf')
@@ -511,8 +524,8 @@ program midas_letkf
 
       ! Compute and set Yb in ensObs
       call s2c_nl(stateVectorWithZandP4D, obsSpaceData, column, hco_ens, &
-                  timeInterpType = enkfNML%obsTimeInterpType, dealloc_opt = .false., &
-                  beSilent_opt = .true.)
+                  timeInterpType = enkfNML%obsTimeInterpType, &
+                  dealloc_opt = .false., beSilent_opt = .true.)
 
       ! Compute Y-H(X) in OBS_OMP
       call inn_computeInnovation(column, obsSpaceData, beSilent_opt=.true.)
@@ -543,8 +556,8 @@ program midas_letkf
           call gsv_copyHeightSfc(stateVectorHeightSfc, stateVectorWithZandP4D)
         end if
         call s2c_nl(stateVectorWithZandP4D, obsSpaceData, column, hco_ens, &
-                    timeInterpType = enkfNML%obsTimeInterpType, dealloc_opt = .false., &
-                    beSilent_opt = .true.)
+                    timeInterpType = enkfNML%obsTimeInterpType, &
+                    dealloc_opt = .false., beSilent_opt = .true.)
 
         ! Compute Y-H(X) in OBS_OMP
         call inn_computeInnovation(column, obsSpaceData, filterObsAndInitOer_opt = .false., &
@@ -596,7 +609,7 @@ program midas_letkf
   end if
   call s2c_nl(stateVectorWithZandP4D, obsSpaceData, column, hco_ens, &
               timeInterpType = enkfNML%obsTimeInterpType, dealloc_opt = .false.)
-  call tvs_allocTransmission(col_getNumLev(column,'TH')) ! radiative transmission profiles stored for use in eob_setVertLocation
+  call tvs_allocTransmission(col_getNumLev(column,'TH')) ! radiative transmission for eob_setVertLocation
   call inn_computeInnovation(column, obsSpaceData, beSilent_opt=.false.)
 
   ! Put y-mean(H(X)) in OBS_OMP for writing to obs files (overwrites y-H(mean(X)))
@@ -697,11 +710,11 @@ program midas_letkf
                           ensembleAnl, ensembleTrl, &
                           ensObs_mpiglobal, ensObsGain_mpiglobal, &
                           stateVectorMeanAnl, &
-                          wInterpInfo)
+                          wInterpInfo, enkfDFS)
 
-  !- 5.2 Loop over all analysis members and compute H(Xa_member) (if output is desired) 
+  !- 5.2 Loop over all analysis members and compute H(Xa_member) (if output is desired)
   if (enkfNML%outputEnsObs) then
-  
+
     do memberIndex = 1, enkfNML%nEns
 
       write(*,*) ''
@@ -711,7 +724,7 @@ program midas_letkf
 
       ! copy 1 member to a stateVector
       call ens_copyMember(ensembleAnl, stateVectorMemberAnl, memberIndex)
-      
+
       if (tim_nstepobsinc < tim_nstepobs) then
         ! ensembleAnl is only 3D, so need to make 4D for s2c_nl
         middleStepIndex = (tim_nstepobs + 1) / 2
@@ -721,16 +734,17 @@ program midas_letkf
       else
         call gsv_copy(stateVectorMemberAnl, stateVectorWithZandP4D, allowVarMismatch_opt=.true.)
       end if
-      
+
       ! copy the surface height field
       if (nwpFields) then
         call gsv_copyHeightSfc(stateVectorHeightSfc, stateVectorWithZandP4D)
-      end if  
-      
-      call s2c_nl(stateVectorWithZandP4D, obsSpaceData, column, hco_ens, &
-                  timeInterpType = enkfNML%obsTimeInterpType, dealloc_opt = .false.)
+      end if
 
-      ! Compute Y-H(Xa) in OBS_OMAM (used instead of OBS_OMA so that obsSpaceData isn't unintentionally modified) 
+      call s2c_nl(stateVectorWithZandP4D, obsSpaceData, column, hco_ens, &
+                  timeInterpType = enkfNML%obsTimeInterpType, &
+                  dealloc_opt = .false., beSilent_opt = .true.)
+
+      ! Compute Y-H(Xa) in OBS_OMAM (used instead of OBS_OMA so that obsSpaceData isn't unintentionally modified)
       call inn_computeInnovation(column, obsSpaceData, destObsColumn_opt=OBS_OMAM, beSilent_opt=.true., &
                                  callFiltTopo_opt=.false., callSetErrGpsgb_opt=.false., analysisMode_opt=.false.)
 
@@ -738,9 +752,66 @@ program midas_letkf
       call eob_setYa(ensObs, memberIndex, OBS_OMAM)
 
     end do
-  
+
   end if
-  
+
+  !- 5.3 calculate and output dfs
+  if (enkfNML%outputDFS) then
+    ! dfs is calculated locally with (cf. Hotta 2021):
+    ! trace(Ya^T R-1 Ya) = trace(R^-1/2 Ya Ya^T R^-T/2) ~ trace(R^-1/2 H Xa Xa^T H^T R^-T/2)
+
+    call eob_allGather(ensObs,ensObs_mpiglobal_analysis)
+
+    write(outfilename, '(I5.5)') mmpi_myid ! we assume there are less than 100 000 mpi tasks...
+    outfilename = './dfs_'//trim(adjustl(outfilename))
+    call utl_open_asciifile(outfilename,funit)
+    write(funit,'(5(A,1X))') 'gdp', &
+          'lat', &
+          'lon', &
+          'lnp', &
+          'dfs'
+
+    ! loop on this task's gridpoints
+    do gridIndex = 1, size(enkfDFS%lat)
+      ! only process gridpoints effectively processed by this task
+      if (enkfDFS%lnp(gridIndex) /= 0.0d0) then
+        ! loop on this gridpoint's local observations
+        do localBodyIndex = 1, size(enkfDFS%bodyIndex,2)
+          obsIndex = enkfDFS%bodyIndex(gridIndex,localBodyIndex)
+          if (obsIndex /= 0) then
+            Ya_mean = sum(ensObs_mpiglobal_analysis%Ya_r4(:,obsIndex),1)/enkfNML%Nens
+            Ya_anom = 0.0d0
+            ! ensemble loop
+            do memberIndex = 1, size(ensObs_mpiglobal_analysis%Ya_r4,1)
+              Ya_anom = Ya_anom + (ensObs_mpiglobal_analysis%Ya_r4(memberIndex,obsIndex) - Ya_mean) **2
+            end do
+            enkfDFS%dfs(gridIndex) = enkfDFS%dfs(gridIndex) + &
+                                     enkfDFS%locFun(gridIndex,localBodyIndex) * &
+                                     Ya_anom * ensObs_mpiglobal_analysis%obsErrInv(obsIndex)
+          end if
+        end do
+      end if
+    end do
+
+    enkfDFS%dfs(:) = enkfDFS%dfs(:)/(enkfNML%Nens-1)
+
+    ! loop on this task's gridpoints
+    do gridIndex = 1, size(enkfDFS%lat)
+      ! only output gridpoints effectively processed by this task
+      if (enkfDFS%lnp(gridIndex) /= 0.0d0) then
+        write(funit,'(A3,1X,2(F7.3,1X),F12.4,1X,ES12.5)') 'gdp', &
+              enkfDFS%lat(gridIndex)*MPC_DEGREES_PER_RADIAN_R8, &
+              enkfDFS%lon(gridIndex)*MPC_DEGREES_PER_RADIAN_R8, &
+              enkfDFS%lnp(gridIndex), &
+              enkfDFS%dfs(gridIndex)
+      end if
+    end do
+    ierr = fclos(funit)
+
+    call enkf_deallocateDFS(enkfDFS)
+
+  end if
+
   !- 6. Output obs files with mean OMP and (unrecentered) OMA
 
   ! Compute Y-H(Xa_mean) in OBS_OMA
@@ -764,13 +835,13 @@ program midas_letkf
   call inn_computeInnovation(column, obsSpaceData, destObsColumn_opt = OBS_OMA, &
                              beSilent_opt = .false.)
 
-  ! Write (update) observation files. 
+  ! Write (update) observation files.
   if (enkfNML%outputEnsObs) then
     call obsf_writeFiles(obsSpaceData, ensObs_opt=ensObs)
   else
     call obsf_writeFiles(obsSpaceData)
   end if
-  
+
   !- 7. Post processing of the analysis results (if desired) and write everything to files
   if (enkfNML%ensPostProcessing) then
     call utl_printTime()
@@ -815,7 +886,7 @@ program midas_letkf
 
   !
   !- 8. MPI, tmg finalize
-  !  
+  !
   call msg_memUsage('midas-letkf')
   call utl_tmg_stop(0)
   call utl_printTime()
@@ -823,6 +894,7 @@ program midas_letkf
   !- Deallocate ensObs objects
   call eob_deallocate(ensObs)
   call eob_deallocate(ensObs_mpiglobal)
+  call eob_deallocate(ensObs_mpiglobal_analysis)
   if (useModulatedEns) then
     call eob_deallocate(ensObsGain)
     call eob_deallocate(ensObsGain_mpiglobal)
@@ -848,7 +920,7 @@ contains
     integer             :: randomSeed
 
     ! Locals:
-    integer :: imode, datePrint, timePrint, newdate 
+    integer :: imode, datePrint, timePrint, newdate
 
     imode = -3 ! stamp to printable date and time: YYYYMMDD, HHMMSShh
     ierr = newdate(dateStamp, datePrint, timePrint, imode)

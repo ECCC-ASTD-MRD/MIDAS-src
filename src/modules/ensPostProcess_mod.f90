@@ -149,10 +149,17 @@ contains
       call utl_abort('epp_postProcess')
     end if
 
+    ! Optional argument settings
     if (present(outputOnlyEnsMean_opt)) then
       outputOnlyEnsMean = outputOnlyEnsMean_opt
     else
       outputOnlyEnsMean = .false.
+    end if
+
+    if (present(writeHeightSfc_opt)) then
+      writeHeightSfc = writeHeightSfc_opt
+    else
+      writeHeightSfc = .false.
     end if
 
     !- Extract the grid definitions and ensemble size
@@ -702,11 +709,6 @@ contains
       ! output the trial ensemble if requested (because it was interpolated)
       if (writeTrlEnsemble .and. .not. outputOnlyEnsMean) then
         call utl_tmg_start(3,'--WriteEnsemble')
-        if (present(writeHeightSfc_opt)) then
-          writeHeightSfc = writeHeightSfc_opt
-        else
-          writeHeightSfc = .false.
-        end if
         if (writeHeightSfc) then
           call ens_copyHeightSfc(ensembleTrl,stateVectorHeightSfc)
         end if
@@ -758,7 +760,7 @@ contains
       call ens_copyMaskToGsv(ensembleAnl, stateVectorMeanAnl)
       do stepIndex = 1, tim_nstepobsinc
         call gio_writeToFile(stateVectorMeanAnl, outFileName, etiket_anlmean,  &
-                             typvar_opt = 'A', writeHeightSfc_opt = .false., numBits_opt = numBits, &
+                             typvar_opt = 'A', writeHeightSfc_opt = writeHeightSfc, numBits_opt = numBits, &
                              numBits2D_opt = numBits2D, stepIndex_opt = stepIndex,  &
                              containsFullField_opt = .true.)
       end do
@@ -1130,11 +1132,17 @@ contains
             ! apply the inflation factor to all Anl members (in place)
             if (factorRTPS > 0.0D0) then
               do memberIndex = 1, nEns
+                ! TODO: We should simplify the floating point precision conversions by using
+                !      memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) =  &
+                !           factorRTPS *  &
+                !           ( memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) -  &
+                !             meanAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) ) +  &
+                !           meanAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex)
                 memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) =  &
-                     factorRTPS *  &
-                     ( memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) -  &
-                       meanAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) ) +  &
-                     meanAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex)
+                     real( factorRTPS *  &
+                           real(memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) -  &
+                                meanAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex),8) +  &
+                           real(meanAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex),8), 4)
               end do ! memberIndex
             end if ! factorRTPS > 0
           end do ! stepIndex
@@ -1186,14 +1194,24 @@ contains
             ! apply RTPP to all Anl members (in place)
             ! member_anl = mean_anl + (1-a)*(member_anl-mean_anl) + a*(member_trl-mean_trl)
             do memberIndex = 1, nEns
-              memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) =  &
-                   meanAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) + &
-                   (1.0D0 - alphaRTPP) * &
-                   ( memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) -  &
-                     meanAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) ) +  &
-                   alphaRTPP * &
-                   ( memberTrl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) -  &
-                     meanTrl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) )
+              ! TODO: We should simplify the floating point precision conversions by using
+              !         memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) =  &
+              !              meanAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) + &
+              !              (1.00 - real(alphaRTPP,4)) * &
+              !              ( memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) -  &
+              !                meanAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) ) +  &
+              !              real(alphaRTPP,4) * &
+              !              ( memberTrl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) -  &
+              !                meanTrl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) )
+              ! or declaring 'alphaRTPP' as a 'real(4)'
+              memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) =                       &
+                   real( real(meanAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex),8) +      &
+                         (1.0D0 - alphaRTPP) *                                                  &
+                         real(memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) -  &
+                              meanAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex)  ,8) +  &
+                         alphaRTPP *                                                            &
+                         real(memberTrl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) -  &
+                              meanTrl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex)  ,8), 4)
             end do ! memberIndex
           end do ! stepIndex
         end do ! lonIndex
@@ -1227,7 +1245,8 @@ contains
     type(struct_gsv)         :: stateVectorPerturbation
     type(struct_gsv)         :: stateVectorPerturbationInterp
     type(struct_gsv)         :: stateVectorHuRefState
-    type(struct_gsv)         :: stateVectorHuRefStateInterp
+    type(struct_gsv)         :: stateVectorHuRefStateInterpHV
+    type(struct_gsv)         :: stateVectorHuRefStateInterpV
     type(struct_gsv)         :: stateVectorP0Ref
     type(struct_vco), pointer :: vco_randomPert, vco_ens
     type(struct_hco), pointer :: hco_randomPert, hco_ens, hco_core
@@ -1327,7 +1346,6 @@ contains
     call gsv_getField(statevectorP0Ref, PsfcRef, 'P0')
     PsfcRef(:,:,:,:) = 100000.0D0
 
-
     ! prepare the reference state HU field for transforming LQ to HU perturbations
     if (ens_varExist(ensemble,'HU')) then
       call gsv_allocate(stateVectorHuRefState, 1, hco_ens, vco_ens,   &
@@ -1335,17 +1353,27 @@ contains
                         allocHeightSfc_opt=.true., hInterpolateDegree_opt='LINEAR', &
                         hExtrapolateDegree_opt='MINIMUM', &
                         varNames_opt=(/'HU','TT','P0'/) )
+
       if (.not. useMemberAsHuRefState) then
         ! use the single provided state as the reference state and interpolate to perturbation grid
         call gsv_copy(stateVectorRefState, stateVectorHuRefState, allowVarMismatch_opt=.true.)
-        call gsv_allocate(stateVectorHuRefStateInterp, 1, hco_randomPert, vco_randomPert,   &
+        call gsv_allocate(stateVectorHuRefStateInterpHV, 1, hco_randomPert, vco_randomPert,   &
                           dateStamp_opt=tim_getDateStamp(), mpi_local_opt=.true., &
                           allocHeightSfc_opt=.true., hInterpolateDegree_opt='LINEAR', &
                           hExtrapolateDegree_opt='MINIMUM', &
                           varNames_opt=(/'HU','TT','P0'/) )
-        call int_interp_gsv(stateVectorHuRefState, stateVectorHuRefStateInterp)
+        call int_interp_gsv(stateVectorHuRefState, stateVectorHuRefStateInterpHV)
+        if (vco_ens%vcode == 21001 .and. vco_randomPert%vcode /= 21001) then
+          call gsv_allocate(stateVectorHuRefStateInterpV, 1, hco_ens, vco_randomPert,   &
+                            dateStamp_opt=tim_getDateStamp(), mpi_local_opt=.true., &
+                            allocHeightSfc_opt=.true., hInterpolateDegree_opt='LINEAR', &
+                            hExtrapolateDegree_opt='MINIMUM', &
+                            varNames_opt=(/'HU','TT','P0'/) )
+          call int_interp_gsv(stateVectorHuRefState, stateVectorHuRefStateInterpV)
+        end if
         call gsv_deallocate(stateVectorHuRefState)
       end if
+
     end if
 
     do memberIndex = 1, nEns
@@ -1366,7 +1394,7 @@ contains
         ! Use supplied reference state for LQ to HU conversion
         call bmat_sqrtB(controlVector, cvm_nvadim, &       ! IN
                         stateVectorPerturbation,   &       ! OUT
-                        stateVectorRef_opt=stateVectorHuRefStateInterp) ! IN
+                        stateVectorRef_opt=stateVectorHuRefStateInterpHV) ! IN
       else
         ! No conversion from LQ to HU done in bmat_sqrtB
         call bmat_sqrtB(controlVector, cvm_nvadim, &   ! IN
@@ -1374,9 +1402,9 @@ contains
       end if
       call utl_tmg_start(4,'--AddEnsRandomPert')
 
-      if (vco_ens%vcode == 21001) then
+      if (vco_ens%vcode == 21001 .and. vco_randomPert%vcode /= 21001) then
         call int_interp_gsv(stateVectorPerturbation, stateVectorPerturbationInterp, &
-                            statevectorRef_opt=stateVectorHuRefStateInterp)
+                            statevectorRef_opt=stateVectorHuRefStateInterpV)
       else
         call int_interp_gsv(stateVectorPerturbation, stateVectorPerturbationInterp, &
                             statevectorRef_opt=stateVectorP0Ref)
@@ -1409,9 +1437,13 @@ contains
 
             ! Add perturbation to member
             do stepIndex = 1, numStep
+              ! TODO: simplify the floating point precision conversions
+              !      memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) =  &
+              !           memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) +  &
+              !           real(perturbation_ptr(lonIndex, latIndex, varLevIndex),4)
               memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) =  &
-                   memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) +  &
-                   perturbation_ptr(lonIndex, latIndex, varLevIndex)
+                   real( real(memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex),8) +  &
+                              perturbation_ptr(lonIndex, latIndex, varLevIndex), 4)
             end do ! stepIndex
 
           end do ! lonIndex
@@ -1427,9 +1459,13 @@ contains
         do lonIndex = myLonBeg, myLonEnd
           do stepIndex = 1, numStep
             do memberIndex = 1, nEns
+              ! TODO: simplify the floating point precision conversions
+              !      memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) =  &
+              !           memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) -  &
+              !           real(perturbationMean(lonIndex, latIndex, varLevIndex),4)
               memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) =  &
-                   memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) -  &
-                   perturbationMean(lonIndex, latIndex, varLevIndex)
+                   real( real(memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex),8) -  &
+                              perturbationMean(lonIndex, latIndex, varLevIndex), 4)
             end do ! memberIndex
           end do ! stepIndex
         end do ! lonIndex
@@ -1442,8 +1478,11 @@ contains
     call gsv_deallocate(stateVectorPerturbation)
     call gsv_deallocate(stateVectorPerturbationInterp)
     call gsv_deallocate(stateVectorP0Ref)
-    if (gsv_isAllocated(stateVectorHuRefStateInterp)) then
-      call gsv_deallocate(stateVectorHuRefStateInterp)
+    if (gsv_isAllocated(stateVectorHuRefStateInterpHV)) then
+      call gsv_deallocate(stateVectorHuRefStateInterpHV)
+    end if
+    if (gsv_isAllocated(stateVectorHuRefStateInterpV)) then
+      call gsv_deallocate(stateVectorHuRefStateInterpV)
     end if
 
     call utl_tmg_stop(4)
@@ -1555,8 +1594,8 @@ contains
     ! Locals:
     type(struct_gsv) :: stateVectorRecenterAnl, stateVectorRecenterAnl4D
     type(struct_gsv) :: stateVectorEnsMean, stateVectorEnsMean4D
-    type(struct_hco), pointer :: hco_ens => null()
-    type(struct_vco), pointer :: vco_ens => null()
+    type(struct_hco), pointer :: hco_ens
+    type(struct_vco), pointer :: vco_ens
     character(len=30)    :: recenterAnlFileName = 'recentering_analysis'
     character(len=20)    :: stringArray(100)
     character(len=1000)  :: textLine
@@ -1608,7 +1647,7 @@ contains
       end do
       status = fclos(nulFile)
     else
-      if (any(weightRecenter(1:vco_getNumLev(vco_ens, 'MM')) == -1.d0)) then
+      if (any( utl_isEqual(weightRecenter(1:vco_getNumLev(vco_ens, 'MM')),-1.d0) ) ) then
         write(*,*) ''
         write(*,*) 'Number of weightRecenter coefficients needed = ', vco_getNumLev(vco_ens, 'MM')
         write(*,*) 'Provided values : '
@@ -1811,11 +1850,11 @@ contains
         nomvar_v(varLevIndex) = gsv_getVarNameFromVarLev(stateVectorStdDev,varLevIndex)
         varLevel = vnl_varLevelFromVarname(nomvar_v(varLevIndex))
         if (varLevel == 'MM') then
-          pressureOrHeightOrDepth(varLevIndex) = pressureOrHeight_M(1,1,levIndex) / &
-                                                 max(pzSfc(1,1),maxval(pressureOrHeight_M))
+          pressureOrHeightOrDepth(varLevIndex) = real(pressureOrHeight_M(1,1,levIndex) / &
+                                                       max(pzSfc(1,1),maxval(pressureOrHeight_M)),4)
         else if (varLevel == 'TH') then
-          pressureOrHeightOrDepth(varLevIndex) = pressureOrHeight_T(1,1,levIndex) / &
-                                                 max(pzSfc(1,1),maxval(pressureOrHeight_T))
+          pressureOrHeightOrDepth(varLevIndex) = real(pressureOrHeight_T(1,1,levIndex) / &
+                                                      max(pzSfc(1,1),maxval(pressureOrHeight_T)),4)
         else
           if (vco%vcode == 5002 .or. vco%vcode == 5005) then
             pressureOrHeightOrDepth(varLevIndex) = 1.0
@@ -1836,7 +1875,7 @@ contains
           pressureOrHeightOrDepth(varLevIndex) = 0.0
         else
           levIndex = gsv_getLevFromVarLev(stateVectorStdDev, varLevIndex)
-          pressureOrHeightOrDepth(varLevIndex) = vco%depths(levIndex)
+          pressureOrHeightOrDepth(varLevIndex) = real(vco%depths(levIndex),4)
         end if
       end do
 

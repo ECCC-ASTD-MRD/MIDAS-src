@@ -20,10 +20,9 @@ module bgckSSMIS_mod
   public :: ssbg_computeSsmisSurfaceType
   public :: ssbg_bgCheckSSMIS
 
-  real    :: ssbg_clwQcThreshold
   logical :: ssbg_debug
 
-  real,    parameter :: ssbg_realMissing=-99. 
+  real,    parameter :: ssbg_realMissing=-99.
   integer, parameter :: ssbg_intMissing=-1
   real,    parameter :: ssbg_rmisg=-999.0
   real,    parameter :: ssbg_clwThresh=0.02
@@ -76,7 +75,7 @@ contains
 
     ssbg_debug = debug
 
-  end subroutine ssbg_init 
+  end subroutine ssbg_init
 
   !--------------------------------------------------------------------
   ! ssmis_tb2ta
@@ -161,7 +160,7 @@ contains
     real,    intent(out) :: Remapped_SSMI_Ta(ssbg_maxNumChan) ! Remapped SSMI antenna temperature
 
     ! Locals:
-    integer, parameter :: f16_id = 1
+    ! integer, parameter :: f16_id = 1
     integer, parameter :: f17_id = 2
     integer, parameter :: f18_id = 3
     integer(2)         :: channelIndex
@@ -199,7 +198,7 @@ contains
     end if
 
     do channelIndex=1, ssbg_maxNumChan
-      Remapped_SSMI_Ta(channelIndex) = AP(channelIndex) + BP(channelIndex)*(tbx(channelIndex)+CP(channelIndex))
+      Remapped_SSMI_Ta(channelIndex) = real(AP(channelIndex) + BP(channelIndex)*(tbx(channelIndex)+CP(channelIndex)),4)
     end do
 
   end subroutine f16tdr_remapping
@@ -207,7 +206,7 @@ contains
 
   !--------------------------------------------------------------------------
   ! ssmi_ta2tb_fweng
-  !--------------------------------------------------------------------------  
+  !--------------------------------------------------------------------------
   subroutine ssmi_ta2tb_fweng(Ta, Tb)
     ! :Purpose: To convert antenna temperature(Ta) to brightness temperature(Tb).
 
@@ -236,8 +235,10 @@ contains
 
     ! All channel antenna gain correction. Note the cross-polarization effects on antenna gain correction.
     do channelIndex=1, 24
-      CP(channelIndex) = 1.0/( AP(channelIndex)*(1.0 - BP(channelIndex)) )
-      DP(channelIndex) = CP(channelIndex) * BP(channelIndex)
+      CP(channelIndex) = real(1.d0/( AP(channelIndex)*(1.d0 - BP(channelIndex)) ), 4)
+      ! TODO: simplify the floating point precision conversions
+      !     DP(channelIndex) = CP(channelIndex) * real(BP(channelIndex),4)
+      DP(channelIndex) = real( real(CP(channelIndex),8) * BP(channelIndex), 4)
       Tb(channelIndex) = CP(channelIndex)*Ta(channelIndex)
     end do
 
@@ -254,7 +255,7 @@ contains
 
   !--------------------------------------------------------------------------
   ! ssmi_ta2tb_fwengtz
-  !--------------------------------------------------------------------------  
+  !--------------------------------------------------------------------------
   subroutine ssmi_ta2tb_fwentz(Ta, Tb)
     ! :Purpose: Convert antenna temperatures to brightness temperatures.
 
@@ -333,8 +334,8 @@ contains
   end subroutine ssmi_ta2tb_fwentz
 
   !--------------------------------------------------------------------------
-  ! compute_iwv_101 
-  !--------------------------------------------------------------------------  
+  ! compute_iwv_101
+  !--------------------------------------------------------------------------
   subroutine compute_iwv_101(Tb, iwv)
     ! :Purpose: Compute integrated water vapor from SSMI brightness temperatures.
 
@@ -398,7 +399,7 @@ contains
 
   !--------------------------------------------------------------------------
   ! determ_tpw
-  !--------------------------------------------------------------------------  
+  !--------------------------------------------------------------------------
   subroutine determ_tpw(Tb, sType, seaIce, TPW)
     ! :Purpose: To calculate total precipitable water (in mm).
 
@@ -442,7 +443,7 @@ contains
 
   !--------------------------------------------------------------------------
   !  determ_sea_ice
-  !--------------------------------------------------------------------------  
+  !--------------------------------------------------------------------------
   subroutine determ_sea_ice(ocean, Ta, sType, seaIce, latitude)
     ! :Purpose: To calculate sea ice cover (in %).
 
@@ -488,7 +489,7 @@ contains
 
   !--------------------------------------------------------------------------
   !  determ_clw
-  !--------------------------------------------------------------------------  
+  !--------------------------------------------------------------------------
   subroutine determ_clw(algOption, Ta, Tb, sType, CLW, IWV, latitude)
     ! :Purpose: To calculate cloud liquid water for a single data point (in kg/m**2).
 
@@ -538,7 +539,7 @@ contains
     call determ_sea_ice(ocean, Ta, sType, seaIce, latitude)
 
     ! Calculate CLW Over Ocean
-    if ( (sType == ocean) .and. (seaIce /= 100.0) ) then
+    if ( (sType == ocean) .and. (.not. utl_isEqual(seaIce, 100.0)) ) then
       ALG1 = ssbg_rmisg
       ALG2 = ssbg_rmisg
       ALG3 = ssbg_rmisg
@@ -582,7 +583,7 @@ contains
       if ( CLW > clwLimit ) CLW = ssbg_rmisg
 
       ! Force negative CLW values to zero.
-      if ( CLW < 0.0 .and. CLW /= ssbg_rmisg ) CLW = 0.0
+      if ( CLW < 0.0 .and. .not. utl_isEqual(CLW, ssbg_rmisg) ) CLW = 0.0
 
     else
       ! Sea Ice (>70%) detected from s/r determ_sea_ice but sType was 0 = waterobs (on call)
@@ -596,7 +597,7 @@ contains
 
   !--------------------------------------------------------------------------
   !  cld_filter_fweng
-  !--------------------------------------------------------------------------  
+  !--------------------------------------------------------------------------
   subroutine cld_filter_fweng(numObsToProcess, obsTb, algOption, waterObs, grossRej,  &
             &                 cloudObs, iwvReject, precipObs, rclw, riwv, iSatId,   &
             &                 obsLatitude, numSeaIceObs)
@@ -684,13 +685,12 @@ contains
           ! Missing value for IWV means possible precipitation
           ! and so CLW will not be computed
           call compute_iwv_101(Tb,iwv)
-          if ( iwv == ssbg_rmisg ) precipObs(obsIndex) = .true.
+          if ( utl_isEqual(iwv, ssbg_rmisg) ) precipObs(obsIndex) = .true.
         else if ( trim(algOption) == 'nsun' ) then
           call ssmi_ta2tb_fweng(remappedTa, Tb)
           ! IWV computed in determ_clw subroutine below.
         else
-          write(*,*) ' cld_filter_fweng: Invalid algorithm option !! '
-          call abort()
+          call utl_abort('cld_filter_fweng: Invalid algorithm option !!')
         end if
 
         ! Call CLW retrieval algorithm subroutine.
@@ -713,14 +713,14 @@ contains
         ! Also, reject obs if CLW is missing (undetermined)
         ! Set waterObs flag to false if deter_clw returns "seaIce" value (-500)
         if ( (clw > ssbg_clwThresh) .or. precipObs(obsIndex) ) cloudObs(obsIndex) = .true.
-        if ( clw == ssbg_rmisg )  cloudObs(obsIndex) = .true.
-        if ( clw == -500.0 ) then
+        if ( utl_isEqual(clw, ssbg_rmisg) )  cloudObs(obsIndex) = .true.
+        if ( utl_isEqual(clw,-500.0) ) then
            waterObs(obsIndex) = .false.
            clw = ssbg_rmisg
         end if
         ! Reject obs with IWV value more than threshold and set IWV to missing.
         ! First, set IWV values below zero to 0.0.
-        if ( iwv < 0.0 .and. iwv /= ssbg_rmisg ) iwv = 0.0
+        if ( iwv < 0.0 .and. .not. utl_isEqual(iwv, ssbg_rmisg) ) iwv = 0.0
         if ( iwv > iwvThresh ) then
           if ( .not. cloudObs(obsIndex) ) iwvReject(obsIndex) = .true.
           iwv = ssbg_rmisg
@@ -738,9 +738,6 @@ contains
 
     end do HEADER
 
-    120  format(' obsIndex ',2x,i3,2x,' clw ',f4.2,2x,' CLW threshold = ',f4.2,2x,' cloudObs ',l2)
-    130  format(' obsIndex ',2x,i3,2x,' iwv ',f4.2,2x,' IWV threshold = ',f4.2,2x,' iwvReject ',l2)
-
   end subroutine cld_filter_fweng
 
   !--------------------------------------------------------------------------
@@ -757,7 +754,7 @@ contains
     integer, intent(in)    :: secondDim                        ! Second dimension
     real,    intent(in)    :: oneDimArray(firstDim*secondDim)  ! 1D real array
     real,    intent(inout) :: twoDimArray(firstDim,secondDim)  ! 2D real array
-    
+
     ! Locals:
     integer                :: firstDimIndex
     integer                :: productDimIndex
@@ -766,7 +763,7 @@ contains
     ! copy the original input 1D array to 2D array. The 2D arrays are used in this s/r.
     do secondDimIndex=1,secondDim
       do firstDimIndex=1,firstDim
-        productDimIndex = (secondDimIndex-1)*firstDim + firstDimIndex 
+        productDimIndex = (secondDimIndex-1)*firstDim + firstDimIndex
         twoDimArray(firstDimIndex,secondDimIndex) = oneDimArray(productDimIndex)
       end do
     end do
@@ -787,16 +784,16 @@ contains
     integer, intent(in)    :: secondDim                        ! Second dimension
     integer, intent(in)    :: oneDimArray(firstDim*secondDim)  ! 1D integer array
     integer, intent(inout) :: twoDimArray(firstDim,secondDim)  ! 2D integer array
-    
+
     ! Locals:
     integer :: firstDimIndex
-    integer :: productDimIndex 
-    integer :: secondDimIndex 
+    integer :: productDimIndex
+    integer :: secondDimIndex
 
     ! copy the original input 1D array to 2D array. The 2D arrays are used in this s/r.
     do secondDimIndex=1,secondDim
       do firstDimIndex=1,firstDim
-        productDimIndex = (secondDimIndex-1)*firstDim + firstDimIndex 
+        productDimIndex = (secondDimIndex-1)*firstDim + firstDimIndex
         twoDimArray(firstDimIndex,secondDimIndex) = oneDimArray(productDimIndex)
       end do
     end do
@@ -811,9 +808,9 @@ contains
     !           - scattering index (over land and ocean).
     !           The two channels used are: 89Ghz, 150Ghz.
     !
-    !           REFERENCES: Bennartz, R., A. Thoss, A. Dybbroe and D. B. Michelson, 
-    !                       1999: Precipitation Analysis from AMSU, Nowcasting SAF, 
-    !                       Swedish Meteorologicali and Hydrological Institute, 
+    !           REFERENCES: Bennartz, R., A. Thoss, A. Dybbroe and D. B. Michelson,
+    !                       1999: Precipitation Analysis from AMSU, Nowcasting SAF,
+    !                       Swedish Meteorologicali and Hydrological Institute,
     !                       Visiting Scientist Report, November 1999.
     !
     implicit none
@@ -853,7 +850,7 @@ contains
           ier(obsIndex) = 1
       else
           ier(obsIndex) = 0
-      end if 
+      end if
     end do
 
     !____3) Compute parameters:**    ----------------------*
@@ -902,6 +899,7 @@ contains
     character(len=1)        :: grtyp
     character(len=4)        :: nomvxx
     character(len=2)        :: typxx
+    character(len=10)       :: blk_s
     integer                 :: boxPointIndex
     integer                 :: boxPointNum
     integer                 :: dataIndex
@@ -921,7 +919,7 @@ contains
     integer                 :: iUnGeo
     integer                 :: latIndex
     integer                 :: lonIndex
-    integer                 :: ni, nj, nk
+    integer                 :: ni, nj, nk, ip1_sfc
     integer                 :: nLat
     integer                 :: nLon
     integer                 :: nObsLat
@@ -942,27 +940,32 @@ contains
     integer, external       :: fstlir
     integer, external       :: fstouv
     integer, external       :: fstprm
-    integer, external       :: ip1_all
 
     ! STEP 1: CHECK if obsLatitude AND obsLongitude ARE SAME DIMENSION
     nObsLat = size(obsLatitude)
     nObsLon = size(obsLongitude)
     if (nObsLat /= nObsLon) then
       call utl_abort ('ssbg_readGeophysicFieldsAndInterpolate: OBSERVATION obsLatitude and obsLongitude should have SAME LENGTH')
-    else 
+    else
       dataNum = nObsLat
     end if
 
     ! STEP 2: READ GZ from the FST FILE
-    if(ifFirstCall) then
+    if (ifFirstCall) then
       iUnGeo = 0
       ier = fnom(iUnGeo,'trlm_01','STD+RND+R/O',0)
       ier = fstouv(iUnGeo,'RND')
 
-      ! Using hybrid coordinates
-      irec = fstinf(iUnGeo,ni,nj,nk,-1,' ',ip1_all(1.0,5),-1,-1,' ','GZ')
+      ! Using first pressure-based coordinates (i.e., GEM-P)
+      call convip(ip1_sfc, 1.0, 5, 2, blk_s, .false.)
+      irec = fstinf(iUnGeo,ni,nj,nk,-1,' ',ip1_sfc,-1,-1,' ','GZ')
       if (irec < 0) then
-        call utl_abort('ssbg_readGeophysicFieldsAndInterpolate: LA TOPOGRAPHIE EST INEXISTANTE')
+        ! Try with height-based coordinates (i.e., GEM-H, vCode = 21001)
+        call convip(ip1_sfc, 0.0, 21, 2, blk_s, .false.)
+        irec = fstinf(iUnGeo,ni,nj,nk,-1,' ',ip1_sfc,-1,-1,' ','GZ')
+        if (irec < 0) then
+          call utl_abort('ssbg_readGeophysicFieldsAndInterpolate: Could not find GZ at the surface')
+        end if
       end if
       topoFact = 10.0  ! dam --> m
 
@@ -971,7 +974,7 @@ contains
       if ( ier /= 0 ) then
         call utl_abort('ssbg_readGeophysicFieldsAndInterpolate: Allocation of array GZ failed')
       end if
-      ier = fstlir(GZ,iUnGeo,ni,nj,nk,-1,' ',ip1_all(1.0,5),-1,-1,' ','GZ')
+      ier = fstlir(GZ,iUnGeo,ni,nj,nk,-1,' ',ip1_sfc,-1,-1,' ','GZ')
 
       GZ(:) = GZ(:)*topoFact
 
@@ -1322,14 +1325,14 @@ contains
     ! surrounding it.
 
     ier  = ezSetOpt('INTERP_DEGREE','LINEAR')
- 
+
     call utl_reAllocate(mgIntrp, numObsToProcess)
     call utl_reAllocate(lgIntrp, numObsToProcess)
 
     mgIntrp(:) = 0.0
     lgIntrp(:) = 0.0
     do obsIndex = 1, numObsToProcess
- 
+
       latMesh = obsLatBox(:,obsIndex)
       lonMesh = obsLonBox(:,obsIndex)
 
@@ -1358,9 +1361,9 @@ contains
 
       if (lgintrp(obsIndex) < LGthresh ) then
         iMask = -1
-      else 
+      else
         iMask = 0
-      end if 
+      end if
 
       if ( iMask == 0 ) then  ! if ice or snow
         terrainType(obsIndex) = 1 - landSeaQualifier(obsIndex)
@@ -1387,7 +1390,7 @@ contains
   end subroutine land_ice_mask_ssmis
 
   !--------------------------------------------------------------------------
-  ! wentz_sfctype_ssmis  
+  ! wentz_sfctype_ssmis
   !--------------------------------------------------------------------------
   subroutine wentz_sfctype_ssmis(numObsToProcess, obsLatitude, obsLongitude, landSeaQualifier)
     ! :Purpose: Determine for each observation point the wentz surface value
@@ -1508,10 +1511,10 @@ contains
 
     ! Define the land/sea qualifier for each point based on wentz surface values.
     do obsIndex = 1, numObsToProcess
-      if ( wenTyp(obsIndex) == 0. .or. wenTyp(obsIndex) == 6. ) then
+      if ( utl_isEqual(wenTyp(obsIndex),0.) .or. utl_isEqual(wenTyp(obsIndex),6.) ) then
         ! wentz = land/coast --> land
         landSeaQualifier(obsIndex) = 0
-      else if ( wenTyp(obsIndex) == 4. .or. wenTyp(obsIndex) == 5. ) then
+      else if ( utl_isEqual(wenTyp(obsIndex),4.) .or. utl_isEqual(wenTyp(obsIndex),5.) ) then
         ! wentz = sea/sea-ice --> sea
         landSeaQualifier(obsIndex) = 1
       else
@@ -1559,7 +1562,7 @@ contains
         exit HEADER0
       end if
     end do HEADER0
-    
+
     if ( .not. ssmisDataPresent ) then
       write(*,*) 'WARNING: WILL NOT RUN ssbg_computeSsmisSurfaceType since no SSMIS DATA is found'
       return
@@ -1569,11 +1572,14 @@ contains
     HEADER1: do
       headerIndex = obs_getHeaderIndex(obsSpaceData)
       if (headerIndex < 0) exit HEADER1
-      obsLatitude(1)  = obs_headElem_r( obsSpaceData, OBS_LAT, headerIndex )
-      obsLongitude(1) = obs_headElem_r( obsSpaceData, OBS_LON, headerIndex )
-      obsLongitude(1) = obsLongitude(1)*MPC_DEGREES_PER_RADIAN_R8
+      obsLatitude(1)  = real(obs_headElem_r(obsSpaceData, OBS_LAT, headerIndex),4)
+      obsLongitude(1) = real(obs_headElem_r(obsSpaceData, OBS_LON, headerIndex),4)
+      ! TODO: simplify the floating point precision conversions
+      !     obsLongitude(1) = obsLongitude(1)*MPC_DEGREES_PER_RADIAN_R4
+      !     obsLatitude(1)  = obsLatitude(1) *MPC_DEGREES_PER_RADIAN_R4
+      obsLongitude(1) = real( real(obsLongitude(1),8)*MPC_DEGREES_PER_RADIAN_R8, 4)
       if( obsLongitude(1) > 180. ) obsLongitude(1) = obsLongitude(1) - 360.
-      obsLatitude(1)  = obsLatitude(1) *MPC_DEGREES_PER_RADIAN_R8
+      obsLatitude(1)  = real( real(obsLatitude(1),8) *MPC_DEGREES_PER_RADIAN_R8, 4)
       call wentz_sfctype_ssmis(1, obsLatitude, obsLongitude, landSeaQualifier)
       call obs_headSet_i(obsSpaceData, OBS_STYP, headerIndex, landSeaQualifier(1))
       call obs_headSet_r(obsSpaceData, OBS_SZA, headerIndex,satZenithAngle)
@@ -1583,7 +1589,7 @@ contains
     write(*,*) 'ssbg_computeSsmisSurfaceType: Finished'
 
   end subroutine ssbg_computeSsmisSurfaceType
-  
+
   !--------------------------------------------------------------------------
   ! ssbg_grossValueCheck
   !--------------------------------------------------------------------------
@@ -1606,7 +1612,7 @@ contains
     integer :: obsIndex
 
     call utl_reAllocate(grossRej, numObsToProcess)
-    
+
     grossRej(1:numObsToProcess) = .true.
     loIndex = 1
     do obsIndex = 1, numObsToProcess
@@ -1624,7 +1630,7 @@ contains
   !--------------------------------------------------------------------------
   ! ssbg_satqcSsmis
   !--------------------------------------------------------------------------
-  subroutine ssbg_satqcSsmis(obsSpaceData, headerIndex, obsToReject)
+  subroutine ssbg_satqcSsmis(obsSpaceData, headerIndex, obsToReject, waterObs)
     !
     ! :Purpose: This program is applied as a first stage of processing to
     !           SSMIS data after it is received from UK MetOffice and
@@ -1654,10 +1660,11 @@ contains
     type(struct_obs),     intent(inout) :: obsSpaceData           ! ObsSpaceData object
     integer,              intent(in)    :: headerIndex            ! Current header index
     logical, allocatable, intent(out)   :: obsToReject(:)         ! Observations that will be rejected
-    
+    logical, allocatable, intent(out)   :: waterObs(:)            ! Observations over land and sea-ice 
+
     ! Locals:
     ! arrays to get from obsspacedata
-    character(len=9)           :: burpFileSatId
+    character(len=obs_stnidLength) :: burpFileSatId
     integer, allocatable       :: landSeaQualifier(:)
     integer, allocatable       :: terrainType(:)
     integer, allocatable       :: ukRainObs(:)
@@ -1708,7 +1715,6 @@ contains
     logical, allocatable       :: iwvReject(:)
     logical, allocatable       :: precipObs(:)
     logical, allocatable       :: rainDetectionUKMethod(:)
-    logical, allocatable       :: waterObs(:)
     logical,              save :: ifFirstCall = .true.
     logical                    :: sensorIndexFound
     logical                    :: ssmisDataPresent
@@ -1753,11 +1759,11 @@ contains
     headerCompt = 1
     numObsToProcess = 1
 
-    ! Allocate intent out arrays 
+    ! Allocate intent out arrays
 
     call utl_reAllocate(obsToReject, numObsToProcess*actualNumChannel)
 
-    ! Allocate Fortran working arrays 
+    ! Allocate Fortran working arrays
 
     call utl_reAllocate(amsubDrynessIndex, numObsToProcess)
     call utl_reAllocate(cloudObs, numObsToProcess)
@@ -1789,22 +1795,25 @@ contains
     !initialization
     obsTb(:) = ssbg_realMissing
     riwv(:) = ssbg_realMissing
-    
+
     ! Lecture dans obsspacedata
 
     burpFileSatId                 = obs_elem_c    ( obsSpaceData, 'STID'  , headerIndex )
-    rclw(headerCompt)             = obs_headElem_r( obsSpaceData, OBS_CLWO, headerIndex )
     ukRainObs(headerCompt)        = obs_headElem_i( obsSpaceData, OBS_RAIN, headerIndex )
     landSeaQualifier(headerCompt) = obs_headElem_i( obsSpaceData, OBS_STYP, headerIndex )
     terrainType(headerCompt)      = obs_headElem_i( obsSpaceData, OBS_TTYP, headerIndex )
+    rclw(headerCompt)             = real(obs_headElem_r(obsSpaceData, OBS_CLWO, headerIndex),4)
     ! If terrain type is missing, set it to -1 for the QC programs
     if (terrainType(headerCompt) ==  99) terrainType(headerCompt) = -1
-    obsLatitude(headerCompt)      = obs_headElem_r( obsSpaceData, OBS_LAT, headerIndex )
-    obsLongitude(headerCompt)     = obs_headElem_r( obsSpaceData, OBS_LON, headerIndex )
-    satZenithAngle(headerCompt)   = obs_headElem_r( obsSpaceData, OBS_SZA, headerIndex )
+    obsLatitude(headerCompt)      = real(obs_headElem_r(obsSpaceData, OBS_LAT, headerIndex),4)
+    obsLongitude(headerCompt)     = real(obs_headElem_r(obsSpaceData, OBS_LON, headerIndex),4)
+    satZenithAngle(headerCompt)   = real(obs_headElem_r(obsSpaceData, OBS_SZA, headerIndex),4)
     ! Convert lat/lon to degrees
-    obsLatitude(headerCompt)  = obsLatitude(headerCompt) *MPC_DEGREES_PER_RADIAN_R8
-    obsLongitude(headerCompt) = obsLongitude(headerCompt)*MPC_DEGREES_PER_RADIAN_R8
+    ! TODO: simplify the floating point precision conversions
+    !     obsLatitude(headerCompt)  = obsLatitude(headerCompt) *MPC_DEGREES_PER_RADIAN_R4
+    !     obsLongitude(headerCompt) = obsLongitude(headerCompt)*MPC_DEGREES_PER_RADIAN_R4
+    obsLatitude(headerCompt)  = real(real(obsLatitude (headerCompt),8)*MPC_DEGREES_PER_RADIAN_R8, 4)
+    obsLongitude(headerCompt) = real(real(obsLongitude(headerCompt),8)*MPC_DEGREES_PER_RADIAN_R8, 4)
     if( obsLongitude(headerCompt) > 180. ) obsLongitude(headerCompt) = obsLongitude(headerCompt) - 360.
 
     ! To read body elements
@@ -1813,10 +1822,10 @@ contains
 
     BODY: do bodyIndex = bodyIndexbeg, bodyIndexEnd
       currentChannelNumber = nint(obs_bodyElem_r( obsSpaceData, OBS_PPP, bodyIndex ))-tvs_channelOffset(sensorIndex)
-      if (obs_bodyElem_r( obsSpaceData,  OBS_BCOR, bodyIndex ) /= ssbg_rmisg) then
-        obsTb(currentChannelNumber) = obs_bodyElem_r( obsSpaceData,  OBS_VAR, bodyIndex ) - obs_bodyElem_r( obsSpaceData,  OBS_BCOR, bodyIndex )
+      if (.not. utl_isEqual(obs_bodyElem_r(obsSpaceData, OBS_BCOR, bodyIndex), real(ssbg_rmisg,8)) ) then
+        obsTb(currentChannelNumber) = real(obs_bodyElem_r(obsSpaceData,  OBS_VAR, bodyIndex) - obs_bodyElem_r(obsSpaceData,  OBS_BCOR, bodyIndex), 4)
       else
-        obsTb(currentChannelNumber) = obs_bodyElem_r( obsSpaceData,  OBS_VAR, bodyIndex )
+        obsTb(currentChannelNumber) = real(obs_bodyElem_r(obsSpaceData,  OBS_VAR, bodyIndex),4)
       end if
     end do BODY
 
@@ -1840,7 +1849,7 @@ contains
       numUkBadObs = 0
       numCloudsinObs = 0
       numWaterObs = 0
-    end if 
+    end if
     waterObs(:) = .false.
 
     ! Record the total number of obs pts read for each satellite.
@@ -1927,17 +1936,18 @@ contains
     ! -- SSMIS channel  8 is used for AMSU-B like channel 2 (both at 150 GHz)
     !---------------------------------------------------------------------------------
 
-    call bennartz(ier, numObsToProcess, ztb91, ztb150, satZenithAngle, landSeaQualifier, & 
+    call bennartz(ier, numObsToProcess, ztb91, ztb150, satZenithAngle, landSeaQualifier, &
                  scatL, scatW)
 
     !--------------------------------------------------------------------
     ! Compute the AMSU-B Dryness Index for all points
     !--------------------------------------------------------------------
 
-    where ( (ztb_amsub3 /= ssbg_realMissing) .and. (ztb_amsub5 /= ssbg_realMissing) )
+    where ( .not. utl_isEqual(ztb_amsub3(:),ssbg_realMissing) .and. &
+            .not. utl_isEqual(ztb_amsub5(:),ssbg_realMissing) )
       amsubDrynessIndex = ztb_amsub3 - ztb_amsub5
     elsewhere
-      amsubDrynessIndex = ssbg_realMissing 
+      amsubDrynessIndex = ssbg_realMissing
     end where
 
     !--------------------------------------------------------------------
@@ -1954,38 +1964,38 @@ contains
 
     obsToReject(:) = .false.
     HEADER1: do obsIndex = 1, numObsToProcess
-      
-      !      Reject all channels if UKMet rain flag or gross Tb error detected   
+
+      !      Reject all channels if UKMet rain flag or gross Tb error detected
       if ( rainDetectionUKMethod(obsIndex) .or. grossRej(obsIndex) ) then
-        !      "BAD" Observations       
+        !      "BAD" Observations
         obsToReject(:) = .true.
         numTotFilteredObs = numTotFilteredObs + 1
 
       else     ! if ( ukBadObs(obsIndex) .or. grossRej(obsIndex) )
-        !      "GOOD" Observations       
-        !-----------------------------------------------------------------------------------       
-        !      OVER LAND OR SEA-ICE, 
+        !      "GOOD" Observations
+        !-----------------------------------------------------------------------------------
+        !      OVER LAND OR SEA-ICE,
         !         -- reject lower tropospheric channels and imager channels
         !         -- check Bennartz SI and DI for AMSU-B like channels
-        !----------------------------------------------------------------------------------- 
+        !-----------------------------------------------------------------------------------
         !        -- CLW/PRECIP not determined over land
-        !        -- surface emissivity effects lower tropospheric channels     
+        !        -- surface emissivity effects lower tropospheric channels
         if  ( .not. waterObs(obsIndex) ) then
           obsToReject(1:ipc) = .true.    ! AMSU-A 3-5(6)
           obsToReject(12:18) = .true.    ! SSMI-like imager 1-7
           obsToReject(8:9) = .true.      ! AMSU-B 2,5
           !        Check BSI and DI for AMSU-B 3-4
           !         Bennartz Scattering Index
-          !         Land point           
-          if ( scatL(obsIndex) > 0.0  .and. scatL(obsIndex) /= ssbg_realMissing )   obsToReject(10:11) = .true.
-          !         Sea-ice point 
-          if ( scatW(obsIndex) > 40.0 .and. scatW(obsIndex) /= ssbg_realMissing )   obsToReject(10:11) = .true.
+          !         Land point
+          if ( scatL(obsIndex) > 0.0  .and. .not. utl_isEqual(scatL(obsIndex),ssbg_realMissing) )   obsToReject(10:11) = .true.
+          !         Sea-ice point
+          if ( scatW(obsIndex) > 40.0 .and. .not. utl_isEqual(scatW(obsIndex),ssbg_realMissing) )   obsToReject(10:11) = .true.
           !         Missing scattering index
-          if ( scatW(obsIndex) == ssbg_realMissing .and. scatL(obsIndex) == ssbg_realMissing ) obsToReject(10:11) = .true.
+          if ( utl_isEqual(scatW(obsIndex),ssbg_realMissing) .and. utl_isEqual(scatL(obsIndex),ssbg_realMissing) ) obsToReject(10:11) = .true.
           if ( any(obsToReject(10:11))) then
             numLandScatObs = numLandScatObs + 1
           end if
-          !         Dryness index           
+          !         Dryness index
           if ( amsubDrynessIndex(obsIndex) > 0.0 ) then
             obsToReject(11) = .true.
           end if
@@ -1998,12 +2008,12 @@ contains
           if ( amsubDrynessIndex(obsIndex) > -10.0 ) numDryIndexObs = numDryIndexObs + 1
           numTotFilteredObs = numTotFilteredObs + 1
         end if
-        !-----------------------------------------------------------------------------------         
-        !      OVER WATER, 
-        !        -- reject tropospheric channels and imager channels if cloudy, 
+        !-----------------------------------------------------------------------------------
+        !      OVER WATER,
+        !        -- reject tropospheric channels and imager channels if cloudy,
         !           precip, or excessive IWV
         !        -- check Bennartz SI for AMSU-B like channels
-        !-----------------------------------------------------------------------------------    
+        !-----------------------------------------------------------------------------------
         if  ( waterObs(obsIndex) ) then
           if (cloudObs(obsIndex) .or. iwvReject(obsIndex))  then
             if ( iwvReject(obsIndex) ) then
@@ -2027,7 +2037,7 @@ contains
           !        Check BSI for AMSU B channels 2-5 for all water obs
           !        Bennartz Scattering Index ( AMSU-B 2-5)
           !        Open water point
-          if ( scatW(obsIndex) > 15.0 .and. scatW(obsIndex) /= ssbg_realMissing ) then
+          if ( scatW(obsIndex) > 15.0 .and. .not. utl_isEqual(scatW(obsIndex),ssbg_realMissing) ) then
             obsToReject(8:11) = .true.
             numSeaScatObs = numSeaScatObs + 1
             if ( precipObs(obsIndex) ) numScatPrecipObs = numScatPrecipObs + 1
@@ -2049,13 +2059,13 @@ contains
         numPrecipObs = numPrecipObs + 1
       end if
     end do HEADER1
-      
+
     !-------------------------------------------------------------------------------
     ! Update ObsspaceData with the computed values of: ZLQ, ZTT, IWV and scatW
     !-------------------------------------------------------------------------------
     call obs_headSet_i(obsSpaceData, OBS_STYP, headerIndex, landSeaQualifier(1))
     call obs_headSet_i(obsSpaceData, OBS_TTYP, headerIndex, terrainType(1))
-    if (scatW(1) /= ssbg_realMissing) then
+    if (.not. utl_isEqual(scatW(1),ssbg_realMissing)) then
       call obs_headSet_r(obsSpaceData, OBS_SIO, headerIndex, scatW(1))
     else
       call obs_headSet_r(obsSpaceData, OBS_SIO, headerIndex, MPC_missingValue_R4)
@@ -2091,12 +2101,12 @@ contains
       write(*,*) '*******************************************************************'
     end if
 
-  end subroutine ssbg_satqcSsmis 
+  end subroutine ssbg_satqcSsmis
 
   !--------------------------------------------------------------------------
   ! ssbg_updateObsSpaceAfterSatQc
   !--------------------------------------------------------------------------
-  subroutine ssbg_updateObsSpaceAfterSatQc(obsSpaceData, headerIndex, obsToReject) 
+  subroutine ssbg_updateObsSpaceAfterSatQc(obsSpaceData, headerIndex, obsToReject, waterObs)
     !
     !:Purpose:      Update obspacedata variables (obstTB and obs flags) after QC
     !
@@ -2106,6 +2116,7 @@ contains
     type(struct_obs), intent(inout) :: obsSpaceData           ! ObsSpaceData object
     integer,          intent(in)    :: headerIndex            ! Current header index
     logical,          intent(in)    :: obsToReject(:)         ! Observations that will be rejected
+    logical,          intent(in)    :: waterObs(:)            ! Observations over land and sea-ice 
 
     ! Locals:
     integer, allocatable                :: obsFlags(:)
@@ -2156,7 +2167,7 @@ contains
     ! Allocate Header elements
     call utl_reAllocate(obsGlobalFlag, numObsToProcess)
     call utl_reAllocate(satScanPosition, numObsToProcess)
-    
+
     ! Allocation
     call utl_reAllocate(obsFlags, numObsToProcess*actualNumChannel)
 
@@ -2172,34 +2183,35 @@ contains
       currentChannelNumber = nint(obs_bodyElem_r( obsSpaceData, OBS_PPP, bodyIndex ))-tvs_channelOffset(sensorIndex)
       obsFlags(currentChannelNumber) = obs_bodyElem_i( obsSpaceData, OBS_FLG, bodyIndex )
     end do BODY2
-    
-    !------------------------------------------------------------------ 
+
+    !------------------------------------------------------------------
     ! 1 - Mark global flags if any obsToReject
-    !------------------------------------------------------------------ 
+    !------------------------------------------------------------------
     do obsIndex = 1, numObsToProcess
       if ( any(obsToReject) ) obsGlobalFlag(obsIndex) = ibset(obsGlobalFlag(obsIndex), 6)
-    end do 
+    end do
 
-    !------------------------------------------------------------------ 
+    !------------------------------------------------------------------
     ! 2 - Mark obs flags for each value of obsToReject
-    !------------------------------------------------------------------ 
+    !------------------------------------------------------------------
     dataIndex = 0
     do obsIndex = 1, numObsToProcess
       do channelIndex = 1, actualNumChannel
-        dataIndex = dataIndex+1 
+        dataIndex = dataIndex+1
         if (resetQc) obsFlags(dataIndex) = 0
         if (obsToReject(dataIndex)) obsFlags(dataIndex) = ibset(obsFlags(dataIndex),7)
-      end do 
+        if ((obsToReject(dataIndex)) .and. (.not. waterObs(obsIndex))) obsFlags(dataIndex) = ibset(obsFlags(dataIndex),19)       
+      end do
     end do
 
     !-----------------------------------------------------------------
     !    Subtract 270 from FOV values (element 005043).
     !-----------------------------------------------------------------
-    
+
     do obsIndex = 1, numObsToProcess
       if (satScanPosition(obsIndex) > 270) satScanPosition(obsIndex) = satScanPosition(obsIndex) - 270
     end do
- 
+
     ! write elements in obsspace
     call obs_headSet_i(obsSpaceData, OBS_FOV, headerIndex, satScanPosition(1))
     call obs_headSet_i(obsSpaceData, OBS_ST1, headerIndex, obsGlobalFlag(1))
@@ -2212,7 +2224,7 @@ contains
       call obs_bodySet_i(obsSpaceData, OBS_FLG, bodyIndex, obsFlags(currentChannelNumber))
     end do BODY
 
-  end subroutine ssbg_updateObsSpaceAfterSatQc 
+  end subroutine ssbg_updateObsSpaceAfterSatQc
 
   !--------------------------------------------------------------------------
   ! ssbg_inovqcSsmis
@@ -2242,13 +2254,13 @@ contains
     integer, allocatable, intent(out)   :: flagsInovQc(:)    ! Flags for assimilation/rejection of obs
 
     ! Locals:
-    character(len=9)     :: burpFileSatId            ! Satellite ID
+    character(len=obs_stnidLength) :: burpFileSatId ! Satellite ID
     integer, allocatable :: obsChannels(:)           ! channel numbers
     integer, allocatable :: obsFlags(:)              ! data flags
     integer              :: actualNumChannel         ! actual Num channel
     integer              :: bodyIndex
     integer              :: bodyIndexBeg
-    integer              :: bodyIndexEnd 
+    integer              :: bodyIndexEnd
     integer              :: codtyp                   ! code type
     integer              :: channelIndex
     integer              :: currentChannelNumber
@@ -2325,15 +2337,15 @@ contains
 
     ! Lecture dans obsspacedata
     burpFileSatId             = obs_elem_c    ( obsSpaceData, 'STID' , headerIndex )
-    obsLatitude(headerCompt)  = obs_headElem_r( obsSpaceData, OBS_LAT, headerIndex )
-    obsLongitude(headerCompt) = obs_headElem_r( obsSpaceData, OBS_LON, headerIndex )
+    obsLatitude(headerCompt)  = real(obs_headElem_r(obsSpaceData, OBS_LAT, headerIndex),4)
+    obsLongitude(headerCompt) = real(obs_headElem_r(obsSpaceData, OBS_LON, headerIndex),4)
 
     bodyIndexBeg = obs_headElem_i( obsSpaceData, OBS_RLN, headerIndex )
     bodyIndexEnd = bodyIndexBeg + obs_headElem_i( obsSpaceData, OBS_NLV, headerIndex ) -1
 
     BODY: do bodyIndex = bodyIndexbeg, bodyIndexEnd
       currentChannelNumber = nint(obs_bodyElem_r( obsSpaceData, OBS_PPP, bodyIndex ))-tvs_channelOffset(sensorIndex)
-      ompTb(currentChannelNumber)    = obs_bodyElem_r( obsSpaceData, OBS_OMP, bodyIndex )
+      ompTb(currentChannelNumber)    = real(obs_bodyElem_r(obsSpaceData, OBS_OMP, bodyIndex),4)
       obsFlags(currentChannelNumber) = obs_bodyElem_i( obsSpaceData, OBS_FLG, bodyIndex )
     end do BODY
 
@@ -2341,9 +2353,12 @@ contains
       obsChannels(channelIndex) = channelIndex+tvs_channelOffset(sensorIndex)
     end do
 
+    ! TODO: simplify the floating point precision conversions
+    !    obsLatitude(headerCompt)  = obsLatitude(headerCompt) *MPC_DEGREES_PER_RADIAN_R4
+    !    obsLongitude(headerCompt) = obsLongitude(headerCompt)*MPC_DEGREES_PER_RADIAN_R4
     ! Convert lat/lon to degrees
-    obsLatitude(headerCompt)  = obsLatitude(headerCompt) *MPC_DEGREES_PER_RADIAN_R8
-    obsLongitude(headerCompt) = obsLongitude(headerCompt)*MPC_DEGREES_PER_RADIAN_R8
+    obsLatitude(headerCompt)  = real( real( obsLatitude(headerCompt),8)*MPC_DEGREES_PER_RADIAN_R8,4)
+    obsLongitude(headerCompt) = real( real(obsLongitude(headerCompt),8)*MPC_DEGREES_PER_RADIAN_R8,4)
     if( obsLongitude(headerCompt) > 180. ) obsLongitude(headerCompt) = obsLongitude(headerCompt) - 360.
 
     !--------------------------------------------------------------------
@@ -2461,7 +2476,9 @@ contains
     HEADER0: do obsChanIndex = 1, numObsToProcess*actualNumChannel
 
       channelNumber = obsChannels(obsChanIndex)
-      productRogueSTD = rogueFac(channelNumber) * oer_toverrst(channelNumber,sensorIndex)
+      ! TODO: simplify the floating point precision conversions
+      !    productRogueSTD = rogueFac(channelNumber) * real(oer_toverrst(channelNumber,sensorIndex),4)
+      productRogueSTD = real( real(rogueFac(channelNumber),8) * oer_toverrst(channelNumber,sensorIndex), 4)
 
       if ( .not. flg_flagIsOn(obsFlags(obsChanIndex),flg_07rejVarious) ) then
 
@@ -2517,7 +2534,9 @@ contains
 
       ! AMSU-A like ch. 1-4
       if ( sum(flagsInovQc(chanIndex1:chanIndex4)) /= 4 ) then
-        productRogueSTD = factorCh1 * oer_toverrst(1,sensorIndex)
+        ! TODO: simplify the floating point precision conversions
+        !     productRogueSTD = factorCh1 * real(oer_toverrst(1,sensorIndex),4)
+        productRogueSTD = real( real(factorCh1,8) * oer_toverrst(1,sensorIndex), 4)
         if ( abs(ompTb(chanIndex1)) >= productRogueSTD ) then
           do chanIndex = chanIndex1, chanIndex4
             channelNumber = obsChannels(chanIndex)
@@ -2624,7 +2643,7 @@ contains
       topoHeight = modelInterpTer(obsIndex)           ! model topography height [m]
 
       if (ssbg_debug) then
-        if (topoHeight == maxval(modelInterpTer) .and. topoHeight > minval(topoLimit)) then
+        if (utl_isEqual(topoHeight, maxval(modelInterpTer)) .and. topoHeight > minval(topoLimit)) then
           write(*,*) 'check_topo: ****** Max height point! topoHeight = ', topoHeight
           debugSupp = .true.
         end if
@@ -2813,6 +2832,7 @@ contains
     ! Locals:
     integer, allocatable                :: flagsInovQc(:)
     logical, allocatable                :: obsToReject(:)
+    logical, allocatable                :: waterObs(:)
     integer                             :: codtyp
     integer                             :: dataIndex
     integer                             :: dataIndex1
@@ -2873,13 +2893,13 @@ contains
       ! STEP 1) call satQC SSMIS program                                             !
       !###############################################################################
       if (ssbg_debug) write(*,*) 'ssbg_bgCheckSSMIS: STEP 1) call satQC SSMIS program'
-      call ssbg_satqcSsmis(obsSpaceData, headerIndex, obsToReject)
+      call ssbg_satqcSsmis(obsSpaceData, headerIndex, obsToReject, waterObs)
 
       !###############################################################################
       ! STEP 2) update Flags after satQC SSMIS program                               !
       !###############################################################################
       if (ssbg_debug) write(*,*) 'ssbg_bgCheckSSMIS: STEP 2) update Flags after satQC SSMIS program'
-      call ssbg_updateObsSpaceAfterSatQc(obsSpaceData, headerIndex, obsToReject)
+      call ssbg_updateObsSpaceAfterSatQc(obsSpaceData, headerIndex, obsToReject, waterObs)
 
       !###############################################################################
       ! STEP 3) call inovQC SSMIS program                                            !
@@ -2946,4 +2966,3 @@ contains
   end subroutine ssbg_bgCheckSSMIS
 
 end module bgckSSMIS_mod
-

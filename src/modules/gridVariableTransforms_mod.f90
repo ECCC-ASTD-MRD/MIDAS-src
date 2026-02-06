@@ -478,6 +478,8 @@ CONTAINS
       call UVtoPsiChi_ens(ens)
     case ('UVtoVortDiv')
       call UVtoVortDiv_ens(ens)
+    case ('ZandP_nl')
+      call calcZandP_nl_ens(ens)
     case ('logCH')
       if ( .not.present(varName_opt) ) then
         call utl_abort('gvt_transform: for logCH missing variable name')
@@ -550,6 +552,7 @@ CONTAINS
     type(struct_gsv), target :: stateVectorRefHUTT
     logical :: allocHeightSfc
     character(len=4), pointer :: varNames(:)
+    character(len=4), allocatable :: varNamesRefHeight(:)
 
     if ( mmpi_myid == 0 ) write(*,*) 'gvt_setupRefFromStateVector: START ', trim(varName)
 
@@ -619,12 +622,17 @@ CONTAINS
 
     case ('height')
       if ( .not. gsv_isAllocated(stateVectorRefHeight) ) then
+
+        allocate(varNamesRefHeight(7))
+        varNamesRefHeight(1:7) = (/'Z_T ','Z_M ','P_T ','P_M ','TT  ','HU  ','P0  '/)
+
         call gsv_allocate( stateVectorRefHeight, tim_nstepobsinc, hco_anl, &
                            vco_anl, dateStamp_opt=tim_getDateStamp(), &
                            mpi_local_opt=.true., allocHeightSfc_opt=.true., &
                            hInterpolateDegree_opt='LINEAR', &
-                           varNames_opt=&
-                              (/'Z_T ','Z_M ','P_T ','P_M ','TT  ','HU  ','P0  ','P0LS'/) )
+                           varNames_opt=varNamesRefHeight(:))
+
+        deallocate(varNamesRefHeight)
       else
         call gsv_zero( stateVectorRefHeight )
       end if
@@ -778,7 +786,7 @@ CONTAINS
     real(4)          :: huMinValue
 
     if (present(huMinValue_opt)) then
-      huMinValue = huMinValue_opt
+      huMinValue = real(huMinValue_opt,4)
     else
       huMinValue = MPC_MINIMUM_HU_R4
     end if
@@ -855,10 +863,14 @@ CONTAINS
         do levIndex = 1, gsv_getNumLev(statevector,vnl_varLevelFromVarname('HU'))
           do latIndex = statevector%myLatBeg, statevector%myLatEnd
             do lonIndex = statevector%myLonBeg, statevector%myLonEnd
+              ! TODO: simplify the floating point precision conversions
+              !     hu_ptr_r4(lonIndex,latIndex,levIndex,stepIndex) =                &
+              !                    lq_ptr_r4(lonIndex,latIndex,levIndex,stepIndex) * &
+              !          max( real(hu_trial(lonIndex,latIndex,levIndex,stepIndex),4),MPC_MINIMUM_HU_R4)
+
               hu_ptr_r4(lonIndex,latIndex,levIndex,stepIndex) =  &
-                   lq_ptr_r4(lonIndex,latIndex,levIndex,stepIndex)*  &
-                   max( hu_trial(lonIndex,latIndex,levIndex,stepIndex),&
-                        MPC_MINIMUM_HU_R8)
+                   real( real(lq_ptr_r4(lonIndex,latIndex,levIndex,stepIndex),8) *  &
+                           max(hu_trial(lonIndex,latIndex,levIndex,stepIndex),MPC_MINIMUM_HU_R8), 4)
             end do
           end do
         end do
@@ -924,10 +936,13 @@ CONTAINS
         do levIndex = 1,gsv_getNumLev(statevector,vnl_varLevelFromVarname('HU'))
           do latIndex = statevector%myLatBeg, statevector%myLatEnd
             do lonIndex = statevector%myLonBeg, statevector%myLonEnd
-              lq_ptr_r4(lonIndex,latIndex,levIndex,stepIndex) =  &
-                   hu_ptr_r4(lonIndex,latIndex,levIndex,stepIndex) / &
-                   max( hu_trial(lonIndex,latIndex,levIndex,stepIndex),&
-                        MPC_MINIMUM_HU_R8)
+              ! TODO: simplify the floating point precision conversions
+              !     lq_ptr_r4(lonIndex,latIndex,levIndex,stepIndex) =               &
+              !                   hu_ptr_r4(lonIndex,latIndex,levIndex,stepIndex) / &
+              !          max(real(hu_trial(lonIndex,latIndex,levIndex,stepIndex,4)),MPC_MINIMUM_HU_R4)
+              lq_ptr_r4(lonIndex,latIndex,levIndex,stepIndex) =                   &
+                   real(real(hu_ptr_r4(lonIndex,latIndex,levIndex,stepIndex),8) / &
+                          max(hu_trial(lonIndex,latIndex,levIndex,stepIndex),MPC_MINIMUM_HU_R8), 4)
             end do
           end do
         end do
@@ -1543,7 +1558,6 @@ CONTAINS
     integer, save, pointer :: ilaList_mpiglobal(:), ilaList_mpilocal(:)
 
     write(*,*) 'UVtoPsiChi_gsv: starting'
-    flush(6)
 
     if ( .not. statevector%hco%global ) then
 
@@ -1606,14 +1620,12 @@ CONTAINS
       end do
 
       write(*,*) 'deallocate'
-      flush(6)
       deallocate(gridState)
       deallocate(spectralState)
 
     end if
 
     write(*,*) 'UVtoPsiChi_gsv: finished'
-    flush(6)
 
   end subroutine UVtoPsiChi_gsv
 
@@ -1631,7 +1643,7 @@ CONTAINS
     type(struct_ens), intent(inout) :: ens
 
     ! Locals:
-    type(struct_hco), pointer :: hco_ens => null()
+    type(struct_hco), pointer :: hco_ens
     type(struct_gsv)          :: gridStateVector_oneMember
     integer                   :: memberIndex
 
@@ -1686,7 +1698,7 @@ CONTAINS
     type(struct_ens), intent(inout) :: ens
 
     ! Locals:
-    type(struct_hco), pointer :: hco_ens => null()
+    type(struct_hco), pointer :: hco_ens
     type(struct_gsv)          :: gridStateVector_oneMember
     integer                   :: memberIndex
 
@@ -1730,6 +1742,63 @@ CONTAINS
     write(*,*) 'gvt_UVtoVortDiv_ens: finished'
 
   end subroutine UVtoVortDiv_ens
+
+  !--------------------------------------------------------------------------
+  ! calcZandP_nl_ens
+  !--------------------------------------------------------------------------
+  subroutine calcZandP_nl_ens(ens)
+    !
+    ! :Purpose: Compute 3D pressure (ensemble processing)
+    !
+    implicit none
+
+    ! Arguments:
+    type(struct_ens), intent(inout) :: ens
+
+    ! Locals:
+    type(struct_hco), pointer :: hco_ens
+    type(struct_gsv)          :: gridStateVector_oneMember
+    integer                   :: memberIndex
+
+    write(*,*)
+    write(*,*) 'calcZandP_nl_ens: starting'
+
+    hco_ens => ens_getHco(ens)
+
+    !
+    !- 1.  Create a working stateVector
+    !
+    call gsv_allocate(gridStateVector_oneMember, ens_getNumStep(ens), hco_ens, ens_getVco(ens), &
+                      varNames_opt=(/'TT ','HU ','P0 ','Z_T','Z_M','P_T','P_M'/),                  &
+                      datestamp_opt=tim_getDatestamp(), allocHeightSfc_opt=.true.,              &
+                      mpi_local_opt=.true., dataKind_opt=8)
+
+    ! Add HeighSfc and, if existing, HeightSfcLs
+    call ens_copyHeightSfcToGsv(ens, gridStateVector_oneMember)
+
+    !
+    !- 2.  Loop on members
+    !
+    do memberIndex = 1, ens_getNumMembers(ens)
+
+      !- 2.1 Copy to a stateVector
+      call ens_copyMember(ens, gridStateVector_oneMember, memberIndex)
+
+      !- 2.2 Do the transform
+      call czp_calcZandP_nl(gridStateVector_oneMember)
+
+      !- 2.3 Put the result back in the input ensembleStateVector
+      call ens_insertMember(ens, gridStateVector_oneMember, memberIndex)
+    end do
+
+    !
+    !- 3. Cleaning
+    !
+    call gsv_deallocate(gridStateVector_oneMember)
+
+    write(*,*) 'calcZandP_nl_ens: finished'
+
+  end subroutine calcZandP_nl_ens
 
   !--------------------------------------------------------------------------
   ! logCH_ens
@@ -2209,7 +2278,7 @@ CONTAINS
           else
             isWaterValue(lonIndex, latIndex) = .False.
           end if
-          updatedField(lonIndex,latIndex) = field_ptr(lonIndex, latIndex, 1, 1)
+          updatedField(lonIndex,latIndex) = real(field_ptr(lonIndex,latIndex,1,1), 4)
         end do
       end do
       updatedIsWaterValue(:,:) = isWaterValue(:,:)
@@ -2258,7 +2327,9 @@ CONTAINS
               if (in(m) >= 1 .and. in(m) <= stateVector%hco%ni .and. &
                   jn(m) >= latIndexBeg .and. jn(m) <= latIndexEnd    ) then
                 if (isWaterValue(in(m), jn(m))) then
-                  updatedValueSum = updatedValueSum + field_ptr(in(m), jn(m), 1, 1)
+                  ! TODO: simplify the floating point precision conversions
+                  ! updatedValueSum = updatedValueSum + real(field_ptr(in(m), jn(m),1,1),4)
+                  updatedValueSum = real( real(updatedValueSum,8) + field_ptr(in(m),jn(m),1,1), 4)
                   ngp = ngp + 1
                 end if
               end if
@@ -2477,7 +2548,7 @@ CONTAINS
             ! The excess is the amount of ice outside the range [0,1]
             ! Iterations are done until all that excess is redistributed
             ! over the lake.
-            EXCESSLOOP: do while (excess /= 0.0d0)
+            EXCESSLOOP: do while (.not. utl_isEqual(excess, 0.0d0))
 
               excess = 0.0d0
               do lakeIndex = 1, gridptCount

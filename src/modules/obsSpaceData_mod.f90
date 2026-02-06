@@ -576,7 +576,7 @@ module ObsColumnNames_mod
    integer, parameter, public :: OBS_ASS = OBS_FLG+1  ! flag to indicate if assimilated
    integer, parameter, public :: OBS_HIND= OBS_ASS+1  ! corresponding header row index
    integer, parameter, public :: OBS_VCO = OBS_HIND+1 ! type of vertical coordinate
-   integer, parameter, public :: OBS_LYR = OBS_VCO+1  ! Index of anal level above observ'n
+   integer, parameter, public :: OBS_LYR = OBS_VCO+1  ! Index of analysis/model level above observ'n
                                              ! Flag: extrapolation necessary of
    integer, parameter, public :: OBS_XTR = OBS_LYR+1  ! anal variables to obs'n location
    integer, parameter, public :: OBS_QCF2= OBS_XTR+1  ! TOVs Data Level Qc Flag
@@ -1641,18 +1641,27 @@ module ObsSpaceData_mod
    integer, public, parameter :: obs_vcoChannel     = 3 ! OBS_VCO value for channel obs
    integer, public, parameter :: obs_vcoChemColumn  = 4 ! OBS_VCO value for chemistry column integrated obs
    integer, public, parameter :: obs_vcoChemSfc     = 5 ! OBS_VCO value for chemistry point surface obs
+   integer, public, parameter :: obs_vcoOceanDepth  = 6 ! OBS_VCO value for ocean temperature vertical profiles
    integer, public, parameter :: obs_xtrInside      = 0 ! OBS_XTR value for obs inside vertical domain
    integer, public, parameter :: obs_xtrAbove       = 1 ! OBS_XTR value for obs above vertical domain
    integer, public, parameter :: obs_xtrBelow       = 2 ! OBS_XTR value for obs below vertical domain
+   real(8), public, parameter :: obs_pppDiurnalSST    = -100.0d0 ! Diurnal SST corresponding to the NEMO model level 1 (0.5m)
+   real(8), public, parameter :: obs_pppFoundationSST = -200.0d0 ! Foundation SST corresponding to the NEMO model level 2 (1.5m)
+
+   
+   ! The BURP standard is to use 9 characters for the station ID but
+   ! SQLite does not have this limitation and some applications need
+   ! more characters so we use 12.
+   integer, public, parameter :: obs_stnidLength = 12
 
    real(pre_obsReal), public, parameter :: obs_missingValue_R = real(MPC_missingValue_R8, pre_obsReal) ! Missing value
 
    ! DERIVED TYPE AND MODULE VARIABLE DECLARATIONS
 
-                                        ! It is intended that these null values
-                                        ! be used with scratchRealHeader, etc.
+   ! It is intended that these null values
+   ! be used with scratchRealHeader, etc.
    real(pre_obsReal), parameter :: NULL_COLUMN_VALUE_R = real(-9.99D9, pre_obsReal)
-   integer          , parameter :: NULL_COLUMN_VALUE_I = -9.99
+   integer          , parameter :: NULL_COLUMN_VALUE_I = -10
 
    ! This type is the goal of the ObsSpaceData and supporting modules.  An
    ! instance of this derived type contains all information pertaining to a set
@@ -1667,7 +1676,7 @@ module ObsSpaceData_mod
       type(struct_index_list_depot) :: body_index_list_depot
                                         ! For the cstnid and cfamily arrays:
                                         !   1st dim'n:  row index
-      character(len=12),  pointer :: cstnid(:)
+      character(len=obs_stnidLength),  pointer :: cstnid(:)
       character(len=2),   pointer :: cfamily(:)
                                         ! The primary keys for both tables
       integer(8), pointer :: headerPrimaryKey(:), bodyPrimaryKey(:)
@@ -2834,7 +2843,7 @@ contains
       character(len=*), intent(in)  :: name
       integer         , intent(in)  :: row_index
       ! Result:
-      character(len=12) :: value
+      character(len=obs_stnidLength) :: value
 
       select case (trim(name))
       case ('STID'); value=obsdat%cstnid(row_index)
@@ -2945,7 +2954,6 @@ contains
 
       ! print header's content
 
-9202  format(2x,'position within realBodies:',i6)
       obsRLN = obs_headElem_i(obsdata, OBS_RLN, kobs)
       obsONM = obs_headElem_i(obsdata, OBS_ONM, kobs)
       obsDAT = obs_headElem_i(obsdata, OBS_DAT, kobs)
@@ -3433,7 +3441,7 @@ contains
      integer :: bodyIndex
 
      do bodyIndex = 1, obs_numBody(obsSpaceData)
-       realBodyColumn(bodyIndex) = obs_bodyElem_r(obsSpaceData,obsColumnIndex,bodyIndex)
+       realBodyColumn(bodyIndex) = real(obs_bodyElem_r(obsSpaceData,obsColumnIndex,bodyIndex),4)
      end do
 
    end subroutine obs_extractObsRealBodyColumn_r4
@@ -4263,7 +4271,7 @@ contains
       integer :: obsRLN, obsONM, obsINS, obsIDF, obsITY
       integer :: obsDAT, obsETM, obsNLV, obsST1, obsSTYP, obsTTYP
       real(pre_obsReal) :: obsLON, obsLAT, obsALT
-      character(len=12) :: stnid
+      character(len=obs_stnidLength) :: stnid
 
       if ( present( unitout_opt ) ) then
          unitout_ = unitout_opt
@@ -4336,7 +4344,7 @@ contains
       ! Locals:
       integer(8),        allocatable,dimension(:)   :: headerPrimaryKey_tmp
       integer(8),        allocatable,dimension(:)   :: bodyPrimaryKey_tmp
-      character(len=12), allocatable,dimension(:)   :: cstnid_tmp
+      character(len=obs_stnidLength), allocatable,dimension(:)   :: cstnid_tmp
       character(len=2),  allocatable,dimension(:)   :: cfamily_tmp
       real(pre_obsReal), allocatable,dimension(:,:) :: realHeaders_tmp
       real(pre_obsReal), allocatable,dimension(:,:) :: realBodies_tmp
@@ -4492,9 +4500,9 @@ contains
 
       ! copy all data from temporary arrays to object's arrays
       HEADER:if(numHeader_mpiLocal > 0) then
-         obsdat%headerPrimaryKey(:)=headerPrimaryKey_tmp(:  )
-         obsdat%cfamily(:  )=cfamily_tmp(:  )
-         obsdat%cstnid (:  )= cstnid_tmp(:  )
+         obsdat%headerPrimaryKey(:)=headerPrimaryKey_tmp(:)
+         obsdat%cfamily(:)=cfamily_tmp(:)
+         obsdat%cstnid (:)= cstnid_tmp(:)
          do active_index=1,odc_numActiveColumn(obsdat%realHeaders)
             column_index=odc_columnIndexFromActiveIndex( &
                                     obsdat%realHeaders%odc_flavour, active_index)
@@ -4558,7 +4566,7 @@ contains
       ! Locals:
       integer(8),        allocatable :: headerPrimaryKey_tmp(:)
       integer(8),        allocatable :: bodyPrimaryKey_tmp(:)
-      character(len=12), allocatable :: cstnid_tmp(:)
+      character(len=obs_stnidLength), allocatable :: cstnid_tmp(:)
       character(len=2),  allocatable :: cfamily_tmp(:)
       real(pre_obsReal), allocatable :: realHeaders_tmp(:,:), realBodies_tmp(:,:)
       integer,           allocatable :: intHeaders_tmp(:,:),intBodies_tmp(:,:)
@@ -5032,15 +5040,14 @@ contains
             ! copy the data in sequential order
             bodyIndex_out = 0
             do procIndex = 1, mmpi_nprocs
-               do bodyIndex=1,numBody_mpimessage
-                  if(real_recv_2d(bodyIndex,procIndex) /= -99999.0d0) then
-                     bodyIndex_out = bodyIndex_out + 1
-                     obsdat_tmp%realBodies%columns(columnIndex)%value_r(bodyIndex_out)= &
-                        real_recv_2d(bodyIndex,procIndex)
-                  endif
-               enddo
+              do bodyIndex=1,numBody_mpimessage
+                if( .not. utl_isEqual(real_recv_2d(bodyIndex,procIndex),-99999.0d0) ) then
+                  bodyIndex_out = bodyIndex_out + 1
+                  obsdat_tmp%realBodies%columns(columnIndex)%value_r(bodyIndex_out)= &
+                       real_recv_2d(bodyIndex,procIndex)
+                endif
+              enddo
             enddo
-
          endif
 
       enddo ! activeIndex

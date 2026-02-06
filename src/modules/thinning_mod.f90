@@ -12,7 +12,6 @@ module thinning_mod
   use message_mod
   use bufr_mod
   use mathPhysConstants_mod
-  use earthConstants_mod
   use obsSpaceData_mod
   use horizontalCoord_mod
   use verticalCoord_mod
@@ -25,6 +24,8 @@ module thinning_mod
   use kdTree2_mod
   use satWind_mod
   use obsFlags_mod
+  use tovs_mod
+  use getGridPosition_mod
 
   implicit none
   private
@@ -33,7 +34,7 @@ module thinning_mod
   public :: thn_thinHyper, thn_thinTovs, thn_thinCSR
   public :: thn_thinRaobs, thn_thinAircraft, thn_thinScat, thn_thinSatWinds
   public :: thn_thinSurface, thn_thinGbGps, thn_thinGpsRo, thn_thinAladin
-  public :: thn_thinSatSST, thn_preThinning
+  public :: thn_thinSatSST, thn_thinCH, thn_preThinning, thn_thinIce
 
   integer, parameter :: fullSetOfRejectFlags(6) = [flg_18rejOro, &
                                                    flg_16rejOmP, &
@@ -41,6 +42,12 @@ module thinning_mod
                                                    flg_08rejBlackL, &
                                                    flg_02erroneous, &
                                                    flg_11rejSelect]
+  integer, parameter :: rejectFlagsExcept11(5) = [flg_18rejOro, &
+                                                  flg_16rejOmP, &
+                                                  flg_09rejBgck, &
+                                                  flg_08rejBlackL, &
+                                                  flg_02erroneous]
+  integer, external :: newdate
 contains
 
   !--------------------------------------------------------------------------
@@ -53,8 +60,8 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_obs), intent(inout) :: obsdat
-    character(len=2), intent(in)    :: obsFamily
+    type(struct_obs), intent(inout) :: obsdat      ! obsSpace data object
+    character(len=*), intent(in)    :: obsFamily   ! the obs family to be treated
 
     ! Locals:
     integer :: ierr
@@ -62,7 +69,7 @@ contains
     ! Namelist variables:
     logical :: doThinning        ! if false, we return immediately
     real(8) :: step              ! time resolution (in hours)
-    integer :: deltmax           ! maximum time difference (in minutes)
+    integer :: deltmax           ! max time difference from bin center (in minutes)
     logical :: useBlackList      ! signal if blacklist file should be read and used
     logical :: considerSHIPstnID ! signal if SHIP stn ID should be considered in thinning
 
@@ -85,7 +92,7 @@ contains
       if (ierr /= 0) call utl_abort('thn_thinSurface: Error reading namelist')
       if (mmpi_myid == 0) write(*, nml = thin_surface)
       call utl_tmg_stop(181)
-   else
+    else
       write(*,*)
       write(*,*) 'thn_thinSurface: Namelist block thin_surface is missing in the namelist.'
       write(*,*) '                 The default value will be taken.'
@@ -110,7 +117,7 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_obs), intent(inout) :: obsdat
+    type(struct_obs), intent(inout) :: obsdat  ! obsSpaceData object
 
     ! Locals:
     integer :: ierr
@@ -137,7 +144,7 @@ contains
       if (ierr /= 0) call utl_abort('thn_thinRaobs: Error reading thin_raobs namelist')
       if (mmpi_myid == 0) write(*,nml=thin_raobs)
       call utl_tmg_stop(181)
-   else
+    else
       write(*,*)
       write(*,*) 'thn_thinRaobs: Namelist block thin_raobs is missing in the namelist.'
       write(*,*) '               The default value will be taken.'
@@ -160,7 +167,7 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_obs), intent(inout) :: obsdat
+    type(struct_obs), intent(inout) :: obsdat  ! obsSpaceData object
 
     ! Locals:
     integer :: ierr
@@ -206,7 +213,7 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_obs), intent(inout) :: obsdat
+    type(struct_obs), intent(inout) :: obsdat  ! obsSpaceData object
 
     ! Locals:
     integer :: ierr
@@ -254,7 +261,7 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_obs), intent(inout) :: obsdat
+    type(struct_obs), intent(inout) :: obsdat  ! obsSpaceData object
 
     ! Locals:
     integer :: ierr
@@ -306,7 +313,7 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_obs), intent(inout) :: obsdat
+    type(struct_obs), intent(inout) :: obsdat  ! obsSpaceData object
 
     ! Locals:
     integer :: ierr
@@ -335,7 +342,7 @@ contains
       if (ierr /= 0) call utl_abort('thn_thinGbGps: Error reading thin_gbgps namelist')
       if (mmpi_myid == 0) write(*,nml=thin_gbgps)
       call utl_tmg_stop(181)
-   else
+    else
       write(*,*)
       write(*,*) 'thn_thinGbGps: Namelist block thin_gbgps is missing in the namelist.'
       write(*,*) '               The default value will be taken.'
@@ -358,7 +365,7 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_obs), intent(inout) :: obsdat
+    type(struct_obs), intent(inout) :: obsdat  ! obsSpaceData object
 
     ! Locals:
     integer :: ierr
@@ -406,7 +413,7 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_obs), intent(inout) :: obsdat
+    type(struct_obs), intent(inout) :: obsdat  ! obsSpaceData object
 
     ! Locals:
     integer :: ierr
@@ -456,7 +463,7 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_obs), intent(inout) :: obsdat
+    type(struct_obs), intent(inout) :: obsdat  ! obsSpaceData object
 
     ! Locals:
     integer :: ierr
@@ -506,18 +513,19 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_obs), intent(inout) :: obsdat
+    type(struct_obs), intent(inout) :: obsdat  ! obsSpaceData object
 
     ! Locals:
     integer :: ierr
 
     ! Namelist variables:
-    character(len=18) ::  thinningTechnique
-    integer :: delta    ! thinning (dimension of box sides) (in km), for grid-box based thinning
-    integer :: deltrad  ! radius around box center for chosen obs (in km), for grid-box based thinning
-    real(8) :: minDist  ! For distance-based thinning, no observations can be closer to each other than this distance.
+    character(len=18) :: thinningTechnique ! Should be 'grid-based' or 'distance-dependent'
+    integer           :: delta    ! thinning (dimension of box sides) (in km), for grid-box based thinning
+    integer           :: deltrad  ! radius around box center for chosen obs (in km), for grid-box based thinning
+    real(8)           :: minDist  ! For distance-based thinning, no observations can be closer to each other than this distance.
+    character(len=10) :: rarsDetectionCriterium ! Criterium to decide if an observation is from RARS
 
-    namelist /thin_tovs/ thinningTechnique, delta, deltrad, minDist
+    namelist /thin_tovs/ thinningTechnique, delta, deltrad, minDist, rarsDetectionCriterium
 
     ! return if no TOVS obs
     if (.not. obs_famExist(obsdat,'TO')) return
@@ -525,10 +533,11 @@ contains
     write(*,*) 'thn_thinTovs: Starting'
 
     ! Default namelist values
-    thinningTechnique='grid-based' ! Should be 'grid-based' or 'distance-dependent'
+    thinningTechnique='grid-based'
     delta   = 100
     deltrad = 75
     minDist = -1.0
+    rarsDetectionCriterium = 'centreOrig'
 
     ! Read the namelist for TOVS observations (if it exists)
     if (utl_isNamelistPresent('thin_tovs','./flnml')) then
@@ -545,15 +554,15 @@ contains
     end if
 
     if (trim(thinningTechnique) == 'grid-based') then
-      write(*,*) 'Using grid-based thinning : delta, deltarad = ',delta,deltrad
+      write(*,*) 'Using grid-based thinning: delta, deltarad = ',delta,deltrad
       if (delta < 0.0 .or. deltrad < 0.0) then
-        call utl_abort('thn_thinTovs : Both delta and deltrad should be a positive value in the namelist THIN_TOVS.')
+        call utl_abort('thn_thinTovs: Both delta and deltrad should be a positive value in the namelist THIN_TOVS.')
       end if
     else
       if (trim(thinningTechnique) == 'distance-dependent') then
-        write(*,*) 'Using distance-dependent thinning : minDist = ',minDist
+        write(*,*) 'Using distance-dependent thinning: minDist = ',minDist
         if (minDist < 0.0) then
-          call utl_abort('thn_thinTovs : Set a positive value for minDist in the namelist THIN_TOVS in maestro/suites/midas_system_tests/config/Tests/obsSelection/thinning/TOVS_distDep/nml')
+          call utl_abort('thn_thinTovs: Set a positive value for minDist in the namelist THIN_TOVS')
         end if
       else
         call utl_abort('thn_thinTovs: Set thinningTechnique to either grid-based or distance-dependent in the namelist THIN_TOVS.')
@@ -561,25 +570,55 @@ contains
     end if
 
     call utl_tmg_start(114,'--ObsThinning')
+
+    ! AMSU-A observations
     call msg_memUsage('thn_thinTovs')
-    call thn_tovsFilt(obsdat, delta, deltrad, codtyp_get_codtyp('amsua'))
+    call thn_tovsFilt(obsdat, delta, deltrad, codtyp_get_codtyp('amsua'), rarsDetectionCriterium)
+
+    ! AMSU-B/MHS observations
     call msg_memUsage('thn_thinTovs')
     call thn_tovsFilt(obsdat, delta, deltrad, codtyp_get_codtyp('amsub'), &
-                      codtyp2_opt=codtyp_get_codtyp('mhs'))
-    call msg_memUsage('thn_thinTovs')
+                      rarsDetectionCriterium, codtyp2_opt=codtyp_get_codtyp('mhs'))
 
-    write(*,*)
+    ! ATMS observations
+    call msg_memUsage('thn_thinTovs')
     if (trim(thinningTechnique) == 'grid-based') then
-      call thn_tovsFilt(obsdat, delta, deltrad, codtyp_get_codtyp('atms'))
+      call thn_tovsFilt(obsdat, delta, deltrad, codtyp_get_codtyp('atms'), rarsDetectionCriterium)
     else
-      call thn_tovsfilt_dd(obsdat, minDist, codtyp_get_codtyp('atms'))
+      call thn_tovsfilt_dd(obsdat, minDist, codtyp_get_codtyp('atms'), rarsDetectionCriterium)
     end if
-    write(*,*)
 
+    ! MWHS-2 observations
     call msg_memUsage('thn_thinTovs')
-    call thn_tovsFilt(obsdat, delta, deltrad, codtyp_get_codtyp('mwhs2'))
+    call thn_tovsFilt(obsdat, delta, deltrad, codtyp_get_codtyp('mwhs2'), rarsDetectionCriterium)
+
+    ! SSMIS observations
     call msg_memUsage('thn_thinTovs')
-    call thn_tovsFilt(obsdat, delta, deltrad, codtyp_get_codtyp('ssmis'))
+    call thn_tovsFilt(obsdat, delta, deltrad, codtyp_get_codtyp('ssmis'), rarsDetectionCriterium)
+
+    ! Do super-obing if it is activated through the namelist
+
+    ! AMSU-A observations
+    call msg_memUsage('thn_thinTovs')
+    call thn_superObs(obsdat, 'TO', codtyp_get_codtyp('amsua'), bufr_nbt3)
+
+    ! AMSU-B/MHS observations
+    call msg_memUsage('thn_thinTovs')
+    call thn_superObs(obsdat, 'TO', codtyp_get_codtyp('amsub'), bufr_nbt3)
+    call thn_superObs(obsdat, 'TO', codtyp_get_codtyp('mhs'), bufr_nbt3)
+
+    ! ATMS observations
+    call msg_memUsage('thn_thinTovs')
+    call thn_superObs(obsdat, 'TO', codtyp_get_codtyp('atms'), bufr_nbt3)
+
+    ! MWHS-2 observations
+    call msg_memUsage('thn_thinTovs')
+    call thn_superObs(obsdat, 'TO', codtyp_get_codtyp('mwhs2'), bufr_nbt3)
+
+    ! SSMIS observations
+    call msg_memUsage('thn_thinTovs')
+    call thn_superObs(obsdat, 'TO', codtyp_get_codtyp('ssmis'), bufr_nbt3)
+
     call msg_memUsage('thn_thinTovs')
     call utl_tmg_stop(114)
 
@@ -595,7 +634,7 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_obs), intent(inout) :: obsdat
+    type(struct_obs), intent(inout) :: obsdat  ! obsSpaceData object
 
     ! Locals:
     integer :: ierr
@@ -647,6 +686,84 @@ contains
     call utl_tmg_stop(114)
 
   end subroutine thn_thinHyper
+
+  !--------------------------------------------------------------------------
+  ! thn_thinCH
+  !--------------------------------------------------------------------------
+  subroutine thn_thinCH(obsdat)
+    !
+    ! :Purpose: Main thinning subroutine for CH family retrieved constituent
+    !           observations.
+    !
+    implicit none
+
+    ! Arguments:
+    type(struct_obs), intent(inout) :: obsdat
+
+    ! Locals:
+    integer :: ierr                       ! status flag
+    integer, parameter :: maxStnIdNum=100 ! Max allowed stnid for thinning
+    integer :: stnIdIndex                 ! Station ID loop index
+
+    ! Namelist variables:
+    integer           :: deltemps(maxStnIdNum)        ! number of time bins between adjacent observations
+    integer           :: deldist(maxStnIdNum)         ! minimal horizontal distance in km between adjacent observations
+    integer           :: keepNthVertical(maxStnIdNum) ! keep every nth vertical datum
+    real(8)           :: maxSunList(maxStnIdNum)      ! max solar zenith angle (degrees)
+    character(len=9)  :: stnIdList(maxStnIdNum)       ! Station ID of obs sources to be thinned
+    character(len=20) :: methodList(maxStnIdNum)      ! Thinning method
+
+    namelist /thin_CH/deltemps, deldist, stnIdList, methodList, maxSunList, &
+                      keepNthVertical
+
+    ! Return if no CH family obs
+    if (.not. obs_famExist(obsdat,'CH')) return
+
+    ! Default values for namelist variables
+    deltemps(:)   = 1   ! default is a single time bin for thinning time intervals
+    deldist(:)    = 111 ! default value is for 1 degree of arc on the Earth's surface at the equator
+    stnIdList(:)  = ''
+    methodList(:) = ''
+    maxSunList(:) = 90.0d0
+    keepNthVertical(:) = 1
+
+    ! Read the namelist for CH family observations (if it exists)
+    if (utl_isNamelistPresent('thin_CH','./flnml')) then
+      call utl_tmg_start(181,'low-level--readNML')
+      read(utl_flnml, nml=thin_CH, iostat=ierr)
+      if (ierr /= 0) call utl_abort('thn_thinCH: Error reading thin_CH namelist')
+      if (mmpi_myid == 0) write(*,nml=thin_CH)
+      call utl_tmg_stop(181)
+    else
+      if (mmpi_myid == 0) then
+        write(*,*)
+        write(*,*) 'thn_thinCH: Namelist block thin_CH is missing in the namelist.'
+        write(*,*) '            There will be no thinning.'
+        write(*,nml=thin_CH)
+      end if
+    end if
+
+    STNIDLOOP: do stnIdIndex = 1, maxStnIdNum
+      if (trim(stnidList(stnIdIndex)) == '') exit STNIDLOOP
+      write(*,*) 'Thinning for StnId ',trim(stnidList(stnIdIndex))
+      if (trim(methodList(stnIdIndex)) == 'byDistance') then
+        call utl_tmg_start(114,'--ObsThinning')
+        call thn_CHfamByDistance(obsdat, deltemps(stnIdIndex), deldist(stnIdIndex), &
+                                 maxSunList(stnIdIndex), stnIdList(stnIdIndex))
+        call utl_tmg_stop(114)
+      else if (trim(methodList(stnIdIndex)) == 'byNthLevel' .and. &
+               keepNthVertical(stnIdIndex) > 1) then
+        call utl_tmg_start(114,'--ObsThinning')
+        call thn_keepNthObs(obsdat, 'CH', keepNthVertical(stnIdIndex), &
+                             stnId_opt = stnIdList(stnIdIndex))
+        call utl_tmg_stop(114)
+      else
+        call utl_abort('thn_thinCH: Thinning method not recognized ' // &
+                       'or identified for ' //  stnIdList(stnIdIndex))
+      end if
+    end do STNIDLOOP
+
+  end subroutine thn_thinCH
 
   !--------------------------------------------------------------------------
   ! thn_preThinning
@@ -759,12 +876,12 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_obs), intent(inout)        :: obsdat
-    character(len=*), intent(in)           :: obsFamily
-    real(8),          intent(in)           :: step
-    integer,          intent(in)           :: deltmax
-    logical,          intent(in)           :: useBlackList
-    logical,          intent(in)           :: considerSHIPstnID
+    type(struct_obs), intent(inout) :: obsdat            ! obsSpaceData object
+    character(len=*), intent(in)    :: obsFamily         ! obs family to process
+    real(8),          intent(in)    :: step              ! time step length in hours for thinning
+    integer,          intent(in)    :: deltmax           ! max time difference in minutes
+    logical,          intent(in)    :: useBlackList      ! choose to use black list file
+    logical,          intent(in)    :: considerSHIPstnID ! choose to only compare obs with same stnID
 
     ! Local paramters:
 
@@ -785,7 +902,7 @@ contains
                                       'satob        '/)
     ! Codtyps to which list_ele_select will be applied
     integer, parameter :: numListCodtypSelect = 3
-    character(len=13), parameter :: listCodtypNameSelect(numListCodtypSelect) = &
+    character(len=codtyp_name_length), parameter :: listCodtypNameSelect(numListCodtypSelect) = &
                                     (/'metar        ', 'saswobnonauto', 'saswobauto   '/)
     ! Elements to select (flags for all other elements will have bit 11 set)
     integer, parameter :: listEleSelect(14) = (/bufr_suWindSpeed, bufr_neps, bufr_nepn, bufr_neds, &
@@ -828,9 +945,8 @@ contains
     integer, allocatable :: obsCodtypIndexMpi(:), obsDelTMpi(:)
     real(8) :: obsStepIndex_r8, deltaHours
     logical, allocatable :: valid(:), validMpi(:)
-    character(len=9), allocatable :: obsStnid(:), obsStnidMpi(:), stnidBlacklist(:)
+    character(len=obs_stnidLength), allocatable :: obsStnid(:), obsStnidMpi(:), stnidBlacklist(:)
     integer :: listCodtypSelect(numListCodtypSelect)
-    integer, external :: newdate
 
     ! Check if any observations to be treated
     countObsIn = 0
@@ -1072,13 +1188,13 @@ contains
     allocate(obsStepIndexMpi(countObsInMpi))
     allocate(obsStnidMpi(countObsInMpi))
 
-    call intArrayToMpi(obsLon, obsLonMpi)
-    call intArrayToMpi(obsLat, obsLatMpi)
-    call intArrayToMpi(obsCodtypIndex, obsCodtypIndexMpi)
-    call intArrayToMpi(obsStepIndex, obsStepIndexMpi)
-    call intArrayToMpi(obsDelT, obsDelTMpi)
-    call logicalArrayToMpi(valid, validMpi)
-    call stringArrayToMpi(obsStnid, obsStnidMpi)
+    call mmpi_allgatherv(obsLon, obsLonMpi)
+    call mmpi_allgatherv(obsLat, obsLatMpi)
+    call mmpi_allgatherv(obsCodtypIndex, obsCodtypIndexMpi)
+    call mmpi_allgatherv(obsStepIndex, obsStepIndexMpi)
+    call mmpi_allgatherv(obsDelT, obsDelTMpi)
+    call mmpi_allgatherv(valid, validMpi)
+    call mmpi_allgatherv(obsStnid, obsStnidMpi)
 
     ! Apply the thinning algorithm
     do obsIndex = 1, countObsInMpi
@@ -1327,7 +1443,7 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_obs), intent(inout) :: obsdat
+    type(struct_obs), intent(inout) :: obsdat        ! obsSpaceData object
     real(8),          intent(in)    :: heightMin
     real(8),          intent(in)    :: heightMax
     real(8),          intent(in)    :: heightSpacing
@@ -1458,7 +1574,7 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_obs), intent(inout) :: obsdat
+    type(struct_obs), intent(inout) :: obsdat              ! obsSpaceData object
     logical,          intent(in)    :: verticalThinningES
     logical,          intent(in)    :: ecmwfRejetsES
     real(4),          intent(in)    :: toleranceFactor
@@ -1489,7 +1605,7 @@ contains
     real(4), allocatable :: obsValuesMpi(:,:), oMinusBMpi(:,:)
     real(4), pointer     :: surfPressure(:,:,:,:)
     character(len=4), allocatable :: varNamesPsfc(:)
-    character(len=9), allocatable :: stnId(:), stnIdMpi(:)
+    character(len=obs_stnidLength), allocatable :: stnId(:), stnIdMpi(:)
     character(len=20) :: trlmFileName
     character(len=2)  :: fileNumber
     logical :: upperAirObs
@@ -1620,10 +1736,10 @@ contains
       if (countLevel == 1) then
         obsDate(stationIndex)  = obs_headElem_i(obsdat,obs_dat,headerIndex)
         obsTime(stationIndex)  = obs_headElem_i(obsdat,obs_etm,headerIndex)
-        obsLat(stationIndex)   = obs_headElem_r(obsdat,obs_lat,headerIndex) * &
-                                 MPC_DEGREES_PER_RADIAN_R8
-        obsLon(stationIndex)   = obs_headElem_r(obsdat,obs_lon,headerIndex) * &
-                                 MPC_DEGREES_PER_RADIAN_R8
+        obsLat(stationIndex)   = real(obs_headElem_r(obsdat,obs_lat,headerIndex) * &
+                                      MPC_DEGREES_PER_RADIAN_R8,4)
+        obsLon(stationIndex)   = real(obs_headElem_r(obsdat,obs_lon,headerIndex) * &
+                                      MPC_DEGREES_PER_RADIAN_R8,4)
         obsLat(stationIndex)   = 0.01*nint(100.0*obsLat(stationIndex))
         obsLon(stationIndex)   = 0.01*nint(100.0*obsLon(stationIndex))
       end if
@@ -1646,8 +1762,8 @@ contains
         if (bodyIndex < 0) exit BODY2
 
         obsFlag  = obs_bodyElem_i(obsdat,obs_flg,bodyIndex)
-        obsValue = obs_bodyElem_r(obsdat,obs_var,bodyIndex)
-        obsOmp   = obs_bodyElem_r(obsdat,obs_omp,bodyIndex)
+        obsValue = real(obs_bodyElem_r(obsdat,obs_var,bodyIndex),4)
+        obsOmp   = real(obs_bodyElem_r(obsdat,obs_omp,bodyIndex),4)
         select case (obs_bodyElem_i(obsdat,OBS_VNM,bodyIndex))
         case (bufr_nedd)
           obsFlags(1,levStnIndex)  = obsFlag
@@ -1668,7 +1784,7 @@ contains
           obsValues(4,levStnIndex) = obsValue
           oMinusB(4,levStnIndex)   = obsOmp
         end select
-        obsValues(5,levStnIndex) = 0.01 * obs_bodyElem_r(obsdat,obs_ppp,bodyIndex)
+        obsValues(5,levStnIndex) = real(0.01d0 * obs_bodyElem_r(obsdat,obs_ppp,bodyIndex),4)
       end do BODY2
 
     end do HEADER1
@@ -1689,7 +1805,7 @@ contains
       end if
       numlev = 0
       do levIndex = 1, maxNumLev
-        if (vlev(levIndex) == MPC_missingValue_R4) exit
+        if ( utl_isEqual(vlev(levIndex),MPC_missingValue_R4) ) exit
         numlev = numlev + 1
       end do
       if (mmpi_myid == 0) write(*,nml=namgem)
@@ -1704,13 +1820,8 @@ contains
     trlmFileName = './trlm_01'
     call vco_setupFromFile(vco_sfc, trlmFileName)
     call hco_setupFromFile(hco_sfc, trlmFileName, ' ')
-    if (vco_sfc%Vcode == 5100) then
-      allocate(varNamesPsfc(2))
-      varNamesPsfc = (/'P0  ','P0LS'/)
-    else
-      allocate(varNamesPsfc(1))
-      varNamesPsfc = (/'P0'/)
-    end if
+    allocate(varNamesPsfc(1))
+    varNamesPsfc = (/'P0'/)
     call gsv_allocate( stateVectorPsfc, tim_nstepobs, hco_sfc, vco_sfc, &
                        datestamp_opt=tim_getDatestamp(), mpi_local_opt=.false., &
                        dataKind_opt=4, varNames_opt=varNamesPsfc, &
@@ -1755,9 +1866,9 @@ contains
 
       ! Calculate pressure levels for each station based on GEM3 vertical coordinate
       do levIndex  = 1, numLev
-        zpresb = ((vlev(levIndex) - rptopinc/rprefinc) /  &
-                 (1.0-rptopinc/rprefinc))**rcoefinc
-        zpresa = rprefinc * (vlev(levIndex)-zpresb)
+        zpresb = real(((real(vlev(levIndex),8) - rptopinc/rprefinc) /  &
+                      (1.0-rptopinc/rprefinc))**rcoefinc,4)
+        zpresa = real(rprefinc * (real(vlev(levIndex),8)-zpresb),4)
         presInterp(stationIndex,levIndex) =  &
              0.01 * (zpresa + zpresb*surfPresInterp(stationIndex,obsStepIndex))
       end do
@@ -1777,21 +1888,21 @@ contains
     allocate(oMinusBMpi(numVars,numLevStnMpi))
     allocate(stnIdMpi(numStationMpi))
 
-    call intArrayToMpi(obsLevOffset, obsLevOffsetMpi, is_obsLevOffset_opt=.true.)
-    call intArrayToMpi(obsHeadDate, obsHeadDateMpi)
-    call intArrayToMpi(obsLaunchTime, obsLaunchTimeMpi)
-    call intArrayToMpi(stationFlags, stationFlagsMpi)
-    call realArrayToMpi(obsLat, obsLatMpi)
-    call realArrayToMpi(obsLon, obsLonMpi)
+    call obsLevOffsetToMpi(obsLevOffset, obsLevOffsetMpi)
+    call mmpi_allgatherv(obsHeadDate, obsHeadDateMpi)
+    call mmpi_allgatherv(obsLaunchTime, obsLaunchTimeMpi)
+    call mmpi_allgatherv(stationFlags, stationFlagsMpi)
+    call mmpi_allgatherv(obsLat, obsLatMpi)
+    call mmpi_allgatherv(obsLon, obsLonMpi)
     do varIndex = 1, numTraj
-      call intArrayToMpi(trajFlags(varIndex,:), trajFlagsMpi(varIndex,:))
+      call mmpi_allgatherv(trajFlags(varIndex,:), trajFlagsMpi(varIndex,:))
     end do
     do varIndex = 1, numVars
-      call intArrayToMpi(obsFlags(varIndex,:), obsFlagsMpi(varIndex,:))
-      call realArrayToMpi(obsValues(varIndex,:), obsValuesMpi(varIndex,:))
-      call realArrayToMpi(oMinusB(varIndex,:), oMinusBMpi(varIndex,:))
+      call mmpi_allgatherv(obsFlags(varIndex,:), obsFlagsMpi(varIndex,:))
+      call mmpi_allgatherv(obsValues(varIndex,:), obsValuesMpi(varIndex,:))
+      call mmpi_allgatherv(oMinusB(varIndex,:), oMinusBMpi(varIndex,:))
     end do
-    call stringArrayToMpi(stnId,stnIdMpi)
+    call mmpi_allgatherv(stnId, stnIdMpi)
 
     ! set stnIdMpi to 'NOT_VALID' for rejected duplicate stations
     call raobs_check_duplicated_stations( stnIdMpi, obsLevOffsetMpi, obsLatMpi, obsLonMpi, &
@@ -1816,7 +1927,7 @@ contains
     allocate(procIndexes(numStation))
     allocate(procIndexesMpi(numStationMpi))
     procIndexes(:) = mmpi_myid
-    call intArrayToMpi(procIndexes, procIndexesMpi)
+    call mmpi_allgatherv(procIndexes, procIndexesMpi)
     levStnIndex = 0
     do stationIndexMpi = 1, numStationMpi
       if (procIndexesMpi(stationIndexMpi) == mmpi_myid) then
@@ -1965,137 +2076,47 @@ contains
   !---------------------------------------------------------------------
 
   !--------------------------------------------------------------------------
-  ! stringArrayToMpi
+  ! obsLevOffsetToMpi
   !--------------------------------------------------------------------------
-  subroutine stringArrayToMpi(array, arrayMpi)
+  subroutine obsLevOffsetToMpi(array, arrayMpi)
     !
-    ! :Purpose: Do the equivalent of mpi_allgatherv for a string array
+    ! :Purpose: Do the equivalent of 'mmpi_allgatherv' for an integer array,
+    !           with special treatment for obsLevOffset.
     !
     implicit none
 
     ! Arguments:
-    character(len=*), intent(in)  :: array(:)
-    character(len=*), intent(out) :: arrayMpi(:)
-
-    ! Locals:
-    integer :: arrayIndex, charIndex, lenString
-    integer :: nsize, nsizeMpi, allnsize(mmpi_nprocs)
-    integer, allocatable :: stringInt(:), stringIntMpi(:)
-
-    nsize = size(array)
-    call mmpi_allGather(nsize, allnsize)
-    nsizeMpi = sum(allnsize(:))
-
-    allocate(stringInt(nsize))
-    allocate(stringIntMpi(nsizeMpi))
-
-    lenString = len(array(1))
-    do charIndex = 1, lenString
-      do arrayIndex = 1, nsize
-        stringInt(arrayIndex) = iachar(array(arrayIndex)(charIndex:charIndex))
-      end do
-
-      call intArrayToMpi(stringInt, stringIntMpi)
-
-      do arrayIndex = 1, nsizeMpi
-        arrayMpi(arrayIndex)(charIndex:charIndex) = achar(stringIntMpi(arrayIndex))
-      end do
-    end do
-
-    deallocate(stringInt)
-    deallocate(stringIntMpi)
-
-  end subroutine stringArrayToMpi
-
-  !--------------------------------------------------------------------------
-  ! intArrayToMpi
-  !--------------------------------------------------------------------------
-  subroutine intArrayToMpi(array, arrayMpi, is_obsLevOffset_opt)
-    !
-    ! :Purpose: Do the equivalent of mpi_allgatherv for an integer array,
-    !           but with special treatment if array of obsLevOffset.
-    !
-    implicit none
-
-    ! Arguments:
-    integer,           intent(in)  :: array(:)
-    integer,           intent(out) :: arrayMpi(:)
-    logical, optional, intent(in)  :: is_obsLevOffset_opt
+    integer,           intent(in)  :: array(:)    ! input values of each mpi task
+    integer,           intent(out) :: arrayMpi(:) ! global data after gathering from all mpi tasks
 
     ! Locals:
     integer :: arrayIndex
     integer :: nsize, nsizeMpi, allnsize(mmpi_nprocs), displs(mmpi_nprocs)
-    logical :: is_obsLevOffset
     integer, allocatable :: numLevels(:), numLevelsMpi(:)
 
-    if (present(is_obsLevOffset_opt)) then
-      is_obsLevOffset = is_obsLevOffset_opt
-    else
-      is_obsLevOffset = .false.
-    end if
+    nsize = size(array)-1
+    call mmpi_gathervDisplacements(nsize, allnsize, displs)
+    nsizeMpi = sum(allnsize(:))
 
-    if (is_obsLevOffset) then
-      ! special treatment is requirement for the variable "obsLevOffset"
-      nsize = size(array)-1
-      call mmpi_gathervDisplacements(nsize, allnsize, displs)
-      nsizeMpi = sum(allnsize(:))
+    allocate(numLevels(nsize))
+    allocate(numLevelsMpi(nsizeMpi))
 
-      allocate(numLevels(nsize))
-      allocate(numLevelsMpi(nsizeMpi))
-      do arrayIndex = 1, nsize
-        numLevels(arrayIndex) = array(arrayIndex+1) - array(arrayIndex)
-      end do
-      call mmpi_gatherv(numLevels, numLevelsMpi, allnsize, displs, nsize)
+    do arrayIndex = 1, nsize
+      numLevels(arrayIndex) = array(arrayIndex+1) - array(arrayIndex)
+    end do
 
-      call mmpi_bcast(numLevelsMpi, nsizeMpi)
-      arrayMpi(1) = 0
-      do arrayIndex = 1, nsizeMpi
-        arrayMpi(arrayIndex+1) = arrayMpi(arrayIndex) + numLevelsMpi(arrayIndex)
-      end do
-      deallocate(numLevels)
-      deallocate(numLevelsMpi)
-    else
-      call mmpi_gatherv(array, arrayMpi)
-      call mmpi_bcast(arrayMpi)
-    end if
+    call mmpi_gatherv(numLevels, numLevelsMpi, allnsize, displs, nsize)
+    call mmpi_bcast(numLevelsMpi, nsizeMpi)
 
-  end subroutine intArrayToMpi
+    arrayMpi(1) = 0
+    do arrayIndex = 1, nsizeMpi
+      arrayMpi(arrayIndex+1) = arrayMpi(arrayIndex) + numLevelsMpi(arrayIndex)
+    end do
 
-  !--------------------------------------------------------------------------
-  ! realArrayToMpi
-  !--------------------------------------------------------------------------
-  subroutine realArrayToMpi(array, arrayMpi)
-    !
-    ! :Purpose: Do the equivalent of mpi_allgatherv for a real array,
-    !
-    implicit none
+    deallocate(numLevels)
+    deallocate(numLevelsMpi)
 
-    ! Arguments:
-    real(4), intent(in)  :: array(:)
-    real(4), intent(out) :: arrayMpi(:)
-
-    call mmpi_gatherv(array, arrayMpi)
-    call mmpi_bcast(arrayMpi)
-
-  end subroutine realArrayToMpi
-
-  !--------------------------------------------------------------------------
-  ! logicalArrayToMpi
-  !--------------------------------------------------------------------------
-  subroutine logicalArrayToMpi(array, arrayMpi)
-    !
-    ! :Purpose: Do the equivalent of mpi_allgatherv for a logical array,
-    !
-    implicit none
-
-    ! Arguments:
-    logical, intent(in)  :: array(:)
-    logical, intent(out) :: arrayMpi(:)
-
-    call mmpi_gatherv(array, arrayMpi)
-    call mmpi_bcast(arrayMpi)
-
-  end subroutine logicalArrayToMpi
+  end subroutine obsLevOffsetToMpi
 
   !--------------------------------------------------------------------------
   ! raobs_check_duplicated_stations
@@ -2110,14 +2131,20 @@ contains
     implicit none
 
     ! Arguments:
-    integer,          intent(in)    :: numVars, numStation
-    integer,          intent(in)    :: obsHeadDate(:), obsLaunchTime(:), stationFlags(:)
-    real(4),          intent(in)    :: obsLat(:), obsLon(:)
-    real(4),          intent(in)    :: obsValues(:,:), oMinusB(:,:), toleranceFactor
-    integer,          intent(in)    :: trajFlags(:,:)
-    integer,          intent(in)    :: obsFlags(:,:)
-    integer,          intent(in)    :: obsLevOffset(:)
-    character(len=9), intent(inout) :: stnId(:)
+    integer,                        intent(in)    :: numVars
+    integer,                        intent(in)    :: numStation
+    integer,                        intent(in)    :: obsHeadDate(:)
+    integer,                        intent(in)    :: obsLaunchTime(:)
+    integer,                        intent(in)    :: stationFlags(:)
+    real(4),                        intent(in)    :: obsLat(:)
+    real(4),                        intent(in)    :: obsLon(:)
+    real(4),                        intent(in)    :: obsValues(:,:)
+    real(4),                        intent(in)    :: oMinusB(:,:)
+    real(4),                        intent(in)    :: toleranceFactor
+    integer,                        intent(in)    :: trajFlags(:,:)
+    integer,                        intent(in)    :: obsFlags(:,:)
+    integer,                        intent(in)    :: obsLevOffset(:)
+    character(len=obs_stnidLength), intent(inout) :: stnId(:)
 
     ! Locals:
     integer, parameter :: maxNumStnid  = 5000
@@ -2125,8 +2152,8 @@ contains
     integer :: stationIndex, stationIndex2, stationIndex3, catIndex
     integer :: greaterNumVal, numDuplicate, numDuplicateTotal, selectStationIndex
     integer :: bufrStationIndex, tacStationIndex, numChecked, numStnid, numSame
-    character (len=9)  :: stnidList(maxNumStnid)
-    integer            :: stationIndexList(maxNumStnid)
+    character(len=obs_stnidLength) :: stnidList(maxNumStnid)
+    integer :: stationIndexList(maxNumStnid)
     integer :: numCriteria(5), cloche(30), selectCriteria
 
     numCriteria(:) = 0
@@ -2151,8 +2178,8 @@ contains
             condition = stnId(stationIndex2) == stnId(stationIndex) .and. &
                         obsHeadDate(stationIndex2) == obsHeadDate(stationIndex) .and. &
                         obsLaunchTime(stationIndex2) == obsLaunchTime(stationIndex) .and. &
-                        obsLat(stationIndex2) == obsLat(stationIndex) .and. &
-                        obsLon(stationIndex2) == obsLon(stationIndex) .and. &
+                        utl_isEqual(obsLat(stationIndex2),obsLat(stationIndex)) .and. &
+                        utl_isEqual(obsLon(stationIndex2),obsLon(stationIndex)) .and. &
                         stationFlags(stationIndex2) == stationFlags(stationIndex)
 
             if ( condition ) then
@@ -2343,7 +2370,8 @@ contains
     implicit none
 
     ! Arguments:
-    integer, intent(in)    :: stationIndex, stationIndex2
+    integer, intent(in)    :: stationIndex
+    integer, intent(in)    :: stationIndex2
     real(4), intent(in)    :: obsValues(:,:)
     integer, intent(in)    :: obsLevOffset(:)
     logical, intent(out)   :: sameProfile
@@ -2381,8 +2409,8 @@ contains
       if ( minDeltaP1 < 1.0 .and. minDeltaP2 < 1.0 ) then
         do varIndex = 2, 4, 2
 
-          if ( obsValues(varIndex,levStnIndex1) /= -999.0 .and. &
-               obsValues(varIndex,levStnIndex2) /= -999.0 ) then
+          if ( .not. (utl_isEqual(obsValues(varIndex,levStnIndex1),-999.0) .or. &
+                      utl_isEqual(obsValues(varIndex,levStnIndex2),-999.0)) ) then
             valSum = valSum + abs(obsValues(varIndex,levStnIndex1) - &
                                   obsValues(varIndex,levStnIndex2))
             numSum = numSum + 1
@@ -2412,13 +2440,19 @@ contains
     implicit none
 
     ! Arguments:
-    integer,           intent(in)    :: stationIndex, stationIndex2, numVars
+    integer,           intent(in)    :: stationIndex
+    integer,           intent(in)    :: stationIndex2
+    integer,           intent(in)    :: numVars
     integer,           intent(in)    :: trajFlags(:,:)
     integer,           intent(in)    :: obsFlags(:,:)
-    real(4),           intent(in)    :: obsValues(:,:), oMinusB(:,:), toleranceFactor
-    integer,           intent(in)    :: obsLevOffset(:), stationFlags(:)
+    real(4),           intent(in)    :: obsValues(:,:)
+    real(4),           intent(in)    :: oMinusB(:,:)
+    real(4),           intent(in)    :: toleranceFactor
+    integer,           intent(in)    :: obsLevOffset(:)
+    integer,           intent(in)    :: stationFlags(:)
     integer,           intent(inout) :: cloche(:)
-    integer,           intent(out)   :: selectCriteria, selectStationIndex
+    integer,           intent(out)   :: selectCriteria
+    integer,           intent(out)   :: selectStationIndex
 
     ! Locals:
     logical :: condition, tacAndBufr, trajInfoOk
@@ -2495,7 +2529,7 @@ contains
             presLowerTacBufr(varIndex,raobFormatIndex) = 1000.0
             do levStnIndex = obsLevOffset(thisStationIndex)+1, &
                              obsLevOffset(thisStationIndex+1)
-              condition = oMinusB(varIndex,levStnIndex) /= -999.0 .and. &
+              condition = .not. utl_isEqual(oMinusB(varIndex,levStnIndex),-999.0) .and. &
                           .not. flg_flagIsOn('OR',obsFlags(varIndex,levStnIndex), &
                                              fullSetOfRejectFlags)
               if ( condition ) then
@@ -2511,7 +2545,7 @@ contains
 
               do levStnIndex2 = levStnIndex+1, obsLevOffset(thisStationIndex+1)
 
-                condition = oMinusB(varIndex,levStnIndex2) /= -999.0 .and. &
+                condition = .not. utl_isEqual(oMinusB(varIndex,levStnIndex2),-999.0) .and. &
                             .not. flg_flagIsOn('OR',obsFlags(varIndex,levStnIndex2), &
                                                fullSetOfRejectFlags)
                 if ( condition ) then
@@ -2553,7 +2587,7 @@ contains
             do levStnIndex = obsLevOffset(thisStationIndex)+1, &
                              obsLevOffset(thisStationIndex+1)
 
-              condition = oMinusB(varIndex,levStnIndex) /= -999.0 .and. &
+              condition = .not. utl_isEqual(oMinusB(varIndex,levStnIndex),-999.0) .and. &
                           .not. flg_flagIsOn('OR',obsFlags(varIndex,levStnIndex), &
                                              fullSetOfRejectFlags)
               if ( condition ) then
@@ -2571,7 +2605,7 @@ contains
 
               do levStnIndex2 = levStnIndex+1, obsLevOffset(thisStationIndex+1)
 
-                condition = oMinusB(varIndex,levStnIndex2) /= -999.0 .and. &
+                condition = .not. utl_isEqual(oMinusB(varIndex,levStnIndex2),-999.0) .and. &
                             .not. flg_flagIsOn('OR',obsFlags(varIndex,levStnIndex2), &
                                                fullSetOfRejectFlags)
                 if ( condition ) then
@@ -2655,7 +2689,10 @@ contains
     implicit none
 
     ! Arguments:
-    integer,           intent(in)    :: numVars, numLev, numStation, numLevStnMax
+    integer,           intent(in)    :: numVars
+    integer,           intent(in)    :: numLev
+    integer,           intent(in)    :: numStation
+    integer,           intent(in)    :: numLevStnMax
     integer,           intent(in)    :: obsLevOffset(:)
     integer,           intent(inout) :: obsFlags(:,:)
     real(4),           intent(in)    :: obsValues(:,:)
@@ -2716,12 +2753,12 @@ contains
 
         if (levIndex == 1) then
           presTop = presInterp(stationIndex,levIndex)
-          presBottom = exp( 0.5*log(presInterp(stationIndex,levIndex+1) * &
-                       presInterp(stationIndex,levIndex)) )
+          presBottom = exp( 0.5*log(presInterp(stationIndex,2) * &
+                       presInterp(stationIndex,1)) )
         else if (levIndex == numLev) then
-          presTop = exp( 0.5*log(presInterp(stationIndex,levIndex-1) * &
-                       presInterp(stationIndex,levIndex)) )
-          presBottom = presInterp(stationIndex,levIndex)
+          presTop = exp( 0.5*log(presInterp(stationIndex,numLev-1) * &
+                       presInterp(stationIndex,numLev)) )
+          presBottom = presInterp(stationIndex,numLev)
         else
           presTop = exp( 0.5*log(presInterp(stationIndex,levIndex-1) * &
                        presInterp(stationIndex,levIndex)) )
@@ -2797,8 +2834,7 @@ contains
                           .not. flg_flagIsOn('OR',obsFlags(varIndex,levStnIndex), &
                                              fullSetOfRejectFlags)
               do stdLevelIndex = 1, numStdLevels
-                if ( (obsValues(varIndexPres,levStnIndex) == &
-                      standardLevels(stdLevelIndex)) .and. &
+                if ( utl_isEqual(obsValues(varIndexPres,levStnIndex),standardLevels(stdLevelIndex)) .and. &
                      condition ) then
                   levStnIndexValid = levStnIndex
                 end if
@@ -2927,7 +2963,8 @@ contains
     implicit none
 
     ! Arguments:
-    integer,           intent(in)    :: numStation, numLevStnMax
+    integer,           intent(in)    :: numStation
+    integer,           intent(in)    :: numLevStnMax
     integer,           intent(in)    :: obsLevOffset(:)
     integer,           intent(inout) :: obsFlags(:,:)
     real(4),           intent(in)    :: obsValues(:,:)
@@ -2962,11 +2999,11 @@ contains
         ! Pressures at the bottom and top of the ES layer
 
         if (levIndex == 1) then
-          presBottom = levelsES(levIndex)
-          presTop = exp(0.5*log(levelsES(levIndex+1)*levelsES(levIndex)))
+          presBottom = levelsES(1)
+          presTop = exp(0.5*log(levelsES(2)*levelsES(1)))
         else if (levIndex == numLevES) then
-          presBottom = exp(0.5*log(levelsES(levIndex-1)*levelsES(levIndex)))
-          presTop = levelsES(levIndex)
+          presBottom = exp(0.5*log(levelsES(numLevES-1)*levelsES(numLevES)))
+          presTop = levelsES(numLevES)
         else
           presBottom = exp(0.5*log(levelsES(levIndex-1)*levelsES(levIndex)))
           presTop = exp(0.5*log(levelsES(levIndex+1)*levelsES(levIndex)))
@@ -3041,7 +3078,8 @@ contains
 
     ! Arguments:
     integer, intent(in)    :: numStation
-    integer, intent(in)    :: obsLevOffset(:), obsType(:)
+    integer, intent(in)    :: obsLevOffset(:)
+    integer, intent(in)    :: obsType(:)
     integer, intent(inout) :: obsFlags(:,:)
     real(4), intent(in)    :: obsValues(:,:)
 
@@ -3171,11 +3209,11 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_obs), intent(inout) :: obsdat
-    integer,          intent(in)    :: deltemps
-    integer,          intent(in)    :: deldist
-    logical,          intent(in)    :: removeUncorrected
-    logical,          intent(in)    :: rejectNoZTDScore
+    type(struct_obs), intent(inout) :: obsdat            ! obsSpace data object
+    integer,          intent(in)    :: deltemps          ! min number of time steps between kept obs
+    integer,          intent(in)    :: deldist           ! min distance (in km) between kept obs
+    logical,          intent(in)    :: removeUncorrected ! choose to remove uncorrected obs
+    logical,          intent(in)    :: rejectNoZTDScore  ! choose to remove obs with no ZTD score
 
     ! Locals:
     real(4), parameter :: normZtdScore = 50.0 ! normalization factor for zdscores
@@ -3193,8 +3231,8 @@ contains
     real(4) :: thinDistance, deltaLat, deltaLon, obsLat1, obsLat2
     real(4) :: normFormalErr, missingFormalErr, formalError, finalZtdScore, ztdScore
     real(8) :: obsLonInDegrees, obsLatInDegrees, obsStepIndex_r8
-    character(len=12)  :: stnId
-    logical :: skipThisObs, thisStnIdNoaa
+    character(len=obs_stnidLength) :: stnId
+    logical :: thisStnIdNoaa
     integer, allocatable :: quality(:), qualityMpi(:)
     integer, allocatable :: obsLonBurpFile(:), obsLatBurpFile(:)
     integer, allocatable :: obsLonBurpFileMpi(:), obsLatBurpFileMpi(:)
@@ -3324,19 +3362,19 @@ contains
         obsVarno = obs_bodyElem_i(obsdat, OBS_VNM, bodyIndex)
         if (obsVarno == bufr_nezd) then
           ! convert units from m to mm
-          formalError = 1000.0*obs_bodyElem_r(obsdat, OBS_OER, bodyIndex)
+          formalError = real(1000.0d0*obs_bodyElem_r(obsdat, OBS_OER, bodyIndex),4)
         end if
         if (obsVarno == bufr_ztdScore) then
-          ztdScore = obs_bodyElem_r(obsdat, OBS_VAR, bodyIndex)
+          ztdScore = real(obs_bodyElem_r(obsdat, OBS_VAR, bodyIndex),4)
         end if
         if (obsVarno == bufr_nezd) then
           ztdObsFlag = obs_bodyElem_i(obsdat, OBS_FLG, bodyIndex)
         end if
       end do BODY1
-      if (formalError == -1.0 .or. formalError == 1000.0*MPC_missingValue_R4) then
+      if ( utl_isEqual(formalError,-1.0) .or. utl_isEqual(formalError,1000.0*MPC_missingValue_R4) ) then
         formalError = missingFormalErr
       end if
-      if (ztdScore == -1.0) then
+      if ( utl_isEqual(ztdScore,-1.0) ) then
         ztdScore = 999.0
       end if
       if (ztdObsFlag == -1) then
@@ -3362,7 +3400,7 @@ contains
       quality(headerIndex) = nint(finalZtdScore)
 
       ! obs is outside time window
-      if(obsStepIndex(headerIndex) == -1.0d0) then
+      if( obsStepIndex(headerIndex) == -1 ) then
         badTimeCount = badTimeCount + 1
         quality(headerIndex) = nullValue
       end if
@@ -3381,7 +3419,7 @@ contains
       end if
 
       ! ZTD quality is unknown (missing ztd score)
-      if (ztdScore == 999.0) then
+      if ( utl_isEqual(ztdScore,999.0) ) then
         ztdScoreCount = ztdScoreCount + 1
         if ( rejectNoZTDScore ) then
           quality(headerIndex) = 9999
@@ -3405,41 +3443,33 @@ contains
     numSelected       = 0   ! number of obs selected so far
     OBS_LOOP: do obsIndex1 = 1, numHeaderMpi
 
-      if ( qualityMpi(obsIndex1) /= nullValue ) then
+      if ( qualityMpi(obsIndex1) == nullValue ) cycle OBS_LOOP
 
-        headerIndex1 = headerIndexSorted(obsIndex1)
+      headerIndex1 = headerIndexSorted(obsIndex1)
 
-        ! Check if any of the obs already selected are close in space/time to this obs
-        ! If no, then keep (select) this obs
-        if( numSelected >= 1 ) then
-          skipThisObs = .false.
-          LOOP2: do obsIndex2 = 1, numSelected
-            headerIndex2 = headerIndexSelected(obsIndex2)
-            if ( abs(obsStepIndexMpi(headerIndex1) -  &
-                     obsStepIndexMpi(headerIndex2)) < deltemps  ) then
-              deltaLat = abs(obsLatBurpFileMpi(headerIndex1) -  &
-                             obsLatBurpFileMpi(headerIndex2))/100.
-              deltaLon = abs(obsLonBurpFileMpi(headerIndex1) -  &
-                             obsLonBurpFileMpi(headerIndex2))/100.
-              if (deltaLon > 180.) deltaLon = 360. - deltaLon
-              obsLat1 = ((obsLatBurpFileMpi(headerIndex1) - 9000)/100.)
-              obsLat2  = ((obsLatBurpFileMpi(headerIndex2) - 9000)/100.)
-              if ( thn_distanceArc(deltaLat,deltaLon,obsLat1,obsLat2) < thinDistance ) then
-                skipThisObs = .true.
-                exit LOOP2
-              end if
-            end if
-          end do LOOP2
-        else
-          skipThisObs = .false.
+      ! Check if any of the obs already selected are close in space/time to this obs
+      ! If no, then keep (select) this obs
+      LOOP2: do obsIndex2 = 1, numSelected
+        headerIndex2 = headerIndexSelected(obsIndex2)
+        if ( abs(obsStepIndexMpi(headerIndex1) -  &
+                 obsStepIndexMpi(headerIndex2)) < deltemps  ) then
+          deltaLat = abs(obsLatBurpFileMpi(headerIndex1) -  &
+                         obsLatBurpFileMpi(headerIndex2))/100.
+          deltaLon = abs(obsLonBurpFileMpi(headerIndex1) -  &
+                         obsLonBurpFileMpi(headerIndex2))/100.
+          if (deltaLon > 180.) deltaLon = 360. - deltaLon
+          obsLat1 = ((obsLatBurpFileMpi(headerIndex1) - 9000)/100.)
+          obsLat2  = ((obsLatBurpFileMpi(headerIndex2) - 9000)/100.)
+          if ( thn_distanceArc(deltaLat,deltaLon,obsLat1,obsLat2) < thinDistance ) then
+            ! Jump to the next obs
+            cycle OBS_LOOP
+          end if
         end if
+      end do LOOP2
 
-        if (.not. skipThisObs) then
-          numSelected = numSelected + 1
-          headerIndexSelected(numSelected) = headerIndex1
-        end if
-
-      end if
+      ! Keep this obs
+      numSelected = numSelected + 1
+      headerIndexSelected(numSelected) = headerIndex1
 
     end do OBS_LOOP
 
@@ -3504,6 +3534,300 @@ contains
   end subroutine thn_gbGpsByDistance
 
   !--------------------------------------------------------------------------
+  ! thn_CHfamByDistance
+  !--------------------------------------------------------------------------
+  subroutine thn_CHfamByDistance(obsdat, deltemps, deldist, maxSUN, stnId)
+    !
+    ! :Purpose: Method for thinning of CH family data by the distance method.
+    !           Set bit 11 of OBS_FLG on observations that are to be rejected.
+    !
+    ! :Comments: Based on thn_gbGpsByDistance
+    !
+    implicit none
+
+    ! Arguments:
+    type(struct_obs), intent(inout) :: obsdat
+    integer,          intent(in)    :: deltemps ! number of time bins between adjacent observations
+    integer,          intent(in)    :: deldist  ! minimal horizontal distance in km between adjacent observations
+    real(8),          intent(in)    :: maxSUN   ! max solar zenith angle (degrees)
+    character(len=*), intent(in)    :: stnId    ! Station ID of obs set to thin
+
+    ! Locals:
+    integer, parameter :: nullValue = 9999 ! Value representing a non-value or null Value
+    integer :: numHeader, numHeaderMpi, numHeaderMaxMpi, bodyIndex, headerIndex
+    integer :: countObs, countObsInMpi, countObsOutMpi
+    integer :: countRejectedInObs, countRejectedInObsMpi
+    integer :: obsDate, obsTime
+    integer :: flagCount, badFlagCount
+    integer :: badTimeCount, badTimeCountMpi
+    integer :: numSelected, middleStep
+    integer :: obsIndex1, obsIndex2, headerIndex1, headerIndex2
+    integer :: headerIndexBeg, headerIndexEnd
+    real(4) :: thinDistance, deltaLat, deltaLon, obsLat1, obsLat2
+    real(8) :: obsLonInDegrees, obsLatInDegrees, obsStepIndex_r8
+    logical :: skipThisObs
+    integer, allocatable :: quality(:), qualityMpi(:)
+    integer, allocatable :: obsLonBurpFile(:), obsLatBurpFile(:)
+    integer, allocatable :: obsLonBurpFileMpi(:), obsLatBurpFileMpi(:)
+    integer, allocatable :: obsStepIndex(:), obsStepIndexMpi(:)
+    integer, allocatable :: headerIndexSelected(:), headerIndexSorted(:)
+    logical, allocatable :: valid(:), validMpi(:)
+
+    write(*,*)
+    write(*,*) 'thn_CHfamByDistance: Starting'
+    write(*,*)
+
+    numHeader = obs_numHeader(obsdat)
+    call mmpi_allReduce(numHeader, numHeaderMaxMpi, mmpi_max)
+    numHeaderMpi = numHeaderMaxMpi * mmpi_nprocs
+
+    ! Identify set of observations to be treated in thinning
+    countObs = 0
+    countRejectedInObs = 0
+    allocate(quality(numHeaderMaxMpi))
+    allocate(qualityMpi(numHeaderMpi))
+    quality(:) = nullValue
+    qualityMpI(:) = nullValue
+    call obs_set_current_header_list(obsdat,'CH')
+    HEADER0: do
+      headerIndex = obs_getHeaderIndex(obsdat)
+      if (headerIndex < 0) exit HEADER0
+      if (.not.utl_stnid_equal(obs_elem_c(obsdat,'STID',headerIndex),stnId)) cycle HEADER0
+      ! check solar zenith angle
+      if (obs_headElem_r(obsdat, OBS_SUN, headerIndex) <= maxSUN) then
+        ! Check for rejected obs
+        call obs_set_current_body_list(obsdat, headerIndex)
+        flagCount = 0
+        badFlagCount = 0
+        BODY01: do
+          bodyIndex = obs_getBodyIndex(obsdat)
+          if (bodyIndex < 0) exit BODY01
+          if (obs_bodyElem_i(obsdat,OBS_VNM,bodyIndex) == &
+              BUFR_SCALE_EXPONENT) cycle BODY01
+          flagCount = flagCount + 1
+          if ( flg_flagIsOn('OR', obsdat, bodyIndex, [flg_18rejOro, flg_16rejOmP, flg_09rejBgck, &
+                                                      flg_08rejBlackL, flg_04doubtful, flg_03,   &
+                                                      flg_02erroneous]) ) then
+            badFlagCount = badFlagCount + 1
+          end if
+        end do BODY01
+        if (badFlagCount < flagCount) then
+          countObs = countObs + 1
+          quality(headerIndex) = 1
+        else
+          countRejectedInObs = countRejectedInObs + 1
+          call obs_set_current_body_list(obsdat, headerIndex)
+          BODY01b: do
+            bodyIndex = obs_getBodyIndex(obsdat)
+            if (bodyIndex < 0) exit BODY01b
+            call flg_setFlag(obsdat, bodyIndex, flg_11rejSelect)
+          end do BODY01b
+        end if
+      else
+        ! Flag and exclude data beyond solar zenith angle threshold
+        countRejectedInObs  = countRejectedInObs + 1
+        call obs_set_current_body_list(obsdat, headerIndex)
+        BODY02: do
+          bodyIndex = obs_getBodyIndex(obsdat)
+          if (bodyIndex < 0) exit BODY02
+          call flg_setFlag(obsdat, bodyIndex, flg_11rejSelect)
+        end do BODY02
+      end if
+    end do HEADER0
+
+    call mmpi_allReduce(countObs, countObsInMpi, mmpi_sum)
+    if (countObsInMpi == 0) then
+      if (mmpi_myid == 0) then
+         write(*,*) 'thn_CHfamByDistance: no CH observations present for ', stnId
+      end if
+      write(*,*) 'thn_CHfamByDistance: Finished'
+      write(*,*)
+      return
+    end if
+
+    call mmpi_allReduce(countRejectedInObs, countRejectedInObsMpi, mmpi_sum)
+    write(*,*) 'thn_CHfamByDistance: number of valid initial obs  = ', &
+               countObs, countObsInMpi
+    write(*,*) 'thn_CHfamByDistance: number of rejected initial obs  = ', &
+               countRejectedInObs, countRejectedInObsMpi
+
+    thinDistance = real(deldist)
+
+    if (mmpi_myid == 0) then
+      write(*,*)
+      write(*,*) 'Minimum thinning distance ', thinDistance
+    end if
+
+    middleStep   = nint( ((tim_windowSize/2.0d0) - tim_dstepobs/2.d0) / &
+                   tim_dstepobs) + 1
+
+    if (mmpi_myid == 0) then
+      write(*,*)
+      write(*,*) 'Number of time bins                     = ', tim_nstepobs
+      write(*,*) 'Minimum number of time bins between obs = ', deltemps
+      write(*,*) 'Central time bin                        = ', middleStep
+      write(*,*)
+    end if
+
+    ! Allocations:
+    allocate(obsLatBurpFile(numHeaderMaxMpi))
+    allocate(obsLonBurpFile(numHeaderMaxMpi))
+    allocate(obsStepIndex(numHeaderMaxMpi))
+    allocate(valid(numHeaderMaxMpi))
+
+    allocate(obsLatBurpFileMpi(numHeaderMpi))
+    allocate(obsLonBurpFileMpi(numHeaderMpi))
+    allocate(obsStepIndexMpi(numHeaderMpi))
+
+    allocate(headerIndexSorted(numHeaderMpi))
+    allocate(headerIndexSelected(numHeaderMpi))
+    allocate(validMpi(numHeaderMpi))
+
+    validMpi(:) = .false.
+
+    obsLatBurpFile(:) = 0
+    obsLonBurpFile(:) = 0
+    obsStepIndex(:)   = 0
+
+    obsLatBurpFileMpi(:) = 0
+    obsLonBurpFileMpi(:) = 0
+    obsStepIndexMpi(:)   = 0
+
+    badTimeCount = 0
+
+    ! First pass through observations
+    call obs_set_current_header_list(obsdat,'CH')
+    HEADER1: do
+      headerIndex = obs_getHeaderIndex(obsdat)
+      if (headerIndex < 0) exit HEADER1
+      if (quality(headerIndex) == nullValue) cycle HEADER1
+
+      ! get latitude and longitude
+      obsLonInDegrees = MPC_DEGREES_PER_RADIAN_R8 * obs_headElem_r(obsdat, OBS_LON, headerIndex)
+      obsLatInDegrees = MPC_DEGREES_PER_RADIAN_R8 * obs_headElem_r(obsdat, OBS_LAT, headerIndex)
+      obsLonBurpFile(headerIndex) = nint(100.0*obsLonInDegrees)
+      obsLatBurpFile(headerIndex) = 9000 + nint(100.0*obsLatInDegrees)
+      if (obsLonBurpFile(headerIndex) >= 18000) then
+        obsLonBurpFile(headerIndex) = obsLonBurpFile(headerIndex) - 18000
+      else
+        obsLonBurpFile(headerIndex) = obsLonBurpFile(headerIndex) + 18000
+      end if
+
+      ! get step bin
+      obsDate = obs_headElem_i(obsdat, OBS_DAT, headerIndex)
+      obsTime = obs_headElem_i(obsdat, OBS_ETM, headerIndex)
+      call tim_getStepObsIndex(obsStepIndex_r8, tim_getDatestamp(), &
+                               obsDate, obsTime, tim_nstepobs)
+      obsStepIndex(headerIndex) = nint(obsStepIndex_r8)
+
+      ! obs is outside time window
+      if( obsStepIndex(headerIndex) == -1 ) quality(headerIndex) =  nullValue
+
+    end do HEADER1
+
+    ! Gather needed information from all MPI tasks
+    call mmpi_allgather(quality,        qualityMpi)
+    call mmpi_allgather(obsLatBurpFile, obsLatBurpFileMpi)
+    call mmpi_allgather(obsLonBurpFile, obsLonBurpFileMpi)
+    call mmpi_allgather(obsStepIndex,   obsStepIndexMpi)
+
+    do obsIndex1 = 1, numHeaderMpi
+      headerIndexSorted(obsIndex1)  = obsIndex1
+    end do
+
+    call thn_QsortIntIgnoringNullValues(qualityMpi,headerIndexSorted,nullValue)
+
+    numSelected       = 0   ! number of obs selected so far
+    OBS_LOOP: do obsIndex1 = 1, numHeaderMpi
+
+      if ( qualityMpi(obsIndex1) == nullValue ) cycle OBS_LOOP
+
+      headerIndex1 = headerIndexSorted(obsIndex1)
+
+      ! Check if any of the obs already selected are close in space/time to this obs
+      ! If no, then keep (select) this obs
+      if( numSelected >= 1 ) then
+        skipThisObs = .false.
+        LOOP2: do obsIndex2 = 1, numSelected
+          headerIndex2 = headerIndexSelected(obsIndex2)
+          if ( abs(obsStepIndexMpi(headerIndex1) -  &
+                   obsStepIndexMpi(headerIndex2)) < deltemps  ) then
+            deltaLat = abs(obsLatBurpFileMpi(headerIndex1) -  &
+                           obsLatBurpFileMpi(headerIndex2))/100.
+            deltaLon = abs(obsLonBurpFileMpi(headerIndex1) -  &
+                           obsLonBurpFileMpi(headerIndex2))/100.
+            if (deltaLon > 180.) deltaLon = 360. - deltaLon
+            obsLat1 = ((obsLatBurpFileMpi(headerIndex1) - 9000)/100.)
+            obsLat2  = ((obsLatBurpFileMpi(headerIndex2) - 9000)/100.)
+            if ( thn_distanceArc(deltaLat,deltaLon,obsLat1,obsLat2) < thinDistance ) then
+              skipThisObs = .true.
+              exit LOOP2
+            end if
+          end if
+        end do LOOP2
+      else
+        skipThisObs = .false.
+      end if
+
+      if (.not. skipThisObs) then
+        numSelected = numSelected + 1
+        headerIndexSelected(numSelected) = headerIndex1
+      end if
+
+    end do OBS_LOOP
+
+    do obsIndex1 = 1, numSelected
+      obsIndex2 = headerIndexSelected(obsIndex1)
+      validMpi(obsIndex2) = .true.
+    end do
+
+    ! Update local copy of valid from global mpi version
+    headerIndexBeg = 1 + mmpi_myid * numHeaderMaxMpi
+    headerIndexEnd = headerIndexBeg + numHeaderMaxMpi - 1
+    valid(:) = validMpi(headerIndexBeg:headerIndexEnd)
+
+    countObs = count(valid)
+    call mmpi_allReduce(countObs, countObsOutMpi, mmpi_sum)
+    write(*,*) 'thn_CHfamByDistance: number of obs after thinning = ', &
+               countObs, countObsOutMpi
+
+    ! modify the obs flags and count number of obs kept for each stnId
+    call obs_set_current_header_list(obsdat,'CH')
+    HEADER3: do
+      headerIndex = obs_getHeaderIndex(obsdat)
+      if (headerIndex < 0) exit HEADER3
+      if (quality(headerIndex) == nullValue) cycle HEADER3
+
+      ! do not keep this obs: set bit 11 and jump to the next obs
+      if (.not. valid(headerIndex)) then
+        call obs_set_current_body_list(obsdat, headerIndex)
+        BODY3: do
+          bodyIndex = obs_getBodyIndex(obsdat)
+          if (bodyIndex < 0) exit BODY3
+          call flg_setFlag(obsdat, bodyIndex, flg_11rejSelect)
+        end do BODY3
+        cycle HEADER3
+      end if
+
+    end do HEADER3
+
+    call mmpi_allReduce(badTimeCount, badTimeCountMpi, mmpi_sum)
+
+    if (mmpi_myid == 0) then
+      write(*,*)
+      write(*,'(a50,i10)') 'Number of input obs                   = ', countObsInMpi
+      write(*,'(a50,i10)') 'Total number of rejected/thinned obs  = ', countObsInMpi - countObsOutMpi
+      write(*,'(a50,i10)') 'Number of output obs                  = ', countObsOutMpi
+      write(*,'(a60,i10)') 'Number of rejects outside time window = ', badTimeCountMpi
+    end if
+
+    write(*,*)
+    write(*,*) 'thn_CHfamByDistance: Finished'
+    write(*,*)
+
+  end subroutine thn_CHfamByDistance
+
+  !--------------------------------------------------------------------------
   ! thn_satWindsByDistance
   !--------------------------------------------------------------------------
   subroutine thn_satWindsByDistance(obsdat, familyType, deltemps, deldist)
@@ -3514,10 +3838,10 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_obs), intent(inout) :: obsdat
-    character(len=*), intent(in)    :: familyType
-    integer,          intent(in)    :: delTemps
-    integer,          intent(in)    :: deldist
+    type(struct_obs), intent(inout) :: obsdat     ! obsSpace data object
+    character(len=*), intent(in)    :: familyType ! the obs family to be treated
+    integer,          intent(in)    :: delTemps   ! min time steps between obs
+    integer,          intent(in)    :: deldist    ! min distance between obs
 
     ! Locals:
     integer, parameter :: numStnIdMax = 100
@@ -3533,13 +3857,13 @@ contains
     integer :: countObs, countObsOutMpi, countObsInMpi, numSelected, numHeaderMpi
     integer :: obsIndex1, obsIndex2, headerIndex1, headerIndex2
     integer :: headerIndexBeg, headerIndexEnd, mpiTaskId
-    integer :: satIndex
+    integer :: satIndex, nsize
     real(4) :: thinDistance, deltaLat, deltaLon, obsLat1, obsLat2
     real(4) :: obsPressure
     real(8) :: obsLonInDegrees, obsLatInDegrees
     real(8) :: obsStepIndex_r8, deltaPress, deltaPressMin
-    character(len=12)  :: stnId, stnidList(numStnIdMax)
-    logical :: obsAlreadySameStep, skipThisObs
+    character(len=obs_stnidLength) :: stnId, stnId2, stnidList(numStnIdMax)
+    logical :: skipThisObs
     integer :: numObsStnIdOut(numStnIdMax)
     integer :: numObsStnIdInMpi(numStnIdMax), numObsStnIdOutMpi(numStnIdMax)
     integer,           allocatable :: stnIdInt(:,:), stnIdIntMpi(:,:), obsMethod(:), obsMethodMpi(:)
@@ -3548,9 +3872,9 @@ contains
     integer,           allocatable :: obsLonBurpFileMpi(:), obsLatBurpFileMpi(:)
     integer,           allocatable :: obsStepIndex(:), obsStepIndexMpi(:)
     integer,           allocatable :: obsLayerIndex(:), obsLayerIndexMpi(:)
-    integer,           allocatable :: headerIndexSorted(:), headerIndexSelected(:)
-    logical,           allocatable :: valid(:), validMpi(:), validMpi2(:)
-    character(len=20), allocatable :: SWname(:), QIvalue(:)
+    integer,           allocatable :: headerIndexSorted(:), headerIndexSelected(:), headerIndexValid(:)
+    logical,           allocatable :: valid(:), validMpi(:), validMpi2(:), validMpi3(:)
+    character(len=20), allocatable :: SWname(:), QIvalue(:), SWAddThn(:)
 
     write(*,*)
     write(*,*) 'thn_satWindsByDistance: Starting'
@@ -3607,8 +3931,10 @@ contains
     bgckCount = 0
     missingCount = 0
 
-    ! get QI information
-    call swd_readSwqi(SWname,QIvalue)
+    ! get QI and deweighting information
+    call swd_readSwqi(SWname,QIvalue,SWAddThn)
+
+    if (allocated(SWAddThn)) write(*,*) 'thn_satWindsByDistance: SWAddThn is allocated'
 
     ! First pass through observations
     numStnId = 0
@@ -3644,7 +3970,7 @@ contains
         if (bodyIndex < 0) exit BODY1
 
         if (obsPressure <= 0.0) then
-          obsPressure = obs_bodyElem_r(obsdat, OBS_PPP, bodyIndex)
+          obsPressure = real(obs_bodyElem_r(obsdat, OBS_PPP, bodyIndex),4)
           exit BODY1
         end if
       end do BODY1
@@ -3798,63 +4124,30 @@ contains
           end do
           if (stnidList(stnIdIndex) /= stnId) cycle OBSLOOP1
 
-          ! We count the number of observations that are already
-          ! selected with the same parameters 'obsStepIndex' and 'obsLayerIndex'
-          ! than the observation considered here.
-          obsAlreadySameStep = .false.
+          ! Do not keep this obs if an already selected obs is close in time and space
+          ! (jump to next)
           OBSLOOP2: do obsIndex2 = 1, numSelected
             headerIndex2 = headerIndexSelected(obsIndex2)
-            if ( obsStepIndexMpi(headerIndex1) == obsStepIndexMpi(headerIndex2) ) then
-              if ( (obsLatBurpFileMpi(headerIndex1) == obsLatBurpFileMpi(headerIndex2)) .and. &
-                   (obsLonBurpFileMpi(headerIndex1) == obsLonBurpFileMpi(headerIndex2)) ) then
-                ! Si une observation selectionnee porte deja le meme lat, lon, layer et step.
+            if ( abs( obsStepIndexMpi(headerIndex1) - &
+                      obsStepIndexMpi(headerIndex2) ) < delTemps ) then
+              deltaLat = abs( obsLatBurpFileMpi(headerIndex1) - &
+                              obsLatBurpFileMpi(headerIndex2) ) / 100.
+              deltaLon = abs( obsLonBurpFileMpi(headerIndex1) - &
+                              obsLonBurpFileMpi(headerIndex2) ) / 100.
+              if(deltaLon > 180.) deltaLon = 360. - deltaLon
+              obsLat1 = ((obsLatBurpFileMpi(headerIndex1) - 9000)/100.)
+              obsLat2 = ((obsLatBurpFileMpi(headerIndex2) - 9000)/100.)
+              if ( thn_distanceArc(deltaLat,deltaLon,obsLat1,obsLat2) < thinDistance ) then
+                ! Do not keep this obs since it is near an already selected obs
                 cycle OBSLOOP1
               end if
-              obsAlreadySameStep = .true.
-              exit OBSLOOP2
             end if
           end do OBSLOOP2
 
-          if ( obsAlreadySameStep ) then
-            ! Calculates the distances between the current data and all those chosen
-            ! previously
-            skipThisObs = .false.
-            OBSLOOP3: do obsIndex2 = 1, numSelected
-              headerIndex2 = headerIndexSelected(obsIndex2)
-              if ( abs( obsStepIndexMpi(headerIndex1) - &
-                        obsStepIndexMpi(headerIndex2) ) < delTemps ) then
-                deltaLat = abs( obsLatBurpFileMpi(headerIndex1) - &
-                                obsLatBurpFileMpi(headerIndex2) ) / 100.
-                deltaLon = abs( obsLonBurpFileMpi(headerIndex1) - &
-                                obsLonBurpFileMpi(headerIndex2) ) / 100.
-                if(deltaLon > 180.) deltaLon = 360. - deltaLon
-                obsLat1 = ((obsLatBurpFileMpi(headerIndex1) - 9000)/100.)
-                obsLat2 = ((obsLatBurpFileMpi(headerIndex2) - 9000)/100.)
-                if ( thn_distanceArc(deltaLat,deltaLon,obsLat1,obsLat2) < thinDistance ) then
-                  skipThisObs = .true.
-                  exit OBSLOOP3
-                end if
-              end if
-            end do OBSLOOP3
-
-            if ( .not. skipThisObs ) then
-
-              ! We select the data if all those chosen are beyond
-              ! of thinDistance. This evaluation is done in the loop
-              ! Previous 'check_list'.
-              numSelected = numSelected + 1
-              headerIndexSelected(numSelected) = headerIndex1
-
-            end if
-
-          else
-
-            ! We select the data if there is none chosen in the intervals
-            ! layer and step.
-            numSelected = numSelected + 1
-            headerIndexSelected(numSelected) = headerIndex1
-
-          end if
+          ! Keep this obs, since no already selected obs that is close in time is
+          ! also nearer than thinDistance
+          numSelected = numSelected + 1
+          headerIndexSelected(numSelected) = headerIndex1
 
         end do OBSLOOP1
 
@@ -3877,6 +4170,108 @@ contains
     call mmpi_allReduce(countObs, countObsOutMpi, mmpi_sum)
     write(*,*) 'thn_satWindsByDistance: number of obs after thinning = ', &
                countObs, countObsOutMpi
+
+    ! additional thinning for selected satellites (e.g. GEO-POL)
+    if (allocated(SWAddThn)) then
+
+      allocate(validMpi3(numHeaderMaxMpi*mmpi_nprocs))
+      allocate(headerIndexValid(numHeaderMpi))
+
+      numSelected = 0
+      do obsIndex1 = 1, numHeaderMpi
+        if (validMpi2(obsIndex1)) then
+          numSelected = numSelected + 1
+          headerIndexValid(numSelected) = obsIndex1
+        end if
+      end do
+
+      write(*,*) 'thn_satWindsByDistance: the number of data is ', numSelected, ' of ', numHeaderMpi
+
+      STNIDLOOP2: do stnIdIndex = 1, numStnId
+
+        ! only for satellites in the SWAddThn
+        if (utl_findloc(SWAddThn,stnidList(stnIdIndex)(2:)) == 0) cycle STNIDLOOP2
+
+        write(*,*) 'thn_satWindsByDistance: applying additional thinning for: ', &
+                 trim(stnidList(stnIdIndex))
+
+        LAYERLOOP2: do layerIndex = 1, numLayers
+
+          ! do selection of obs for 1 satellite and layer at a time, on separate mpi tasks
+          mpiTaskId = mod((stnIdIndex-1)*numLayers + layerIndex - 1, mmpi_nprocs)
+          if (mmpi_myid /= mpiTaskId) cycle LAYERLOOP2
+
+          OBSLOOP4: do obsIndex1 = 1, numSelected
+
+            headerIndex1 = headerIndexValid(obsIndex1)
+
+            ! only obs with current layer being considered
+            if (obsLayerIndexMpi(headerIndex1) /= layerIndex) cycle OBSLOOP4
+
+            ! only consider AMVs in the SWAddThn
+            do charIndex = 1, lenStnId
+              stnId(charIndex:charIndex) = achar(stnIdIntMpi(charIndex,headerIndex1))
+            end do
+            if (utl_findloc(SWAddThn,stnId(2:)) == 0) cycle OBSLOOP4
+
+            ! We count the number of observations that are already selected
+            skipthisObs = .false.
+            OBSLOOP5: do obsIndex2 = 1, numSelected
+
+              headerIndex2 = headerIndexValid(obsIndex2)
+
+              ! only obs with current layer being considered
+              if (obsLayerIndexMpi(headerIndex2) /= layerIndex) cycle OBSLOOP5
+
+              ! only consider AMVs not in the SWAddThn
+              do charIndex = 1, lenStnId
+                stnId2(charIndex:charIndex) = achar(stnIdIntMpi(charIndex,headerIndex2))
+              end do
+
+              ! only consider satellites not in SWAddThn
+              if (utl_findloc(SWAddThn,stnId2(2:)) /= 0) cycle OBSLOOP5
+
+              ! Calculates the distances between the current data and all other relevant data
+              if ( abs(obsStepIndexMpi(headerIndex1) - &
+                       obsStepIndexMpi(headerIndex2) ) < delTemps ) then
+                deltaLat = abs(obsLatBurpFileMpi(headerIndex1) - &
+                               obsLatBurpFileMpi(headerIndex2))/100.
+                deltaLon = abs(obsLonBurpFileMpi(headerIndex1) - &
+                               obsLonBurpFileMpi(headerIndex2))/100.
+                if(deltaLon > 180.) deltaLon = 360. - deltaLon
+                obsLat1 = ((obsLatBurpFileMpi(headerIndex1) - 9000)/100.)
+                obsLat2 = ((obsLatBurpfileMpi(headerIndex2) - 9000)/100.)
+                if ( thn_distanceArc(deltaLat,deltaLon,obsLat1,obsLat2) < thinDistance ) then
+                  skipThisObs = .true.
+                  exit OBSLOOP5
+                end if
+              end if
+            end do OBSLOOP5
+
+            if (skipthisObs) then
+              validMpi(headerIndex1) = .false.
+            end if
+
+          end do OBSLOOP4
+        end do LAYERLOOP2
+
+      end do STNIDLOOP2
+
+      ! communicate values of validMpi computed on each mpi task (one more)
+      nsize = numHeaderMaxMpi * mmpi_nprocs
+      call mmpi_allReduce(validMpi, validMpi3, mmpi_lor)
+
+      ! Update local copy of valid from global mpi version (one more)
+      headerIndexBeg = 1 + mmpi_myid * numHeaderMaxMpi
+      headerIndexEnd = headerIndexBeg + numHeaderMaxMpi - 1
+      valid(:) = validMpi3(headerIndexBeg:headerIndexEnd)
+
+      countObs = count(valid)
+      call mmpi_allReduce(countObs, countObsOutMpi, mmpi_sum)
+      write(*,*) 'thn_satWindsByDistance: number of obs after additional thinning = ', &
+                 countObs, countObsOutMpi
+
+    end if
 
     ! modify the obs flags and count number of obs kept for each stnId
     call obs_set_current_header_list(obsdat,trim(familyType))
@@ -3959,6 +4354,13 @@ contains
     deallocate(stnIdIntMpi)
     deallocate(headerIndexSorted)
     deallocate(headerIndexSelected)
+    if (allocated(SWAddThn)) then
+      deallocate(SWAddThn)
+      deallocate(validMpi3)
+      deallocate(headerIndexValid)
+    end if
+    deallocate(QIvalue)
+    deallocate(SWname)
 
     write(*,*)
     write(*,*) 'thn_satWindsByDistance: Finished'
@@ -3984,9 +4386,9 @@ contains
     implicit none
 
     ! Arguments:
-    integer, intent(inout) :: A(:)
-    integer, intent(inout) :: B(:)
-    integer, intent(in)    :: nullValue
+    integer, intent(inout) :: A(:)      ! Values used to determine order
+    integer, intent(inout) :: B(:)      ! Additional array put in same order as A
+    integer, intent(in)    :: nullValue ! Value used to determine elements of A to ignore
 
     ! Locals:
     integer :: numSelected, indexSelected, index
@@ -4046,8 +4448,8 @@ contains
     implicit none
 
     ! Arguments:
-    integer, intent(inout) :: A(:)
-    integer, intent(inout) :: B(:)
+    integer, intent(inout) :: A(:) ! Values used to determine order
+    integer, intent(inout) :: B(:) ! Additional array put in same order as A
 
     ! Locals:
     integer :: iq
@@ -4070,9 +4472,9 @@ contains
     implicit none
 
     ! Arguments:
-    integer, intent(inout) :: A(:)
-    integer, intent(inout) :: B(:)
-    integer, intent(out)   :: marker
+    integer, intent(inout) :: A(:)   ! Values used to determine order
+    integer, intent(inout) :: B(:)   ! Additional array put in same order as A
+    integer, intent(out)   :: marker ! Index value where to partition
 
     ! Locals:
     integer :: i, j, tmpi
@@ -4123,8 +4525,8 @@ contains
     implicit none
 
     ! Arguments:
-    real(8), intent(inout) :: A(:)
-    integer, intent(inout) :: B(:)
+    real(8), intent(inout) :: A(:) ! Values used to determine order
+    integer, intent(inout) :: B(:) ! Additional array put in same order as A
 
     ! Locals:
     integer :: iq
@@ -4147,9 +4549,9 @@ contains
     implicit none
 
     ! Arguments:
-    real(8), intent(inout) :: A(:)
-    integer, intent(inout) :: B(:)
-    integer, intent(out)   :: marker
+    real(8), intent(inout) :: A(:)   ! Values used to determine order
+    integer, intent(inout) :: B(:)   ! Additional array put in same order as A
+    integer, intent(out)   :: marker ! Index value where to partition
 
     ! Locals:
     integer :: i, j, tmpi
@@ -4195,15 +4597,15 @@ contains
   !--------------------------------------------------------------------------
   real(4) function thn_distanceArc( deltaLat, deltaLon, lat1, lat2 )
     !
-    ! :Purpose: Compute arc distance.
+    ! :Purpose: Compute arc distance in kilometers.
     !
     implicit none
 
     ! Arguments:
-    real(4), intent(in) :: deltaLat
-    real(4), intent(in) :: deltaLon
-    real(4), intent(in) :: lat1
-    real(4), intent(in) :: lat2
+    real(4), intent(in) :: deltaLat ! Difference in latitude (degrees)
+    real(4), intent(in) :: deltaLon ! Difference in longitude (degrees)
+    real(4), intent(in) :: lat1     ! Reference location latitude (degrees)
+    real(4), intent(in) :: lat2     ! Reference location longitude (degrees)
 
     ! Locals:
     real(4), parameter :: PI = 3.141592654
@@ -4235,9 +4637,9 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_obs), intent(inout) :: obsdat
-    character(len=*), intent(in)    :: familyType
-    integer,          intent(in)    :: deltmax
+    type(struct_obs), intent(inout) :: obsdat      ! obsSpace data object
+    character(len=*), intent(in)    :: familyType  ! family name to process
+    integer,          intent(in)    :: deltmax     ! max time difference in minutes from bin center
 
     ! Locals:
     character(len=4), allocatable :: varNamesPsfc(:)
@@ -4355,7 +4757,7 @@ contains
       end if
       numlev = 0
       do levIndex = 1, maxLev
-        if (vlev(levIndex) == -1) exit
+        if ( utl_isEqual(vlev(levIndex),-1.)) exit
         numlev = numlev + 1
       end do
     else
@@ -4367,8 +4769,8 @@ contains
     numLat = hco_thinning%nj
     allocate(gridLat(numLat))
     allocate(gridLon(numLon))
-    gridLon(:) = hco_thinning%lon(:) * MPC_DEGREES_PER_RADIAN_R8
-    gridLat(:) = hco_thinning%lat(:) * MPC_DEGREES_PER_RADIAN_R8
+    gridLon(:) = real(hco_thinning%lon(:) * MPC_DEGREES_PER_RADIAN_R8,4)
+    gridLat(:) = real(hco_thinning%lat(:) * MPC_DEGREES_PER_RADIAN_R8,4)
     write(*,*) 'thinning grid vlev = '
     write(*,*) vlev(1:numLev)
 
@@ -4415,13 +4817,8 @@ contains
     nullify(vco_sfc)
     trlmFileName = './trlm_01'
     call vco_setupFromFile(vco_sfc, trlmFileName)
-    if (vco_sfc%Vcode == 5100) then
-      allocate(varNamesPsfc(2))
-      varNamesPsfc = (/'P0  ','P0LS'/)
-    else
-      allocate(varNamesPsfc(1))
-      varNamesPsfc = (/'P0'/)
-    end if
+    allocate(varNamesPsfc(1))
+    varNamesPsfc = (/'P0'/)
     call gsv_allocate( stateVectorPsfc, tim_nstepobs, hco_thinning, vco_sfc, &
                        datestamp_opt=tim_getDatestamp(), mpi_local_opt=.false., &
                        varNames_opt=varNamesPsfc, hInterpolateDegree_opt='LINEAR' )
@@ -4501,7 +4898,7 @@ contains
         if (obsVarno == BUFR_NETT) then
           if ( .not. flg_flagIsOn('OR',obsdat, bodyIndex, fullSetOfRejectFlags) ) then
             ttMissing = .false.
-            obsTT(headerIndex) = obs_bodyElem_r(obsdat, OBS_VAR, bodyIndex)
+            obsTT(headerIndex) = real(obs_bodyElem_r(obsdat, OBS_VAR, bodyIndex),4)
           end if
         else if (obsVarno == BUFR_NEES) then
           if ( .not. flg_flagIsOn('OR', obsdat, bodyIndex, fullSetOfRejectFlags) ) then
@@ -4510,12 +4907,12 @@ contains
         else if (obsVarno == BUFR_NEUU) then
           if ( .not. flg_flagIsOn('OR', obsdat, bodyIndex, fullSetOfRejectFlags) ) then
             uuMissing = .false.
-            obsUU(headerIndex) = obs_bodyElem_r(obsdat, OBS_VAR, bodyIndex)
+            obsUU(headerIndex) = real(obs_bodyElem_r(obsdat, OBS_VAR, bodyIndex))
           end if
         else if (obsVarno == BUFR_NEVV) then
           if ( .not. flg_flagIsOn('OR', obsdat, bodyIndex, fullSetOfRejectFlags) ) then
             vvMissing = .false.
-            obsVV(headerIndex) = obs_bodyElem_r(obsdat, OBS_VAR, bodyIndex)
+            obsVV(headerIndex) = real(obs_bodyElem_r(obsdat, OBS_VAR, bodyIndex),4)
           end if
         else if (obsVarno == BUFR_NEDD) then
           if ( .not. flg_flagIsOn('OR', obsdat, bodyIndex, fullSetOfRejectFlags) ) then
@@ -4586,7 +4983,7 @@ contains
       obsLonIndexVec(headerIndex) = obsLonIndex
       obsLevIndexVec(headerIndex) = obsLevIndex
       obsTimeIndexVec(headerIndex) = obsStepIndex
-      obsDistance(headerIndex) = sqrt((deltaLon*3)**2 + (deltaLat*3)**2 + (deltaPress/100.0)**2)
+      obsDistance(headerIndex) = real(sqrt((deltaLon*3)**2 + (deltaLat*3)**2 + (deltaPress/100.0)**2),4)
 
     end do HEADER1
 
@@ -4729,7 +5126,7 @@ contains
               if ( handlesGrid(latIndex,lonIndex,levIndex) /= -1 ) then
                 validMpi(handlesGrid(latIndex,lonIndex,levIndex)) = .false.
               end if
-              minScoreGrid(latIndex,lonIndex,levIndex) = score
+              minScoreGrid(latIndex,lonIndex,levIndex) = real(score,4)
               validMpi(headerIndex) = .true.
               handlesGrid(latIndex,lonIndex,levIndex) = headerIndex
             end if
@@ -4837,97 +5234,118 @@ contains
   !--------------------------------------------------------------------------
   ! thn_keepNthObs
   !--------------------------------------------------------------------------
-  subroutine thn_keepNthObs(obsdat, familyType, keepNthVertical)
+  subroutine thn_keepNthObs(obsdat, familyType, keepNthVertical, stnId_opt)
     !
     ! :Purpose: Of the observations in a column that have not already been
     !           rejected, keep every nth observation and throw out the rest.
     !           Set bit 11 of OBS_FLG on observations that are to be rejected.
     !
+    ! :Comments: Based on original thn_keepNthObs for AL
+    !
     implicit none
 
     ! Arguments:
-    type(struct_obs), intent(inout) :: obsdat
-    character(len=*), intent(in)    :: familyType
-    integer,          intent(in)    :: keepNthVertical
+    type(struct_obs),           intent(inout) :: obsdat
+    character(len=*),           intent(in)    :: familyType      ! Obs family
+    integer,                    intent(in)    :: keepNthVertical ! keep every nth vertical datum
+    character(len=*), optional, intent(in)    :: stnId_opt       ! Station ID (optional)
 
     ! Locals:
-    integer, parameter :: PROFILE_NOT_FOUND=-1
-    integer :: headerIndex, bodyIndex
-    integer :: countKeepN ! count to keep every Nth observation in the column
-    integer :: newProfileId
+    integer              :: headerIndex, bodyIndex
+    integer              :: countObs, countReject
+    integer              :: countKeepN ! count to keep every Nth observation in the column
+    logical              :: exponentPresent
+    logical, allocatable :: flagged(:)
 
     write(*,*)
     write(*,*) 'thn_keepNthObs: Starting'
     write(*,*)
 
-    countKeepN=0
+    ! Loop over all obs of the family of interest and thin each obs column
 
-    ! Loop over all body indices (columns) of the family of interest and
-    ! thin each column independently of the others
-    call obs_set_current_body_list(obsdat, familyType)
-    BODY: do
-      bodyIndex = obs_getBodyIndex(obsdat)
-      if (bodyIndex < 0) exit BODY
-
-      ! If datum already rejected, ignore it
-      if ( flg_flagIsOn('OR',obsdat, bodyIndex, [flg_09rejBgck,flg_11rejSelect]) ) cycle BODY
-
-      headerIndex  = obs_bodyElem_i(obsdat, OBS_HIND, bodyIndex  )
-      newProfileId = obs_headElem_i(obsdat, OBS_PRFL, headerIndex)
-
-      countKeepN=countKeepN + 1
-      if ( countKeepN == keepNthVertical .or. &
-           new_column() ) then
-        ! Reset the counter and keep this observation
-        countKeepN=0
-      else
-        ! Reject this observation
-        call flg_setFlag(obsdat, bodyIndex, flg_11rejSelect)
+    call obs_set_current_header_list(obsdat,familyType)
+    HEADER: do
+      headerIndex = obs_getHeaderIndex(obsdat)
+      if (headerIndex < 0) exit HEADER
+      if (present(stnId_opt)) then
+        if (.not.utl_stnid_equal(obs_elem_c(obsdat,'STID',headerIndex),stnId_opt)) then
+          cycle HEADER
+        end if
       end if
 
-    end do BODY
+      if (allocated(flagged)) deallocate(flagged)
+      allocate(flagged(obs_headElem_i(obsdat, OBS_NLV, headerIndex)))
+      flagged(:) = .false.
+      exponentPresent = .false.
+      countObs = 0
+      countReject = 0
+      countKeepN = 0
+      call obs_set_current_body_list(obsdat, headerIndex)
+      BODY: do
+        bodyIndex = obs_getBodyIndex(obsdat)
+        if (bodyIndex < 0) exit BODY
+        if (obs_bodyElem_i(obsdat,OBS_VNM,bodyIndex) == &
+            BUFR_SCALE_EXPONENT) then
+          exponentPresent = .true.
+          exit BODY
+        end if
+
+        countObs = countObs + 1
+        ! If datum already rejected, ignore it
+        if ( flg_flagIsOn(obsdat, bodyIndex, flg_11rejSelect) ) flagged(countObs) = .true.
+        if (trim(familyType) == 'AL') then
+          if ( flg_flagIsOn('OR',obsdat, bodyIndex, [flg_09rejBgck,flg_11rejSelect]) ) cycle BODY
+        else if ( flg_flagIsOn('OR',obsdat, bodyIndex, [flg_18rejOro,flg_16rejOmP,flg_11rejSelect,    &
+                                                        flg_09rejBgck,flg_08rejBlackL,flg_04doubtful, &
+                                                        flg_03,flg_02erroneous]) ) then
+          cycle BODY
+        end if
+
+        countKeepN=countKeepN + 1
+        if ( countKeepN == keepNthVertical ) then
+          ! Reset the counter and keep this observation
+          countKeepN=0
+        else
+          ! Reject this observation
+          flagged(countObs) = .true.
+          countReject = countReject + 1
+          call flg_setFlag(obsdat, bodyIndex, flg_11rejSelect)
+        end if
+
+      end do BODY
+
+      write(*,*) 'thn_keepNthObs: Number of newly rejected levels is ',countReject
+
+      if (exponentPresent) then
+        countObs = 0
+        call obs_set_current_body_list(obsdat, headerIndex)
+        BODY2: do
+          bodyIndex = obs_getBodyIndex(obsdat)
+          if (bodyIndex < 0) exit BODY2
+          if (obs_bodyElem_i(obsdat,OBS_VNM,bodyIndex) == &
+              BUFR_SCALE_EXPONENT) then
+            countObs = countObs + 1
+            if (flagged(countObs)) then
+              ! Reject exponent associated to the observation
+              call flg_setFlag(obsdat, bodyIndex, flg_11rejSelect)
+            end if
+          end if
+        end do BODY2
+      end if
+
+    end do HEADER
+    if (allocated(flagged)) deallocate(flagged)
 
     write(*,*)
     write(*,*) 'thn_keepNthObs: Finished'
     write(*,*)
-
-  contains
-    function new_column()
-      !
-      ! :Purpose: Determine whether the current observation begins a new vertical column
-      !           (Assume that observations are in chronological order)
-      !
-      ! :Note:  This method has been written with aladin observations in mind.
-      !         It might be necessary to generalize the method.
-      !
-      implicit none
-
-      ! Result:
-      logical :: new_column
-
-      ! Locals:
-      integer, save :: previousProfileId=huge(previousProfileId)
-
-      if (newProfileId == PROFILE_NOT_FOUND) then
-        ! The profile ID for this element is missing.
-        ! Assume that it is the same as the previous element
-        newProfileId = previousProfileId
-      end if
-
-      if (newProfileId /= previousProfileId) then
-        previousProfileId = newProfileId
-        new_column=.true.
-      else
-        new_column=.false.
-      end if
-    end function new_column
 
   end subroutine thn_keepNthObs
 
   !--------------------------------------------------------------------------
   ! thn_tovsFilt
   !--------------------------------------------------------------------------
-  subroutine thn_tovsFilt(obsdat, delta, deltrad, codtyp, codtyp2_opt)
+  subroutine thn_tovsFilt(obsdat, delta, deltrad, codtyp, rarsDetectionCriterium, codtyp2_opt)
     !
     ! :Purpose: Thinning algorithm used for AMSU and ATMS radiance obs.
     !           Set bit 11 of OBS_FLG on observations that are to be rejected.
@@ -4935,10 +5353,11 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_obs),  intent(inout) :: obsdat
+    type(struct_obs),  intent(inout) :: obsdat      ! obsSpace data object
     integer,           intent(in)    :: delta
     integer,           intent(in)    :: deltrad
     integer,           intent(in)    :: codtyp
+    character(len=*),  intent(in)    :: rarsDetectionCriterium
     integer, optional, intent(in)    :: codtyp2_opt
 
     ! Locals:
@@ -5005,7 +5424,7 @@ contains
                countObs, countObsMpi
 
     ! Remove RARS obs that are also present from a global originating centre
-    call thn_removeRarsDuplicates(obsdat, valid)
+    call thn_removeRarsDuplicates(trim(instrumName), obsdat, valid, rarsDetectionCriterium)
 
     countObs = count(valid(:))
     call mmpi_allReduce(countObs, countObsMpi, mmpi_sum)
@@ -5073,11 +5492,14 @@ contains
       if ( .not. valid(headerIndex) ) cycle
 
       ! Lat and Lon for each observation
-      obsLonInRad = obs_headElem_r(obsdat, OBS_LON, headerIndex)
-      obsLatInRad = obs_headElem_r(obsdat, OBS_LAT, headerIndex)
+      obsLonInRad = real(obs_headElem_r(obsdat, OBS_LON, headerIndex),4)
+      obsLatInRad = real(obs_headElem_r(obsdat, OBS_LAT, headerIndex),4)
 
-      obsLonInDegrees = MPC_DEGREES_PER_RADIAN_R8 * obsLonInRad
-      obsLatInDegrees = MPC_DEGREES_PER_RADIAN_R8 * obsLatInRad
+      ! TODO: simplify the floating point precision conversions
+      !   obsLonInDegrees = MPC_DEGREES_PER_RADIAN_R4 * obsLonInRad
+      !   obsLatInDegrees = MPC_DEGREES_PER_RADIAN_R4 * obsLatInRad
+      obsLonInDegrees = real(MPC_DEGREES_PER_RADIAN_R8 * obsLonInRad,4)
+      obsLatInDegrees = real(MPC_DEGREES_PER_RADIAN_R8 * obsLatInRad,4)
       obsLonBurpFile(headerIndex) = nint(100.0*(obsLonInDegrees - 180.0))
       if(obsLonBurpFile(headerIndex) < 0) then
         obsLonBurpFile(headerIndex) = obsLonBurpFile(headerIndex) + 36000
@@ -5124,7 +5546,7 @@ contains
     else if ( codtyp == codtyp_get_codtyp('ssmis') ) then
       loscan   = 1
       hiscan   = mxscanssmis
-   else
+    else
       write(*,*) 'codtyp = ', codtyp
       call utl_abort('thn_tovsFilt: Invalid codtyp')
     end if
@@ -5154,7 +5576,7 @@ contains
       end do BODY
 
       ! fixer le % de rejets a 100% si aucun canal n'est assimilable
-      if ( rejectRate == 0. .and. numObsAssim(headerIndex) == 0 ) then
+      if ( utl_isEqual(rejectRate,0.) .and. numObsAssim(headerIndex) == 0 ) then
         rejectRate = 1.
       else
         rejectRate = rejectRate / max(numObsAssim(headerIndex),1)
@@ -5183,7 +5605,7 @@ contains
 
       gridIndex = obsGridIndex(headerIndex)
       if (numObsGrid(gridIndex) /= 0) then
-        latIndex = (gridLatsAll(gridIndex)+90.)/(180./numLat)
+        latIndex = int((gridLatsAll(gridIndex)+90.)/(180./numLat))
         gridLat = gridLatsAll(gridIndex) + 0.5*(180./numLat)
         gridLon = gridLonsAll(gridIndex) + 0.5*360./numGridLons(latIndex)
         obsLat = (obsLatBurpFile(headerIndex) - 9000.) / 100.
@@ -5249,11 +5671,11 @@ contains
 
         ! Check for multiple obs with same distance to grid point
         if (numObs > 0) then
-          if ( count(obsDistance(headerIndexList2(1:numObs)) == minDistance) > 1 ) then
+          if ( count( utl_isEqual(obsDistance(headerIndexList2(1:numObs)),minDistance) ) > 1 ) then
             ! resolve ambiguity by choosing obs with min value of lon
             minLonBurpFile = 10000000
             do obsIndex = 1, numObs
-              if (obsDistance(headerIndexList2(obsIndex)) == minDistance) then
+              if ( utl_isEqual(obsDistance(headerIndexList2(obsIndex)),minDistance) ) then
                 if (obsLonBurpFile(headerIndexList2(obsIndex)) < minLonBurpFile) then
                   minLonBurpFile = obsLonBurpFile(headerIndexList2(obsIndex))
                   headerIndexKeep = headerIndexList2(obsIndex)
@@ -5284,12 +5706,12 @@ contains
 
         ! Adjust flags to only keep 1 observation among all mpi tasks
         if (minDistance < 1000000.) then
-          if ( count(minDistanceMpi(:) == minDistance) > 1 ) then
+          if ( count( utl_isEqual(minDistanceMpi(:),minDistance) ) > 1 ) then
             ! resolve ambiguity by choosing obs with min value of lon
             call mmpi_allGather(minLonBurpFile, minLonBurpFileMpi)
             minLonBurpFile = 10000000
             do procIndex = 1, mmpi_nprocs
-              if (minDistanceMpi(procIndex) == minDistance) then
+              if ( utl_isEqual(minDistanceMpi(procIndex),minDistance) ) then
                 if (minLonBurpFileMpi(procIndex) < minLonBurpFile) then
                   minLonBurpFile = minLonBurpFileMpi(procIndex)
                   procIndexKeep = procIndex
@@ -5400,7 +5822,7 @@ contains
   !--------------------------------------------------------------------------
   ! thn_tovsFilt_dd
   !--------------------------------------------------------------------------
-  subroutine thn_tovsfilt_dd(obsdat, mindist, codtyp, codtyp2_opt)
+  subroutine thn_tovsfilt_dd(obsdat, mindist, codtyp, rarsDetectionCriterium, codtyp2_opt)
     !
     ! :Purpose: Thinning algorithm used for AMSU and ATMS radiance obs based on DISTANCE-DEPENDENT thinning satwind algo.
     !           Set bit 11 of OBS_FLG on observations that are to be rejected.
@@ -5411,6 +5833,7 @@ contains
     type(struct_obs),  intent(inout) :: obsdat       ! struct_obs instance
     integer,           intent(in)    :: codtyp       ! observation code type
     real(8),           intent(in)    :: mindist      ! The minimum distance between observations which will be imposed.
+    character(len=*),  intent(in)    :: rarsDetectionCriterium
     integer, optional, intent(in)    :: codtyp2_opt  ! optionnal second observation code type
 
     ! Locals:
@@ -5429,7 +5852,6 @@ contains
     integer, allocatable :: headerIndexSelected(:) !, headerIndexSorted(:)
     integer :: obsIndex1, obsIndex2, headerIndex1, headerIndex2, numSelected,numHeaderMpi
     character(len=codtyp_name_length) :: instrumName
-    logical :: rejectThisObs
     logical, allocatable :: valid(:),validMpi(:),validMpi2(:),validMpi_lor(:)
     integer :: headerIndexBeg, headerIndexEnd
     integer, parameter :: mxscanamsua=30
@@ -5527,7 +5949,7 @@ contains
     allocate(stepObsIndexMpi(numHeaderMpi))
 
     ! Remove RARS obs that are also present from a global originating centre
-    call thn_removeRarsDuplicates(obsdat, valid)
+    call thn_removeRarsDuplicates(trim(instrumName), obsdat, valid, rarsDetectionCriterium)
 
     countObs = count(valid(:))
     call mmpi_allReduce(countObs, countObsMpi, mmpi_sum)
@@ -5551,7 +5973,7 @@ contains
       hiscan   = mxscanssmis
     else
       write(*,*) 'codtyp = ', codtyp
-      call utl_abort('thn_tovsFilt: Invalid codtyp')
+      call utl_abort('thn_tovsFilt_dd: Invalid codtyp')
     end if
 
     write(*,*) ''
@@ -5583,7 +6005,7 @@ contains
       end do BODY
 
       ! fixer le % de rejets a 100% si aucun canal n'est assimilable
-      if ( rejectRate == 0. .and. numObsAssim == 0 ) then
+      if ( utl_isEqual(rejectRate,0.) .and. numObsAssim == 0 ) then
         rejectRate = 1.
       else
         rejectRate = rejectRate / max(numObsAssim,1)
@@ -5612,8 +6034,8 @@ contains
 
     ! First pass to obtain obslon, obs lat, date and time (local)
     do headerIndex = 1, numHeader
-      obsLoninRad(headerIndex) = obs_headElem_r(obsdat, OBS_LON, headerIndex)
-      obsLatinRad(headerIndex) = obs_headElem_r(obsdat, OBS_LAT, headerIndex)
+      obsLoninRad(headerIndex) = real(obs_headElem_r(obsdat, OBS_LON, headerIndex),4)
+      obsLatinRad(headerIndex) = real(obs_headElem_r(obsdat, OBS_LAT, headerIndex),4)
 
       obsDate = obs_headElem_i(obsdat, OBS_DAT, headerIndex)
       obsTime = obs_headElem_i(obsdat, OBS_ETM, headerIndex)
@@ -5659,7 +6081,7 @@ contains
         ! headerIndex1 = headerIndexSorted(numHeaderMpi-obsIndex1+1)
         ! headerIndex1 = headerIndex(numHeaderMpi-obsIndex1+1)
 
-        ! ignore observations which do not belong to the family or occupy over-allocated elements in array.
+        ! Ignore obs which does not belong to the family or occupy over-allocated elements in array.
         if ( .not. validMpi(headerIndex1) ) cycle OBSLOOP
 
         ! Only consider observations in the current time bin
@@ -5679,29 +6101,25 @@ contains
         end if
 
         ! Calculates the distances between the current data and all those chosen previously
-        rejectThisObs = .false.
-
         OBSSELCTLOOP: do obsIndex2 = 1, numSelected
           headerIndex2 = headerIndexSelected(obsIndex2)
 
           obsLon2 = obsLonMpi(headerIndex2)
           obsLat2 = obsLatMpi(headerIndex2)
 
-          ! Divide by 1000.0 is required to obtain distance in kilometers.
-          distance = phf_calcDistance(obsLat2, obsLon2, obsLat1, obsLon1)/1000.0
+          ! Compute distance in meters
+          distance = phf_calcDistance(obsLat2, obsLon2, obsLat1, obsLon1)
 
-          if ( distance < mindist ) then
-            rejectThisObs = .true.
-            exit OBSSELCTLOOP
+          if ( distance < mindist*1000.0D0 ) then
+            ! Skip this obs
+            cycle OBSLOOP
           end if
 
         end do OBSSELCTLOOP
 
-        ! Accept the candidate observation if it succesfully passed through OBSSELCTLOOP.
-        if ( .not. rejectThisObs ) then
-          numSelected = numSelected + 1
-          headerIndexSelected(numSelected) = headerIndex1
-        end if
+        ! Accept the candidate obs since it succesfully passed through OBSSELCTLOOP.
+        numSelected = numSelected + 1
+        headerIndexSelected(numSelected) = headerIndex1
 
       end do OBSLOOP ! headerIndex1
 
@@ -5923,48 +6341,61 @@ contains
   !--------------------------------------------------------------------------
   ! thn_removeRarsDuplicates
   !--------------------------------------------------------------------------
-  subroutine thn_removeRarsDuplicates(obsdat, valid)
+  subroutine thn_removeRarsDuplicates(instrumName, obsdat, valid, rarsDetectionCriterium)
     !
     ! :Purpose: Remove duplicate TOVS observations due to RARS.
     !
     implicit none
 
     ! Arguments:
-    type(struct_obs), intent(inout) :: obsdat
+    character(len=*), intent(in)    :: instrumName
+    type(struct_obs), intent(inout) :: obsdat   ! obsSpace data object
     logical,          intent(inout) :: valid(:)
+    character(len=*), intent(in)    :: rarsDetectionCriterium
 
     ! Locals:
     integer :: ierr, lenStnId, headerIndex, headerIndex1, headerIndex2
     integer :: numHeader, numHeaderMaxMpi, charIndex, headerIndexBeg, headerIndexEnd
     integer :: obsDate, obsTime
-    real(4) :: obsLatInRad, obsLonInRad
+    real(8) :: obsLatInRad, obsLonInRad
     real(8) :: dlhours
-    logical :: global1, global2
-    integer, allocatable :: centreOrig(:), centreOrigMpi(:)
-    integer, allocatable :: obsFov(:), obsFovMpi(:)
-    integer, allocatable :: obsDateStamp(:), obsDateStampMpi(:)
-    integer, allocatable :: stnIdInt(:,:), stnIdIntMpi(:,:)
-    logical, allocatable :: validMpi(:)
-    character(len=12)    :: stnId
-    type(kdtree2), pointer            :: tree
-    integer, parameter                :: maxNumSearch = 100
-    integer                           :: numFoundSearch, resultIndex
-    type(kdtree2_result)              :: searchResults(maxNumSearch)
-    real(kdkind)                      :: maxRadius = 100.d6
-    real(kdkind)                      :: refPosition(3)
-    real(kdkind), allocatable         :: obsPosition3d(:,:)
-    real(kdkind), allocatable         :: obsPosition3dMpi(:,:)
-    integer, parameter :: centreOrigGlobal(3)=(/53, 74, 160/)
-    integer, external  :: newdate
+    integer,     allocatable  :: rarsCriterium(:), rarsCriteriumMpi(:)
+    integer,     allocatable  :: obsFov(:), obsFovMpi(:)
+    integer,     allocatable  :: obsDateStamp(:), obsDateStampMpi(:)
+    integer,     allocatable  :: stnIdInt(:,:), stnIdIntMpi(:,:)
+    logical,     allocatable  :: isGlobal(:), isGlobalMpi(:)
+    logical,     allocatable  :: validMpi(:)
+    character(len=12)         :: stnId
+    type(kdtree2), pointer    :: tree
+    integer                   :: numFoundSearch, resultIndex
+    integer,       parameter  :: maxNumSearch = 100
+    type(kdtree2_result)      :: searchResults(maxNumSearch)
+    real(kdkind)              :: maxRadiusSquared = 100.d6
+    real(kdkind)              :: refPosition(3)
+    real(kdkind), allocatable :: obsPosition3d(:,:)
+    real(kdkind), allocatable :: obsPosition3dMpi(:,:)
+    integer, parameter        :: centreOrigGlobal_amsu(3)  = (/53, 74, 160/)
+    integer, parameter        :: centreOrigGlobal_mwhs2(3) = (/39, 74, 160/)
+    integer                   :: centreOrigGlobal(3)
+    integer, external         :: newdate
 
+    write(*,*) 'thn_removeRarsDuplicates: start'
+
+    centreOrigGlobal = centreOrigGlobal_amsu
+    if (trim(instrumName) == "mwhs2") then
+      centreOrigGlobal = centreOrigGlobal_mwhs2
+    end if
+    !
     numHeader = obs_numHeader(obsdat)
     call mmpi_allReduce(numHeader, numHeaderMaxMpi, mmpi_max)
 
     ! Allocations
     allocate(obsPosition3d(3,numHeaderMaxMpi))
     allocate(obsPosition3dMpi(3,numHeaderMaxMpi*mmpi_nprocs))
-    allocate(centreOrig(numHeaderMaxMpi))
-    allocate(centreOrigMpi(numHeaderMaxMpi*mmpi_nprocs))
+    allocate(rarsCriterium(numHeaderMaxMpi))
+    allocate(rarsCriteriumMpi(numHeaderMaxMpi*mmpi_nprocs))
+    allocate(isGlobal(numHeaderMaxMpi))
+    allocate(isGlobalMpi(numHeaderMaxMpi*mmpi_nprocs))
     allocate(obsFov(numHeaderMaxMpi))
     allocate(obsFovMpi(numHeaderMaxMpi*mmpi_nprocs))
     allocate(obsDateStamp(numHeaderMaxMpi))
@@ -5975,7 +6406,7 @@ contains
     allocate(stnIdIntMpi(lenStnId,numHeaderMaxMpi*mmpi_nprocs))
 
     ! Some initializations
-    centreOrig(:) = 0
+    rarsCriterium(:) = 0
     obsPosition3d(:,:) = 0.0
 
     ! Loop over all observation locations
@@ -5983,8 +6414,18 @@ contains
       if ( .not. valid(headerIndex) ) cycle
 
       ! Originating centre of data
-      centreOrig(headerIndex) = obs_headElem_i(obsdat, OBS_ORI, headerIndex)
-
+      if (rarsDetectionCriterium == 'Bufr055200') then
+        ! flag (element 055200)
+        rarsCriterium(headerIndex) = obs_headElem_i(obsdat, OBS_ST1, headerIndex)
+        isGlobal(headerIndex) =  btest(rarsCriterium(headerIndex),10) .and. &
+                          (.not. btest(rarsCriterium(headerIndex),22) )
+      else if (rarsDetectionCriterium == 'centreOrig') then
+        ! Originating centre of data
+        rarsCriterium(headerIndex) = obs_headElem_i(obsdat, OBS_ORI, headerIndex)
+        isGlobal(headerIndex) = any(centreOrigGlobal(:) == rarsCriterium(headerIndex))
+      else
+        call utl_abort('thn_removeRarsDuplicates: unknown rarsDetectionCriterium ' // trim(rarsDetectionCriterium) )
+      end if
       ! Station ID converted to integer array
       stnId = obs_elem_c(obsdat,'STID',headerIndex)
       do charIndex = 1, lenStnId
@@ -6004,14 +6445,13 @@ contains
       obsLatInRad = obs_headElem_r(obsdat, OBS_LAT, headerIndex)
 
       ! 3D location array for kdtree
-      obsPosition3d(1,headerIndex) = ec_ra * sin(obsLonInRad) * cos(obsLatInRad)
-      obsPosition3d(2,headerIndex) = ec_ra * cos(obsLonInRad) * cos(obsLatInRad)
-      obsPosition3d(3,headerIndex) = ec_ra *                    sin(obsLatInRad)
+      obsPosition3d(:,headerIndex) = kdtree2_3dPosition(obsLonInRad, obsLatInRad)
     end do
 
     call mmpi_allGather(obsPosition3d, obsPosition3dMpi)
     call mmpi_allGather(valid,         validMpi)
-    call mmpi_allGather(centreOrig,    centreOrigMpi)
+    call mmpi_allGather(rarsCriterium, rarsCriteriumMpi)
+    call mmpi_allGather(isGlobal,      isGlobalMpi)
     call mmpi_allGather(obsFov,        obsFovMpi)
     call mmpi_allGather(obsDateStamp,  obsDateStampMpi)
     call mmpi_allGather(stnIdInt,      stnIdIntMpi)
@@ -6024,13 +6464,14 @@ contains
 
       ! Find all obs within 10km
       refPosition(:) = obsPosition3dMpi(:,headerIndex1)
-      call kdtree2_r_nearest(tp=tree, qv=refPosition, r2=maxRadius, nfound=numFoundSearch, &
-                             nalloc=maxNumSearch, results=searchResults)
+      call kdtree2_r_nearest(tp=tree, qv=refPosition, r2=maxRadiusSquared, &
+                             nfound=numFoundSearch, nalloc=maxNumSearch, &
+                             results=searchResults)
       if (numFoundSearch >= maxNumSearch) then
-        call utl_abort('thn_tovsFilt: the parameter maxNumSearch must be increased')
+        call utl_abort('thn_removeRarsDuplicates: the parameter maxNumSearch must be increased')
       end if
       if (numFoundSearch == 0) then
-        call utl_abort('thn_tovsFilt: no match found. This should not happen!!!')
+        call utl_abort('thn_removeRarsDuplicates: no match found. This should not happen!!!')
       end if
 
       ! Loop over all of these nearby locations
@@ -6044,7 +6485,7 @@ contains
         ! pas s'y fier.
         ! Il faut comparer le temps de la reception des
         ! donnees
-        if ( centreOrigMpi(headerIndex1) /= centreOrigMpi(headerIndex2) ) then
+        if ( rarsCriteriumMpi(headerIndex1) /= rarsCriteriumMpi(headerIndex2) ) then
           if ( obsFovMpi(headerIndex1) == obsFovMpi(headerIndex2) ) then
             if ( all(stnIdIntMpi(:,headerIndex1) ==  stnIdIntMpi(:,headerIndex2)) ) then
 
@@ -6057,17 +6498,14 @@ contains
               if ( abs(dlhours) <= 0.1 ) then
 
                 ! si l'element_i est global, on doit le garder et rejeter l'element_j
-                global1 = any(centreOrigGlobal(:) == centreOrigMpi(headerIndex1))
-                if (global1) then
+                if (isGlobalMpi(headerIndex1)) then
                   validMpi(headerIndex2) = .false.
                 else
                   ! toutefois, ca ne signifie pas que l'element_j est un rars
                   ! VERIFIER SI LA STATION 2 EST RARS
-                  global2 = any(centreOrigGlobal(:) == centreOrigMpi(headerIndex2))
-
                   ! Si l'element_j est global, rejeter l'element_i
                   ! Si les 2 elements sont rars, garder le 1er
-                  if (global2) then
+                  if (isGlobalMpi(headerIndex2)) then
                     validMpi(headerIndex1) = .false.
                     cycle HEADER1
                   else
@@ -6092,8 +6530,10 @@ contains
 
     deallocate(obsPosition3d)
     deallocate(obsPosition3dMpi)
-    deallocate(centreOrig)
-    deallocate(centreOrigMpi)
+    deallocate(rarsCriterium)
+    deallocate(rarsCriteriumMpi)
+    deallocate(isGlobal)
+    deallocate(isGlobalMpi)
     deallocate(obsFov)
     deallocate(obsFovMpi)
     deallocate(obsDateStamp)
@@ -6116,7 +6556,7 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_obs), intent(inout) :: obsdat
+    type(struct_obs), intent(inout) :: obsdat  ! obsSpace data object
     integer,          intent(in)    :: deltax
     integer,          intent(in)    :: deltmax
 
@@ -6148,8 +6588,8 @@ contains
     real(4), allocatable :: obsDistanceMpi(:)
     logical, allocatable :: valid(:), validMpi(:)
     character(len=5)     :: stnIdTrim
-    character(len=12)    :: stnId, stnidList(numStnIdMax)
-    character(len=12), allocatable :: stnIdGrid(:,:,:)
+    character(len=obs_stnidLength) :: stnId, stnidList(numStnIdMax)
+    character(len=obs_stnidLength), allocatable :: stnIdGrid(:,:,:)
 
     write(*,*)
     write(*,*) 'thn_scatByLatLonBoxes: Starting'
@@ -6232,9 +6672,13 @@ contains
       gridLats(latIndex) = (latIndex*180./numLat) - 90.
       gridLatsMid(latIndex) = gridLats(latIndex) - (90./numLat)
       if (gridLats(latIndex) <= 0.0) then
-        latInRadians = gridLats(latIndex) * MPC_PI_R8 / 180.
+        ! TODO: simplify the floating point precision conversions
+        !     latInRadians = gridLats(latIndex) * MPC_PI_R4 / 180.
+        latInRadians = real( real(gridLats(latIndex),8) * MPC_PI_R8 / 180.0d0, 4)
       else
-        latInRadians = gridLats(latIndex-1) * MPC_PI_R8 / 180.
+        ! TODO: simplify the floating point precision conversions
+        !     latInRadians = gridLats(latIndex-1) * MPC_PI_R4 / 180.
+        latInRadians = real( real(gridLats(latIndex-1),8) * MPC_PI_R8 / 180.0d0, 4)
       end if
       distance = lonLength * cos(latInRadians)
       numGridLons(latIndex) = nint(distance/deltax)
@@ -6600,7 +7044,7 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_obs), intent(inout) :: obsdat
+    type(struct_obs), intent(inout) :: obsdat  ! obsSpace data object
     integer,          intent(in)    :: deltax
     integer,          intent(in)    :: deltrad
 
@@ -6625,8 +7069,8 @@ contains
     integer, allocatable :: stnIdInt(:,:), stnIdIntMpi(:,:), numChannel(:), numChannelMpi(:)
     real(4), allocatable :: obsCloudMpi(:,:), obsAngleMpi(:), obsDistanceMpi(:)
     logical, allocatable :: valid(:), validMpi(:), channelAssim(:,:), channelAssimMpi(:,:)
-    character(len=12) :: stnId
-    character(len=12), allocatable :: stnIdGrid(:,:,:)
+    character(len=obs_stnidLength) :: stnId
+    character(len=obs_stnidLength), allocatable :: stnIdGrid(:,:,:)
 
     write(*,*)
     write(*,*) 'thn_csrByLatLonBoxes: Starting'
@@ -6703,9 +7147,13 @@ contains
     do latIndex = 1, numLat
       gridLats(latIndex) = (latIndex*180./numLat) - 90.
       if (gridLats(latIndex) <= 0.0) then
-        latInRadians = gridLats(latIndex) * MPC_PI_R8 / 180.
+        ! TODO: simplify the floating point precision conversions
+        !     latInRadians = gridLats(latIndex) * MPC_PI_R4 / 180.
+        latInRadians = real( real(gridLats(latIndex),8) * MPC_PI_R8 / 180.0d0, 4)
       else
-        latInRadians = gridLats(latIndex-1) * MPC_PI_R8 / 180.
+        ! TODO: simplify the floating point precision conversions
+        !     latInRadians = gridLats(latIndex-1) * MPC_PI_R4 / 180.
+        latInRadians = real( real(gridLats(latIndex-1),8) * MPC_PI_R8 / 180.0d0, 4)
       end if
       distance = lonLength * cos(latInRadians)
       numGridLons(latIndex) = nint(distance/deltax)
@@ -6774,7 +7222,7 @@ contains
       if (.not. valid(headerIndex)) cycle HEADER2
 
       ! get the zenith angle
-      obsAngle(headerIndex) = obs_headElem_r(obsdat, OBS_SZA, headerIndex)
+      obsAngle(headerIndex) = real(obs_headElem_r(obsdat, OBS_SZA, headerIndex),4)
 
       ! Keep obs only if at least one channel not rejected based on tests in suprep
       valid(headerIndex) = .false.
@@ -6815,7 +7263,7 @@ contains
             cycle CHANNELS
           end if
         end do BODY2
-        if (obsCloud(channelIndex, headerIndex) == -1.0) then
+        if ( utl_isEqual(obsCloud(channelIndex, headerIndex),-1.0) ) then
           call utl_abort('thn_csrByLatLonBoxes: could not find cloud fraction in obsSpaceData')
         end if
       end do CHANNELS
@@ -6908,10 +7356,10 @@ contains
 
             ! en cas d'egalite de l'angle,
             ! choisir le profil le plus pres du centre de la boite
-            if ( ( obsAngleMpi(headerIndex) ==  &
-                   angleGrid(latIndex,lonIndex,stepIndex) ) .and. &
-                 ( obsDistanceMpi(headerIndex) >  &
-                   distanceGrid(latIndex,lonIndex,stepIndex) ) ) change = .false.
+            if ( utl_isEqual(obsAngleMpi(headerIndex),angleGrid(latIndex,lonIndex,stepIndex)) .and. &
+                 ( obsDistanceMpi(headerIndex) > distanceGrid(latIndex,lonIndex,stepIndex) ) ) then
+              change = .false.
+            end if
 
           ! si le profil actuel est du meme instrument que celui deja considere
           ! choisir celui dont tous les canaux assimiles ont respectivement
@@ -7039,7 +7487,7 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_obs), intent(inout) :: obsdat
+    type(struct_obs), intent(inout) :: obsdat            ! obsSpace data object
     logical,          intent(in)    :: removeUnCorrected
     integer,          intent(in)    :: deltmax
     integer,          intent(in)    :: deltax
@@ -7072,7 +7520,7 @@ contains
     integer :: obsLonBurpFile, obsLatBurpFile
     integer, parameter :: numStnIdMax = 10
     integer :: numStnId, stnIdIndexFound, stnIdIndex, countMpi, numObsStnId(numStnIdMax)
-    character(len=12) :: stnid, stnidList(numStnIdMax)
+    character(len=obs_stnidLength)   :: stnid, stnidList(numStnIdMax)
     character(len=codtyp_name_length) :: instrumName
 
     instrumName = codtyp_get_name(codtyp)
@@ -7221,9 +7669,13 @@ contains
     do latIndex = 1, numLat
       gridLats(latIndex) = (latIndex*180./numLat) - 90.
       if ( gridLats(latIndex) <= 0.0 ) then
-        latInRadians = gridLats(latIndex) * MPC_PI_R8 / 180.
+        ! TODO: simplify the floating point precision conversions
+        !     latInRadians = gridLats(latIndex) * MPC_PI_R4 / 180.
+        latInRadians = real( real(gridLats(latIndex),8) * MPC_PI_R8 / 180.0d0, 4)
       else
-        latInRadians = gridLats(latIndex-1) * MPC_PI_R8 / 180.
+        ! TODO: simplify the floating point precision conversions
+        !     latInRadians = gridLats(latIndex-1) * MPC_PI_R4 / 180.
+        latInRadians = real( real(gridLats(latIndex-1),8) * MPC_PI_R8 / 180.0d0, 4)
       end if
       length = lonLength * cos(latInRadians)
       numGridLons(latIndex)   = nint(length/deltax)
@@ -7292,10 +7744,10 @@ contains
       lonBoxCenterInDegrees = (360. / numGridLons(latBinIndex)) * (lonBinIndex - 0.5)
       obsLat = (obsLatBurpFile - 9000.) / 100.
       obsLon = obsLonBurpFile / 100.
-      distance = 1.0d-3 * phf_calcDistance(MPC_RADIANS_PER_DEGREE_R8 * latBoxCenterInDegrees, &
-                                           MPC_RADIANS_PER_DEGREE_R8 * lonBoxCenterInDegrees, &
-                                           MPC_RADIANS_PER_DEGREE_R8 * obsLat, &
-                                           MPC_RADIANS_PER_DEGREE_R8 * obsLon )
+      distance = real(1.0d-3 * phf_calcDistance(MPC_RADIANS_PER_DEGREE_R8 * latBoxCenterInDegrees, &
+                                                MPC_RADIANS_PER_DEGREE_R8 * lonBoxCenterInDegrees, &
+                                                MPC_RADIANS_PER_DEGREE_R8 * obsLat, &
+                                                MPC_RADIANS_PER_DEGREE_R8 * obsLon ), 4)
 
       ! Apply thinning criteria
       keepThisObs = .false.
@@ -7521,16 +7973,16 @@ contains
   end function thn_separation
 
   !--------------------------------------------------------------------------
-  ! thn_thinSatSST
+  ! thn_tinSatSST
   !--------------------------------------------------------------------------
-  subroutine thn_thinSatSST(obsData)
+  subroutine thn_thinSatSST(obsdat)
     !
     !:Purpose: Main subroutine for thinning of satellite SST obs.
     !
     implicit none
 
     ! Arguments:
-    type(struct_obs), intent(inout) :: obsData
+    type(struct_obs), intent(inout) :: obsdat  ! obsSpaceData object
 
     ! Locals:
     integer :: ierr
@@ -7538,23 +7990,23 @@ contains
     integer :: dataSetSSTIndex, numberDataSetSST
 
     ! Namelist variables:
-    logical :: doThinning                             ! if false, we return immediately
-    integer :: numTimesteps                           ! thinning number of timesteps
-    integer :: deltmax                                ! maximum time difference (in minutes)
-    real(4) :: fractionGridCell                       ! keep data only inside a fraction of the grid cell size
-    character(len=10) :: dataSetSST(maxNumDataSetSST) ! array of SST dataset names considered in thinning
+    logical                        :: doThinning                   ! if false, we return immediately
+    integer                        :: numTimesteps                 ! thinning number of timesteps
+    integer                        :: deltmax                      ! maximum time difference (in minutes)
+    real(4)                        :: fractionGridCell             ! keep data only inside a fraction of the grid cell size
+    character(len=obs_stnidLength) :: dataSetSST(maxNumDataSetSST) ! array of SST dataset names considered in thinning
 
     namelist /thin_satSST/doThinning, numTimesteps, deltmax, fractionGridCell, dataSetSST
 
-    ! set default values for namelist variables
+    ! Return if no SST obs
+    if (.not. obs_famExist(obsdat, 'OS')) return
+
+    ! Set default values for namelist variables
     doThinning        = .false.
     numTimesteps      = 5
     deltmax           = 90
     fractionGridCell  = 1.0
     dataSetSST(:)     = ''
-
-    ! return if no SST obs
-    if (.not. obs_famExist(obsData, 'TM')) return
 
     ! Read the namelist for Surface observations (if it exists)
     if (utl_isNamelistPresent('thin_satSST', './flnml')) then
@@ -7578,19 +8030,27 @@ contains
       numberDataSetSST = numberDataSetSST + 1
     end do
 
-    write(*,*)''
+    write(*,*)
     if (numberDataSetSST > 0) then
-      write(*,*) 'thn_thinSurface: satellite SST datasets considered in thinning: '
+      write(*,*) 'thn_thinSatSST: satellite SST datasets considered in thinning: '
       do dataSetSSTIndex = 1, numberDataSetSST
         write(*,'(i5,a)') dataSetSSTIndex, trim(dataSetSST(dataSetSSTIndex))
       end do
     end if
 
     call utl_tmg_start(114,'--ObsThinning')
+
+    ! Do thinning for each type of SST satellite data as identified by 'stid'
     do dataSetSSTIndex = 1, numberDataSetSST
-      call thn_satelliteSSTByGridCell(obsData, dataSetSST(dataSetSSTIndex), &
+      call thn_satelliteSSTByGridCell(obsdat, dataSetSST(dataSetSSTIndex), &
                                       numTimesteps, deltmax, fractionGridCell)
     end do
+    call msg_memUsage('thn_thinSatSST')
+
+    ! Do super-obing if it is activated through the namelist
+    call thn_superObs(obsdat, 'OS', codtyp_get_codtyp('satob'), bufr_sst)
+    call msg_memUsage('thn_thinSatSST')
+
     call utl_tmg_stop(114)
 
   end subroutine thn_thinSatSST
@@ -7598,7 +8058,7 @@ contains
   !--------------------------------------------------------------------------
   ! thn_satelliteSSTByGridCell
   !--------------------------------------------------------------------------
-  subroutine thn_satelliteSSTByGridCell(obsData, dataSet, numTimesteps, deltmax, fractionGridCell)
+  subroutine thn_satelliteSSTByGridCell(obsdat, dataSet, numTimesteps, deltmax, fractionGridCell)
     !
     !:Purpose: thinning satellite SST data by grid cells.
     !          Set bit 11 of obs_flg on observations that are to be rejected.
@@ -7609,7 +8069,7 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_obs), intent(inout) :: obsData          ! obsSpace data object
+    type(struct_obs), intent(inout) :: obsdat           ! obsSpace data object
     character(len=*), intent(in)    :: dataSet          ! station ID (id_stn variable in SQLite obs.files)
     integer         , intent(in)    :: numTimesteps     ! thinning number of timesteps
     integer         , intent(in)    :: deltmax          ! maximum time difference (in minutes)
@@ -7617,7 +8077,7 @@ contains
 
     ! Locals:
     type(struct_hco), pointer :: hco_thinning
-    integer :: headerIndexBeg, headerIndexEnd
+    integer :: headerIndexBeg, headerIndexEnd, bodyIndexBeg, bodyIndexEnd
     integer :: lonIndex, latIndex, stepIndex, codeType
     integer :: obsLonIndex, obsLatIndex, obsStepIndex
     integer :: numHeader, numHeaderMaxMpi, headerIndex, bodyIndex
@@ -7628,13 +8088,14 @@ contains
     real(8) :: deltaLon, deltaLat, deltaLatCell, deltaLonCell
     real(4) :: obsDistance, sizeGridCell
     integer :: medianIndex
-    logical :: llok
+    logical :: sstFound
     real(4), allocatable :: lonGrid(:), latGrid(:)
     logical, allocatable :: valid(:), validMpi(:)
     integer, allocatable :: obsLonIndexVec(:), obsLonIndexMpi(:)
     integer, allocatable :: obsLatIndexVec(:), obsLatIndexMpi(:)
     integer, allocatable :: obsTimeIndexVec(:), obsTimeIndexMpi(:)
     real(4), allocatable :: obsSST(:), obsSSTMpi(:)
+    character(len=obs_stnidLength) :: stnID
     type countSatSSTdataType
       integer              :: numObs         ! number of data inside each grid cell
       real(4), allocatable :: dataVec(:)     ! vector of data inside each grid cell
@@ -7646,7 +8107,7 @@ contains
     write(*,*) 'thn_satelliteSSTByGridCell: Starting satellite SST data thinning for sensor: ', trim(dataSet)
     write(*,*)
 
-    numHeader = obs_numHeader(obsData)
+    numHeader = obs_numHeader(obsdat)
     call mmpi_allReduce(numHeader, numHeaderMaxMpi, mmpi_max)
 
     allocate(valid(numHeaderMaxMpi))
@@ -7654,20 +8115,33 @@ contains
 
     ! count satellite SST data of the current sensor (id_stn)
     satSSTCount = 0
-    do headerIndex = 1, numHeader
-      bodyIndex = obs_headElem_i(obsData, obs_rln, headerIndex)
-      llok = (obs_bodyElem_i(obsData, obs_ass, bodyIndex) == obs_assimilated)
-      if (.not. llok) cycle
-      obsVarno  = obs_bodyElem_i(obsData, obs_vnm, bodyIndex)
-      if (obsVarno /= bufr_sst) cycle
-      codeType = obs_headElem_i(obsData, obs_ity, headerIndex)
-      if (codeType /= codtyp_get_codtyp('satob')) cycle
+    HEADER0: do headerIndex = 1, numHeader
+      ! Check values of obs_ity and stid
+      codeType = obs_headElem_i(obsdat, obs_ity, headerIndex)
+      if (codeType /= codtyp_get_codtyp('satob')) cycle HEADER0
+      stnID = obs_elem_c(obsdat, 'STID' , headerIndex)
+      if (trim(stnID) /= trim(dataSet)) cycle HEADER0
 
-      if (trim(obs_elem_c(obsData, 'STID' , headerIndex)) == trim(dataSet)) then
-        satSSTCount = satSSTCount + 1
-        valid(headerIndex) = .true.
-      end if
-    end do
+      ! Find bodyIndex for SST obs
+      bodyIndexBeg = obs_headElem_i(obsdat, obs_rln, headerIndex)
+      bodyIndexEnd = obs_headElem_i(obsdat, obs_nlv, headerIndex) + bodyIndexBeg - 1
+      sstFound = .false.
+      BODY0: do bodyIndex = bodyIndexBeg, bodyIndexEnd
+        obsVarno  = obs_bodyElem_i(obsdat, obs_vnm, bodyIndex)
+        if (obsVarno == bufr_sst) then
+          sstFound = .true.
+          exit BODY0
+        end if
+      end do BODY0
+      if (.not. sstFound) cycle HEADER0
+
+      ! Check values of obs_flg
+      if (flg_flagIsOn(obsdat, bodyIndex, flg_09rejBgck)) cycle HEADER0
+
+      satSSTCount = satSSTCount + 1
+      valid(headerIndex) = .true.
+
+    end do HEADER0
 
     ! Return if no satellite SST obs to thin
     allocate(validMpi(numHeaderMaxMpi * mmpi_nprocs))
@@ -7692,8 +8166,8 @@ contains
     ! Setup thinning grid parameters
     allocate(lonGrid(hco_thinning%ni))
     allocate(latGrid(hco_thinning%nj))
-    lonGrid(:) = hco_thinning%lon(:) * MPC_DEGREES_PER_RADIAN_R8
-    latGrid(:) = hco_thinning%lat(:) * MPC_DEGREES_PER_RADIAN_R8
+    lonGrid(:) = real(hco_thinning%lon(:)*MPC_DEGREES_PER_RADIAN_R8,4)
+    latGrid(:) = real(hco_thinning%lat(:)*MPC_DEGREES_PER_RADIAN_R8,4)
     allocate(dataGrid(hco_thinning%nj, hco_thinning%ni))
 
     ! Allocate vectors
@@ -7714,26 +8188,39 @@ contains
     obsTimeIndexVec(:) = 0
     obsSST(:) = 0.
 
-    HEADER: do headerIndex = 1, numHeader
-      bodyIndex = obs_headElem_i(obsData, obs_rln, headerIndex)
-      llok = (obs_bodyElem_i(obsData, obs_ass, bodyIndex) == obs_assimilated)
-      if (.not. llok) cycle HEADER
-      obsVarno  = obs_bodyElem_i(obsData, obs_vnm, bodyIndex)
-      if (obsVarno /= bufr_sst) cycle HEADER
-      codeType = obs_headElem_i(obsData, obs_ity, headerIndex)
-      if (codeType /= codtyp_get_codtyp('satob')) cycle HEADER
-      if (trim(obs_elem_c(obsData, 'STID' , headerIndex)) /= trim(dataSet)) cycle HEADER
+    HEADER1: do headerIndex = 1, numHeader
+      ! Check values of obs_ity and stid
+      codeType = obs_headElem_i(obsdat, obs_ity, headerIndex)
+      if (codeType /= codtyp_get_codtyp('satob')) cycle HEADER1
+      stnID = obs_elem_c(obsdat, 'STID' , headerIndex)
+      if (trim(stnID) /= trim(dataSet)) cycle HEADER1
+
+      ! Find bodyIndex for SST obs
+      bodyIndexBeg = obs_headElem_i(obsdat, obs_rln, headerIndex)
+      bodyIndexEnd = obs_headElem_i(obsdat, obs_nlv, headerIndex) + bodyIndexBeg - 1
+      sstFound = .false.
+      BODY1: do bodyIndex = bodyIndexBeg, bodyIndexEnd
+        obsVarno  = obs_bodyElem_i(obsdat, obs_vnm, bodyIndex)
+        if (obsVarno == bufr_sst) then
+          sstFound = .true.
+          exit BODY1
+        end if
+      end do BODY1
+      if (.not. sstFound) cycle HEADER1
+
+      ! Check values of obs_flg
+      if (flg_flagIsOn(obsdat, bodyIndex, flg_09rejBgck)) cycle HEADER1
 
       ! find time difference
-      obsDate = obs_headElem_i(obsData, obs_dat, headerIndex)
-      obsTime = obs_headElem_i(obsData, obs_etm, headerIndex)
+      obsDate = obs_headElem_i(obsdat, obs_dat, headerIndex)
+      obsTime = obs_headElem_i(obsdat, obs_etm, headerIndex)
       call tim_getStepObsIndex(obsStepIndex_r8, tim_getDatestamp(), obsDate, obsTime, numTimesteps)
       obsStepIndex = nint(obsStepIndex_r8)
 
       ! reject observations that are outside the assimilation window
       if (obsStepIndex < 1 .or. obsStepIndex > numTimesteps) then
         valid(headerIndex) = .false.
-        cycle HEADER
+        cycle HEADER1
       end if
 
       if (numTimesteps == 1) then
@@ -7746,20 +8233,17 @@ contains
       ! check time window
       if (delMinutes > deltmax) then
         valid(headerIndex) = .false.
-        cycle HEADER
+        cycle HEADER1
       end if
 
-      obsVarno = obs_bodyElem_i(obsData, obs_vnm, bodyIndex)
-
-      if (flg_flagIsOn(obsData, bodyIndex, flg_09rejBgck)) cycle HEADER
-
-      obsSST(headerIndex) = obs_bodyElem_r(obsData, obs_var, bodyIndex)
+      obsSST(headerIndex) = real(obs_bodyElem_r(obsdat, obs_var, bodyIndex),4)
 
       ! obs lat and lon in degrees
-      obsLon = obs_headElem_r(obsData, obs_lon, headerIndex) * MPC_DEGREES_PER_RADIAN_R8
-      obsLat = obs_headElem_r(obsData, obs_lat, headerIndex) * MPC_DEGREES_PER_RADIAN_R8
+      obsLon = obs_headElem_r(obsdat, obs_lon, headerIndex) * MPC_DEGREES_PER_RADIAN_R8
+      obsLat = obs_headElem_r(obsdat, obs_lat, headerIndex) * MPC_DEGREES_PER_RADIAN_R8
       ! latitude index
       deltaLat = abs(latGrid(1) - obsLat)
+      deltaLatCell = abs(latGrid(2) - latGrid(1))
       obsLatIndex = 1
       do latIndex = 2, hco_thinning%nj
         if (abs(latGrid(latIndex) - obsLat) < deltaLat) then
@@ -7771,6 +8255,7 @@ contains
 
       ! longitude index
       deltaLon = abs(lonGrid(1) - obsLon)
+      deltaLonCell = abs(lonGrid(2) - lonGrid(1))
       obsLonIndex = 1
       do lonIndex = 2, hco_thinning%ni
         if (abs(lonGrid(lonIndex) - obsLon) < deltaLon) then
@@ -7783,13 +8268,13 @@ contains
       obsLatIndexVec(headerIndex) = obsLatIndex
       obsLonIndexVec(headerIndex) = obsLonIndex
       obsTimeIndexVec(headerIndex) = obsStepIndex
-      obsDistance  = sqrt(deltaLon**2 + deltaLat**2)
-      sizeGridCell = sqrt(deltaLonCell**2 + deltaLatCell**2)
+      obsDistance  = real(sqrt(deltaLon**2 + deltaLat**2),4)
+      sizeGridCell = real(sqrt(deltaLonCell**2 + deltaLatCell**2),4)
 
       ! reject data that are farther than the given fraction of the size of grid cell
       if (obsDistance > sizeGridCell * fractionGridCell) valid(headerIndex) = .false.
 
-    end do HEADER
+    end do HEADER1
 
     ! Make all inputs to the following tests mpiglobal
     call mmpi_allGather(valid,           validMpi)
@@ -7820,15 +8305,15 @@ contains
 
       ! Fill out vectors of data and header indexes inside each grid cell
       dataGrid(:,:)%numObs = 0 ! to reuse it as a counter that should be differentiated for each lat-lon cell
-      do headerIndex = 1, numHeaderMaxMpi * mmpi_nprocs
-        if (.not. validMpi(headerIndex)) cycle
-        if (obsTimeIndexMpi(headerIndex) /= stepIndex) cycle
+      HEADER2: do headerIndex = 1, numHeaderMaxMpi * mmpi_nprocs
+        if (.not. validMpi(headerIndex)) cycle HEADER2
+        if (obsTimeIndexMpi(headerIndex) /= stepIndex) cycle HEADER2
         latIndex = obsLatIndexMpi(headerIndex)
         lonIndex = obsLonIndexMpi(headerIndex)
         dataGrid(latIndex, lonIndex)%numObs = dataGrid(latIndex, lonIndex)%numObs + 1
         dataGrid(latIndex, lonIndex)%dataVec(dataGrid(latIndex, lonIndex)%numObs) = obsSSTMpi(headerIndex)
         dataGrid(latIndex, lonIndex)%headerIndex(dataGrid(latIndex, lonIndex)%numObs) = headerIndex
-      end do
+      end do HEADER2
 
       ! Compute median inside each grid cell and keep only this observation, rejecting all the others
       do lonIndex = 1, hco_thinning%ni
@@ -7865,21 +8350,33 @@ contains
     write(*,*)
 
     ! Modify the flags for rejected observations
-    do headerIndex = 1, numHeader
-      ! skip observation if we're not supposed to consider it
-      bodyIndex = obs_headElem_i(obsData, obs_rln, headerIndex)
-      llok = (obs_bodyElem_i(obsData, obs_ass, bodyIndex) == obs_assimilated)
-      if (.not. llok) cycle
-      obsVarno  = obs_bodyElem_i(obsData, obs_vnm, bodyIndex)
-      if (obsVarno /= bufr_sst) cycle
-      codeType = obs_headElem_i(obsData, obs_ity, headerIndex)
-      if (codeType /= codtyp_get_codtyp('satob')) cycle
-      if (trim(obs_elem_c(obsData, 'STID' , headerIndex)) /= trim(dataSet)) cycle
+    HEADER3: do headerIndex = 1, numHeader
+      ! Check values of obs_ity and stid
+      codeType = obs_headElem_i(obsdat, obs_ity, headerIndex)
+      if (codeType /= codtyp_get_codtyp('satob')) cycle HEADER3
+      stnID = obs_elem_c(obsdat, 'STID' , headerIndex)
+      if (trim(stnID) /= trim(dataSet)) cycle HEADER3
+
+      ! Find bodyIndex for SST obs
+      bodyIndexBeg = obs_headElem_i(obsdat, obs_rln, headerIndex)
+      bodyIndexEnd = obs_headElem_i(obsdat, obs_nlv, headerIndex) + bodyIndexBeg - 1
+      sstFound = .false.
+      BODY3: do bodyIndex = bodyIndexBeg, bodyIndexEnd
+        obsVarno  = obs_bodyElem_i(obsdat, obs_vnm, bodyIndex)
+        if (obsVarno == bufr_sst) then
+          sstFound = .true.
+          exit BODY3
+        end if
+      end do BODY3
+      if (.not. sstFound) cycle HEADER3
+
+      ! Check values of obs_flg
+      if (flg_flagIsOn(obsdat, bodyIndex, flg_09rejBgck)) cycle HEADER3
 
       if (.not. valid(headerIndex)) then
-        call flg_setFlag(obsData, bodyIndex, flg_11rejSelect)
+        call flg_setFlag(obsdat, bodyIndex, flg_11rejSelect)
       end if
-    end do
+    end do HEADER3
 
     ! Deallocation
     deallocate(valid)
@@ -7900,5 +8397,790 @@ contains
     write(*,*)
 
   end subroutine thn_satelliteSSTByGridCell
+
+  !--------------------------------------------------------------------------
+  ! thn_superObs
+  !--------------------------------------------------------------------------
+  subroutine thn_superObs(obsDat, obsFamily, codtyp, elementID)
+    !
+    !:Purpose: Combine, usually by averaging, nearby observations to
+    !          produce superObs
+    !
+    implicit none
+
+    ! Arguments:
+    type(struct_obs),  intent(inout) :: obsDat          ! obsSpace data object
+    character(len=*),  intent(in)    :: obsFamily       ! the obs family to be treated
+    integer,           intent(in)    :: codtyp          ! the code type to be treated
+    integer,           intent(in)    :: elementID       ! the element ID to be treated
+
+    ! Locals:
+    integer              :: headerIndex, headerIndex2, numHeader, numHeaderMaxMpi
+    integer              :: bodyIndex, bodyIndexGoodObs, bodyIndexSuperObs
+    integer              :: channel, channelIndex, numChannels
+    integer              :: numGoodObs, numSuperObs, numThinObs, numAverageObs, numAverageObsMean
+    integer              :: obsDate, obsTime, imode, ierr
+    real(8)              :: obsLonInRad, obsLatInRad, refDeltaHours, obsValueSuper, obsStepIndex_r8
+    logical              :: checkChannel
+    logical, save        :: firstCall = .true.
+    integer, allocatable :: obsDateStamp(:), obsDateStampMpi(:)
+    integer, allocatable :: channels(:)
+    real(8), allocatable :: obsValue(:), obsValueMpi(:)
+    real(4), allocatable :: obsLonInDeg(:), obsLatInDeg(:), obsLonInDegMpi(:), obsLatInDegMpi(:)
+    character(len=obs_stnidLength), allocatable :: obsStnId(:), obsStnIdMpi(:)
+
+    type(kdtree2), pointer    :: tree
+    integer, parameter        :: maxNumSearch = 5000
+    integer                   :: numFoundSearch, resultIndex
+    type(kdtree2_result), allocatable :: searchResults(:)
+    real(kdkind)              :: maxRadiusSquared
+    real(kdkind)              :: refPosition(3)
+    real(kdkind), allocatable :: obsPosition3d(:,:), obsPosition3dMpi(:,:)
+
+    ! Namelist variables
+    real(8), save           :: averagingRadius ! the radius used for combining obs (in km)
+    real(8), save           :: maxDeltaHours   ! the max time difference for combining obs
+    character(len=20), save :: averageType     ! the type of "averaging" to perform
+    logical, save           :: writeDiagnostics
+
+    namelist /thin_superObs/averagingRadius, maxDeltaHours, averageType, writeDiagnostics
+
+    ! This first version is only designed to work to radiance observations
+    if (trim(obsFamily) /= 'TO' .and. trim(obsFamily) /= 'OS') then
+      call utl_abort('thn_superObs: Currently only radiance and SST observations are supported')
+    end if
+
+    ! Return immediately if no namelist is present - no superobing is done
+    if (.not. utl_isNamelistPresent('thin_superObs', './flnml')) then
+      return
+    end if
+
+    ! First check if any obs will likely be treated in this call
+    numGoodObs = 0
+    call obs_set_current_header_list(obsdat, trim(obsFamily))
+    HEADER0: do
+      headerIndex = obs_getHeaderIndex(obsdat)
+      if (headerIndex < 0) exit HEADER0
+
+      if (codtyp /= obs_headElem_i(obsdat, obs_ity, headerIndex)) cycle HEADER0
+
+      ! Find bodyIndex for this headerIndex
+      call obs_set_current_body_list(obsdat, headerIndex)
+      BODY0: do
+        bodyIndex = obs_getBodyIndex(obsdat)
+        if (bodyIndex < 0) exit BODY0
+        if (obs_bodyElem_i(obsdat, obs_vnm, bodyIndex) /= elementID) cycle BODY0
+        ! Consider all "good" obs, including those removed by thinning
+        if (.not. flg_flagIsOn('OR',obsdat, bodyIndex, rejectFlagsExcept11)) then
+          numGoodObs = numGoodObs + 1
+        end if
+      end do BODY0
+    end do HEADER0
+    if (numGoodObs == 0) then
+      write(*,*) 'thn_superObs: no observations with this codtyp/elementID'
+      return
+    end if
+
+    ! Only for radiance observations, determine list of channels
+    if (elementID == bufr_nbt3) then
+
+      ! Get the list of channels for this codtyp/elementID
+      allocate(channels(tvs_maxNumberOfChannels))
+      call getChannels(obsdat, channels, numChannels, codtyp, elementID)
+      if (numChannels > 0) then
+        if (mmpi_myid == 0) then
+          write(*,*) 'thin_superObs: will compute superobs for codtyp, elementID = ', codtyp, elementID
+          write(*,*) 'thin_superObs: number of channels to be processed: ', numChannels
+          if (numChannels < 30) then
+            write(*,*) 'thin_superObs: channel list = ', channels(1:numChannels)
+          else
+            write(*,*) 'thin_superObs: channel list is very long, first 30 = ', channels(1:30)
+          end if
+        end if
+      else
+        deallocate(channels)
+        return
+      end if
+      checkChannel = .true.
+
+    else
+
+      ! For non-radiance obs set channel list to missing (will be ignored)
+      numChannels = 1
+      allocate(channels(numChannels))
+      channels(1) = mpc_missingValue_int
+      checkChannel = .false.
+
+    end if
+
+    ! Only read namelist on the first call
+    if (firstCall) then
+      ! namelist default values
+      averagingRadius  = -1.0d0
+      maxDeltaHours    = -1.0d0
+      averageType      = 'average'
+      writeDiagnostics = .false.
+
+      ! Read the namelist for super observations
+      call utl_tmg_start(181,'low-level--readNML')
+      read(utl_flnml, nml = thin_superObs, iostat = ierr)
+      if (ierr /= 0) call utl_abort('thn_superObs: Error reading namelist')
+      if (mmpi_myid == 0) write(*, nml = thin_superObs)
+      call utl_tmg_stop(181)
+      firstCall = .false.
+
+      if (trim(averageType) /= 'average') then
+        call utl_abort('thn_superObs: Only averageType="average" is implemented')
+      end if
+
+    end if
+
+    if (averagingRadius <= 0.0d0) then
+      write(*,*) 'thn_superObs: averagingRadius is non-positive, no superobing is done'
+      return
+    end if
+    maxRadiusSquared = (averagingRadius * 1000.d0)**2 ! convert from km to m2
+
+    numHeader = obs_numHeader(obsdat)
+    call mmpi_allReduce(numHeader, numHeaderMaxMpi, mmpi_max)
+
+    allocate(obsPosition3d(3,numHeaderMaxMpi))
+    allocate(obsValue(numHeaderMaxMpi))
+    allocate(obsDateStamp(numHeaderMaxMpi))
+    allocate(obsStnId(numHeaderMaxMpi))
+
+    allocate(obsPosition3dMpi(3,numHeaderMaxMpi*mmpi_nprocs))
+    allocate(obsValueMpi(numHeaderMaxMpi*mmpi_nprocs))
+    allocate(obsDateStampMpi(numHeaderMaxMpi*mmpi_nprocs))
+    allocate(obsStnIdMpi(numHeaderMaxMpi*mmpi_nprocs))
+
+    if (writeDiagnostics) then
+      allocate(obsLonInDeg(numHeaderMaxMpi))
+      allocate(obsLatInDeg(numHeaderMaxMpi))
+      allocate(obsLonInDegMpi(numHeaderMaxMpi*mmpi_nprocs))
+      allocate(obsLatInDegMpi(numHeaderMaxMpi*mmpi_nprocs))
+    end if
+
+    CHANNEL_LOOP: do channelIndex = 1, numChannels
+      channel = channels(channelIndex)
+
+      ! Initialize some arrays
+      obsPosition3d(:,:)    = 0.0d0 ! (at the center of Earth)
+      obsPosition3dMpi(:,:) = 0.0d0
+      obsValue(:)    = 0.0d0
+      obsValueMpi(:) = 0.0d0
+      if (writeDiagnostics) then
+        obsLonInDeg(:) = 0.0
+        obsLatInDeg(:) = 0.0
+      end if
+
+      ! Loop over all "good" obs locations (thinned and not thinned)
+      ! These will be made globally available as input to superobing
+      call obs_set_current_header_list(obsdat, trim(obsFamily))
+      HEADER1: do
+        headerIndex = obs_getHeaderIndex(obsdat)
+        if (headerIndex < 0) exit HEADER1
+
+        if (codtyp /= obs_headElem_i(obsdat, obs_ity, headerIndex)) cycle HEADER1
+
+        ! Find bodyIndex for this headerIndex
+        numGoodObs = 0
+        bodyIndexGoodObs = 0
+        call obs_set_current_body_list(obsdat, headerIndex)
+        BODY1: do
+          bodyIndex = obs_getBodyIndex(obsdat)
+          if (bodyIndex < 0) exit BODY1
+
+          if (obs_bodyElem_i(obsdat, obs_vnm, bodyIndex) /= elementID) cycle BODY1
+
+          if (checkChannel) then
+            if (nint(obs_bodyElem_r(obsdat, obs_ppp, bodyIndex)) /= channel) cycle BODY1
+          end if
+
+          ! Consider all "good" obs, including those removed by thinning
+          if (.not. flg_flagIsOn('OR',obsdat, bodyIndex, rejectFlagsExcept11)) then
+            numGoodObs = numGoodObs + 1
+            bodyIndexGoodObs = bodyIndex
+          end if
+        end do BODY1
+
+        ! Check the number of observations for this headerIndex (should be 0 or 1)
+        if (numGoodObs == 0) then
+          cycle HEADER1
+        else if (numGoodObs > 1) then
+          call utl_abort('thn_superObs: Multiple observations for this headerIndex')
+        end if
+
+        ! Lat and Lon for each observation and 3D position
+        obsLonInRad = obs_headElem_r(obsdat, obs_lon, headerIndex)
+        obsLatInRad = obs_headElem_r(obsdat, obs_lat, headerIndex)
+        obsPosition3d(:,headerIndex) = kdtree2_3dPosition(obsLonInRad, obsLatInRad)
+
+        ! For diagnostics
+        if (writeDiagnostics) then
+          ! TODO: simplify the floating point precision conversions
+          !     obsLonInDeg(headerIndex) = real(obsLonInRad * mpc_degrees_per_radian_r8, 4)
+          !     obsLatInDeg(headerIndex) = real(obsLatInRad * mpc_degrees_per_radian_r8, 4)
+          ! or
+          !     obsLonInDeg(headerIndex) = real(obsLonInRad,4) * mpc_degrees_per_radian_r4
+          !     obsLatInDeg(headerIndex) = real(obsLatInRad,4) * mpc_degrees_per_radian_r4
+          obsLonInDeg(headerIndex) = real(obsLonInRad * mpc_degrees_per_radian_r8, 4)
+          obsLatInDeg(headerIndex) = real(obsLatInRad * mpc_degrees_per_radian_r8, 4)
+        end if
+
+        ! Observed value
+        obsValue(headerIndex) = obs_bodyElem_r(obsdat, obs_var, bodyIndexGoodObs)
+
+        ! Datastamp of observation
+        obsDate = obs_headElem_i(obsDat, obs_dat, headerIndex)
+        obsTime = obs_headElem_i(obsDat, obs_etm, headerIndex)
+        ierr = newdate(obsDateStamp(headerIndex), obsDate, obsTime * 10000, 3)
+
+        ! Station ID
+        obsStnId(headerIndex) = obs_elem_c(obsdat, 'STID', headerIndex)
+
+        ! Print some diagnostics
+        if (writeDiagnostics) then
+          call tim_getStepObsIndex(obsStepIndex_r8, tim_getDatestamp(), &
+                                   obsDate, obsTime, tim_nstepobs)
+          write(200+mmpi_myid,*) obsFamily, codtyp, obs_elem_c(obsdat, 'STID', headerIndex), elementID,  &
+                                 channel, headerIndex, obsLonInDeg(headerIndex),  &
+                                 obsLatInDeg(headerIndex), obsStepIndex_r8
+
+          if (.not. flg_flagIsOn('OR',obsdat, bodyIndexGoodObs, fullSetOfRejectFlags)) then
+            write(300+mmpi_myid,*) obsFamily, codtyp, obs_elem_c(obsdat, 'STID', headerIndex), elementID,  &
+                                   channel, headerIndex, obsLonInDeg(headerIndex),  &
+                                   obsLatInDeg(headerIndex), obsStepIndex_r8
+          end if
+        end if
+
+      end do HEADER1
+
+      call mmpi_allGather(obsPosition3d, obsPosition3dMpi)
+      call mmpi_allGather(obsValue,      obsValueMpi)
+      call mmpi_allGather(obsDateStamp,  obsDateStampMpi)
+      call mmpi_allGather(obsStnId,      obsStnIdMpi)
+
+      if (writeDiagnostics) then
+        call mmpi_allGather(obsLonInDeg,   obsLonInDegMpi)
+        call mmpi_allGather(obsLatInDeg,   obsLatInDegMpi)
+      end if
+
+      ! Create kdtree structure with all "good" obs locations (thinned and not thinned)
+      nullify(tree)
+      tree => kdtree2_create(obsPosition3dMpi, sort=.true., rearrange=.true.)
+
+      ! Loop over obs locations kept after thinning
+      ! These are the locations where we will compute the superobs
+      numThinObs = 0
+      numAverageObsMean = 0
+      call obs_set_current_header_list(obsdat, trim(obsFamily))
+      HEADER2: do
+        headerIndex = obs_getHeaderIndex(obsdat)
+        if (headerIndex < 0) exit HEADER2
+
+        if (codtyp /= obs_headElem_i(obsdat, obs_ity, headerIndex)) cycle HEADER2
+
+        ! Find bodyIndex for this headerIndex
+        numSuperObs = 0
+        bodyIndexSuperObs = 0
+        call obs_set_current_body_list(obsdat, headerIndex)
+        BODY2: do
+          bodyIndex = obs_getBodyIndex(obsdat)
+          if (bodyIndex < 0) exit BODY2
+
+          if (obs_bodyElem_i(obsdat, obs_vnm, bodyIndex) /= elementID) cycle BODY2
+
+          if (checkChannel) then
+            if (nint(obs_bodyElem_r(obsdat, obs_ppp, bodyIndex)) /= channel) cycle BODY2
+          end if
+
+          ! Only consider obs left over after thinning
+          if (.not. flg_flagIsOn('OR',obsdat, bodyIndex, fullSetOfRejectFlags)) then
+            numSuperObs = numSuperObs + 1
+            bodyIndexSuperObs = bodyIndex
+          end if
+        end do BODY2
+
+        ! Check the number of observations for this headerIndex (should be 0 or 1)
+        if (numSuperObs == 0) then
+          cycle HEADER2
+        else if (numSuperObs > 1) then
+          call utl_abort('thn_superObs: Multiple observations for this headerIndex')
+        end if
+
+        ! Lat and Lon for reference observation and 3D position
+        refPosition = obsPosition3d(:,headerIndex)
+
+        ! Find all "good" obs within specified radius of the reference obs
+        if (.not. allocated(searchResults)) then
+          allocate(searchResults(maxNumSearch))
+        end if
+        call kdtree2_r_nearest(tp=tree, qv=refPosition, r2=maxRadiusSquared, &
+                               nfound=numFoundSearch, nalloc=maxNumSearch, &
+                               results=searchResults)
+        if (numFoundSearch >= maxNumSearch) then
+          call utl_abort('thn_superObs: the parameter maxNumSearch must be increased')
+        end if
+        if (numFoundSearch == 0) then
+          call utl_abort('thn_superObs: no match found. This should not happen!!!')
+        end if
+
+        ! Loop over all of the found nearby locations (includes ref position)
+        numAverageObs = 0
+        obsValueSuper = 0.0d0
+        HEADER3: do resultIndex = 1, numFoundSearch
+          headerIndex2 = searchResults(resultIndex)%idx
+
+          ! Check if time difference is too large between this obs and reference obs
+          call difdatr(obsDateStamp(headerIndex),obsDateStampMpi(headerIndex2),refDeltaHours)
+          if (abs(refDeltaHours) > maxDeltaHours) then
+            cycle HEADER3
+          end if
+
+          ! Check if the stnId is the same, i.e. from the same satellite platform
+          if (trim(obsStnId(headerIndex)) /= trim(obsStnIdMpi(headerIndex2))) then
+            cycle HEADER3
+          end if
+
+          ! Include this obs in this superobs
+          if (trim(averageType) == 'average') then
+            numAverageObs = numAverageObs + 1
+            obsValueSuper = obsValueSuper + obsValueMpi(headerIndex2)
+
+            ! Write some diagnostics
+            if (writeDiagnostics) then
+              imode = -3 ! stamp to printable
+              ierr = newdate(obsDateStampMpi(headerIndex2), obsDate, obsTime, imode)
+              call tim_getStepObsIndex(obsStepIndex_r8, tim_getDatestamp(), &
+                                       obsDate, obsTime, tim_nstepobs)
+              write(100+mmpi_myid,*) obsFamily, codtyp, elementID, channel, &
+                                     headerIndex, headerIndex2, &
+                                     obsLonInDeg(headerIndex) , obsLatInDeg(headerIndex), &
+                                     obsLonInDegMpi(headerIndex2), obsLatInDegMpi(headerIndex2), &
+                                     obsValueMpi(headerIndex2), obsStepIndex_r8, trim(obsStnIdMpi(headerIndex2))
+            end if
+          end if
+
+        end do HEADER3
+
+        if (numAverageObs > 0) then
+          obsValueSuper = obsValueSuper / real(numAverageObs,8)
+          call obs_bodySet_r(obsdat, obs_var, bodyIndexSuperObs, obsValueSuper)
+        else
+          call utl_abort('thn_superObs: numAverageObs not positive')
+        end if
+
+        ! Accumulate diagnostic statistics
+        numThinObs = numThinObs + 1
+        numAverageObsMean = numAverageObsMean + numAverageObs
+
+      end do HEADER2
+
+      ! Print some diagnostics
+      if (numThinObs > 0) then
+        numAverageObsMean = numAverageObsMean / numThinObs
+      else
+        numAverageObsMean = 0
+      end if
+      write(*,*) '----------------------------------------------'
+      write(*,*) 'thn_superObs: obsFamily, codtyp, elementID, channel = ', &
+                 trim(obsFamily), codtyp, elementID, channel
+      write(*,*) 'thn_superObs: Number of locations where superObs computed (locally) = ', numThinObs
+      write(*,*) 'thn_superObs: Average number of obs used in superObs averaging = ', numAverageObsMean
+
+    end do CHANNEL_LOOP
+
+    deallocate(channels)
+    deallocate(searchResults)
+
+    deallocate(obsPosition3d)
+    deallocate(obsValue)
+    deallocate(obsDateStamp)
+    deallocate(obsStnId)
+
+    deallocate(obsPosition3dMpi)
+    deallocate(obsValueMpi)
+    deallocate(obsDateStampMpi)
+    deallocate(obsStnIdMpi)
+
+    if (writeDiagnostics) then
+      deallocate(obsLonInDeg)
+      deallocate(obsLatInDeg)
+      deallocate(obsLonInDegMpi)
+      deallocate(obsLatInDegMpi)
+    end if
+
+  end subroutine thn_superObs
+
+  !--------------------------------------------------------------------------
+  ! getChannels
+  !--------------------------------------------------------------------------
+  subroutine getChannels(obsdat, channels, numChannels, codtyp, elementID)
+    !
+    ! :Purpose: Get list of channels for a specific codtyp and element ID
+    !
+    implicit none
+
+    ! Arguments:
+    type(struct_obs),     intent(inout) :: obsdat      ! obsSpace data object
+    integer,              intent(out)   :: channels(:)
+    integer,              intent(out)   :: numChannels
+    integer,              intent(in)    :: codtyp
+    integer,              intent(in)    :: elementID
+
+    ! Locals:
+    integer              :: bodyIndex, numBody, numBodyMaxMpi, numBodyMpi, headerIndex
+    integer              :: channelIndex
+    integer, allocatable :: allChannels(:), allChannelsMpi(:)
+    logical              :: isUnique
+
+    numBody = obs_numBody(obsdat)
+    call mmpi_allReduce(numBody, numBodyMaxMpi, mmpi_max)
+    numBodyMpi = numBodyMaxMpi * mmpi_nprocs
+
+    ! Get local list of channels
+    allocate(allChannels(numBodyMaxMpi))
+    allocate(allChannelsMpi(numBodyMpi))
+    allChannels(:) = -1
+    BODYLOOP: do bodyIndex = 1, numBody
+
+      ! Only get channel number for obs with selected codtyp and elementID
+      headerIndex  = obs_bodyElem_i(obsdat, obs_hind, bodyIndex  )
+      if (codtyp /= obs_headElem_i(obsdat, obs_ity, headerIndex)) cycle BODYLOOP
+      if (elementID /= obs_bodyElem_i(obsdat, obs_vnm, bodyIndex)) cycle BODYLOOP
+
+      allChannels(bodyIndex) = nint(obs_bodyElem_r(obsdat, OBS_PPP, bodyIndex))
+    end do BODYLOOP
+
+    ! Make the list global on all MPI ranks
+    call mmpi_allGather(allChannels, allChannelsMpi)
+
+    ! Generate unique sorted list
+    channels(:) = -1
+    numChannels = 0
+    BODYLOOP2: do bodyIndex = 1, numBodyMpi
+      if (allChannelsMpi(bodyIndex) < 0) cycle BODYLOOP2
+
+      isUnique = .true.
+      do channelIndex = 1, numChannels
+        if (allChannelsMpi(bodyIndex) == channels(channelIndex)) then
+          isUnique = .false.
+          exit
+        end if
+      end do
+
+      if (isUnique) then
+        numChannels = numChannels + 1
+        channels(numChannels) = allChannelsMpi(bodyIndex)
+      end if
+
+    end do BODYLOOP2
+
+    deallocate(allChannels)
+    deallocate(allChannelsMpi)
+
+  end subroutine getChannels
+
+  !--------------------------------------------------------------------------
+  ! thn_thinIce
+  !--------------------------------------------------------------------------
+  subroutine thn_thinIce(obsData)
+    !
+    ! :Purpose: Main thinning subroutine for sea ice obs.
+    !
+    implicit none
+
+    ! Arguments:
+    type(struct_obs), intent(inout) :: obsData  ! obsSpaceData object
+
+    ! Locals:
+    integer            :: ierr
+    integer, parameter :: maxNumDataSet = 10     ! maximum number of datasets considered in thinning
+    integer            :: dataSetIndex, numberDataSet
+
+    ! Namelist variables:
+    integer           :: deldist(maxNumDataSet) ! minimal distance in km between adjacent observations
+    character(len=10) :: dataSet(maxNumDataSet) ! array of dataset names considered in thinning
+
+    namelist /thin_ice/ deldist, dataSet
+
+    ! return if no sea-ice obs
+    if (.not. obs_famExist(obsData,'GL')) return
+
+    ! Default values for namelist variables
+    deldist(:) = 50
+    dataSet(:) = ''
+
+    ! Read the namelist for Ice observations (if it exists)
+    if (utl_isNamelistPresent('thin_ice','./flnml')) then
+      call utl_tmg_start(181,'low-level--readNML')
+      read(utl_flnml, nml=thin_ice, iostat=ierr)
+      if (ierr /= 0) call utl_abort('thn_thinIce: Error reading thin_ice namelist')
+      if (mmpi_myid == 0) write(*,nml=thin_ice)
+      call utl_tmg_stop(181)
+    else
+      if (mmpi_myid == 0) then
+        write(*,*)
+        write(*,*) 'thn_thinIce: Namelist block thin_ice is missing in the namelist.'
+        write(*,*) '               The default value will be taken.'
+        write(*,nml=thin_ice)
+      end if
+    end if
+
+    numberDataSet = 0
+    do dataSetIndex = 1, maxNumDataSet
+      if (trim(dataSet(dataSetIndex)) == '') exit
+      numberDataSet = numberDataSet + 1
+    end do
+
+    if (mmpi_myid == 0) then
+      write(*,*)
+      if (numberDataSet > 0) then
+        write(*,*) 'thn_thinIce: satellite datasets considered in thinning: '
+        do dataSetIndex = 1, numberDataSet
+          write(*,'(a)') trim(dataSet(dataSetIndex))
+        end do
+      end if
+    end if
+
+    call utl_tmg_start(114,'--ObsThinning')
+    do dataSetIndex = 1, numberDataSet
+      call thn_byDistance(obsData, deldist(dataSetIndex), dataSet(dataSetIndex))
+    end do
+    call utl_tmg_stop(114)
+
+  end subroutine thn_thinIce
+
+  !--------------------------------------------------------------------------
+  ! thn_byDistance
+  !--------------------------------------------------------------------------
+  subroutine thn_byDistance(obsData, deldist, dataSet)
+    !
+    ! :Purpose: Original method for thinning data by the distance method.
+    !           Set bit 11 of OBS_FLG on observations that are to be rejected.
+    !
+    implicit none
+
+    ! Arguments:
+    type(struct_obs), intent(inout) :: obsData ! obsSpace data object
+    integer,          intent(in)    :: deldist ! minimal distance in km between adjacent observations
+    character(len=*), intent(in)    :: dataSet ! station ID (id_stn variable in SQLite obs. files)
+
+    ! Locals:
+    integer :: numHeader, numHeaderMpi, numHeaderMaxMpi, bodyIndex, headerIndex
+    integer :: countObs, countObsOutMpi, countObsInMpi
+    integer :: obsDate, obsTime
+    integer :: badTimeCount, badTimeCountMpi
+    integer :: middleStep
+    integer :: obsIndex, obsIndexSorted, headerIndex2
+    integer :: headerIndexBeg, headerIndexEnd
+    integer :: obsStepIndex
+    real(8) :: thinDistance
+    real(8) :: obsStepIndex_r8
+    real(8) :: obsLonInRad, obsLatInRad
+    integer, allocatable :: timePenalty(:), timePenaltyMpi(:)
+    integer, allocatable :: obsIndexesSorted(:)
+    logical, allocatable :: valid(:), validMpi(:)
+    type(kdtree2), pointer            :: tree
+    integer, parameter                :: maxNumSearch = 2000
+    integer                           :: numFoundSearch, resultIndex
+    type(kdtree2_result)              :: searchResults(maxNumSearch)
+    real(kdkind)                      :: maxRadiusSquared
+    real(kdkind)                      :: refPosition(3)
+    real(kdkind), allocatable         :: obsPosition3d(:,:)
+    real(kdkind), allocatable         :: obsPosition3dMpi(:,:)
+
+    write(*,*)
+    write(*,*) 'thn_byDistance: Starting data thinning for sensor on platform: ', trim(dataSet)
+    write(*,*)
+
+    numHeader = obs_numHeader(obsData)
+    call mmpi_allReduce(numHeader, numHeaderMaxMpi, mmpi_max)
+    numHeaderMpi = numHeaderMaxMpi * mmpi_nprocs
+
+    ! Check if any observations to be treated
+    countObs = 0
+    HEADER0: do headerIndex = 1, numHeader
+      if (trim(obs_elem_c(obsData, 'STID', headerIndex)) == trim(dataSet)) then
+        countObs = countObs + 1
+      end if
+    end do HEADER0
+
+    call mmpi_allReduce(countObs, countObsInMpi, mmpi_sum)
+    if (countObsInMpi == 0) then
+      write(*,*) 'thn_byDistance: no observations present'
+      return
+    end if
+
+    write(*,*) 'thn_byDistance: number of obs initial = ', &
+               countObs, countObsInMpi
+
+    thinDistance = real(deldist,8)*1.0d3
+    write(*,*)
+    write(*,*) 'Minimum thinning distance (km): ', deldist
+    maxRadiusSquared = thinDistance*thinDistance
+
+    middleStep = nint( ((tim_windowSize/2.0d0) - tim_dstepobs/2.d0) / &
+                         tim_dstepobs) + 1
+
+    write(*,*)
+    write(*,*) 'Number of time bins = ', tim_nstepobs
+    write(*,*) 'Central time bin    = ', middleStep
+    write(*,*)
+
+    ! Allocations:
+    allocate(valid(numHeaderMaxMpi))
+    allocate(obsPosition3d(3,numHeaderMaxMpi))
+    allocate(obsPosition3dMpi(3,numHeaderMpi))
+    allocate(timePenalty(numHeaderMaxMpi))
+    valid(:) = .true.
+    timePenalty(:) = MPC_missingValue_INT
+
+    allocate(validMpi(numHeaderMpi))
+    allocate(timePenaltyMpi(numHeaderMpi))
+
+    timePenaltyMpi(:) = MPC_missingValue_INT
+    validMpi(:) = .true.
+
+    badTimeCount = 0
+    obsPosition3d(:,:) = 0.0
+
+    ! First pass through observations
+    HEADER1: do headerIndex = 1, numHeader
+      if (trim(obs_elem_c(obsData, 'STID', headerIndex)) /= trim(dataSet)) then
+        valid(headerIndex) = .false.
+        cycle HEADER1
+      end if
+
+      ! get latitude and longitude
+      obsLonInRad = obs_headElem_r(obsData, OBS_LON, headerIndex)
+      obsLatInRad = obs_headElem_r(obsData, OBS_LAT, headerIndex)
+
+      ! get step bin
+      obsDate = obs_headElem_i(obsData, OBS_DAT, headerIndex)
+      obsTime = obs_headElem_i(obsData, OBS_ETM, headerIndex)
+      call tim_getStepObsIndex(obsStepIndex_r8, tim_getDatestamp(), &
+                               obsDate, obsTime, tim_nstepobs)
+      obsStepIndex = nint(obsStepIndex_r8)
+
+      ! TimePenalty (lower is better)
+      timePenalty(headerIndex) = abs(middleStep-obsStepIndex)
+
+      ! obs is outside time window
+      if(obsStepIndex == -1) then
+        badTimeCount = badTimeCount + 1
+        timePenalty(headerIndex) = MPC_missingValue_INT
+        valid(headerIndex) = .false.
+      end if
+
+      ! 3D location array for kdtree
+      obsPosition3d(:,headerIndex) = kdtree2_3dPosition(obsLonInRad, obsLatInRad)
+    end do HEADER1
+
+    if(numHeaderMaxMpi > numHeader) valid(numHeader+1:numHeaderMaxMpi) = .false.
+
+    ! Gather needed information from all MPI tasks
+    call mmpi_allGather(valid, validMpi)
+    call mmpi_allGather(obsPosition3d, obsPosition3dMpi)
+    call mmpi_allGather(timePenalty,   timePenaltyMpi)
+
+    deallocate(obsPosition3d)
+    deallocate(timePenalty)
+
+    allocate(obsIndexesSorted(numHeaderMpi))
+
+    do obsIndex = 1, numHeaderMpi
+      obsIndexesSorted(obsIndex) = obsIndex
+    end do
+
+    call thn_QsortIntIgnoringNullValues(timePenaltyMpi,obsIndexesSorted,MPC_missingValue_INT)
+
+    nullify(tree)
+    tree => kdtree2_create(obsPosition3dMpi, sort=.true., rearrange=.true.)
+
+    OBS_LOOP: do obsIndex = 1, numHeaderMpi
+
+      if ( timePenaltyMpi(obsIndex) == MPC_missingValue_INT ) cycle OBS_LOOP
+
+      obsIndexSorted = obsIndexesSorted(obsIndex)
+
+      if ( .not. validMpi(obsIndexSorted) ) cycle OBS_LOOP
+
+      ! Find all obs within the minimum distance prescribed
+      refPosition(:) = obsPosition3dMpi(:,obsIndexSorted)
+      call kdtree2_r_nearest(tp=tree, qv=refPosition, r2=maxRadiusSquared, nfound=numFoundSearch, &
+                             nalloc=maxNumSearch, results=searchResults)
+      if (numFoundSearch >= maxNumSearch) then
+        call utl_abort('thn_byDistance: the parameter maxNumSearch must be increased')
+      end if
+      if (numFoundSearch == 0) then
+        call utl_abort('thn_byDistance: no match found. This should not happen!!!')
+      end if
+
+      if (numFoundSearch == 1) cycle OBS_LOOP
+
+      ! Loop over all of these nearby locations
+      do resultIndex = 2, numFoundSearch
+        headerIndex2 = searchResults(resultIndex)%idx
+        validMpi(headerIndex2) = .false.
+      end do
+
+    end do OBS_LOOP
+    call kdtree2_destroy(tree)
+
+    deallocate(obsPosition3dMpi)
+    deallocate(timePenaltyMpi)
+    deallocate(obsIndexesSorted)
+
+    ! Update local copy of valid from global mpi version
+    headerIndexBeg = 1 + mmpi_myid * numHeaderMaxMpi
+    headerIndexEnd = headerIndexBeg + numHeaderMaxMpi - 1
+    valid(:) = validMpi(headerIndexBeg:headerIndexEnd)
+
+    deallocate(validMpi)
+
+    countObs = count(valid)
+    call mmpi_allReduce(countObs, countObsOutMpi, mmpi_sum)
+    write(*,*) 'thn_byDistance: number of obs after thinning = ', &
+               countObs, countObsOutMpi
+
+    ! Modify the flags and count number of obs kept
+    HEADER2: do headerIndex = 1, numHeader
+      ! skip observation if we're not supposed to consider it
+      if (trim(obs_elem_c(obsData, 'STID', headerIndex)) /= trim(dataSet)) cycle HEADER2
+
+      if (.not. valid(headerIndex)) then
+        ! do not keep this obs: set bit 11 and jump to the next obs
+        call obs_set_current_body_list(obsData, headerIndex)
+        BODY: do
+          bodyIndex = obs_getBodyIndex(obsData)
+          if (bodyIndex < 0) exit BODY
+          call flg_setFlag(obsData, bodyIndex, flg_11rejSelect)
+        end do BODY
+      end if
+
+    end do HEADER2
+
+    ! Deallocation
+    deallocate(valid)
+
+    call mmpi_allReduce(badTimeCount,   badTimeCountMpi,   mmpi_sum)
+
+    write(*,*)
+    write(*,'(a50,i10)') 'Number of input obs                  = ', countObsInMpi
+    write(*,'(a50,i10)') 'Total number of rejected/thinned obs = ', countObsInMpi - countObsOutMpi
+    write(*,'(a50,i10)') 'Number of output obs                 = ', countObsOutMpi
+    write(*,*)
+    write(*,*)
+    write(*,'(a60,4i10)') 'Number of rejects outside time window, thinning ', &
+         badTimeCountMpi, &
+         countObsInMpi - countObsOutMpi - badTimeCountMpi
+
+    write(*,*)
+    write(*,*) 'thn_byDistance: Finished'
+    write(*,*)
+
+  end subroutine thn_byDistance
 
 end module thinning_mod

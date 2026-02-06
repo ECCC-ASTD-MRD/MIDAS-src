@@ -30,13 +30,19 @@ module enkf_mod
   save
   private
 
-  ! Public types
-  public :: struct_enkfInterpInfo, struct_enkfNML
+  ! public types
+  public :: struct_enkfInterpInfo
+  public :: struct_enkfNML
+  public :: struct_enkfDFS
 
   ! Public procedures
   public :: enkf_readNML
   public :: enkf_setupInterpInfo, enkf_LETKFanalyses, enkf_modifyAMSUBobsError
   public :: enkf_rejectHighLatIR, enkf_getModulatedState, enkf_setupModulationFactor
+  public :: enkf_deallocateDFS
+
+  ! Constants (private)
+  integer, parameter :: maxNumLocalize = 10 ! hLocalize size
 
   ! for weight interpolation
   type struct_enkfInterpInfo
@@ -79,11 +85,13 @@ module enkf_mod
     logical  :: ignoreEnsDate
     logical  :: outputOnlyEnsMean
     logical  :: outputEnsObs
-    logical  :: localSelectionOutput
+    integer  :: localSelectionOutput
+    logical  :: outputDFS
     logical  :: debug
     logical  :: readEnsObsFromFile
-    real(8)  :: hLocalize(4)
-    real(8)  :: hLocalizePressure(3)
+    real(8)  :: hLocalize(maxNumLocalize)
+    real(8)  :: hLocalizePressure(maxNumLocalize)
+    logical  :: hLinearLoc
     real(8)  :: vLocalize
     real(8)  :: minDistanceToLand
     character(len=20) :: obsTimeInterpType
@@ -94,6 +102,19 @@ module enkf_mod
     logical  :: readEnsMeanFromFile    = .false.
     integer  :: numFullEns             = 0
   end type struct_enkfNML
+
+  ! for dfs calculation
+  type struct_enkfDFS
+    logical              :: allocated = .false.
+    real(8), allocatable :: locFun(:,:)
+    integer, allocatable :: bodyIndex(:,:)
+    real(8), allocatable :: lat(:)
+    real(8), allocatable :: lon(:)
+    real(8), allocatable :: lnp(:)
+    real(8), allocatable :: dfs(:)
+  end type struct_enkfDFS
+
+  integer, external :: get_max_rss
 
 contains
 
@@ -112,7 +133,7 @@ contains
     type(struct_enkfNML) :: enkfNML  ! Derived type variable with namelist variables
 
     ! Locals:
-    integer :: ierr
+    integer :: ierr, locIndex
 
     ! namelist variables
     character(len=20)  :: algorithm  ! name of the chosen LETKF algorithm: 'LETKF', 'CVLETKF'
@@ -137,11 +158,13 @@ contains
     logical  :: ignoreEnsDate        ! when reading ensemble, ignore the date
     logical  :: outputOnlyEnsMean    ! when writing ensemble, can choose to only write member zero
     logical  :: outputEnsObs         ! to write trial and analysis ensemble members in observation space to sqlite
-    logical  :: localSelectionOutput ! write output about the local selection of observations
+    integer  :: localSelectionOutput ! write output about the local selection of observations
+    logical  :: outputDFS            ! write output about the DFS
     logical  :: debug                ! debug option to print values to the listings.
     logical  :: readEnsObsFromFile   ! instead of computing innovations, read ensObs%Yb from file.
-    real(8)  :: hLocalize(4)         ! horizontal localization radius (in km)
-    real(8)  :: hLocalizePressure(3) ! pressures where horizontal localization changes (in hPa)
+    real(8)  :: hLocalize(maxNumLocalize)         ! horizontal localization radius (in km)
+    real(8)  :: hLocalizePressure(maxNumLocalize) ! pressures where horizontal localization changes (in hPa)
+    logical  :: hLinearLoc           ! apply piece-wise linear vertical interpolation for the localization radius
     real(8)  :: vLocalize            ! vertical localization radius (units: ln(Pressure in Pa) or meters)
     real(8)  :: minDistanceToLand    ! for ice/ocean DA: minimum distance to land for assimilating obs
     character(len=20) :: obsTimeInterpType ! type of time interpolation to obs time
@@ -154,10 +177,10 @@ contains
 
     NAMELIST /NAMLETKF/algorithm, ensPostProcessing, recenterInputEns, nEns, numSubEns, &
                        ensPathName, randomShuffleSubEns,  &
-                       hLocalize, hLocalizePressure, vLocalize, minDistanceToLand,  &
+                       hLocalize, hLocalizePressure, hLinearLoc, vLocalize, minDistanceToLand,  &
                        maxNumLocalObs, maxNumLocalObsPerType, weightLatLonStep, alphaRandomPertPrior,  &
                        modifyAmsubObsError, backgroundCheck, huberize, rejectHighLatIR, rejectRadNearSfc,  &
-                       ignoreEnsDate, outputOnlyEnsMean, outputEnsObs, localSelectionOutput, &
+                       ignoreEnsDate, outputOnlyEnsMean, outputEnsObs, localSelectionOutput, outputDFS, &
                        obsTimeInterpType, mpiDistribution, etiket_anl, localObsSorting, &
                        readEnsObsFromFile, writeLocalEnsObsToFile, &
                        numRetainedEigen, myNumLatLonSendFactor, debug, &
@@ -183,9 +206,11 @@ contains
     ignoreEnsDate            = .false.
     outputOnlyEnsMean        = .false.
     outputEnsObs             = .false.
-    localSelectionOutput     = .false.
+    localSelectionOutput     = 0
+    outputDFS                = .false.
     hLocalize(:)             = -1.0D0
-    hLocalizePressure(:)     = (/14.0D0, 140.0D0, 400.0D0/)
+    hLocalizePressure(:)     = -1.0D0
+    hLinearLoc               = .false.
     vLocalize                = -1.0D0
     minDistanceToLand        = -1.0D0
     obsTimeInterpType        = 'LINEAR'
@@ -212,19 +237,64 @@ contains
     end if
 
     ! Some minor modifications of namelist values
-    if (hLocalize(1) > 0.0D0 .and. hLocalize(2) < 0.0D0) then
-      ! if only 1 value given for hLocalize, use it for entire column
-      hLocalize(2:4) = hLocalize(1)
-      if (mmpi_myid == 0) then
-        write(*,*) 'enkf_readNML: hLocalize(2:4) are modified after reading namelist. ' // &
-                   'hLocalize(2:4)=', hLocalize(1)
-      end if
-    else if (hLocalize(1) < 0.0D0) then
-      write(*,*) 'enkf_readNML: WARNING: hLocalize(1) < 0.0D0'
-      hLocalize(1) = 0.0D0
+
+    ! default hLocalizePressure values assume four radii, or just one
+    if (hLocalizePressure(1) < 0.0d0) then
+      write(*,*) 'enkf_readNML: hLocalizePressure not set in namelist. Setting default values.'
+      if (hLinearLoc) then
+        hLocalizePressure(1:4)   = (/6.0d0, 144.0d0, 237.0d0, 700.0d0/) ! midpoints
+      else
+        hLocalizePressure(1:3)   = (/14.0d0, 140.0d0, 400.0d0/) ! transition values
+      endif
+    endif
+
+    ! if only 1 value given for hLocalize, use it for the entire column
+    if (hLocalize(1) > 0.0d0 .and. hLocalize(2) < 0.0d0) then
+      hLocalize(:) = hLocalize(1)
+      if ( mmpi_myid == 0 ) write(*,*) 'enkf_readNML: hLocalize is modified after reading namelist. ' // &
+           'hLocalize(:)=', hLocalize(1)
+      ! if no value give for hLocalize, abort
+    else if ( hLocalize(1) > 0.0d0 ) then
+      ! Check hLocalizePressure and hLocalize lengths consistency
+      ! For a linearly varying localization radius, the radius is set for the hLocalizePressure values
+      ! Therefore, hLocalizePressure has the same length as hLocalize
+      ! For a step varying localization radius, hLocalizePressure values are the transition values between hLocalize values
+      ! Therefore, hLocalizePressurec has one less value than hLocalize
+      if ( (count(hLocalize > 0.0d0) /= count(hLocalizePressure > 0.0d0)     .and.       hLinearLoc) .or. &
+           (count(hLocalize > 0.0d0) /= count(hLocalizePressure > 0.0d0) + 1 .and. .not. hLinearLoc) ) then
+        write(*,*) 'enkf_readNML: hLocalize and hLocalizePressure have inconsistent lengths.'
+        write(*,*) 'enkf_readNML: hLocalize has',count(hLocalize > 0.0d0),'positive values'
+        write(*,*) 'enkf_readNML: hLocalizePressure has',count(hLocalizePressure > 0.0d0),'positive values'
+        write(*,*) 'enkf_readNML: hLocalize = ',hLocalize(:)
+        write(*,*) 'enkf_readNML: hLocalizePressure = ',hLocalizePressure(:)
+        call utl_abort('enkf_readNML: hLocalize and hLocalizePressure inconsistency')
+      endif
     end if
-    hLocalize(:) = hLocalize(:) * 1000.0D0 ! convert from km to m
-    hLocalizePressure(:) = log(hLocalizePressure(:) * MPC_PA_PER_MBAR_R8)
+
+    do locIndex = 1,maxNumLocalize-1
+      ! check if hLocalizePressure positive values decrease
+      if ((hLocalizePressure(locIndex) >= hLocalizePressure(locIndex+1)) .and. &
+           hLocalizePressure(locIndex+1) > 0.0d0) then
+        write(*,*) 'enkf_readNML: hLocalizePressure = ',hLocalizePressure(:)
+        call utl_abort('enkf_readNML: hLocalizePressure does not decrease')
+      end if
+    enddo
+
+    do locIndex=1,maxNumLocalize
+      ! convert localization radius from km to m
+      if (hLocalize(locIndex) > 0.0d0) then
+        hLocalize(locIndex) = hLocalize(locIndex) * 1000.0d0
+      end if
+      ! convert pressure from hPa to log(Pa)
+      if (hLocalizePressure(locIndex) > 0.0d0) then
+        hLocalizePressure(locIndex) = log(hLocalizePressure(locIndex) * MPC_PA_PER_MBAR_R8)
+      end if
+    enddo
+
+    if ( mmpi_myid == 0 ) then
+      write(*,*) 'enkf_readNML: hLocalize (meters):',hlocalize
+      write(*,*) 'enkf_readNML: hLocalizePressure (log(Pa)):',hlocalizePressure
+    endif
 
     if (minDistanceToLand > 0.0D0) then
       minDistanceToLand = minDistanceToLand * 1000.0D0 ! convert from km to m
@@ -265,6 +335,7 @@ contains
     enkfNML%outputOnlyEnsMean      = outputOnlyEnsMean
     enkfNML%outputEnsObs           = outputEnsObs
     enkfNML%localSelectionOutput   = localSelectionOutput
+    enkfNML%outputDFS              = outputDFS
     enkfNML%hLocalize(:)           = hLocalize(:)
     enkfNML%hLocalizePressure(:)   = hLocalizePressure(:)
     enkfNML%vLocalize              = vLocalize
@@ -291,7 +362,7 @@ contains
                                 ensembleAnl, ensembleTrl, &
                                 ensObs_mpiglobal, ensObsGain_mpiglobal, &
                                 stateVectorMeanAnl, &
-                                wInterpInfo)
+                                wInterpInfo, enkfDFS)
     !
     !:Purpose: Local subroutine containing the code for computing
     !          the LETKF analyses for all ensemble members, ensemble
@@ -320,6 +391,7 @@ contains
     type(struct_eob),            intent(in)    :: ensObsGain_mpiglobal ! Ensemble observations for computing gain matrix
     type(struct_gsv),            intent(inout) :: stateVectorMeanAnl   ! Ensemble mean state vector
     type(struct_enkfInterpInfo), intent(in)    :: wInterpInfo          ! Derived type variable weight interpolation info
+    type(struct_enkfDFS),        intent(inout) :: enkfDFS
 
     ! Locals:
     character :: readySignal
@@ -416,6 +488,8 @@ contains
     allocate(weightsMembersLatLon(nEnsGain,enkfNML%nEns,myNumLatLonCalcMax))
     weightsMembersLatLon(:,:,:) = 0.0d0
 
+    if (enkfNML%outputDFS) call enkf_allocateDFS(enkfDFS, nLev_weights, myNumLatLonCalcMax, enkfNML%maxNumLocalObs)
+
     ! Allocate and initialize state vectors for mean trial and increment
     call gsv_allocate( stateVectorMeanTrl, tim_nstepobsinc, hco_ens, vco_ens, &
                        dateStamp_opt=tim_getDateStamp(),  &
@@ -457,6 +531,14 @@ contains
     LEV_LOOP: do levIndex = 1, nLev_weights
       write(*,*) 'Computing ensemble updates for vertical level = ', levIndex
       call utl_printTime(reset_opt = (levIndex==1))
+
+      ! For extra safety at the cost of possibly some performance we add
+      ! a barrier here to avoid an MPI task getting 2 levels ahead of others
+      ! which then causes an indefinite freeze of the code with every task
+      ! stuck in an mpi "wait" call
+      call utl_tmg_start(141,'----Barr')
+      call mmpi_barrier
+      call utl_tmg_stop(141)
 
       ! First post all recv instructions for communication of weights
       call utl_tmg_start(132,'----CommWeights')
@@ -658,9 +740,9 @@ contains
           ! Call main subroutine for computing the LETKF analysis weights for this lev/lat/lon
           call enkf_LETKFcomputeWeights(enkfNML, weightsMeanLatLon(:,:,latLonIndex), &
                                         weightsMembersLatLon(:,:,latLonIndex), &
-                                        ensembleAnl, levIndex, latIndex, lonIndex, &
+                                        ensembleAnl, levIndex, latIndex, lonIndex, numGridPointWeights, &
                                         vertLocation_r4, countMaxExceeded, maxCountMaxExceeded, &
-                                        ensObs_mpiglobal, ensObsGain_mpiglobal)
+                                        ensObs_mpiglobal, ensObsGain_mpiglobal, enkfDFS)
 
           ! Now post all send instructions (each lat-lon may be sent to multiple tasks)
           call utl_tmg_start(132,'----CommWeights')
@@ -779,9 +861,9 @@ contains
   ! enkf_LETKFcomputeWeights (private subroutine)
   !----------------------------------------------------------------------
   subroutine enkf_LETKFcomputeWeights(enkfNML, weightsMeanLatLon, weightsMembersLatLon, &
-                                      ensembleAnl, levIndex, latIndex, lonIndex, &
+                                      ensembleAnl, levIndex, latIndex, lonIndex, dfsIndex, &
                                       vertLocation_r4, countMaxExceeded, maxCountMaxExceeded, &
-                                      ensObs_mpiglobal, ensObsGain_mpiglobal)
+                                      ensObs_mpiglobal, ensObsGain_mpiglobal, enkfDFS)
     !
     !:Purpose: Main routine for computing the LETKF weights for 1 lat/lon/lev. The
     !          first part of the calculation is done in this routine with the rest
@@ -797,21 +879,23 @@ contains
     integer,                  intent(in)    :: levIndex                  ! Level index
     integer,                  intent(in)    :: latIndex                  ! Latitude index
     integer,                  intent(in)    :: lonIndex                  ! Longitude index
+    integer,                  intent(in)    :: dfsIndex                  ! Grid index
     real(4),                  intent(in)    :: vertLocation_r4(:,:,:)    ! Vertical location for each grid point location
     integer,                  intent(inout) :: countMaxExceeded          ! Number of gridpts maxNumLocalObs exceeded
     integer,                  intent(inout) :: maxCountMaxExceeded       ! Maximum number of local obs found
     type(struct_eob), target, intent(in)    :: ensObs_mpiglobal          ! Ens observations for original ensemble
     type(struct_eob),         intent(in)    :: ensObsGain_mpiglobal      ! Ens observations for computing gain matrix
+    type(struct_enkfDFS),     intent(inout) :: enkfDFS
 
     ! Locals:
     type(struct_hco), pointer :: hco_ens
     integer :: nEnsGain
-    integer :: hLocIndex, numLocalObs, numLocalObsFound, localObsIndex
+    integer :: numLocalObs, numLocalObsFound, localObsIndex
     integer :: bodyIndex, memberIndex, subEnsIndex
     integer :: nEnsIndependentPerSubEns, nEnsPerSubEns, nEnsPerSubEns_mod
     integer :: eigenVectorColumnIndex, memberIndexInModEns
-    logical :: hLocalizeIsConstant, useModulatedEns
-    real(8) :: anlLat, anlLon, anlVertLocation
+    logical :: useModulatedEns
+    real(8) :: hLoc, anlLat, anlLon, anlVertLocation
     integer, allocatable,         save :: localBodyIndices(:)
     integer, allocatable,         save :: memberIndexSubEns(:,:), memberIndexSubEns_mod(:,:)
     integer, allocatable,         save :: memberIndexSubEnsComp(:,:)
@@ -909,25 +993,28 @@ contains
     ! The lat-lon of the grid point for which we are computing the weights
     anlLat = hco_ens%lat2d_4(lonIndex,latIndex)
     anlLon = hco_ens%lon2d_4(lonIndex,latIndex)
-    hLocalizeIsConstant = all(enkfNML%hLocalize(:) == enkfNML%hLocalize(1))
-    if (enkfNML%vLocalize > 0.0d0 .or. .not.hLocalizeIsConstant) then
+    ! if there is vertical localization
+    if (enkfNML%vLocalize > 0.0d0) then
       anlVertLocation = real(vertLocation_r4(lonIndex,latIndex,levIndex),8)
-    end if
-
-    ! Find which horizontal localization value to use for this analysis level
-    if (hLocalizeIsConstant) then
-      hLocIndex = 1
-    else
-      hLocIndex = 1 + count(anlVertLocation > enkfNML%hLocalizePressure(:))
     end if
 
     ! Get list of nearby observations and localization functions to gridpoint.
     ! With modulated-ensembles, we get observations in entire column.
     call utl_tmg_start(133,'----GetLocalBodyIndices')
     if ( useModulatedEns ) anlVertLocation = MPC_missingValue_R8
+
+    if (enkfDFS%allocated) then
+      enkfDFS%lat(dfsIndex) = anlLat
+      enkfDFS%lon(dfsIndex) = anlLon
+      enkfDFS%lnp(dfsIndex) = anlVertLocation
+    end if
+
+    ! Find horizontal localization value for this vertical level
+    call enkf_getLocalizationRadius(enkfNML%hLocalize, enkfNML%hLocalizePressure, anlVertLocation, enkfNML%hLinearLoc, hLoc)
+
     numLocalObs = eob_getLocalBodyIndices(ensObs_mpiglobal, localBodyIndices,     &
                                           locFun, anlLat, anlLon, anlVertLocation,  &
-                                          enkfNML%hLocalize(hLocIndex), enkfNML%vLocalize, &
+                                          hloc, enkfNML%vLocalize, &
                                           numLocalObsFound, enkfNML%maxNumLocalObsPerType, &
                                           enkfNML%localSelectionOutput, enkfNML%localObsSorting)
     if (numLocalObsFound > enkfNML%maxNumLocalObs) then
@@ -941,6 +1028,10 @@ contains
     ! Compute YbTinvR (assumes R is diagonal)
     do localObsIndex = 1, numLocalObs
       bodyIndex = localBodyIndices(localObsIndex)
+      if (enkfDFS%allocated) then
+        enkfDFS%locFun(dfsIndex,localObsIndex) = locFun(localObsIndex)
+        enkfDFS%bodyIndex(dfsIndex,localObsIndex) = bodyIndex
+      end if
 
       do memberIndex = 1, nEnsGain
         YbTinvR_pert(memberIndex,localObsIndex) =  &
@@ -1182,6 +1273,8 @@ contains
     end if
     call utl_tmg_stop(135)
 
+    if (enkfNML%localSelectionOutput /= 0) call enkf_writeEdim(eigenValues_pert, enkfNML%nEns)
+
     ! Compute ensemble mean local weights as E * (Lambda + (Nens-1)*I)^-1 * E^T * YbTinvR * (obs - meanYb)
     weightsTemp(:) = 0.0d0
     do localObsIndex = 1, numLocalObs
@@ -1318,6 +1411,8 @@ contains
     end if
     call utl_tmg_stop(135)
 
+    if (enkfNML%localSelectionOutput /= 0) call enkf_writeEdim(eigenValues_pert, enkfNML%nEns)
+
     ! Compute ensemble mean local weights as E * (Lambda + (Nens-1)*I)^-1 * E^T * YbTinvR * (obs - meanYb)
     weightsTemp(:) = 0.0d0
     do localObsIndex = 1, numLocalObs
@@ -1449,6 +1544,8 @@ contains
     tolerance = 1.0D-50
     call utl_eigenDecomp(YbTinvRYb_mean, eigenValues_mean, eigenVectors_mean, tolerance, matrixRank)
     call utl_tmg_stop(135)
+
+    if (enkfNML%localSelectionOutput /= 0) call enkf_writeEdim(eigenValues_mean, enkfNML%nEns)
 
     ! Compute ensemble mean local weights as E * (Lambda + (Nens-1)*I)^-1 * E^T * YbTinvR * (obs - meanYb)
     weightsTemp(:) = 0.0d0
@@ -1619,6 +1716,8 @@ contains
     !  write(*,*) 'YbTinvRYb is rank deficient =', matrixRank, nEns, numLocalObs
     !end if
 
+    if (enkfNML%localSelectionOutput /= 0) call enkf_writeEdim(eigenValues_mean, enkfNML%nEns)
+
     ! Compute ensemble mean local weights as E * (Lambda + (Nens-1)*I)^-1 * E^T * YbTinvR * (obs - meanYb)
     weightsTemp(:) = 0.0d0
     do localObsIndex = 1, numLocalObs
@@ -1778,6 +1877,8 @@ contains
     tolerance = 1.0D-50
     call utl_eigenDecomp(YbTinvRYb_mean, eigenValues_mean, eigenVectors_mean, tolerance, matrixRank)
     call utl_tmg_stop(135)
+
+    if (enkfNML%localSelectionOutput /= 0) call enkf_writeEdim(eigenValues_mean, enkfNML%nEns)
 
     ! Compute ensemble mean local weights as E * (Lambda + (Nens-1)*I)^-1 * E^T * YbTinvR * (obs - meanYb)
     weightsTemp(:) = 0.0d0
@@ -2114,7 +2215,7 @@ contains
       LON_LOOP5: do lonIndex = myLonBeg, myLonEnd
 
         ! skip this grid point if all weights zero (no nearby obs)
-        if (all(weightsMean(:,1,lonIndex,latIndex) == 0.0d0)) cycle LON_LOOP5
+        if (all( utl_isEqual(weightsMean(:,1,lonIndex,latIndex),0.0d0) )) cycle LON_LOOP5
 
         ! Compute the ensemble mean increment and analysis
         do varLevIndex = 1, numVarLev
@@ -2122,6 +2223,10 @@ contains
           if (levIndex2 /= levIndex .and. .not. useModulatedEns) cycle
           memberTrl_ptr_r4 => ens_getOneLev_r4(ensembleTrl,varLevIndex)
           do stepIndex = 1, tim_nstepobsinc
+            ! TODO: simplify the floating point precision conversions
+            ! add 'real(8) :: meanInc_r8' above (don't forget to add it in the private variables of the OpenMP loop)
+            !     meanInc_r8 = real(meanInc_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex),8)
+
             ! mean increment
             if ( useModulatedEns ) then
               do eigenVectorColumnIndex = 1, enkfNML%numRetainedEigen
@@ -2130,6 +2235,10 @@ contains
                                           modulationFactor_r4 )
 
                 do memberIndex = 1, enkfNML%nEns
+                  ! TODO: simplify the floating point precision conversions
+                  ! add 'real(8) :: pert_r8' above (don't forget to add it in the private variables of the OpenMP loop)
+                  !    pert_r8 = real(modulationFactor_r4 * ( memberTrl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) -  &
+                  !                                           meanTrl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) ), 8)
                   pert_r4 = modulationFactor_r4 * ( memberTrl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) -  &
                                                     meanTrl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) )
 
@@ -2137,20 +2246,32 @@ contains
                   ! ensemble member index (memberIndex1) and eigenVectorColumnIndex.
                   memberIndexInModEns = (eigenVectorColumnIndex - 1) * enkfNML%nEns + memberIndex
 
+                  ! TODO: simplify the floating point precision conversions
+                  !    meanInc_r8 =  meanInc_r8 + weightsMean(memberIndexInModEns,1,lonIndex,latIndex) * pert_r8
                   meanInc_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) =  &
-                       meanInc_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) +  &
-                       weightsMean(memberIndexInModEns,1,lonIndex,latIndex) * pert_r4
+                       real( real(meanInc_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex),8) +  &
+                             weightsMean(memberIndexInModEns,1,lonIndex,latIndex) * real(pert_r4,8), 4)
                 end do
               end do
             else
+
               do memberIndex = 1, enkfNML%nEns
-                meanInc_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) =  &
-                     meanInc_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) +  &
-                     weightsMean(memberIndex,1,lonIndex,latIndex) *  &
-                     (memberTrl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) -  &
-                      meanTrl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex))
+                ! TODO: simplify the floating point precision conversions
+                ! add 'real(8) :: pert_r8' above (don't forget to add it in the private variables of the OpenMP loop)
+                !    pert_r8 = real(modulationFactor_r4 * ( memberTrl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) -  &
+                !                                           meanTrl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) ), 8)
+                !    meanInc_r8 =  meanInc_r8 + weightsMean(memberIndex,1,lonIndex,latIndex) * pert_r8
+
+                meanInc_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) =                          &
+                     real( real(meanInc_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex),8) +       &
+                                weightsMean(memberIndex,1,lonIndex,latIndex) *                     &
+                                real(memberTrl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) -   &
+                                     meanTrl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex),8), 4)
               end do
             end if
+
+            ! TODO: simplify the floating point precision conversions
+            !   meanInc_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) =  real(meanInc_r8,4)
 
             ! mean analysis
             meanAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) =  &
@@ -2212,9 +2333,11 @@ contains
             end if
 
             ! Add analysis member perturbation to mean analysis
+            ! TODO: simplify the floating point precision conversions
+            !      memberAnl_ptr_r4(:,stepIndex,lonIndex,latIndex) =  &
+            !           meanAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) + real(memberAnlPert(:),4)
             memberAnl_ptr_r4(:,stepIndex,lonIndex,latIndex) =  &
-                 meanAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) + memberAnlPert(:)
-
+                 real( real(meanAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex),8) + memberAnlPert(:), 4)
 
           end do ! stepIndex
         end do ! varLevIndex
@@ -2363,7 +2486,7 @@ contains
       do levIndex = 1, nLev_depth
         write(*,*) 'setting vertLocation for levIndex =', levIndex, &
                    ', depth = ', stateVectorMeanTrl%vco%depths(levIndex)
-        vertLocation_r4(:,:,levIndex) = stateVectorMeanTrl%vco%depths(levIndex)
+        vertLocation_r4(:,:,levIndex) = real(stateVectorMeanTrl%vco%depths(levIndex),4)
       end do
 
     end if
@@ -3185,7 +3308,7 @@ contains
                                profM_opt=pressureProfile)
         call czp_calcPressureProfileUsingStdAtm(pressureProfile,               & ! INOUT
                                                 nLev_M)   ! IN
-      else if(vco%Vcode == 5002 .or. vco%Vcode == 5005 .or. vco%Vcode == 5100) then
+      else if(vco%Vcode == 5002 .or. vco%Vcode == 5005) then
         pSurfRef = 101000.D0
         call czp_fetch1DLevels(vco, pSurfRef, sfcValueLS_opt=pSurfRef, &
                                profM_opt=pressureProfile)
@@ -3252,5 +3375,158 @@ contains
     modulationFactor_r4 = modulationFactorArray_r4(eigenVectorColumnIndex,eigenVectorLevelIndex)
 
   end subroutine getModulationFactor
+
+  !--------------------------------------------------------------------------
+  ! enkf_getLocalizationRadius
+  !--------------------------------------------------------------------------
+  subroutine enkf_getLocalizationRadius(hLocalize, hLocalizePressure, &
+                                        anlVertLocation, hLinearLoc, hLoc)
+    !
+    !:Purpose: get the localization radius, interpolated or not, at a given pressure
+    !
+    implicit none
+
+    ! Arguments:
+    real(8), intent(in)  :: hLocalize(:)         ! the list of localization radii (m)
+    real(8), intent(in)  :: hLocalizePressure(:) ! the pressures where the radius changes (log(P))
+    real(8), intent(in)  :: anlVertLocation      ! the gridpoint vertical coordinate in log(P)
+    logical, intent(in)  :: hLinearLoc           ! apply linear vertical interpolation for the localization radius
+    real(8), intent(out) :: hLoc                 ! the gridpoint localization radius
+
+    ! Locals:
+    integer              :: hLocIndex, numPresValues
+
+    numPresValues = count(hLocalizePressure > 0.0d0)
+
+    if ( hLocalize(1) < 0.0d0 ) then
+      call utl_abort('enkf_getLocalizationRadius: hLocalize(1) < 0.0d0')
+    end if
+
+    ! radius is constant
+    if ( all( utl_isEqual(hLocalize(:), hLocalize(1)) ) ) then
+      hLoc = hLocalize(1)
+
+    ! radius varies vertically, and is linearly interpolated with log(P)
+    else if (hLinearLoc) then
+      hLocIndex = 1 + count(anlVertLocation >= hLocalizePressure(1:numPresValues))
+      ! constant radius value near the top of the atmosphere
+      if (hLocIndex == 1) then
+        hLoc = hLocalize(1)
+      ! constant radius value near the bottom of the atmosphere
+      else if (hLocIndex == numPresValues+1) then
+        hLoc = hLocalize(numPresValues)
+      ! piece-wise linear interpolation
+      else
+        hLoc = hLocalize(hLocIndex-1) + &
+               (anlVertLocation - hLocalizePressure(hLocIndex-1)) * &
+               (hLocalize(hLocIndex) - hLocalize(hLocIndex-1))  / &
+               (hLocalizePressure(hLocIndex) - hLocalizePressure(hLocIndex-1))
+      end if
+
+    ! radius varies vertically, but is not interpolated
+    else
+      hLocIndex = 1 + count(anlVertLocation > hLocalizePressure(1:numPresValues))
+      hLoc = hLocalize(hLocIndex)
+
+    end if
+
+  end subroutine enkf_getLocalizationRadius
+
+  !--------------------------------------------------------------------------
+  ! enkf_writeEdim
+  !--------------------------------------------------------------------------
+  subroutine enkf_writeEdim(eigenValues,nEns)
+    !
+    !:Purpose: Compute and output ensemble dimension, degrees of freedom,
+    !          and trace of Pa from the eigenvalues of Pa
+    implicit none
+
+    ! Arguments:
+    integer, intent(in) :: nEns              ! number of members
+    real(8), intent(in) :: eigenValues(nEns) ! eigenvalues of Pa in ensemble space
+
+    ! Locals:
+    real(8)             :: eDim, dof, trace
+    character(len=50)   :: outfilename
+    integer             :: memberIndex
+    integer             :: fclos, funit, ierr
+
+    eDim  = 0.0d0
+    dof   = 0.0d0
+    trace = 0.0d0
+    do memberIndex = 1, nEns
+      eDim  = eDim  + 1./sqrt((eigenValues(memberIndex)+nEns-1))
+      dof   = dof   + 1./(1.+eigenValues(memberIndex)+nEns-1)
+      trace = trace + 1./(eigenValues(memberIndex)+nEns-1)
+    end do
+    eDim = eDim**2/trace
+    write(outfilename, '(I5.5)') mmpi_myid ! we assume there are less than 100 000 mpi tasks...
+    outfilename = './eob_glbi_'//trim(adjustl(outfilename))
+    call utl_open_asciifile(outfilename,funit)
+    write(funit,'(A,2(1X,ES11.4),1X,ES13.6)') 'edim', eDim, dof, trace
+    ierr = fclos(funit)
+
+  end subroutine enkf_writeEdim
+
+  !--------------------------------------------------------------------------
+  ! enkf_allocateDFS
+  !--------------------------------------------------------------------------
+  subroutine enkf_allocateDFS(enkfDFS, numLev, numLatLon, maxNumLocalObs)
+    !
+    !:Purpose: allocate and initialize a DFS output structure
+    !
+    implicit none
+
+    ! Arguments:
+    type(struct_enkfDFS), intent(inout) :: enkfDFS        ! DFS structure
+    integer,              intent(in)    :: numLev         ! number of vertical levels
+    integer,              intent(in)    :: numLatLon      ! number of grid points
+    integer,              intent(in)    :: maxNumLocalObs ! maximum number of obs in local volume
+
+    ! Locals:
+    integer :: numDFSIndex ! grid index
+
+    numDFSIndex = numLev * numLatLon
+
+    write(*,*) 'enkf_allocateDFS: enkfDFS dimensions:', numDFSIndex, maxNumLocalObs
+    allocate(enkfDFS%locFun(numDFSIndex,maxNumLocalObs))
+    allocate(enkfDFS%bodyIndex(numDFSIndex,maxNumLocalObs))
+    allocate(enkfDFS%lat(numDFSIndex))
+    allocate(enkfDFS%lon(numDFSIndex))
+    allocate(enkfDFS%lnp(numDFSIndex))
+    allocate(enkfDFS%dfs(numDFSIndex))
+    write(*,*) 'enkf_allocateDFS: enkfDFS allocated'
+
+    enkfDFS%allocated = .true.
+    enkfDFS%locFun(:,:) = 0.0d0
+    enkfDFS%bodyIndex(:,:) = 0
+    enkfDFS%lat(:) = 0.0d0
+    enkfDFS%lon(:) = 0.0d0
+    enkfDFS%lnp(:) = 0.0d0
+    enkfDFS%dfs(:) = 0.0d0
+
+  end subroutine enkf_allocateDFS
+
+  !--------------------------------------------------------------------------
+  ! enkf_deallocateDFS
+  !--------------------------------------------------------------------------
+  subroutine enkf_deallocateDFS(enkfDFS)
+    !
+    !:Purpose: deallocate a DFS output structure
+    !
+    implicit none
+
+    ! Arguments:
+    type(struct_enkfDFS), intent(inout) :: enkfDFS ! DFS structure
+
+    deallocate(enkfDFS%dfs)
+    deallocate(enkfDFS%lnp)
+    deallocate(enkfDFS%lon)
+    deallocate(enkfDFS%lat)
+    deallocate(enkfDFS%bodyIndex)
+    deallocate(enkfDFS%locFun)
+    enkfDFS%allocated = .false.
+
+  end subroutine enkf_deallocateDFS
 
 end module enkf_mod

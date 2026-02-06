@@ -464,7 +464,7 @@ CONTAINS
       end do
 
       do totwvnb = 0, lsp%ntrunc
-         if (SumWeight(totwvnb) /= 0.d0) then
+         if ( .not. utl_isEqual(sumWeight(totwvnb), 0.d0) ) then
             lsp%LhorizSqrt(totwvnb,:) = lsp%LhorizSqrt(totwvnb,:) / SumWeight(totwvnb)
          else
             lsp%LhorizSqrt(totwvnb,:) = 0.d0
@@ -481,7 +481,7 @@ CONTAINS
             sum = sum + real(totwvnb,8) * lsp%LhorizSqrt(totwvnb,k)
          end do
          do totwvnb = 0, lsp%ntrunc
-            if ( sum /= 0.0d0 ) then
+            if (  .not. utl_isEqual(sum, 0.0d0) ) then
                lsp%LhorizSqrt(totwvnb,k) = lsp%LhorizSqrt(totwvnb,k) / sum
             else
                lsp%LhorizSqrt(totwvnb,k) = 0.d0
@@ -1389,7 +1389,7 @@ CONTAINS
 
     ! Locals:
     real(8), allocatable :: cv_maxmpilocal(:)
-    real(8), pointer     :: cv_allmaxmpilocal(:,:) => null()
+    real(8), pointer     :: cv_allmaxmpilocal(:,:)
     integer, allocatable :: cvDim_allMpilocal(:)
     integer, allocatable :: ilaGlobal(:), allnlaLocal(:)
     integer, allocatable :: allilaGlobal(:,:)
@@ -1616,7 +1616,7 @@ CONTAINS
 
     ! Locals:
     real(4), allocatable :: cv_maxmpilocal(:)
-    real(4), pointer     :: cv_allmaxmpilocal(:,:) => null()
+    real(4), pointer     :: cv_allmaxmpilocal(:,:)
     integer, allocatable :: cvDim_allMpilocal(:)
     integer, allocatable :: ilaGlobal(:), allnlaLocal(:)
     integer, allocatable :: allilaGlobal(:,:)

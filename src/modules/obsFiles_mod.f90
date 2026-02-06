@@ -34,7 +34,7 @@ module obsFiles_mod
   private
 
   ! Private module parameters
-  integer, parameter :: maxNumObsfiles = 150
+  integer, parameter :: maxNumObsfiles = 126
   integer, parameter :: maxLengthFilename = 1060
   integer, parameter :: fileTypeLen = 20
   integer, parameter :: familyTypeLen = 2
@@ -137,10 +137,10 @@ contains
     ! Locals:
     integer :: fileIndex, fileIndexMpiLocal, numHeaders, numBodies
     integer :: numHeaderBefore, numBodyBefore, numHeaderRead, numBodyRead
-    character(len=fileTypeLen)       :: obsFileType
-    character(len=maxLengthFilename) :: fileName
-    character(len=256)               :: fileNamefull
-    character(len=familyTypeLen)     :: obsFamilyType
+    character(len=fileTypeLen)        :: obsFileType
+    character(len=maxLengthFilename)  :: fileName
+    character(len=ram_fullPathLength) :: fileNamefull
+    character(len=familyTypeLen)      :: obsFamilyType
     logical :: fileExists
 
     if ( .not.initialized ) call utl_abort('obsf_readFiles: obsFiles_mod not initialized!')
@@ -229,8 +229,6 @@ contains
     character(len=256):: obsDirectory
     character(len=fileTypeLen) :: obsFileType
     character(len=10) :: sfFileName
-    character(len=*), parameter :: myName = 'obsf_writeFiles'
-    character(len=*), parameter :: myWarning = myName //' WARNING: '
 
     ! Namelist variables:
     logical :: lwritediagsql ! choose to write 'diag' sqlite observation files
@@ -476,12 +474,12 @@ contains
     character(len=2) :: familyName(maxNumObsfiles)
     character(len=4) :: myIdxStr, myIdyStr
     character(len=256):: obsDirectory
-    character(len=maxLengthFilename) :: fileName, baseFileName  ! the length should be more than
-                                                                ! len(obsDirectory)+1+len(namePrefix)+1+len(obsf_myIdExt)
-    character(len=maxLengthFilename) :: baseFileNameList(maxNumObsfiles)
-    character(len=fileTypeLen)       :: fileTypeList(maxNumObsfiles)
-    character(len=fileTypeLen)       :: obsFileType
-    character(len=256)               :: fileNamefull
+    character(len=maxLengthFilename)  :: fileName, baseFileName  ! the length should be more than
+                                                                 ! len(obsDirectory)+1+len(namePrefix)+1+len(obsf_myIdExt)
+    character(len=maxLengthFilename)  :: baseFileNameList(maxNumObsfiles)
+    character(len=fileTypeLen)        :: fileTypeList(maxNumObsfiles)
+    character(len=fileTypeLen)        :: obsFileType
+    character(len=ram_fullPathLength) :: fileNamefull
     logical :: fileExists
     integer :: fileIndex
 
@@ -590,19 +588,35 @@ contains
     namePrefix(96)  = 'obsgl_cisL'
     namePrefix(97)  = 'obsgl_cisR'
     namePrefix(98)  = 'cmaheader' ! file name for CMA format used by EnKF
-    namePrefix(99)  = 'brpsst'
-    namePrefix(100) = 'obsal'
-    namePrefix(101) = 'obsradar'
-    namePrefix(102) = 'obssst_insitu'
-    namePrefix(103) = 'obshydro'
-    namePrefix(104) = 'obssarwinds'
-    namePrefix(105) = 'obssst_avhrr'
-    namePrefix(106) = 'obssst_amsr2'
-    namePrefix(107) = 'obssst_viirs'
-    namePrefix(108) = 'obssst_pseudo'
-    namePrefix(109) = 'obssst'
-    namePrefix(110) = 'obsgl_rcm'
-
+    namePrefix(99)  = 'obsal'
+    namePrefix(100) = 'obsradar'
+    namePrefix(101) = 'obshydro'
+    namePrefix(102) = 'obssarwinds'
+    namePrefix(103) = 'obsgl_rcm'
+    namePrefix(104) = 'obsos_insitu'   ! All In-situ SST for G6 
+    namePrefix(105) = 'obsos_avhrr'    ! AVHRR SST
+    namePrefix(106) = 'obsos_amsr2'    ! AMSR2 SST
+    namePrefix(107) = 'obsos_viirs'    ! VIIRS SST
+    namePrefix(108) = 'obsos_pseudo'   ! Pseudo foundation SST 
+    namePrefix(109) = 'obsos_slstr'    ! Sea and Land Surface Temperature Radiometer (SLSTR) SST
+    namePrefix(110) = 'obsos_CO_PR_CT' ! Copernicus CORA 'PR': vertical profile, 'CT': CTD
+    namePrefix(111) = 'obsos_CO_PR_GL' ! Copernicus CORA 'PR': vertical profile, 'GL': Gliders
+    namePrefix(112) = 'obsos_CO_PR_ML' ! Copernicus CORA 'PR': vertical profile, 'ML': Mini loggers for fishery observations  
+    namePrefix(113) = 'obsos_CO_PR_PF' ! Copernicus CORA 'PR': vertical profile, 'PF': Argo profiles
+    namePrefix(114) = 'obsos_CO_PR_SM' ! Copernicus CORA 'PR': vertical profile, 'SM': Sea mammals
+    namePrefix(115) = 'obsos_CO_PR_TX' ! Copernicus CORA 'PR': vertical profile, 'TX': Thermistor chain data
+    namePrefix(116) = 'obsos_CO_PR_XB' ! Copernicus CORA 'PR': vertical profile, 'XB': XBT, XCTD or MBT profiles
+    namePrefix(117) = 'obsos_CO_TS_DB' ! Copernicus CORA 'TS': time series     , 'DB': Drifter buoys
+    namePrefix(118) = 'obsos_CO_TS_FB' ! Copernicus CORA 'TS': time series     , 'FB': Ferry boxes
+    namePrefix(119) = 'obsos_CO_TS_MO' ! Copernicus CORA 'TS': time series     , 'MO': Moorings 
+    namePrefix(120) = 'obsos_CO_TS_TG' ! Copernicus CORA 'TS': time series     , 'TG': Tide gauges
+    namePrefix(121) = 'obsos_CO_TS_TS' ! Copernicus CORA 'TS': time series     , 'TS': Ship underway data, thermosalinograph
+    namePrefix(122) = 'obssh_al_l3'    ! Altimetry Saral/AltiKa
+    namePrefix(123) = 'obssh_c2n_l3'   ! Altimetry Criosat-2
+    namePrefix(124) = 'obssh_j3_l3'    ! Altimetry Jason-3
+    namePrefix(125) = 'obssh_s3a_l3'   ! Altimetry Sentinel-3A
+    namePrefix(126) = 'obssh_s3b_l3'   ! Altimetry Sentinel-3B
+    
     familyName(:)   = ''
     familyName( 1)  = 'TO'
     familyName( 2)  = 'TO'
@@ -702,18 +716,34 @@ contains
     familyName(96)  = 'GL'
     familyName(97)  = 'GL'
     familyName(98)  = 'XX' ! dummy family type for CMA, since it contains all families
-    familyName(99)  = 'TM'
-    familyName(100) = 'AL'
-    familyName(101) = 'RA'
-    familyName(102) = 'TM'
-    familyName(103) = 'HY'
-    familyName(104) = 'SF'
-    familyName(105) = 'TM'
-    familyName(106) = 'TM'
-    familyName(107) = 'TM'
-    familyName(108) = 'TM'
-    familyName(109) = 'TM'
-    familyName(110) = 'GL'
+    familyName(99)  = 'AL'
+    familyName(100) = 'RA'
+    familyName(101) = 'HY'
+    familyName(102) = 'SF'
+    familyName(103) = 'GL'
+    familyName(104) = 'OS'
+    familyName(105) = 'OS'
+    familyName(106) = 'OS'
+    familyName(107) = 'OS'
+    familyName(108) = 'OS'
+    familyName(109) = 'OS'
+    familyName(110) = 'OS'
+    familyName(111) = 'OS'
+    familyName(112) = 'OS'
+    familyName(113) = 'OS'
+    familyName(114) = 'OS'
+    familyName(115) = 'OS'
+    familyName(116) = 'OS'
+    familyName(117) = 'OS'
+    familyName(118) = 'OS'
+    familyName(119) = 'OS'
+    familyName(120) = 'OS'
+    familyName(121) = 'OS'
+    familyName(122) = 'SH'
+    familyName(123) = 'SH'
+    familyName(124) = 'SH'
+    familyName(125) = 'SH'
+    familyName(126) = 'SH'
 
     obsDirectory = 'obs'
 
@@ -756,7 +786,7 @@ contains
     write(*,*)'Type  Name '
     write(*,*)'----  ---- '
     do fileIndex = 1, obsf_nfiles
-      write(*,'(1X,A2,1X,A60)' ) obsf_familyType(fileIndex), trim(obsf_fileName(fileIndex))
+      write(*,'(1X,A2,1X,A120)') obsf_familyType(fileIndex), trim(obsf_fileName(fileIndex))
     end do
 
   end subroutine obsf_setupFileNames
@@ -783,20 +813,20 @@ contains
     ! Communicate filenames across all mpi tasks
     allocate(baseFileNameListAllMpi(maxNumObsfiles,mmpi_nprocs))
     baseFileNameListAllMpi(:,:) = ''
-    call mmpi_allgather_string(baseFileNameList, baseFileNameListAllMpi, &
-                               maxNumObsfiles, maxLengthFilename)
+    call mmpi_allGather(baseFileNamelist, baseFileNameListAllMpi, &
+                        maxNumObsfiles)
 
     ! Communicate familyTypes across all mpi tasks
     allocate(familyTypeListAllMpi(maxNumObsfiles,mmpi_nprocs))
     familyTypeListAllMpi(:,:) = ''
-    call mmpi_allgather_string(obsf_familyType, familyTypeListAllMpi, &
-                               maxNumObsfiles, familyTypeLen)
+    call mmpi_allGather(obsf_familyType, familyTypeListAllMpi, &
+                        maxNumObsfiles)
 
     ! Communicate fileTypes across all mpi tasks
     allocate(fileTypeListAllMpi(maxNumObsfiles,mmpi_nprocs))
     fileTypeListAllMpi(:,:) = ''
-    call mmpi_allgather_string(fileTypeList, fileTypeListAllMpi, &
-                               maxNumObsfiles, fileTypeLen)
+    call mmpi_allGather(fileTypeList, fileTypeListAllMpi, &
+                        maxNumObsfiles)
 
     ! Create a unique list of obs filenames/familytype across all mpi tasks without duplicates
     obsf_baseFileNameMpiUniqueList(:) = ''
@@ -869,7 +899,7 @@ contains
 
     if ( mmpi_myid == procID ) call obsf_determineSplitFileType( obsFileType, obsf_fileName(1) )
 
-    call mmpi_bcast(obsFileType, procID)
+    call mmpi_bcast(obsFileType, procID_opt=procID)
     write(*,*) 'obsf_determineFileType: obsFileType = ', obsFileType
 
   end subroutine obsf_determineFileType

@@ -35,7 +35,7 @@ module humidityLimits_mod
     module procedure qlim_saturationLimit_gsv
     module procedure qlim_saturationLimit_ens
   end interface qlim_saturationLimit
-  
+
   ! interface for qlim_rttovLimit
   interface qlim_rttovLimit
     module procedure qlim_rttovLimit_gsv
@@ -53,7 +53,7 @@ module humidityLimits_mod
   interface qlim_setMin
     module procedure qlim_setMin_ens
   end interface qlim_setMin
-  
+
 contains
 
   !--------------------------------------------------------------------------
@@ -195,7 +195,7 @@ contains
       allocate(pressure4D_M_r8(statevector%myLonBeg:statevector%myLonEnd, &
                                statevector%myLatBeg:statevector%myLatEnd, &
                                gsv_getNumLev(statevector,'MM'), statevector%numStep))
-      if (vco_ptr%vcode == 5002 .or. vco_ptr%vcode == 5005 .or. vco_ptr%vcode == 5100) then
+      if (vco_ptr%vcode == 5002 .or. vco_ptr%vcode == 5005) then
         call czp_calcReturnPressure_gsv_nl(statevector,                  &
                                            PTout_r8_opt=pressure4D_T_r8, &
                                            PMout_r8_opt=pressure4D_M_r8)
@@ -232,7 +232,7 @@ contains
       allocate(pressure4D_T_r8(statevector%myLonBeg:statevector%myLonEnd, &
                                statevector%myLatBeg:statevector%myLatEnd, &
                                gsv_getNumLev(statevector,'TH'), statevector%numStep))
-      if (vco_ptr%vcode == 5002 .or. vco_ptr%vcode == 5005 .or. vco_ptr%vcode == 5100) then
+      if (vco_ptr%vcode == 5002 .or. vco_ptr%vcode == 5005) then
         call czp_calcReturnPressure_gsv_nl(statevector,                  &
                                            PTout_r4_opt=pressure4D_T_r4, &
                                            PMout_r4_opt=pressure4D_M_r4)
@@ -294,7 +294,7 @@ contains
               husat = phf_foqst8(tt, pressure4D_T_r8(lonIndex,latIndex,levIndex,stepIndex))
               ! limit the humidity to the saturated humidity
               hu_modified = min(husat, hu)
-              hu_ptr_r4(lonIndex,latIndex,levIndex,stepIndex) = hu_modified
+              hu_ptr_r4(lonIndex,latIndex,levIndex,stepIndex) =real( hu_modified,4)
             end do ! lonIndex
           end do ! latIndex
         end do ! levIndex
@@ -323,12 +323,12 @@ contains
     type(struct_gsv)          :: stateVector
     type(struct_vco), pointer :: vco_ptr
     type(struct_hco), pointer :: hco_ptr
-    real(4), pointer :: hu_ptr_r4(:,:,:,:), tt_ptr_r4(:,:,:,:), psfc_ptr_r4(:,:,:,:), psfcLS_ptr_r4(:,:,:,:)
+    real(4), pointer :: hu_ptr_r4(:,:,:,:), tt_ptr_r4(:,:,:,:), psfc_ptr_r4(:,:,:,:)
     real(4), pointer :: pressure_ptr_r4(:,:,:,:)
     real(8), pointer :: pressureEns(:,:,:)
     real(8)          :: hu, husat, hu_modified, tt
     integer          :: lon1, lon2, lat1, lat2, numLev, numStep, numMember
-    real(8), allocatable :: psfc(:,:), psfcLS(:,:), pressure(:,:,:,:)
+    real(8), allocatable :: psfc(:,:), pressure(:,:,:,:)
     integer          :: lonIndex, latIndex, levIndex, stepIndex, memberIndex, varLevIndex
 
     if (mmpi_myid == 0) write(*,*) 'qlim_saturationLimit_ens: STARTING'
@@ -352,7 +352,6 @@ contains
     call ens_getLatLonBounds(ensemble, lon1, lon2, lat1, lat2)
     allocate(psfc(lon1:lon2,lat1:lat2))
     allocate(pressure(lon1:lon2,lat1:lat2,numLev,numStep))
-    if (vco_ptr%vcode == 5100) allocate(psfcLS(lon1:lon2,lat1:lat2))
 
     call gsv_allocate(stateVector, numStep,  &
                       hco_ptr, vco_ptr,  &
@@ -374,18 +373,11 @@ contains
 
         varLevIndex = ens_getKFromLevVarName(ensemble, 1, 'P0')
         psfc_ptr_r4 => ens_getOneLev_r4(ensemble,varLevIndex)
-        if (vco_ptr%vcode == 5100) then
-          varLevIndex = ens_getKFromLevVarName(ensemble, 1, 'P0LS')
-          psfcLS_ptr_r4 => ens_getOneLev_r4(ensemble,varLevIndex)
-        end if
 
         do stepIndex = 1, numStep
           psfc(:,:) = psfc_ptr_r4(memberIndex,stepIndex,:,:)
           nullify(pressureEns)
-          if (vco_ptr%vcode == 5100) then
-            psfcLS(:,:) = psfcLS_ptr_r4(memberIndex,stepIndex,:,:)
-            call czp_fetch3DLevels(vco_ptr, psfc, sfcFldLS_opt=psfcLS, fldT_opt=pressureEns)
-          else if (vco_ptr%vcode == 5002 .or. vco_ptr%vcode == 5005) then
+          if (vco_ptr%vcode == 5002 .or. vco_ptr%vcode == 5005) then
             call czp_fetch3DLevels(vco_ptr, psfc, fldT_opt=pressureEns)
           else
             write(*,*) 'vcode = ', vco_ptr%vcode
@@ -416,7 +408,7 @@ contains
 
               ! limit the humidity to the saturated humidity
               hu_modified = min(husat, hu)
-              hu_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) = hu_modified
+              hu_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) = real(hu_modified,4)
 
             end do ! stepIndex
 
@@ -429,7 +421,6 @@ contains
     end do ! memberIndex
 
     deallocate(psfc)
-    if (allocated(psfcLS)) deallocate(psfcLS)
 
   end subroutine qlim_saturationLimit_ens
 
@@ -449,11 +440,11 @@ contains
     ! Locals:
     type(struct_vco), pointer :: vco_ptr
     real(8), allocatable :: press_rttov(:), qmin_rttov(:), qmax_rttov(:)
-    real(8), allocatable :: psfc(:,:),psfcLS(:,:)
+    real(8), allocatable :: psfc(:,:)
     real(8), allocatable :: qmin3D_rttov(:,:,:), qmax3D_rttov(:,:,:)
-    real(8), pointer     :: hu_ptr_r8(:,:,:,:), psfc_ptr_r8(:,:,:,:), psfcLS_ptr_r8(:,:,:,:)
+    real(8), pointer     :: hu_ptr_r8(:,:,:,:), psfc_ptr_r8(:,:,:,:)
     real(8), pointer     :: cld_ptr_r8(:,:,:,:)
-    real(4), pointer     :: hu_ptr_r4(:,:,:,:), psfc_ptr_r4(:,:,:,:), psfcLS_ptr_r4(:,:,:,:)
+    real(4), pointer     :: hu_ptr_r4(:,:,:,:), psfc_ptr_r4(:,:,:,:)
     real(4), pointer     :: cld_ptr_r4(:,:,:,:)
     real(8), pointer     :: height4D_T_r8(:,:,:,:), height4D_M_r8(:,:,:,:)
     real(4), pointer     :: height4D_T_r4(:,:,:,:), height4D_M_r4(:,:,:,:)
@@ -512,36 +503,23 @@ contains
       !- Compute pressure (4D)
       !
       allocate(pressure4D_T_r8(lon1:lon2,lat1:lat2,numLev_T,numStep))
-      
-      if (vco_ptr%vcode == 5002 .or. vco_ptr%vcode == 5005 .or. vco_ptr%vcode == 5100) then
+
+      if (vco_ptr%vcode == 5002 .or. vco_ptr%vcode == 5005) then
         !
         !- For GEM-P coordinate
         !
         allocate(psfc(ni,nj))
-        if (vco_ptr%vcode == 5100) allocate(psfcLS(ni,nj))
 
         do stepIndex = 1, numStep
 
           if (statevector%dataKind == 8) then
             call gsv_getField(statevector,psfc_ptr_r8,'P0')
             psfc(:,:) = psfc_ptr_r8(:,:,1,stepIndex)
-            if (vco_ptr%vcode == 5100) then
-              call gsv_getField(statevector,psfcLS_ptr_r8,'P0')
-              psfcLS(:,:) = psfcLS_ptr_r8(:,:,1,stepIndex)
-            end if
           else
             call gsv_getField(statevector,psfc_ptr_r4,'P0')
             psfc(:,:) = real(psfc_ptr_r4(:,:,1,stepIndex),8)
-            if (vco_ptr%vcode == 5100) then
-              call gsv_getField(statevector,psfcLS_ptr_r4,'P0')
-              psfcLS(:,:) = real(psfcLS_ptr_r4(:,:,1,stepIndex),8)
-            end if
           end if
-          if (vco_ptr%vcode == 5100) then
-            call czp_fetch3DLevels(vco_ptr, psfc, sfcFldLS_opt=psfcLS, fldT_opt=pressure3d)
-          else
-            call czp_fetch3DLevels(vco_ptr, psfc, fldT_opt=pressure3d)
-          end if
+          call czp_fetch3DLevels(vco_ptr, psfc, fldT_opt=pressure3d)
 
           pressure4D_T_r8(:,:,:,stepIndex) = pressure3d(:,:,:)
           deallocate(pressure3d)
@@ -549,7 +527,6 @@ contains
         end do ! stepIndex
 
         deallocate(psfc)
-        if (allocated(psfcLS)) deallocate(psfcLS)
 
       else if (vco_ptr%vcode == 21001) then
         !
@@ -637,7 +614,7 @@ contains
       deallocate(qmax_rttov)
       deallocate(qmin_rttov)
       deallocate(press_rttov)
-      
+
       deallocate(pressure4D_T_r8)
 
     end if
@@ -712,11 +689,11 @@ contains
     type(struct_vco), pointer :: vco_ptr
     type(struct_hco), pointer :: hco_ptr
     real(8), allocatable :: press_rttov(:), qmin_rttov(:), qmax_rttov(:)
-    real(8), allocatable :: psfc(:,:),psfcLS(:,:)
+    real(8), allocatable :: psfc(:,:)
     real(8), allocatable :: qmin3D_rttov(:,:,:), qmax3D_rttov(:,:,:)
     real(4), pointer     :: pressure4D_ptr_r4(:,:,:,:)
     real(8), pointer     :: pressure3D_ptr_r8(:,:,:)
-    real(4), pointer     :: hu_ptr_r4(:,:,:,:), psfc_ptr_r4(:,:,:,:), psfcLS_ptr_r4(:,:,:,:)
+    real(4), pointer     :: hu_ptr_r4(:,:,:,:), psfc_ptr_r4(:,:,:,:)
     real(4), pointer     :: cld_ptr_r4(:,:,:,:)
     real(8), allocatable :: pressure4D_r8(:,:,:,:)
     real(8)              :: hu, hu_modified, cld, cld_modified
@@ -790,10 +767,6 @@ contains
           !
           varLevIndex = ens_getKFromLevVarName(ensemble, 1, 'P0')
           psfc_ptr_r4 => ens_getOneLev_r4(ensemble,varLevIndex)
-          if (vco_ptr%vcode == 5100) then
-            varLevIndex = ens_getKFromLevVarName(ensemble, 1, 'P0LS')
-            psfcLS_ptr_r4 => ens_getOneLev_r4(ensemble,varLevIndex)
-          end if
 
           do stepIndex = 1, numStep
             nullify(pressure3D_ptr_r8)
@@ -802,10 +775,6 @@ contains
             write(*,*) 'psfc min/max = ', minval(psfc), maxval(psfc)
             if (vco_ptr%vcode == 5002 .or. vco_ptr%vcode == 5005) then
               call czp_fetch3DLevels(vco_ptr, psfc, fldT_opt=pressure3D_ptr_r8)
-            else if (vco_ptr%vcode == 5100) then
-              if (.not. allocated(psfcLS)) allocate(psfcLS(ni,nj))
-              psfcLS(:,:) = psfcLS_ptr_r4(memberIndex,stepIndex,:,:)
-              call czp_fetch3DLevels(vco_ptr, psfc, sfcFldLS_opt=psfcLS, fldT_opt=pressure3D_ptr_r8)
             else
               write(*,*) 'vcode = ', vco_ptr%vcode
               call utl_abort('qlim_rttovLimit_ens: Unknown vcode value')
@@ -850,7 +819,6 @@ contains
       end do ! memberIndex
 
       if (allocated(psfc)) deallocate(psfc)
-      if (allocated(psfcLS)) deallocate(psfcLS)
       deallocate(qmin3D_rttov)
       deallocate(qmax3D_rttov)
       deallocate(pressure4D_r8)
@@ -1055,12 +1023,12 @@ contains
     real(8), intent(out) :: qmax_dest(:,:,:)      ! Interpolated profiles (destination)
 
     ! Locals:
-    integer :: ji, jk, jo, ii, jj, ik, iorder
+    integer :: ji, jk, jo, ii, jj, ik, iorder, xi
     real(8) :: zpo(numLev_dest)
     integer :: il(numLev_dest)
     real(8) :: zpi(0:numLev_src+1)
     real(8) :: zqmin_src(0:numLev_src+1), zqmax_src(0:numLev_src+1)
-    real(8) :: zw1, zw2, zp, xi, zrt, zp1, zp2
+    real(8) :: zw1, zw2, zp, zrt, zp1, zp2
 
     zpi(0)=200000.d0
     zpi(numLev_src+1)=200000.d0
@@ -1097,8 +1065,8 @@ contains
           do jo = 1, numLev_dest
             zrt = zpo(jo)
             zp = zpi(ji)
-            xi = sign(1.0d0,iorder*(zrt-zp))
-            il(jo) = il(jo) + max(0.0d0,xi)
+            xi = int(sign(1.0d0,iorder*(zrt-zp)))
+            il(jo) = il(jo) + max(0, xi)
           end do
         end do
 
@@ -1174,7 +1142,7 @@ contains
     end do ! latIndex
 
   end subroutine qlim_setMin_ens
-  
+
   !-----------------------------------------------------------------------
   ! qlim_getMinValueCloud
   !----------------------------------------------------------------------
@@ -1260,7 +1228,7 @@ contains
     type(struct_ens), intent(in) :: ensemble   ! ensemble to be examined
     ! Result:
     logical                      :: cloudExist ! indicate if any cloud variable exists in ensemble
-    
+
     ! Locals:
     integer :: varNameIndex
 
@@ -1287,7 +1255,7 @@ contains
     type(struct_gsv), intent(in) :: stateVector ! state vector to be examined
     ! Result:
     logical                      :: cloudExist  ! indicate if any clound variable exists in state
-    
+
     ! Locals:
     integer :: varNameIndex
 
@@ -1312,7 +1280,7 @@ contains
 
     ! Arguments:
     type(struct_columnData), intent(inout) :: column  ! column object that will be modified
-    
+
     ! Locals:
     integer              :: numLev_rttov, numCol, numLev_T
     real(8), allocatable :: press_rttov(:), qmin_rttov(:), qmax_rttov(:)
@@ -1345,7 +1313,7 @@ contains
     call qlim_lintv_minmax_col(press_rttov, qmin_rttov, qmax_rttov, numLev_rttov, &
                                numCol, numLev_T, pressTColPtr, qmin2D_rttov, qmax2D_rttov)
 
-    !$OMP PARALLEL DO PRIVATE (levIndex, columnIndex, hu, hu_modified) 
+    !$OMP PARALLEL DO PRIVATE (levIndex, columnIndex, hu, hu_modified)
     do columnIndex = 1, numCol
       do levIndex = 1, numLev_T
         hu = huColPtr(levIndex, columnIndex)
@@ -1353,7 +1321,7 @@ contains
         ! limit the humidity according to the rttov limits
         hu_modified = max(hu, qmin2D_rttov(columnIndex, levIndex))
         hu_modified = min(hu_modified, qmax2D_rttov(columnIndex, levIndex))
-          
+
         huColPtr(levIndex, columnIndex) = hu_modified
       end do ! levIndex
     end do ! columnIndex
@@ -1388,7 +1356,7 @@ contains
     integer :: fnom, fclos
     integer :: nulfile, ierr, levIndex
     logical, save :: firstTime = .true.
-    
+
     ! Open the file
     nulfile = 0
     ierr = fnom(nulfile, fileName, "FMT+OLD+R/O", 0)
@@ -1447,12 +1415,12 @@ contains
     real(8), intent(out) :: qmax_dest(:,:)        ! Interpolated profiles (destination)
 
     ! Locals:
-    integer :: ji, jk, jo, ii, ik, iorder
+    integer :: ji, jk, jo, ii, ik, iorder, xi
     real(8) :: zpo(numLev_dest)
     integer :: il(numLev_dest)
     real(8) :: zpi(0:numLev_src+1)
     real(8) :: zqmin_src(0:numLev_src+1), zqmax_src(0:numLev_src+1)
-    real(8) :: zw1, zw2, zp, xi, zrt, zp1, zp2
+    real(8) :: zw1, zw2, zp, zrt, zp1, zp2
 
     zpi(0)=200000.d0
     zpi(numLev_src+1)=200000.d0
@@ -1486,8 +1454,8 @@ contains
         do jo = 1, numLev_dest
           zrt = zpo(jo)
           zp = zpi(ji)
-          xi = sign(1.0d0,iorder*(zrt-zp))
-          il(jo) = il(jo) + max(0.0d0,xi)
+          xi = int(sign(1.0d0,iorder*(zrt-zp)))
+          il(jo) = il(jo) + max(0, xi)
         end do
       end do
 

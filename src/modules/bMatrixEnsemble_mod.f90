@@ -125,6 +125,8 @@ module bMatrixEnsemble_mod
     integer             :: horizWaveBandIndexSelected
     integer             :: vertWaveBandPeaks(maxNumLocalLength)
     real(8)             :: vertModesLengthScale(2)
+    character(len=32)   :: vertDecompositionType
+    character(len=32)   :: vertDecompositionTGhandling
     logical             :: ensDiagnostic
     logical             :: advDiagnostic
     character(len=2)    :: ctrlVarHumidity
@@ -204,6 +206,8 @@ CONTAINS
     integer             :: horizWaveBandIndexSelected             ! for multiple NAMBEN blocks, horizontal waveband index of this block
     integer             :: vertWaveBandPeaks(maxNumLocalLength)   ! mode corresponding to peak of each waveband for SDL in the vertical
     real(8)             :: vertModesLengthScale(2)                ! LengthScale of the correlation function use to perform vertical-scale-decomposition
+    character(len=32)   :: vertDecompositionType                  ! "Covariances" or "Correlations"
+    character(len=32)   :: vertDecompositionTGhandling            ! Option related to the handling of the 2D field TG, see scaleDecomposition_mod
     logical             :: ensDiagnostic                          ! when `.true.` write diagnostic info related to ens. to files
     logical             :: advDiagnostic                          ! when `.true.` write diagnostic info related to advection to files
     character(len=2)    :: ctrlVarHumidity                        ! name of humidity variable used for ensemble perturbations (LQ or HU)
@@ -233,7 +237,7 @@ CONTAINS
          ensContainsFullField, varianceSmoothing, footprintRadius, footprintTopoThreshold,              &
          useCmatrixOnly, horizWaveBandIndexSelected, ensDateOfValidity, transformVarKindCH,             &
          huMinValue, hInterpolationDegree, vertLocalizationType, vertWaveBandPeaks,                     &
-         vertModesLengthScale
+         vertModesLengthScale, vertDecompositionType, vertDecompositionTGhandling
 
     if (verbose) write(*,*) 'Entering ben_Setup'
 
@@ -274,6 +278,8 @@ CONTAINS
       vertWaveBandPeaks(:)       =   -1.0d0
       vertModesLengthScale(:)    =   -1.0d0
       vertModesLengthScale(1)    =    6.0d0
+      vertDecompositionType = 'Covariances'
+      vertDecompositionTGhandling = 'fullPertsInMediumScales'
       ensDiagnostic         = .false.
       advDiagnostic         = .false.
       hLocalize(:)          =   -1.0d0
@@ -316,7 +322,7 @@ CONTAINS
       !- Adjust some namelist-dependent variables
 
       ! If zero weight, skip rest of setup
-      if ( sum(scaleFactor(:)) == 0.0d0 ) then
+      if ( utl_isEqual(sum(scaleFactor(:)),0.0d0) ) then
         if (mmpi_myid == 0) write(*,*) 'ben_setup: scaleFactor=0, skipping rest of setup and exit instance loop'
         cvDimStorage(nInstance) = 0
         bEns(nInstance)%initialized = .false.
@@ -331,7 +337,7 @@ CONTAINS
         call utl_abort('ben_setup: the background check mode is not compatible with multiple instance')
       end if
 
-      if ( (huMinValue == MPC_missingValue_R8) .and. &
+      if ( utl_isEqual(huMinValue,MPC_missingValue_R8) .and. &
            gsv_varExist(varName='HU') .and. &
            (ctrlVarHumidity == 'LQ') ) then
         call utl_abort('ben_setup: the value of huMinValue must be specified in namelist NAMBEN')
@@ -351,6 +357,8 @@ CONTAINS
       bEns(nInstance)%vertLocalizationType       = vertLocalizationType
       bEns(nInstance)%vertWaveBandPeaks(:)       = vertWaveBandPeaks(:)
       bEns(nInstance)%vertModesLengthScale(:)    = vertModesLengthScale(:)
+      bEns(nInstance)%vertDecompositionType      = vertDecompositionType
+      bEns(nInstance)%vertDecompositionTGhandling= vertDecompositionTGhandling
       bEns(nInstance)%ensDiagnostic              = ensDiagnostic
       bEns(nInstance)%advDiagnostic              = advDiagnostic
       bEns(nInstance)%ctrlVarHumidity            = ctrlVarHumidity
@@ -495,7 +503,8 @@ CONTAINS
     end if
     call vco_mpiBcast(bEns(instanceIndex)%vco_file)
 
-    if (bEns(instanceIndex)%vco_file%vCode == 21001 .or. bEns(instanceIndex)%vco_anl%vCode == 21001) then
+    if (bEns(instanceIndex)%vco_file%vCode == 21001 .or. bEns(instanceIndex)%vco_anl%vCode == 21001 .or. &
+        bEns(instanceIndex)%vco_file%vCode ==  2001 .or. bEns(instanceIndex)%vco_anl%vCode ==  2001) then
       bEns(instanceIndex)%vco_ens  => bEns(instanceIndex)%vco_anl ! the ensemble target grid is the analysis grid
                                                                   ! as it should always be the case
     else
@@ -570,12 +579,13 @@ CONTAINS
         write(*,*) 'ben_setupOneInstance: nLevEns_T, nLevEns_M = ',bEns(instanceIndex)%nLevEns_T,bEns(instanceIndex)%nLevEns_M
         call utl_abort('ben_setupOneInstance: Vcode=5002, nLevEns_T must equal nLevEns_M+1!')
       end if
-    else if (bEns(instanceIndex)%vco_anl%Vcode == 5005 .or. bEns(instanceIndex)%vco_anl%Vcode == 21001) then
+    else if (bEns(instanceIndex)%vco_anl%Vcode == 5005 .or. bEns(instanceIndex)%vco_anl%Vcode == 21001 .or. &
+             bEns(instanceIndex)%vco_anl%Vcode == 2001) then
       if ( bEns(instanceIndex)%nLevEns_T /= bEns(instanceIndex)%nLevEns_M .and. &
            bEns(instanceIndex)%nLevEns_T /= 0 .and. &
            bEns(instanceIndex)%nLevEns_M /= 0 ) then
         write(*,*) 'ben_setup: nLevEns_T, nLevEns_M = ',bEns(instanceIndex)%nLevEns_T,bEns(instanceIndex)%nLevEns_M
-        call utl_abort('ben_setupOneInstance: Vcode=(5005 or 21001), nLevEns_T must equal nLevEns_M!')
+        call utl_abort('ben_setupOneInstance: Vcode=(5005, 21001 or 2001), nLevEns_T must equal nLevEns_M!')
       end if
     else if (bEns(instanceIndex)%vco_anl%Vcode == 0) then
       if ( bEns(instanceIndex)%nLevEns_T /= 0 .and. bEns(instanceIndex)%nLevEns_M /= 0 ) then
@@ -598,7 +608,7 @@ CONTAINS
 
     !- 1.5 Bmatrix Weight
     if ( bEns(instanceIndex)%vco_anl%Vcode == 5002 .or. bEns(instanceIndex)%vco_anl%Vcode == 5005 .or. &
-         bEns(instanceIndex)%vco_anl%Vcode == 21001 ) then
+         bEns(instanceIndex)%vco_anl%Vcode == 21001 .or. bEns(instanceIndex)%vco_anl%Vcode == 2001 ) then
       if (bEns(instanceIndex)%nLevEns_M > 0) then
         ! Multi-level or momentum-level-only analysis
         bEns(instanceIndex)%varNameALFA(:) = varNameALFAatmMM(:)
@@ -787,7 +797,7 @@ CONTAINS
         end do
 
         ! Make sure that the bottom lengthscale is appropriately set
-        if (bEns(instanceIndex)%vertModesLengthScale(2) == -1.d0) then
+        if ( utl_isEqual(bEns(instanceIndex)%vertModesLengthScale(2),-1.d0) ) then
           bEns(instanceIndex)%vertModesLengthScale(2) = bEns(instanceIndex)%vertModesLengthScale(1)
         end if
 
@@ -797,13 +807,16 @@ CONTAINS
 
       ! Setup the localization
       if ( bEns(instanceIndex)%vco_anl%Vcode == 5002 .or. bEns(instanceIndex)%vco_anl%Vcode == 5005 .or. &
-           bEns(instanceIndex)%vco_anl%Vcode == 21001) then
+           bEns(instanceIndex)%vco_anl%Vcode == 21001 .or. bEns(instanceIndex)%vco_anl%Vcode == 2001) then
         if (bEns(instanceIndex)%vco_anl%Vcode == 21001) then
           hSurfRef = 0.D0
           call czp_fetch1DLevels(bEns(instanceIndex)%vco_anl, sfcValue=hSurfRef, sfcValueLS_opt=hSurfRef, &
                                  profM_opt=vertLocationInc)
           call czp_calcPressureProfileUsingStdAtm(vertLocationInc,               & ! INOUT
                                                   bEns(instanceIndex)%nLevEns_M)   ! IN
+        else if (bEns(instanceIndex)%vco_anl%Vcode == 2001) then
+          call czp_fetch1DPressureLevels(bEns(instanceIndex)%vco_anl, & ! IN
+                                         vertLocationInc)               ! OUT
         else
           pSurfRef = 101000.D0
           call czp_fetch1DLevels(bEns(instanceIndex)%vco_anl, pSurfRef, &
@@ -911,6 +924,13 @@ CONTAINS
       end do
     end if
 
+    if ( trim(bEns(instanceIndex)%vertLocalizationType) == 'ScaleDependent' .and. &
+         (gsv_varExist(varName='P0') .and. .not. gsv_varExist(varName='P_T')) ) then
+      ! We need to add P_T to allow the vertical scale decomposition of P0
+      bEns(instanceIndex)%numIncludeAnlVar = bEns(instanceIndex)%numIncludeAnlVar+1
+      bEns(instanceIndex)%includeAnlVar(bEns(instanceIndex)%numIncludeAnlVar) = 'P_T'
+    end if
+
     !- 2.2 Read the ensemble data
     call setupEnsemble(instanceIndex)
 
@@ -975,7 +995,7 @@ CONTAINS
     !- 2.5 Pre-compute everything for advection in FSO mode
     if (bEns(instanceIndex)%fsoLeadTime > 0.0D0) then
       bEns(instanceIndex)%amp3dStepIndexFSOFcst = 1
-      if ( sum(bEns(instanceIndex)%advectFactorFSOFcst(:)) == 0.0D0 .or. bEns(instanceIndex)%numStep == 1) then
+      if ( utl_isEqual(sum(bEns(instanceIndex)%advectFactorFSOFcst(:)),0.0d0) .or. bEns(instanceIndex)%numStep == 1) then
         if (mmpi_myid == 0) write(*,*) 'ben_setupOneInstance: advection not activated for FSO'
         bEns(instanceIndex)%advectAmplitudeFSOFcst = .false.
         bEns(instanceIndex)%numStepAmplitudeFSOFcst = 1
@@ -1005,7 +1025,7 @@ CONTAINS
     end if
 
     !- 2.6 Pre-compute everything for advection in ANALYSIS mode
-    if ( sum(bEns(instanceIndex)%advectFactorAssimWindow(:)) == 0.0D0 .or. bEns(instanceIndex)%numStep == 1) then
+    if ( utl_isEqual(sum(bEns(instanceIndex)%advectFactorAssimWindow(:)),0.0d0) .or. bEns(instanceIndex)%numStep == 1) then
       if (mmpi_myid == 0) write(*,*) 'ben_setupOneInstance: advection not activated in ANALYSIS mode'
 
       bEns(instanceIndex)%advectAmplitudeAssimWindow = .false.
@@ -1166,7 +1186,8 @@ CONTAINS
                             bEns(instanceIndex)%nVertWaveBand,                        & ! IN
                             bEns(instanceIndex)%vertWaveBandPeaks,                    & ! IN
                             bEns(nInstance)%vertModesLengthScale,                     & ! IN
-                            'Split')                                                    ! IN
+                            'Split', bEns(nInstance)%vertDecompositionType,           & ! IN
+                            TGhandling_opt=bEns(nInstance)%vertDecompositionTGhandling) ! IN
         end do
       end if
 
@@ -1320,12 +1341,19 @@ CONTAINS
     real(8) :: multFactor
     integer :: stepIndex,levIndex,lev,memberIndex,varIndex
     integer :: horizWaveBandIndex, vertWaveBandIndex
-    logical :: makeBiPeriodic
+    logical :: makeBiPeriodic, allocHeightSfc
     character(len=4)  :: varName
     character(len=30) :: transform
 
     write(*,*) 'setupEnsemble: Start'
     call msg_memUsage('setupEnsemble')
+
+    if (bEns(instanceIndex)%vco_ens%vCode == 21001 .and. &
+        (any(bEns(instanceIndex)%includeAnlVar(:) == 'P_M') .or. any(bEns(instanceIndex)%includeAnlVar(:) == 'P_T'))) then
+      allocHeightSfc=.true.
+    else
+      allocHeightSfc=.false.
+    end if
 
     !- 1. Memory allocation
     allocate(bEns(instanceIndex)%ensPerts(bEns(instanceIndex)%nHorizWaveBand,bEns(instanceIndex)%nVertWaveBand))
@@ -1337,7 +1365,8 @@ CONTAINS
                           bEns(instanceIndex)%vco_ens, bEns(instanceIndex)%dateStampList,                           &
                           hco_core_opt = bEns(instanceIndex)%hco_core,                                              &
                           varNames_opt = bEns(instanceIndex)%includeAnlVar(1:bEns(instanceIndex)%numIncludeAnlVar), &
-                          hInterpolateDegree_opt = bEns(instanceIndex)%hInterpolationDegree)
+                          hInterpolateDegree_opt = bEns(instanceIndex)%hInterpolationDegree,                        &
+                          allocHeightSfc_opt=allocHeightSfc)
       end do
     end do
 
@@ -1350,11 +1379,15 @@ CONTAINS
                           varNames_opt = bEns(instanceIndex)%includeAnlVar(1:bEns(instanceIndex)%numIncludeAnlVar), &
                           containsFullField_opt=bEns(instanceIndex)%ensContainsFullField)
 
+    if (any(bEns(instanceIndex)%includeAnlVar(:) == 'P_M') .or. any(bEns(instanceIndex)%includeAnlVar(:) == 'P_T')) then
+      call gvt_transform(bEns(instanceIndex)%ensPerts(1,1),'ZandP_nl') ! Only P will be added since Z cannot be an analysis variable
+    end if
+
     if ( bEns(instanceIndex)%ctrlVarHumidity == 'LQ' .and. ens_varExist(bEns(instanceIndex)%ensPerts(1,1),'HU') .and. &
          bEns(instanceIndex)%ensContainsFullField ) then
       call gvt_transform(bEns(instanceIndex)%ensPerts(1,1),'HUtoLQ',huMinValue_opt=bEns(instanceIndex)%huMinValue)
     else if ( bEns(instanceIndex)%ctrlVarHumidity == 'HU' .and. ens_varExist(bEns(instanceIndex)%ensPerts(1,1),'HU') .and. &
-         bEns(instanceIndex)%ensContainsFullField .and. bEns(instanceIndex)%huMinValue /= MPC_missingValue_R8 ) then
+         bEns(instanceIndex)%ensContainsFullField .and. .not. utl_isEqual(bEns(instanceIndex)%huMinValue, MPC_missingValue_R8) ) then
       call qlim_setMin(bEns(instanceIndex)%ensPerts(1,1), bEns(instanceIndex)%huMinValue)
     else if ( trim(bEns(instanceIndex)%transformVarKindCH) /= '' ) then
       do varIndex = 1, bEns(instanceIndex)%numIncludeAnlVar
@@ -1576,6 +1609,10 @@ CONTAINS
 
     end do ! levIndex
 
+    if (gsv_isAssocHeightSfc(statevector) .and. horizWaveBandIndex == 1 .and. vertWaveBandIndex == 1) then
+      call ens_copyHeightSfcToGsv(bEns(instanceIndex)%ensPerts(horizWaveBandIndex,vertWaveBandIndex),statevector)
+    end if
+
   end subroutine ben_getPerturbation
 
   !--------------------------------------------------------------------------
@@ -1762,7 +1799,7 @@ CONTAINS
       return
     end if
 
-    if (sum(bEns(instanceIndex)%scaleFactor) == 0.0d0) then
+    if ( utl_isEqual(sum(bEns(instanceIndex)%scaleFactor),0.0d0) ) then
       if (mmpi_myid == 0) write(*,*) 'ben_bsqrt: scaleFactor=0, skipping bSqrt'
       return
     end if
@@ -1770,7 +1807,7 @@ CONTAINS
     ! only check controlVector on proc 0, since may be zero-length on some procs
     if (mmpi_myid == 0) then
       immediateReturn = .false.
-      if (maxval(controlVector_in) == 0.0d0 .and. minval(controlVector_in) == 0.0d0) then
+      if ( utl_isEqual(maxval(controlVector_in),0.0d0) .and. utl_isEqual(minval(controlVector_in),0.0d0) ) then
         write(*,*) 'ben_bsqrt: controlVector=0, skipping bSqrt'
         immediateReturn = .true.
       end if
@@ -1901,7 +1938,7 @@ CONTAINS
       return
     end if
 
-    if (sum(bEns(instanceIndex)%scaleFactor) == 0.0d0) then
+    if ( utl_isEqual(sum(bEns(instanceIndex)%scaleFactor), 0.0d0) ) then
       if (mmpi_myid == 0) write(*,*) 'ben_bsqrtad: scaleFactor=0, skipping bSqrtAd'
       return
     end if
@@ -2055,6 +2092,21 @@ CONTAINS
       lev = ens_getLevFromVarLev(bEns(instanceIndex)%ensPerts(1,1),levIndex)
       varName = ens_getVarNameFromVarLev(bEns(instanceIndex)%ensPerts(1,1),levIndex)
 
+      if (varName == 'LQ' .and. bEns(instanceIndex)%ensShouldNotContainLQvarName) then
+        if (gsv_getDataKind(statevector_out) == 4) then
+          call gsv_getField(statevector_out, increment_out_r4, 'HU')
+        else
+          call gsv_getField(statevector_out, increment_out_r8, 'HU')
+        end if
+      else
+        if (.not. gsv_varExist(statevector_out,varName)) cycle ! skip any extra variable in the ensemble
+        if (gsv_getDataKind(statevector_out) == 4) then
+          call gsv_getField(statevector_out, increment_out_r4, varName)
+        else
+          call gsv_getField(statevector_out, increment_out_r8, varName)
+        end if
+      end if
+
       !$OMP PARALLEL DO PRIVATE (latIndex)
       do latIndex = bEns(instanceIndex)%myLatBeg, bEns(instanceIndex)%myLatEnd
         increment_out2(:,:,latIndex) = 0.0d0
@@ -2112,6 +2164,12 @@ CONTAINS
             ensAmplitude_MT_ptr(1:,1:,bEns(instanceIndex)%myLonBeg:,bEns(instanceIndex)%myLatBeg:) => ensAmplitude_MT(:,:,:,:)
           end if
 
+        else if (bEns(instanceIndex)%vco_anl%Vcode == 2001) then
+
+          ! Pressure levels are not staggered
+          ensAmplitude_oneLev => ens_getOneLev_r8(ensAmplitude,lev)
+          ensAmplitude_MT_ptr(1:,1:,bEns(instanceIndex)%myLonBeg:,bEns(instanceIndex)%myLatBeg:) => ensAmplitude_oneLev(1:bEns(instanceIndex)%nEns,:,:,:)
+
         else
           call utl_abort('ben_addEnsMember: incompatible vcode')
         end if
@@ -2119,10 +2177,10 @@ CONTAINS
       else if (vnl_varLevelFromVarname(varName) == 'SF') then
 
         ! Surface variable cases (atmosphere or surface only)
-        if (bEns(instanceIndex)%vco_anl%Vcode == 5002 .or. bEns(instanceIndex)%vco_anl%Vcode == 5005) then
-          ensAmplitude_oneLev   => ens_getOneLev_r8(ensAmplitude,bEns(instanceIndex)%nLevEns_M)
-        else ! vco_anl%Vcode == 0
+        if (bEns(instanceIndex)%vco_anl%Vcode == 0) then
           ensAmplitude_oneLev   => ens_getOneLev_r8(ensAmplitude,1)
+        else
+          ensAmplitude_oneLev   => ens_getOneLev_r8(ensAmplitude,bEns(instanceIndex)%nLevEns_M)
         end if
         ensAmplitude_MT_ptr(1:,1:,bEns(instanceIndex)%myLonBeg:,bEns(instanceIndex)%myLatBeg:) => ensAmplitude_oneLev(1:bEns(instanceIndex)%nEns,:,:,:)
 
@@ -2182,24 +2240,13 @@ CONTAINS
       end if
       lev2 = lev - 1 + topLevOffset
 
-      if (varName == 'LQ' .and. bEns(instanceIndex)%ensShouldNotContainLQvarName) then
-        if (gsv_getDataKind(statevector_out) == 4) then
-          call gsv_getField(statevector_out, increment_out_r4, 'HU')
-        else
-          call gsv_getField(statevector_out, increment_out_r8, 'HU')
-        end if
-      else
-        if (gsv_getDataKind(statevector_out) == 4) then
-          call gsv_getField(statevector_out, increment_out_r4, varName)
-        else
-          call gsv_getField(statevector_out, increment_out_r8, varName)
-        end if
-      end if
       !$OMP PARALLEL DO PRIVATE (stepIndex, stepIndex2)
       do stepIndex = StepBeg, StepEnd
         stepIndex2 = stepIndex - StepBeg + 1
         if (gsv_getDataKind(statevector_out) == 4) then
-          increment_out_r4(:,:,lev2,stepIndex2) = increment_out_r4(:,:,lev2,stepIndex2) + increment_out2(stepIndex2,:,:)
+          ! TODO: simplify the floating point precision conversions
+          !  increment_out_r4(:,:,lev2,stepIndex2) = increment_out_r4(:,:,lev2,stepIndex2) + real(increment_out2(stepIndex2,:,:),4)
+          increment_out_r4(:,:,lev2,stepIndex2) = real(real(increment_out_r4(:,:,lev2,stepIndex2),8) + increment_out2(stepIndex2,:,:), 4)
         else
           increment_out_r8(:,:,lev2,stepIndex2) = increment_out_r8(:,:,lev2,stepIndex2) + increment_out2(stepIndex2,:,:)
         end if
@@ -2306,6 +2353,7 @@ CONTAINS
           call gsv_getField(statevector_in, increment_in_r8, 'HU')
         end if
       else
+        if (.not. gsv_varExist(statevector_in,varName)) cycle ! skip any extra variable in the ensemble
         if (gsv_getDataKind(statevector_in) == 4) then
           call gsv_getField(statevector_in, increment_in_r4, varName)
         else
@@ -2324,7 +2372,9 @@ CONTAINS
       !$OMP END PARALLEL DO
 
       ensMemberAll_r4 => ens_getOneLev_r4(bEns(instanceIndex)%ensPerts(horizWaveBandIndex,vertWaveBandIndex),levIndex)
-      !$OMP PARALLEL DO PRIVATE (latIndex,lonIndex,stepIndex,stepIndex2,stepIndex_amp,memberIndex,ensAmplitude_oneLev,ensAmplitude_oneLevM1,ensAmplitude_oneLevP1,ensAmplitude_MT)
+      !$OMP PARALLEL DO PRIVATE (latIndex,lonIndex,stepIndex, stepIndex2, stepIndex_amp, &
+      !$OMP     memberIndex,ensAmplitude_oneLev, ensAmplitude_oneLevM1, &
+      !$OMP     ensAmplitude_oneLevP1, ensAmplitude_MT)
       do latIndex = bEns(instanceIndex)%myLatBeg, bEns(instanceIndex)%myLatEnd
         do lonIndex = bEns(instanceIndex)%myLonBeg, bEns(instanceIndex)%myLonEnd
 
@@ -2398,17 +2448,24 @@ CONTAINS
                      ensAmplitude_oneLevP1(1:bEns(instanceIndex)%nEns,:,lonIndex,latIndex) + 0.5d0*ensAmplitude_MT(:,:)
               end if
 
+            else if (bEns(instanceIndex)%vco_anl%Vcode == 2001) then
+
+              ! Pressure levels are not staggered
+              ensAmplitude_oneLev => ens_getOneLev_r8(ensAmplitude,lev)
+              ensAmplitude_oneLev(1:bEns(instanceIndex)%nEns,:,lonIndex,latIndex) = &
+                   ensAmplitude_oneLev(1:bEns(instanceIndex)%nEns,:,lonIndex,latIndex) + ensAmplitude_MT(:,:)
+
             else
               call utl_abort('ben_addEnsMemberAd: incompatible vcode')
             end if
 
           else if (varLevel == 'SF') then
-            ! Surface variable cases
 
-            if (bEns(instanceIndex)%vco_anl%Vcode == 5002 .or. bEns(instanceIndex)%vco_anl%Vcode == 5005) then
-              ensAmplitude_oneLev   => ens_getOneLev_r8(ensAmplitude,bEns(instanceIndex)%nLevEns_M)
-            else ! vco_anl%Vcode == 0
+            ! Surface variable cases
+            if (bEns(instanceIndex)%vco_anl%Vcode == 0) then
               ensAmplitude_oneLev   => ens_getOneLev_r8(ensAmplitude,1)
+            else
+              ensAmplitude_oneLev   => ens_getOneLev_r8(ensAmplitude,bEns(instanceIndex)%nLevEns_M)
             end if
             ensAmplitude_oneLev (1:bEns(instanceIndex)%nEns,:,lonIndex,latIndex) = &
                  ensAmplitude_oneLev(1:bEns(instanceIndex)%nEns,:,lonIndex,latIndex) + ensAmplitude_MT(:,:)
@@ -2441,20 +2498,32 @@ CONTAINS
     character(len=*), intent(in) :: mode
 
     ! Locals:
-    type(struct_gsv) :: statevector, statevector_temp
+    type(struct_gsv) :: statevector
+    type(struct_gbi) :: gbi_globalMean, gbi_gridPoint
     integer :: nHorizWaveBandToDiagnose, horizWaveBandIndex
     integer :: nVertWaveBandToDiagnose, vertWaveBandIndex
     integer :: memberIndex
     real(8) :: dnens2
-    character(len=48):: fileName
+    character(len=48):: fileNameOut
     character(len=12):: etiket
     character(len=2) :: horizWaveBandNumber
     character(len=2) :: vertWaveBandNumber
     character(len=2) :: instanceNumber
+    logical :: computeOverallStats
+    logical :: allocHeightSfc, writeHeightSfc
 
     if ( trim(mode) == 'FullPerturbations') then
       nHorizWaveBandToDiagnose = 1
       nVertWaveBandToDiagnose = 1
+      if (bEns(instanceIndex)%vco_ens%vCode == 21001 .and. &
+        (any(bEns(instanceIndex)%includeAnlVar(:) == 'P_M') .or. any(bEns(instanceIndex)%includeAnlVar(:) == 'P_T'))) then
+        allocHeightSfc=.true.
+        writeHeightSfc=.true.
+      else
+        allocHeightSfc=.false.
+        writeHeightSfc=.false.
+      end if
+      computeOverallStats = .false.
     else if ( trim(mode) == 'WaveBandPerturbations' ) then
       if (trim(bEns(instanceIndex)%horizLocalizationType) == 'ScaleDependent') then
         nHorizWaveBandToDiagnose = bEns(instanceIndex)%nHorizWaveBand
@@ -2466,6 +2535,9 @@ CONTAINS
       else
         nVertWaveBandToDiagnose = 1
       end if
+      computeOverallStats=.true.
+      allocHeightSfc=.false.
+      writeHeightSfc=.false.
     else
       write(*,*)
       write(*,*) 'mode = ', trim(mode)
@@ -2475,23 +2547,30 @@ CONTAINS
     if ( mmpi_myid == 0 ) write(*,*)
     if ( mmpi_myid == 0 ) write(*,*) 'EnsembleDiagnostic in mode: ', mode
 
+    call gsv_allocate(statevector, tim_nstepobsinc, bEns(instanceIndex)%hco_ens, bEns(instanceIndex)%vco_anl, &
+                      datestamp_opt=tim_getDatestamp(), mpi_local_opt=.true., allocHeightSfc_opt=allocHeightSfc, &
+                      varNames_opt = bEns(instanceIndex)%includeAnlVar(1:bEns(instanceIndex)%numIncludeAnlVar))
+
+    write(instanceNumber,'(I2.2)') instanceIndex
+
     !
     !- Write each wave band for a selected member
     !
     if ( mmpi_myid == 0 ) write(*,*) '   writing perturbations for member 001'
     memberIndex = 1
     dnens2 = sqrt(1.0d0*dble(bEns(instanceIndex)%nEns-1))
+
     do vertWaveBandIndex = 1, nVertWaveBandToDiagnose
       if ( mmpi_myid == 0 ) write(*,*) '     vertWaveBandIndex = ', vertWaveBandIndex
+
       do horizWaveBandIndex = 1, nHorizWaveBandToDiagnose
         if ( mmpi_myid == 0 ) write(*,*) '     --- horizWaveBandIndex = ', horizWaveBandIndex
-        call gsv_allocate(statevector, tim_nstepobsinc, bEns(instanceIndex)%hco_ens, bEns(instanceIndex)%vco_anl, &
-                          datestamp_opt=tim_getDatestamp(), mpi_local_opt=.true., &
-                          allocHeight_opt=.false., allocPressure_opt=.false.)
+
         call ben_getPerturbation(statevector,                           & ! OUT
                                  memberIndex, 'ConstantValue',          & ! IN
                                  horizWaveBandIndex, vertWaveBandIndex, & ! IN
                                  instanceIndex_opt=instanceIndex)         ! IN
+
         if ( trim(mode) == 'FullPerturbations') then
           etiket = 'M001_FULL'
         else
@@ -2499,13 +2578,11 @@ CONTAINS
           write(vertWaveBandNumber,'(I2.2)') vertWaveBandIndex
           etiket = 'M001_H' // trim(horizWaveBandNumber) // '_V' //trim(vertWaveBandNumber)
         end if
-        write(instanceNumber,'(I2.2)') instanceIndex
-        fileName = './ens_pert001_i' // trim(instanceNumber) // '.fst'
+        fileNameOut = './ens_pert001_i' // trim(instanceNumber) // '.fst'
 
-        call gio_writeToFile(statevector,fileName,etiket, &                               ! IN
-                             scaleFactor_opt=dnens2, &                                    ! IN
-                             HUcontainsLQ_opt=bEns(instanceIndex)%gsvHUcontainsLQ )       ! IN
-        call gsv_deallocate(statevector)
+        call gio_writeToFile(statevector,fileNameOut,etiket,                             & ! IN
+                             scaleFactor_opt=dnens2, writeHeightSfc_opt= writeHeightSfc, & ! IN
+                             HUcontainsLQ_opt=bEns(instanceIndex)%gsvHUcontainsLQ )        ! IN
       end do
     end do
 
@@ -2513,38 +2590,16 @@ CONTAINS
     !- Compute the standard deviations for each wave band
     !
     if ( mmpi_myid == 0 ) write(*,*) '   computing Std.Dev.'
-    call gsv_allocate(statevector_temp, tim_nstepobsinc, bEns(instanceIndex)%hco_ens, bEns(instanceIndex)%vco_anl, &
-                      mpi_local_opt=.true., dataKind_opt=ens_getDataKind(bEns(instanceIndex)%ensPerts(1,1)), &
-                      allocHeight_opt=.false., allocPressure_opt=.false.)
+
+    call gbi_setup(gbi_gridPoint , 'GridPoint'     , statevector, bEns(instanceIndex)%hco_ens)
+    call gbi_setup(gbi_globalMean, 'HorizontalMean', statevector, bEns(instanceIndex)%hco_ens)
 
     do vertWaveBandIndex = 1, nVertWaveBandToDiagnose
       if ( mmpi_myid == 0 ) write(*,*) '     vertWaveBandIndex = ', vertWaveBandIndex
+
       do horizWaveBandIndex = 1, nHorizWaveBandToDiagnose
         if ( mmpi_myid == 0 ) write(*,*) '     --- horizWaveBandIndex = ', horizWaveBandIndex
-        call gsv_allocate(statevector, tim_nstepobsinc, bEns(instanceIndex)%hco_ens, bEns(instanceIndex)%vco_anl, &
-                          datestamp_opt=tim_getDatestamp(), mpi_local_opt=.true., &
-                          dataKind_opt=ens_getDataKind(bEns(instanceIndex)%ensPerts(1,1)), &
-                          allocHeight_opt=.false., allocPressure_opt=.false.)
-        call gsv_zero(statevector)
-        do memberIndex = 1, bEns(instanceIndex)%nEns
-          !- Get normalized perturbations
-          call ens_copyMember(bEns(instanceIndex)%ensPerts(horizWaveBandIndex,vertWaveBandIndex), & ! IN
-                              statevector_temp,                                                   & ! OUT
-                              memberIndex)                                                          ! IN
 
-          !- Square
-          call gsv_power(statevector_temp, & ! INOUT
-                         2.d0)               ! IN
-          !- Sum square values, result in statevector
-          call gsv_add(statevector_temp, & ! IN
-                       statevector)        ! INOUT
-        end do
-
-        !- Convert to StdDev
-        call gsv_power(statevector, & ! INOUT
-                       0.5d0)         ! IN
-
-        !- Write to file
         if ( trim(mode) == 'FullPerturbations') then
           etiket = 'STDV_FULL'
         else
@@ -2552,18 +2607,136 @@ CONTAINS
           write(vertWaveBandNumber,'(I2.2)') vertWaveBandIndex
           etiket = 'STDV_H' // trim(horizWaveBandNumber) // '_V' // trim(vertWaveBandNumber)
         end if
-        write(instanceNumber,'(I2.2)') instanceIndex
-        fileName = './ens_stddev_i' // trim(instanceNumber) // '.fst'
 
-        call gio_writeToFile(statevector,fileName,etiket,                         & ! IN
+        call gbi_stdDev(gbi_gridPoint, bEns(instanceIndex)%ensPerts(horizWaveBandIndex,vertWaveBandIndex), & ! IN
+                        statevector,                                                                       & ! OUT
+                        containsScaledPerts_opt=.true.)                                                      ! IN
+        fileNameOut = './ens_stddev_i' // trim(instanceNumber) // '.fst'
+        call gio_writeToFile(statevector,fileNameOut,etiket,                      & ! IN
                              HUcontainsLQ_opt=bEns(instanceIndex)%gsvHUcontainsLQ)  ! IN
-        call gsv_deallocate(statevector)
+
+        call gbi_stdDev(gbi_globalMean, bEns(instanceIndex)%ensPerts(horizWaveBandIndex,vertWaveBandIndex), & ! IN
+                        statevector,                                                                        & ! OUT
+                        containsScaledPerts_opt=.true.)                                                       ! IN
+        fileNameOut = './ens_stddev_horizmean_i' // trim(instanceNumber) // '.fst'
+        call gio_writeToFile(statevector,fileNameOut,etiket,                      & ! IN
+                             HUcontainsLQ_opt=bEns(instanceIndex)%gsvHUcontainsLQ)  ! IN
+
       end do
     end do
 
-    call gsv_deallocate(statevector_temp)
+    call gsv_deallocate(statevector)
+
+    !
+    !- Compute overall stats
+    !
+    if (computeOverallStats) then
+      call calcOverallStats(instanceIndex, './ens_stddev_i' // trim(instanceNumber) // '.fst', &
+                            './ens_varStats_i' // trim(instanceNumber) // '.fst')
+      call calcOverallStats(instanceIndex, './ens_stddev_horizmean_i' // trim(instanceNumber) // '.fst', &
+                            './ens_varStats_horizmean_i' // trim(instanceNumber) // '.fst')
+    end if
 
   end subroutine ensembleDiagnostic
+
+  !--------------------------------------------------------------------------
+  ! calcOverallStats
+  !--------------------------------------------------------------------------
+  subroutine calcOverallStats(instanceIndex, fileNameIn, fileNameOut)
+    !
+    !:Purpose: To compute diagnostics that compares the variances of the full perturbations
+    !          and the variances of the scale-decomposed perturbations
+    !
+    implicit none
+
+    ! Arguments:
+    integer,           intent(in) :: instanceIndex ! ensemble B index
+    character(len=*),  intent(in) :: fileNameIn    ! input filename containing previously computed std dev
+    character(len=*),  intent(in) :: fileNameOut   ! output filname containing the variance-based diagnostics
+
+    ! Locals:
+    type(struct_gsv) :: statevector, statevector_sum, statevector_temp
+    integer :: horizWaveBandIndex, vertWaveBandIndex
+    integer :: stepIndex, varIndex
+    character(len=12):: etiket
+    character(len=4) :: varNamesToRead(vnl_numvarmax)
+    character(len=2) :: horizWaveBandNumber
+    character(len=2) :: vertWaveBandNumber
+
+    do varIndex = 1, bEns(instanceIndex)%numIncludeAnlVar
+      if (bEns(instanceIndex)%includeAnlVar(varIndex) == 'HU' .and. bEns(instanceIndex)%gsvHUcontainsLQ) then
+        varNamesToRead(varIndex) = 'LQ'
+      else
+        varNamesToRead(varIndex) = bEns(instanceIndex)%includeAnlVar(varIndex)
+      end if
+    end do
+
+    call gsv_allocate(statevector, tim_nstepobsinc, bEns(instanceIndex)%hco_ens, bEns(instanceIndex)%vco_anl, &
+                      datestamp_opt=tim_getDatestamp(), mpi_local_opt=.true.,                                 &
+                      varNames_opt = varNamesToRead(1:bEns(instanceIndex)%numIncludeAnlVar))
+    call gsv_allocate(statevector_sum, tim_nstepobsinc, bEns(instanceIndex)%hco_ens, bEns(instanceIndex)%vco_anl, &
+                      datestamp_opt=tim_getDatestamp(), mpi_local_opt=.true.,                                     &
+                      varNames_opt = varNamesToRead(1:bEns(instanceIndex)%numIncludeAnlVar))
+    call gsv_allocate(statevector_temp, tim_nstepobsinc, bEns(instanceIndex)%hco_ens, bEns(instanceIndex)%vco_anl, &
+                      datestamp_opt=tim_getDatestamp(), mpi_local_opt=.true.,                                      &
+                      varNames_opt = varNamesToRead(1:bEns(instanceIndex)%numIncludeAnlVar))
+
+    ! Read to full perturbations std Dev and convert to variance
+    etiket = 'STDV_FULL'
+    do stepIndex = 1, tim_nstepobsinc
+      call gio_readFromFile(statevector, fileNameIn, etiket, ' ',  &
+                            stepIndex_opt = stepIndex, unitConversion_opt = .false., &
+                            readHeightSfc_opt = .false.)
+    end do
+    call gsv_power(statevector, 2.d0 ) ! StdDev -> Variance
+
+    etiket = 'VAR_FULL'
+    call gio_writeToFile(statevector, fileNameOut, etiket, unitConversion_opt = .false.,  & ! IN
+                         HUcontainsLQ_opt=bEns(instanceIndex)%gsvHUcontainsLQ)              ! IN
+
+    ! Compute to sum of the variances from each waveBands
+    call gsv_zero(statevector_sum)
+
+    do vertWaveBandIndex = 1, bEns(instanceIndex)%nVertWaveBand
+      do horizWaveBandIndex = 1, bEns(instanceIndex)%nHorizWaveBand
+
+        write(horizWaveBandNumber,'(I2.2)') horizWaveBandIndex
+        write(vertWaveBandNumber,'(I2.2)') vertWaveBandIndex
+        etiket = 'STDV_H' // trim(horizWaveBandNumber) // '_V' // trim(vertWaveBandNumber)
+
+        do stepIndex = 1, tim_nstepobsinc
+          call gio_readFromFile(statevector_temp, fileNameIn, etiket, ' ',               &
+                                stepIndex_opt = stepIndex, unitConversion_opt = .false., &
+                                readHeightSfc_opt = .false.)
+        end do
+
+        call gsv_power(statevector_temp, 2.d0 ) ! StdDev -> Variance
+        call gsv_add(statevector_temp, statevector_sum)
+
+        call gsv_schurProduct(statevector, statevector_temp, inv_opt=.true.) ! statevector_temp = statevector_temp / statevector
+
+        etiket = 'VARR_H' // trim(horizWaveBandNumber) // '_V' // trim(vertWaveBandNumber)
+        call gio_writeToFile(statevector_temp, fileNameOut, etiket, unitConversion_opt = .false., & ! IN
+                             HUcontainsLQ_opt=bEns(instanceIndex)%gsvHUcontainsLQ)                  ! IN
+
+      end do
+    end do
+
+    etiket = 'VAR_SUM'
+    call gio_writeToFile(statevector_sum, fileNameOut, etiket, unitConversion_opt = .false., & ! IN
+                         HUcontainsLQ_opt=bEns(instanceIndex)%gsvHUcontainsLQ)                 ! IN
+
+    call gsv_schurProduct(statevector, statevector_sum, inv_opt=.true.) ! statevector_sum = statevector_sum / statevector
+
+    etiket = 'VARR_SUM'
+    call gio_writeToFile(statevector_sum, fileNameOut, etiket, unitConversion_opt = .false., & ! IN
+                         HUcontainsLQ_opt=bEns(instanceIndex)%gsvHUcontainsLQ)                 ! IN
+
+    call gsv_deallocate(statevector)
+    call gsv_deallocate(statevector_temp)
+    call gsv_deallocate(statevector_sum)
+
+  end subroutine calcOverallStats
 
   !--------------------------------------------------------------------------
   ! ben_writeAmplitude
@@ -2721,6 +2894,7 @@ CONTAINS
     integer :: horizWaveBandIndex
     integer :: vertWaveBandIndex
 
+    nullify(loc)
     instanceIndex = ben_setInstanceIndex(instanceIndex_opt)
 
     if (locIndex < 1 .or. locIndex > (bEns(instanceIndex)%nHorizWaveBand*bEns(instanceIndex)%nVertWaveBand)) then

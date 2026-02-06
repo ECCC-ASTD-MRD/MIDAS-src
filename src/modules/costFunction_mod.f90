@@ -21,6 +21,7 @@ module costFunction_mod
 
   integer,           allocatable :: channelNumberList(:,:)
   character(len=15), allocatable :: sensorNameList(:)
+  logical                        :: allReduceForward
 
 contains
 
@@ -59,7 +60,7 @@ contains
   !--------------------------------------------------------------------------
   ! cfn_sumJo
   !--------------------------------------------------------------------------
-  subroutine cfn_sumJo( lobsSpaceData, pjo, beSilent_opt )
+  subroutine cfn_sumJo(lobsSpaceData, pjo, beSilent_opt)
     !
     !:Purpose: To compute the sum of Jo contributions saved in OBS_JOBS. Also,
     !          to compute contribution of each family of observation (for
@@ -77,7 +78,8 @@ contains
     integer :: sensorIndexInList, sensorIndexInListFound
     logical :: beSilent
 
-    real(8) :: dljoraob, dljoairep, dljosatwind, dljoscat, dljosurfc, dljotov, dljosst, dljoice
+    real(8) :: dljoraob, dljoairep, dljosatwind, dljoscat
+    real(8) :: dljosurfc, dljotov, dljoocean, dljoice, dljossh
     real(8) :: dljoprof, dljogpsro, dljogpsztd, dljochm, pjo_1, dljoaladin, dljohydro, dljoradar
     real(8) :: dljotov_sensors( tvs_nsensors )
     real(8) :: joTovsPerChannelSensor(tvs_maxNumberOfChannels,tvs_nsensors)
@@ -85,9 +87,9 @@ contains
 
     logical :: printJoTovsPerChannelSensor
 
-    real(8), allocatable :: joSSTInstrument(:)
+    real(8), allocatable :: joOceanInstrument(:)
     integer, allocatable :: nobsInstrument(:), nobsInstrumentGlob(:)
-    integer :: SSTdatasetIndex, codeType
+    integer :: oceanDatasetIndex, codeType
 
     if ( present(beSilent_opt) ) then
       beSilent = beSilent_opt
@@ -102,10 +104,10 @@ contains
       allocate(sensorNameList(tvs_nsensors))
     end if
 
-    if(oer_getSSTdataParam_int('numberSSTDatasets') > 0) then
-      allocate(joSSTInstrument(oer_getSSTdataParam_int('numberSSTDatasets')))
-      allocate(nobsInstrument(oer_getSSTdataParam_int('numberSSTDatasets')))
-      allocate(nobsInstrumentGlob(oer_getSSTdataParam_int('numberSSTDatasets')))
+    if(oer_getOceanDataParam_int('numberOceanDatasets') > 0) then
+      allocate(joOceanInstrument(oer_getOceanDataParam_int('numberOceanDatasets')))
+      allocate(nobsInstrument(oer_getOceanDataParam_int('numberOceanDatasets')))
+      allocate(nobsInstrumentGlob(oer_getOceanDataParam_int('numberOceanDatasets')))
     end if
 
     call readNameList
@@ -124,16 +126,19 @@ contains
     dljogpsro = 0.d0
     dljoprof = 0.d0
     dljochm = 0.d0
-    dljosst = 0.0d0
+    dljoocean = 0.0d0
+    dljossh = 0.0d0
     dljoaladin = 0.d0
     dljoice = 0.0d0
     dljotov_sensors(:) = 0.d0
     joTovsPerChannelSensor(:,:) = 0.0d0
     dljohydro = 0.0d0
     dljoradar = 0.0d0
-    joSSTInstrument(:) = 0.0d0
-    nobsInstrumentGlob(:) = 0
-    nobsInstrument(:) = 0
+    if(oer_getOceanDataParam_int('numberOceanDatasets') > 0) then
+      joOceanInstrument(:) = 0.0d0
+      nobsInstrumentGlob(:) = 0
+      nobsInstrument(:) = 0
+    end if
 
     pjo = 0.0d0
 
@@ -166,8 +171,10 @@ contains
         dljogpsztd  = dljogpsztd  + pjo_1
       case('CH')
         dljochm     = dljochm     + pjo_1
-      case('TM')
-        dljosst     = dljosst     + pjo_1
+      case('OS')
+        dljoocean   = dljoocean   + pjo_1
+      case('SH')
+        dljossh     = dljossh     + pjo_1
       case('AL')
         dljoaladin  = dljoaladin  + pjo_1
       case('GL')
@@ -219,22 +226,22 @@ contains
       end do
     end do
 
-    if(oer_getSSTdataParam_int('numberSSTDatasets') > 0) then
+    if(oer_getOceanDataParam_int('numberOceanDatasets') > 0) then
       do headerIndex = 1, obs_numheader(lobsSpaceData)
         codeType     = obs_headElem_i(lobsSpaceData, OBS_ITY, headerIndex)
         bodyIndexBeg = obs_headElem_i(lobsSpaceData, OBS_RLN, headerIndex)
         bodyIndexEnd = obs_headElem_i(lobsSpaceData, OBS_NLV, headerIndex) + bodyIndexBeg - 1
         do bodyIndex = bodyIndexBeg, bodyIndexEnd
           pjo_1 = obs_bodyElem_r(lobsSpaceData, OBS_JOBS, bodyIndex)
-          dataset_loop: do SSTdatasetIndex = 1, oer_getSSTdataParam_int('numberSSTDatasets')
-            if (codeType == oer_getSSTdataParam_int('codeType', SSTdatasetIndex) .and. codeType /= codtyp_get_codtyp('satob')) then
-              joSSTInstrument(SSTdatasetIndex) = joSSTInstrument(SSTdatasetIndex) + pjo_1
-              nobsInstrument(SSTdatasetIndex) = nobsInstrument(SSTdatasetIndex) + 1
+          dataset_loop: do oceanDatasetIndex = 1, oer_getOceanDataParam_int('numberOceanDatasets')
+            if (codeType == oer_getOceanDataParam_int('codeType', oceanDatasetIndex) .and. codeType /= codtyp_get_codtyp('satob')) then
+              joOceanInstrument(oceanDatasetIndex) = joOceanInstrument(oceanDatasetIndex) + pjo_1
+              nobsInstrument(oceanDatasetIndex) = nobsInstrument(oceanDatasetIndex) + 1
               exit dataset_loop
             else
-              if (obs_elem_c(lobsSpaceData, 'STID', headerIndex) == oer_getSSTdataParam_char('sensor', SSTdatasetIndex)) then
-                joSSTInstrument(SSTdatasetIndex) = joSSTInstrument(SSTdatasetIndex) + pjo_1
-                nobsInstrument(SSTdatasetIndex) = nobsInstrument(SSTdatasetIndex) + 1
+              if (obs_elem_c(lobsSpaceData, 'STID', headerIndex) == oer_getOceanDataParam_char('sensor', oceanDatasetIndex)) then
+                joOceanInstrument(oceanDatasetIndex) = joOceanInstrument(oceanDatasetIndex) + pjo_1
+                nobsInstrument(oceanDatasetIndex) = nobsInstrument(oceanDatasetIndex) + 1
                 exit dataset_loop
               end if
             end if
@@ -243,37 +250,38 @@ contains
       end do
     end if
 
-    call mmpi_allreduce_sumreal8scalar(pjo)
-    call mmpi_allreduce_sumreal8scalar(dljoraob)
-    call mmpi_allreduce_sumreal8scalar(dljoairep)
-    call mmpi_allreduce_sumreal8scalar(dljosatwind)
-    call mmpi_allreduce_sumreal8scalar(dljosurfc)
-    call mmpi_allreduce_sumreal8scalar(dljoscat)
-    call mmpi_allreduce_sumreal8scalar(dljotov)
-    call mmpi_allreduce_sumreal8scalar(dljogpsro)
-    call mmpi_allreduce_sumreal8scalar(dljoprof)
-    call mmpi_allreduce_sumreal8scalar(dljogpsztd)
-    call mmpi_allreduce_sumreal8scalar(dljochm)
-    call mmpi_allreduce_sumreal8scalar(dljosst)
-    call mmpi_allreduce_sumreal8scalar(dljoaladin)
-    call mmpi_allreduce_sumreal8scalar(dljoice)
-    call mmpi_allreduce_sumreal8scalar(dljohydro)
-    call mmpi_allreduce_sumreal8scalar(dljoradar)
+    call mmpi_allreduce_sumreal8scalar(pjo,         allReduceForward_opt = allReduceForward)
+    call mmpi_allreduce_sumreal8scalar(dljoraob,    allReduceForward_opt = allReduceForward)
+    call mmpi_allreduce_sumreal8scalar(dljoairep,   allReduceForward_opt = allReduceForward)
+    call mmpi_allreduce_sumreal8scalar(dljosatwind, allReduceForward_opt = allReduceForward)
+    call mmpi_allreduce_sumreal8scalar(dljosurfc,   allReduceForward_opt = allReduceForward)
+    call mmpi_allreduce_sumreal8scalar(dljoscat,    allReduceForward_opt = allReduceForward)
+    call mmpi_allreduce_sumreal8scalar(dljotov,     allReduceForward_opt = allReduceForward)
+    call mmpi_allreduce_sumreal8scalar(dljogpsro,   allReduceForward_opt = allReduceForward)
+    call mmpi_allreduce_sumreal8scalar(dljoprof,    allReduceForward_opt = allReduceForward)
+    call mmpi_allreduce_sumreal8scalar(dljogpsztd,  allReduceForward_opt = allReduceForward)
+    call mmpi_allreduce_sumreal8scalar(dljochm,     allReduceForward_opt = allReduceForward)
+    call mmpi_allreduce_sumreal8scalar(dljoocean,   allReduceForward_opt = allReduceForward)
+    call mmpi_allreduce_sumreal8scalar(dljossh,     allReduceForward_opt = allReduceForward)
+    call mmpi_allreduce_sumreal8scalar(dljoaladin,  allReduceForward_opt = allReduceForward)
+    call mmpi_allreduce_sumreal8scalar(dljoice,     allReduceForward_opt = allReduceForward)
+    call mmpi_allreduce_sumreal8scalar(dljohydro,   allReduceForward_opt = allReduceForward)
+    call mmpi_allreduce_sumreal8scalar(dljoradar,   allReduceForward_opt = allReduceForward)
     do sensorIndex = 1, tvs_nsensors
-      call mmpi_allreduce_sumreal8scalar(dljotov_sensors(sensorIndex))
+      call mmpi_allreduce_sumreal8scalar(dljotov_sensors(sensorIndex), allReduceForward_opt = allReduceForward)
     end do
     if (printJoTovsPerChannelSensor) then
       loopSensor2: do sensorIndex = 1, tvs_nsensors
         if (trim(sensorNameList(sensorIndex)) == '') cycle loopSensor2
 
-        call mmpi_allreduce_sumR8_1d(joTovsPerChannelSensor(:,sensorIndex))
+        call mmpi_allreduce_sumR8_1d(joTovsPerChannelSensor(:,sensorIndex), allReduceForward_opt = allReduceForward)
       end do loopSensor2
     end if
 
-    ! SST data per instrument
-    do SSTdatasetIndex = 1, oer_getSSTdataParam_int('numberSSTDatasets')
-      call mmpi_allreduce_sumreal8scalar(joSSTInstrument(SSTdatasetIndex))
-      call mmpi_allReduce(nobsInstrument(SSTdatasetIndex), nobsInstrumentGlob(SSTdatasetIndex), mmpi_sum)
+    ! Ocean data per instrument
+    do oceanDatasetIndex = 1, oer_getOceanDataParam_int('numberOceanDatasets')
+      call mmpi_allreduce_sumreal8scalar(joOceanInstrument(oceanDatasetIndex), allReduceForward_opt = allReduceForward)
+      call mmpi_allReduce(nobsInstrument(oceanDatasetIndex), nobsInstrumentGlob(oceanDatasetIndex), mmpi_sum)
     end do
 
     if ( mmpi_myid == 0 .and. .not. beSilent ) then
@@ -287,7 +295,8 @@ contains
       write(*,'(a15,f30.17)') 'Jo(RO)   = ', dljogpsro
       write(*,'(a15,f30.17)') 'Jo(GP)   = ', dljogpsztd
       write(*,'(a15,f30.17)') 'Jo(CH)   = ', dljochm
-      write(*,'(a15,f30.17)') 'Jo(TM)   = ', dljosst
+      write(*,'(a15,f30.17)') 'Jo(OS)   = ', dljoocean
+      write(*,'(a15,f30.17)') 'Jo(SH)   = ', dljossh
       write(*,'(a15,f30.17)') 'Jo(AL)   = ', dljoaladin
       write(*,'(a15,f30.17)') 'Jo(GL)   = ', dljoice
       write(*,'(a15,f30.17)') 'Jo(HY)   = ', dljohydro
@@ -325,27 +334,27 @@ contains
         write(*,*) ' '
       end if
 
-      ! print SST data per instrument
-      if(oer_getSSTdataParam_int('numberSSTDatasets') > 0) then
-        write(*,*) 'cfn_sumJo: SST data by data type:'
+      ! print ocean data per instrument
+      if(oer_getOceanDataParam_int('numberOceanDatasets') > 0) then
+        write(*,*) 'cfn_sumJo: ocean data by data type:'
         write(*,'(a10, a15, a10, a30, a20, a20)') 'index', ' instrument', ' sensor', ' Jo', ' nobs', ' Jo/nobs'
-        do SSTdatasetIndex = 1, oer_getSSTdataParam_int('numberSSTDatasets')
-          if (nobsInstrumentGlob(SSTdatasetIndex) > 0) then
-            write(*,'(i10, a15, a10, f30.17,i20, f20.5)') SSTdatasetIndex, &
-                                                          '      '//oer_getSSTdataParam_char('instrument', SSTdatasetIndex),&
-                                                          '    '//oer_getSSTdataParam_char('sensor', SSTdatasetIndex), &
-                                                          joSSTInstrument(SSTdatasetIndex), &
-                                                          nobsInstrumentGlob(SSTdatasetIndex),&
-                                                          joSSTInstrument(SSTdatasetIndex) / &
-                                                          real(nobsInstrumentGlob(SSTdatasetIndex))
+        do oceanDatasetIndex = 1, oer_getOceanDataParam_int('numberOceanDatasets')
+          if (nobsInstrumentGlob(oceanDatasetIndex) > 0) then
+            write(*,'(i10, a15, a10, f30.17,i20, f20.5)') oceanDatasetIndex, &
+                                                          '      '//oer_getOceanDataParam_char('instrument', oceanDatasetIndex),&
+                                                          '    '//oer_getOceanDataParam_char('sensor', oceanDatasetIndex), &
+                                                          joOceanInstrument(oceanDatasetIndex), &
+                                                          nobsInstrumentGlob(oceanDatasetIndex),&
+                                                          joOceanInstrument(oceanDatasetIndex) / &
+                                                          real(nobsInstrumentGlob(oceanDatasetIndex))
           end if
         end do
       end if
 
     end if
 
-    if(oer_getSSTdataParam_int('numberSSTDatasets') > 0) then
-      deallocate(joSSTInstrument)
+    if(oer_getOceanDataParam_int('numberOceanDatasets') > 0) then
+      deallocate(joOceanInstrument)
       deallocate(nobsInstrument)
       deallocate(nobsInstrumentGlob)
     end if
@@ -364,7 +373,7 @@ contains
     ! Locals:
     integer :: ierr
     logical, save :: nmlAlreadyRead = .false.
-    NAMELIST /NAMCFN/ sensorNameList, channelNumberList
+    NAMELIST /NAMCFN/ sensorNameList, channelNumberList, allReduceForward
 
     if ( .not. nmlAlreadyRead ) then
       nmlAlreadyRead = .true.
@@ -372,6 +381,7 @@ contains
       !- Setting default values
       sensorNameList(:) = ''
       channelNumberList(:,:) = 0
+      allReduceForward = .true.
 
       if ( .not. utl_isNamelistPresent('NAMCFN','./flnml') ) then
         if ( mmpi_myid == 0 ) then

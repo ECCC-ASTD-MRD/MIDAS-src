@@ -87,7 +87,7 @@ contains
     checkCloudToGridUnassigned = .true.
     maxBoxSize = 1
 
-    if ( .not. utl_isNamelistPresent('NAMINT','./flnml') ) then
+    if (.not. utl_isNamelistPresent('NAMINT','./flnml') ) then
       call msg('int_readNml', 'namint is missing in the namelist.'&
            //'The default values will be taken.', mpiAll_opt=.false.)
     else
@@ -118,13 +118,13 @@ contains
     type(struct_gsv),           intent(inout) :: statevector_out    ! Statevector output (with target grids)
     type(struct_gsv), optional, intent(in)    :: statevectorRef_opt ! Reference statevector with fields P0, TT and HU
     logical,          optional, intent(in)    :: checkModelTop_opt  ! If true, model top consistency checked
-    
+
     ! Locals:
     logical :: checkModelTop
     character(len=4), pointer :: varNamesToInterpolate(:)
     type(struct_gsv) :: statevector_in_varsLevs, statevector_in_varsLevs_hInterp
     type(struct_gsv) :: statevector_in_hInterp
-    
+
     call msg('int_interp_gsv', 'START', verb_opt=2)
 
     !
@@ -176,16 +176,16 @@ contains
 
     call gsv_transposeVarsLevsToTiles( statevector_in_varsLevs_hInterp, statevector_in_hInterp )
     call gsv_deallocate(statevector_in_varsLevs_hInterp)
-    
+
     !- Vertical interpolation
-    
-    ! the default is to ensure that the top of the output grid is ~equal or lower than the top of the input grid 
+
+    ! the default is to ensure that the top of the output grid is ~equal or lower than the top of the input grid
     if ( present(checkModelTop_opt) ) then
       checkModelTop = checkModelTop_opt
     else
       checkModelTop = .true.
     end if
-    
+
     call int_vInterp_gsv(statevector_in_hInterp,statevector_out,&
                          statevectorRef_opt=statevectorRef_opt, &
                          checkModelTop_opt=checkModelTop)
@@ -311,9 +311,15 @@ contains
 
     if ( gsv_isAssocHeightSfc(statevector_in) .and. gsv_isAssocHeightSfc(statevector_out) ) then
       call msg('int_hInterp_gsv','interpolating surface height')
-      ierr = int_hInterpScalar( statevector_out, statevector_in, 'ZSFC', 1, 1, &
-                                interpDegree=trim(interpolationDegree), &
-                                extrapDegree_opt=trim(extrapolationDegree) )
+      ierr = int_hInterpScalar(statevector_out, statevector_in, 'ZSFC', 1, 1, &
+                               interpDegree=trim(interpolationDegree), &
+                               extrapDegree_opt=trim(extrapolationDegree))
+      if ( gsv_isAssocHeightSfcLS(statevector_in) .and. gsv_isAssocHeightSfcLS(statevector_out) ) then
+        call msg('int_hInterp_gsv','interpolating surface height LS')
+        ierr = int_hInterpScalar(statevector_out, statevector_in, 'ZSFCLS', 1, 1, &
+                                 interpDegree=trim(interpolationDegree), &
+                                 extrapDegree_opt=trim(extrapolationDegree))
+      end if
     end if
 
     call msg('int_hInterp_gsv', 'END', verb_opt=2)
@@ -347,12 +353,12 @@ contains
     ! read the namelist
     call int_readNml()
 
-    if ( gsv_getDataKind(statevector_in) == 8 & 
-         .and. gsv_getDataKind(statevector_out) == 8 ) then 
+    if ( gsv_getDataKind(statevector_in) == 8 &
+         .and. gsv_getDataKind(statevector_out) == 8 ) then
       call vInterp_gsv_r8(statevector_in,statevector_out,statevectorRef_opt, &
                           checkModelTop_opt)
     else if ( gsv_getDataKind(statevector_in) == 4 &
-         .and. gsv_getDataKind(statevector_out) == 4 ) then 
+         .and. gsv_getDataKind(statevector_out) == 4 ) then
       call vInterp_gsv_r4(statevector_in,statevector_out,statevectorRef_opt, &
                           checkModelTop_opt)
     else
@@ -393,7 +399,7 @@ contains
     real(8), pointer  :: tmpCoord_T(:,:,:,:), tmpCoord_M(:,:,:,:)
     character(len=4) :: varName
     type(struct_vco), pointer :: vco_in, vco_out
-    
+
     call msg('vInterp_gsv_r8', 'START', verb_opt=4)
 
     vco_in  => gsv_getVco(statevector_in)
@@ -406,11 +412,22 @@ contains
 
     if (present(statevectorRef_opt)) then
       if ( .not. vco_equal(gsv_getVco(statevectorRef_opt), gsv_getVco(statevector_in))) then
-        call utl_abort('vInterp_gsv_r8: reference must have input vertical structure')
+        call utl_abort('vInterp_gsv_r8: The reference and input statevectors are not on the same vertical grid')
+      end if
+      if ( .not. hco_equal(statevectorRef_opt%hco, statevector_in%hco) ) then
+        call utl_abort('vInterp_gsv_r8: The reference and input statevectors are not on the same horizontal grid')
       end if
       statevectorRef => statevectorRef_opt
     else
       statevectorRef => statevector_in
+    end if
+
+    if ( .not. hco_equal(statevector_in%hco, statevector_out%hco) ) then
+      call utl_abort('vInterp_gsv_r8: The input and output statevectors are not on the same horizontal grid')
+    end if
+
+    if ( gsv_getDataKind(statevector_in) /= 8 .or. gsv_getDataKind(statevector_out) /= 8 ) then
+      call utl_abort('vInterp_gsv_r8: Incorrect value for dataKind. Only compatible with dataKind=8')
     end if
 
     if ( vco_equal(statevector_in%vco, statevector_out%vco) ) then
@@ -419,21 +436,18 @@ contains
       return
     end if
 
-    if ( .not. hco_equal(statevector_in%hco, statevector_out%hco) ) then
-      call utl_abort('vInterp_gsv_r8: The input and output statevectors are not on the same horizontal grid.')
-    end if
-
-    if ( gsv_getDataKind(statevector_in) /= 8 .or. gsv_getDataKind(statevector_out) /= 8 ) then
-      call utl_abort('vInterp_gsv_r8: Incorrect value for dataKind. Only compatible with dataKind=8')
-    end if
-
     if (gsv_isAssocHeightSfc(statevector_in) .and. gsv_isAssocHeightSfc(statevector_out) ) then
       heightSfcIn => gsv_getHeightSfc(statevector_in)
       heightSfcOut => gsv_getHeightSfc(statevector_out)
       heightSfcOut(:,:) = heightSfcIn(:,:)
+      if (gsv_isAssocHeightSfcLs(statevector_in) .and. gsv_isAssocHeightSfcLs(statevector_out) ) then
+        heightSfcIn => gsv_getHeightSfcLs(statevector_in)
+        heightSfcOut => gsv_getHeightSfcLs(statevector_out)
+        heightSfcOut(:,:) = heightSfcIn(:,:)
+      end if
     end if
 
-    ! the default is to ensure that the top of the output grid is ~equal or lower than the top of the input grid 
+    ! the default is to ensure that the top of the output grid is ~equal or lower than the top of the input grid
     if ( present(checkModelTop_opt) ) then
       checkModelTop = checkModelTop_opt
     else
@@ -455,7 +469,7 @@ contains
                       mpi_local_opt=statevectorRef%mpi_local, mpi_distribution_opt='Tiles', &
                       dataKind_opt=gsv_getDataKind(statevectorRef), &
                       allocHeightSfc_opt=statevectorRef%heightSfcPresent, &
-                      varNames_opt=(/'P0  ','P0LS'/) )
+                      varNames_opt=(/'P0'/) )
     call gsv_copy(stateVectorRef, stateVectorRef_out, allowVcoMismatch_opt=.true., &
                   allowVarMismatch_opt=.true.)
 
@@ -499,13 +513,13 @@ contains
                             statevector_in%myLatBeg:statevector_in%myLatEnd, &
                             gsv_getNumLev(statevector_in,'MM'), statevector_in%numStep))
 
-        if ( vcode_out==5002 .or. vcode_out==5005 .or. vcode_out==5100 ) then
+        if (vcode_out==5002 .or. vcode_out==5005) then
           ! output grid GEM-P interpolation in log-pressure
           call czp_calcReturnPressure_gsv_nl(statevectorRef_out, &
                                              PTout_r8_opt=hLikeT_out, &
                                              PMout_r8_opt=hLikeM_out)
-          
-          if ( vcode_in==5002 .or. vcode_in==5005 .or. vcode_in==5100 ) then
+
+          if (vcode_in==5002 .or. vcode_in==5005) then
             call czp_calcReturnPressure_gsv_nl(statevectorRef, &
                                                PTout_r8_opt=hLikeT_in, &
                                                PMout_r8_opt=hLikeM_in)
@@ -530,17 +544,17 @@ contains
           hLikeM_in(:,:,:,:)  = -1.d0 * hLikeM_in(:,:,:,:)
           hLikeT_out(:,:,:,:) = -1.d0 * hLikeT_out(:,:,:,:)
           hLikeM_out(:,:,:,:) = -1.d0 * hLikeM_out(:,:,:,:)
-          
-        else if ( vcode_out==21001 ) then
+
+        else if (vcode_out==21001) then
           ! output grid GEM-H interpolation in height
           call czp_calcReturnHeight_gsv_nl(statevectorRef_out, &
                                            ZTout_r8_opt=hLikeT_out, &
                                            ZMout_r8_opt=hLikeM_out)
-          if ( vcode_in==21001 ) then
+          if (vcode_in==21001) then
             call czp_calcReturnHeight_gsv_nl(statevectorRef, &
                                              ZTout_r8_opt=hLikeT_in, &
                                              ZMout_r8_opt=hLikeM_in)
-          else if ( vcode_in==5002 .or. vcode_in==5005 .or. vcode_in==5100 ) then
+          else if (vcode_in==5002 .or. vcode_in==5005) then
             call czp_calcReturnPressure_gsv_nl(statevectorRef, &
                                                PTout_r8_opt=tmpCoord_T, &
                                                PMout_r8_opt=tmpCoord_M)
@@ -557,7 +571,7 @@ contains
       end if hLikeCalcIf
 
       step_loop: do stepIndex = 1, statevector_out%numStep
-  
+
         ! copy over some time related and other parameters
         statevector_out%deet                      = statevector_in%deet
         statevector_out%dateOriginList(stepIndex) = statevector_in%dateOriginList(stepIndex)
@@ -566,7 +580,7 @@ contains
         statevector_out%etiket                    = statevector_in%etiket
         statevector_out%onPhysicsGrid(:)          = statevector_in%onPhysicsGrid(:)
         statevector_out%hco_physics              => statevector_in%hco_physics
-  
+
         ! do the vertical interpolation
         field_out(:,:,:,stepIndex) = 0.0d0
         if (vnl_varLevelFromVarname(varName) == 'TH') then
@@ -717,29 +731,33 @@ contains
       statevectorRef => statevector_in
     end if
 
+    if ( .not. hco_equal(statevector_in%hco, statevector_out%hco) ) then
+      call utl_abort('vInterp_gsv_r4: The input and output statevectors are not on the same horizontal grid.')
+    end if
+
+    if ( gsv_getDataKind(statevector_in) /= 4 .or. gsv_getDataKind(statevector_out) /= 4 ) then
+      call utl_abort('vInterp_gsv_r4: Incorrect value for dataKind. Only compatible with dataKind=4')
+    end if
+
     if ( vco_equal(statevector_in%vco, statevector_out%vco) ) then
       call msg('vInterp_gsv_r4', 'The input and output statevectors are already on same vertical levels')
       call gsv_copy(statevector_in, statevector_out)
       return
     end if
 
-    if ( .not. hco_equal(statevector_in%hco, statevector_out%hco) ) then
-      call utl_abort('vInterp_gsv_r4: The input and output statevectors are not on the same horizontal grid.')
-    end if
-
-    ! DBGmad remove?
-    if ( gsv_getDataKind(statevector_in) /= 4 .or. gsv_getDataKind(statevector_out) /= 4 ) then
-      call utl_abort('vInterp_gsv_r4: Incorrect value for dataKind. Only compatible with dataKind=4')
-    end if
-
     if (gsv_isAssocHeightSfc(statevector_in) .and. gsv_isAssocHeightSfc(statevector_out) ) then
       heightSfcIn => gsv_getHeightSfc(statevector_in)
       heightSfcOut => gsv_getHeightSfc(statevector_out)
       heightSfcOut(:,:) = heightSfcIn(:,:)
+      if (gsv_isAssocHeightSfcLs(statevector_in) .and. gsv_isAssocHeightSfcLs(statevector_out) ) then
+        heightSfcIn => gsv_getHeightSfcLs(statevector_in)
+        heightSfcOut => gsv_getHeightSfcLs(statevector_out)
+        heightSfcOut(:,:) = heightSfcIn(:,:)
+      end if
     end if
 
     ! DBGmad move to int_vInterp_gsv?
-    ! the default is to ensure that the top of the output grid is ~equal or lower than the top of the input grid 
+    ! the default is to ensure that the top of the output grid is ~equal or lower than the top of the input grid
     if ( present(checkModelTop_opt) ) then
       checkModelTop = checkModelTop_opt
     else
@@ -764,7 +782,7 @@ contains
                       mpi_distribution_opt=statevectorRef%mpi_distribution, &
                       dataKind_opt=gsv_getDataKind(statevectorRef), &
                       allocHeightSfc_opt=statevectorRef%heightSfcPresent, &
-                      varNames_opt=(/'P0  ','P0LS'/) )
+                      varNames_opt=(/'P0'/) )
     call gsv_copy(stateVectorRef, stateVectorRef_out, allowVcoMismatch_opt=.true., &
                   allowVarMismatch_opt=.true.)
 
@@ -809,16 +827,16 @@ contains
                           gsv_getNumLev(statevector_in,'MM'), statevector_in%numStep))
 
         ! output grid GEM-P interpolation in log-pressure
-        if ( vcode_out==5002 .or. vcode_out==5005 .or. vcode_out==5100 ) then
+        if (vcode_out==5002 .or. vcode_out==5005) then
           call czp_calcReturnPressure_gsv_nl(statevectorRef_out, &
                                              PTout_r4_opt=hLikeT_out, &
                                              PMout_r4_opt=hLikeM_out)
 
-          if ( vcode_in==5002 .or. vcode_in==5005 .or. vcode_in==5100 ) then
+          if (vcode_in==5002 .or. vcode_in==5005) then
             call czp_calcReturnPressure_gsv_nl(statevectorRef, &
                                                PTout_r4_opt=hLikeT_in, &
                                                PMout_r4_opt=hLikeM_in)
-          else if ( vcode_in==21001 ) then
+          else if (vcode_in==21001) then
             call czp_calcReturnHeight_gsv_nl(statevectorRef, &
                                              ZTout_r4_opt=tmpCoord_T, &
                                              ZMout_r4_opt=tmpCoord_M)
@@ -839,17 +857,17 @@ contains
           hLikeM_in(:,:,:,:)  = -1.0 * hLikeM_in(:,:,:,:)
           hLikeT_out(:,:,:,:) = -1.0 * hLikeT_out(:,:,:,:)
           hLikeM_out(:,:,:,:) = -1.0 * hLikeM_out(:,:,:,:)
-          
+
           ! output grid GEM-H interpolation in height
-        else if ( vcode_out==21001 ) then
+        else if (vcode_out==21001) then
           call czp_calcReturnHeight_gsv_nl(statevectorRef_out, &
                                            ZTout_r4_opt=hLikeT_out, &
                                            ZMout_r4_opt=hLikeM_out)
-          if ( vcode_in==21001 ) then
+          if (vcode_in==21001) then
             call czp_calcReturnHeight_gsv_nl(statevectorRef, &
                                              ZTout_r4_opt=hLikeT_in, &
                                              ZMout_r4_opt=hLikeM_in)
-          else if ( vcode_in==5002 .or. vcode_in==5005 .or. vcode_in==5100 ) then
+          else if (vcode_in==5002 .or. vcode_in==5005) then
             call czp_calcReturnPressure_gsv_nl(statevectorRef, &
                                                PTout_r4_opt=tmpCoord_T, &
                                                PMout_r4_opt=tmpCoord_M)
@@ -866,7 +884,7 @@ contains
       end if hLikeCalcIf
 
       step_loop: do stepIndex = 1, statevector_out%numStep
-  
+
         ! copy over some time related and other parameters
         statevector_out%deet                      = statevector_in%deet
         statevector_out%dateOriginList(stepIndex) = statevector_in%dateOriginList(stepIndex)
@@ -875,7 +893,7 @@ contains
         statevector_out%etiket                    = statevector_in%etiket
         statevector_out%onPhysicsGrid(:)          = statevector_in%onPhysicsGrid(:)
         statevector_out%hco_physics              => statevector_in%hco_physics
-  
+
         ! do the vertical interpolation
         field_out(:,:,:,stepIndex) = 0.0d0
         if (vnl_varLevelFromVarname(varName) == 'TH') then
@@ -932,7 +950,7 @@ contains
                       - hLike_in(lonIndex,latIndex,levIndex_in,stepIndex)) &
                    /(hLike_in(lonIndex,latIndex,levIndex_in+1,stepIndex) &
                       - hLike_in(lonIndex,latIndex,levIndex_in,stepIndex))
-              zwt = 1.d0 - zwb
+              zwt = 1.0 - zwb
               field_out(lonIndex,latIndex,levIndex_out,stepIndex) =   &
                                  zwb*field_in(lonIndex,latIndex,levIndex_in+1,stepIndex) &
                                + zwt*field_in(lonIndex,latIndex,levIndex_in,stepIndex)
@@ -993,7 +1011,7 @@ contains
     integer :: varLevIndex, latIndex, lonIndex
     integer :: stepIndexIn1, stepIndexIn2, stepIndexOut, numStepIn, numStepOut
     integer :: lon1, lon2, lat1, lat2, k1, k2
-    integer :: dateStampIn, dateStampOut 
+    integer :: dateStampIn, dateStampOut
     real(8) :: weight1, weight2
     real(8) :: deltaHour, deltaHourInOut
     real(4), pointer  :: gdIn_r4(:,:,:,:), gdOut_r4(:,:,:,:)
@@ -1034,7 +1052,7 @@ contains
     call msg('int_tInterp_gsv', 'numStepIn='//str(numStepIn)&
          //', numStepOut='//str(numStepOut), mpiAll_opt=.false.)
 
-    ! compute positive deltaHour between two first stepIndex of statevector_in (input temporal grid). 
+    ! compute positive deltaHour between two first stepIndex of statevector_in (input temporal grid).
     ! If numStepIn == 1, no time interpolation needed (weights are set to zero).
     if ( numStepIn > 1 ) then
       call difdatr(statevector_in%dateStampList(1), statevector_in%dateStampList(2), deltaHour)
@@ -1047,8 +1065,8 @@ contains
       if ( numStepIn == 1 ) then
         stepIndexIn1 = 1
         stepIndexIn2 = 1
-        weight1 = 1.0d0 
-        weight2 = 0.0d0 
+        weight1 = 1.0d0
+        weight2 = 0.0d0
         deltaHourInOut = 0.0d0
       else
         ! find statevector_in%dateStamp on the left and right
@@ -1068,11 +1086,11 @@ contains
         dateStampIn = statevector_in%dateStampList(stepIndexIn1)
         dateStampOut = statevector_out%dateStampList(stepIndexOut)
         call difdatr(dateStampOut, dateStampIn, deltaHourInOut)
-        if ( deltaHourInOut < 0.0d0 ) then 
+        if ( deltaHourInOut < 0.0d0 ) then
           call utl_abort('int_tInterp_gsv: deltaHourInOut should be greater or equal to 0')
         end if
 
-        ! compute the interpolation weights for left stepIndex of statevector_in (weight1) and right stepIndex of statevector_in (weight2) 
+        ! compute the interpolation weights for left stepIndex of statevector_in (weight1) and right stepIndex of statevector_in (weight2)
         weight1 = 1.0d0 - deltaHourInOut / deltaHour
         weight2 = deltaHourInOut / deltaHour
       end if
@@ -1195,6 +1213,11 @@ contains
       useSfcPressureRef = .false.
     end if
 
+    vcoIn_ptr => col_getVco(column_in)
+    vcode_in  = vcoIn_ptr%vcode
+    vcoOut_ptr => col_getVco(column_out)
+    vcode_out = vcoOut_ptr%vcode
+
     vInterp = .true.
     if( useSfcPressureRef ) then
       call msg('int_vInterp_col', 'Use external Surface Pressure')
@@ -1205,12 +1228,10 @@ contains
               col_getNumLev(column_in ,'MM') <= 1 ) then
       vInterp = .false.
       call msg('int_vInterp_col', 'The input backgrounds are 2D. Vertical interpolation WILL NOT BE PERFORMED')
+    else if ( vco_equal(vcoIn_ptr, vcoOut_ptr) ) then
+      vInterp = .false.
+      call msg('int_vInterp_col', 'The vertical coordinates are equal. Vertical interpolation WILL NOT BE PERFORMED')
     end if
-
-    vcoIn_ptr => col_getVco(column_in)
-    vcode_in  = vcoIn_ptr%vcode
-    vcoOut_ptr => col_getVco(column_out)
-    vcode_out = vcoOut_ptr%vcode
 
     nLevIn_T  = col_getNumLev(column_in,  'TH')
     nLevIn_M  = col_getNumLev(column_in,  'MM')
@@ -1222,11 +1243,11 @@ contains
         call msg('int_vInterp_col', 'Use Reference Surface Pressure to compute the pressure level')
 
         allocate(columnInRef_ptr)
-        call col_setVco(columnInRef_ptr, col_getVco(column_in))
+        call col_setVco(columnInRef_ptr, vcoIn_ptr)
         call col_allocate(columnInRef_ptr, col_getNumCol(column_in))
 
         allocate(columnOutRef_ptr)
-        call col_setVco(columnOutRef_ptr, col_getVco(column_out))
+        call col_setVco(columnOutRef_ptr, vcoOut_ptr)
         call col_allocate(columnOutRef_ptr, col_getNumCol(column_out))
 
         pSfcIn_ptr => col_getAllColumns(columnInRef_ptr, 'P0')
@@ -1234,7 +1255,7 @@ contains
 
         pSfcIn_ptr = sfcPressureRef_opt
         pSfcOut_ptr = sfcPressureRef_opt
-      else 
+      else
         call msg('int_vInterp_col', 'Use Surface Pressure in the columns to compute the pressure level')
         columnInRef_ptr => column_in
         columnOutRef_ptr => column_out
@@ -1249,20 +1270,20 @@ contains
       allocate(hLikeT_out(nLevOut_T, col_getNumCol(columnOutRef_ptr)))
       allocate(hLikeM_out(nLevOut_M, col_getNumCol(columnOutRef_ptr)))
 
-      if ( vcode_out==5002 .or. vcode_out==5005 .or. vcode_out==5100 ) then
+      if (vcode_out==5002 .or. vcode_out==5005) then
         ! output grid GEM-P interpolation in log-pressure
-        call czp_calcReturnPressure_col_nl(columnInRef_ptr, hLikeT_in, hLikeM_in)
+        call czp_calcReturnPressure_col_nl(columnInRef_ptr , hLikeT_in , hLikeM_in)
         call czp_calcReturnPressure_col_nl(columnOutRef_ptr, hLikeT_out, hLikeM_out)
         hLikeT_in(:,:)  = -1.d0 * log(hLikeT_in(:,:))  ! -1 is to get increasing values when level decrease
         hLikeM_in(:,:)  = -1.d0 * log(hLikeM_in(:,:))
         hLikeT_out(:,:) = -1.d0 * log(hLikeT_out(:,:))
         hLikeM_out(:,:) = -1.d0 * log(hLikeM_out(:,:))
-      else if ( vcode_out==21001 ) then
-        ! output grid GEM-H interpolation in height
-        call czp_calcReturnHeight_col_nl(columnInRef_ptr, hLikeT_in, hLikeM_in)
-        call czp_calcReturnHeight_col_nl(columnOutRef_ptr, hLikeT_out, hLikeM_out)
+      else if (vcode_out==21001) then
+        ! output grid GEM-H interpolation in geopotential height
+        call czp_calcReturnHeight_col_nl(columnInRef_ptr , hLikeT_in , hLikeM_in , heightType_opt='geopotHeight')
+        call czp_calcReturnHeight_col_nl(columnOutRef_ptr, hLikeT_out, hLikeM_out, heightType_opt='geopotHeight')
       end if
-        
+
       do columnIndex = 1, col_getNumCol(column_out)
 
         if ( varLevel == 'TH' ) then
@@ -1317,7 +1338,7 @@ contains
         allocate(MMlevelWanted(col_getNumLev(column_out, 'MM')))
 
         call vco_levelMatchingList( THlevelWanted, MMlevelWanted, & ! OUT
-                                    col_getVco(column_out), col_getVco(column_in) ) ! IN
+                                    vcoOut_ptr, vcoIn_ptr ) ! IN
 
         if ( any(THlevelWanted == -1) .or. any(MMlevelWanted == -1) ) then
           call utl_abort('int_vInterp_col: column_out is not a subsets of column_in!')
@@ -1342,7 +1363,7 @@ contains
 
       else if (col_getNumLev(column_out, 'DP') > 0) then
         call msg('int_vInterp_col', 'vco_levelMatchingList: no MM and TH levels, but depth levels exist')
-        if (any(vcoOut_ptr%depths(:) /= vcoIn_ptr%depths(:))) then
+        if ( .not. all(utl_isEqual(vcoOut_ptr%depths(:), vcoIn_ptr%depths(:))) ) then
           call utl_abort('int_vInterp_col: some depth levels not equal')
         else
           ! copy over depth levels
@@ -1454,7 +1475,7 @@ contains
     ! do the standard interpolation
 
     ierr = ezdefset(stateVectorOut%hco%EZscintID, stateVectorIn%hco%EZscintID)
-    call int_setezopt(interpDegree, extrapDegree_opt)   
+    call int_setezopt(interpDegree, extrapDegree_opt)
 
     if (trim(varName) == 'ZSFC') then
 
@@ -1464,7 +1485,20 @@ contains
       ! allocate real(4) buffers and copy to/from for interpolation
       allocate(fieldIn_r4(stateVectorIn%hco%ni,stateVectorIn%hco%nj,1,1))
       allocate(fieldOut_r4(stateVectorOut%hco%ni,stateVectorOut%hco%nj,1,1))
-      fieldIn_r4(:,:,1,1) = heightSfcIn(:,:)
+      fieldIn_r4(:,:,1,1) = real(heightSfcIn(:,:),4)
+      ierr = ezsint(fieldOut_r4(:,:,1,1),fieldIn_r4(:,:,1,1))
+      heightSfcOut(:,:) = fieldOut_r4(:,:,1,1)
+      deallocate(fieldIn_r4,fieldOut_r4)
+
+    else if (trim(varName) == 'ZSFCLS') then
+
+      heightSfcIn  => gsv_getHeightSfcLs(stateVectorIn)
+      heightSfcOut => gsv_getHeightSfcLs(stateVectorOut)
+
+      ! allocate real(4) buffers and copy to/from for interpolation
+      allocate(fieldIn_r4(stateVectorIn%hco%ni,stateVectorIn%hco%nj,1,1))
+      allocate(fieldOut_r4(stateVectorOut%hco%ni,stateVectorOut%hco%nj,1,1))
+      fieldIn_r4(:,:,1,1) = real(heightSfcIn(:,:),4)
       ierr = ezsint(fieldOut_r4(:,:,1,1),fieldIn_r4(:,:,1,1))
       heightSfcOut(:,:) = fieldOut_r4(:,:,1,1)
       deallocate(fieldIn_r4,fieldOut_r4)
@@ -1494,7 +1528,7 @@ contains
       ! allocate real(4) buffers and copy to/from for interpolation
       allocate(fieldIn_r4(stateVectorIn%hco%ni,stateVectorIn%hco%nj,1,1))
       allocate(fieldOut_r4(stateVectorOut%hco%ni,stateVectorOut%hco%nj,1,1))
-      fieldIn_r4(:,:,1,1) = fieldIn_r8(:,:,levIndex,stepIndex)
+      fieldIn_r4(:,:,1,1) = real(fieldIn_r8(:,:,levIndex,stepIndex),4)
       ierr = ezsint(fieldOut_r4(:,:,1,1),fieldIn_r4(:,:,1,1))
       fieldOut_r8(:,:,levIndex,stepIndex) = fieldOut_r4(:,:,1,1)
       deallocate(fieldIn_r4,fieldOut_r4)
@@ -1534,7 +1568,7 @@ contains
     call int_readNml()
 
     ! do the standard interpolation
-    call int_setezopt(interpDegree, extrapDegree_opt)   
+    call int_setezopt(interpDegree, extrapDegree_opt)
     ierr = ezsint(fieldOut_r4,fieldIn_r4)
 
     call msg('int_hInterpScalar_r4_2d', 'END', verb_opt=4)
@@ -1577,7 +1611,7 @@ contains
     real(8) :: extrapValue
     integer, parameter        :: maxNumLocalGridPointsSearch = 200000
     integer                   :: numLocalGridPointsFound, gridIndex
-    type(kdtree2), pointer    :: tree => null()
+    type(kdtree2), pointer    :: tree
     real(kdkind), allocatable :: positionArray(:,:)
     type(kdtree2_result)      :: searchResults(maxNumLocalGridPointsSearch)
     real(kdkind)              :: searchRadiusSquared
@@ -1586,6 +1620,7 @@ contains
     call utl_tmg_start(176, 'low-level--int_sintCloudToGrid_gsv')
     call msg('int_sintCloudToGrid_gsv', 'START', verb_opt=2)
 
+    nullify(tree)
     niCloud = stateVectorCloud%hco%ni
     njCloud = stateVectorCloud%hco%nj
     niGrid  = stateVectorGrid%hco%ni
@@ -1759,8 +1794,8 @@ contains
                                   real(stateVectorCloud%hco%lat2d_4(lonIndexCloud,latIndexCloud),8))
         end do
       end do
-      tree => kdtree2_create(positionArray, sort=.true., rearrange=.true.) 
-      
+      tree => kdtree2_create(positionArray, sort=.true., rearrange=.true.)
+
       ! assign grid mask to value of mask at nearest cloud location
       do latIndexGrid = 1, njGrid
         do lonIndexGrid = 1, niGrid
@@ -1800,6 +1835,16 @@ contains
     ! fill in remaining grid points
     if (count(numFilledByAvg(:,:) > 0) > 0) then
 
+      ! TODO: We should simplify the floating point precision conversions by using
+      !       a 'real(4)' for 'extrapValue' which would simplify the lines
+      !
+      !    extrapValue = extrapValue + fieldGrid(lonIndexGrid,latIndexGrid)
+      !    extrapValue = extrapValue / real(count(numFilledByAvg(:,:) > 0),4)
+      !    fieldGrid(lonIndexGrid,latIndexGrid) = extrapValue
+      !
+      ! but to avoid affecting the results, we will use instead explicit
+      ! precision conversion
+
       ! compute spatial mean of assigned grid values
       extrapValue = 0.0d0
       do latIndexGrid = 1, njGrid
@@ -1818,7 +1863,7 @@ contains
 
           if (numFilledByAvg(lonIndexGrid,latIndexGrid) > 0) cycle
 
-          fieldGrid(lonIndexGrid,latIndexGrid) = extrapValue
+          fieldGrid(lonIndexGrid,latIndexGrid) = real(extrapValue,4)
 
           if (maskGrid(lonIndexGrid,latIndexGrid) == 1) then
             nextrap1 = nextrap1 + 1
@@ -1837,7 +1882,7 @@ contains
     end if
 
     if ( checkCloudToGridUnassigned ) then
-      call msg('int_sintCloudToGrid_gsv', & 
+      call msg('int_sintCloudToGrid_gsv', &
              new_line('')//'Total number of grid points:                                   '//str(niGrid*njGrid) &
            //new_line('')//'Number of grid points not covered by the cloud of points:      '//str(sum(nhole(:))) &
            //new_line('')//'Number of grid points filled by neighbours:                    '//str(sum(nfill(:))) &
@@ -1883,7 +1928,7 @@ contains
     integer :: ierr
 
     ! Locals:
-    integer :: nii, nji, nio, njo     
+    integer :: nii, nji, nio, njo
     integer :: jk1, jk2
     real(4), allocatable :: bufferi4(:,:), buffero4(:,:)
     integer :: ezsint
@@ -1894,7 +1939,7 @@ contains
 
     ! do the standard interpolation
 
-    call int_setezopt(interpDegree, extrapDegree_opt)   
+    call int_setezopt(interpDegree, extrapDegree_opt)
 
     nii = size(fieldIn_r8,1)
     nji = size(fieldIn_r8,2)
@@ -1907,7 +1952,7 @@ contains
 
     do jk2 = 1,nji
       do jk1 = 1,nii
-        bufferi4(jk1,jk2) = fieldIn_r8(jk1,jk2)
+        bufferi4(jk1,jk2) = real(fieldIn_r8(jk1,jk2),4)
       end do
     end do
 
@@ -1969,7 +2014,7 @@ contains
     ! do the standard interpolation
 
     ierr = ezdefset(stateVectorOut%hco%EZscintID, stateVectorIn%hco%EZscintID)
-    call int_setezopt(interpDegree, extrapDegree_opt)   
+    call int_setezopt(interpDegree, extrapDegree_opt)
 
     if ( gsv_getDataKind(stateVectorOut) == 4 .and. gsv_getDataKind(stateVectorIn) == 4) then
 
@@ -2011,8 +2056,8 @@ contains
         call gsv_getField(stateVectorOut, VVout8, 'VV')
         call gsv_getField(stateVectorIn,  UUin8,  'UU')
         call gsv_getField(stateVectorIn,  VVin8,  'VV')
-        UUin4(:,:,1,1) = UUin8(:,:,levIndex,stepIndex)
-        VVin4(:,:,1,1) = VVin8(:,:,levIndex,stepIndex)
+        UUin4(:,:,1,1) = real(UUin8(:,:,levIndex,stepIndex),4)
+        VVin4(:,:,1,1) = real(VVin8(:,:,levIndex,stepIndex),4)
         ierr = ezuvint(UUout4(:,:,1,1),VVout4(:,:,1,1),UUin4(:,:,1,1),VVin4(:,:,1,1))
         UUout8(:,:,levIndex,stepIndex) = UUout4(:,:,1,1)
         VVout8(:,:,levIndex,stepIndex) = VVout4(:,:,1,1)
@@ -2021,8 +2066,8 @@ contains
         call gsv_getField  (stateVectorOut, UUout8)
         call gsv_getFieldUV(stateVectorIn,  UVin8,  levIndex)
         call gsv_getFieldUV(stateVectorOut, UVout8, levIndex)
-        UUin4(:,:,1,1) = UUin8(:,:,levIndex,stepIndex)
-        VVin4(:,:,1,1) = UVin8(:,:,stepIndex)
+        UUin4(:,:,1,1) = real(UUin8(:,:,levIndex,stepIndex),4)
+        VVin4(:,:,1,1) = real(UVin8(:,:,stepIndex),4)
         ierr = ezuvint(UUout4(:,:,1,1),VVout4(:,:,1,1),UUin4(:,:,1,1),VVin4(:,:,1,1))
         UUout8(:,:,levIndex,stepIndex) = UUout4(:,:,1,1)
         UVout8(:,:,stepIndex)          = VVout4(:,:,1,1)
@@ -2031,8 +2076,8 @@ contains
         call gsv_getField  (stateVectorOut, VVout8)
         call gsv_getFieldUV(stateVectorIn,  UVin8,  levIndex)
         call gsv_getFieldUV(stateVectorOut, UVout8, levIndex)
-        UUin4(:,:,1,1) = UVin8(:,:,stepIndex)
-        VVin4(:,:,1,1) = VVin8(:,:,levIndex,stepIndex)
+        UUin4(:,:,1,1) = real(UVin8(:,:,stepIndex),4)
+        VVin4(:,:,1,1) = real(VVin8(:,:,levIndex,stepIndex),4)
         ierr = ezuvint(UUout4(:,:,1,1),VVout4(:,:,1,1),UUin4(:,:,1,1),VVin4(:,:,1,1))
         UVout8(:,:,stepIndex)          = UUout4(:,:,1,1)
         VVout8(:,:,levIndex,stepIndex) = VVout4(:,:,1,1)
@@ -2079,7 +2124,7 @@ contains
     call int_readNml()
 
     ! do the standard interpolation
-    call int_setezopt(interpDegree, extrapDegree_opt)   
+    call int_setezopt(interpDegree, extrapDegree_opt)
     ierr = ezuvint(uuout, vvout, uuin, vvin)
 
     call msg('int_hInterpUV_r4_2d', 'END', verb_opt=4)
@@ -2118,7 +2163,7 @@ contains
 
     ! do the standard interpolation
 
-    call int_setezopt(interpDegree, extrapDegree_opt)   
+    call int_setezopt(interpDegree, extrapDegree_opt)
 
     nii = size(uuin,1)
     nji = size(uuin,2)
@@ -2133,8 +2178,8 @@ contains
 
     do jk2 = 1,nji
       do jk1 = 1,nii
-        bufuuin4(jk1,jk2) = uuin(jk1,jk2)
-        bufvvin4(jk1,jk2) = vvin(jk1,jk2)
+        bufuuin4(jk1,jk2) = real(uuin(jk1,jk2),4)
+        bufvvin4(jk1,jk2) = real(vvin(jk1,jk2),4)
       end do
     end do
 
@@ -2197,10 +2242,10 @@ contains
     allocate(bufay4(ileny))
 
     do jk = 1,ilenx
-      bufax4(jk) = ax(jk)
+      bufax4(jk) = real(ax(jk),4)
     end do
     do jk = 1,ileny
-      bufay4(jk) = ay(jk)
+      bufay4(jk) = real(ay(jk),4)
     end do
 
     ier2 = ezgdef(ni, nj, grtyp, grtypref, ig1, ig2, ig3, ig4, &
@@ -2216,7 +2261,7 @@ contains
   !--------------------------------------------------------------------------
   ! int_cxgaig
   !--------------------------------------------------------------------------
-  subroutine int_cxgaig(grtyp, ig1, ig2, ig3, ig4, xlat0, xlon0, dlat, dlon) 
+  subroutine int_cxgaig(grtyp, ig1, ig2, ig3, ig4, xlat0, xlon0, dlat, dlon)
     !
     ! :Purpose: Subroutine wrapper for rmnlib procedure cxgaig.
     !
@@ -2226,20 +2271,20 @@ contains
     integer,          intent(in) :: ig1
     integer,          intent(in) :: ig2
     integer,          intent(in) :: ig3
-    integer,          intent(in) :: ig4   
+    integer,          intent(in) :: ig4
     real(8),          intent(in) :: xlat0
     real(8),          intent(in) :: xlon0
     real(8),          intent(in) :: dlat
-    real(8),          intent(in) :: dlon 
-    character(len=*), intent(in) :: grtyp 
+    real(8),          intent(in) :: dlon
+    character(len=*), intent(in) :: grtyp
 
     ! Locals:
     real(4) :: xlat04, xlon04, dlat4, dlon4
 
-    xlat04 = xlat0
-    xlon04 = xlon0
-    dlat4 = dlat
-    dlon4 = dlon
+    xlat04 = real(xlat0,4)
+    xlon04 = real(xlon0,4)
+    dlat4  = real(dlat,4)
+    dlon4  = real(dlon,4)
 
     call cxgaig(grtyp, ig1, ig2, ig3, ig4, xlat04, xlon04, dlat4, dlon4)
 

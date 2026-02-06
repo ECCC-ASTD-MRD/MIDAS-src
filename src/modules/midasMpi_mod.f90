@@ -8,7 +8,7 @@ module midasMpi_mod
   !           specific to the MIDAS code.
   !
   use mpi_f08 ! this is the Fortran 2008 MPI library module
-  !use rpn_comm, only: rpn_comm_mype, rpn_comm_init, rpn_comm_finalize
+  use rpn_comm
   use utilities_mod
 
   implicit none
@@ -34,11 +34,12 @@ module midasMpi_mod
   ! Since, we are only considering a single grid, we can assume here that there is only one world
   type(mpi_comm), public, parameter :: mmpi_comm_GRID = MPI_COMM_WORLD
   ! MPI types
-  type(mpi_datatype), public, parameter :: mmpi_logical  = MPI_LOGICAL
-  type(mpi_datatype), public, parameter :: mmpi_integer  = MPI_INTEGER
-  type(mpi_datatype), public, parameter :: mmpi_integer8 = MPI_INTEGER8
-  type(mpi_datatype), public, parameter :: mmpi_real4    = MPI_REAL4
-  type(mpi_datatype), public, parameter :: mmpi_real8    = MPI_REAL8
+  type(mpi_datatype), public, parameter :: mmpi_character = MPI_CHARACTER
+  type(mpi_datatype), public, parameter :: mmpi_logical   = MPI_LOGICAL
+  type(mpi_datatype), public, parameter :: mmpi_integer   = MPI_INTEGER
+  type(mpi_datatype), public, parameter :: mmpi_integer8  = MPI_INTEGER8
+  type(mpi_datatype), public, parameter :: mmpi_real4     = MPI_REAL4
+  type(mpi_datatype), public, parameter :: mmpi_real8     = MPI_REAL8
   ! MPI operations
   type(mpi_op), public, parameter :: mmpi_sum  = MPI_SUM
   type(mpi_op), public, parameter :: mmpi_max  = MPI_MAX
@@ -48,7 +49,7 @@ module midasMpi_mod
 
   ! Public procedures
   public :: mmpi_initialize,mmpi_getptopo
-  public :: mmpi_allreduce_sumreal8scalar,mmpi_allgather_string
+  public :: mmpi_allreduce_sumreal8scalar
   public :: mmpi_allreduce_sumR8_1d, mmpi_allreduce_sumR8_2d
   public :: mmpi_reduce_sumR8_1d, mmpi_reduce_sumR8_2d, mmpi_reduce_sumR8_3d
   public :: mmpi_setup_latbands, mmpi_setup_lonbands
@@ -57,7 +58,7 @@ module midasMpi_mod
   public :: mmpi_setup_varslevels
   public :: mmpi_myidXfromLon, mmpi_myidYfromLat
   public :: mmpi_bcast, mmpi_gather, mmpi_allGather, mmpi_alltoall, mmpi_alltoallv
-  public :: mmpi_allReduce, mmpi_gatherv, mmpi_reduce, mmpi_scatterv
+  public :: mmpi_allReduce, mmpi_allGatherv, mmpi_gatherv, mmpi_reduce, mmpi_scatterv
   public :: mmpi_send, mmpi_recv, mmpi_sendrecv, mmpi_finalize, mmpi_barrier
   public :: mmpi_stopAndWait4Debug, mmpi_gathervDisplacements
   public :: mmpi_xch_halo, mmpi_adj_halo
@@ -68,6 +69,7 @@ module midasMpi_mod
   ! general interface for mpi_bcast
   interface mmpi_bcast
     module procedure mmpi_bcast_character
+    module procedure mmpi_bcast_character_1d
     module procedure mmpi_bcast_logical
     module procedure mmpi_bcast_integer
     module procedure mmpi_bcast_real4
@@ -85,6 +87,7 @@ module midasMpi_mod
 
   ! general interface for mpi_allGather
   interface mmpi_allGather
+    module procedure mmpi_allGather_character_1d
     module procedure mmpi_allGather_logical
     module procedure mmpi_allGather_integer
     module procedure mmpi_allGather_real4
@@ -93,6 +96,7 @@ module midasMpi_mod
 
   ! general interface for mpi_alltoall
   interface mmpi_alltoall
+    module procedure mmpi_alltoall_logical
     module procedure mmpi_alltoall_integer
     module procedure mmpi_alltoall_integer8
     module procedure mmpi_alltoall_real4
@@ -101,6 +105,7 @@ module midasMpi_mod
 
   ! general interface for mpi_alltoallv
   interface mmpi_alltoallv
+    module procedure mmpi_alltoallv_integer
     module procedure mmpi_alltoallv_real4
     module procedure mmpi_alltoallv_real8
   end interface mmpi_alltoallv
@@ -117,6 +122,8 @@ module midasMpi_mod
 
   ! general interface for mpi_gatherv
   interface mmpi_gatherv
+    module procedure mmpi_gatherv_character_1d
+    module procedure mmpi_gatherv_character_displs_1d
     module procedure mmpi_gatherv_logical
     module procedure mmpi_gatherv_logical_displs
     module procedure mmpi_gatherv_integer
@@ -126,6 +133,14 @@ module midasMpi_mod
     module procedure mmpi_gatherv_real8
     module procedure mmpi_gatherv_real8_displs
   end interface mmpi_gatherv
+
+  ! general interface for mpi_allgatherv
+  interface mmpi_allgatherv
+    module procedure mmpi_allgatherv_character_1d
+    module procedure mmpi_allgatherv_logical
+    module procedure mmpi_allgatherv_integer
+    module procedure mmpi_allgatherv_real4
+  end interface mmpi_allgatherv
 
   ! general interface for mpi_reduce
   interface mmpi_reduce
@@ -174,7 +189,6 @@ contains
     ! Locals:
     integer :: mythread, numthread
     integer :: omp_get_thread_num, omp_get_num_threads
-    integer :: rpn_comm_mype
     integer :: ierr, numNodeMasters
     integer :: npex, npey
     integer(kind=MPI_ADDRESS_KIND) :: maxTagValue
@@ -247,8 +261,10 @@ contains
     call mpi_allgather(mmpi_myidHost, 1, mmpi_integer, &
                        allMyidHost,   1, mmpi_integer, mmpi_comm_GRID, ierr)
     numNodeMasters = count(allMyidHost(:) == 0)
-    allocate(mmpi_nodeMasters(numNodeMasters))
-    mmpi_nodeMasters = utl_findlocs(allMyidHost,0) - 1
+
+    call utl_findlocs(allMyidHost,0,mmpi_nodeMasters)
+    mmpi_nodeMasters(:) = mmpi_nodeMasters(:) - 1
+
     deallocate(allMyidHost)
     write(*,*) 'mmpi_initialize: mmpi_nodeMasters = ', mmpi_nodeMasters(:)
 
@@ -408,7 +424,7 @@ contains
   !--------------------------------------------------------------------------
   ! mmpi_allreduce_sumreal8scalar
   !--------------------------------------------------------------------------
-  subroutine mmpi_allreduce_sumreal8scalar(sendRecvValue)
+  subroutine mmpi_allreduce_sumreal8scalar(sendRecvValue, allReduceForward_opt)
     !
     !:Purpose: Version of mpi_allReduce that always performs sum in
     !          the same order.
@@ -416,11 +432,19 @@ contains
     implicit none
 
     ! Arguments:
-    real(8), intent(inout) :: sendRecvValue ! value to be summed over all mpi tasks
+    real(8),           intent(inout) :: sendRecvValue ! value to be summed over all mpi tasks
+    logical, optional, intent(in)    :: allReduceForward_opt ! order of the sum (defaut .true. so in increasing index order)
 
     ! Locals:
+    logical :: allReduceForward
     integer :: root
     real(8), allocatable :: allvalues(:)
+
+    if ( present(allReduceForward_opt) ) then
+      allReduceForward = allReduceForward_opt
+    else
+      allReduceForward = .true.
+    end if
 
     ! do a barrier so that timing on reduce operation is accurate
     call utl_tmg_start(171,'low-level--mpi_allreduce_barr')
@@ -436,8 +460,16 @@ contains
     call mmpi_gather(sendRecvValue, allvalues, procID_opt = root)
 
     ! sum the values on the "root" mpi task and broadcast to group
-    if( mmpi_myid == root ) sendRecvValue = sum(allvalues(:))
+    if( mmpi_myid == root ) then
+      ! if asked, reverse the order of the values
+      if ( .not. allReduceForward ) then
+        allvalues(:) = allvalues(mmpi_nprocs:1:-1)
+      end if
+
+      sendRecvValue = sum(allvalues(:))
+    end if
     deallocate(allvalues)
+
     call mmpi_bcast(sendRecvValue, procID_opt = root)
 
     call utl_tmg_stop(170)
@@ -447,7 +479,7 @@ contains
   !--------------------------------------------------------------------------
   ! mmpi_allReduce_sumR8_1d
   !--------------------------------------------------------------------------
-  subroutine mmpi_allreduce_sumR8_1d(sendRecvVector)
+  subroutine mmpi_allreduce_sumR8_1d(sendRecvVector, allReduceForward_opt)
     !
     ! :Purpose: Perform sum of 1d array over all MPI tasks, guaranteed to
     !           always be in the same order.
@@ -456,10 +488,18 @@ contains
 
     ! Arguments:
     real(8), intent(inout)  :: sendRecvVector(:) ! 1-D vector to be summed over all mpi tasks
+    logical, optional, intent(in)    :: allReduceForward_opt ! order of the sum (defaut .true. so in increasing index order)
 
     ! Locals:
+    logical :: allReduceForward
     integer :: numElements, root
     real(8), allocatable :: all_sendRecvVector(:,:)
+
+    if ( present(allReduceForward_opt) ) then
+      allReduceForward = allReduceForward_opt
+    else
+      allReduceForward = .true.
+    end if
 
     ! do a barrier so that timing on reduce operation is accurate
     call utl_tmg_start(171,'low-level--mpi_allreduce_barr')
@@ -473,11 +513,18 @@ contains
     call mmpi_allreduce(mmpi_myid, root, mmpi_min)
 
     ! gather vectors to be added onto 1 processor
-    allocate(all_sendRecvVector(numElements,0:mmpi_nprocs-1))
+    allocate(all_sendRecvVector(numElements,mmpi_nprocs))
     call mmpi_gather(sendRecvVector, all_sendRecvVector, procID_opt = root)
 
     ! sum the values on the "root" mpi task and broadcast to group
-    if ( mmpi_myid == root ) sendRecvVector(:) = sum(all_sendRecvVector(:,:),2)
+    if( mmpi_myid == root ) then
+      ! if asked, reverse the order of the values
+      if ( .not. allReduceForward ) then
+        all_sendRecvVector(:,:) = all_sendRecvVector(:,mmpi_nprocs:1:-1)
+      end if
+
+      sendRecvVector(:) = sum(all_sendRecvVector(:,:),2)
+    end if
     deallocate(all_sendRecvVector)
 
     call mmpi_bcast(sendRecvVector, procID_opt = root)
@@ -516,7 +563,7 @@ contains
     call mmpi_allreduce(mmpi_myid, root, mmpi_min)
 
     ! gather vectors to be added onto 1 processor
-    allocate(all_sendRecvVector(numElements1,numElements2,0:mmpi_nprocs-1))
+    allocate(all_sendRecvVector(numElements1,numElements2,mmpi_nprocs))
     call mmpi_gather(sendRecvVector, all_sendRecvVector, procID_opt = root)
 
     ! sum the values on the "root" mpi task and broadcast to group
@@ -559,7 +606,7 @@ contains
 
     ! gather vectors to be added onto 1 processor
     if ( mmpi_myid == ROOT ) then
-      allocate(all_sendRecvVector(numElements,0:mmpi_nprocs-1))
+      allocate(all_sendRecvVector(numElements,mmpi_nprocs))
     else
       allocate(all_sendRecvVector(1,1))
     end if
@@ -604,7 +651,7 @@ contains
 
     ! gather vectors to be added onto 1 processor
     if ( mmpi_myid == ROOT ) then
-      allocate(all_sendRecvVector(numElements1,numElements2,0:mmpi_nprocs-1))
+      allocate(all_sendRecvVector(numElements1,numElements2,mmpi_nprocs))
     else
       allocate(all_sendRecvVector(1,1,1))
     end if
@@ -650,7 +697,7 @@ contains
 
     ! gather vectors to be added onto 1 processor
     if ( mmpi_myid == ROOT ) then
-      allocate(all_sendRecvVector(numElements1,numElements2,numElements3,0:mmpi_nprocs-1))
+      allocate(all_sendRecvVector(numElements1,numElements2,numElements3,mmpi_nprocs))
     else
       allocate(all_sendRecvVector(1,1,1,1))
     end if
@@ -663,48 +710,6 @@ contains
     call utl_tmg_stop(170)
 
   end subroutine mmpi_reduce_sumR8_3d
-
-  !--------------------------------------------------------------------------
-  ! mmpi_allgather_string
-  !--------------------------------------------------------------------------
-  subroutine mmpi_allgather_string(str_list, str_list_all, nlist, nchar)
-    !
-    ! :Purpose: Performs the MPI 'allgather' routine for an array of strings
-    !
-    implicit none
-
-    ! Arguments:
-    integer,              intent(in)  :: nlist
-    integer,              intent(in)  :: nchar
-    character(len=nchar), intent(in)  :: str_list(nlist)
-    character(len=nchar), intent(out) :: str_list_all(nlist,mmpi_nprocs)
-
-    ! Locals:
-    integer :: num_list(nlist*nchar),num_list_all(nlist*nchar,mmpi_nprocs)
-    integer :: ierr,ilist,ichar,iproc
-
-    ! Convert strings to integer sequences
-    do ilist=1,nlist
-       do ichar=1,nchar
-          num_list((ilist-1)*nchar+ichar) = iachar(str_list(ilist)(ichar:ichar))
-       end do
-    end do
-
-    ! Perform allgather with converted integer sequences
-    call mpi_allgather(num_list,     nlist*nchar, mmpi_integer, &
-                       num_list_all, nlist*nchar, mmpi_integer, mmpi_comm_GRID, ierr)
-    call handleMpiError(ierr, 'mmpi_allgather_string')
-
-    ! Convert integer sequences to stnid character strings
-    do iproc=1,mmpi_nprocs
-       do ilist=1,nlist
-          do ichar=1,nchar
-             str_list_all(ilist,iproc)(ichar:ichar) = achar(num_list_all((ilist-1)*nchar+ichar,iproc))
-          end do
-       end do
-    end do
-
-  end subroutine mmpi_allgather_string
 
   !--------------------------------------------------------------------------
   ! mmpi_setup_latbands
@@ -1031,25 +1036,55 @@ contains
   !--------------------------------------------------------------------------
   subroutine mmpi_bcast_character(charData, procID_opt)
     !
-    !:Purpose: Calling 'mpi_bcast' for character array
+    !:Purpose: Calling 'mpi_bcast' for character string array
     !
     implicit none
 
     ! Arguments:
-    character(len=*),  intent(inout) :: charData   ! Input character to broadcast
-    integer, optional, intent(in)    :: procID_opt ! MPI rank to broadcast from
+    character(len=*),  intent(inout) :: charData       ! Input character to broadcast
+    integer, optional, intent(in)    :: procID_opt     ! MPI rank to broadcast from
 
     ! Locals:
-    integer :: ierr
+    integer :: length, stringLength, ierr
     integer :: procID
 
+    length = 1
     procID = handleProcID(procID_opt)
+    stringLength = len(charData)
 
-    call mpi_bcast(charData, len(charData), MPI_CHARACTER, procID, mmpi_comm_GRID, ierr)
+    call mpi_bcast(charData, stringLength*length, mmpi_character, procID, mmpi_comm_GRID, ierr)
 
     call handleMpiError(ierr, 'mmpi_bcast_character')
 
   end subroutine mmpi_bcast_character
+
+  !--------------------------------------------------------------------------
+  ! mmpi_bcast_character_1d
+  !--------------------------------------------------------------------------
+  subroutine mmpi_bcast_character_1d(charData, length_opt, procID_opt)
+    !
+    !:Purpose: Calling 'mpi_bcast' for character string array
+    !
+    implicit none
+
+    ! Arguments:
+    character(len=*), contiguous, intent(inout) :: charData(:)    ! Input character to broadcast
+    integer, optional,            intent(in)    :: length_opt     ! size of the input data
+    integer, optional,            intent(in)    :: procID_opt     ! MPI rank to broadcast from
+
+    ! Locals:
+    integer :: length, stringLength, ierr
+    integer :: procID
+
+    length = handleLength(charData, length_opt)
+    procID = handleProcID(procID_opt)
+    stringLength = len(charData(1))
+
+    call mpi_bcast(charData, stringLength*length, mmpi_character, procID, mmpi_comm_GRID, ierr)
+
+    call handleMpiError(ierr, 'mmpi_bcast_character_1d')
+
+  end subroutine mmpi_bcast_character_1d
 
   !--------------------------------------------------------------------------
   ! mmpi_bcast_logical
@@ -1061,9 +1096,9 @@ contains
     implicit none
 
     ! Arguments:
-    logical,           intent(inout) :: logicalData(..) ! Input logical data to broadcast
-    integer, optional, intent(in)    :: length_opt      ! size of the input data
-    integer, optional, intent(in)    :: procID_opt      ! MPI rank to broadcast from
+    logical, contiguous, intent(inout) :: logicalData(..) ! Input logical data to broadcast
+    integer, optional,   intent(in)    :: length_opt      ! size of the input data
+    integer, optional,   intent(in)    :: procID_opt      ! MPI rank to broadcast from
 
     ! Locals:
     integer :: ierr
@@ -1170,7 +1205,7 @@ contains
 
     ! Arguments:
     logical, contiguous, intent(in)  :: sending(..)     ! logical data sent to 'procID_opt'
-    logical, contiguous, intent(out) :: receiving(..,:) ! logical array which stores the data received
+    logical, contiguous, intent(out) :: receiving(..)   ! logical array which stores the data received
     integer, optional,   intent(in)  :: length_opt      ! size of the input data
     integer, optional,   intent(in)  :: procID_opt      ! MPI rank to gather to
 
@@ -1199,7 +1234,7 @@ contains
 
     ! Arguments:
     integer, contiguous, intent(in)  :: sending(..)     ! integer data sent to 'procID_opt'
-    integer, contiguous, intent(out) :: receiving(..,:) ! integer array which stores the data received
+    integer, contiguous, intent(out) :: receiving(..)   ! integer array which stores the data received
     integer, optional,   intent(in)  :: length_opt      ! size of the input data
     integer, optional,   intent(in)  :: procID_opt      ! MPI rank to gather to
 
@@ -1228,7 +1263,7 @@ contains
 
     ! Arguments:
     integer(8), contiguous, intent(in)  :: sending(..)     ! integer(8) data sent to 'procID_opt'
-    integer(8), contiguous, intent(out) :: receiving(..,:) ! integer(8) array which stores the data received
+    integer(8), contiguous, intent(out) :: receiving(..)   ! integer(8) array which stores the data received
     integer, optional,      intent(in)  :: length_opt      ! size of the input data
     integer, optional,      intent(in)  :: procID_opt      ! MPI rank to gather to
 
@@ -1257,7 +1292,7 @@ contains
 
     ! Arguments:
     real(4), contiguous, intent(in)  :: sending(..)     ! real(4) data sent to 'procID_opt'
-    real(4), contiguous, intent(out) :: receiving(..,:) ! real(4) array which stores the data received
+    real(4), contiguous, intent(out) :: receiving(..)   ! real(4) array which stores the data received
     integer, optional,   intent(in)  :: length_opt      ! size of the input data
     integer, optional,   intent(in)  :: procID_opt      ! MPI rank to gather to
 
@@ -1286,7 +1321,7 @@ contains
 
     ! Arguments:
     real(8), contiguous, intent(in)  :: sending(..)     ! real(8) data sent to 'procID_opt'
-    real(8), contiguous, intent(out) :: receiving(..,:) ! real(8) array which stores the data received
+    real(8), contiguous, intent(out) :: receiving(..)   ! real(8) array which stores the data received
     integer, optional,   intent(in)  :: length_opt      ! size of the input data
     integer, optional,   intent(in)  :: procID_opt      ! MPI rank to gather to
 
@@ -1315,7 +1350,7 @@ contains
 
     ! Arguments:
     logical,        contiguous, intent(in)  :: sending(..)      ! logical data sent to all MPI ranks
-    logical,        contiguous, intent(out) :: receiving(..,:)  ! logical array which stores the data received
+    logical,        contiguous, intent(out) :: receiving(..)    ! logical array which stores the data received
     integer,        optional,   intent(in)  :: length_opt       ! size of the input data
     type(mpi_comm), optional,   intent(in)  :: communicator_opt ! the MPI communicator
 
@@ -1334,6 +1369,36 @@ contains
   end subroutine mmpi_allGather_logical
 
   !--------------------------------------------------------------------------
+  ! mmpi_allGather_character
+  !--------------------------------------------------------------------------
+  subroutine mmpi_allGather_character_1d(sending, receiving, length_opt, communicator_opt)
+    !
+    !:Purpose: Calling 'mpi_allGather' for a character string scalar or array
+    !
+    implicit none
+
+    ! Arguments:
+    character(len=*), contiguous, intent(in)  :: sending(:)       ! string data sent to all MPI ranks
+    character(len=*), contiguous, intent(out) :: receiving(..)    ! string array which stores the data received
+    integer,        optional,     intent(in)  :: length_opt       ! size of the input data
+    type(mpi_comm), optional,     intent(in)  :: communicator_opt ! the MPI communicator
+
+    ! Locals:
+    integer :: ierr, length, stringLength
+    type(mpi_comm) :: communicator
+
+    length = handleLength(sending, length_opt)
+    communicator = handleCommunicator(communicator_opt)
+    stringLength = len(sending(1))
+
+    call mpi_allGather(sending,   length*stringLength, mmpi_character,  &
+                       receiving, length*stringLength, mmpi_character, communicator, ierr)
+
+    call handleMpiError(ierr, 'mmpi_allGather_character_1d')
+
+  end subroutine mmpi_allGather_character_1d
+
+  !--------------------------------------------------------------------------
   ! mmpi_allGather_integer
   !--------------------------------------------------------------------------
   subroutine mmpi_allGather_integer(sending, receiving, length_opt, communicator_opt)
@@ -1344,7 +1409,7 @@ contains
 
     ! Arguments:
     integer,        contiguous, intent(in)  :: sending(..)      ! integer data sent to all MPI ranks
-    integer,        contiguous, intent(out) :: receiving(..,:)  ! integer array which stores the data received
+    integer,        contiguous, intent(out) :: receiving(..)    ! integer array which stores the data received
     integer,        optional,   intent(in)  :: length_opt       ! size of the input data
     type(mpi_comm), optional,   intent(in)  :: communicator_opt ! the MPI communicator
 
@@ -1373,7 +1438,7 @@ contains
 
     ! Arguments:
     real(4),        contiguous, intent(in)  :: sending(..)     ! real(4) data sent to all MPI ranks
-    real(4),        contiguous, intent(out) :: receiving(..,:) ! real(4) array which stores the data received
+    real(4),        contiguous, intent(out) :: receiving(..)   ! real(4) array which stores the data received
     integer,        optional,   intent(in)  :: length_opt      ! size of the input data
     type(mpi_comm), optional,   intent(in) :: communicator_opt ! the MPI communicator
 
@@ -1402,7 +1467,7 @@ contains
 
     ! Arguments:
     real(8),        contiguous, intent(in)  :: sending(..)      ! real(8) data sent to all MPI ranks
-    real(8),        contiguous, intent(out) :: receiving(..,:)  ! real(8) array which stores the data received
+    real(8),        contiguous, intent(out) :: receiving(..)    ! real(8) array which stores the data received
     integer,        optional,   intent(in)  :: length_opt       ! size of the input data
     type(mpi_comm), optional,   intent(in)  :: communicator_opt ! the MPI communicator
 
@@ -1419,6 +1484,35 @@ contains
     call handleMpiError(ierr, 'mmpi_allGather_real8')
 
   end subroutine mmpi_allGather_real8
+
+  !--------------------------------------------------------------------------
+  ! mmpi_alltoall_logical
+  !--------------------------------------------------------------------------
+  subroutine mmpi_alltoall_logical(sending, receiving, length_opt, communicator_opt)
+    !
+    !:Purpose: Calling 'mpi_alltoall' for a logical scalar or array
+    !
+    implicit none
+
+    ! Arguments:
+    logical,        contiguous, intent(in)  :: sending(..)      ! logical data sent to all MPI ranks
+    logical,        contiguous, intent(out) :: receiving(..)    ! logical array which stores the data received
+    integer,        optional,   intent(in)  :: length_opt       ! size of the input data
+    type(mpi_comm), optional,   intent(in)  :: communicator_opt ! the MPI communicator
+
+    ! Locals:
+    integer :: ierr, length
+    type(mpi_comm) :: communicator
+
+    communicator = handleCommunicator(communicator_opt)
+    length = handleLength(sending, communicator, length_opt)
+
+    call mpi_alltoall(sending,   length, mmpi_logical,  &
+                      receiving, length, mmpi_logical, communicator, ierr)
+
+    call handleMpiError(ierr, 'mmpi_alltoall_logical')
+
+  end subroutine mmpi_alltoall_logical
 
   !--------------------------------------------------------------------------
   ! mmpi_alltoall_integer
@@ -1535,6 +1629,40 @@ contains
     call handleMpiError(ierr, 'mmpi_alltoall_real8')
 
   end subroutine mmpi_alltoall_real8
+
+  !--------------------------------------------------------------------------
+  ! mmpi_alltoallv_integer
+  !--------------------------------------------------------------------------
+  subroutine mmpi_alltoallv_integer(sending, sendsizes, senddispls, &
+                                    receiving, recvsizes, recvdispls, &
+                                    communicator_opt)
+    !
+    !:Purpose: Calling 'mpi_alltoallv' for a integer scalar or array
+    !
+    implicit none
+
+    ! Arguments:
+    integer,        contiguous, intent(in)  :: sending(..)      ! integer data sent to all MPI ranks
+    integer,                    intent(in)  :: sendsizes(:)     ! array containing the size of each array to be sent
+    integer,                    intent(in)  :: senddispls(:)    ! displacement offsets in the input array
+    integer,        contiguous, intent(out) :: receiving(..)    ! integer array which stores the data received
+    integer,                    intent(in)  :: recvsizes(:)     ! array containing the size of each array to be received
+    integer,                    intent(in)  :: recvdispls(:)    ! displacement offsets in the output array
+    type(mpi_comm), optional,   intent(in)  :: communicator_opt ! the MPI communicator
+
+    ! Locals:
+    integer :: ierr
+    type(mpi_comm) :: communicator
+
+    communicator = handleCommunicator(communicator_opt)
+
+    call mpi_alltoallv(sending,   sendsizes, senddispls, mmpi_integer, &
+                       receiving, recvsizes, recvdispls, mmpi_integer, &
+                       communicator, ierr)
+
+    call handleMpiError(ierr, 'mmpi_alltoallv_integer')
+
+  end subroutine mmpi_alltoallv_integer
 
   !--------------------------------------------------------------------------
   ! mmpi_alltoallv_real4
@@ -1792,6 +1920,78 @@ contains
   end subroutine mmpi_gathervDisplacements
 
   !--------------------------------------------------------------------------
+  ! mmpi_gatherv_character_1d
+  !--------------------------------------------------------------------------
+  subroutine mmpi_gatherv_character_1d(sending, receiving, length_opt)
+    !
+    !:Purpose: Calling 'mpi_gatherv' for a character string scalar or array
+    !          It computes 'allLengths' and 'displacements' locally.
+    !
+    implicit none
+
+    ! Arguments:
+    character(len=*), contiguous, intent(in)  :: sending(:)    ! logical data sent to all MPI ranks
+    character(len=*), contiguous, intent(out) :: receiving(..) ! logical array which stores the data received
+    integer, optional,            intent(in)  :: length_opt    ! size of the input array
+
+    ! Locals:
+    integer :: length
+    integer :: allLengths(mmpi_nprocs)
+    integer :: displacements(mmpi_nprocs)
+
+    length = handleLength(sending, length_opt)
+
+    call mmpi_gathervDisplacements(length, allLengths, displacements)
+
+    call mmpi_gatherv(sending, receiving, allLengths, displacements, length)
+
+  end subroutine mmpi_gatherv_character_1d
+
+  !--------------------------------------------------------------------------
+  ! mmpi_gatherv_character_displs_1d
+  !--------------------------------------------------------------------------
+  subroutine mmpi_gatherv_character_displs_1d(sending, receiving, allLengths, displacements, length_opt)
+    !
+    !:Purpose: Calling 'mpi_gatherv' for a character string scalar or
+    !          array when 'allLengths' and 'displacements' are both
+    !          provided.
+    !
+    implicit none
+
+    ! Arguments:
+    character(len=*), contiguous, intent(in)  :: sending(:)       ! logical data sent to MPI rank 0
+    character(len=*), contiguous, intent(out) :: receiving(..)    ! logical array with the data received
+    integer,                      intent(in)  :: allLengths(:)    ! size of the data for each MPI rank
+    integer,                      intent(in)  :: displacements(:) ! offsets for each MPI rank
+    integer, optional,            intent(in)  :: length_opt       ! size of the input array
+
+    ! Locals:
+    integer, parameter :: procID = 0
+    integer :: ierr, length, stringLength
+    integer, allocatable :: allLengths2(:), displacements2(:)
+
+    allocate(allLengths2(size(allLengths)))
+    allocate(displacements2(size(displacements)))
+
+    length = handleLength(sending, length_opt)
+    stringLength = len(sending(1))
+
+    length            = stringLength * length
+    allLengths2(:)    = stringLength * allLengths(:)
+    displacements2(:) = stringLength * displacements(:)
+
+    call mpi_gatherv(sending,   length,                      mmpi_character, &
+                     receiving, allLengths2, displacements2, mmpi_character, &
+                     procID,    mmpi_comm_GRID, ierr )
+
+    call handleMpiError(ierr, 'mmpi_gatherv_logical_displs')
+
+    deallocate(allLengths2)
+    deallocate(displacements2)
+
+  end subroutine mmpi_gatherv_character_displs_1d
+
+  !--------------------------------------------------------------------------
   ! mmpi_gatherv_logical
   !--------------------------------------------------------------------------
   subroutine mmpi_gatherv_logical(sending, receiving, length_opt)
@@ -1927,7 +2127,6 @@ contains
     integer, optional,   intent(in)  :: length_opt    ! size of the input array
 
     ! Locals:
-    integer, parameter :: procID = 0
     integer :: length
     integer :: allLengths(mmpi_nprocs)
     integer :: displacements(mmpi_nprocs)
@@ -1988,7 +2187,6 @@ contains
     integer, optional,   intent(in)  :: length_opt    ! size of the input array
 
     ! Locals:
-    integer, parameter :: procID = 0
     integer :: length
     integer :: allLengths(mmpi_nprocs)
     integer :: displacements(mmpi_nprocs)
@@ -2032,6 +2230,91 @@ contains
     call handleMpiError(ierr, 'mmpi_gatherv_real8_displs')
 
   end subroutine mmpi_gatherv_real8_displs
+
+  !--------------------------------------------------------------------------
+  ! mmpi_allgatherv_logical
+  !--------------------------------------------------------------------------
+  subroutine mmpi_allgatherv_logical(sending, receiving)
+    !
+    !:Purpose: Calling 'mpi_allgatherv' for a logical scalar or array by using
+    !          existing mmpi_gatherv and mmpi_bcast
+    !
+    implicit none
+
+    ! Arguments:
+    logical, contiguous, intent(in)  :: sending(..)    ! logical data sent to all MPI ranks
+    logical, contiguous, intent(out) :: receiving(..)  ! logical array which stores the data received
+
+    call mmpi_gatherv(sending, receiving)
+    call mmpi_bcast(receiving)
+
+  end subroutine mmpi_allgatherv_logical
+
+  !--------------------------------------------------------------------------
+  ! mmpi_allgatherv_integer
+  !--------------------------------------------------------------------------
+  subroutine mmpi_allgatherv_integer(sending, receiving)
+    !
+    !:Purpose: Calling 'mpi_allgatherv' for a integer scalar or array by using
+    !          existing mmpi_gatherv and mmpi_bcast
+    !
+    implicit none
+
+    ! Arguments:
+    integer, contiguous, intent(in)  :: sending(..)    ! integer data sent to all MPI ranks
+    integer, contiguous, intent(out) :: receiving(..)  ! integer array which stores the data received
+
+    call mmpi_gatherv(sending, receiving)
+    call mmpi_bcast(receiving)
+
+  end subroutine mmpi_allgatherv_integer
+
+  !--------------------------------------------------------------------------
+  ! mmpi_allgatherv_real4
+  !--------------------------------------------------------------------------
+  subroutine mmpi_allgatherv_real4(sending, receiving)
+    !
+    !:Purpose: Calling 'mpi_allgatherv' for a real4 scalar or array by using
+    !          existing mmpi_gatherv and mmpi_bcast
+    !
+    implicit none
+
+    ! Arguments:
+    real(4), contiguous, intent(in)  :: sending(..)      ! real(4) data sent to all MPI ranks
+    real(4), contiguous, intent(out) :: receiving(..)    ! real(4) array which stores the data received
+
+    call mmpi_gatherv(sending, receiving)
+    call mmpi_bcast(receiving)
+
+  end subroutine mmpi_allgatherv_real4
+
+  !--------------------------------------------------------------------------
+  ! mmpi_allgatherv_character_1d
+  !--------------------------------------------------------------------------
+  subroutine mmpi_allgatherv_character_1d(sending, receiving)
+    !
+    !:Purpose: Calling 'mpi_allgatherv' for a character string scalar or array by using
+    !          existing mmpi_gatherv and mmpi_bcast
+    !
+    implicit none
+
+    ! Arguments:
+    character(len=*), contiguous, intent(in)  :: sending(:)    ! character data sent to all MPI ranks
+    character(len=*), contiguous, intent(out) :: receiving(..) ! character array which stores the data received
+
+    ! Locals:
+    integer :: length, stringLength, ierr
+    integer :: procID
+
+    call mmpi_gatherv(sending, receiving)
+
+    length = handleLength(receiving)
+    procID = handleProcID()
+    stringLength = len(sending(1))
+
+    call mpi_bcast(receiving, stringLength*length, mmpi_character, procID, mmpi_comm_GRID, ierr)
+
+  end subroutine mmpi_allgatherv_character_1d
 
   !--------------------------------------------------------------------------
   ! mmpi_reduce_integer

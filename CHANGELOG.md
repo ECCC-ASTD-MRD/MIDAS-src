@@ -8,6 +8,22 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Added
 
+ * Add the support of the platform `rhel-9-graniterapids-64` (#1100, !1059 and !1062 for RTTOV14)
+ * Remove the usage of the RAM disk for test `ensPostProcess/afterLETKF` (#1143 and !1063)
+ * Added output RMSD of OMP per swath in ascii files for sea ice observations (#1128 and !1046)
+ * Added `cloudAboveDesertFix` to `NAMBGCKIR` to activate fix in IASI quality control (#1104 and !1040)
+ * Adapt ocean-related components to deal with different types of ocean temperature and salinity observations (#1119 and !1036)
+   * Minor impact on results when running `letkf/ocean` assimilating foundation SST;
+   * SST analysis programs handle new names for observation files using the 'OS' code.
+ * Sea ice data thinning (#1083 and !1009)
+ * Added ability to use SLSTR observations for SST (#1080 and !1010)
+ * Added initial support for forecasts on pressure levels (#668 and !1005)
+ * Added ability to compute superobs for SST satellite observations (#1089 and !1003)
+   * Results affected by bug fix for SST satellite data thinning
+ * Added ability to compute superobs for microwave radiances (#975 and !1000)
+ * Reject and/or exclude obs from bcorr when obs and trial clouds mismatch (#1084 and !994)
+   * Activated using several variables in `nambgck` namelist for AMSUA[B]/ATMS.
+ * Additional thinning for LEO-GEO satwinds (#1051 and !987)
  * Improvement to the vertical RO interp, to vertical height registration, and refractivity eqn (#1016 and !963)
    * Activated with `NAMGPSRO` variables: `gpsroNCurv`, `gpsroCurvAnisot`, `gpsroNFlavour`
  * Introduction of an option for nearest neighbour interpolation for specific case (DFS) (#1050 and !968)
@@ -19,6 +35,11 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
  * Simplification of clear-sky radiances for QC of all-sky MW; preliminary support of Jacobians with hydrometeors (#1094 and !1007)
    * Note: Modified existing NAMTOV namelist variables
  * First step of the upgrade from RTTOV-13 to RTTOV-14. Major impact on the results when radiances are involved (#973 and !992)
+ * Avoid unnecessary vertical interpolation of `columnData_mod` data (#1101 and !1032)
+  * Very small impact on increment and/or analysis files for `var` program
+ * Removed support of SLEVE with GEM-P (Vcode = 5100) (#1106 and !1016)
+ * Cosmetic adjustments to the GPS Module `gps_mod.f90` (#1066 and !983)
+ * Delete rows from sqlite `header` and `avhrr` tables when no corresponding data rows exist (#1081 and !993)
  * Add improved method of using `obs_flg`, `obs_vco` and `obs_xtr` columns (#223 and !991)
  * Changes for genCoeff: more robust output of bcr files, new smaller system test (#1054 and !977)
  * Adopt Fortran 2008 interface for MPI routines (#1078 and !986)
@@ -28,6 +49,14 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Fixed
 
+ * No more Kelvin-Celcius conversion for TM missing values (#1136 and !1061)
+ * Bugfix in netCDF writes (#1134 and !1055)
+ * Fix use of Bit 19 to reject land-/sea-ice-affected microwave radiances (#1021 and !931)
+ * Fix bugs reported when running the programs with `gfortran` (#1073 and !1013)
+ * Avoid assumed-rank arrays for `char(len=*)` to be able to use both Intel and gfortran compilers (#1088 and !1001)
+ * Fix warnings when compiling with `gfortran -Wall -Wextra` (#1072, !996 and !998)
+ * Correct the temporal thinning AMV observations (#1075 and !982)
+   * Results affected by rejecting more AMV obs with obsSelection
  * The code now conforms to Fortran 2018 standard (#1068 and !975)
  * Fix numerous compiler errors and warnings when compiling with `gfortran` (#1058 and !967)
    * There are still warnings issued.  They will be fixed in the near future.
@@ -43,6 +72,68 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 ### Removed
 
  * (Nothing yet)
+
+## [4.1.4]
+
+### Added
+
+ * Added `outputDFS` to `&NAMLETKF` (#1105 and !1050)
+ * Add the support of the platform `rhel-9-graniterapids-64` (#1100, !1045, !1054 and !1056)
+ * Note that the fix associated to RttovScatt (#1049) that was
+   removed in `v_3.10.0` is still present in this version.
+ * The results are not guaranteed to be reproducible on HPCR-U3.
+   Some differences have been observed between runs only for the
+   programs `midas-var`, `midas-letkf` and `midas-obsImpact`.  This
+   needs to be investigated further.  The tests should validate most
+   of the time.  No differences have been detected between runs for
+   other programs.  This problem has not been observed on HPCR-U2.
+
+### Changed
+
+ * Updating `rpn/libs` and `rpn/utils` to `20251009-beta` (#1111 and !1044)
+
+### Fixed
+
+ * The CI is publishing again automatically the SSM domains (#1115 and !1028)
+
+## [4.1.3]
+
+### Added
+
+ * Modified `LOCALSELECTIONOUTPUT` verbosity level (#1063 and !1014)
+
+### Changed
+
+ * The MIDAS build system is now based on `cmake` (#695 and !1015)
+
+### Fixed
+
+ * Fix a small bug in `src/midas_build` when some targets are specified at the command line (#1113 and !1026)
+ * Fix the computation of pressure and heights in GEM-H to make the results similar to GEM-P (#1097 and !1011)
+ * Fix for `stateToColumn_mod` to correctly handle `real(4)` argument (#1095 and !1004).
+ * Correct handling of yin-yang overlap region in `gsv_smoothHorizontal` (#1014 and !920)
+
+## [4.1.2]
+
+### Added
+
+ * Added thinning for chemical constituent observations with new namelist thin_CH (#945 and !990)
+ * Added `allReduceForward` to `&NAMCFN` (#1079 and !985)
+ * Added more efficient method for interpolating to observation locations/times (#568 and !979)
+   * Small impact on results when interpolating to obs locations/times with new method activated
+ * Added piecewise linear interpolation of the letkf horizontal localization radius (#1024 and !978)
+ * Complete vertical-scale-dependent vertical localization in bMatrixEnsemble_mod, i.e., including surface pressure, is now possible with GEM-H ensembles (#1033 and !969)
+
+### Changed
+
+ * Updating `rpn/libs` and `rpn/utils` to `20250604-beta` (#1071 and !995)
+   * Major impact on the results when using RSF files as input.  Any near-operational configuration is not affected though.
+
+### Fixed
+
+ * Several fixes for GEM-H, including changing treatment of MELS (#1074 and !984)
+ * Fix bug related to surface variables in bMatrixEnsemble_mod with GEM-H (#1060 and !965)
+ * Fix missing SSM for interactive debugging (#1059 and !964)
 
 ## [4.1.1]
 
@@ -299,6 +390,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Changed
 
+ * Improve `midas.version` to find the highest reachable semantic version tag in the history line (#1087 and !997)
  * Updating `midas.splitobs.Abs` to `rpn/libs/20231219` (#908 and !822)
  * Updating `rpn/libs` and `rpn/utils` to `20231219` (#906 and !815)
    * Adapting scripts/fortran for the new file type code for sqlite files.
@@ -316,12 +408,69 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
  * Fixed directory creation bug in midas.launch (#860 and !767)
  * Introduced some missing `deallocates` to reduce memory usage of 4D-EnVar (#845 and !759)
 
+## [3.10.2]
+
+### Added
+
+ * Three tests has been added to cover MIDAS configurations in WEonG (#1127 and !1052)
+
+### Fixed
+
+ * Fix the email sent to report the outliers in `maestro/suites/midas_system_tests/extractRunTime.sh` (#1130 and !1051)
+ * Move MPI topology check earlier in execution in `advection_mod` (#1129 and !1047)
+
+## [3.10.1]
+
+### Added
+
+ * Fix library loading and SSM publishing for the platform `rhel-8-icelake-64` (#1100 and !1043)
+
+## [3.10.0]
+
+### Added
+
+ * Add the support of the platform `rhel-9-graniterapids-64` (#1100, !1038 and !1041)
+ * Revert the changes made with issues #1049 (!973) and #1112 (!1030) (#1121 and !1037)
+   * major impact on results comparing with `v_3.9.7` but no impact
+     with respect to operational version `v_3.9.6`.
+
+### Changed
+
+ * Increase hard-coded value of `Nmax` in routine `filt_topoChemistry` (#1118 and !1033)
+ * Warning message related to the fix to the RttovScatt bug is only printed once (#1112 and !1030)
+ * Create links for all machines when doing the tests suite setup (#1110 and !1024)
+
+### Fixed
+
+ * Fixed bug in function `phf_calcDistance` causing the code to abort due to a rare floating point issue (#1096 and !1008)
+
+### Removed
+
+ * Remove use of MPI derived datatypes for communication in spectral transforms (#1107 and !1017)
+
+## [3.9.7]
+
+### Fixed
+
+ * Fixed bug in RttovScatt that was present from the beginning. Major impact when allSky assimilation of microwave humidity channels is involved (#1049 and !973)
+
+## [3.9.6]
+
+### Added
+
+ * Small modifications are included to enable handling observations from the mwhs2 FY3-D and FY3-E within the assimilation system (#1029 and !974)
+ * Add `rarsDetectionCriterium` in `thin_tovs` namelist section to control how to distinguish RARS vs global obs (#1056 and !972)
+
+### Fixed
+
+ * Up to 20 data sources can be specified in the namelist NAMICEBGCHECK (#1055 and !954)
+
 ## [3.9.5]
 
 ### Changed
 
-* Updating `rpn/libs` and `rpn/utils` to 20231219 (#1022 and !925)
-  * Adapting scripts and fortran code for the new file type code for SQLite files.
+ * Updating `rpn/libs` and `rpn/utils` to 20231219 (#1022 and !925)
+ * Adapting scripts and fortran code for the new file type code for SQLite files.
 
 ## [3.9.4]
 
@@ -1478,14 +1627,22 @@ network.
 Some other `v_2.2.*` subsequent versions have been published but we
 are not documenting them here.
 
-[Unreleased]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.1.1...HEAD
+[Unreleased]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.1.4...v_4.1
+[4.1.4]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.1.3...v_4.1.4
+[4.1.3]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.1.2...v_4.1.3
+[4.1.2]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.1.1...v_4.1.2
 [4.1.1]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.1.0...v_4.1.1
 [4.1.0]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.0.4...v_4.1.0
 [4.0.4]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.0.3...v_4.0.4
 [4.0.3]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.0.2...v_4.0.3
 [4.0.2]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.0.1...v_4.0.2
 [4.0.1]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.0.0...v_4.0.1
-[4.0.0]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.9.5...v_4.0.0
+[4.0.0]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.10.2...v_4.0.0
+[3.10.2]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.10.1...v_3.10.2
+[3.10.1]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.10.0...v_3.10.1
+[3.10.0]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.9.7...v_3.10.0
+[3.9.7]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.9.6...v_3.9.7
+[3.9.6]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.9.5...v_3.9.6
 [3.9.5]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.9.4...v_3.9.5
 [3.9.4]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.9.3...v_3.9.4
 [3.9.3]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.9.2...v_3.9.3
