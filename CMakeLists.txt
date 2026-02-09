@@ -45,7 +45,7 @@ else()
     set(rttov_VERSION "unknown")
 endif()
 
-set(rttov_FIND_COMPONENTS rttov_coef_io rttov_parallel rttov_emis_atlas rttov_other rttov_netcdf rttov_main)
+set(rttov_FIND_COMPONENTS rttov_coef_io rttov_netcdf rttov_parallel rttov_emis_atlas rttov_other rttov_main)
 foreach(component ${rttov_FIND_COMPONENTS})
     find_library(${component}_lib NAME ${component} HINTS ENV LIBRARY_PATH)
     set(rttov_LIBRARIES ${rttov_LIBRARIES} ${${component}_lib})

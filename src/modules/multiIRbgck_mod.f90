@@ -33,7 +33,7 @@ module multiIRbgck_mod
   integer, parameter :: NIR = 3, NVIS = 3
   integer, parameter :: nChanAVHRR = NIR + NVIS
   integer, parameter :: nmaxinst = 10
-
+ 
   ! Cloud top units : (1) mb, (2) meters
   ! (subroutines cloud_height (iopt1) and cloud_top (iopt2))
 
@@ -189,7 +189,7 @@ contains
     end do
 
     call tvs_allocateEmissivity(maxChannelNumber)
-
+    
     do sensorIndex = 1, tvs_nsensors
       if ( tvs_instruments(sensorIndex) == inst_id_iasi ) then
         allocate (avhrr_bgck(tvs_headerEnd))
@@ -211,7 +211,7 @@ contains
     ! Arguments:
     type(struct_columnData), intent(in)    :: columnTrlOnTrlLev
     type(struct_obs),        intent(inout) :: obsSpaceData
-
+   
     ! Locals:
     integer,allocatable :: nobir(:)
     integer             :: headerIndex, idatyp, sensorIndex, instrumentIndex
@@ -244,7 +244,7 @@ contains
     call irbg_init()
     allocate (nobir(ninst))
     nobir = 0
-
+  
 
     ! Loop over all header indices of the 'TO' family
     ! Set the header list (and start at the beginning of the list)
@@ -252,14 +252,14 @@ contains
     HEADER: do
       headerIndex = obs_getHeaderIndex(obsSpaceData)
       if (headerIndex < 0) exit HEADER
-
+      
       idatyp = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
 
       if ( .not. tvs_isIdBurpTovs(idatyp) ) then
         write(*,*) 'irbg_bgCheckIR: warning unknown radiance codtyp present check NAMTOVSINST', idatyp
         cycle HEADER   ! Proceed to the next header_index
       end if
-
+      
       do instrumentIndex=1, ninst
         if ( tvs_isIdBurpInst(idatyp,inst(instrumentIndex)) ) then
           nobir(instrumentIndex) = nobir(instrumentIndex) + 1
@@ -267,7 +267,7 @@ contains
         end if
       end do
     end do HEADER
-
+    
     do instrumentIndex=1, ninst
       if (nobir(instrumentIndex) > 0) then
         do sensorIndex=1,tvs_nsensors
@@ -282,7 +282,7 @@ contains
     call utl_tmg_stop(115)
 
   end subroutine irbg_bgCheckIR
-
+ 
   !--------------------------------------------------------------------------
   !  bgck_get_qcid
   !--------------------------------------------------------------------------
@@ -295,7 +295,7 @@ contains
     integer,          intent(out) :: qcid
 
     ! Locals:
-    integer :: i
+    integer :: i 
 
     qcid = -1
 
@@ -307,7 +307,7 @@ contains
     end do
 
     if (qcid == -1) call utl_abort('bgck_get_qcid: unknown instrument '//trim(instrumentName))
-
+    
   end subroutine bgck_get_qcid
 
   !--------------------------------------------------------------------------
@@ -399,7 +399,7 @@ contains
              trim(instrumentName) == 'crisfsr' )
 
     call bgck_get_qcid(instrumentName,qcid)
-
+    
     if (present(id_opt)) then
       id = id_opt
     else
@@ -436,7 +436,7 @@ contains
     nlv_T = col_getNumLev(columnTrlOnTrlLev,'TH')
 
     write(*,*) ' irbg_doQualityControl - nchn ', nchn
-
+   
 
     ! information to extract (transvidage)
     !
@@ -464,7 +464,7 @@ contains
     ! pcnt_wat -- water fraction (0-1)
     ! pcnt_reg -- water fraction in the area (0-1)
     ! radObs(nchn) -- observed radiances (mW/m2/sr/cm-1)
-
+ 
     allocate(btObsErr(nchn))
     allocate(btObs(nchn))
     allocate(btCalc(nchn))
@@ -491,7 +491,7 @@ contains
     allocate(tt_TH(nlv_T))
     allocate(height(nlv_T-1))
     allocate(channelIndexes(nchn))
-
+  
     difftop_min = 100000.d0
     modelTopIndex = 1
 
@@ -654,11 +654,11 @@ contains
         if (landType == 20) ksurf = 2
         pcnt_wat =  tvs_surfaceParameters(headerIndex) % pcnt_wat
         pcnt_reg =  tvs_surfaceParameters(headerIndex) % pcnt_reg
-
+           
         !  Find TOA radiances converted from observed BT's
 
         radObs(:) = -1.d0
-
+        
         channels: do jc = 1, nchannels
           channelIndex = channelIndexes(jc)
           if (channelIndex == -1) cycle channels
@@ -678,7 +678,7 @@ contains
         ! ///// Determination of the clear/cloudy profiles (cldflag) /////
         ! ///// ---------------------------------------------------- /////
         cldflag = 0
-
+        
         ! Reference for window channel
         call tvs_getLocalChannelIndexFromChannelNumber(id, iwindo, iwindow(qcid))
         call tvs_getLocalChannelIndexFromChannelNumber(id, iwindo_alt, iwindow_alt(qcid))
@@ -719,16 +719,16 @@ contains
 
         if (liasi) then
           ! appel de RTTOV pour calculer les radiances des 3 canaux IR (3b, 4 et 5) de AVHRR 3
-
+           
           call get_avhrr_emiss(emi_sfc(channelIndexes(1:nchannels)),tvs_coefs(id) % coef % ff_cwn(channelIndexes(1:nchannels)), &
                nchannels,avhrr_surfem1)
 
           call tovs_rttov_avhrr_for_IASI(headerIndex,avhrr_surfem1,tvs_satellites(id))
-
+                 
           !The value computed will be used only if sunZenithAnglePresent is true
           call convert_avhrr(sunZenithAngle, avhrr_bgck(headerIndex) )
           call stat_avhrr(avhrr_bgck(headerIndex))
-
+          
           lev_start_avhrr(:) = 0
           cldflag_avhrr(:) = 0
           do classIndex = 1, nClassAVHRR
@@ -737,11 +737,11 @@ contains
             rcal_clr_avhrr(:) = avhrr_bgck(headerIndex) % radclearcalc(:)
             emi_sfc_avhrr(:) = avhrr_bgck(headerIndex) % emiss(:)
             sfctau_avhrr(:) = avhrr_bgck(headerIndex) % transmsurf(:)
-
+            
             do levelIndex = 1, nlv_T - 1
               cloudyRadiance_avhrr(:,levelIndex) = avhrr_bgck(headerIndex) % radovcalc(levelIndex,:)
             end do
-
+           
             if (btObs_avhrr(2,classIndex) > 100.d0 ) then
               ichref_avhrr(classIndex) = 2
             else if (btObs_avhrr(3,classIndex) > 100.d0 ) then
@@ -750,11 +750,11 @@ contains
               ichref_avhrr(classIndex) = -1
               cldflag_avhrr(classIndex) = -1
             end if
-
+            
             call cloud_height (ptop_eq_avhrr(classIndex),ntop_eq_avhrr(classIndex), btObs_avhrr(:,classIndex),cldflag_avhrr(classIndex),tt, &
                  height,p0,pressure,ichref_avhrr(classIndex),lev_start_avhrr(classIndex),iopt1)
           end do
-
+          
         end if
 
         !  -- Clear/cloudy profile detection using the garand & nadon algorithm
@@ -768,7 +768,7 @@ contains
                  height, ptop_eq_avhrr(classIndex), ntop_eq_avhrr(classIndex), ichref_avhrr(classIndex))
           end do
         end if
-
+        
         ! Further tests to remove potential cloudy profiles
         !  Test # A
         !  In daytime, set cloudy if cloud fraction over 5%
@@ -809,17 +809,17 @@ contains
           do classIndex = 1, nClassAVHRR
             if ( cldflag_avhrr(classIndex) == 0 .and. ksurf == 1 &
                  .and. abs(tskinRetrieved_avhrr(classIndex)-tg) > dtw ) cldflag_avhrr(classIndex) = 1
-
+              
             if ( cldflag_avhrr(classIndex) == 0 .and. ksurf /= 1 &
                  .and. abs(tskinRetrieved_avhrr(classIndex)-tg) > dtl ) cldflag_avhrr(classIndex) = 1
-
+              
           end do
 
           !criteres AVHRR utilisant les canaux visibles (de jour seulement)
           if ( sunZenithAngle < sunzenmax .and. sunZenithAnglePresent .and. satelliteAzimuthAnglePresent .and. &
                sunAzimuthAnglePresent .and. satelliteZenithAnglePresent) then
             anisot = 1.d0
-
+            
             if (albedo < albedoThresholdQC) then
               deltaphi = abs(satelliteAzimuthAngle - sunAzimuthAngle )
               if (deltaphi > 180.d0) deltaphi = 360.d0 - deltaphi
@@ -828,7 +828,7 @@ contains
             else
               albedoThreshold = 100.d0 * albedo + 10.d0
             end if
-
+              
             if (anisot < 1.5d0) then !to avoid sun glint
               scos = cos ( sunZenithAngle * MPC_DEGREES_PER_RADIAN_R8 )
               call cor_albedo (del, scos )
@@ -844,7 +844,7 @@ contains
                   end if
                 end do
               end do
-
+             
             end if
           end if
 
@@ -942,7 +942,7 @@ contains
             countInvalidChannels = countInvalidChannels + 1
           end if
         end do
-
+         
         if (countInvalidChannels == nco2) then
           cldflag = -1
           rejflag(:,9) = 1
@@ -956,7 +956,7 @@ contains
         heff = MPC_missingValue_R8
         call tvs_getLocalChannelIndexFromChannelNumber(id, channelIndex, ilist1(qcid,2))
         if (channelIndex /= -1) heff = ptop_rd( channelIndex )
-
+              
         if (ichref == iwindo_alt) then
           call tvs_getLocalChannelIndexFromChannelNumber(id, channelIndex, ilist1(qcid,3))
           if (channelIndex /= -1) heff = ptop_rd( channelIndex )
@@ -974,7 +974,7 @@ contains
              lev_start, ichref, ilist_co2, ilist_co2_pair)
 
         !  -- Find consensus cloud top and fraction
-
+ 
         call seltop(etop, vtop, ecf, vcf, ngood, heff, ptop_co2, fcloud_co2, &
              cfsub, ptop_mb, p0, cldflag,gncldflag )
        
@@ -1033,8 +1033,8 @@ contains
                 cldflag = 1
                 etop = etopNew
                 ecf = ecfNew
-              end if
 
+              end if        
             end if
           end if
         end if
@@ -1102,16 +1102,16 @@ contains
                   rejflag(channelIndex,11) = 1
                   rejflag(channelIndex,19) = 1
                 end if
-
+                
                 ! *** Test # 8 ***
                 ! *** Do not assimilate surface channels over sea ice ***
-
+                          
               else if ( ksurf == 2 ) then
                 rejflag(channelIndex,11) = 1
                 rejflag(channelIndex,19) = 1
               end if
             end if
-
+            
           end if
 
           ! *** Test # 9 ***
@@ -1124,7 +1124,7 @@ contains
               rejflag(channelIndex,21) = 1
             end if
           end if
-
+        
           ! Condition valid if model top at 10mb or lower only
           if ( nint(ptop_T) >= 1000 ) then
             if ( rejflag(channelIndex,9) /= 1 .and. transm(channelIndex,1) < 0.99d0 ) then
@@ -1159,7 +1159,7 @@ contains
 
         assim_all = .true.
         fate(:) = sum(rejflag(:,:),DIM=2)
-
+        
         chn: do channelIndex = 1, nchn
           if ( rejflag(channelIndex,8) == 0 ) then
             if ( fate(channelIndex) /= 0 ) then
@@ -1200,7 +1200,7 @@ contains
             end if
           end do
         end do
-
+          
       end if
 
     end do HEADER_2
@@ -1243,7 +1243,7 @@ contains
     !
     ! :Purpose: conversion des radiance IR en temperatures de brillance
     !           et des radiances visibles en 'albedo'
-
+  
     implicit none
 
     ! Arguments:
@@ -1302,7 +1302,7 @@ contains
         reflect(i) = -1
       end if
     end do
-
+  
   end subroutine calcreflect
 
   !--------------------------------------------------------------------------
@@ -1338,18 +1338,18 @@ contains
         planck1 = c1 * ( freq(channelIndex) ** 3 )
         tstore = planck2 / log( 1.0d0 + planck1 / rad(channelIndex) )
         tb(channelIndex) = ( tstore - offset(channelIndex) ) / slope(channelIndex)
-
+        
         radtotal = rad(channelIndex)
-
+        
         dtbsdrad(channelIndex) = planck1 * tstore ** 2 / ( planck2 * radtotal * ( radtotal + planck1 ) )
-
+        
         dtbsdrad(channelIndex) = dtbsdrad(channelIndex) / slope(channelIndex)
-
+        
       else
         tb(channelIndex) = 0.d0
         dtbsdrad(channelIndex) = 0.d0
       end if
-
+      
     end do
 
   end subroutine calcbt
@@ -1371,13 +1371,13 @@ contains
     integer :: classIndex, channelIndex
     real(8) :: sumFrac(nvis+nir), sumBt(nvis+1:nvis+nir),sumBt2(nvis+1:nvis+nir)
     real(8) :: sumAlb(1:nvis),sumAlb2(1:nvis)
-
+    
     sumFrac(:) = 0.d0
     sumBt(:) = 0.d0
     sumBt2(:) = 0.d0
     sumAlb(:) = 0.d0
     sumAlb2(:) = 0.d0
-
+    
     do classIndex = 1, nClassAVHRR
       if (avhrr%cfrac(classIndex) > 0.d0 ) then
         do channelIndex = 1, NVIS
@@ -1396,7 +1396,7 @@ contains
         end do
       end if
     end do
-
+      
     do channelIndex = 1, NVIS
       if (sumFrac(channelIndex) > 0.d0 ) then
         sumAlb(channelIndex) = sumAlb(channelIndex) / sumFrac(channelIndex)
@@ -1408,7 +1408,7 @@ contains
         end if
       end if
     end do
-
+      
     do channelIndex = NVIS+1, NVIS+NIR
       if (sumFrac(channelIndex) > 0.d0 ) then
         sumBt(channelIndex) = sumBt(channelIndex) / sumFrac(channelIndex)
@@ -1420,10 +1420,10 @@ contains
         end if
       end if
     end do
-
+      
     avhrr % tbstd_pixelIASI = sumBt2
     avhrr % albstd_pixeliasi = sumAlb2
-
+      
   end subroutine stat_avhrr
 
   !--------------------------------------------------------------------------
@@ -1480,18 +1480,18 @@ contains
     !  Define closest level jpmax to surface pressure p0
 
     jpmax = nlev
-
+    
     do J = lev_start, nlev
       if ( plev(J) > p0 ) then
         jpmax = J
         exit
       end if
     end do
-
+    
     !     define jmax as last level for co2-slicing calculations
-
+  
     jmax = jpmax - 1
-
+    
     !     predetermined clear window channel, all nco2 estimates clear
 
     sumrej = sum(rejflag(ichref,:))
@@ -1506,13 +1506,13 @@ contains
     allocate(fc(nchn,nlev), drap(nco2,nlev), a_drap(nlev) )
 
     channels: do jch = 1, nco2
-
+      
       jc = ilist(jch)
       jc_pair = ilist_pair(jch)
       fc(jc_pair,:) = rcal(jc_pair) - cloudyRadiance(jc_pair,:)
       niter = 1
       if ( jch > 13) niter = 2
-
+     
       iteration: do iter = 1, niter
         drap(jch,:)   = 9999.d0
         ntop(jch) = -1
@@ -1579,11 +1579,11 @@ contains
               ptop(jch) = plev(J)
               ntop(jch) = J
             end if
-
+            
             exit levels
-
+                      
           end if
-
+              
         end do levels
 
         j = ntop(jch)
@@ -1596,7 +1596,7 @@ contains
           fcloud(jch) = -1.d0
           cycle channels
         end if
-
+      
         if ( J <= lev_start .or. drap(jch,J) > 9000.d0 ) then
           !if ( iter == 1) then
           ptop(jch) = -1.d0
@@ -1605,7 +1605,7 @@ contains
           !end if
           cycle channels
         end if
-
+        
         if ( abs( cloudyRadiance(jc,J) - rcal(jc) ) > 0.d0 )  &
              fcloud(jch) = (radObs(jc) - rcal(jc)) /  &
              (cloudyRadiance(jc,J) - rcal(jc))
@@ -1628,13 +1628,13 @@ contains
         fcloud(jch) = max ( fcloud(jch), -0.5d0 )
 
         if (fcloud(jch) < 0.0d0 .or. fcloud(jch) > 1.0d0 )  cycle channels
-
+      
       end do iteration
-
+     
     end do channels
 
     deallocate(fc, drap, a_drap )
-
+      
   end subroutine co2_slicing
 
   !--------------------------------------------------------------------------
@@ -1692,7 +1692,7 @@ contains
 
 
         !       Consider only valid values of cloud fraction above some threshold
-
+     
         !       Important logic: for values above 1.0 of co2-slicing cloud fraction,
         !       set it to 1.0 and force the top equal to the effective height he.
         !       co2-slicing not allowed to give estimates below he, which happens
@@ -1717,7 +1717,7 @@ contains
     if ( n >= 1 ) then
 
       call calcul_median_fast(n, H, F, etop, ecf)
-
+    
       vtop = sqrt ( sum((H(1:n) - etop)**2) / n )
       vcf  = sqrt ( sum((F(1:n) - ecf)**2) / n )
 
@@ -1725,7 +1725,7 @@ contains
         vtop = 50.d0
         vcf  = 0.20d0
       end if
-
+       
     else
 
       !    If no solution from co2-slicing, and not predetermined clear,
@@ -1751,9 +1751,9 @@ contains
       ecf = 0.0d0
       etop = p0
     end if
-
+  
   end subroutine seltop
-
+  
   !--------------------------------------------------------------------------
   ! calcul_median_fast
   !--------------------------------------------------------------------------
@@ -1844,7 +1844,7 @@ contains
 
       !       Profile not assimilated if data from 2 windows channels bad
       !       and/or if data from 2 reference co2 channels bad
-
+    
       do levelIndex = 1, nlev
         if ( tau(channelIndex,levelIndex) < 0.d0) cycle channels
       end do
@@ -1853,11 +1853,11 @@ contains
       pmin(channelIndex) = min(plev(nlev),p0)
 
       !   Compute entire array of dtau/dlog(P)
-
+          
       do levelIndex = 1, nlev - 1
         wfunc(levelIndex) = (tau(channelIndex,levelIndex) - tau(channelIndex,levelIndex + 1)) / rap(levelIndex)
       end do
-
+       
       dt1(channelIndex) = wfunc(modelTopIndex)
 
       !   If channel sees the surface, don't recalculate minp and pmin
@@ -1881,7 +1881,7 @@ contains
           exit
         end if
       end do
-
+     
     end do channels
 
     deallocate(wfunc, rap )
@@ -1924,13 +1924,13 @@ contains
     allocate(ht(nlev))
 
     if ( iopt == 1 ) then
-
+     
       ptop = p0
       ntop = 1
 
       if ( cldflag == -1 ) return
-
-      call get_top(ht, nht, btObs(ichref), tt, plev, lev_start, iopt)
+      
+      call get_top(ht, nht, btObs(ichref), tt, plev, lev_start, iopt) 
 
       itop = 1
       if ( nht >= 2 ) itop = 2
@@ -1950,7 +1950,7 @@ contains
       if ( nht >= 2 ) itop = 2
       ptop = max ( ht(itop), 0.d0 )
       ntop = nht
-
+       
     end if
 
     deallocate(ht)
@@ -1981,7 +1981,7 @@ contains
     ! Locals:
     integer    :: ninv
     real(8)    :: lev(2)
-
+      
     lev(1) = 222.d0
     lev(2) = 428.d0
 
@@ -2001,7 +2001,7 @@ contains
         return
       end if
     end if
-
+    
     if ( ptop_eq > 728.d0 ) then
       cldflag = 1
       return
@@ -2032,7 +2032,7 @@ contains
         end if
       end if
     end if
-
+    
     if ( tg - btObs(ichref) > 5.d0 ) then
       if ( ntop_eq >= 3 ) then
         if ( ptop_eq > 222.d0 ) then
@@ -2059,7 +2059,7 @@ contains
     else
       cldflag = 0
     end if
-
+    
   end subroutine garand1998nadon
 
   !--------------------------------------------------------------------------
@@ -2135,7 +2135,7 @@ contains
     ! Locals:
     real(8)    :: rtg,radtg
     real(8)    :: radts,tstore,t_effective
-
+  
     ts = -1.d0
 
     if ( cldflag /= 0 ) return
@@ -2156,7 +2156,7 @@ contains
 
 
     !  Compute true skin planck radiances due to TOA true planck radiances
-
+    
     radts = ( RADOBS(ichref) + rtg - rcal(ichref) ) / &
          ( EMI(ichref) * SFCtau(ichref) )
 
@@ -2167,13 +2167,13 @@ contains
       return
     end if
 
-
+    
     !  Transform true skin planck radiances to true skin temperatures
 
     tstore = myCoefs % coef % planck2(ichref) / log( 1.0d0 + myCoefs % coef % planck1(ichref) / radts )
 
     ts = ( tstore - myCoefs % coef % ff_bco(ichref) ) / myCoefs % coef % ff_bcs(ichref)
-
+    
 
   end subroutine estim_ts
 
@@ -2246,7 +2246,7 @@ contains
     end if
 
     if ( clear ) then
-
+      
       if ( iopt == 1 ) then
         ptop_bt(:) = min ( plev(nlev), p0 )
         ptop_rd(:) = min ( plev(nlev), p0 )
@@ -2254,10 +2254,10 @@ contains
         ptop_bt(:) = 0.d0
         ptop_rd(:) = 0.d0
       end if
-
+     
       ntop_bt(:) = 1
       ntop_rd(:) = 1
-
+     
       lev_start = max ( lev_start , i10 )
 
       return
@@ -2268,9 +2268,9 @@ contains
     nch = size( ilist)
 
     channels: do jch = 1, nch
-
+       
       jc = ilist(jch)
-
+       
       !    missing channel ... yes it can happen
       if (jc == -1) cycle channels
       !     gross check failure
@@ -2290,12 +2290,12 @@ contains
           ptop_bt(jc) = 0.d0
           ptop_rd(jc) = 0.d0
         end if
-
+      
         ntop_bt(jc) = 1
         ntop_rd(jc) = 1
 
         cycle channels
-
+           
       end if
 
       !    cloudy
@@ -2305,11 +2305,11 @@ contains
       else
         cloudy = ( cldflag == 1 )
       end if
-
+      
       if ( cloudy ) then
 
         if ( iopt == 1 ) then
-
+          
           if ( ihgt == 0 .or. ihgt == 2 ) then
             call get_top(ht, nht, btObs(jc), tt, plev, lev_start, iopt)
             itop = 1
@@ -2317,7 +2317,7 @@ contains
             ptop_bt(jc) = min ( ht(itop), p0 )
             ntop_bt(jc) = nht
           end if
-
+          
           if ( ihgt == 1 .or. ihgt == 2 ) then
             call get_top(ht, nht, radObs(jc), cloudyRadiance(jc,:), plev, lev_start, iopt)
             itop = 1
@@ -2335,7 +2335,7 @@ contains
             ptop_bt(jc) = max ( ht(itop), 0.d0 )
             ntop_bt(jc) = nht
           end if
-
+          
           if ( ihgt == 1 .or. ihgt == 2 ) then
             call get_top(ht, nht, radObs(jc), cloudyRadiance(jc,:), height, lev_start, iopt)
             itop = 1
@@ -2343,11 +2343,11 @@ contains
             ptop_rd(jc) = max ( ht(itop), 0.d0 )
             ntop_rd(jc) = nht
           end if
-
+          
         end if
-
+       
       end if
-
+      
     end do channels
 
     deallocate ( ht )
@@ -2378,7 +2378,7 @@ contains
     real(8)             :: dt, a, b
 
     ht(:) = -1.
-
+    
     im = lev_start
 
     nlev = size( tt )
@@ -2395,16 +2395,16 @@ contains
           exit
         end if
       end do
-
+       
       lev_start = im(1)
-
+     
       if ( im(1) == nlev ) then
         lev_start = max(lev_start,i10)
         nht = 1
         ht(1) = pp(nlev)
         return
       end if
-
+       
     end if
 
     if (iopt == 1) then
@@ -2412,14 +2412,14 @@ contains
       logp(:) = log(pp(:))
     end if
 
-    nht = 0
-
+    nht = 0        
+    
     do I = im(1), nlev - 1
       dt = tt(I + 1) - tt(I) + 1.D-12
       if ( bt > tt(I) .and. bt <= tt(I + 1) ) then
-
+        
         nht = nht + 1
-
+        
         if (iopt == 1) then
           a = logp(I) + (logp(I + 1) - logp(I)) / dt * ( bt - tt(I))
           ht(nht) = exp(a)
@@ -2429,11 +2429,11 @@ contains
           b  = pp(I) + (pp(I+1) - pp(I)) / dt * (bt - tt(I))
           ht(nht) = b
         end if
-
+         
       else if ( bt >= tt(I+1) .and. bt < tt(I) ) then
-
+      
         nht = nht + 1
-
+      
         if (iopt == 1) then
           a  = logp(I + 1)- (logp(I + 1)-logp(I)) / dt * (tt(I + 1) - bt)
           ht(nht) = exp(A)
@@ -2443,11 +2443,11 @@ contains
           b = pp(I + 1)- (pp(I + 1) - pp(I)) / dt * (tt(I + 1) - bt)
           ht(nht) = b
         end if
-
+       
       end if
     end do
-
-
+    
+    
     if ( nht == 0 .and. bt < tt(im(1)) )  then
       nht  = 1
       ht(1) = pp(im(1))
@@ -2457,7 +2457,7 @@ contains
     end if
 
     if (iopt==1)  deallocate ( logp )
-
+    
   end subroutine get_top
 
   !--------------------------------------------------------------------------
@@ -2489,7 +2489,7 @@ contains
     do I=1,NIR
       avhrr_surfem1(i) = iasi_surfem1(indxavhrr(i))
     end do
-
+  
   end subroutine get_avhrr_emiss
 
   !--------------------------------------------------------------------------
@@ -2529,7 +2529,7 @@ contains
       do ich=1,nir
         ichan_avhrr(ich)=ich
       end do
-
+    
       errorStatus = 0
       allocStatus = 0
       if (idiasi_old > 0) then
@@ -2542,11 +2542,11 @@ contains
            tvs_opts(1),                  &! in
            channels=ichan_avhrr,         &! in
            instrument=list_sensor )       ! in
-
+       
       if (errorStatus /= 0) call utl_abort('tovs_rttov_avhrr_for_IASI: error in rttov_read_coefs')
-
+     
       idiasi_old = idiasi
-
+   
     end if
 
     call tvs_getProfile(profiles, 'nl')
@@ -2591,7 +2591,7 @@ contains
          radiancedata_d  )      ! inout
 
     if (errorStatus /= 0) call utl_abort('tovs_rttov_avhrr_for_IASI: fatal error in rttov_direct')
-
+    
     avhrr_bgck(headerIndex) % radclearcalc(NVIS+1:NVIS+NIR) = radiancedata_d % clear(1:NIR)
     avhrr_bgck(headerIndex) % tbclearcalc(NVIS+1:NVIS+NIR)  = radiancedata_d % bt(1:NIR)
     allocate(avhrr_bgck(headerIndex) % radovcalc(nlevels-1,NVIS+1:NVIS+NIR))
@@ -2616,7 +2616,7 @@ contains
     if (allocStatus /= 0) call utl_abort('tovs_rttov_avhrr_for_IASI: memory deallocation error in rttov_alloc_direct')
 
     nullify(profiles)
-
+  
   end subroutine tovs_rttov_avhrr_for_IASI
 
   !--------------------------------------------------------------------------
@@ -2653,7 +2653,7 @@ contains
       call lineq(x1, x2, g1, g2, a, b, ierr)
       delta = a * scos + b
     end if
-
+  
   end subroutine cor_albedo
 
   !--------------------------------------------------------------------------
@@ -2678,7 +2678,7 @@ contains
                                     1.420d0, 1.546d0, 1.710d0, 1.870d0, 2.050d0]
 
     drcld = drf (iz)
-
+    
   end function drcld
 
 
@@ -2974,7 +2974,7 @@ contains
     real(8), intent(out) :: a    ! slope
     real(8), intent(out) :: b    ! intercept
     integer, intent(out) :: ierr ! error code (0=ok)
-
+     
     ierr = 0
 
     if ( utl_isEqual(x2 - x1, 0.d0) ) then
