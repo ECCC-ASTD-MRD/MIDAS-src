@@ -2677,6 +2677,7 @@ contains
     ! We want a set of thermodynamical levels sandwidched by two momentum levels.
     ! With model coordinate 5002 we have to skip the first thermodynamical level (which is by the way higher than 0.1 hPa) to achieve that.
     ! I am unsure if it is the only coordinate type affected by this problem. See ~syh074/check_levels_80.f90 and ~syh074/check_levels.f90.
+    ! could we check instead if nlv_M /= nlv_T ?
     if (vco % vcode == 5002) then
       topThermo = 2
     else
@@ -2873,7 +2874,7 @@ contains
       profiles(headerIndex) % date(2)         = month
       profiles(headerIndex) % date(3)         = day
       profiles(headerIndex) % latitude        = latitude
-      profiles(headerIndex) % elevation       = 0.001d0 * col_getHeight(columnTrl,ilowlvl_T,headerIndex,'TH') ! unite km
+      profiles(headerIndex) % elevation       = 0.001d0 * col_getHeight(columnTrl,ilowlvl_T,headerIndex,'TH') ! unite km (this is at 1.5m. Impact on radiances actually very small)
       call validateRttovVariable(profiles(headerIndex) % elevation, "elevation", obsSpaceData, headerIndex, maximum_opt=elevmax)
       profiles(headerIndex) % skin(1) % watertype = watertype_ocean_water !utilise pour calcul rayonnement solaire reflechi seulement
       profiles(headerIndex) % skin(1) % t         = col_getElem(columnTrl,1,headerIndex,'TG')
@@ -2918,7 +2919,7 @@ contains
       call validateRttovVariable(profiles(headerIndex) % p_half(1), "pressure profile near top", obsSpaceData, headerIndex, 0.d0) 
         
       column_ptr => col_getColumn(columnTrl, headerIndex,'TT')
-      profiles(headerIndex) % t(:) = column_ptr(topThermo:nlv_T-1)
+      profiles(headerIndex) % t(:) = column_ptr(topThermo:nlv_T-1) ! temperature at nlv_T is discarted because it is a diagnostic value (same for the other variables on thermo levels)
       call validateRttovProfile(profiles(headerIndex) % t, 'temperature', tmin, tmax, obsSpaceData, headerIndex)
         
       if (tvs_coefs(sensorIndex) % coef % nozone > 0) then
@@ -4955,7 +4956,7 @@ contains
     type(struct_vco), pointer :: vco_anl
     integer :: allocStatus
     integer :: sensorIndex
-    integer :: ilowlvl_M,ilowlvl_T,headerIndex,nlv_M,nlv_T
+    integer :: ilowlvl_M,headerIndex,nlv_M,nlv_T
     integer :: topThermo
     character(len=4) :: ozoneVarName
     logical :: surfTypeIsWater
@@ -5013,7 +5014,6 @@ contains
     nlv_T = col_getNumLev(columnTrlOnAnlIncLev,'TH')
 
     ilowlvl_M = nlv_M
-    ilowlvl_T = nlv_T
 
     vco_anl => col_getVco(columnTrlOnAnlIncLev)
     ! We want a set of thermodynamical levels sandwidched by two momentum levels.
@@ -5406,7 +5406,7 @@ contains
     type(struct_vco), pointer :: vco_anl
     integer :: allocStatus
     integer :: sensorIndex
-    integer :: ilowlvl_T,ilowlvl_M,headerIndex,nlv_M,nlv_T
+    integer :: ilowlvl_M,headerIndex,nlv_M,nlv_T
     integer :: levelIndex, layerIndex
     integer :: topThermo
     real(8), allocatable :: tt_ad(:)
@@ -5466,7 +5466,6 @@ contains
     nlv_T = col_getNumLev(columnTrlOnAnlIncLev,'TH')
 
     ilowlvl_M = nlv_M
-    ilowlvl_T = nlv_T
 
     vco_anl => col_getVco(columnTrlOnAnlIncLev)
     ! We want a set of thermodynamical levels sandwidched by two momentum levels.
@@ -5518,7 +5517,7 @@ contains
       allocate(tt_ad(nlv_M-1))
       allocate(hu_ad(nlv_M-1))
       allocate(pressure_ad_M(nlv_M))
-      allocate(pressure_ad_T(nlv_T))
+      allocate(pressure_ad_T(nlv_T-1))
 
       if (tvs_useO3FromTrials_tl) then
         if (tvs_coefs(sensorIndex) % coef % nozone > 0) then
@@ -5741,7 +5740,7 @@ contains
 
          
       pressure_ad_M(:) = profiles_ad(myThread) % p_half(:)
-      pressure_ad_T(:) = profiles_ad(myThread) % p(:)
+      pressure_ad_T(topThermo:) = profiles_ad(myThread) % p(:)
       tg_column(1) = profiles_ad(myThread) % skin(1) % t 
 
       uu_column(ilowlvl_M) = profiles_ad(myThread) % near_surface(1) % wind_u10m
