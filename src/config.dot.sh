@@ -177,7 +177,6 @@ if [ "${__run_cmake}" != stop ]; then
         fi
     fi
 
-
     export MIDAS_SOURCE_DIR=${__toplevel}
     export MIDAS_COMPILE_DIR_MAIN=${__midas_compile_dir_main}
 
@@ -256,7 +255,6 @@ if [ "${__run_cmake}" != stop ]; then
 
     export RTTOV_VERSION=1.1.1 ## This variable is used in '../CMakeLists.txt' for the script 'midas-config'
     echo "... loading eccc/mrd/rpn/anl/rttov14/${RTTOV_VERSION}/${COMP_ARCH}${rttovdebug}"
-
     . r.load.dot eccc/mrd/rpn/anl/rttov14/${RTTOV_VERSION}/${COMP_ARCH}${rttovdebug}
 
     # add compiler option to produce reports on code optimization and deactivate cleaning
