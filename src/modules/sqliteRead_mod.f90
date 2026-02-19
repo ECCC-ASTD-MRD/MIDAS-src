@@ -799,6 +799,7 @@ module sqliteRead_mod
     integer          , intent(in)    :: numberData
 
     call obs_bodySet_r(obsdat, OBS_PPP,  numberData, vertCoord)
+    call obs_bodySet_r(obsdat, OBS_PPP2, numberData, obs_missingValue_R)
     call obs_bodySet_r(obsdat, OBS_VAR,  numberData, obs_missingValue_R)
     call obs_bodySet_i(obsdat, OBS_VNM,  numberData, obsVarno)
     call obs_bodySet_i(obsdat, OBS_FLG,  numberData, 0)
