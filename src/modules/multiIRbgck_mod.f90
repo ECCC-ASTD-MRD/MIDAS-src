@@ -84,7 +84,7 @@ module multiIRbgck_mod
   real(8) :: night_ang                  ! Min solar zenith angle for night (between 90 and 180)
   real(8) :: crisCloudFractionThreshold ! threshold for CrIS cloud detection from VIIRS cloud mask
   logical :: cloudAboveDesertFix        ! flag to activate fix to spurious clouds over deserts for the IASI instrument
-
+  
   type(rttov_coefs) :: coefs_avhrr
 
   type avhrr_bgck_iasi
@@ -125,7 +125,7 @@ contains
     namelist /NAMBGCKIR/ ninst, inst, iwindow, iwindow_alt, ilist1, ilist2, ilist2_pair
     namelist /NAMBGCKIR/ dtw, dtl, pco2min, pco2max, night_ang, crisCloudFractionThreshold
     namelist /NAMBGCKIR/ cloudAboveDesertFix
-
+    
     if (first) then
 
       ! set the default values for namelist variables
@@ -143,7 +143,7 @@ contains
       night_ang = 0.0d0
       crisCloudFractionThreshold = -1.d0
       cloudAboveDesertFix = .false.
-
+      
       ! read the namelist
       read(utl_flnml, nml=NAMBGCKIR, iostat=ierr)
       if (ierr /= 0) call utl_abort('irbg_init: Error reading namelist')
@@ -364,7 +364,7 @@ contains
     real(8) :: avhrr_surfem1(NIR)
     real(8) :: albedoThreshold(NIR)
     integer :: ksurf, landType
-    integer :: cldflag, lev_start
+    integer :: cldflag, lev_start   
     integer :: gncldflag
     integer :: ichref
     integer :: ntop_eq, ntop_mb
@@ -996,7 +996,7 @@ contains
               end if
             end if
           end do
-          if ( iloc(2) /= -1 .and. iloc(3) /= -1) then
+          if ( iloc(2) /= -1 .and. iloc(3) /= -1) then 
             ! on se limite aux cas 'surs' ou les deux hauteurs effectives sont > a Pco2
             ! et ou un accord raisonnable existe entre les deux hauteurs effectives
             etopNew = 0.5d0 * (minpavhrr(2) + minpavhrr(3))
@@ -1009,7 +1009,7 @@ contains
               cfracTest  = .true.
               ptopTest   = .true.
               cldFlagOk = cldflag_avhrr(iloc(2)) /= -1 .and. cldflag_avhrr(iloc(3)) /= -1
-            end if
+            end if 
             if ( cfracTest                               .and. &
                  ptopTest                                .and. &
                  iloc(2) == iloc(3)                      .and. &
@@ -1017,7 +1017,7 @@ contains
                  minpavhrr(3) < etop                     .and. &
                  abs(minpavhrr(2)- minpavhrr(3)) < 25.d0 .and. &
                  cldFlagOk) then
-
+              
               if (cldflag == 1) then
                 if (utl_isEqual(ecf,0.d0)) then
                   ! cas predetermine nuageux mais ramene a clair
