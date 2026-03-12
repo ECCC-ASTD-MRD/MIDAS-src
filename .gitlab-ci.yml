@@ -33,7 +33,7 @@ midas_build:
     - tags
   tags:
 
-    - hpcr-u2
+    - ${RUNNER_TAG} 
 
 monitor_build:
   stage: build
@@ -49,7 +49,7 @@ monitor_build:
     - rttov14
     - tags
   tags:
-    - hpcr-u2
+    - ${RUNNER_TAG}
 
 monitor_tests:
    stage: test
