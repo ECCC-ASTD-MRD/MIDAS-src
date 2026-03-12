@@ -35,22 +35,6 @@ midas_build:
 
     - ${RUNNER_TAG} 
 
-monitor_build:
-  stage: build
-  script:
-    - cd tools/monitor
-    - make install PGM=$MIDAS_ABS/midas.monitor_$(../../midas.version.sh).Abs
-  only:
-    - main
-    - v_3.7
-    - v_3.9
-    - v_3.9-RandD
-    - v_4.1
-    - rttov14
-    - tags
-  tags:
-    - ${RUNNER_TAG}
-
 monitor_tests:
    stage: test
    parallel:
