@@ -8,6 +8,24 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Added
 
+ * (Nothing yet)
+
+### Changed
+
+ * (Nothing yet)
+
+### Fixed
+
+ * (Nothing yet)
+
+### Removed
+
+ * (Nothing yet)
+
+## [4.2.1]
+
+### Added
+
  * Implementation of the distance-dependent thinning for all radiances (#1085 and !1126)
  * Added the program `midas-isbaPseudo` (#1184 and !1106)
 
@@ -25,10 +43,6 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
  * Fixed the script 'midas.version-find_most_recent_reachable_tag'
    which was not finding the correct version identificator once in a
    while (#1198 and !1117)
-
-### Removed
-
- * (Nothing yet)
 
 ## [4.2.0]
 
@@ -1731,7 +1745,8 @@ network.
 Some other `v_2.2.*` subsequent versions have been published but we
 are not documenting them here.
 
-[Unreleased]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.2.0...main
+[Unreleased]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.2.1...main
+[4.2.1]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.2.0...v_4.2.1
 [4.2.0]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.1.7...v_4.2.0
 [4.1.7]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.1.6...v_4.1.7
 [4.1.6]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.1.5...v_4.1.6
