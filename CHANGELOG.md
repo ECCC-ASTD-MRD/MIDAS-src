@@ -6,14 +6,9 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
- * Fixed a bug in the thinning selection criteria so that the rejection rate is computed consistently for AMSU-A/B,ATMS,MWHS2 and SSMIS (#994 and !1101)
-   * Corrected the data quality flag definitions for ATMS, MWHS-2, and SSMIS, resulting in minor changes to the data quality flags in both the `evalalt` and `bgckalt` files.
-   * Minor impact on the results.
-
 ### Added
 
- * Implementation of a height reassignment method for geostationary satwinds over the ocean (#1047 and !1090)
- * Added documentation for `message_mod` and default verbosity for system tests (#1187 and !1105))
+ * (Nothing yet)
 
 ### Changed
 
@@ -21,22 +16,18 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Fixed
 
- * Writing netCDF file performance issue fixed (#1183 and !1109)
+* (Nothing yet)
 
 ### Removed
 
  * (Nothing yet)
 
-## [4.2.0-rc3]
-
-There was a problem with the version `v_4.2.0-rc1` when running the
-test for `midas.splitobs.Abs`.
-
-And there was a another problem when generating the SSM domain for
-`v_4.2.0-rc2`.
+## [4.2.0]
 
 ### Added
 
+ * Implementation of a height reassignment method for geostationary satwinds over the ocean (#1047 and !1090)
+ * Added documentation for `message_mod` and default verbosity for system tests (#1187 and !1105))
  * Added `excludeBchmFromOuterLoop` namelist variable in `NAMVAR` to exclude O3 from outer-loop treatment (#1181 and !1103)
  * Added `numHorizWavebandOuterLoop` namelist variable in `NAMVAR` to use different horizontal wavebands in each outer loop iteration (#1179 and !1100)
  * Two logical variables `writeFSTDensAnalysis` and `writeFSTDInc` are added to `namEnsPostProcModule` to disable LETKF output in RPN stdf format (#1177 and !1099)
@@ -93,6 +84,10 @@ And there was a another problem when generating the SSM domain for
 
 ### Fixed
 
+ * Writing netCDF file performance issue fixed (#1183 and !1109)
+ * Fixed a bug in the thinning selection criteria so that the rejection rate is computed consistently for AMSU-A/B,ATMS,MWHS2 and SSMIS (#994 and !1101)
+   * Corrected the data quality flag definitions for ATMS, MWHS-2, and SSMIS, resulting in minor changes to the data quality flags in both the `evalalt` and `bgckalt` files.
+   * Minor impact on the results.
  * The program `midas.splitobs.Abs` can now be run concurrently using the same input SQLite database (#1180 and !1104)
  * Adapt the CMake build configuration to allow compilation on external systems (#1182 and !1102)
  * Fixed rejection of sfc wind obs over land, activated with namelist variable DISCARDLANDSFCWIND_ALL (#1126 and !1092)
@@ -1714,8 +1709,8 @@ network.
 Some other `v_2.2.*` subsequent versions have been published but we
 are not documenting them here.
 
-[Unreleased]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.2.0-rc3...main
-[4.2.0-rc3]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.1.6...v_4.2.0-rc3
+[Unreleased]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.2.0...main
+[4.2.0]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.1.6...v_4.2.0
 [4.1.6]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.1.5...v_4.1.6
 [4.1.5]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.1.4...v_4.1.5
 [4.1.4]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.1.3...v_4.1.4
