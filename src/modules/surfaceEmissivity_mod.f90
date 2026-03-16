@@ -38,7 +38,7 @@ contains
 
     ! Arguments:
     type(struct_obs),        intent(in)    :: obsSpaceData            ! ObsSpacedata object
-    type(rttov_emis_refl),   intent(inout) :: updatedEmissivity       ! Update emissivity
+    type(rttov_emis_refl),   intent(inout) :: updatedEmissivity       ! Update emissivity 
     integer,                 intent(in)    :: bodyIndexFromBtIndex(:) ! Provides the bodyIndex in ObsSpaceData based on btIndex
     type(rttov_chanprof),    intent(in)    :: chanprof(:)             ! Profile and channel index object
     integer,                 intent(in)    :: headerIndex             ! Sensor obsSpaceDate header Index
@@ -53,7 +53,7 @@ contains
     write(*,*) 'sse_emissFromObsSpace: Use emissivity from obsSpaceData'
 
     btCount = size(chanprof)
-
+    
     do btIndex = 1, btCount !loop on channels
       bodyIndex = bodyIndexFromBtIndex(btIndex)
       emissObsSpace = obs_bodyElem_r(obsspacedata, OBS_SEM, bodyIndex)
@@ -253,7 +253,7 @@ contains
   !--------------------------------------------------------------------------
   !  sse_setupEmissivityfromState
   !--------------------------------------------------------------------------
-  subroutine sse_setupEmissivityfromState(emissivity_inout, obsSpaceData, bodyIndexFromBtIndex, &
+  subroutine sse_setupEmissivityfromState(emissivity_inout, obsSpaceData, bodyIndexFromBtIndex, & 
                                    chanprof, headerIndex, &
                                    nSensor, sensorList, instrumentName, tovsMaxChanneNum, &
                                    tovsChannelOffset, tovsIChan, surftype, &
@@ -369,16 +369,16 @@ contains
     real(8), allocatable,            intent(inout)   :: emissivityFromTrl(:, :)  ! Extract emissivity
     integer,                         intent(in)      :: headerIndex              ! Sensor header index
     integer,                         intent(in)      :: headerEnd                ! end headerIndex for TOVS observations
-
+    
     ! Locals:
     integer :: emissTrlNumChan
-
+  
     emissTrlNumChan = col_getNumLev(column, 'OT', varName_opt = 'EMMW')
 
     if (.not. allocated(emissivityFromTrl)) allocate(emissivityFromTrl(headerEnd, emissTrlNumChan))
 
     emissivityFromTrl(headerIndex, :) = col_getColumn(column, headerIndex, 'EMMW')
-
+  
   end subroutine sse_extractEmissivityCol
 
   !--------------------------------------------------------------------------

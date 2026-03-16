@@ -29,10 +29,11 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
  * Introduction of an option for nearest neighbour interpolation for specific case (DFS) (#1050 and !968)
  * Introduce flexibility to select either QI1 or QI2 for thinning of AMVs (#1006 and !958)
 
-### Changed
-
+	### Changed
+	
+ * Last set of changes in Midas RTTOV-14 implementation. Further changes should not impact results. (#1122 and !1068)
  * Major reorganization and simplification of Midas RTTOV-14 implementation with some optimization (#1098 and !1049)
- * Simplification of clear-sky radiances for QC of all-sky MW; preliminary support of Jacobians with hydrometeors (#1094 and !1007)
+ * RTTOV14: Simplification of clear-sky radiances for QC of all-sky MW; preliminary support of Jacobians with hydrometeors (#1094 and !1007)
    * Note: Modified existing NAMTOV namelist variables
  * First step of the upgrade from RTTOV-13 to RTTOV-14. Major impact on the results when radiances are involved (#973 and !992)
  * Avoid unnecessary vertical interpolation of `columnData_mod` data (#1101 and !1032)
