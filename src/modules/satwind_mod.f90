@@ -14,6 +14,7 @@ module satWind_mod
   
   ! Public procedures
   public :: swd_readSwqi
+  public :: getNumSats
 
 contains
 

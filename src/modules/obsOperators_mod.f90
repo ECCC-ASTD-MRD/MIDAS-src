@@ -323,7 +323,8 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
     integer :: iass,ixtr,ivco,bufrCode,nlev_T
     integer :: obsDate, obsTime, obsStepIndex
     real(8) :: zvar,zwb,zwt,zexp
-    real(8) :: zlev,zpt,zpb,zomp,ztvg
+    real(8) :: zpt,zpb,zomp,ztvg
+    real(8) :: zlev,zlevTop,zlevBot
     real(8) :: trlValueBot,trlValueTop,lat
     real(8) :: obsStepIndex_r8
     character(len=4) :: varName
@@ -358,7 +359,9 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
           obs_bodyElem_r(obsSpaceData,OBS_PPP2,bodyIndex) == MPC_missingValue_R4) then
         zlev=obs_bodyElem_r(obsSpaceData,OBS_PPP,bodyIndex)
       else
-        zlev=obs_bodyElem_r(obsSpaceData,OBS_PPP2,bodyIndex)
+        zlev   =obs_bodyElem_r(obsSpaceData,OBS_PPP2,bodyIndex)
+        zlevTop=obs_bodyElem_r(obsSpaceData,OBS_PPP3,bodyIndex) ! model cloud top height
+        zlevBot=obs_bodyElem_r(obsSpaceData,OBS_PPP4,bodyIndex) ! model cloud bottom height
       end if
 
       if ( ixtr == obs_xtrInside ) then
@@ -416,7 +419,8 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
 
       end if
 
-      ! for DEBUG
+      ! print auxiliary information from AMV height reassignement routine
+      ! work only if OBS_PPP2 exists
       if (obs_bodyElem_r(obsSpaceData,OBS_PPP2,bodyIndex) /= MPC_missingValue_R4) then
         ! find time difference
         obsDate = obs_headElem_i(obsSpaceData, OBS_DAT, headerIndex)
@@ -424,14 +428,14 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
         call tim_getStepObsIndex(obsStepIndex_r8, tim_getDatestamp(), &
                                 obsDate, obsTime, tim_nstepobs)
         obsStepIndex = nint(obsStepIndex_r8)
-        write(*, '(A12,2x,A9,2x,3(I8,2x),5(F7.2,2x),F9.4)') 'model_cloud:', &
+        write(*, '(A12,2x,A9,2x,3(I8,2x),7(F7.2,2x),F9.4)') 'model_cloud:', &
                                         obs_elem_c(obsSpaceData,'STID',headerIndex), &
                                         headerIndex, bodyIndex, obsStepIndex, &
                                         obs_headElem_r(obsSpaceData,OBS_LAT,headerIndex)*MPC_DEGREES_PER_RADIAN_R8, &
                                         obs_headElem_r(obsSpaceData,OBS_LON,headerIndex)*MPC_DEGREES_PER_RADIAN_R8, &
                                         obs_bodyElem_r(obsSpaceData,OBS_VAR,bodyIndex), &
                                         obs_bodyElem_r(obsSpaceData,OBS_PPP,bodyIndex)/100., &
-                                        zlev/100., &
+                                        zlev/100., zlevTop/100., zlevBot/100., &
                                         zomp
       end if
 

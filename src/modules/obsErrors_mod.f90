@@ -179,8 +179,6 @@ module obsErrors_mod
   real(8) :: minRetrievableSiValue      ! min threshould for 0.5 * (SI_obs + SI_FG) in all sky HU
   real(8) :: maxRetrievableSiValue      ! max threshould for 0.5 * (SI_obs + SI_FG) in all sky HU
   logical :: readOldSymmetricObsErrFile ! choose to read 'old style' obs error file, when only AMSU-A was all sky
-  character(len=9) :: reassign_method   ! method to be used for oer_reassignHeightUsingModelCloud_sw (top, middle, bottom)
-  character(len=9) :: satsw(99)         ! the list of satellite for oer_reassignHeightUsingModelCloud_sw
 
 contains
 
@@ -218,35 +216,53 @@ contains
     integer :: iqiv, itrn, imet, ilsv, igav, ihav, ter_mer, J_SAT, date, hhmm, heures, minutes, obsStepIndex
     integer :: n_amv, clyr, count, count_total, count_u, count_v, num_groups
     integer :: i_niv, ilyr, ilyr_opt, j_lev, k_lev, lev_min, lev_obs, lev_bestfit, lev_opt, i_ass, i_vco, i_vnm, i_hgt, i_otp, i_typ, istyp
-    integer :: nulnam, ierr, ilowlvl_M, ilowlvl_T, nlv_M, nlv_T
+    integer :: ierr, ilowlvl_M, ilowlvl_T, nlv_M, nlv_T
     integer :: start_indices(9), end_indices(9), group_lengths(9)
     integer :: levIndex, JDATA, nlev, IOBS, layerIndex, bufrCode
+    integer :: i_sat, n_sat, i_satname
+    integer, parameter :: maxSat = 99
     type(struct_vco), pointer :: vco
-    real(8) :: zlat, zlon, zlev, new_zlev, pressure, mod_cld_bottom, mod_cld_middle, mod_cld_top
-    real(8) :: pressure_upper_limit, pressure_lower_limit, cloud_water_limit, cloud_fraction_limit
+    real(8) :: zlat, zlon, zlev, new_zlev, pressure, mod_cld_bottom, mod_cld_top, mod_cld_adjust
+    real(8) :: pressure_upper_limit, pressure_lower_limit, cloud_water_limit, cloud_fraction_limit, height_adjust_ratio
     real(8) :: zniv_obs, zslev, OBSSTEPINDEX_R8
     real(8) :: ZPT, ZPB
     real(8), pointer :: clw(:), ciw(:), cloudFraction(:), ctt(:), ctd(:), ces(:)
     real(8), pointer :: column_ptr(:)
 
-    character(9) :: stnId
-    character(9) :: satname ! temporary variable
-    character(len=4) :: varLevel
+    character(len=9)  :: stnId
+    character(len=4)  :: varLevel
+    character(len=20) :: satsw(maxSat)                   ! the configuration for oer_reassignHeightUsingModelCloud_sw
+    character(len=20) :: reassign_method
+    character(len=20), allocatable :: satmethod(:)  ! method to be used for oer_reassignHeightUsingModelCloud_sw (diag or adjust)
+    character(len=20), allocatable :: satname(:)    ! the list of satellite for oer_reassignHeightUsingModelCloud_se
+    character(len=20), allocatable :: satswArray(:)
 
     logical, allocatable :: model_cloud(:)
     logical :: found_u, found_v, print_debug, diag_debug
 
     namelist /NAMOERSW/ mdl_cld_sw
-    namelist /NAMOERSW/ reassign_method, satsw, pressure_upper_limit, pressure_lower_limit, cloud_water_limit, cloud_fraction_limit
+    namelist /NAMOERSW/ satsw, pressure_upper_limit, pressure_lower_limit, cloud_water_limit, cloud_fraction_limit, height_adjust_ratio
 
     ! Set default values for namelist NAMOER parameters
     mdl_cld_sw           = .false.
-    reassign_method      = 'MIDDLE'    ! Among UPPER, MIDDLE, BOTTOM, DIAG
-    satsw(:)             = ''          ! satellites to be considered
+    !reassign_method      = ''          ! DIAG or ADJUST
     pressure_upper_limit = 70000.0     ! Pa
     pressure_lower_limit = 90000.0     ! Pa
     cloud_water_limit    = 1.0D-06     ! 10-6 kg kg-1
     cloud_fraction_limit = 0.01        ! 1%
+    height_adjust_ratio  = 0.5         ! how much the height to be lowered
+                                       ! (e.g., 0:top, 0.5:middle, 1.0:bottom)
+    SATSW(:)  = ''
+    SATSW(1)  ='METSAT8:DIAG'
+    SATSW(2)  ='METSAT9:DIAG'
+    SATSW(3)  ='METSAT10:DIAG'
+    SATSW(4)  ='METSAT11:DIAG'
+    SATSW(5)  ='HMWARI-8:DIAG'
+    SATSW(6)  ='HMWARI-9:DIAG'
+    SATSW(7)  ='GOES13:DIAG'
+    SATSW(8)  ='GOES16:DIAG'
+    SATSW(9)  ='GOES17:DIAG'
+    SATSW(10) ='GOES18:DIAG'
 
     print_debug  = .false. !.true.
     diag_debug   = .false. !.true.
@@ -257,15 +273,14 @@ contains
 
     ! Read the namelist for SatWinds observations
     if (utl_isNamelistPresent('NAMOERSW','./flnml')) then
-      nulnam = 0
-      ierr = fnom(nulnam,'./flnml','FTN+SEQ+R/O',0)
-      read (nulnam, nml = NAMOERSW, iostat = ierr)
+      call utl_tmg_start(181,'low-level--readNML')
+      read (utl_flnml, nml=NAMOERSW, iostat=ierr)
       if (ierr /= 0) call utl_abort('oer_reassignHeightUsingModelCloud_sw: Error reading namelist')
       if (mmpi_myid == 0) write(*,nml=NAMOERSW)
-      ierr = fclos(nulnam)
+      call utl_tmg_stop(181)
     else
       write(*,*)
-      write(*,*) 'oer_reassignHeightUsingModelCloud_sw: namoer is missing in the namelist. The default value will be taken.'
+      write(*,*) 'oer_reassignHeightUsingModelCloud_sw: namoersw is missing in the namelist. The default value will be taken.'
       write(*,nml=NAMOERSW)
     end if
 
@@ -275,6 +290,17 @@ contains
     end if
 
     call obs_set_current_body_list( obsSpaceData, 'SW' )
+
+    ! get satellite for reassignment
+    n_sat = getNumSats(maxSat,SATSW)
+    allocate(satname(n_sat))
+    allocate(satmethod(n_sat))
+    do i_sat = 1, n_sat
+      call utl_splitString(satsw(i_sat),':',satswArray)
+      satname(i_sat)   = satswArray(1)
+      satmethod(i_sat) = satswArray(2)
+      deallocate(satswArray)
+    end do
 
     ! get model level information
     nlv_M = col_getNumLev(columnhr,'MM')
@@ -345,11 +371,15 @@ contains
       found_v = .false.
 
       ! apply criteria
-      if ( .not. IsInList(stnId(2:),satsw)) cycle BODYUV
+      i_satname = IsInList(stnId(2:),satname)
+      if ( i_satname == -1 ) cycle BODYUV
       if ( zlev < pressure_upper_limit) cycle BODYUV ! above the upper limit pressure
       if ( zlev > pressure_lower_limit) cycle BODYUV ! below the lower limit pressure
       if ( imet == 3 )    cycle BODYUV
       if ( ter_mer == 1 ) cycle BODYUV ! only over ocean
+
+      ! define the method to use for a satellite
+      reassign_method = satmethod(i_satname)
 
       if ( i_vnm == BUFR_NEUU ) then
 
@@ -422,9 +452,8 @@ contains
 
           mod_cld_bottom = col_getPressure(columnhr, start_indices(1), headerIndex, 'TH')
           mod_cld_top    = col_getPressure(columnhr, end_indices(1),   headerIndex, 'TH')
-          mod_cld_middle = 0.5 * ( mod_cld_bottom + mod_cld_top )
-
-          !if (print_debug) write(*,'(2(A10,1x),4(F9.2,2x))') 'mdlcld3: ', stnId, zlev, mod_cld_bottom, mod_cld_top, mod_cld_middle
+          mod_cld_adjust = (1.0-height_adjust_ratio) * mod_cld_top + &
+                                height_adjust_ratio  * mod_cld_bottom
 
           ! if AMV height is higher than nidel cloud top (i.e. pressure is lower)
           if ( zlev < mod_cld_top ) then
@@ -432,22 +461,18 @@ contains
             count = count + 1
 
             select case (trim(reassign_method))
-            case ('TOP')
-              new_zlev = mod_cld_top
-            case ('MIDDLE')
-              new_zlev = mod_cld_middle
-            case ('BOTTOM')
-              new_zlev = mod_cld_bottom
+            case ('ADJUST')
+              new_zlev = mod_cld_adjust
             case ('DIAG')
               ! do not adjust height but to get model cloud information
               new_zlev = zlev
             case default
-              call utl_abort('oer_reassignHeightUsingModelCloud_sw: Unsupported reassign method ' // trim(reassign_method) // ' select among TOP, MIDDLE, and BOTTOM')
+              call utl_abort('oer_reassignHeightUsingModelCloud_sw: Unsupported reassign method ' // trim(reassign_method) // 'select DIAG or ADJUST')
             end select
 
             if (print_debug) then
-              if (found_u) write(*,'(A10,A10,2(I8,2x),7(F9.2,2x))') 'mdlcld4U', stnId, headerIndex, bodyIndex_u, zlat, zlon, zlev/100., new_zlev/100., mod_cld_top/100., mod_cld_middle/100., mod_cld_bottom/100.
-              if (found_v) write(*,'(A10,A10,2(I8,2x),7(F9.2,2x))') 'mdlcld4V', stnId, headerIndex, bodyIndex_v, zlat, zlon, zlev/100., new_zlev/100., mod_cld_top/100., mod_cld_middle/100., mod_cld_bottom/100.
+              if (found_u) write(*,'(A10,A10,2(I8,2x),7(F9.2,2x))') 'mdlcld4U', stnId, headerIndex, bodyIndex_u, zlat, zlon, zlev/100., new_zlev/100., mod_cld_top/100., mod_cld_adjust/100., mod_cld_bottom/100.
+              if (found_v) write(*,'(A10,A10,2(I8,2x),7(F9.2,2x))') 'mdlcld4V', stnId, headerIndex, bodyIndex_v, zlat, zlon, zlev/100., new_zlev/100., mod_cld_top/100., mod_cld_adjust/100., mod_cld_bottom/100.
             end if
             if (diag_debug) then
                 write(*,'(A10,A10,2x,I8,243(F9.2,2x))') 'Profiles', stnId, headerIndex, ctt, ctd, ces
@@ -455,8 +480,16 @@ contains
 
           end if
 
-          if (found_u) call obs_bodySet_r( obsSpaceData, OBS_PPP2, bodyIndex_u, new_zlev)
-          if (found_v) call obs_bodySet_r( obsSpaceData, OBS_PPP2, bodyIndex_v, new_zlev)
+          if (found_u) then
+            call obs_bodySet_r( obsSpaceData, OBS_PPP2, bodyIndex_u, new_zlev)
+            call obs_bodySet_r( obsSpaceData, OBS_PPP3, bodyIndex_u, mod_cld_top)
+            call obs_bodySet_r( obsSpaceData, OBS_PPP4, bodyIndex_u, mod_cld_bottom)
+          end if
+          if (found_v) then
+            call obs_bodySet_r( obsSpaceData, OBS_PPP2, bodyIndex_v, new_zlev)
+            call obs_bodySet_r( obsSpaceData, OBS_PPP3, bodyIndex_v, mod_cld_top)
+            call obs_bodySet_r( obsSpaceData, OBS_PPP4, bodyIndex_v, mod_cld_bottom)
+          end if
 
         end if
 
@@ -486,6 +519,9 @@ contains
     end do BODYUV
 
     if (print_debug) print *, "The number of AMVs reassigned: ", count, " of ", count_total, ' ', count_u, ' ', count_v
+
+    deallocate(satname)
+    deallocate(satmethod)
 
   contains
 
@@ -550,13 +586,13 @@ contains
 
       ! Locals:
       integer :: i
-      logical :: exists
+      integer :: exists
 
-      exists = .false.
+      exists = -1
 
       do i = 1, SIZE(lists)
         if ( TRIM(element) == TRIM(lists(i)) ) then
-          exists = .true.
+          exists = i
           return
         end if
       end do
