@@ -37,6 +37,7 @@ module innovation_mod
   use varqc_mod
   use humidityLimits_mod
   use interpolation_mod
+  use satWind_mod
 
   implicit none
   save
@@ -555,7 +556,7 @@ contains
 
     ! SatWinds
     if ( filterObsAndInitOer ) then
-      call oer_reassignHeightUsingModelCloud_sw(columnTrlOnTrlLev,obsSpaceData)
+      call swd_reassignHeightUsingModelCloud_sw(columnTrlOnTrlLev,obsSpaceData)
       call oer_sw(columnTrlOnTrlLev,obsSpaceData)
     else
       if ( mmpi_myid == 0 .and. .not. beSilent ) write(*,*) 'inn_computeInnovation: skip oer_sw'
