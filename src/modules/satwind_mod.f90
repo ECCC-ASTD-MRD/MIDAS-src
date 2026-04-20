@@ -157,20 +157,18 @@ contains
 
     integer :: headerIndex
     integer :: bodyIndex, bodyIndex_start, bodyIndex_u, bodyIndex_v
-    integer :: i_oth, i_vnm_u, ivnm_v, i_iter, i_lev
-    integer :: iqiv, itrn, imet, ilsv, igav, ihav, ter_mer, J_SAT, date, hhmm, heures, minutes, obsStepIndex
+    integer :: i_lev
+    integer :: itrn, imet, ilsv, igav, ihav, ter_mer
     integer :: n_amv, clyr, count, count_total, count_u, count_v, num_groups
-    integer :: i_niv, ilyr, ilyr_opt, j_lev, k_lev, lev_min, lev_obs, lev_bestfit, lev_opt, i_ass, i_vco, i_vnm, i_hgt, i_otp, i_typ, istyp
+    integer :: i_ass, i_vco, i_vnm
     integer :: ierr, ilowlvl_M, ilowlvl_T, nlv_M, nlv_T
     integer :: start_indices(9), end_indices(9), group_lengths(9)
     integer :: levIndex, JDATA, nlev, IOBS, layerIndex, bufrCode
     integer :: i_sat, n_sat, i_satname
 
     real(8) :: zlat, zlon, zlev, new_zlev, pressure, mod_cld_bottom, mod_cld_top, mod_cld_adjust
-    real(8) :: zniv_obs, zslev, OBSSTEPINDEX_R8
-    real(8) :: ZPT, ZPB
+    real(8) :: ZPT
     real(8), pointer :: clw(:), ciw(:), cloudFraction(:), ctt(:), ctd(:), ces(:)
-    real(8), pointer :: column_ptr(:)
 
     character(len=9)  :: stnId
     character(len=4)  :: varLevel
@@ -180,14 +178,13 @@ contains
     character(len=20), allocatable :: satswArray(:)
 
     logical, allocatable :: model_cloud(:)
-    logical :: found_u, found_v, print_debug, diag_debug
+    logical :: found_u, found_v, print_debug, add_vars
 
     namelist /NAMCLDSW/ mdl_cld_sw
     namelist /NAMCLDSW/ satsw, pressure_upper_limit, pressure_lower_limit, cloud_water_limit, cloud_fraction_limit, height_adjust_ratio
 
     ! Set default values for namelist NAMCLDSW parameters
     mdl_cld_sw           = .false.
-    !reassign_method      = ''          ! DIAG or ADJUST
     pressure_upper_limit = 70000.0     ! Pa
     pressure_lower_limit = 90000.0     ! Pa
     cloud_water_limit    = 1.0D-06     ! 10-6 kg kg-1
@@ -206,8 +203,8 @@ contains
     SATSW(9)  ='GOES17:DIAG'
     SATSW(10) ='GOES18:DIAG'
 
-    print_debug  = .false. !.true.
-    diag_debug   = .false. !.true.
+    print_debug  = .false.
+    add_vars     = .false.
 
     n_amv        = 0
 
@@ -260,7 +257,7 @@ contains
     allocate(ciw(nlv_T))
     allocate(cloudFraction(nlv_T))
     allocate(model_cloud(nlv_T))
-    if (diag_debug) then
+    if (add_vars) then
       allocate(ctt(nlv_T))
       allocate(ctd(nlv_T))
       allocate(ces(nlv_T))
@@ -345,7 +342,7 @@ contains
         clw           => col_getColumn(columnhr, headerIndex, 'LWCR')
         ciw           => col_getColumn(columnhr, headerIndex, 'IWCR')
         cloudFraction => col_getColumn(columnhr, headerIndex, 'CLDR')
-        if (diag_debug) then
+        if (add_vars) then
           ctt           => col_getColumn(columnhr, headerIndex, 'TT')
           ctd           => col_getColumn(columnhr, headerIndex, 'TD')
           ces           => col_getColumn(columnhr, headerIndex, 'ES')
@@ -358,8 +355,6 @@ contains
           clyr = i_lev ! nlv_T-i_lev+1
           pressure = col_getPressure(columnhr, clyr, headerIndex, 'TH')
 
-          ! too large output write(*,*) 'mdlcld: ', pressure, zlat, zlon, clyr, clw(clyr), ciw(clyr), cloudFraction(clyr)
-
           if (pressure > pressure_upper_limit ) then
 
             if ( ( clw(clyr) > cloud_water_limit .or. ciw(clyr) > cloud_water_limit ) .and. &
@@ -369,14 +364,6 @@ contains
 
           else
 
-            !if (print_debug) write(*,'(A10,A10,F6.2,2X,2(F7.2,2X),I2,2X,3(F12.9,2X))') 'mdlcld1: ', stnId, zlat, zlon, pressure/100., clyr, clw(clyr), ciw(clyr), cloudFraction(clyr)
-
-            !if ( ( clw(clyr) > 1E-6 .or. ciw(clyr) > 1E-6 ) .and. cloudFraction(clyr) > 0.01 ) then
-            !  model_cloud(i_lev) = .true.
-            !  exit LOOP_col ! exit the searching loop
-            !else
-            !  exit LOOP_col ! exit the searching loop immediately
-            !end if
             exit LOOP_col
 
           end if
@@ -386,8 +373,7 @@ contains
         ! cehck how many clouds
         call consecutive_true_lengths(model_cloud, size(start_indices), start_indices, end_indices, group_lengths, num_groups)
 
-        ! find out model top, bottom, middle
-        !if (print_debug) write(*,'(A10,7(I2,2x))') 'mdlcld2: ', num_groups, group_lengths(1), group_lengths(2), start_indices(1), end_indices(1), start_indices(2), end_indices(2)
+        ! find out model top, bottom, and adjusted height
         if (num_groups == 1 .and. (group_lengths(1)) > 2 ) then
 
           mod_cld_bottom = col_getPressure(columnhr, start_indices(1), headerIndex, 'TH')
@@ -410,12 +396,8 @@ contains
               call utl_abort('swd_reassignHeightUsingModelCloud_sw: Unsupported reassign method ' // trim(reassign_method) // 'select DIAG or ADJUST')
             end select
 
-            if (print_debug) then
-              if (found_u) write(*,'(A10,A10,2(I8,2x),7(F9.2,2x))') 'mdlcld4U', stnId, headerIndex, bodyIndex_u, zlat, zlon, zlev/100., new_zlev/100., mod_cld_top/100., mod_cld_adjust/100., mod_cld_bottom/100.
-              if (found_v) write(*,'(A10,A10,2(I8,2x),7(F9.2,2x))') 'mdlcld4V', stnId, headerIndex, bodyIndex_v, zlat, zlon, zlev/100., new_zlev/100., mod_cld_top/100., mod_cld_adjust/100., mod_cld_bottom/100.
-            end if
-            if (diag_debug) then
-                write(*,'(A10,A10,2x,I8,243(F9.2,2x))') 'Profiles', stnId, headerIndex, ctt, ctd, ces
+            if (add_vars) then
+              write(*,'(A10,A10,2x,I8,243(F9.2,2x))') 'Profiles', stnId, headerIndex, ctt, ctd, ces
             end if
 
           end if
@@ -450,8 +432,6 @@ contains
           ZPT = col_getPressure(columnhr,levIndex,IOBS,varLevel)
           if ( new_zlev > ZPT ) layerIndex = levIndex
         end do
-        !ZPT = col_getPressure(columnhr,layerIndex,  IOBS,varLevel)
-        !ZPB = col_getPressure(columnhr,layerIndex+1,IOBS,varLevel)
         call obs_bodySet_i(obsSpaceData,OBS_LYR2,JDATA, layerIndex)
 
       end if

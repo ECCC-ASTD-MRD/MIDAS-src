@@ -329,7 +329,6 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
     real(8) :: obsStepIndex_r8
     character(len=4) :: varName
     character(len=4) :: varLevel
-    character(len=3) :: method
     real(8),pointer :: col_ptr(:),col_ptr_tt(:),col_ptr_hu(:)
     real(8), allocatable :: geopotential(:)
     real(8) :: heightSfc(1), geopotentialSfc(1)
@@ -419,8 +418,8 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
 
       end if
 
-      ! print auxiliary information from AMV height reassignement routine
-      ! work only if OBS_PPP2 exists
+      ! print out auxiliary information for AMV height reassignement routine
+      ! work if OBS_PPP2 is defined
       if (obs_bodyElem_r(obsSpaceData,OBS_PPP2,bodyIndex) /= MPC_missingValue_R4) then
         ! find time difference
         obsDate = obs_headElem_i(obsSpaceData, OBS_DAT, headerIndex)
