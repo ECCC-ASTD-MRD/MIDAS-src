@@ -311,8 +311,8 @@ contains
       found_v = .false.
 
       ! apply criteria
-      i_satname = IsInList(stnId(2:),satname)
-      if ( i_satname == -1 ) cycle BODYUV
+      i_satname = utl_findloc(satname,stnId(2:))
+      if ( i_satname == 0 ) cycle BODYUV
       if ( zlev < pressure_upper_limit) cycle BODYUV ! above the upper limit pressure
       if ( zlev > pressure_lower_limit) cycle BODYUV ! below the lower limit pressure
       if ( imet == 3 )    cycle BODYUV
@@ -514,30 +514,6 @@ contains
       end if
 
     end subroutine consecutive_true_lengths
-
-    function IsInList(element,lists) result(exists)
-      !
-      !:Purpose: to check if a given character string element exists within an array of character strings lists.
-      !
-      implicit none
-
-      ! Arguments:
-      character(len=*), intent(in) :: element, lists(:)
-
-      ! Locals:
-      integer :: i
-      integer :: exists
-
-      exists = -1
-
-      do i = 1, SIZE(lists)
-        if ( TRIM(element) == TRIM(lists(i)) ) then
-          exists = i
-          return
-        end if
-      end do
-
-    end function IsInList
 
   end subroutine swd_reassignHeightUsingModelCloud_sw
 
