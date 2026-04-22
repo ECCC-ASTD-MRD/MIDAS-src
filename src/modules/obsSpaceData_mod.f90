@@ -613,11 +613,7 @@ module ObsColumnNames_mod
    integer, parameter, public :: OBS_SEM = OBS_PPP4+1 ! surface emissivity
    integer, parameter, public :: OBS_VAR = OBS_SEM +1 ! value of the observation
    integer, parameter, public :: OBS_OMP = OBS_VAR +1 ! obs - H (trial field)
-   integer, parameter, public :: OBS_OMP2= OBS_OMP +1 ! obs - H (trial field) at reassigned height
-   integer, parameter, public :: OBS_OMP3= OBS_OMP2+1 ! obs - H (trial field) at reassigned height
-   integer, parameter, public :: OBS_OMP4= OBS_OMP3+1 ! obs - H (trial field) at reassigned height
-   integer, parameter, public :: OBS_OMP5= OBS_OMP4+1 ! obs - H (trial field) at reassigned height
-   integer, parameter, public :: OBS_OMA = OBS_OMP5+1 ! obs - H (analysis mean)
+   integer, parameter, public :: OBS_OMA = OBS_OMP +1 ! obs - H (analysis mean)
    integer, parameter, public :: OBS_OMAM= OBS_OMA +1 ! obs - H (analysis member)
    integer, parameter, public :: OBS_OER = OBS_OMAM +1 ! sigma(obs)
    integer, parameter, public :: OBS_HPHT= OBS_OER +1 ! root of (hpht with hx scalar)
@@ -763,14 +759,12 @@ module ObsDataColumn_mod
    integer, target :: columnIndexFromActiveIndex_RB(NBDY_REAL_SIZE)
    integer, target :: columnIndexFromActiveIndex_RH(NHDR_REAL_SIZE)
 
-   integer, public, parameter :: odc_ENKF_bdy_int_column_list(13) = &
-      (/OBS_VNM,  OBS_FLG, OBS_ASS, OBS_HIND, OBS_VCO, OBS_LYR, OBS_LYR2, OBS_LYR3, OBS_LYR4, OBS_LYR4, OBS_LYR5, &
-        OBS_QCF2, OBS_CLA /)
-   integer, public, parameter :: odc_ENKF_bdy_real_column_list(22) = &
-      (/OBS_PPP,  OBS_PPP2, OBS_PPP3, OBS_PPP4, OBS_SEM,  OBS_VAR,  OBS_OMP, &
-        OBS_OMP2, OBS_OMP3, OBS_OMP4, OBS_OMP5, OBS_OMA,  OBS_OER,  OBS_HPHT,&
-        OBS_HAHT, OBS_ZHA,  OBS_OMP6, OBS_OMA0, OBS_SIGI, OBS_SIGO, OBS_LATD,&
-        OBS_LOND /)
+   integer, public, parameter :: odc_ENKF_bdy_int_column_list(9) = &
+      (/OBS_VNM,  OBS_FLG, OBS_ASS, OBS_HIND, OBS_VCO, OBS_LYR, OBS_LYR2, OBS_QCF2, OBS_CLA /)
+   integer, public, parameter :: odc_ENKF_bdy_real_column_list(18) = &
+      (/OBS_PPP,  OBS_PPP2, OBS_PPP3, OBS_PPP4, OBS_SEM,  OBS_VAR,  OBS_OMP,  OBS_OMA,  OBS_OER, &
+        OBS_HPHT, OBS_HAHT, OBS_ZHA,  OBS_OMP6, OBS_OMA0, OBS_SIGI, OBS_SIGO,&
+        OBS_LATD, OBS_LOND /)
 
 contains
 
@@ -1066,11 +1060,10 @@ contains
               OBS_QCF2, OBS_CLA , (0,ii=10,100) /)
 
          bdy_real_column_list= &
-            (/OBS_PPP , OBS_PPP2, OBS_PPP3, OBS_PPP4, OBS_SEM , OBS_VAR , OBS_OMP , &
-              OBS_OMP2, OBS_OMP3, OBS_OMP4, OBS_OMP5, OBS_OMA , OBS_OMAM, OBS_OER , &
-              OBS_HPHT, OBS_HAHT, OBS_ZHA , OBS_OMP6, OBS_OMA0, OBS_SIGI, OBS_SIGO, &
-              OBS_WORK, OBS_PRM , OBS_JOBS, OBS_BCOR, OBS_LOND, OBS_LATD, OBS_BTCL, &
-              (0,ii=29,100) /)
+            (/OBS_PPP , OBS_PPP2, OBS_PPP3, OBS_PPP4, OBS_SEM , OBS_VAR , OBS_OMP , OBS_OMA , OBS_OMAM, &
+              OBS_OER , OBS_HPHT, OBS_HAHT, OBS_ZHA , OBS_OMP6, OBS_OMA0, OBS_SIGI, &
+              OBS_SIGO, OBS_WORK, OBS_PRM , OBS_JOBS, OBS_BCOR, OBS_LOND, OBS_LATD, &
+              OBS_BTCL, (0,ii=25,100) /)
 
          do list_index=1,COLUMN_LIST_SIZE
             column_index = hdr_int_column_list(list_index)
