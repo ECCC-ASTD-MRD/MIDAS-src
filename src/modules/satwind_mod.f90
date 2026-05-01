@@ -48,20 +48,20 @@ module satWind_mod
 
       logical :: allocated = .false.
 
-      logical, dimension(:), allocatable :: obsFLG  ! indicate whether to use re-assigned height
+      logical, allocatable :: obsFLG(:)  ! indicate whether to use re-assigned height
 
-      real(8), dimension(:), allocatable :: obsPPP2 ! re-assigned height
-      real(8), dimension(:), allocatable :: obsPPP3 ! model cloud top height
-      real(8), dimension(:), allocatable :: obsPPP4 ! model cloud bottom height
+      real(8), allocatable :: obsPPP2(:) ! re-assigned height
+      real(8), allocatable :: obsPPP3(:) ! model cloud top height
+      real(8), allocatable :: obsPPP4(:) ! model cloud bottom height
 
-      integer, dimension(:), allocatable :: obsLYR2 ! Index of analysis/model level above re-assigned
+      integer, allocatable :: obsLYR2(:) ! Index of analysis/model level above re-assigned
                                                      ! height of observ'n
-      !integer, dimension(:), allocatable :: obsLYR3
-      !integer, dimension(:), allocatable :: obsLYR4
+      !integer, allocatable :: obsLYR3(:)
+      !integer, allocatable :: obsLYR4(:)
 
-      real(8), dimension(:), allocatable :: obsOMP2   ! OmP at the re-assigned height
-      !real(8), dimension(:), allocatable :: obsOMP3   ! Omp at model cloud top height
-      !real(8), dimension(:), allocatable :: obsOMP4   ! Omp at model cloud bottom height
+      real(8),  allocatable :: obsOMP2(:)   ! OmP at the re-assigned height
+      !real(8), allocatable :: obsOMP3(:)   ! Omp at model cloud top height
+      !real(8), allocatable :: obsOMP4(:)   ! Omp at model cloud bottom height
 
   end type struct_swdObsBody
 
