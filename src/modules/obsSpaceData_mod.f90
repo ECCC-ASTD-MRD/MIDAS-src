@@ -350,8 +350,7 @@ module ObsColumnNames_mod
    integer, parameter, public :: OBS_SWLS= OBS_SWMT+1 ! QUALITY VALUES FOR SW (AMV) DATA
    integer, parameter, public :: OBS_SWGA= OBS_SWLS+1 ! QUALITY VALUES FOR SW (AMV) DATA
    integer, parameter, public :: OBS_SWHA= OBS_SWGA+1 ! QUALITY VALUES FOR SW (AMV) DATA
-   integer, parameter, public :: OBS_SWPA= OBS_SWHA+1 ! FLAG FOR SW (AMV) DATA (height reassignment)
-   integer, parameter, public :: OBS_CHM = OBS_SWPA+1 ! BUFR code (table 08046) of constituent type (for the CH family)
+   integer, parameter, public :: OBS_CHM = OBS_SWHA+1 ! BUFR code (table 08046) of constituent type (for the CH family)
    integer, parameter, public :: OBS_FOV = OBS_CHM+1  ! field of view 
    integer, parameter, public :: OBS_PRFL= OBS_FOV+1  ! profile id. number
    integer, parameter, public :: OBS_PHAS= OBS_PRFL+1 ! phase of flight
@@ -384,7 +383,7 @@ module ObsColumnNames_mod
       (/ 'RLN ','ONM ','INS ','ITY ','SAT ','TEC ','SEN ','DAT ','ETM ', &
          'NLV ','PAS ','REG ','IP  ','IPF ','IPC ','IPT ', &
          'ST1 ','IDF ','GQF ','GQL ','NCO2','STYP','ROQF', &
-         'SWQ1','SWQ2','SWMT','SWLS','SWGA','SWHA','SWPA','CHM ','FOV ', &
+         'SWQ1','SWQ2','SWMT','SWLS','SWGA','SWHA','CHM ','FOV ', &
          'PRFL','PHAS','ORI ','LCH ','RTP ','HDD ','HDT ','TFLG',&
          'LFLG','ORBI','AQF1','AQF2','AQF3','TTYP','INFG','RAIN','CHID'/)
 
@@ -1039,7 +1038,7 @@ contains
             (/OBS_RLN , OBS_ONM , OBS_INS , OBS_ITY , OBS_SAT , OBS_TEC , OBS_DAT , &
               OBS_ETM , OBS_NLV , OBS_STYP, OBS_PAS , OBS_REG , OBS_IP  , OBS_ST1 , &
               OBS_IDF , OBS_SEN , OBS_SWQ1, OBS_SWQ2, OBS_SWMT, OBS_SWLS, OBS_SWGA, &
-              OBS_SWHA, OBS_SWPA, OBS_GQF , OBS_GQL , OBS_ROQF, OBS_TTYP, (0,ii=28,100) /)
+              OBS_SWHA, OBS_GQF , OBS_GQL , OBS_ROQF, OBS_TTYP, (0,ii=27,100) /)
 
          hdr_real_column_list= &
             (/OBS_LAT , OBS_LON , OBS_ALT , OBS_BX  , OBS_BY  , OBS_BZ  , OBS_TRAD, &
@@ -1087,10 +1086,10 @@ contains
             (/OBS_RLN , OBS_ONM , OBS_INS , OBS_ITY , OBS_SAT , OBS_TEC , OBS_SEN , &
               OBS_DAT , OBS_ETM , OBS_NLV , OBS_PAS , OBS_REG , OBS_IP  , OBS_IPF , &
               OBS_IPC , OBS_IPT , OBS_ST1 , OBS_IDF , OBS_STYP, OBS_ROQF, OBS_SWQ1, &
-              OBS_SWQ2, OBS_SWMT, OBS_SWLS, OBS_SWGA, OBS_SWHA, OBS_SWPA, OBS_CHM , &
-              OBS_FOV , OBS_PRFL, OBS_PHAS, OBS_ORI , OBS_LCH , OBS_RTP , OBS_HDD , &
-              OBS_HDT , OBS_TFLG, OBS_LFLG, OBS_ORBI, OBS_AQF1, OBS_AQF2, OBS_AQF3, &
-              OBS_TTYP, OBS_INFG, OBS_RAIN, OBS_CHID, (0,ii=47,100) /)
+              OBS_SWQ2, OBS_SWMT, OBS_SWLS, OBS_SWGA, OBS_SWHA, OBS_CHM , OBS_FOV , &
+              OBS_PRFL, OBS_PHAS, OBS_ORI , OBS_LCH , OBS_RTP , OBS_HDD , OBS_HDT , &
+              OBS_TFLG, OBS_LFLG, OBS_ORBI, OBS_AQF1, OBS_AQF2, OBS_AQF3, OBS_TTYP, &
+              OBS_INFG, OBS_RAIN, OBS_CHID, (0,ii=46,100) /)
 
          hdr_real_column_list= &
             (/OBS_LAT , OBS_LON , OBS_ALT , OBS_TRAD, OBS_GEOI, OBS_CLF , OBS_SUN , &
@@ -1596,7 +1595,7 @@ module ObsSpaceData_mod
    public :: OBS_ST1
    public :: OBS_GQF, OBS_GQL
    public :: OBS_NCO2,OBS_STYP,OBS_ROQF
-   public :: OBS_SWQ1,OBS_SWQ2,OBS_SWMT,OBS_SWLS,OBS_SWGA,OBS_SWHA,OBS_SWPA
+   public :: OBS_SWQ1,OBS_SWQ2,OBS_SWMT,OBS_SWLS,OBS_SWGA,OBS_SWHA
    public :: OBS_CHM, OBS_FOV, OBS_PRFL, OBS_PHAS, OBS_ORI
    public :: OBS_LCH, OBS_RTP, OBS_HDD, OBS_HDT, OBS_TFLG, OBS_LFLG
    public :: OBS_ORBI,OBS_AQF1, OBS_AQF2, OBS_AQF3, OBS_TTYP, OBS_INFG

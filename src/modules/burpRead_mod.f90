@@ -1894,7 +1894,7 @@ contains
     real                   :: ROLAT(MAXRONVAL), ROLON(MAXRONVAL)
 
     INTEGER, ALLOCATABLE   :: MTVAL(:)
-    INTEGER, ALLOCATABLE   :: HAVAL(:), GAVAL(:), QI1VAL(:) ,QI2VAL(:), LSVAL(:), PAVAL(:)
+    INTEGER, ALLOCATABLE   :: HAVAL(:), GAVAL(:), QI1VAL(:) ,QI2VAL(:), LSVAL(:)
     real(pre_obsReal) , ALLOCATABLE  :: azimuth(:)
     INTEGER, ALLOCATABLE   :: QCFLAG  (:,:,:),  QCFLAG_SFC(:,:,:)
     INTEGER, ALLOCATABLE   :: QCFLAGS (:,:),   QCFLAGS_SFC(:,:)
@@ -2616,14 +2616,12 @@ contains
             allocate(lsval(nte))
             allocate(haval(nte))
             allocate(gaval(nte))
-            allocate(paval(nte))
             QI1VAL(:) = 0
             QI2VAL(:) = 0
             MTVAL (:) = 0
             LSVAL (:) = 0
             HAVAL (:) = 0
             GAVAL (:) = 0
-            PAVAL (:) = 0
 
             if (TRIM(FAMILYTYPE) == 'SW' .and. READ_QI_GA_MT_SW) then
 
@@ -3089,7 +3087,7 @@ contains
 !
 ! Ajoute qivals dans les argument de WRITE_QI
 
-                  if (TRIM(FAMILYTYPE) == 'SW' .and. READ_QI_GA_MT_SW) call WRITE_QI(obsdat,QI1VAL(k),QI2VAL(k),MTVAL(k),LSVAL(k),HAVAL(k),GAVAL(k),PAVAL(k))
+                  if (TRIM(FAMILYTYPE) == 'SW' .and. READ_QI_GA_MT_SW) call WRITE_QI(obsdat,QI1VAL(k),QI2VAL(k),MTVAL(k),LSVAL(k),HAVAL(k),GAVAL(k))
 
                   if(trim(familytype) == 'AL')call write_al(obsdat, azimuth(k))
 
@@ -3219,7 +3217,7 @@ contains
 !
 ! Ajoute qivals dans les argument de WRITE_QI
 
-                  if (TRIM(FAMILYTYPE) == 'SW') call WRITE_QI(obsdat,QI1VAL(k),QI2VAL(k),MTVAL(k),LSVAL(k),HAVAL(k),GAVAL(k),PAVAL(k))
+                  if (TRIM(FAMILYTYPE) == 'SW') call WRITE_QI(obsdat,QI1VAL(k),QI2VAL(k),MTVAL(k),LSVAL(k),HAVAL(k),GAVAL(k))
 
                   if(trim(familytype) == 'AL')call write_al(obsdat, azimuth(k))
 
@@ -3320,9 +3318,6 @@ contains
         end if
         if ( allocated(gaval) ) then
           deallocate (gaval)
-        end if
-        if ( allocated(paval) ) then
-          deallocate (paval)
         end if
         if ( allocated(EMIS) ) then
           deallocate (EMIS,SURF_EMIS)
@@ -3706,7 +3701,7 @@ contains
 !!------------------------------------------------------------------------------------
 !!------------------------------------------------------------------------------------
 
-  SUBROUTINE WRITE_QI(obsdat, QI1value, QI2value, MTvalue, LSvalue, HAvalue, GAvalue, PAvalue)
+  SUBROUTINE WRITE_QI(obsdat, QI1value, QI2value, MTvalue, LSvalue, HAvalue, GAvalue)
 
     implicit none
 
@@ -3718,7 +3713,6 @@ contains
     integer,          intent(in)    ::  QI1value
     integer,          intent(in)    ::  QI2value
     integer,          intent(in)    ::  LSvalue
-    integer,          intent(in)    ::  PAvalue
 
     ! Locals:
     integer     ::  NOBS
@@ -3731,7 +3725,6 @@ contains
     call obs_headSet_i(obsdat,OBS_SWLS,nobs,LSvalue)
     call obs_headSet_i(obsdat,OBS_SWGA,nobs,GAvalue)
     call obs_headSet_i(obsdat,OBS_SWHA,nobs,HAvalue)
-    call obs_headset_i(obsdat,OBS_SWPA,nobs,PAvalue)
 
   END SUBROUTINE  WRITE_QI
 
