@@ -3592,9 +3592,6 @@ contains
           call obs_bodySet_i(obsdat,OBS_VCO,count,VCO)
           ELEV_R=VCOORD + ELEV*ELEVFACT
           call obs_bodySet_r(obsdat,OBS_PPP,count, ELEV_R)
-          call obs_bodySet_r(obsdat,OBS_PPP2,count,MPC_missingValue_R4)
-          call obs_bodySet_r(obsdat,OBS_PPP3,count,MPC_missingValue_R4)
-          call obs_bodySet_r(obsdat,OBS_PPP4,count,MPC_missingValue_R4)
           call obs_bodySet_i(obsdat,OBS_FLG,count,IFLAG)
           if ( FAMTYP == 'RO' ) then
             rolat1 = rolat(j)*MPC_RADIANS_PER_DEGREE_R8
@@ -3636,9 +3633,6 @@ contains
             call obs_bodySet_i(obsdat,OBS_FLG,count+1,0)
             ELEV_R=VCOORD + ELEV*ELEVFACT
             call obs_bodySet_r(obsdat,OBS_PPP, count+1,ELEV_R)
-            call obs_bodySet_r(obsdat,OBS_PPP2,count+1,MPC_missingValue_R4)
-            call obs_bodySet_r(obsdat,OBS_PPP3,count+1,MPC_missingValue_R4)
-            call obs_bodySet_r(obsdat,OBS_PPP4,count+1,MPC_missingValue_R4)
             call obs_bodySet_i(obsdat,OBS_VCO, count+1,VCO)
             call obs_bodySet_r(obsdat,OBS_VAR, count+1,MISG)
             call obs_bodySet_r(obsdat,OBS_LATD,count+1,MISG)
@@ -3650,9 +3644,6 @@ contains
               call obs_bodySet_i(obsdat,OBS_VNM, count+1,ovt_getDestinationBufrCode(varno,extra_opt=.true.))
               call obs_bodySet_i(obsdat,OBS_FLG, count+1,0)
               call obs_bodySet_r(obsdat,OBS_PPP, count+1,ELEV_R)
-              call obs_bodySet_r(obsdat,OBS_PPP2,count+1,MPC_missingValue_R4)
-              call obs_bodySet_r(obsdat,OBS_PPP3,count+1,MPC_missingValue_R4)
-              call obs_bodySet_r(obsdat,OBS_PPP4,count+1,MPC_missingValue_R4)
               call obs_bodySet_i(obsdat,OBS_VCO, count+1,VCO)
               call obs_bodySet_r(obsdat,OBS_VAR, count+1,MISG)
               call obs_bodySet_r(obsdat,OBS_LATD,count+1,MISG)

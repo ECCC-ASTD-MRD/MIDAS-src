@@ -440,7 +440,7 @@ contains
   subroutine inn_computeInnovation( columnTrlOnTrlLev, obsSpaceData, filterObsAndInitOer_opt, &
                                     applyVarqcOnNlJo_opt, destObsColumn_opt, &
                                     beSilent_opt, callFiltTopo_opt, callSetErrGpsgb_opt, &
-                                    analysisMode_opt)
+                                    analysisMode_opt, swdObsBody)
     !
     !:Purpose: To initialize observation innovations using the nonlinear H
     !
@@ -456,6 +456,7 @@ contains
     logical, optional      , intent(in)    :: callFiltTopo_opt ! whether to make call to FiltTopo
     logical, optional      , intent(in)    :: callSetErrGpsgb_opt ! whether to make call to oer_SETERRGPSGB
     logical, optional      , intent(in)    :: analysisMode_opt ! analysisMode argument for oer_SETERRGPSGB and oop_gpsgb_nl
+    type(struct_swdObsBody), optional, intent(inout) :: swdObsBody
 
     ! Locals:
     real(8) :: Jo
@@ -556,13 +557,17 @@ contains
 
     ! SatWinds
     if ( filterObsAndInitOer ) then
-      call swd_reassignHeightUsingModelCloud_sw(columnTrlOnTrlLev,obsSpaceData)
+      call swd_reassignHeightUsingModelCloud_sw(columnTrlOnTrlLev,obsSpaceData,swdObsBody)
       call oer_sw(columnTrlOnTrlLev,obsSpaceData)
     else
       if ( mmpi_myid == 0 .and. .not. beSilent ) write(*,*) 'inn_computeInnovation: skip oer_sw'
     end if
 
-    call oop_ppp_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, 'SW', destObsColumn)
+    if (present(swdObsBody)) then
+      call oop_ppp_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, 'SW', destObsColumn,swdObsBody=swdObsBody)
+    else
+      call oop_ppp_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, 'SW', destObsColumn)
+    end if
 
     ! Surface (SF, UA, SC, GP and RA families)
     call oop_sfc_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, 'SF', destObsColumn)

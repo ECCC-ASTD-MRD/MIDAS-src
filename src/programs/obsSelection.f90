@@ -212,6 +212,7 @@ program midas_obsSelection
   use getGridPosition_mod
   use costFunction_mod
   use rmatrix_mod
+  use satWind_mod
   
   implicit none
 
@@ -226,6 +227,7 @@ program midas_obsSelection
   type(struct_vco),      pointer :: vco_trl => null()
   type(struct_hco),      pointer :: hco_core => null()
   type(struct_ocm)               :: oceanMask
+  type(struct_swdObsBody)        :: swdObsBody
 
   logical :: allocHeightSfc, fileExists
   real(8) :: Jo
@@ -512,7 +514,7 @@ program midas_obsSelection
     call inn_setupColumnsOnAnlIncLev(columnTrlOnTrlLev, columnTrlOnAnlIncLev)
 
     ! Compute observation innovations and prepare obsSpaceData for minimization
-    call inn_computeInnovation(columnTrlOnTrlLev, obsSpaceData, analysisMode_opt = .false.)
+    call inn_computeInnovation(columnTrlOnTrlLev, obsSpaceData, analysisMode_opt = .false., swdObsBody=swdObsBody)
 
     ! 2.2 Perform the background check
     !     The routine also calls compute_HBHT and writes to listings & obsSpaceData
