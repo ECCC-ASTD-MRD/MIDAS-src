@@ -302,7 +302,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
   !--------------------------------------------------------------------------
   ! oop_ppp_nl
   !--------------------------------------------------------------------------
-  subroutine oop_ppp_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, cdfam, destObsColumn, swdObsBody)
+  subroutine oop_ppp_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, cdfam, destObsColumn)
     ! :Purpose: Computation of y - H(x)
     !           for pressure-level observations.
     !           Interpolate vertically columnTrlOnTrlLev to
@@ -317,7 +317,6 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
     logical                , intent(in)              :: beSilent
     character(len=*)       , intent(in)              :: cdfam ! family of obsservation
     integer                , intent(in)              :: destObsColumn
-    type(struct_swdObsBody), optional, intent(inout) :: swdObsBody
 
     ! Locals:
     integer :: headerIndex,bodyIndex,ilyr
@@ -354,22 +353,16 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
       zvar=obs_bodyElem_r(obsSpaceData,OBS_VAR,bodyIndex)
       headerIndex=obs_bodyElem_i (obsSpaceData,OBS_HIND,bodyIndex)
       zlev=obs_bodyelem_r(obsSpaceData,OBS_PPP,bodyIndex)
-      if (cdfam == 'SW' ) then
-        if (present(swdObsBody)) then
-          if (swdobsBody%obsFLG(bodyIndex)) then
-            zlev = swdObsBody%obsPPP2(bodyIndex) ! using adjusted height
-          end if
-        end if
-      end if
 
       if ( ixtr == obs_xtrInside ) then
 
         ! Process all data within the domain of the model
         ilyr = obs_bodyElem_i(obsSpaceData,OBS_LYR,bodyIndex)
         if (cdfam == 'SW' ) then
-          if (present(swdObsBody)) then
-            if (swdobsBody%obsFLG(bodyIndex)) then
-              ilyr = swdObsBody%obsLYR2(bodyIndex)
+          if (swd_ObsBody%allocated) then
+            if (swd_obsBody%obsFLG(bodyIndex)) then
+              zlev = swd_ObsBody%obsPPP2(bodyIndex) ! using adjusted height
+              ilyr = swd_ObsBody%obsLYR2(bodyIndex)
             end if
           end if
         end if
@@ -377,7 +370,6 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
         varLevel = vnl_varLevelFromVarnum(bufrCode)
         zpt= col_getPressure(columnTrlOnTrlLev,ilyr  ,headerIndex,varLevel)
         zpb= col_getPressure(columnTrlOnTrlLev,ilyr+1,headerIndex,varLevel)
-        write(*,*) 'DIAG', zlev, bodyIndex, swdObsBody%obsFLG(bodyIndex), swdObsBody%obsPPP2(bodyIndex), swdObsBody%obsLYR2(bodyIndex)
         zwb  = log(zlev/zpt)/log(zpb/zpt)
         zwt  = 1.d0 - zwb
         lat = obs_headElem_r(obsSpaceData,OBS_LAT,headerIndex)
@@ -401,9 +393,9 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
         zomp = zvar-(zwb*trlValueBot+zwt*trlValueTop)
         call obs_bodySet_r(obsSpaceData,destObsColumn,bodyIndex,zomp)
         if (cdfam == 'SW' ) then
-          if (present(swdObsBody)) then
-            if (swdobsBody%obsFLG(bodyIndex)) then
-              swdObsBody%obsOMP2(bodyIndex) = zomp
+          if (swd_ObsBody%allocated) then
+            if (swd_ObsBody%obsFLG(bodyIndex)) then
+              swd_ObsBody%obsOMP2(bodyIndex) = zomp
             end if
           end if
         end if
@@ -429,9 +421,9 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
       end if
 
       ! print out auxiliary information for AMV height reassignement routine
-      if (present(swdObsBody)) then
-        if (swdObsBody%obsFLG(bodyIndex)) then
-          call swd_writeInfo(obsSpaceData,swdObsBody,headerIndex,bodyIndex)
+      if (swd_ObsBody%allocated) then
+        if (swd_ObsBody%obsFLG(bodyIndex)) then
+          call swd_writeInfo(obsSpaceData,headerIndex,bodyIndex)
         end if
       end if
 
@@ -2025,7 +2017,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
   ! oop_Htl
   !--------------------------------------------------------------------------
   subroutine oop_Htl( columnAnlInc, columnTrlOnAnlIncLev, obsSpaceData, &
-                      min_nsim, initializeLinearization_opt, swdObsBody )
+                      min_nsim, initializeLinearization_opt)
     !
     ! :Purpose: Compute simulated observations from profiled model increments.
     !           It returns Hdx in OBS_WORK. Calls the several linear observation operators.
@@ -2035,7 +2027,6 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
     type(struct_columnData),           intent(in)    :: columnAnlInc
     type(struct_columnData),           intent(inout) :: columnTrlOnAnlIncLev
     type(struct_obs)       ,           intent(inout) :: obsSpaceData
-    type(struct_swdObsBody), optional, intent(in)    :: swdObsBody
     integer,                           intent(in)    :: min_nsim
     logical,                 optional, intent(in)    :: initializeLinearization_opt
 
@@ -2064,11 +2055,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
       initializeLinearization = .false.
     end if
 
-    if (present(swdObsBody)) then
-      call oop_Hpp( swdObsBody=swdObsBody )           ! fill in OBS_WORK : Hdx
-    else
-      call oop_Hpp()
-    end if
+    call oop_Hpp()           ! fill in OBS_WORK : Hdx
 
     call oop_Hsf()           ! fill in OBS_WORK : Hdx
 
@@ -2134,7 +2121,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
 
     !--------------------------------------------------------------------------
 
-    subroutine oop_Hpp(swdObsBody)
+    subroutine oop_Hpp()
       ! : Purpose: Compute simulated Upper Air observations from profiled model
       !            increments.
       !            It returns Hdx in OBS_WORK
@@ -2142,9 +2129,6 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
       !            the pressure levels of the observations.
       !            A linear interpolation in ln(p) is performed.
       implicit none
-
-      ! Arguments:
-      type(struct_swdObsBody), optional, intent(in) :: swdObsBody
 
       ! Locals:
       integer levIndexBot,levIndexTop
@@ -2172,14 +2156,14 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
             if (obs_bodyElem_i(obsSpaceData,OBS_ASS,bodyIndex) == obs_assimilated .and. &
                 obs_bodyElem_i(obsSpaceData,OBS_XTR,bodyIndex) == obs_xtrInside   .and. &
                 obs_bodyElem_i(obsSpaceData,OBS_VCO,bodyIndex) == obs_vcoPressure) then
-               headerIndex = obs_bodyElem_i(obsSpaceData,OBS_HIND,bodyIndex)
-               ZLEV = obs_bodyElem_r(obsSpaceData,OBS_PPP,bodyIndex)
+               headerIndex  = obs_bodyElem_i(obsSpaceData,OBS_HIND,bodyIndex)
+               ZLEV         = obs_bodyElem_r(obsSpaceData,OBS_PPP,bodyIndex)
                layerIndex   = obs_bodyElem_i(obsSpaceData,OBS_LYR,bodyIndex)
                if (list_family(index_family) == 'SW' ) then
-                 if (present(swdObsBody)) then
-                   if (swdobsBody%obsFLG(bodyIndex)) then
-                     ZLEV = swdObsBody%obsPPP2(bodyIndex)
-                     layerIndex = swdObsBody%obsLYR2(bodyIndex)
+                 if (swd_ObsBody%allocated) then
+                   if (swd_ObsBody%obsFLG(bodyIndex)) then
+                     ZLEV       = swd_ObsBody%obsPPP2(bodyIndex)
+                     layerIndex = swd_ObsBody%obsLYR2(bodyIndex)
                    end if
                  end if
                end if
@@ -2900,7 +2884,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
   !--------------------------------------------------------------------------
   ! oop_Had
   !--------------------------------------------------------------------------
-  subroutine oop_Had(columnAnlInc, columnTrlOnAnlIncLev, obsSpaceData, initializeLinearization_opt, swdObsBody)
+  subroutine oop_Had(columnAnlInc, columnTrlOnAnlIncLev, obsSpaceData, initializeLinearization_opt)
     !
     ! :Purpose: Call the several adjoint of observation operators
     implicit none
@@ -2910,7 +2894,6 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
     type(struct_columnData),           intent(in)    :: columnTrlOnAnlIncLev
     type(struct_obs)       ,           intent(inout) :: obsSpaceData
     logical, optional      ,           intent(in)    :: initializeLinearization_opt
-    type(struct_swdObsBody), optional, intent(in)    :: swdObsBody
 
     ! Locals:
     type(struct_vco), pointer :: vco_anl
@@ -2947,11 +2930,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
 
     call oop_HTsf
 
-    if (present(swdObsBody)) then
-      call oop_HTpp( swdObsBody=swdObsBody )
-    else
-      call oop_HTpp()
-    end if
+    call oop_HTpp()
 
     call oop_HToceanTS()
 
@@ -2964,13 +2943,10 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
 
     !--------------------------------------------------------------------------
 
-    subroutine oop_HTpp(swdObsBody)
+    subroutine oop_HTpp()
       ! :Purpose: Adjoint of the "vertical" interpolation, based on vint3d,
       !           for "UPPER AIR" data files.
       implicit none
-
-      ! input public variable
-      type(struct_swdObsBody), optional, intent(in) :: swdObsBody
 
       ! Locals:
       integer levIndexBot,levIndexTop,bufrCode
@@ -3007,10 +2983,10 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
                ZLEV = obs_bodyElem_r(obsSpaceData,OBS_PPP,bodyIndex)
                layerIndex = obs_bodyElem_i(obsSpaceData,OBS_LYR,bodyIndex)
                if (list_family(index_family) == 'SW' ) then
-                 if (present(swdObsBody)) then
-                   if (swdobsBody%obsFLG(bodyIndex)) then
-                     ZLEV = swdObsBody%obsPPP2(bodyIndex)
-                     layerIndex = swdObsBody%obsLYR2(bodyIndex)
+                 if (swd_ObsBody%allocated) then
+                   if (swd_ObsBody%obsFLG(bodyIndex)) then
+                     ZLEV       = swd_ObsBody%obsPPP2(bodyIndex)
+                     layerIndex = swd_ObsBody%obsLYR2(bodyIndex)   
                    end if
                  end if
                end if

@@ -19,7 +19,7 @@ module satWind_mod
   private
 
   ! public types
-  public :: struct_swdObsBody
+  public :: swd_obsBody, struct_swdObsBody
 
   ! Public procedures
   public :: swd_readSwqi
@@ -64,6 +64,9 @@ module satWind_mod
       !real(8), allocatable :: obsOMP4(:)   ! Omp at model cloud bottom height
 
   end type struct_swdObsBody
+
+  ! public module variables
+  type(struct_swdObsBody) :: swd_obsBody
 
 contains
 
@@ -158,7 +161,7 @@ contains
   !--------------------------------------------------------------------------
   ! swd_reassignHeightUsingModelCloud_sw
   !--------------------------------------------------------------------------
-  subroutine swd_reassignHeightUsingModelCloud_sw(columnhr,obsSpaceData, swdObsBody)
+  subroutine swd_reassignHeightUsingModelCloud_sw(columnhr,obsSpaceData)
     !
     ! reassign the height of AMVs that satisfied conditions below:
     !  - over ocean
@@ -177,10 +180,11 @@ contains
 
     implicit none
 
+    !:Arguments
     type(struct_columnData), intent(in)    :: columnhr
     type(struct_obs),        intent(inout) :: obsSpaceData
-    type(struct_swdObsBody), intent(inout) :: swdObsBody
 
+    !:Locals
     integer, parameter :: NLVLVALUE=5
     integer, parameter :: maxNumLevels=200
 
@@ -258,7 +262,7 @@ contains
     end if
 
     ! initialization
-    call swd_allocate_obsBody(obsSpaceData,swdObsBody)
+    call swd_allocate_obsBody(obsSpaceData)
 
     call obs_set_current_body_list( obsSpaceData, 'SW' )
 
@@ -427,16 +431,16 @@ contains
             end if
 
             if (found_u) then
-              swdObsBody%obsFLG(bodyIndex_u)  = .true.
-              swdObsBody%obsPPP2(bodyIndex_u) = new_zlev
-              swdObsBody%obsPPP3(bodyIndex_u) = mod_cld_top
-              swdObsBody%obsPPP4(bodyIndex_u) = mod_cld_bottom
+              swd_ObsBody%obsFLG(bodyIndex_u)  = .true.
+              swd_ObsBody%obsPPP2(bodyIndex_u) = new_zlev
+              swd_ObsBody%obsPPP3(bodyIndex_u) = mod_cld_top
+              swd_ObsBody%obsPPP4(bodyIndex_u) = mod_cld_bottom
             end if
             if (found_v) then
-              swdObsBody%obsFLG(bodyIndex_v)  = .true.
-              swdObsBody%obsPPP2(bodyIndex_v) = new_zlev
-              swdObsBody%obsPPP3(bodyIndex_v) = mod_cld_top
-              swdObsBody%obsPPP4(bodyIndex_v) = mod_cld_bottom
+              swd_ObsBody%obsFLG(bodyIndex_v)  = .true.
+              swd_ObsBody%obsPPP2(bodyIndex_v) = new_zlev
+              swd_ObsBody%obsPPP3(bodyIndex_v) = mod_cld_top
+              swd_ObsBody%obsPPP4(bodyIndex_v) = mod_cld_bottom
             end if
 
             ! find layer, obsLYR2, for vertical interpolation using obsPPP2
@@ -451,7 +455,7 @@ contains
               ZPT = col_getPressure(columnhr,levIndex,IOBS,varLevel)
               if ( new_zlev > ZPT ) layerIndex = levIndex
             end do
-            swdObsBody%obsLYR2(bodyIndex) = layerIndex
+            swd_ObsBody%obsLYR2(bodyIndex) = layerIndex
 
             if (print_debug) then
               if (found_u) write(*,'(A10,A10,2(I8,2x),4(F9.2,2x))') 'mdlcld0U', stnId, headerIndex, bodyIndex_u, zlat, zlon, zlev/100., new_zlev/100., mod_cld_bottom, mod_cld_top
@@ -532,13 +536,12 @@ contains
   !--------------------------------------------------------------------------
   ! swd_allocate_obsBody
   !--------------------------------------------------------------------------
-  subroutine swd_allocate_obsBody(obsSpaceData,swdObsBody)
+  subroutine swd_allocate_obsBody(obsSpaceData)
     !
     !:Purpose: initialize variablese used in swd_reassignHeightUsingModelCloud_sw
     !
 
     type(struct_obs),        intent(inout) :: obsSpaceData
-    type(struct_swdObsBody), intent(out) :: swdObsBody
 
     integer :: bodyIndexFirstSW, bodyIndexLastSW
     integer :: bodyIndex
@@ -558,72 +561,69 @@ contains
 
     write(*,*) 'swd_allocate_obsBody', bodyIndexFirstSW, bodyIndexLastSW
 
-    allocate(swdObsBody%obsFLG(bodyIndexFirstSW:bodyIndexLastSW))
+    allocate(swd_ObsBody%obsFLG(bodyIndexFirstSW:bodyIndexLastSW))
 
-    allocate(swdObsBody%obsPPP2(bodyIndexFirstSW:bodyIndexLastSW))
-    allocate(swdObsBody%obsPPP3(bodyIndexFirstSW:bodyIndexLastSW))
-    allocate(swdObsBody%obsPPP4(bodyIndexFirstSW:bodyIndexLastSW))
+    allocate(swd_ObsBody%obsPPP2(bodyIndexFirstSW:bodyIndexLastSW))
+    allocate(swd_ObsBody%obsPPP3(bodyIndexFirstSW:bodyIndexLastSW))
+    allocate(swd_ObsBody%obsPPP4(bodyIndexFirstSW:bodyIndexLastSW))
 
-    allocate(swdObsBody%obsLYR2(bodyIndexFirstSW:bodyIndexLastSW))
-    !allocate(swdObsBody%obsLYR3(bodyIndexFirstSW:bodyIndexLastSW))
-    !allocate(swdObsBody%obsLYR4(bodyIndexFirstSW:bodyIndexLastSW))
+    allocate(swd_ObsBody%obsLYR2(bodyIndexFirstSW:bodyIndexLastSW))
+    !allocate(swd_ObsBody%obsLYR3(bodyIndexFirstSW:bodyIndexLastSW))
+    !allocate(swd_ObsBody%obsLYR4(bodyIndexFirstSW:bodyIndexLastSW))
 
-    allocate(swdObsBody%obsOMP2(bodyIndexFirstSW:bodyIndexLastSW))
-    !allocate(swdObsBody%obsOMP3(bodyIndexFirstSW:bodyIndexLastSW))
-    !allocate(swdObsBody%obsOMP4(bodyIndexFirstSW:bodyIndexLastSW))
+    allocate(swd_ObsBody%obsOMP2(bodyIndexFirstSW:bodyIndexLastSW))
+    !allocate(swd_ObsBody%obsOMP3(bodyIndexFirstSW:bodyIndexLastSW))
+    !allocate(swd_ObsBody%obsOMP4(bodyIndexFirstSW:bodyIndexLastSW))
 
-    swdObsBody%allocated = .true.
+    swd_ObsBody%allocated = .true.
     ! initialization
-    swdObsBody%obsFLG(:) = .false.
+    swd_ObsBody%obsFLG(:) = .false.
 
-    swdObsBody%obsPPP2(:) = MPC_missingValue_R4
-    swdObsBody%obsPPP3(:) = MPC_missingValue_R4
-    swdObsBody%obsPPP4(:) = MPC_missingValue_R4
+    swd_ObsBody%obsPPP2(:) = MPC_missingValue_R4
+    swd_ObsBody%obsPPP3(:) = MPC_missingValue_R4
+    swd_ObsBody%obsPPP4(:) = MPC_missingValue_R4
 
-    swdObsBody%obsLYR2(:) = -1
-    !swdObsBody%obsLYR3(:) = -1
-    !swdObsBody%obsLYR4(:) = -1
+    swd_ObsBody%obsLYR2(:) = -1
+    !swd_ObsBody%obsLYR3(:) = -1
+    !swd_ObsBody%obsLYR4(:) = -1
 
-    swdObsBody%obsOMP2(:) = MPC_missingValue_R4
-    !swdObsBody%obsOMP3(:) = MPC_missingValue_R4
-    !swdObsBody%obsOMP4(:) = MPC_missingValue_R4
+    swd_ObsBody%obsOMP2(:) = MPC_missingValue_R4
+    !swd_ObsBody%obsOMP3(:) = MPC_missingValue_R4
+    !swd_ObsBody%obsOMP4(:) = MPC_missingValue_R4
    
   end subroutine swd_allocate_obsBody
 
   !--------------------------------------------------------------------------
   ! swd_deallocate_obsBody
   !--------------------------------------------------------------------------
-  subroutine swd_deallocate_obsBody(swdObsBody)
+  subroutine swd_deallocate_obsBody()
 
     implicit none
 
-    type(struct_swdObsBody), intent(inout) :: swdObsBody
+    deallocate(swd_ObsBody%obsFLG)
+    deallocate(swd_ObsBody%obsPPP2)
+    deallocate(swd_ObsBody%obsPPP3)
+    deallocate(swd_ObsBody%obsPPP4)
+    deallocate(swd_ObsBody%obsLYR2)
+    !deallocate(swd_ObsBody%obsLYR3)
+    !deallocate(swd_ObsBody%obsLYR4)
+    deallocate(swd_ObsBody%obsOMP2)
+    !deallocate(swd_ObsBody%obsOMP3)
+    !deallocate(swd_ObsBody%obsOMP4)
 
-    deallocate(swdObsBody%obsFLG)
-    deallocate(swdObsBody%obsPPP2)
-    deallocate(swdObsBody%obsPPP3)
-    deallocate(swdObsBody%obsPPP4)
-    deallocate(swdObsBody%obsLYR2)
-    !deallocate(swdObsBody%obsLYR3)
-    !deallocate(swdObsBody%obsLYR4)
-    deallocate(swdObsBody%obsOMP2)
-    !deallocate(swdObsBody%obsOMP3)
-    !deallocate(swdObsBody%obsOMP4)
-
-    swdObsBody%allocated = .false.
+    swd_ObsBody%allocated = .false.
 
   end subroutine swd_deallocate_obsBody
 
   !--------------------------------------------------------------------------
   ! swd_writeInfo
   !--------------------------------------------------------------------------
-  subroutine swd_writeInfo(obsSpaceData,swdObsBody,headerIndex,bodyIndex)
+  subroutine swd_writeInfo(obsSpaceData,headerIndex,bodyIndex)
   
     implicit none
 
     ! Arguments
     type(struct_obs),         intent(in) :: obsSpaceData
-    type(struct_swdObsBody),  intent(in) :: swdObsBody
     integer,                  intent(in) :: headerIndex
     integer,                  intent(in) :: bodyIndex
 
@@ -644,10 +644,11 @@ contains
                                     obs_headElem_r(obsSpaceData,OBS_LON,headerIndex)*MPC_DEGREES_PER_RADIAN_R8, &
                                     obs_bodyElem_r(obsSpaceData,OBS_VAR,bodyIndex), &
                                     obs_bodyElem_r(obsSpaceData,OBS_PPP,bodyIndex)/100., &
-                                    swdObsBody%obsPPP2(bodyIndex), &
-                                    swdObsBody%obsPPP3(bodyIndex), &
-                                    swdObsBody%obsPPP4(bodyIndex), &
-                                    swdObsBody%obsOMP2(bodyIndex)
+                                    swd_ObsBody%obsPPP2(bodyIndex)/100., &
+                                    swd_ObsBody%obsPPP3(bodyIndex)/100., &
+                                    swd_ObsBody%obsPPP4(bodyIndex)/100., &
+                                    swd_ObsBody%obsOMP2(bodyIndex)
+    !write(*,*) 'model_cloud: ', swd_ObsBody%obsPPP2(bodyIndex)/100., swd_ObsBody%obsPPP3(bodyIndex)/100., swd_ObsBody%obsPPP4(bodyIndex)/100.
 
   end subroutine
 
