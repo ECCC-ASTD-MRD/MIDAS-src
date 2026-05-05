@@ -5476,6 +5476,16 @@ contains
           call utl_abort('tvs_rttov_ad')
         end if
 
+        ! Store surface emissivity adjoint into column object
+        if (col_varExist(columnAnlInc, 'EMMW') .and. sensorType == sensor_id_mw) then
+          ! Setup emissivity in column object from emissivity_ad
+          surfType = profiles(headerIndex) % skin(1) % surftype
+          call sse_setupEmissivityfromState(emissivity_ad(1), obsSpaceData, bodyIndexFromBtIndex, & 
+              chanProf(1:btCount), headerIndex, &
+              tvs_nsensors, tvs_lsensor, tvs_instrumentName, &
+              tvs_maxChannelNumber, tvs_channelOffset, tvs_ichan, surfType, &
+              columProfAd_opt = columnAnlInc)
+        end if
         call rttov_alloc_ad(                           &
             allocStatus,                               &
             alloc=.false.,                             &
@@ -5489,7 +5499,8 @@ contains
             transmission_ad=transmission_ad(myThread), &
             radiance=radiances(myThread),              &
             radiance_ad=radiances_ad(myThread),        &
-            emis_refl=emissivity)
+            emis_refl=emissivity,                      &
+            emis_refl_ad=emissivity_ad)
 
         if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory deallocation error 1 in rttov_alloc_ad')
 
@@ -5591,7 +5602,7 @@ contains
         ciw_ad(:) = 0.d0
         rf_ad(:) = 0.d0
         sf_ad(:) = 0.d0
-     end if
+      end if
      
       tg_column => col_getColumn(columnAnlInc,headerIndex,'TG')
       uu_column => col_getColumn(columnAnlInc,headerIndex,'UU')
@@ -5623,27 +5634,6 @@ contains
         sf_ad(:) = profiles_ad(myThread) % hydro(hydro_index_snow,:)
         clwHydro_ad(:) = profiles_ad(myThread) % hydro(hydro_index_clw,:)
         ciw_ad(:) = profiles_ad(myThread) % hydro(hydro_index_ciw,:)
-      end if
-
-      ! Store surface emissivity adjoint into column object
-      if (col_varExist(columnAnlInc, 'EMMW') .and. sensorType == sensor_id_mw) then
-        ! Setup emissivity in column object from emissivity_ad
-        surfType = profiles(headerIndex) % skin(1) % surftype
-        call sse_setupEmissivityfromState(emissivity_ad(1), obsSpaceData, bodyIndexFromBtIndex, &
-                                          chanProf(1:btCount), headerIndex, &
-                                          tvs_nsensors, tvs_lsensor, tvs_instrumentName, &
-                                          tvs_maxChannelNumber, tvs_channelOffset, tvs_ichan, surfType, &
-                                          columProfAd_opt = columnAnlInc)
-      end if
-
-      if (btCount > 0) then
-        call rttov_alloc_emis_refl( &
-            allocStatus,        &
-            .false.,            &
-            emissivity_ad,      &
-            btCount,            &
-            myOPts(myThread) )
-        if (allocStatus /= 0) call utl_abort('tvs_rttov_ad: memory deallocation error in rttov_alloc_emis_refl')
       end if
 
       call rttov_alloc_profiles(                   &
