@@ -23,7 +23,7 @@ module satWind_mod
 
   ! Public procedures
   public :: swd_readSwqi
-  public :: swd_reassignHeightUsingModelCloud_sw
+  public :: swd_setHeightWithModelCloud
   public :: swd_allocate_obsBody
   public :: swd_deallocate_obsBody
   public :: swd_writeInfo
@@ -41,7 +41,7 @@ module satWind_mod
   real(8) :: cloud_water_limit          ! criteria to detect model cloud
   real(8) :: cloud_fraction_limit       ! criteria to detect model cloud
   real(8) :: height_adjust_ratio        ! the ratio to adjust the AMV height (e.g. 0: top, 0.5: middle, 1.0: bottom)
-  character(len=20) :: satsw(maxSat)    ! the configuration for swd_reassignHeightUsingModelCloud_sw
+  character(len=20) :: satsw(maxSat)    ! the configuration for swd_setHeightWithModelCloud
 
   type swd_structObsBody
 
@@ -157,25 +157,12 @@ contains
   end subroutine swd_readSwqi
 
   !--------------------------------------------------------------------------
-  ! swd_reassignHeightUsingModelCloud_sw
+  ! swd_setHeightWithModelCloud
   !--------------------------------------------------------------------------
-  subroutine swd_reassignHeightUsingModelCloud_sw(columnhr,obsSpaceData)
+  subroutine swd_setHeightWithModelCloud(columnhr,obsSpaceData)
     !
-    ! reassign the height of AMVs that satisfied conditions below:
-    !  - over ocean
-    !  - AMV height lower than specified height (default: 700 hPa)
-    !  - AMVs placed above the model cloud top
-    !  - the model cloud is defined by considering three variables: IWCR, LWCR, CLDR
-    !  - criteria:
-    !     LWCR or IWCR > 10-6 kg kg-1
-    !     CLDR         >    1 %
-    !     cloud should exist three consecutive model levels
-    !     model cloud top below specified height (default: 700 hPa)
-    !     consider only one cloud wihtin a column (default: suface - 700 hPa)
+    !:Purpose: Reassign the height of AMVs using model cloud information
     !
-    ! Adjusted height:
-    !  - the height of model top, middle and bottom (contoled by the namelist)
-
     implicit none
 
     !:Arguments
@@ -183,29 +170,25 @@ contains
     type(struct_obs),        intent(inout) :: obsSpaceData
 
     !:Locals
-    integer, parameter :: NLVLVALUE=5
-    integer, parameter :: maxNumLevels=200
-
     integer :: headerIndex
     integer :: bodyIndex, bodyIndex_u, bodyIndex_v
-    integer :: i_lev
     integer :: itrn, imet, ilsv, igav, ihav, ter_mer
-    integer :: n_amv, clyr, count, count_total, count_u, count_v, num_groups
-    integer :: i_ass, i_vco, i_vnm
+    integer :: n_amv, count, count_total, count_u, count_v, num_groups
+    integer :: obsAss, obsVco, obsVnm
     integer :: ierr, ilowlvl_M, ilowlvl_T, nlv_M, nlv_T
-    integer :: start_indices(9), end_indices(9), group_lengths(9)
-    integer :: levIndex, JDATA, nlev, IOBS, layerIndex, bufrCode
-    integer :: i_sat, n_sat, i_satname
+    integer :: levIndex, JDATA, nlev, IOBS, layerIndex2, layerIndex3, layerIndex4, bufrCode
+    integer :: satIndex, satTotal, satnameIndex
+    integer :: levIndexTop(9), levIndexBottom(9), group_lengths(9)
 
-    real(8) :: zlat, zlon, zlev, new_zlev, pressure, mod_cld_bottom, mod_cld_top, mod_cld_adjust
+    real(8) :: zlat, zlon, obsPress, newObsPress, pressure, modPressBottom, modPressTop, modPressAdjust
     real(8) :: ZPT
     real(8), pointer :: clw(:), ciw(:), cloudFraction(:), ctt(:), ctd(:), ces(:)
 
     character(len=9)  :: stnId
     character(len=4)  :: varLevel
     character(len=20) :: reassign_method
-    character(len=20), allocatable :: satmethod(:)  ! method to be used for swd_reassignHeightUsingModelCloud_sw (diag or adjust)
-    character(len=20), allocatable :: satname(:)    ! the list of satellite for swd_reassignHeightUsingModelCloud_se
+    character(len=20), allocatable :: satmethod(:)  ! method to be used for swd_setHeightWithModelCloud (diag or adjust)
+    character(len=20), allocatable :: satname(:)    ! the list of satellite for swd_setHeightWithModelCloud
     character(len=20), allocatable :: satswArray(:)
 
     logical, allocatable :: model_cloud(:)
@@ -216,12 +199,13 @@ contains
 
     ! Set default values for namelist NAMCLDSW parameters
     mdl_cld_sw           = .false.
-    pressure_upper_limit = 70000.0     ! Pa
-    pressure_lower_limit = 90000.0     ! Pa
-    cloud_water_limit    = 1.0D-06     ! 10-6 kg kg-1
-    cloud_fraction_limit = 0.01        ! 1%
-    height_adjust_ratio  = 0.5         ! how much the height to be lowered
+    pressure_upper_limit = 70000.0     ! Upper limit for AMVs to be reassigned (Pa)
+    pressure_lower_limit = 90000.0     ! Lower limit for AMVs to be reassigned (Pa)
+    cloud_water_limit    = 1.0D-06     ! Criteria for model cloud detection using LWCR or IWCR (kg kg-1)
+    cloud_fraction_limit = 0.01        ! Criteria for model cloud detection using CLDR (fraction)
+    height_adjust_ratio  = 0.5         ! the rate to adjust the height
                                        ! (e.g., 0:top, 0.5:middle, 1.0:bottom)
+    ! the name of satellite and the mode (DIAG or ADJUST)
     SATSW(:)  = ''
     SATSW(1)  ='METSAT8:DIAG'
     SATSW(2)  ='METSAT9:DIAG'
@@ -239,23 +223,23 @@ contains
 
     n_amv        = 0
 
-    Write (*,*) "Entering subroutine swd_reassignHeightUsingModelCloud_sw"
+    Write (*,*) "Entering subroutine swd_setHeightWithModelCloud"
 
     ! Read the namelist for SatWinds observations
     if (utl_isNamelistPresent('NAMCLDSW','./flnml')) then
       call utl_tmg_start(181,'low-level--readNML')
       read (utl_flnml, nml=NAMCLDSW, iostat=ierr)
-      if (ierr /= 0) call utl_abort('swd_reassignHeightUsingModelCloud_sw: Error reading namelist')
+      if (ierr /= 0) call utl_abort('swd_setHeightWithModelCloud: Error reading namelist')
       if (mmpi_myid == 0) write(*,nml=NAMCLDSW)
       call utl_tmg_stop(181)
     else
       write(*,*)
-      write(*,*) 'swd_reassignHeightUsingModelCloud_sw: NAMCLDSW is missing in the namelist. The default value will be taken.'
+      write(*,*) 'swd_setHeightWithModelCloud: NAMCLDSW is missing in the namelist. The default value will be taken.'
       write(*,nml=NAMCLDSW)
     end if
 
     if (.not. mdl_cld_sw) then
-      Write (*,*) 'swd_reassignHeightUsingModelCloud_sw: MDL_CLD_SW set FALSE. Exiting'
+      Write (*,*) 'swd_setHeightWithModelCloud: MDL_CLD_SW set FALSE. Exiting'
       RETURN
     end if
 
@@ -265,13 +249,13 @@ contains
     call obs_set_current_body_list( obsSpaceData, 'SW' )
 
     ! get satellite for reassignment
-    n_sat = getNumSats(maxSat,SATSW)
-    allocate(satname(n_sat))
-    allocate(satmethod(n_sat))
-    do i_sat = 1, n_sat
-      call utl_splitString(satsw(i_sat),':',satswArray)
-      satname(i_sat)   = satswArray(1)
-      satmethod(i_sat) = satswArray(2)
+    satTotal = getNumSats(maxSat,SATSW)
+    allocate(satname(satTotal))
+    allocate(satmethod(satTotal))
+    do satIndex = 1, satTotal
+      call utl_splitString(satsw(satIndex),':',satswArray)
+      satname(satIndex)   = satswArray(1)
+      satmethod(satIndex) = satswArray(2)
       deallocate(satswArray)
     end do
 
@@ -308,29 +292,29 @@ contains
       if ( bodyIndex < 0 ) exit BODYUV
 
       count_total = count_total + 1
-      new_zlev    = MPC_missingValue_R4
+      newObsPress = MPC_missingValue_R4
 
       ! Only process pressure level observations flagged to be assimilated
-      i_ass = obs_bodyElem_i ( obsSpaceData, OBS_ASS, bodyIndex )
-      i_vco = obs_bodyElem_i ( obsSpaceData, OBS_VCO, bodyIndex )
+      obsAss = obs_bodyElem_i ( obsSpaceData, OBS_ASS, bodyIndex )
+      obsVco = obs_bodyElem_i ( obsSpaceData, OBS_VCO, bodyIndex )
 
-      if( i_ass /= obs_assimilated .or. i_vco /= 2 ) cycle BODYUV
+      if( obsAss /= obs_assimilated .or. obsVco /= 2 ) cycle BODYUV
 
       headerIndex    = obs_bodyElem_i( obsSpaceData, OBS_HIND, bodyIndex )
 
-      i_vnm = obs_bodyElem_i( obsSpaceData, OBS_VNM, bodyIndex )
-      zlev  = obs_bodyElem_r( obsSpaceData, OBS_PPP, bodyIndex )
+      obsVnm   = obs_bodyElem_i( obsSpaceData, OBS_VNM, bodyIndex )
+      obsPress = obs_bodyElem_r( obsSpaceData, OBS_PPP, bodyIndex )
 
-      zlat  = obs_headElem_r(obsSpaceData,OBS_LAT,headerIndex)*MPC_DEGREES_PER_RADIAN_R8
-      zlon  = obs_headElem_r(obsSpaceData,OBS_LON,headerIndex)*MPC_DEGREES_PER_RADIAN_R8
-      !iqiv1 = obs_headelem_i(obsSpaceData,OBS_SWQ1,headerIndex) ! QI1
-      !iqiv2 = obs_headelem_i(obsSpaceData,OBS_SWQ2,headerIndex) ! QI2
-      imet  = obs_headElem_i(obsSpaceData,OBS_SWMT,headerIndex) ! 1:'IR', 2:'VIS', 3:'WV'
-      ilsv  = obs_headElem_i(obsSpaceData,OBS_SWLS,headerIndex) ! land sea mask
-      igav  = obs_headElem_i(obsSpaceData,OBS_SWGA,headerIndex) ! terrain type
-      ihav  = obs_headElem_i(obsSpaceData,OBS_SWHA,headerIndex) ! hgt_mth
+      zlat    = obs_headElem_r(obsSpaceData,OBS_LAT,headerIndex)*MPC_DEGREES_PER_RADIAN_R8
+      zlon    = obs_headElem_r(obsSpaceData,OBS_LON,headerIndex)*MPC_DEGREES_PER_RADIAN_R8
+      !iqiv1  = obs_headelem_i(obsSpaceData,OBS_SWQ1,headerIndex) ! QI1
+      !iqiv2  = obs_headelem_i(obsSpaceData,OBS_SWQ2,headerIndex) ! QI2
+      imet    = obs_headElem_i(obsSpaceData,OBS_SWMT,headerIndex) ! 1:'IR', 2:'VIS', 3:'WV'
+      ilsv    = obs_headElem_i(obsSpaceData,OBS_SWLS,headerIndex) ! land sea mask
+      igav    = obs_headElem_i(obsSpaceData,OBS_SWGA,headerIndex) ! terrain type
+      ihav    = obs_headElem_i(obsSpaceData,OBS_SWHA,headerIndex) ! hgt_mth
       ter_mer = obs_headElem_i(obsSpaceData,OBS_STYP,headerIndex)
-      stnId = obs_elem_c (obsSpaceData,'STID' ,headerIndex) ! Satellite ID
+      stnId   = obs_elem_c (obsSpaceData,'STID' ,headerIndex) ! Satellite ID
 
       itrn = ilsv
       if (igav == 1) itrn = 2
@@ -341,23 +325,23 @@ contains
       found_v = .false.
 
       ! apply criteria
-      i_satname = utl_findloc(satname,stnId(2:))
-      if ( i_satname == 0 ) cycle BODYUV
-      if ( zlev < pressure_upper_limit) cycle BODYUV ! above the upper limit pressure
-      if ( zlev > pressure_lower_limit) cycle BODYUV ! below the lower limit pressure
+      satnameIndex = utl_findloc(satname,stnId(2:))
+      if ( satnameIndex == 0 ) cycle BODYUV
+      if ( obsPress < pressure_upper_limit) cycle BODYUV ! above the upper limit pressure
+      if ( obsPress > pressure_lower_limit) cycle BODYUV ! below the lower limit pressure
       if ( imet == 3 )    cycle BODYUV
       if ( ter_mer == 1 ) cycle BODYUV ! only over ocean
 
       ! define the method to use for a satellite
-      reassign_method = satmethod(i_satname)
+      reassign_method = satmethod(satnameIndex)
 
-      if ( i_vnm == BUFR_NEUU ) then
+      if ( obsVnm == BUFR_NEUU ) then
 
         bodyIndex_u = bodyIndex
         found_u = .true.
         count_u = count_u + 1
 
-      else ! i_vnm == BUFR_NEVV
+      else ! obsVnm == BUFR_NEVV
 
         bodyIndex_v = bodyIndex
         found_v = .true.
@@ -378,16 +362,15 @@ contains
 
         model_cloud(:) = .false.
         ! loop to find out layers of model cloud
-        LOOP_col: do i_lev = nlv_T, 1, -1 ! from bottom to top
+        LOOP_col: do levIndex = nlv_T, 1, -1 ! from bottom to top
 
-          clyr = i_lev ! nlv_T-i_lev+1
-          pressure = col_getPressure(columnhr, clyr, headerIndex, 'TH')
+          pressure = col_getPressure(columnhr, levIndex, headerIndex, 'TH')
 
           if (pressure > pressure_upper_limit ) then
 
-            if ( ( clw(clyr) > cloud_water_limit .or. ciw(clyr) > cloud_water_limit ) .and. &
-                 ( cloudFraction(clyr) > cloud_fraction_limit ) ) then
-              model_cloud(i_lev) = .true.
+            if ( ( clw(levIndex) > cloud_water_limit .or. ciw(levIndex) > cloud_water_limit ) .and. &
+                 ( cloudFraction(levIndex) > cloud_fraction_limit ) ) then
+              model_cloud(levIndex) = .true.
             end if
 
           else
@@ -399,29 +382,29 @@ contains
         end do LOOP_col
 
         ! cehck how many clouds
-        call consecutive_true_lengths(model_cloud, size(start_indices), start_indices, end_indices, group_lengths, num_groups)
+        call consecutive_true_lengths(model_cloud, levIndexBottom, levIndexTop, group_lengths, num_groups)
 
-        ! find out model top, bottom, and adjusted height
+        ! find out model cloud top and bottom, and adjusted height when there is only one cloud layer whose thickness is more than 3 model levels
         if (num_groups == 1 .and. (group_lengths(1)) > 2 ) then
 
-          mod_cld_bottom = col_getPressure(columnhr, start_indices(1), headerIndex, 'TH')
-          mod_cld_top    = col_getPressure(columnhr, end_indices(1),   headerIndex, 'TH')
-          mod_cld_adjust = (1.0-height_adjust_ratio) * mod_cld_top + &
-                                height_adjust_ratio  * mod_cld_bottom
+          modPressBottom = col_getPressure(columnhr, levIndexBottom(1), headerIndex, 'TH')
+          modPressTop    = col_getPressure(columnhr, levIndexTop(1), headerIndex, 'TH')
+          modPressAdjust = (1.0-height_adjust_ratio) * modPressTop + &
+                                height_adjust_ratio  * modPressBottom
 
           ! if AMV height is higher than nidel cloud top (i.e. pressure is lower)
-          if ( zlev < mod_cld_top ) then
+          if ( obsPress < modPressTop ) then
 
             count = count + 1
 
             select case (trim(reassign_method))
             case ('ADJUST')
-              new_zlev = mod_cld_adjust
+              newObsPress = modPressAdjust
             case ('DIAG')
               ! do not adjust height but to get model cloud information
-              new_zlev = zlev
+              newObsPress = obsPress
             case default
-              call utl_abort('swd_reassignHeightUsingModelCloud_sw: Unsupported reassign method ' // trim(reassign_method) // 'select DIAG or ADJUST')
+              call utl_abort('swd_setHeightWithModelCloud: Unsupported reassign method ' // trim(reassign_method) // 'select DIAG or ADJUST')
             end select
 
             if (add_vars) then
@@ -430,15 +413,15 @@ contains
 
             if (found_u) then
               swd_ObsBody%obsFLG(bodyIndex_u)  = .true.
-              swd_ObsBody%obsPPP2(bodyIndex_u) = new_zlev
-              swd_ObsBody%obsPPP3(bodyIndex_u) = mod_cld_top
-              swd_ObsBody%obsPPP4(bodyIndex_u) = mod_cld_bottom
+              swd_ObsBody%obsPPP2(bodyIndex_u) = newObsPress
+              swd_ObsBody%obsPPP3(bodyIndex_u) = modPressTop
+              swd_ObsBody%obsPPP4(bodyIndex_u) = modPressBottom
             end if
             if (found_v) then
               swd_ObsBody%obsFLG(bodyIndex_v)  = .true.
-              swd_ObsBody%obsPPP2(bodyIndex_v) = new_zlev
-              swd_ObsBody%obsPPP3(bodyIndex_v) = mod_cld_top
-              swd_ObsBody%obsPPP4(bodyIndex_v) = mod_cld_bottom
+              swd_ObsBody%obsPPP2(bodyIndex_v) = newObsPress
+              swd_ObsBody%obsPPP3(bodyIndex_v) = modPressTop
+              swd_ObsBody%obsPPP4(bodyIndex_v) = modPressBottom
             end if
 
             ! find layer, obsLYR2, for vertical interpolation using obsPPP2
@@ -447,21 +430,23 @@ contains
             IOBS     = obs_bodyElem_i(obsSpaceData,OBS_HIND,JDATA)
             bufrCode = obs_bodyElem_i(obsSpaceData,OBS_VNM ,JDATA)
             varLevel = vnl_varLevelFromVarnum(bufrCode)
-            layerIndex = 1
+            layerIndex2 = 1
+            layerIndex3 = 1
+            layerIndex4 = 1
             nlev=COL_GETNUMLEV(columnhr,varLevel)
             do levIndex = 2,NLEV - 1
               ZPT = col_getPressure(columnhr,levIndex,IOBS,varLevel)
-              if ( new_zlev > ZPT )       layerIndex2 = levIndex
-              if ( mod_cld_top > ZPT )    layerIndex3 = levIndex
-              if ( mod_cld_bottom > ZPT ) layerIndex4 = levIndex
+              if ( newObsPress > ZPT )    layerIndex2 = levIndex
+              if ( modPressTop > ZPT )    layerIndex3 = levIndex
+              if ( modPressBottom > ZPT ) layerIndex4 = levIndex
             end do
             swd_ObsBody%obsLYR2(bodyIndex) = layerIndex2
             swd_ObsBody%obsLYR3(bodyIndex) = layerIndex3
             swd_ObsBody%obsLYR4(bodyIndex) = layerIndex4
 
             if (print_debug) then
-              if (found_u) write(*,'(A10,A10,2(I8,2x),4(F9.2,2x))') 'mdlcld0U', stnId, headerIndex, bodyIndex_u, zlat, zlon, zlev/100., new_zlev/100., mod_cld_bottom, mod_cld_top
-              if (found_v) write(*,'(A10,A10,2(I8,2x),4(F9.2,2x))') 'mdlcld0V', stnId, headerIndex, bodyIndex_v, zlat, zlon, zlev/100., new_zlev/100., mod_cld_bottom, mod_cld_top
+              if (found_u) write(*,'(A10,A10,2(I8,2x),4(F9.2,2x))') 'mdlcld0U', stnId, headerIndex, bodyIndex_u, zlat, zlon, obsPress/100., newObsPress/100., modPressBottom, modPressTop
+              if (found_v) write(*,'(A10,A10,2(I8,2x),4(F9.2,2x))') 'mdlcld0V', stnId, headerIndex, bodyIndex_v, zlat, zlon, obsPress/100., newObsPress/100., modPressBottom, modPressTop
             end if
 
           end if
@@ -483,20 +468,25 @@ contains
 
   contains
 
-    subroutine consecutive_true_lengths(arr, ndim, starts, ends, lengths, count)
+    subroutine consecutive_true_lengths(arr, starts, ends, lengths, count)
       !
       !:Purpose: calculate the lengths, starting indices, and ending indices of consecutive true values in a logical array.
       !
       implicit none
 
       ! Arguments:
-      logical, intent(in)  :: arr(:)
-      integer, intent(in)  :: ndim
-      integer, intent(out) :: lengths(ndim), starts(ndim), ends(ndim)
-      integer, intent(out) :: count
+      logical, intent(in)  :: arr(:)     ! Input array
+      integer, intent(out) :: lengths(:) ! Array stroing the length of each true segmente
+      integer, intent(out) :: starts(:)  ! Array stroing the upper index of each true segment
+      integer, intent(out) :: ends(:)    ! Array stroing the lower index of each true segment
+      integer, intent(out) :: count      ! Total number of true segments found
 
       ! Locals:
       integer :: i, start_idx, end_idx
+      integer :: arrSize, dimSize
+
+      arrSize = size(arr)
+      dimSize = size(lengths)
 
       count      = 0
       start_idx  = -1
@@ -505,7 +495,7 @@ contains
       ends(:)    = -1
       lengths(:) = -1
 
-      do i = size(arr), 1, -1
+      do i = arrSize, 1, -1
 
         if (arr(i)) then
           if (start_idx == -1) then
@@ -515,6 +505,9 @@ contains
         else
           if (start_idx /= -1) then
             count          = count + 1
+            if (count > dimSize) then
+              call utl_abort('consecutive_true_lengths: there are too many true segments')
+            end if
             starts(count)  = start_idx
             ends(count)    = end_idx
             lengths(count) = start_idx - end_idx + 1
@@ -526,6 +519,9 @@ contains
 
       if (start_idx /= -1) then
         count          = count + 1
+        if (count > dimSize) then
+          call utl_abort('consecutive_true_lengths: there are too many true segments')
+        end if
         starts(count)  = start_idx
         ends(count)    = end_idx
         lengths(count) = start_idx - end_idx + 1
@@ -533,18 +529,20 @@ contains
 
     end subroutine consecutive_true_lengths
 
-  end subroutine swd_reassignHeightUsingModelCloud_sw
+  end subroutine swd_setHeightWithModelCloud
 
   !--------------------------------------------------------------------------
   ! swd_allocate_obsBody
   !--------------------------------------------------------------------------
   subroutine swd_allocate_obsBody(obsSpaceData)
     !
-    !:Purpose: initialize variablese used in swd_reassignHeightUsingModelCloud_sw
+    !:Purpose: initialize variablese used in swd_setHeightWithModelCloud
     !
 
+    ! Arguments:
     type(struct_obs),        intent(inout) :: obsSpaceData
 
+    ! Locals:
     integer :: bodyIndexFirstSW, bodyIndexLastSW
     integer :: bodyIndex
 
@@ -570,14 +568,15 @@ contains
     allocate(swd_ObsBody%obsPPP4(bodyIndexFirstSW:bodyIndexLastSW))
 
     allocate(swd_ObsBody%obsLYR2(bodyIndexFirstSW:bodyIndexLastSW))
-    !allocate(swd_ObsBody%obsLYR3(bodyIndexFirstSW:bodyIndexLastSW))
-    !allocate(swd_ObsBody%obsLYR4(bodyIndexFirstSW:bodyIndexLastSW))
+    allocate(swd_ObsBody%obsLYR3(bodyIndexFirstSW:bodyIndexLastSW))
+    allocate(swd_ObsBody%obsLYR4(bodyIndexFirstSW:bodyIndexLastSW))
 
     allocate(swd_ObsBody%obsOMP2(bodyIndexFirstSW:bodyIndexLastSW))
-    !allocate(swd_ObsBody%obsOMP3(bodyIndexFirstSW:bodyIndexLastSW))
-    !allocate(swd_ObsBody%obsOMP4(bodyIndexFirstSW:bodyIndexLastSW))
+    allocate(swd_ObsBody%obsOMP3(bodyIndexFirstSW:bodyIndexLastSW))
+    allocate(swd_ObsBody%obsOMP4(bodyIndexFirstSW:bodyIndexLastSW))
 
     swd_ObsBody%allocated = .true.
+
     ! initialization
     swd_ObsBody%obsFLG(:) = .false.
 
@@ -586,12 +585,12 @@ contains
     swd_ObsBody%obsPPP4(:) = MPC_missingValue_R4
 
     swd_ObsBody%obsLYR2(:) = -1
-    !swd_ObsBody%obsLYR3(:) = -1
-    !swd_ObsBody%obsLYR4(:) = -1
+    swd_ObsBody%obsLYR3(:) = -1
+    swd_ObsBody%obsLYR4(:) = -1
 
     swd_ObsBody%obsOMP2(:) = MPC_missingValue_R4
-    !swd_ObsBody%obsOMP3(:) = MPC_missingValue_R4
-    !swd_ObsBody%obsOMP4(:) = MPC_missingValue_R4
+    swd_ObsBody%obsOMP3(:) = MPC_missingValue_R4
+    swd_ObsBody%obsOMP4(:) = MPC_missingValue_R4
    
   end subroutine swd_allocate_obsBody
 
@@ -607,11 +606,11 @@ contains
     deallocate(swd_ObsBody%obsPPP3)
     deallocate(swd_ObsBody%obsPPP4)
     deallocate(swd_ObsBody%obsLYR2)
-    !deallocate(swd_ObsBody%obsLYR3)
-    !deallocate(swd_ObsBody%obsLYR4)
+    deallocate(swd_ObsBody%obsLYR3)
+    deallocate(swd_ObsBody%obsLYR4)
     deallocate(swd_ObsBody%obsOMP2)
-    !deallocate(swd_ObsBody%obsOMP3)
-    !deallocate(swd_ObsBody%obsOMP4)
+    deallocate(swd_ObsBody%obsOMP3)
+    deallocate(swd_ObsBody%obsOMP4)
 
     swd_ObsBody%allocated = .false.
 
