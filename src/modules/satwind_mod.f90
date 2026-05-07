@@ -19,7 +19,7 @@ module satWind_mod
   private
 
   ! public types
-  public :: swd_obsBody, struct_swdObsBody
+  public :: swd_obsBody, swd_structObsBody
 
   ! Public procedures
   public :: swd_readSwqi
@@ -27,7 +27,6 @@ module satWind_mod
   public :: swd_allocate_obsBody
   public :: swd_deallocate_obsBody
   public :: swd_writeInfo
-  public :: getNumSats
 
   ! Constants (private)
   integer, parameter :: maxSat = 99
@@ -44,29 +43,28 @@ module satWind_mod
   real(8) :: height_adjust_ratio        ! the ratio to adjust the AMV height (e.g. 0: top, 0.5: middle, 1.0: bottom)
   character(len=20) :: satsw(maxSat)    ! the configuration for swd_reassignHeightUsingModelCloud_sw
 
-  type struct_swdObsBody
+  type swd_structObsBody
 
-      logical :: allocated = .false.
+    logical :: allocated = .false.
 
-      logical, allocatable :: obsFLG(:)  ! indicate whether to use re-assigned height
+    logical, allocatable :: obsFLG(:)  ! indicate whether to use re-assigned height
 
-      real(8), allocatable :: obsPPP2(:) ! re-assigned height
-      real(8), allocatable :: obsPPP3(:) ! model cloud top height
-      real(8), allocatable :: obsPPP4(:) ! model cloud bottom height
+    real(8), allocatable :: obsPPP2(:) ! re-assigned height
+    real(8), allocatable :: obsPPP3(:) ! model cloud top height
+    real(8), allocatable :: obsPPP4(:) ! model cloud bottom height
 
-      integer, allocatable :: obsLYR2(:) ! Index of analysis/model level above re-assigned
-                                                     ! height of observ'n
-      !integer, allocatable :: obsLYR3(:)
-      !integer, allocatable :: obsLYR4(:)
+    integer, allocatable :: obsLYR2(:) ! Index of analysis/model level above re-assigned height of observ'n
+    integer, allocatable :: obsLYR3(:)
+    integer, allocatable :: obsLYR4(:)
 
-      real(8),  allocatable :: obsOMP2(:)   ! OmP at the re-assigned height
-      !real(8), allocatable :: obsOMP3(:)   ! Omp at model cloud top height
-      !real(8), allocatable :: obsOMP4(:)   ! Omp at model cloud bottom height
+    real(8), allocatable :: obsOMP2(:) ! OmP at the re-assigned height
+    real(8), allocatable :: obsOMP3(:) ! Omp at model cloud top height
+    real(8), allocatable :: obsOMP4(:) ! Omp at model cloud bottom height
 
-  end type struct_swdObsBody
+  end type swd_structObsBody
 
   ! public module variables
-  type(struct_swdObsBody) :: swd_obsBody
+  type(swd_structObsBody) :: swd_obsBody
 
 contains
 
@@ -453,9 +451,13 @@ contains
             nlev=COL_GETNUMLEV(columnhr,varLevel)
             do levIndex = 2,NLEV - 1
               ZPT = col_getPressure(columnhr,levIndex,IOBS,varLevel)
-              if ( new_zlev > ZPT ) layerIndex = levIndex
+              if ( new_zlev > ZPT )       layerIndex2 = levIndex
+              if ( mod_cld_top > ZPT )    layerIndex3 = levIndex
+              if ( mod_cld_bottom > ZPT ) layerIndex4 = levIndex
             end do
-            swd_ObsBody%obsLYR2(bodyIndex) = layerIndex
+            swd_ObsBody%obsLYR2(bodyIndex) = layerIndex2
+            swd_ObsBody%obsLYR3(bodyIndex) = layerIndex3
+            swd_ObsBody%obsLYR4(bodyIndex) = layerIndex4
 
             if (print_debug) then
               if (found_u) write(*,'(A10,A10,2(I8,2x),4(F9.2,2x))') 'mdlcld0U', stnId, headerIndex, bodyIndex_u, zlat, zlon, zlev/100., new_zlev/100., mod_cld_bottom, mod_cld_top
@@ -648,7 +650,6 @@ contains
                                     swd_ObsBody%obsPPP3(bodyIndex)/100., &
                                     swd_ObsBody%obsPPP4(bodyIndex)/100., &
                                     swd_ObsBody%obsOMP2(bodyIndex)
-    !write(*,*) 'model_cloud: ', swd_ObsBody%obsPPP2(bodyIndex)/100., swd_ObsBody%obsPPP3(bodyIndex)/100., swd_ObsBody%obsPPP4(bodyIndex)/100.
 
   end subroutine
 

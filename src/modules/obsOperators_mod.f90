@@ -331,7 +331,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
     real(8), allocatable :: geopotential(:)
     real(8) :: heightSfc(1), geopotentialSfc(1)
 
-    if (.not.beSilent) write(*,*) 'Entering subroutine oop_ppp_nl' !, destObsColumn
+    if (.not.beSilent) write(*,*) 'Entering subroutine oop_ppp_nl'
 
     zexp = MPC_RGAS_DRY_AIR_R8 * temperatureLapseRate / ec_rg
 
@@ -421,9 +421,11 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
       end if
 
       ! print out auxiliary information for AMV height reassignement routine
-      if (swd_ObsBody%allocated) then
-        if (swd_ObsBody%obsFLG(bodyIndex)) then
-          call swd_writeInfo(obsSpaceData,headerIndex,bodyIndex)
+      if (cdfam == 'SW' ) then
+        if (swd_ObsBody%allocated) then
+          if (swd_ObsBody%obsFLG(bodyIndex)) then
+            call swd_writeInfo(obsSpaceData,headerIndex,bodyIndex)
+          end if
         end if
       end if
 
@@ -2169,7 +2171,6 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
                end if
                bufrCode = obs_bodyElem_i(obsSpaceData,OBS_VNM,bodyIndex)
                varLevel = vnl_varLevelFromVarnum(bufrCode)
-               !layerIndex   = obs_bodyElem_i(obsSpaceData,OBS_LYR,bodyIndex)
                levIndexTop  = layerIndex + col_getOffsetFromVarno(columnTrlOnAnlIncLev,bufrCode)
                levIndexBot  = levIndexTop+1
                ZPT    = col_getPressure(columnTrlOnAnlIncLev,layerIndex  ,headerIndex,varLevel)
@@ -2992,7 +2993,6 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
                end if
                bufrCode = obs_bodyElem_i(obsSpaceData,OBS_VNM,bodyIndex)
                varLevel = vnl_varLevelFromVarnum(bufrCode)
-               !layerIndex   = obs_bodyElem_i(obsSpaceData,OBS_LYR,bodyIndex)
                levIndexTop  = layerIndex  + col_getOffsetFromVarno(columnTrlOnAnlIncLev,bufrCode)
                levIndexBot  = levIndexTop+1
                ZPT  = col_getPressure(columnTrlOnAnlIncLev,layerIndex,headerIndex,varLevel)
