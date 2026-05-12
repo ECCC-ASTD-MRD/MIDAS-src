@@ -4077,12 +4077,9 @@ contains
     obsLon = real(obs_headElem_r(obsSpaceData, OBS_LON, headerIndex),4)
 
     ! Convert lat/lon to degrees
-    ! TODO: simplify the floating point precision conversions
-    !    obsLon = obsLon * MPC_DEGREES_PER_RADIAN_R4
-    !    obsLat = obsLat * MPC_DEGREES_PER_RADIAN_R4
-    obsLon = real( real(obsLon,8) * MPC_DEGREES_PER_RADIAN_R8,4)
+    obsLon = obsLon * MPC_DEGREES_PER_RADIAN_R4
     if (obsLon > 180.) obsLon = obsLon - 360.
-    obsLat = real( real(obsLat,8) * MPC_DEGREES_PER_RADIAN_R8,4)
+    obsLat = obsLat * MPC_DEGREES_PER_RADIAN_R4
 
     ! STEP 1: READ MT, GL and MG from the FST FILE
     readGlaceMask = .true.
@@ -4366,12 +4363,9 @@ contains
     obsLon = real(obs_headElem_r(obsSpaceData, OBS_LON, headerIndex),4)
 
     ! Convert lat/lon to degrees
-    ! TODO: simplify the floating point precision conversions
-    !    obsLon = obsLon * MPC_DEGREES_PER_RADIAN_R4
-    !    obsLat = obsLat * MPC_DEGREES_PER_RADIAN_R4
-    obsLon = real( real(obsLon,8) * MPC_DEGREES_PER_RADIAN_R8,4)
+    obsLon = obsLon * MPC_DEGREES_PER_RADIAN_R4
     if (obsLon > 180.) obsLon = obsLon - 360.
-    obsLat = real( real(obsLat,8) * MPC_DEGREES_PER_RADIAN_R8,4)
+    obsLat = obsLat * MPC_DEGREES_PER_RADIAN_R4
 
     ! Allocate space for arrays holding values on mesh grid pts.
     allocate(latmesh(mxlat*mxlon))

@@ -1155,17 +1155,11 @@ contains
             ! apply the inflation factor to all Anl members (in place)
             if (factorRTPS > 0.0D0) then
               do memberIndex = 1, nEns
-                ! TODO: We should simplify the floating point precision conversions by using
-                !      memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) =  &
-                !           factorRTPS *  &
-                !           ( memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) -  &
-                !             meanAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) ) +  &
-                !           meanAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex)
                 memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) =  &
-                     real( factorRTPS *  &
-                           real(memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) -  &
-                                meanAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex),8) +  &
-                           real(meanAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex),8), 4)
+                     factorRTPS *  &
+                     ( memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) -  &
+                       meanAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) ) +  &
+                       meanAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex)
               end do ! memberIndex
             end if ! factorRTPS > 0
           end do ! stepIndex
@@ -1450,13 +1444,9 @@ contains
 
             ! Add perturbation to member
             do stepIndex = 1, numStep
-              ! TODO: simplify the floating point precision conversions
-              !      memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) =  &
-              !           memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) +  &
-              !           real(perturbation_ptr(lonIndex, latIndex, varLevIndex),4)
               memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) =  &
-                   real( real(memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex),8) +  &
-                              perturbation_ptr(lonIndex, latIndex, varLevIndex), 4)
+                   memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) +  &
+                   real(perturbation_ptr(lonIndex, latIndex, varLevIndex),4)
             end do ! stepIndex
 
           end do ! lonIndex
@@ -1472,13 +1462,9 @@ contains
         do lonIndex = myLonBeg, myLonEnd
           do stepIndex = 1, numStep
             do memberIndex = 1, nEns
-              ! TODO: simplify the floating point precision conversions
-              !      memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) =  &
-              !           memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) -  &
-              !           real(perturbationMean(lonIndex, latIndex, varLevIndex),4)
               memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) =  &
-                   real( real(memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex),8) -  &
-                              perturbationMean(lonIndex, latIndex, varLevIndex), 4)
+                   memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) -  &
+                   real(perturbationMean(lonIndex, latIndex, varLevIndex),4)
             end do ! memberIndex
           end do ! stepIndex
         end do ! lonIndex

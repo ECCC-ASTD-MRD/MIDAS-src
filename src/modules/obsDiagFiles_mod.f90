@@ -108,8 +108,8 @@ module obsDiagFiles_mod
     integer                :: tovsFileNameListSize
     character(len=codtyp_name_length) :: tovsFileNameList(30)
     character(len=codtyp_name_length) :: fileName
-    logical                :: shouldWriteDiagSqlFiles 
-     
+    logical                :: shouldWriteDiagSqlFiles
+
     ! Initial setup
     call diaf_readNML()
 
@@ -736,9 +736,7 @@ module obsDiagFiles_mod
           do memberIndex = ensObs_opt%firstMember, ensObs_opt%numMembers
             ENSOBSTRL = ensObs_opt%Yb_r4(memberIndex,bodyIndex)
             if (ensObs_opt%meanRemoved) then
-              ! TODO: simplify the floating point precision conversions
-              !    ENSOBSTRL = ENSOBSTRL + real(ensObs_opt%meanYb(bodyIndex),4) ! Yb_r4 has mean removed, so add back
-              ENSOBSTRL = real( real(ENSOBSTRL,8) + ensObs_opt%meanYb(bodyIndex), 4) ! Yb_r4 has mean removed, so add back
+              ENSOBSTRL = ENSOBSTRL + real(ensObs_opt%meanYb(bodyIndex),4) ! Yb_r4 has mean removed, so add back
             end if
             call fSQL_bind_param(stmt, param_index = 1, int_var  = idData)
             call fSQL_bind_param(stmt, param_index = 2, int_var  = idObs)

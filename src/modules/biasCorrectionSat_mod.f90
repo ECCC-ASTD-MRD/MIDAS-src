@@ -3009,12 +3009,7 @@ contains
               idim = idim + 1
               LineVec(idim) = predictor(jPred1)
             end do
-            ! TODO: simplify the floating point precision conversions
-            ! This should be
-            !       Matrix(chanindx,:,:) = Matrix(chanindx,:,:) + dot_product(LineVec,LineVec) * lambda
-            ! but we use this formulation to avoid affecting the results
-            lineVecTmp(1,:) = LineVec(:)
-            Matrix(chanindx,:,:) = Matrix(chanindx,:,:) + matmul(transpose(LineVecTmp),LineVecTmp) * lambda
+            Matrix(chanindx,:,:) = Matrix(chanindx,:,:) + dot_product(LineVec,LineVec) * lambda
             Vector(chanIndx,:) =  Vector(chanIndx,:) + LineVec(:) * OmF  * lambda
           end if
         end do BODY2
