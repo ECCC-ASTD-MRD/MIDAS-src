@@ -15,7 +15,7 @@
    mpiDistribution       = 'ROUNDROBIN'
 /
  &namEnsPostProcModule
-   alphaRTPP             = 0.40D0
+   alphaRTPP             = 0.4
    alphaRTPS             = 0.80D0
    alphaRandomPert       = 0.25D0
    imposeSaturationLimit = .true.
@@ -71,7 +71,7 @@
    ANLVAR(5)   ='P0'
    ANLVAR(6)   ='TG'
 /
- &NAMTOV   
+ &NAMTOV
    CSATID(1)        = 'AQUA',
    CINSTRUMENTID(1) = 'AIRS',
    CSATID(2)        = 'METOP-2',
@@ -161,7 +161,7 @@
 /
  &NAMSQLradar
   listElem="21036"
-  sqlNull=" and obsvalue is not null "  
+  sqlNull=" and obsvalue is not null "
 /
  &namSQLInsert
   itemInsertList(1)=11215

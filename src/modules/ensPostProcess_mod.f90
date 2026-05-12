@@ -90,7 +90,7 @@ contains
     integer  :: numBits   ! number of bits when writing ensemble mean and spread
     integer  :: numBits2D ! number of bits when writing ensemble mean and spread for 2D surface variables
     real(8)  :: alphaRTPS            ! RTPS coefficient (between 0 and 1; 0 means no relaxation)
-    real(8)  :: alphaRTPP            ! RTPP coefficient (between 0 and 1; 0 means no relaxation)
+    real(4)  :: alphaRTPP            ! RTPP coefficient (between 0 and 1; 0 means no relaxation)
     real(8)  :: alphaRandomPert      ! Random perturbation additive inflation coeff (0->1)
     real(8)  :: alphaRandomPertSubSample ! Random pert. additive inflation coeff for medium-range fcsts
     real(8)  :: weightRecenter(vco_maxNumLevels)  ! weight applied to recentering increment (between 0 and 1; 0 means no recentering)
@@ -186,7 +186,7 @@ contains
     recenterSubSample        = .true.
     recenterSubSampleUnPert  = .true.
     alphaRTPS                =  0.0D0
-    alphaRTPP                =  0.0D0
+    alphaRTPP                =  0.0
     alphaRandomPert          =  0.0D0
     alphaRandomPertSubSample =  -1.0D0
     huLimitsBeforeRecenter   = .true.
@@ -254,7 +254,7 @@ contains
     end if
 
     if (alphaRTPS < 0.0D0) alphaRTPS = 0.0D0
-    if (alphaRTPP < 0.0D0) alphaRTPP = 0.0D0
+    if (alphaRTPP < 0.0) alphaRTPP = 0.0
     if (alphaRandomPert < 0.0D0) alphaRandomPert = 0.0D0
     if (alphaRandomPertSubSample < 0.0D0) alphaRandomPertSubSample = 0.0D0
     if (numMembersToRecenter == -1) numMembersToRecenter = nEns ! default behaviour
@@ -1191,7 +1191,7 @@ contains
     type(struct_ens), intent(inout) :: ensembleTrl
     type(struct_gsv), intent(in)    :: stateVectorMeanAnl
     type(struct_gsv), intent(in)    :: stateVectorMeanTrl
-    real(8)         , intent(in)    :: alphaRTPP
+    real(4)         , intent(in)    :: alphaRTPP
 
     ! Locals:
     integer :: varLevIndex, latIndex, lonIndex, stepIndex, memberIndex
@@ -1217,24 +1217,14 @@ contains
             ! apply RTPP to all Anl members (in place)
             ! member_anl = mean_anl + (1-a)*(member_anl-mean_anl) + a*(member_trl-mean_trl)
             do memberIndex = 1, nEns
-              ! TODO: We should simplify the floating point precision conversions by using
-              !         memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) =  &
-              !              meanAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) + &
-              !              (1.00 - real(alphaRTPP,4)) * &
-              !              ( memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) -  &
-              !                meanAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) ) +  &
-              !              real(alphaRTPP,4) * &
-              !              ( memberTrl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) -  &
-              !                meanTrl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) )
-              ! or declaring 'alphaRTPP' as a 'real(4)'
-              memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) =                       &
-                   real( real(meanAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex),8) +      &
-                         (1.0D0 - alphaRTPP) *                                                  &
-                         real(memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) -  &
-                              meanAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex)  ,8) +  &
-                         alphaRTPP *                                                            &
-                         real(memberTrl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) -  &
-                              meanTrl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex)  ,8), 4)
+              memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) =  &
+                   meanAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) + &
+                   (1.0 - alphaRTPP) * &
+                   ( memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) -  &
+                     meanAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) ) +  &
+                   alphaRTPP * &
+                   ( memberTrl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) -  &
+                     meanTrl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) )
             end do ! memberIndex
           end do ! stepIndex
         end do ! lonIndex

@@ -14,13 +14,13 @@
    rejectRadNearSfc         = .false.
    obsTimeInterpType        = 'LINEAR'
    mpiDistribution          = 'ROUNDROBIN'
-   randomShuffleSubEns      = .true. 
+   randomShuffleSubEns      = .true.
    numRetainedEigen         = 5
    debug                    = .false.
    readEnsObsFromFile       = .true.
 /
  &namEnsPostProcModule
-   alphaRTPP                = 0.00D0
+   alphaRTPP                = 0.0
    alphaRTPS                = 0.00D0
    alphaRandomPert          = 0.00D0
    alphaRandomPertSubSample = 0.00D0
@@ -79,7 +79,7 @@
    ANLVAR(5)   ='P0'
    ANLVAR(6)   ='TG'
 /
- &NAMTOV   
+ &NAMTOV
    CSATID(1)        = 'AQUA',
    CINSTRUMENTID(1) = 'AIRS',
    CSATID(2)        = 'METOP-2',
@@ -169,7 +169,7 @@
 /
  &NAMSQLradar
   listElem="21036"
-  sqlNull=" and obsvalue is not null "  
+  sqlNull=" and obsvalue is not null "
 /
  &namSQLInsert
   itemInsertList(1)=11215
