@@ -2082,10 +2082,7 @@ CONTAINS
     do obsIndex = 1, ensObs%numObs
       sigObs = real(obs_bodyElem_r(ensObs%obsSpaceData, OBS_OER, obsIndex), 4)
       do memberIndex = 1, ensObs%numMembers
-        ! TODO: simplify the floating point precision conversions
-        !    ensObs%randPert_r4(memberIndex,obsIndex) = sigObs * real(rng_gaussian(),4)
-        ! or rng_gaussian() could also provide a 'real(4)' directly.
-        ensObs%randPert_r4(memberIndex,obsIndex) = real( real(sigObs,8) * rng_gaussian(), 4)
+        ensObs%randPert_r4(memberIndex,obsIndex) = sigObs * rng_gaussian_r4()
       end do
 
       meanRandPert = sum(ensObs%randPert_r4(:,obsIndex)) / real(ensObs%numMembers,4)
