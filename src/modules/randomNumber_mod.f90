@@ -61,9 +61,9 @@ contains
     initialized = .true.
 
     if (.not.beSilent) write(*,*) 'rng_setup: done using seed = ', seed
- 
+
   end subroutine rng_setup
-  
+
   !--------------------------------------------------------------------------
   ! rng_Gaussian
   !--------------------------------------------------------------------------
@@ -107,9 +107,9 @@ contains
 
     ! Result:
     real(8) :: randomNumberUniform
-    
+
     randomNumberUniform = DRan_generic_stream(randomStream)
-    
+
   end function rng_uniform
-  
+
 end module randomNumber_mod
