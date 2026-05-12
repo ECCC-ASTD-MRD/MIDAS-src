@@ -556,13 +556,18 @@ contains
 
     ! SatWinds
     if ( filterObsAndInitOer ) then
-      call swd_setHeightWithModelCloud(columnTrlOnTrlLev,obsSpaceData)
+      call swd_init()
+      call swd_detectModelCloud(columnTrlOnTrlLev,obsSpaceData)
       call oer_sw(columnTrlOnTrlLev,obsSpaceData)
     else
       if ( mmpi_myid == 0 .and. .not. beSilent ) write(*,*) 'inn_computeInnovation: skip oer_sw'
     end if
 
     call oop_ppp_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, 'SW', destObsColumn)
+
+    if ( filterObsAndInitOer ) then
+      call swd_setHeightWithModelCloud(obsSpaceData)
+    end if
 
     ! Surface (SF, UA, SC, GP and RA families)
     call oop_sfc_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, 'SF', destObsColumn)

@@ -321,6 +321,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
     ! Locals:
     integer :: headerIndex,bodyIndex,ilyr
     integer :: iass,ixtr,ivco,bufrCode,nlev_T
+    integer :: swIdx
     real(8) :: zvar,zwb,zwt,zexp
     real(8) :: zpt,zpb,zomp,ztvg
     real(8) :: zlev
@@ -358,14 +359,6 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
 
         ! Process all data within the domain of the model
         ilyr = obs_bodyElem_i(obsSpaceData,OBS_LYR,bodyIndex)
-        if (cdfam == 'SW' ) then
-          if (swd_ObsBody%allocated) then
-            if (swd_obsBody%obsFLG(bodyIndex)) then
-              zlev = swd_ObsBody%obsPPP2(bodyIndex) ! using adjusted height
-              ilyr = swd_ObsBody%obsLYR2(bodyIndex)
-            end if
-          end if
-        end if
         varName = vnl_varNameFromVarnum(bufrCode)
         varLevel = vnl_varLevelFromVarnum(bufrCode)
         zpt= col_getPressure(columnTrlOnTrlLev,ilyr  ,headerIndex,varLevel)
@@ -392,10 +385,20 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
         end if
         zomp = zvar-(zwb*trlValueBot+zwt*trlValueTop)
         call obs_bodySet_r(obsSpaceData,destObsColumn,bodyIndex,zomp)
+        ! compute omp for SW at alternative heights
         if (cdfam == 'SW' ) then
           if (swd_ObsBody%allocated) then
             if (swd_ObsBody%obsFLG(bodyIndex)) then
-              swd_ObsBody%obsOMP2(bodyIndex) = zomp
+              do swIdx = 1, 3
+                zpt = col_getPressure(columnTrlOnTrlLev,swd_ObsBody%obsLYR(swIdx,bodyIndex)  ,headerIndex,varLevel)
+                zpb = col_getPressure(columnTrlOnTrlLev,swd_ObsBody%obsLYR(swIdx,bodyIndex)+1,headerIndex,varLevel)
+                zwb = log(swd_ObsBody%obsPPP(swIdx,bodyIndex)/zpt)/log(zpb/zpt)
+                zwt = 1.d0 - zwb
+                col_ptr=>col_getColumn(columnTrlOnTrlLev,headerIndex,varName)
+                trlValueBot=col_ptr(swd_ObsBody%obsLYR(swIdx,bodyIndex)+1)
+                trlValueTop=col_ptr(swd_ObsBody%obsLYR(swIdx,bodyIndex)  )
+                swd_ObsBody%obsOMP(swIdx,bodyIndex) = zvar-(zwb*trlValueBot+zwt*trlValueTop)
+              end do
             end if
           end if
         end if
@@ -418,15 +421,6 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
           call obs_bodySet_r(obsSpaceData,destObsColumn,bodyIndex,zomp)
         end if
 
-      end if
-
-      ! print out auxiliary information for AMV height reassignement routine
-      if (cdfam == 'SW' ) then
-        if (swd_ObsBody%allocated) then
-          if (swd_ObsBody%obsFLG(bodyIndex)) then
-            call swd_writeInfo(obsSpaceData,headerIndex,bodyIndex)
-          end if
-        end if
       end if
 
     end do body
@@ -2163,9 +2157,9 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
                layerIndex   = obs_bodyElem_i(obsSpaceData,OBS_LYR,bodyIndex)
                if (list_family(index_family) == 'SW' ) then
                  if (swd_ObsBody%allocated) then
-                   if (swd_ObsBody%obsFLG(bodyIndex)) then
-                     ZLEV       = swd_ObsBody%obsPPP2(bodyIndex)
-                     layerIndex = swd_ObsBody%obsLYR2(bodyIndex)
+                   if (swd_ObsBody%obsUseNewHeight(bodyIndex)) then
+                     ZLEV       = swd_ObsBody%obsPPP(1,bodyIndex)
+                     layerIndex = swd_ObsBody%obsLYR(1,bodyIndex)
                    end if
                  end if
                end if
@@ -2985,9 +2979,9 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
                layerIndex = obs_bodyElem_i(obsSpaceData,OBS_LYR,bodyIndex)
                if (list_family(index_family) == 'SW' ) then
                  if (swd_ObsBody%allocated) then
-                   if (swd_ObsBody%obsFLG(bodyIndex)) then
-                     ZLEV       = swd_ObsBody%obsPPP2(bodyIndex)
-                     layerIndex = swd_ObsBody%obsLYR2(bodyIndex)   
+                   if (swd_ObsBody%obsUseNewHeight(bodyIndex)) then
+                     ZLEV       = swd_ObsBody%obsPPP(1,bodyIndex)
+                     layerIndex = swd_ObsBody%obsLYR(1,bodyIndex)
                    end if
                  end if
                end if
