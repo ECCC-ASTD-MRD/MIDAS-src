@@ -89,7 +89,7 @@ contains
     integer  :: numMembersToRecenter   ! number of members that get recentered on supplied analysis
     integer  :: numBits   ! number of bits when writing ensemble mean and spread
     integer  :: numBits2D ! number of bits when writing ensemble mean and spread for 2D surface variables
-    real(8)  :: alphaRTPS            ! RTPS coefficient (between 0 and 1; 0 means no relaxation)
+    real(4)  :: alphaRTPS            ! RTPS coefficient (between 0 and 1; 0 means no relaxation)
     real(4)  :: alphaRTPP            ! RTPP coefficient (between 0 and 1; 0 means no relaxation)
     real(8)  :: alphaRandomPert      ! Random perturbation additive inflation coeff (0->1)
     real(8)  :: alphaRandomPertSubSample ! Random pert. additive inflation coeff for medium-range fcsts
@@ -185,7 +185,7 @@ contains
     writeSubSampleUnPert     = .false.
     recenterSubSample        = .true.
     recenterSubSampleUnPert  = .true.
-    alphaRTPS                =  0.0D0
+    alphaRTPS                =  0.0
     alphaRTPP                =  0.0
     alphaRandomPert          =  0.0D0
     alphaRandomPertSubSample =  -1.0D0
@@ -253,7 +253,7 @@ contains
       end if
     end if
 
-    if (alphaRTPS < 0.0D0) alphaRTPS = 0.0D0
+    if (alphaRTPS < 0.0) alphaRTPS = 0.0
     if (alphaRTPP < 0.0) alphaRTPP = 0.0
     if (alphaRandomPert < 0.0D0) alphaRandomPert = 0.0D0
     if (alphaRandomPertSubSample < 0.0D0) alphaRandomPertSubSample = 0.0D0
@@ -900,7 +900,7 @@ contains
                                    writeNetCDF_opt = writeNetCDFInc, &
                                    writeFSTD_opt = writeFSTDInc)
           end if
-        
+
           if (gsv_isAllocated(stateVectorMeanAnlSfcPresMpiGlb)) then
             ! Also write the reference (analysis) surface pressure to increment files
             call epp_writeToAllMembers(stateVectorMeanAnlSfcPresMpiGlb, nEns, &
@@ -1120,12 +1120,12 @@ contains
     type(struct_gsv), intent(in)    :: stateVectorStdDevAnl
     type(struct_gsv), intent(in)    :: stateVectorStdDevTrl
     type(struct_gsv), intent(in)    :: stateVectorMeanAnl
-    real(8)         , intent(in)    :: alphaRTPS
+    real(4)         , intent(in)    :: alphaRTPS
 
     ! Locals:
     integer :: varLevIndex, latIndex, lonIndex, stepIndex, memberIndex
     integer :: nEns, numVarLev, myLonBeg, myLonEnd, myLatBeg, myLatEnd
-    real(8) :: factorRTPS
+    real(4) :: factorRTPS
     real(4), pointer     :: stdDevTrl_ptr_r4(:,:,:,:), stdDevAnl_ptr_r4(:,:,:,:)
     real(4), pointer     :: meanAnl_ptr_r4(:,:,:,:), memberAnl_ptr_r4(:,:,:,:)
 
@@ -1145,15 +1145,15 @@ contains
           do stepIndex = 1, tim_nstepobsinc
             ! compute the inflation factor for RTPS
             if ( stdDevAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) > 0.0 ) then
-              factorRTPS = 1.0D0 + alphaRTPS *  &
+              factorRTPS = 1.0 + alphaRTPS *  &
                            ( stdDevTrl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) -  &
                              stdDevAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) ) /  &
                            stdDevAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex)
             else
-              factorRTPS = 0.0D0
+              factorRTPS = 0.0
             end if
             ! apply the inflation factor to all Anl members (in place)
-            if (factorRTPS > 0.0D0) then
+            if (factorRTPS > 0.0) then
               do memberIndex = 1, nEns
                 memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) =  &
                      factorRTPS *  &

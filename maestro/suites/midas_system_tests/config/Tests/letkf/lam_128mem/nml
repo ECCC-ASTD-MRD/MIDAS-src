@@ -16,7 +16,7 @@
 /
  &namEnsPostProcModule
    alphaRTPP             = 0.4
-   alphaRTPS             = 0.80D0
+   alphaRTPS             = 0.8
    alphaRandomPert       = 0.25D0
    imposeSaturationLimit = .true.
    imposeRttovHuLimits   = .true.
