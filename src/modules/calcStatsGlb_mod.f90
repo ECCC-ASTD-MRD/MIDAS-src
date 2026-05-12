@@ -2834,20 +2834,22 @@ module calcStatsGlb_mod
 
     ! Locals:
     integer :: lonIndex,latIndex,levIndex,ensIndex
-    real(8) :: dfact
+    real(4) :: dfact
 
-    !$OMP PARALLEL DO PRIVATE (levIndex,ensIndex,latIndex,lonIndex,DFACT)
+    !$OMP PARALLEL DO PRIVATE (levIndex,ensIndex,latIndex,lonIndex,dfact)
     do levIndex = 1, numVarLevEns
       do latIndex = myLatBeg, myLatEnd
         do lonIndex = myLonBeg, myLonEnd
-          if(stddev3d(lonIndex,latIndex,levIndex).gt.0.0d0) then
-            dfact=1.0d0/stddev3d(lonIndex,latIndex,levIndex)
+          if( stddev3d(lonIndex,latIndex,levIndex) > 0.0d0 ) then
+            dfact=1.0/real(stddev3d(lonIndex,latIndex,levIndex),4)
+            do ensIndex = 1, nens
+              ensPerturbations(lonIndex,latIndex,levIndex,ensIndex) = ensPerturbations(lonIndex,latIndex,levIndex,ensIndex)*dfact
+            end do
           else
-            dfact=0.0d0
+            do ensIndex = 1, nens
+              ensPerturbations(lonIndex,latIndex,levIndex,ensIndex) = 0.0
+            end do
           end if
-          do ensIndex = 1, nens
-            ensPerturbations(lonIndex,latIndex,levIndex,ensIndex) = ensPerturbations(lonIndex,latIndex,levIndex,ensIndex)*dfact
-          end do
         end do
       end do
     end do
