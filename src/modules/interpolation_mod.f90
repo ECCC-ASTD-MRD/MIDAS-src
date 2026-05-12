@@ -1613,7 +1613,7 @@ contains
     real(4), pointer     :: fieldCloud(:,:), fieldGrid(:,:)
     real(4), allocatable :: fieldGrid_tmp(:,:)
     real(4), allocatable :: xCloud(:,:), yCloud(:,:)
-    real(8) :: extrapValue
+    real(4) :: extrapValue
     integer, parameter        :: maxNumLocalGridPointsSearch = 200000
     integer                   :: numLocalGridPointsFound, gridIndex
     type(kdtree2), pointer    :: tree
@@ -1841,26 +1841,15 @@ contains
 
     ! fill in remaining grid points
     if (count(numFilledByAvg(:,:) > 0) > 0) then
-
-      ! TODO: We should simplify the floating point precision conversions by using
-      !       a 'real(4)' for 'extrapValue' which would simplify the lines
-      !
-      !    extrapValue = extrapValue + fieldGrid(lonIndexGrid,latIndexGrid)
-      !    extrapValue = extrapValue / real(count(numFilledByAvg(:,:) > 0),4)
-      !    fieldGrid(lonIndexGrid,latIndexGrid) = extrapValue
-      !
-      ! but to avoid affecting the results, we will use instead explicit
-      ! precision conversion
-
       ! compute spatial mean of assigned grid values
-      extrapValue = 0.0d0
+      extrapValue = 0.0
       do latIndexGrid = 1, njGrid
         do lonIndexGrid = 1, niGrid
           if (numFilledByAvg(lonIndexGrid,latIndexGrid) == 0) cycle
-          extrapValue = extrapValue + real(fieldGrid(lonIndexGrid,latIndexGrid),8)
+          extrapValue = extrapValue + fieldGrid(lonIndexGrid,latIndexGrid)
         end do
       end do
-      extrapValue = extrapValue / real(count(numFilledByAvg(:,:) > 0),8)
+      extrapValue = extrapValue / real(count(numFilledByAvg(:,:) > 0),4)
 
       ! set unassigned grid points and count them
       nextrap0 = 0
@@ -1870,7 +1859,7 @@ contains
 
           if (numFilledByAvg(lonIndexGrid,latIndexGrid) > 0) cycle
 
-          fieldGrid(lonIndexGrid,latIndexGrid) = real(extrapValue,4)
+          fieldGrid(lonIndexGrid,latIndexGrid) = extrapValue
 
           if (maskGrid(lonIndexGrid,latIndexGrid) == 1) then
             nextrap1 = nextrap1 + 1
