@@ -237,7 +237,7 @@ contains
     integer :: n_amv, count, count_total, count_u, count_v, num_groups
     integer :: obsAss, obsVco, obsVnm
     integer :: ilowlvl_M, ilowlvl_T, nlv_M, nlv_T
-    integer :: levIndex, JDATA, nlev, IOBS, layerIndex1, layerIndex2, layerIndex3, bufrCode
+    integer :: levIndex, JDATA, nlev, layerIndex1, layerIndex2, layerIndex3, bufrCode
     integer :: satIndex, satTotal, satnameIndex
     integer :: levIndexTop(9), levIndexBottom(9), group_lengths(9)
 
@@ -451,7 +451,6 @@ contains
             ! find layer, obsLYR2, for vertical interpolation using obsPPP2
             if (found_u) JDATA = bodyIndex_u
             if (found_v) JDATA = bodyIndex_v
-            IOBS     = obs_bodyElem_i(obsSpaceData,OBS_HIND,JDATA)
             bufrCode = obs_bodyElem_i(obsSpaceData,OBS_VNM ,JDATA)
             varLevel = vnl_varLevelFromVarnum(bufrCode)
             layerIndex1 = 1
@@ -459,9 +458,9 @@ contains
             layerIndex3 = 1
             nlev=COL_GETNUMLEV(columnhr,varLevel)
             do levIndex = 2,NLEV - 1
-              ZPT = col_getPressure(columnhr,levIndex,IOBS,varLevel)
-              if ( newObsPress > ZPT )    layerIndex1 = levIndex
-              if ( modPressTop > ZPT )    layerIndex2 = levIndex
+              ZPT = col_getPressure(columnhr,levIndex,headerIndex,varLevel)
+              if ( newObsPress    > ZPT ) layerIndex1 = levIndex
+              if ( modPressTop    > ZPT ) layerIndex2 = levIndex
               if ( modPressBottom > ZPT ) layerIndex3 = levIndex
             end do
             swd_ObsBody%obsLYR(1,bodyIndex) = layerIndex1
@@ -589,7 +588,7 @@ contains
       if ( bodyIndex < 0 ) exit BODYUV
 
       if (swd_obsBody%obsFLG(bodyIndex)) then
-        if (adjustWithOMP) then
+        if (.not. adjustWithOMP) then
           ! use new height without considering OMP
           swd_obsBody%obsUseNewHeight(bodyIndex) = .true.
           call obs_bodySet_r(obsSpaceData,OBS_OMP,bodyIndex,swd_obsBody%obsOMP(1,bodyIndex))
@@ -600,6 +599,8 @@ contains
             ! use new OMP value
             swd_obsBody%obsUseNewHeight(bodyIndex) = .true.
             call obs_bodySet_r(obsSpaceData,OBS_OMP,bodyIndex,swd_obsBody%obsOMP(1,bodyIndex))
+          else
+            swd_obsBody%obsUseNewHeight(bodyIndex) = .false.
           end if
         end if
       end if
