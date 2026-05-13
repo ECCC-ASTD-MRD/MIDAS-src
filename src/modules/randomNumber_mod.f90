@@ -93,7 +93,7 @@ contains
     ! Result:
     real(4) :: randomNumberGaussian
 
-    randomNumberGaussian = real(DRan_gaussian_stream(randomStream), 4)
+    randomNumberGaussian = real(rng_gaussian(), 4)
   end function rng_gaussian_r4
 
   !--------------------------------------------------------------------------
