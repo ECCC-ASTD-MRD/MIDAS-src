@@ -568,13 +568,12 @@ contains
 
     !:Locals
     integer :: bodyIndex, headerIndex
-    real(8) :: obsOMP
 
-    if (.not. mdl_cld_sw) then
+    if (mdl_cld_sw) then
+      Write (*,*) "Entering subroutine swd_setHeightWithModelCloud"
+    else
       Write (*,*) 'swd_setHeightWithModelCloud: MDL_CLD_SW set FALSE. Exiting'
       RETURN
-    else
-      Write (*,*) "Entering subroutine swd_setHeightWithModelCloud"
     end if
 
     ! Seelct SW
@@ -594,13 +593,10 @@ contains
           call obs_bodySet_r(obsSpaceData,OBS_OMP,bodyIndex,swd_obsBody%obsOMP(1,bodyIndex))
         else
           ! check whether new OMP is less than the original OMP
-          obsOMP = obs_bodyElem_r(obsSpaceData,OBS_OMP,bodyIndex)
-          if (abs(swd_obsBody%obsOMP(1,bodyIndex)) < abs(obsOMP)) then
+          if (abs(swd_obsBody%obsOMP(1,bodyIndex)) < abs(obs_bodyElem_r(obsSpaceData,OBS_OMP,bodyIndex))) then
             ! use new OMP value
             swd_obsBody%obsUseNewHeight(bodyIndex) = .true.
             call obs_bodySet_r(obsSpaceData,OBS_OMP,bodyIndex,swd_obsBody%obsOMP(1,bodyIndex))
-          else
-            swd_obsBody%obsUseNewHeight(bodyIndex) = .false.
           end if
         end if
       end if
