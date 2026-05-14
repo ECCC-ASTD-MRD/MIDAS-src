@@ -423,7 +423,7 @@ contains
 
             select case (trim(reassign_method))
             case ('ADJUST')
-              newObsPress = modPressAdjust
+              newObsPress = obsPress ! modPressAdjust
             case ('DIAG')
               ! do not adjust height but to get model cloud information
               newObsPress = obsPress
@@ -582,19 +582,20 @@ contains
     BODYUV : do
 
       bodyIndex   = obs_getBodyIndex(obsSpaceData)
-      headerIndex = obs_bodyElem_i( obsSpaceData, OBS_HIND, bodyIndex )
-
       if ( bodyIndex < 0 ) exit BODYUV
 
+      headerIndex = obs_bodyElem_i( obsSpaceData, OBS_HIND, bodyIndex )
+
+      write(*,*) 'swdDebug: ', headerIndex, bodyIndex, swd_obsBody%obsFLG(bodyIndex), obs_bodyElem_r(obsSpaceData,OBS_OMP,bodyIndex), swd_obsBody%obsOMP(1,bodyIndex), &
+                               obs_bodyElem_r(obsSpaceData,OBS_OMP,bodyIndex)-swd_obsBody%obsOMP(1,bodyIndex)
       if (swd_obsBody%obsFLG(bodyIndex)) then
         if (.not. adjustWithOMP) then
           ! use new height without considering OMP
           swd_obsBody%obsUseNewHeight(bodyIndex) = .true.
           call obs_bodySet_r(obsSpaceData,OBS_OMP,bodyIndex,swd_obsBody%obsOMP(1,bodyIndex))
         else
-          ! check whether new OMP is less than the original OMP
+          ! use the adjuste height only if the new OMP is smaller than the original OMP
           if (abs(swd_obsBody%obsOMP(1,bodyIndex)) < abs(obs_bodyElem_r(obsSpaceData,OBS_OMP,bodyIndex))) then
-            ! use new OMP value
             swd_obsBody%obsUseNewHeight(bodyIndex) = .true.
             call obs_bodySet_r(obsSpaceData,OBS_OMP,bodyIndex,swd_obsBody%obsOMP(1,bodyIndex))
           end if
