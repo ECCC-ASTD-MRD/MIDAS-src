@@ -2248,14 +2248,15 @@ contains
             else
 
               do memberIndex = 1, enkfNML%nEns
-                pert_r8 = real(modulationFactor_r4 * ( memberTrl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) -  &
-                                                       meanTrl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) ), 8)
+                pert_r8 = real( memberTrl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) -  &
+                                  meanTrl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex)  , 8)
                 meanInc_r8 =  meanInc_r8 + weightsMean(memberIndex,1,lonIndex,latIndex) * pert_r8
               end do
             end if
 
             ! mean analysis
-            meanInc_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) = real(meanInc_r8,4)
+            meanAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) = meanTrl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) +  &
+                                                                      real(meanInc_r8,4)
           end do ! stepIndex
         end do ! varLevIndex
 
@@ -2281,7 +2282,7 @@ contains
                   do memberIndex1 = 1, enkfNML%nEns
                     ! Compute background ensemble perturbations for the modulated ensemble (Xb_Mod)
                     pert_r4 = modulationFactor_r4 * ( memberTrl_ptr_r4(memberIndex1,stepIndex,lonIndex,latIndex) -  &
-                                                      meanTrl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) )
+                                                         meanTrl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) )
 
                     ! Index of the modulated ensemble member corresponding to original
                     ! ensemble member index (memberIndex1) and eigenVectorColumnIndex.
@@ -2290,14 +2291,14 @@ contains
                     ! sum Xb_Mod * Wa over all modulated ensembles to get member perturbations for
                     !   original ensemble (memberIndex2)
                     memberAnlPert(memberIndex2) = memberAnlPert(memberIndex2) + &
-                         weightsMembers(memberIndexInModEns,memberIndex2,lonIndex,latIndex) *  pert_r4
+                         weightsMembers(memberIndexInModEns,memberIndex2,lonIndex,latIndex) * pert_r4
                   end do
                 end do
 
                 ! Compute final member perturbations by removing background original ensemble perturbations
-                memberAnlPert(memberIndex2) = (memberTrl_ptr_r4(memberIndex2,stepIndex,lonIndex,latIndex) -  &
-                                               meanTrl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex)) + &
-                                               memberAnlPert(memberIndex2)
+                memberAnlPert(memberIndex2) = memberTrl_ptr_r4(memberIndex2,stepIndex,lonIndex,latIndex) -  &
+                                                 meanTrl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) + &
+                                                 memberAnlPert(memberIndex2)
 
               end do ! memberIndex2
             else
@@ -2306,13 +2307,13 @@ contains
                   memberAnlPert(memberIndex2) = memberAnlPert(memberIndex2) + &
                        weightsMembers(memberIndex1,memberIndex2,lonIndex,latIndex) *  &
                        ( memberTrl_ptr_r4(memberIndex1,stepIndex,lonIndex,latIndex) -  &
-                         meanTrl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) )
+                            meanTrl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) )
                 end do ! memberIndex1
               end do ! memberIndex2
             end if
 
             ! Add analysis member perturbation to mean analysis
-            memberAnl_ptr_r4(:,stepIndex,lonIndex,latIndex) =  &
+            memberAnl_ptr_r4(:,stepIndex,lonIndex,latIndex) = &
                   meanAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) + real(memberAnlPert(:),4)
           end do ! stepIndex
         end do ! varLevIndex

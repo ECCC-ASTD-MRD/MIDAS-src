@@ -1073,9 +1073,9 @@ contains
     ! Locals:
     integer :: ierr, ni, nj, gridWeightFileUnit, niFromFile, njFromFile, njWeight
     integer :: lonIndex,latIndex,lonIndexP1,latIndexP1
-    real(8),  allocatable :: F_mask_8(:,:), F_mask(:,:)
-    real(8)  :: dx,dy,sum_weight,tictacRad_r8
-    real(8)  :: lon1,lon2,lon3,lat1,lat2,lat3
+    real(8) :: dx,dy,sum_weight
+    real(8) :: lon1,lon2,lon3,lat1,lat2,lat3
+    real(8), allocatable :: F_mask_8(:,:), F_mask(:,:)
     real(4), allocatable :: xg(:),yg(:)
     logical :: fileExist
     character(len=1) :: grtyp
@@ -1157,7 +1157,7 @@ contains
       end do
       do latIndex=1,nj
         yg(latIndex) = MPC_RADIANS_PER_DEGREE_R4 * hco%tictacU(sindx+10+ni+latIndex-1)
-        weight(:,latIndex) = cos(tictacRad_r8)
+        weight(:,latIndex) = cos(yg(latIndex))
         weight(:,nj+latIndex) = weight(:,latIndex)
       end do
       call  grid_mask (F_mask_8,dx,dy,xg,yg,ni,nj)

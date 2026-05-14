@@ -1781,8 +1781,8 @@ contains
     obsLongitude(headerCompt)     = real(obs_headElem_r(obsSpaceData, OBS_LON, headerIndex),4)
     satZenithAngle(headerCompt)   = real(obs_headElem_r(obsSpaceData, OBS_SZA, headerIndex),4)
     ! Convert lat/lon to degrees
-    obsLatitude(headerCompt)  = obsLatitude(headerCompt) *MPC_DEGREES_PER_RADIAN_R4
-    obsLongitude(headerCompt) = obsLongitude(headerCompt)*MPC_DEGREES_PER_RADIAN_R4
+    obsLatitude(headerCompt)  =  obsLatitude(headerCompt) * MPC_DEGREES_PER_RADIAN_R4
+    obsLongitude(headerCompt) = obsLongitude(headerCompt) * MPC_DEGREES_PER_RADIAN_R4
     if( obsLongitude(headerCompt) > 180. ) obsLongitude(headerCompt) = obsLongitude(headerCompt) - 360.
 
     ! To read body elements
@@ -2323,8 +2323,8 @@ contains
     end do
 
     ! Convert lat/lon to degrees
-    obsLatitude(headerCompt)  = obsLatitude(headerCompt) *MPC_DEGREES_PER_RADIAN_R4
-    obsLongitude(headerCompt) = obsLongitude(headerCompt)*MPC_DEGREES_PER_RADIAN_R4
+    obsLatitude(headerCompt)  =  obsLatitude(headerCompt) * MPC_DEGREES_PER_RADIAN_R4
+    obsLongitude(headerCompt) = obsLongitude(headerCompt) * MPC_DEGREES_PER_RADIAN_R4
     if( obsLongitude(headerCompt) > 180. ) obsLongitude(headerCompt) = obsLongitude(headerCompt) - 360.
 
     !--------------------------------------------------------------------
