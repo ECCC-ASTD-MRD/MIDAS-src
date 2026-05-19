@@ -557,23 +557,31 @@ contains
   !--------------------------------------------------------------------------
   ! swd_setHeightWithModelCloud
   !--------------------------------------------------------------------------
-  subroutine swd_setHeightWithModelCloud(obsSpaceData)
+  subroutine swd_setHeightWithModelCloud(obsSpaceData,destObsColumn_opt)
     !
     !:Purpose: Reassign the height of AMVs using model cloud information
     !
     implicit none
 
     !:Arguments
-    type(struct_obs),        intent(inout) :: obsSpaceData
+    type(struct_obs),  intent(inout) :: obsSpaceData
+    integer, optional, intent(in)    :: destObsColumn_opt ! column where result stored, default is OBS_OMP
 
     !:Locals
     integer :: bodyIndex, headerIndex
+    integer :: destObsColumn
 
     if (mdl_cld_sw) then
       Write (*,*) "Entering subroutine swd_setHeightWithModelCloud"
     else
       Write (*,*) 'swd_setHeightWithModelCloud: MDL_CLD_SW set FALSE. Exiting'
       RETURN
+    end if
+
+    if (present(destObsColumn_opt)) then
+      destObsColumn = destObsColumn_opt
+    else
+      destObsColumn = OBS_OMP
     end if
 
     ! Seelct SW
@@ -590,12 +598,12 @@ contains
         if (.not. adjustWithOMP) then
           ! use new height without considering OMP
           swd_obsBody%obsUseNewHeight(bodyIndex) = .true.
-          call obs_bodySet_r(obsSpaceData,OBS_OMP,bodyIndex,swd_obsBody%obsOMP(1,bodyIndex))
+          call obs_bodySet_r(obsSpaceData,destObsColumn,bodyIndex,swd_obsBody%obsOMP(1,bodyIndex))
         else
           ! use the adjuste height only if the new OMP is smaller than the original OMP
-          if (abs(swd_obsBody%obsOMP(1,bodyIndex)) < abs(obs_bodyElem_r(obsSpaceData,OBS_OMP,bodyIndex))) then
+          if (abs(swd_obsBody%obsOMP(1,bodyIndex)) < abs(obs_bodyElem_r(obsSpaceData,destObsColumn,bodyIndex))) then
             swd_obsBody%obsUseNewHeight(bodyIndex) = .true.
-            call obs_bodySet_r(obsSpaceData,OBS_OMP,bodyIndex,swd_obsBody%obsOMP(1,bodyIndex))
+            call obs_bodySet_r(obsSpaceData,destObsColumn,bodyIndex,swd_obsBody%obsOMP(1,bodyIndex))
           end if
         end if
       end if
