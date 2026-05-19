@@ -390,18 +390,16 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
           if (swd_ObsBody%allocated) then
             if (swd_ObsBody%obsFLG(bodyIndex)) then
               do swIdx = 1, 3
-                ilyr =  swd_ObsBody%obsLYR(swIdx,bodyIndex)
-                zlev =  swd_ObsBody%obsPPP(swIdx,bodyIndex)
+                ilyr        = swd_ObsBody%obsLYR(swIdx,bodyIndex)
+                zlev        = swd_ObsBody%obsPPP(swIdx,bodyIndex)
+                zpt         = col_getPressure(columnTrlOnTrlLev,ilyr  ,headerIndex,varLevel)
+                zpb         = col_getPressure(columnTrlOnTrlLev,ilyr+1,headerIndex,varLevel)
+                zwb         = log(zlev/zpt)/log(zpb/zpt)
+                zwt         = 1.d0 - zwb
+                trlValueBot = col_ptr(ilyr+1)
+                trlValueTop = col_ptr(ilyr  )
+                zomp        = zvar-(zwb*trlValueBot+zwt*trlValueTop)
 
-                zpt         =  col_getPressure(columnTrlOnTrlLev,ilyr  ,headerIndex,varLevel)
-                zpb         =  col_getPressure(columnTrlOnTrlLev,ilyr+1,headerIndex,varLevel)
-                zwb         =  log(zlev/zpt)/log(zpb/zpt)
-                zwt         =  1.d0 - zwb
-                !col_ptr     => col_getColumn(columnTrlOnTrlLev,headerIndex,varName)
-                trlValueBot =  col_ptr(ilyr+1)
-                trlValueTop =  col_ptr(ilyr  )
-
-                zomp                                =  zvar-(zwb*trlValueBot+zwt*trlValueTop)
                 swd_ObsBody%obsOMP(swIdx,bodyIndex) = zomp
               end do
             end if

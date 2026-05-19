@@ -423,9 +423,9 @@ contains
 
             select case (trim(reassign_method))
             case ('ADJUST')
-              newObsPress = obsPress ! modPressAdjust
+              newObsPress = modPressAdjust
             case ('DIAG')
-              ! do not adjust height but to get model cloud information
+              ! diagnostic model to get model cloud informaiton without height adjustment
               newObsPress = obsPress
             case default
               call utl_abort('swd_setHeightWithModelCloud: Unsupported reassign method ' // trim(reassign_method) // 'select DIAG or ADJUST')
@@ -586,8 +586,6 @@ contains
 
       headerIndex = obs_bodyElem_i( obsSpaceData, OBS_HIND, bodyIndex )
 
-      write(*,*) 'swdDebug: ', headerIndex, bodyIndex, swd_obsBody%obsFLG(bodyIndex), obs_bodyElem_r(obsSpaceData,OBS_OMP,bodyIndex), swd_obsBody%obsOMP(1,bodyIndex), &
-                               obs_bodyElem_r(obsSpaceData,OBS_OMP,bodyIndex)-swd_obsBody%obsOMP(1,bodyIndex)
       if (swd_obsBody%obsFLG(bodyIndex)) then
         if (.not. adjustWithOMP) then
           ! use new height without considering OMP
