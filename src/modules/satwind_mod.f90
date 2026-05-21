@@ -707,7 +707,7 @@ contains
                                 obsDate, obsTime, tim_nstepobs)
     obsStepIndex = nint(obsStepIndex_r8)
     !write(*, '(A12,1x,A9,1x,2(I8,1x),I2,1x,7(F7.2,1x),4(F7.2,1x),2L2)') 'model_cloud:', &
-    write(*, '(A12,1x,A9,1x,2(I8,1x),I2,1x,7(F7.2,1x),4(F,1x),2L2)') 'model_cloud:', &
+    write(*, '(A12,1x,A9,1x,2(I8,1x),I2,1x,7(F7.2,1x),4(G0.15,1x),2L2)') 'model_cloud:', &
                                     obs_elem_c(obsSpaceData,'STID',headerIndex), &
                                     headerIndex, bodyIndex, obsStepIndex, &
                                     obs_headElem_r(obsSpaceData,OBS_LAT,headerIndex)*MPC_DEGREES_PER_RADIAN_R8, &
