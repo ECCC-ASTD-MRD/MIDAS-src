@@ -359,6 +359,15 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
 
         ! Process all data within the domain of the model
         ilyr = obs_bodyElem_i(obsSpaceData,OBS_LYR,bodyIndex)
+
+        ! quick check for debug
+        if (cdfam == 'SW') then
+          if (swd_ObsBody%obsFLG(bodyIndex)) then
+            zlev = swd_ObsBody%obsPPP(1,bodyIndex)
+            ilyr = swd_ObsBody%obsLYR(1,bodyIndex)
+          end if
+        end if
+
         varName = vnl_varNameFromVarnum(bufrCode)
         varLevel = vnl_varLevelFromVarnum(bufrCode)
         zpt= col_getPressure(columnTrlOnTrlLev,ilyr  ,headerIndex,varLevel)
@@ -2160,7 +2169,8 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
                layerIndex   = obs_bodyElem_i(obsSpaceData,OBS_LYR,bodyIndex)
                if (list_family(index_family) == 'SW' ) then
                  if (swd_ObsBody%allocated) then
-                   if (swd_ObsBody%obsUseNewHeight(bodyIndex)) then
+                   !if (swd_ObsBody%obsUseNewHeight(bodyIndex)) then
+                   if (swd_ObsBody%obsFLG(bodyIndex)) then
                      ZLEV       = swd_ObsBody%obsPPP(1,bodyIndex)
                      layerIndex = swd_ObsBody%obsLYR(1,bodyIndex)
                    end if
@@ -2982,7 +2992,8 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
                layerIndex = obs_bodyElem_i(obsSpaceData,OBS_LYR,bodyIndex)
                if (list_family(index_family) == 'SW' ) then
                  if (swd_ObsBody%allocated) then
-                   if (swd_ObsBody%obsUseNewHeight(bodyIndex)) then
+                   !if (swd_ObsBody%obsUseNewHeight(bodyIndex)) then
+                   if (swd_ObsBody%obsFLG(bodyIndex)) then
                      ZLEV       = swd_ObsBody%obsPPP(1,bodyIndex)
                      layerIndex = swd_ObsBody%obsLYR(1,bodyIndex)
                    end if
