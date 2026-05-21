@@ -410,6 +410,14 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
                 zomp        = zvar-(zwb*trlValueBot+zwt*trlValueTop)
 
                 swd_ObsBody%obsOMP(swIdx,bodyIndex) = zomp
+
+                ! comparison for test
+                if (swIdx == 1) then
+                  write(*,*) 'swdComparison: ', obs_bodyElem_r(obsSpaceData,destObsColumn,bodyIndex), &
+                                                swd_ObsBody%obsOMP(swIdx,bodyIndex), &
+                                                obs_bodyElem_r(obsSpaceData,destObsColumn,bodyIndex)-swd_ObsBody%obsOMP(swIdx,bodyIndex)
+                end if
+
               end do
             end if
           end if
