@@ -623,7 +623,9 @@ contains
 
         !! debug
         debug2 = obs_bodyElem_r(obsSpaceData,destObsColumn,bodyIndex)
-        write(*,*) 'swdComparison: ', debug1, debug2, debug1-debug2
+        if (swd_obsBody%obsUseNewHeight(bodyIndex)) then
+          write(*,*) 'swdComparison: ', debug1, debug2, debug1-debug2
+        end if
 
       end if
 
