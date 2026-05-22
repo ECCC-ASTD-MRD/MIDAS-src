@@ -360,13 +360,13 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
         ! Process all data within the domain of the model
         ilyr = obs_bodyElem_i(obsSpaceData,OBS_LYR,bodyIndex)
 
-        ! quick check for debug
-        if (cdfam == 'SW') then
-          if (swd_ObsBody%obsFLG(bodyIndex)) then
-            zlev = swd_ObsBody%obsPPP(1,bodyIndex)
-            ilyr = swd_ObsBody%obsLYR(1,bodyIndex)
-          end if
-        end if
+        !! quick check for debug
+        !!if (cdfam == 'SW') then
+        !!  if (swd_ObsBody%obsFLG(bodyIndex)) then
+        !!    zlev = swd_ObsBody%obsPPP(1,bodyIndex)
+        !!    ilyr = swd_ObsBody%obsLYR(1,bodyIndex)
+        !!  end if
+        !!end if
 
         varName = vnl_varNameFromVarnum(bufrCode)
         varLevel = vnl_varLevelFromVarnum(bufrCode)
@@ -411,12 +411,12 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
 
                 swd_ObsBody%obsOMP(swIdx,bodyIndex) = zomp
 
-                ! comparison for test
-                if (swIdx == 1) then
-                  write(*,*) 'swdComparison: ', obs_bodyElem_r(obsSpaceData,destObsColumn,bodyIndex), &
-                                                swd_ObsBody%obsOMP(swIdx,bodyIndex), &
-                                                obs_bodyElem_r(obsSpaceData,destObsColumn,bodyIndex)-swd_ObsBody%obsOMP(swIdx,bodyIndex)
-                end if
+                !! comparison for test
+                !!if (swIdx == 1) then
+                !!  write(*,*) 'swdComparison: ', obs_bodyElem_r(obsSpaceData,destObsColumn,bodyIndex), &
+                !!                                swd_ObsBody%obsOMP(swIdx,bodyIndex), &
+                !!                                obs_bodyElem_r(obsSpaceData,destObsColumn,bodyIndex)-swd_ObsBody%obsOMP(swIdx,bodyIndex)
+                !!end if
 
               end do
             end if

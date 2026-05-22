@@ -565,9 +565,9 @@ contains
 
     call oop_ppp_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, 'SW', destObsColumn)
 
-    !if ( filterObsAndInitOer ) then
-    !  call swd_setHeightWithModelCloud(obsSpaceData,destObsColumn)
-    !end if
+    if ( filterObsAndInitOer ) then
+      call swd_setHeightWithModelCloud(obsSpaceData,destObsColumn)
+    end if
 
     ! Surface (SF, UA, SC, GP and RA families)
     call oop_sfc_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, 'SF', destObsColumn)

@@ -571,11 +571,22 @@ contains
     integer :: bodyIndex, headerIndex
     integer :: destObsColumn
 
+    !! debug
+    real(8) :: debug1
+    real(8) :: debug2
+    debug1 = 0.0
+    debug2 = 0.0
+
     if (mdl_cld_sw) then
       Write (*,*) "Entering subroutine swd_setHeightWithModelCloud"
     else
       Write (*,*) 'swd_setHeightWithModelCloud: MDL_CLD_SW set FALSE. Exiting'
       RETURN
+    end if
+
+    if (.not. swd_ObsBody%allocated) then
+      write (*,*) 'swd_setHeightWithModelCloud: swd_ObsBody is not allocated. Exiting'
+      return
     end if
 
     if (present(destObsColumn_opt)) then
@@ -595,6 +606,9 @@ contains
       headerIndex = obs_bodyElem_i( obsSpaceData, OBS_HIND, bodyIndex )
 
       if (swd_obsBody%obsFLG(bodyIndex)) then
+
+        !! debug
+        debug1 = obs_bodyElem_r(obsSpaceData,destObsColumn,bodyIndex)
         if (.not. adjustWithOMP) then
           ! use new height without considering OMP
           swd_obsBody%obsUseNewHeight(bodyIndex) = .true.
@@ -606,13 +620,16 @@ contains
             call obs_bodySet_r(obsSpaceData,destObsColumn,bodyIndex,swd_obsBody%obsOMP(1,bodyIndex))
           end if
         end if
+
+        !! debug
+        debug2 = obs_bodyElem_r(obsSpaceData,destObsColumn,bodyIndex)
+        write(*,*) 'swdComparison: ', debug1, debug2, debug1-debug2
+
       end if
 
       ! print out auxiliary information for AMV height reassignement routine
-      if (swd_ObsBody%allocated) then
-        if (swd_ObsBody%obsFLG(bodyIndex)) then
+      if (swd_ObsBody%obsFLG(bodyIndex)) then
           call swd_writeInfo(obsSpaceData,headerIndex,bodyIndex)
-        end if
       end if
 
     end do BODYUV
