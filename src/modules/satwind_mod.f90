@@ -606,9 +606,6 @@ contains
       headerIndex = obs_bodyElem_i( obsSpaceData, OBS_HIND, bodyIndex )
 
       if (swd_obsBody%obsFLG(bodyIndex)) then
-
-        !! debug
-        debug1 = obs_bodyElem_r(obsSpaceData,destObsColumn,bodyIndex)
         if (.not. adjustWithOMP) then
           ! use new height without considering OMP
           swd_obsBody%obsUseNewHeight(bodyIndex) = .true.
@@ -620,18 +617,11 @@ contains
             call obs_bodySet_r(obsSpaceData,destObsColumn,bodyIndex,swd_obsBody%obsOMP(1,bodyIndex))
           end if
         end if
-
-        !! debug
-        debug2 = obs_bodyElem_r(obsSpaceData,destObsColumn,bodyIndex)
-        if (swd_obsBody%obsUseNewHeight(bodyIndex)) then
-          write(*,*) 'swdComparison: ', debug1, debug2, debug1-debug2
-        end if
-
       end if
 
       ! print out auxiliary information for AMV height reassignement routine
       if (swd_ObsBody%obsFLG(bodyIndex)) then
-          call swd_writeInfo(obsSpaceData,headerIndex,bodyIndex)
+          call swd_writeInfo(obsSpaceData,headerIndex,bodyIndex,destObsColumn)
       end if
 
     end do BODYUV
@@ -706,14 +696,15 @@ contains
   !--------------------------------------------------------------------------
   ! swd_writeInfo
   !--------------------------------------------------------------------------
-  subroutine swd_writeInfo(obsSpaceData,headerIndex,bodyIndex)
+  subroutine swd_writeInfo(obsSpaceData,headerIndex,bodyIndex,destObsColumn)
   
     implicit none
 
     ! Arguments
-    type(struct_obs),         intent(in) :: obsSpaceData
-    integer,                  intent(in) :: headerIndex
-    integer,                  intent(in) :: bodyIndex
+    type(struct_obs), intent(in) :: obsSpaceData
+    integer,          intent(in) :: headerIndex
+    integer,          intent(in) :: bodyIndex
+    integer,          intent(in) :: destObsColumn
 
     ! Locals:
     integer :: obsdate, obsTime, obsStepIndex
@@ -725,8 +716,7 @@ contains
     call tim_getStepObsIndex(obsStepIndex_r8, tim_getDatestamp(), &
                                 obsDate, obsTime, tim_nstepobs)
     obsStepIndex = nint(obsStepIndex_r8)
-    !write(*, '(A12,1x,A9,1x,2(I8,1x),I2,1x,7(F7.2,1x),4(F7.2,1x),2L2)') 'model_cloud:', &
-    write(*, '(A12,1x,A9,1x,2(I8,1x),I2,1x,7(F7.2,1x),4(G0.15,1x),2L2)') 'model_cloud:', &
+    write(*, '(A12,1x,A9,1x,2(I8,1x),I2,1x,7(F7.2,1x),4(G0.15,1x),2L2,1x,I)') 'model_cloud:', &
                                     obs_elem_c(obsSpaceData,'STID',headerIndex), &
                                     headerIndex, bodyIndex, obsStepIndex, &
                                     obs_headElem_r(obsSpaceData,OBS_LAT,headerIndex)*MPC_DEGREES_PER_RADIAN_R8, &
@@ -736,7 +726,8 @@ contains
                                     swd_ObsBody%obsPPP(1,bodyIndex)/100., swd_ObsBody%obsPPP(2,bodyIndex)/100., swd_ObsBody%obsPPP(3,bodyIndex)/100., &
                                     obs_bodyElem_r(obsSpaceData,OBS_OMP,bodyIndex), &
                                     swd_ObsBody%obsOMP(1,bodyIndex), swd_Obsbody%obsOMP(2,bodyIndex), swd_ObsBody%obsOMP(3,bodyIndex), &
-                                    swd_ObsBody%obsFLG(bodyIndex), swd_ObsBody%obsUseNewHeight(bodyIndex)
+                                    swd_ObsBody%obsFLG(bodyIndex), swd_ObsBody%obsUseNewHeight(bodyIndex), &
+                                    destObsColumn
 
   end subroutine
 
