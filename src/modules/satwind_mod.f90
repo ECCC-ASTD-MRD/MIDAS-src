@@ -589,11 +589,11 @@ contains
       return
     end if
 
-    if (present(destObsColumn_opt)) then
-      destObsColumn = destObsColumn_opt
-    else
+    !if (present(destObsColumn_opt)) then
+    !  destObsColumn = destObsColumn_opt
+    !else
       destObsColumn = OBS_OMP
-    end if
+    !end if
 
     ! Seelct SW
     call obs_set_current_body_list( obsSpaceData, 'SW' )
