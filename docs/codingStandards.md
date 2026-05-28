@@ -234,6 +234,19 @@ mind is provided [here](codingStd_top10.md).
   ```fortran
   logical, save :: thisIsTheFirstCall = .true.
   ```
+  Here, by local variables, we mean local with respect to a subroutine, function
+  or other logical block, but __not for module local variables__.  For those, it is
+  ok to omit the `save` attribute.
+  ```fortran
+  module someModule
+  logical :: localModuleVariable = .true. ! Ok
+
+  contains
+    subroutine someRoutine
+      logical :: localSubroutineVariable = .false. ! NOT Ok
+    end subroutine someRoutine
+  end module someModule
+  ```
 
 - Avoid `common` blocks and `block data` program units. instead, use a
   `module` with `public` variables.
