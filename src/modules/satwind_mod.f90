@@ -13,6 +13,7 @@ module satWind_mod
   use runtimeInfo_mod
   use columnData_mod
   use varNameList_mod
+  use message_mod
 
   implicit none
   save
@@ -121,7 +122,7 @@ contains
 
     if (.not. mdl_cld_sw) then
       Write (*,*) 'swd_init: MDL_CLD_SW set FALSE. Exiting'
-      RETURN
+      return
     end if
 
     swd_isInitialized = .true.
@@ -233,7 +234,7 @@ contains
     !:Locals
     integer :: headerIndex
     integer :: bodyIndex, bodyIndex_u, bodyIndex_v
-    integer :: itrn, imet, ilsv, igav, ihav, ter_mer
+    integer :: imet, ter_mer
     integer :: n_amv, count, count_total, count_u, count_v, num_groups
     integer :: obsAss, obsVco, obsVnm
     integer :: ilowlvl_M, ilowlvl_T, nlv_M, nlv_T
@@ -241,16 +242,23 @@ contains
     integer :: satIndex, satTotal, satnameIndex
     integer :: levIndexTop(9), levIndexBottom(9), group_lengths(9)
 
-    real(8) :: zlat, zlon, obsPress, newObsPress, pressure, modPressBottom, modPressTop, modPressAdjust
-    real(8) :: ZPT
-    real(8), pointer :: clw(:), ciw(:), cloudFraction(:), ctt(:), ctd(:), ces(:)
+    real(8)          :: zlat, zlon, obsPress, newObsPress, pressure, modPressBottom, modPressTop, modPressAdjust
+    real(8)          :: ZPT
+    real(8), pointer :: clw(:)           ! pointer to get LWCR
+    real(8), pointer :: ciw(:)           ! pointer to get IWCR
+    real(8), pointer :: cloudFraction(:) ! pointer to get CLDR
+    real(8), pointer :: ctt(:)           ! pointer to get TT
+    real(8), pointer :: ctd(:)           ! pointer to get TD
+    real(8), pointer :: ces(:)           ! pointer to get ES
 
-    character(len=9)  :: stnId
-    character(len=4)  :: varLevel
-    character(len=20) :: reassign_method
+    character(len=200)             :: strdummy
+    character(len=9)               :: stnId
+    character(len=4)               :: varLevel
+    character(len=20)              :: reassign_method
     character(len=20), allocatable :: satmethod(:)  ! method to be used for swd_setHeightWithModelCloud (diag or adjust)
     character(len=20), allocatable :: satname(:)    ! the list of satellite for swd_setHeightWithModelCloud
     character(len=20), allocatable :: satswArray(:)
+
 
     logical, allocatable :: model_cloud(:)
     logical :: found_u, found_v, print_debug, add_vars
@@ -331,19 +339,11 @@ contains
 
       zlat    = obs_headElem_r(obsSpaceData,OBS_LAT,headerIndex)*MPC_DEGREES_PER_RADIAN_R8
       zlon    = obs_headElem_r(obsSpaceData,OBS_LON,headerIndex)*MPC_DEGREES_PER_RADIAN_R8
-      !iqiv1  = obs_headelem_i(obsSpaceData,OBS_SWQ1,headerIndex) ! QI1
-      !iqiv2  = obs_headelem_i(obsSpaceData,OBS_SWQ2,headerIndex) ! QI2
-      imet    = obs_headElem_i(obsSpaceData,OBS_SWMT,headerIndex) ! 1:'IR', 2:'VIS', 3:'WV'
-      ilsv    = obs_headElem_i(obsSpaceData,OBS_SWLS,headerIndex) ! land sea mask
-      igav    = obs_headElem_i(obsSpaceData,OBS_SWGA,headerIndex) ! terrain type
-      ihav    = obs_headElem_i(obsSpaceData,OBS_SWHA,headerIndex) ! hgt_mth
+      imet    = obs_headElem_i(obsSpaceData,OBS_SWMT,headerIndex) ! 1:'IR', 2:'VIS', 3:'WV'              BURP 2023  METH. CALCUL DES VENTS DERIVES SATELLITE
       ter_mer = obs_headElem_i(obsSpaceData,OBS_STYP,headerIndex)
       stnId   = obs_elem_c (obsSpaceData,'STID' ,headerIndex) ! Satellite ID
 
-      itrn = ilsv
-      if (igav == 1) itrn = 2
       if (imet  > 3) imet = 3
-      if (ihav /= 4) ihav = 1
 
       found_u = .false.
       found_v = .false.
@@ -365,6 +365,7 @@ contains
         found_u = .true.
         count_u = count_u + 1
 
+      ! Need to check what number `obsVnm` has
       else ! obsVnm == BUFR_NEVV
 
         bodyIndex_v = bodyIndex
@@ -416,7 +417,7 @@ contains
           modPressAdjust = (1.0-height_adjust_ratio) * modPressTop + &
                                 height_adjust_ratio  * modPressBottom
 
-          ! if AMV height is higher than nidel cloud top (i.e. pressure is lower)
+          ! if AMV height is higher than model cloud top (i.e. pressure is lower)
           if ( obsPress < modPressTop ) then
 
             count = count + 1
@@ -468,8 +469,14 @@ contains
             swd_ObsBody%obsLYR(3,bodyIndex) = layerIndex3
 
             if (print_debug) then
-              if (found_u) write(*,'(A10,A10,2(I8,2x),4(F9.2,2x))') 'mdlcld0U', stnId, headerIndex, bodyIndex_u, zlat, zlon, obsPress/100., newObsPress/100., modPressBottom, modPressTop
-              if (found_v) write(*,'(A10,A10,2(I8,2x),4(F9.2,2x))') 'mdlcld0V', stnId, headerIndex, bodyIndex_v, zlat, zlon, obsPress/100., newObsPress/100., modPressBottom, modPressTop
+              if (found_u) then
+                write(strDummy,'(A10,A10,2(I8,2x),4(F9.2,2x))') 'mdlcld0U', stnId, headerIndex, bodyIndex_u, zlat, zlon, obsPress/100., newObsPress/100., modPressBottom, modPressTop
+                call msg('swd_detectModelCloud', strDummy, verb_opt=3)
+              end if
+              if (found_v) then
+                write(strDummy,'(A10,A10,2(I8,2x),4(F9.2,2x))') 'mdlcld0V', stnId, headerIndex, bodyIndex_v, zlat, zlon, obsPress/100., newObsPress/100., modPressBottom, modPressTop
+                call msg('swd_detectModelCloud', strDummy, verb_opt=3)
+              end if
             end if
 
           end if
@@ -671,7 +678,7 @@ contains
     swd_obsBody%obsUseNewHeight(:) = .false.
 
     swd_ObsBody%obsPPP(:,:) = MPC_missingValue_R4
-    swd_ObsBody%obsLYR(:,:) = -1
+    swd_ObsBody%obsLYR(:,:) = MPC_missingValue_INT
     swd_ObsBody%obsOMP(:,:) = MPC_missingValue_R4
 
   end subroutine swd_allocate_obsBody
@@ -707,8 +714,9 @@ contains
     integer,          intent(in) :: destObsColumn
 
     ! Locals:
-    integer :: obsdate, obsTime, obsStepIndex
-    real(8) :: obsStepIndex_r8
+    character(len=200) :: strDummy
+    integer            :: obsdate, obsTime, obsStepIndex
+    real(8)            :: obsStepIndex_r8
 
     ! find time difference
     obsDate = obs_headElem_i(obsSpaceData, OBS_DAT, headerIndex)
@@ -716,7 +724,7 @@ contains
     call tim_getStepObsIndex(obsStepIndex_r8, tim_getDatestamp(), &
                                 obsDate, obsTime, tim_nstepobs)
     obsStepIndex = nint(obsStepIndex_r8)
-    write(*, '(A12,1x,A9,1x,2(I8,1x),I2,1x,7(F7.2,1x),4(G0.15,1x),2L2,1x,I)') 'model_cloud:', &
+    write(strDummy, '(A12,1x,A9,1x,2(I8,1x),I2,1x,7(F7.2,1x),4(G0.15,1x),2L2,1x,I4)') 'model_cloud:', &
                                     obs_elem_c(obsSpaceData,'STID',headerIndex), &
                                     headerIndex, bodyIndex, obsStepIndex, &
                                     obs_headElem_r(obsSpaceData,OBS_LAT,headerIndex)*MPC_DEGREES_PER_RADIAN_R8, &
@@ -728,6 +736,7 @@ contains
                                     swd_ObsBody%obsOMP(1,bodyIndex), swd_Obsbody%obsOMP(2,bodyIndex), swd_ObsBody%obsOMP(3,bodyIndex), &
                                     swd_ObsBody%obsFLG(bodyIndex), swd_ObsBody%obsUseNewHeight(bodyIndex), &
                                     destObsColumn
+    call msg('swd_writeInfo', strDummy, verb_opt=msg_ALWAYS)
 
   end subroutine
 
