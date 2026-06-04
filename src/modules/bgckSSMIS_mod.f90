@@ -2998,7 +2998,7 @@ contains
       ! STEP 5) compute statistics of different inovQc flags types                   !
       !###############################################################################
       inovQcSize = size(flagsInovQc)
-      if (maxval(flagsInovQc) > 9) call utl_abort('ssbg_bgCheckSSMIS: Problem with flagsInovQc, value greater than 9.')
+      if (maxval(flagsInovQc) > 9) call rti_abort('ssbg_bgCheckSSMIS: Problem with flagsInovQc, value greater than 9.')
       do dataIndex = 1,inovQcSize
         dataIndex1 = flagsInovQc(dataIndex)+1
         ! Counting number of flags with value flagsInovQc(dataIndex)
