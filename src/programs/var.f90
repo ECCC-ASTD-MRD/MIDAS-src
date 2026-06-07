@@ -273,6 +273,7 @@ program midas_var
   use tovs_mod
   use stateToColumn_mod
   use obsFilter_mod
+  use varNameList_mod
 
   implicit none
 
@@ -318,9 +319,10 @@ program midas_var
   logical :: computeFinalNlJo                          ! compute final cost function using non-linear H()
   logical :: useTovsUtil                               ! do channel filtering based on UTIL column of the stats_tovs file
   logical :: writeOuterLoopIncrements                  ! write increments from successive outer loop iterations
+  character(len=4) :: outerLoopExcludedVars(vnl_numvarmax) ! list of state variables excluded from outer-loop high-res state update
   NAMELIST /NAMVAR/ numOuterLoopIterations, numIterMaxInnerLoop, limitHuInOuterLoop
   NAMELIST /NAMVAR/ computeFinalNlJo, useTovsUtil, writeOuterLoopIncrements
-  NAMELIST /NAMVAR/ numHorizWavebandOuterLoop
+  NAMELIST /NAMVAR/ numHorizWavebandOuterLoop, outerLoopExcludedVars
 
   call ver_printNameAndVersion('var','Variational Assimilation')
 
@@ -358,7 +360,8 @@ program midas_var
   numHorizWavebandOuterLoop(:) = MPC_missingValue_INT
   computeFinalNlJo = .false.
   useTovsUtil = .false.
-  writeOuterLoopIncrements = .false. 
+  writeOuterLoopIncrements = .false.
+  outerLoopExcludedVars(:) = ''
 
   if ( .not. utl_isNamelistPresent('NAMVAR','./flnml') ) then
     call msg('midas-var','namvar is missing in the namelist. ' // &
