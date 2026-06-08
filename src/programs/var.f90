@@ -280,6 +280,7 @@ program midas_var
   character(len=9)  :: clmsg
   character(len=48) :: obsMpiStrategy, varMode
   real(8), allocatable :: controlVectorIncr(:)
+  real(8), allocatable :: controlVectorIncrPrev(:)
   real(8), allocatable :: controlVectorIncrSum(:)
 
   type(struct_obs)       , target :: obsSpaceData
@@ -479,6 +480,7 @@ program midas_var
     call msg('var','Problem allocating memory for controlVectorIncr'//str(ierr))
     call rti_abort('aborting in VAR')
   end if
+  call utl_reallocate(controlVectorIncrPrev,cvm_nvadim)
   call utl_reallocate(controlVectorIncrSum,cvm_nvadim)
   call msg_memUsage('var')
 
@@ -544,9 +546,16 @@ program midas_var
       call msg_memUsage('var')
     end if
 
+    ! initialize controlvector increment before minimization
+    if ( excludeBchmFromOuterLoop ) then
+      controlVectorIncr(:) = controlVectorIncrPrev(:)
+      call bmat_zeroSubvectors(controlVectorIncr, keepBchemOnly=.true.)
+    else
+      controlVectorIncr(:) = 0.0d0
+    end if
+
     ! Do minimization of cost function. Use numIterMaxInnerLoop from NAMVAR, instead of
     ! nitermax from NAMMIN, when numOuterLoopIterations > 1
-    controlVectorIncr(:) = 0.0d0
     deallocHessian = ( numOuterLoopIterations == 1 )
     isMinimizationFinalCall = ( outerLoopIndex == numOuterLoopIterations )
     call rti_printTime()
@@ -556,8 +565,14 @@ program midas_var
                        isMinimizationFinalCall_opt=isMinimizationFinalCall, &
                        numIterMaxInnerLoopUsed_opt=numIterMaxInnerLoopUsed, &
                        numHorizWavebandUsed_opt=numHorizWavebandOuterLoop(outerLoopIndex) )
+    controlVectorIncrPrev(:) = controlVectorIncr(:)
     numInnerLoopIterDone = numInnerLoopIterDone + numIterMaxInnerLoopUsed
     call msg_memUsage('var')
+
+    ! Set accumulated controlvector increments for O3 to zero
+    if ( excludeBchmFromOuterLoop ) then
+      call bmat_zeroSubvectors(controlVectorIncrSum, keepBchemOnly=.false.)
+    end if
 
     ! Accumulate control vector increments of all the previous iterations
     controlVectorIncrSum(:) = controlVectorIncrSum(:) + controlVectorIncr(:)
@@ -573,6 +588,11 @@ program midas_var
     call gsv_allocate(stateVectorIncr, tim_nstepobsinc, hco_anl, vco_anl, &
          datestamp_opt=tim_getDatestamp(), mpi_local_opt=.true., &
          dataKind_opt=pre_incrReal, allocHeight_opt=.false., allocPressure_opt=.false.)
+
+    ! Set controlvector increments for O3 to zero before computing increment
+    if ( excludeBchmFromOuterLoop ) then
+      call bmat_zeroSubvectors(controlVectorIncr, keepBchemOnly=.false.)
+    end if
 
     ! get final increment with mask if it exists
     call inc_getIncrement( controlVectorIncr, stateVectorIncr, cvm_nvadim, &
@@ -682,6 +702,7 @@ program midas_var
 
   ! write the Hessian
   call min_writeHessian(controlVectorIncr)
+  deallocate(controlVectorIncrPrev)
   deallocate(controlVectorIncr)
 
   ! Deallocate memory related to variational bias correction
