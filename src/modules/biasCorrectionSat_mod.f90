@@ -3009,7 +3009,8 @@ contains
               idim = idim + 1
               LineVec(idim) = predictor(jPred1)
             end do
-            Matrix(chanindx,:,:) = Matrix(chanindx,:,:) + dot_product(LineVec,LineVec) * lambda
+            lineVecTmp(1,:) = LineVec(:)
+            Matrix(chanindx,:,:) = Matrix(chanindx,:,:) + matmul(transpose(LineVecTmp),LineVecTmp) * lambda
             Vector(chanIndx,:) =  Vector(chanIndx,:) + LineVec(:) * OmF  * lambda
           end if
         end do BODY2
