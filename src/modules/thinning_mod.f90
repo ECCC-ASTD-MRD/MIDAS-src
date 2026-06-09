@@ -574,28 +574,45 @@ contains
 
     ! AMSU-A observations
     call msg_memUsage('thn_thinTovs')
-    call thn_tovsFilt(obsdat, delta, deltrad, codtyp_get_codtyp('amsua'), rarsDetectionCriterium)
-
+    if (trim(thinningTechnique) == 'grid-based') then
+      call thn_tovsFilt(obsdat, delta, deltrad, codtyp_get_codtyp('amsua'), rarsDetectionCriterium)
+    else
+      call thn_tovsFilt_dd(obsdat, minDist, codtyp_get_codtyp('amsua'), rarsDetectionCriterium)    
+    endif  
+    
     ! AMSU-B/MHS observations
     call msg_memUsage('thn_thinTovs')
-    call thn_tovsFilt(obsdat, delta, deltrad, codtyp_get_codtyp('amsub'), &
+    if (trim(thinningTechnique) == 'grid-based') then
+      call thn_tovsFilt(obsdat, delta, deltrad, codtyp_get_codtyp('amsub'), &
                       rarsDetectionCriterium, codtyp2_opt=codtyp_get_codtyp('mhs'))
+    else
+      call thn_tovsFilt_dd(obsdat, minDist, codtyp_get_codtyp('amsub'), &
+                         rarsDetectionCriterium, codtyp2_opt=codtyp_get_codtyp('mhs')) 
+    endif             
 
     ! ATMS observations
     call msg_memUsage('thn_thinTovs')
     if (trim(thinningTechnique) == 'grid-based') then
       call thn_tovsFilt(obsdat, delta, deltrad, codtyp_get_codtyp('atms'), rarsDetectionCriterium)
     else
-      call thn_tovsfilt_dd(obsdat, minDist, codtyp_get_codtyp('atms'), rarsDetectionCriterium)
-    end if
+      call thn_tovsFilt_dd(obsdat, minDist, codtyp_get_codtyp('atms'), rarsDetectionCriterium)    
+    endif  
 
     ! MWHS-2 observations
     call msg_memUsage('thn_thinTovs')
-    call thn_tovsFilt(obsdat, delta, deltrad, codtyp_get_codtyp('mwhs2'), rarsDetectionCriterium)
+    if (trim(thinningTechnique) == 'grid-based') then
+      call thn_tovsFilt(obsdat, delta, deltrad, codtyp_get_codtyp('mwhs2'), rarsDetectionCriterium)
+    else
+      call thn_tovsFilt_dd(obsdat, minDist, codtyp_get_codtyp('mwhs2'), rarsDetectionCriterium)
+    endif  
 
     ! SSMIS observations
     call msg_memUsage('thn_thinTovs')
-    call thn_tovsFilt(obsdat, delta, deltrad, codtyp_get_codtyp('ssmis'), rarsDetectionCriterium)
+    if (trim(thinningTechnique) == 'grid-based') then
+      call thn_tovsFilt(obsdat, delta, deltrad, codtyp_get_codtyp('ssmis'), rarsDetectionCriterium)
+    else 
+      call thn_tovsFilt_dd(obsdat, minDist, codtyp_get_codtyp('ssmis'), rarsDetectionCriterium)
+    end if      
 
     ! Do super-obing if it is activated through the namelist
 
