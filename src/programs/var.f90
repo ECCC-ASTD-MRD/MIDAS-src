@@ -279,9 +279,10 @@ program midas_var
   integer :: ierr, dateStampFromObs
   character(len=9)  :: clmsg
   character(len=48) :: obsMpiStrategy, varMode
-  real(8), allocatable :: controlVectorIncr(:)
-  real(8), allocatable :: controlVectorIncrPrev(:)
-  real(8), allocatable :: controlVectorIncrSum(:)
+real(8), allocatable :: controlVectorIncr(:)            ! current minimization result
+real(8), allocatable :: controlVectorIncrForOuterLoop(:)! CHM-only carryover
+real(8), allocatable :: controlVectorIncrUpdate(:)      ! increment used for state update
+real(8), allocatable :: controlVectorIncrSum(:)
 
   type(struct_obs)       , target :: obsSpaceData
   type(struct_columnData), target :: columnTrlOnAnlIncLev
@@ -480,10 +481,12 @@ program midas_var
     call msg('var','Problem allocating memory for controlVectorIncr'//str(ierr))
     call rti_abort('aborting in VAR')
   end if
-  call utl_reallocate(controlVectorIncrPrev,cvm_nvadim)
-  call utl_reallocate(controlVectorIncrSum,cvm_nvadim)
+  call utl_reallocate(controlVectorIncrForOuterLoop,cvm_nvadim)
+  call utl_reallocate(controlVectorIncrUpdate,cvm_nvadim)
   call msg_memUsage('var')
 
+  controlVectorIncrForOuterLoop(:) = 0.0d0
+  controlVectorIncrSum(:)          = 0.0d0
   numInnerLoopIterDone = 0
 
   ! Enter outer-loop
@@ -548,8 +551,7 @@ program midas_var
 
     ! initialize controlvector increment before minimization
     if ( excludeBchmFromOuterLoop ) then
-      controlVectorIncr(:) = controlVectorIncrPrev(:)
-      call bmat_zeroSubvectors(controlVectorIncr, keepBchemOnly=.true.)
+      controlVectorIncr(:) = controlVectorIncrForOuterLoop(:)
     else
       controlVectorIncr(:) = 0.0d0
     end if
@@ -565,17 +567,27 @@ program midas_var
                        isMinimizationFinalCall_opt=isMinimizationFinalCall, &
                        numIterMaxInnerLoopUsed_opt=numIterMaxInnerLoopUsed, &
                        numHorizWavebandUsed_opt=numHorizWavebandOuterLoop(outerLoopIndex) )
-    controlVectorIncrPrev(:) = controlVectorIncr(:)
+    if ( excludeBchmFromOuterLoop ) then
+      call bmat_extractSubvectors( controlVectorIncr, &
+                                   controlVectorIncrForOuterLoop, &
+                                   keepBchemOnly=.true. )
+    end if
     numInnerLoopIterDone = numInnerLoopIterDone + numIterMaxInnerLoopUsed
     call msg_memUsage('var')
 
-    ! Set accumulated controlvector increments for O3 to zero
+    ! Set accumulated controlvector increments
     if ( excludeBchmFromOuterLoop ) then
-      call bmat_zeroSubvectors(controlVectorIncrSum, keepBchemOnly=.false.)
-    end if
+      call bmat_extractSubvectors( controlVectorIncrSum, &
+                                   controlVectorIncrUpdate, &
+                                   keepBchemOnly=.false. )
 
-    ! Accumulate control vector increments of all the previous iterations
-    controlVectorIncrSum(:) = controlVectorIncrSum(:) + controlVectorIncr(:)
+      controlVectorIncrSum(:) = controlVectorIncrUpdate(:) + controlVectorIncr(:)
+
+    else
+
+      controlVectorIncrSum(:) = controlVectorIncrSum(:) + controlVectorIncr(:)
+
+    end if
 
     ! Compute satellite bias correction increment and write to file on last outer-loop
     ! iteration
@@ -589,14 +601,19 @@ program midas_var
          datestamp_opt=tim_getDatestamp(), mpi_local_opt=.true., &
          dataKind_opt=pre_incrReal, allocHeight_opt=.false., allocPressure_opt=.false.)
 
-    ! Set controlvector increments for O3 to zero before computing increment
+    ! get final increment with mask if it exists
     if ( excludeBchmFromOuterLoop ) then
-      call bmat_zeroSubvectors(controlVectorIncr, keepBchemOnly=.false.)
+      call bmat_extractSubvectors( controlVectorIncr, &
+                                   controlVectorIncrUpdate, &
+                                   keepBchemOnly=.false. )
+
+      call inc_getIncrement( controlVectorIncrUpdate, stateVectorIncr, cvm_nvadim, &
+                             numHorizWavebandUsed_opt=numHorizWavebandOuterLoop(outerLoopIndex) )
+    else
+      call inc_getIncrement( controlVectorIncr, stateVectorIncr, cvm_nvadim, &
+                             numHorizWavebandUsed_opt=numHorizWavebandOuterLoop(outerLoopIndex) )
     end if
 
-    ! get final increment with mask if it exists
-    call inc_getIncrement( controlVectorIncr, stateVectorIncr, cvm_nvadim, &
-                           numHorizWavebandUsed_opt=numHorizWavebandOuterLoop(outerLoopIndex) )
     call gio_readMaskFromFile( stateVectorIncr, './analysisgrid' )
     call msg_memUsage('var')
 
