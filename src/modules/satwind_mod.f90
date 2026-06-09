@@ -79,7 +79,7 @@ contains
     integer :: ierr
 
     if (swd_isInitialized) then
-      write(*,*) 'swd_init: already initialized'
+      call msg('swd_init','already initialized', verb_opt=1, mpiAll_opt=.false.)
       return
     end if
 
@@ -270,7 +270,7 @@ contains
 
     if (.not. mdl_cld_sw) then
       Write (*,*) 'swd_detectModelCloud: MDL_CLD_SW set FALSE. Exiting'
-      RETURN
+      return
     else
       Write (*,*) "Entering subroutine swd_detectModelCloud"
     end if
@@ -406,7 +406,7 @@ contains
 
         end do LOOP_col
 
-        ! cehck how many clouds
+        ! check how many clouds
         call consecutive_true_lengths(model_cloud, levIndexBottom, levIndexTop, group_lengths, num_groups)
 
         ! find out model cloud top and bottom, and adjusted height when there is only one cloud layer whose thickness is more than 3 model levels
@@ -506,9 +506,9 @@ contains
 
       ! Arguments:
       logical, intent(in)  :: arr(:)     ! Input array
-      integer, intent(out) :: lengths(:) ! Array stroing the length of each true segmente
-      integer, intent(out) :: starts(:)  ! Array stroing the upper index of each true segment
-      integer, intent(out) :: ends(:)    ! Array stroing the lower index of each true segment
+      integer, intent(out) :: lengths(:) ! Array storing the length of each true segment
+      integer, intent(out) :: starts(:)  ! Array storing the upper index of each true segment
+      integer, intent(out) :: ends(:)    ! Array storing the lower index of each true segment
       integer, intent(out) :: count      ! Total number of true segments found
 
       ! Locals:
@@ -578,17 +578,11 @@ contains
     integer :: bodyIndex, headerIndex
     integer :: destObsColumn
 
-    !! debug
-    real(8) :: debug1
-    real(8) :: debug2
-    debug1 = 0.0
-    debug2 = 0.0
-
     if (mdl_cld_sw) then
       Write (*,*) "Entering subroutine swd_setHeightWithModelCloud"
     else
       Write (*,*) 'swd_setHeightWithModelCloud: MDL_CLD_SW set FALSE. Exiting'
-      RETURN
+      return
     end if
 
     if (.not. swd_ObsBody%allocated) then
@@ -618,7 +612,7 @@ contains
           swd_obsBody%obsUseNewHeight(bodyIndex) = .true.
           call obs_bodySet_r(obsSpaceData,destObsColumn,bodyIndex,swd_obsBody%obsOMP(1,bodyIndex))
         else
-          ! use the adjuste height only if the new OMP is smaller than the original OMP
+          ! use the adjusted height only if the new OMP is smaller than the original OMP
           if (abs(swd_obsBody%obsOMP(1,bodyIndex)) < abs(obs_bodyElem_r(obsSpaceData,destObsColumn,bodyIndex))) then
             swd_obsBody%obsUseNewHeight(bodyIndex) = .true.
             call obs_bodySet_r(obsSpaceData,destObsColumn,bodyIndex,swd_obsBody%obsOMP(1,bodyIndex))
@@ -677,9 +671,9 @@ contains
     swd_ObsBody%obsFLG(:)          = .false.
     swd_obsBody%obsUseNewHeight(:) = .false.
 
-    swd_ObsBody%obsPPP(:,:) = MPC_missingValue_R4
+    swd_ObsBody%obsPPP(:,:) = MPC_missingValue_R8
     swd_ObsBody%obsLYR(:,:) = MPC_missingValue_INT
-    swd_ObsBody%obsOMP(:,:) = MPC_missingValue_R4
+    swd_ObsBody%obsOMP(:,:) = MPC_missingValue_R8
 
   end subroutine swd_allocate_obsBody
 
