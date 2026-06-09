@@ -658,20 +658,25 @@ contains
     integer :: ierr
 
     ! Namelist variables:
-    logical :: removeUnCorrected ! indicate if obs without bias correction should be removed
-    integer :: deltmax           ! time window by bin (from bin center to bin edge) (in minutes)
-    integer :: deltax            ! thinning (dimension of box sides) (in km)
-    integer :: deltrad           ! radius around box center for chosen obs (in km)
-    namelist /thin_hyper/removeUnCorrected, deltmax, deltax, deltrad
+    logical             :: removeUnCorrected ! indicate if obs without bias correction should be removed
+    character(len=18)   :: thinningTechnique
+    integer             :: deltmax           ! time window by bin (from bin center to bin edge) (in minutes)
+    integer             :: deltax            ! thinning (dimension of box sides) (in km)
+    integer             :: deltrad           ! radius around box center for chosen obs (in km)
+    real(8)             :: minDist  ! For distance-based thinning, no observations can be closer to each other
+                                    ! than this distance (in km)
+    namelist /thin_hyper/removeUnCorrected, thinningTechnique, deltmax, deltax, deltrad, minDist
 
     ! return if no TOVS obs
     if (.not. obs_famExist(obsdat,'TO')) return
 
     ! Default namelist values
     removeUnCorrected = .true.
+    thinningTechnique='grid-based' ! Should be 'grid-based' or 'distance-dependent'
     deltmax = 22
     deltax  = 150
     deltrad = 45
+    minDist = -1.0d0
 
     ! Read the namelist for Aladin observations (if it exists)
     if (utl_isNamelistPresent('thin_hyper','./flnml')) then
@@ -686,20 +691,52 @@ contains
       write(*,*) '               The default value will be taken.'
       if (mmpi_myid == 0) write(*,nml=thin_hyper)
     end if
+    !
+    if (trim(thinningTechnique) == 'grid-based') then
+      write(*,*) 'Using grid-based thinning : deltmax, deltax, deltrad = ',deltmax, deltax, deltrad
+      if ( deltmax < 0 .or. deltax < 0 .or. deltrad < 0 ) then
+        call utl_abort('thn_thinHyper: Both delta and deltrad should be a positive value in the namelist THIN_HYPER.')
+      end if
+    else
+      if (trim(thinningTechnique) == 'distance-dependent') then
+        write(*,*) 'Using distance-dependent thinning : minDist = ',minDist
+        if (minDist < 0.d0) then
+          call utl_abort('thn_thinHyper : Set a positive value for minDist in the namelist THIN_HYPER.')
+        end if
+      else
+        call utl_abort('thn_thinHyper: Set thinningTechnique to either grid-based or distance-dependent in the namelist THIN_HYPER.')
+      end if
+    end if
 
     call rti_tmg_start(114,'--ObsThinning')
+    
+    ! iasi
+    call msg_memUsage('thn_thinHyper')
+    if (trim(thinningTechnique) == 'grid-based') then
+      call thn_hyperByLatLonBoxes(obsdat, removeUnCorrected, deltmax, deltax, deltrad, &
+                                  'TO', codtyp_get_codtyp('iasi'))
+    else
+      call thn_hyper_dd(obsdat, removeUnCorrected, minDist, codtyp_get_codtyp('iasi'))
+    endif
+
+    ! crisfsr
+    call msg_memUsage('thn_thinHyper')
+    if (trim(thinningTechnique) == 'grid-based') then
+      call thn_hyperByLatLonBoxes(obsdat, removeUnCorrected, deltmax, deltax, deltrad, &
+                                  'TO', codtyp_get_codtyp('crisfsr'))
+    else
+      call thn_hyper_dd(obsdat, removeUnCorrected, minDist, codtyp_get_codtyp('crisfsr'))
+    endif
+    !
+    ! airs
     call msg_memUsage('thn_thinHyper')
     call thn_hyperByLatLonBoxes(obsdat, removeUnCorrected, deltmax, deltax, deltrad, &
                                 'TO', codtyp_get_codtyp('airs'))
-    call msg_memUsage('thn_thinHyper')
-    call thn_hyperByLatLonBoxes(obsdat, removeUnCorrected, deltmax, deltax, deltrad, &
-                                'TO', codtyp_get_codtyp('iasi'))
+    ! cris
     call msg_memUsage('thn_thinHyper')
     call thn_hyperByLatLonBoxes(obsdat, removeUnCorrected, deltmax, deltax, deltrad, &
                                 'TO', codtyp_get_codtyp('cris'))
-    call msg_memUsage('thn_thinHyper')
-    call thn_hyperByLatLonBoxes(obsdat, removeUnCorrected, deltmax, deltax, deltrad, &
-                                'TO', codtyp_get_codtyp('crisfsr'))
+    !
     call msg_memUsage('thn_thinHyper')
     call rti_tmg_stop(114)
 
@@ -7946,6 +7983,326 @@ contains
 
   end subroutine thn_hyperByLatLonBoxes
 
+  !----------------------------------------------------------------------------
+  ! Subroutine : thn_hyper_dd
+  !
+  ! Purpose    : Thins hyperspectral radiance observations using a distance-
+  !              dependent thinning algorithm. Bit 11 of OBS_FLG is set for 
+  !              rejected observations.
+  !
+  ! Arguments  :
+  !  obsdat            - Observation data (input/output)
+  !  removeUnCorrected - Flag indicating if no bias-corr. data should be removed
+  !  minDist           - Minimum distance threshold (km)
+  !  codtyp            - Instrument type ID
+  !
+  ! Notes      : Requires MPI; assumes one time bin per processor.
+  !----------------------------------------------------------------------------
+  subroutine thn_hyper_dd(obsdat, removeUnCorrected, minDist, codtyp)
+    implicit none
+
+    !-------------------------
+    ! Input/Output Arguments
+    !-------------------------
+    type(struct_obs),  intent(inout) :: obsdat            
+    logical,           intent(in)    :: removeUnCorrected 
+    real(8),           intent(in)    :: minDist          
+    integer,           intent(in)    :: codtyp         
+
+    !-------------------------
+    ! Local Declarations
+    !-------------------------
+
+    integer :: numHeader, numHeaderMaxMpi, numHeaderMpi
+    integer :: ierr
+    integer :: headerIndex,headerIndex1, headerIndex2, bodyIndex
+    integer :: countObs, countObsMpi, countObsOutMpi
+    integer :: obsFlag
+    integer :: timbin
+    integer :: numSelected
+    integer :: headerIndexBeg, headerIndexEnd
+    integer :: obsDate,obsTime
+    real(8) :: obsLat1, obsLat2, obsLon1, obsLon2, distance
+    character(len=codtyp_name_length) :: instrumName
+    logical :: rejectThisObs
+
+    ! Allocatable Arrays
+    logical, allocatable :: valid(:), validMpi(:), validMpi2(:), validMpi_lor(:)
+    real(8), allocatable :: stepObsIndex_r8(:)
+    integer, allocatable :: stepObsIndex(:), stepObsIndexMpi(:)
+    real(4), allocatable :: obsLonInRad(:), obsLatInRad(:)
+    real(4), allocatable :: obsLonMpi(:), obsLatMpi(:)
+    integer, allocatable :: headerIndexSelected(:)
+    integer, allocatable :: numOfValidChannels(:), numOfValidChannelsMpi(:)
+    integer, allocatable :: headerIndexSorted(:)
+    !
+    ! Parameters
+    integer, parameter   :: zeroValue=0
+    ! 
+    !-------------------------------
+    ! Initialization & Checks
+    !-------------------------------
+    
+    ! Check processor count
+    if (mmpi_nprocs < tim_nstepobs) call utl_abort('thn_hyper_dd: Too few processors.')
+
+    instrumName = codtyp_get_name(codtyp)
+    write(*,*) 'thn_hyper_dd: Starting thinning: ', trim(instrumName)
+    
+    ! Determine max header count across MPI tasks
+    numHeader = obs_numHeader(obsdat)
+    call rpn_comm_allReduce(numHeader, numHeaderMaxMpi, 1, 'mpi_integer', 'mpi_max', 'grid', ierr)
+
+    !--------------------------------------------
+    ! Flag valid profiles by codtyp
+    !--------------------------------------------
+    allocate(valid(numHeaderMaxMpi),numOfValidChannels(numHeaderMaxMpi))
+    valid(:) = .false.
+    numOfValidChannels(:) = zeroValue
+
+    do headerIndex = 1, numHeader
+      if (obs_headElem_i(obsdat, OBS_ITY, headerIndex) == codtyp) then
+        valid(headerIndex) = .true.
+      end if
+    end do
+
+    countObs = count(valid)
+    call rpn_comm_allReduce(countObs, countObsMpi, 1, 'mpi_integer', 'mpi_sum', 'grid', ierr)
+
+    if (countObsMpi == 0) then
+      write(*,*) 'thn_hyper_dd: No valid observations.'
+      deallocate(valid, numOfValidChannels)
+      return
+    end if
+
+    write(*,*) 'thn_hyper_dd: Initial valid observations count: ', countObs, countObsMpi
+
+    !----------------------------------------------------------
+    ! Quality control: Flag profiles for rejection  by obsFlag
+    ! and count, for each profile, the actual number of channels
+    ! available for assimilation
+    !----------------------------------------------------------
+
+    ! loop over all header indices of the specified family
+    do headerIndex = 1, numHeader
+
+        if ( .not. valid(headerIndex) ) cycle
+
+        call obs_set_current_body_list(obsdat, headerIndex)
+
+        BODY: do
+          bodyIndex = obs_getBodyIndex(obsdat)
+          if (bodyIndex < 0) exit BODY
+
+          obsFlag = obs_bodyElem_i(obsdat, OBS_FLG, bodyIndex)
+
+          ! mark for rejection if not bias corrected (bit 6 not set)
+          if (removeUnCorrected) then
+             if (.not. btest(obsFlag,6)) then
+              call obs_bodySet_i(obsdat, OBS_FLG, bodyIndex, ibset(obsFlag,11))
+             end if
+          end if
+
+          ! count the actual number of channels available for assimilation
+          obsFlag = obs_bodyElem_i(obsdat, OBS_FLG, bodyIndex)
+
+          if ( .not. btest(obsFlag,8) .and. &
+               .not. btest(obsFlag,9) .and. &
+               .not. btest(obsFlag,11) ) then
+            numOfValidChannels(headerIndex) = numOfValidChannels(headerIndex) + 1
+          end if
+
+        end do BODY
+        ! 
+        if ( numOfValidChannels(headerIndex) == 0 ) valid(headerIndex) = .false.
+        !
+    enddo
+    !
+    ! important for the sorting program thn_QsortIntIgnoringNullValues: 
+    ! lower values are the better ones
+    ! so we modify the array numCOfValidhannels so that it satisfies that criterion
+    numOfValidChannels = - numOfValidChannels
+
+    !----------------------------------------------------------
+    ! Count number of profiles after rejection
+    !----------------------------------------------------------
+
+    countObs = count(valid(:))
+    call rpn_comm_allReduce(countObs, countObsMpi, 1, 'mpi_integer', 'mpi_sum', 'grid', ierr)
+
+    if (countObsMpi == 0) then
+      write(*,*) 'thn_hyper_dd: No valid observations.'
+      deallocate(valid, numOfValidChannels)
+      return
+    end if
+
+    write(*,*) 'thn_hyper_dd: Valid observations count after rejection flag test: ', &
+                countObs, countObsMpi
+    ! 
+    ! Prepare for MPI data gathering:
+    ! get locally  lat/lon/time bin information
+    allocate(obsLatInRad(numHeaderMaxMpi), obsLonInRad(numHeaderMaxMpi))
+    allocate(stepObsIndex_r8(numHeaderMaxMpi), stepObsIndex(numHeaderMaxMpi))
+
+    do headerIndex = 1, numHeader
+      obsLonInRad(headerIndex) = obs_headElem_r(obsdat, OBS_LON, headerIndex)
+      obsLatInRad(headerIndex) = obs_headElem_r(obsdat, OBS_LAT, headerIndex)
+      obsDate = obs_headElem_i(obsdat, OBS_DAT, headerIndex)
+      obsTime = obs_headElem_i(obsdat, OBS_ETM, headerIndex)
+      call tim_getStepObsIndex(stepObsIndex_r8(headerIndex), tim_getDatestamp(), &
+                               obsDate, obsTime, tim_nstepobs)
+      stepObsIndex(headerIndex) = nint(stepObsIndex_r8(headerIndex))
+    end do
+    ! 
+    ! Gather data across MPI:
+    ! get lat/long/time bin information from all MPI tasks into obsLatMpi and obsLonMpi
+    numHeaderMpi = numHeaderMaxMpi * mmpi_nprocs
+    allocate(obsLatMpi(numHeaderMpi), obsLonMpi(numHeaderMpi))
+    allocate(stepObsIndexMpi(numHeaderMpi), validMpi(numHeaderMpi))
+    allocate(numOfValidChannelsMpi(numHeaderMpi))
+
+    call rpn_comm_allgather(obsLatInRad, numHeaderMaxMpi, 'mpi_real4', obsLatMpi, &
+                            numHeaderMaxMpi, 'mpi_real4', 'grid', ierr)
+    call rpn_comm_allgather(obsLonInRad, numHeaderMaxMpi, 'mpi_real4', obsLonMpi, &
+                            numHeaderMaxMpi, 'mpi_real4', 'grid', ierr)
+    call rpn_comm_allgather(stepObsIndex, numHeaderMaxMpi, 'mpi_integer', stepObsIndexMpi, &
+                            numHeaderMaxMpi, 'mpi_integer', 'grid', ierr)
+    call rpn_comm_allgather(valid, numHeaderMaxMpi, 'mpi_logical', validMpi, &
+                            numHeaderMaxMpi, 'mpi_logical', 'grid', ierr)
+    call rpn_comm_allgather(numOfValidChannels,numHeaderMaxMpi,'mpi_integer', numOfValidChannelsMpi, &
+                            numHeaderMaxMpi, 'mpi_integer', 'grid', ierr)
+
+    deallocate(stepObsIndex_r8)
+
+    ! sorting obs according to number of 'valid' channels
+    allocate(headerIndexSorted(numHeaderMpi))
+
+    do headerIndex = 1, numHeaderMpi
+      headerIndexSorted(headerIndex) = headerIndex
+    end do
+
+    call thn_QsortIntIgnoringNullValues(numOfValidChannelsMpi,headerIndexSorted,zeroValue)
+
+    !--------------------------------------------
+    ! Main distance-dependent thinning algorithm
+    !--------------------------------------------
+    allocate(headerIndexSelected(numHeaderMpi))
+    allocate(validMpi2(numHeaderMpi))
+
+    validMpi2 = .false.
+
+    TIMELOOP: do timbin = 1, tim_nstepobs
+      numSelected = 0
+      headerIndexSelected(:) = 0
+
+      !--------------------------------------------------------------------------------------
+      OBSLOOP: do headerIndex1 = 1, numHeaderMpi
+
+        headerIndex = headerIndexSorted(headerIndex1)
+
+        ! ignore profiles which do not belong to the family
+        ! or occupy over-allocated elements in array.
+        if (.not. validMpi(headerIndex)) cycle  OBSLOOP
+
+        ! only consider profiles in the current time bin
+        if (stepObsIndexMpi(headerIndex) /= timbin) cycle OBSLOOP
+
+        ! for time bin based parallelization
+        if (stepObsIndexMpi(headerIndex) /= mmpi_myid + 1) cycle OBSLOOP
+
+        ! select the profile
+        ! and accept it if it succesfully passes through OBSSELCTLOOP
+        ! i.e. if the distance between selected profile and all previously
+        !  accepted profiles is equal ot greater than predefined threshold 
+        ! value of minimal distance minDist
+        obsLat1 = obsLatMpi(headerIndex)
+        obsLon1 = obsLonMpi(headerIndex)
+        
+        if ( numSelected >= 1 ) then
+          rejectThisObs = .false.
+          OBSSELCTLOOP: do headerIndex2 = 1, numSelected 
+
+            obsLat2 = obsLatMpi( headerIndexSelected(headerIndex2) )
+            obsLon2 = obsLonMpi( headerIndexSelected(headerIndex2) )
+            distance = 1.d-3 * phf_calcDistance(obsLat2, obsLon2, obsLat1, obsLon1)
+            if (distance < minDist) then
+              rejectThisObs = .true.
+              exit OBSSELCTLOOP
+            end if
+          end do OBSSELCTLOOP
+        else
+          rejectThisObs = .false.
+        endif
+        
+        ! Accept selected profile  if succesfully passed through OBSSELCTLOOP
+        if (.not. rejectThisObs) then
+          numSelected = numSelected + 1
+          headerIndexSelected(numSelected) = headerIndex
+        end if
+      end do OBSLOOP
+      
+      !---------------------------------------------------------------------------------------
+      ! All the selected observations belong to the current time bin.
+      do headerIndex2 = 1, numSelected
+        validMpi2(headerIndexSelected(headerIndex2)) = .true.
+      end do
+      !---------------------------------------------------------------------------------------
+
+    end do TIMELOOP
+
+    deallocate(validMpi)
+    !
+    !--------------------------------------------
+    ! Global OR-reduction for valid flags
+    !--------------------------------------------
+    allocate(validMpi_lor(numHeaderMpi))
+    call rpn_comm_allReduce(validMpi2, validMpi_lor, numHeaderMpi, &
+                            'mpi_logical', 'mpi_lor', 'grid', ierr)
+
+    write(*,*) ''
+    write(*,*) 'thn_hyper_dd: Total observations selected over all time bins = ',count(validMpi2)
+    write(*,*) 'count(validMpi_lor)  = ',count(validMpi_lor)
+    !
+    !--------------------------------------------
+    ! Go from global to local
+    !--------------------------------------------
+    headerIndexBeg = 1 + mmpi_myid * numHeaderMaxMpi
+    headerIndexEnd = headerIndexBeg + numHeaderMaxMpi - 1
+    valid = validMpi_lor(headerIndexBeg:headerIndexEnd)
+
+    countObs = count(valid)
+    call rpn_comm_allReduce(countObs, countObsOutMpi, 1, 'mpi_integer', 'mpi_sum', 'grid', ierr)
+
+    write(*,*) 'thn_hyper_dd : Count after thinning =', countObs, countObsOutMpi
+
+    !--------------------------------------------
+    ! Apply thinning result: set OBS_FLG bit 11
+    !--------------------------------------------
+    do headerIndex = 1, numHeader
+      if (.not. valid(headerIndex)) then
+        call obs_set_current_body_list(obsdat, headerIndex)
+        BODY2: do
+          bodyIndex = obs_getBodyIndex(obsdat)
+          if (bodyIndex < 0) exit BODY2
+          obsFlag = obs_bodyElem_i(obsdat, OBS_FLG, bodyIndex)
+          call obs_bodySet_i(obsdat, OBS_FLG, bodyIndex, ibset(obsFlag, 11))
+        end do BODY2
+      end if
+    end do
+
+    !--------------------------------------------
+    ! Clean up
+    !--------------------------------------------
+    deallocate( obsLatInRad, obsLonInRad, obsLatMpi, obsLonMpi )
+    deallocate( stepObsIndex, stepObsIndexMpi )
+    deallocate( valid, validMpi2, validMpi_lor, headerIndexSelected )
+    deallocate( numOfValidChannels, numOfValidChannelsMpi, headerIndexSorted )
+
+    write(*,*) 'thn_hyper_dd: Finished thinning for ', instrumName
+    write(*,*)
+
+  end subroutine thn_hyper_dd
+  
   !--------------------------------------------------------------------------
   ! thn_separation
   !--------------------------------------------------------------------------
