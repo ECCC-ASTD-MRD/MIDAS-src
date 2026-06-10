@@ -279,10 +279,10 @@ program midas_var
   integer :: ierr, dateStampFromObs
   character(len=9)  :: clmsg
   character(len=48) :: obsMpiStrategy, varMode
-real(8), allocatable :: controlVectorIncr(:)            ! current minimization result
-real(8), allocatable :: controlVectorIncrForOuterLoop(:)! CHM-only carryover
-real(8), allocatable :: controlVectorIncrUpdate(:)      ! increment used for state update
-real(8), allocatable :: controlVectorIncrSum(:)
+  real(8), allocatable :: controlVectorIncr(:)            ! current minimization result
+  real(8), allocatable :: controlVectorIncrForOuterLoop(:)! CHM-only carryover
+  real(8), allocatable :: controlVectorIncrUpdate(:)      ! increment used for state update
+  real(8), allocatable :: controlVectorIncrSum(:)
 
   type(struct_obs)       , target :: obsSpaceData
   type(struct_columnData), target :: columnTrlOnAnlIncLev
@@ -481,6 +481,7 @@ real(8), allocatable :: controlVectorIncrSum(:)
     call msg('var','Problem allocating memory for controlVectorIncr'//str(ierr))
     call rti_abort('aborting in VAR')
   end if
+  call utl_reallocate(controlVectorIncrSum,cvm_nvadim)
   call utl_reallocate(controlVectorIncrForOuterLoop,cvm_nvadim)
   call utl_reallocate(controlVectorIncrUpdate,cvm_nvadim)
   call msg_memUsage('var')
@@ -719,7 +720,8 @@ real(8), allocatable :: controlVectorIncrSum(:)
 
   ! write the Hessian
   call min_writeHessian(controlVectorIncr)
-  deallocate(controlVectorIncrPrev)
+  deallocate(controlVectorIncrForOuterLoop)
+  deallocate(controlVectorIncrUpdate)
   deallocate(controlVectorIncr)
 
   ! Deallocate memory related to variational bias correction
