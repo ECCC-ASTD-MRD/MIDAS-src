@@ -360,39 +360,48 @@ contains
       reassign_method = satmethod(satnameIndex)
 
       if ( obsVnm == BUFR_NEUU ) then
-
         bodyIndex_u = bodyIndex
         found_u = .true.
         count_u = count_u + 1
-
-      ! Need to check what number `obsVnm` has
       else ! obsVnm == BUFR_NEVV
-
         bodyIndex_v = bodyIndex
         found_v = .true.
         count_v = count_v + 1
-
       end if
 
-      if ( found_u .or. found_v ) then
+      clw           => col_getColumn(columnhr, headerIndex, 'LWCR')
+      ciw           => col_getColumn(columnhr, headerIndex, 'IWCR')
+      cloudFraction => col_getColumn(columnhr, headerIndex, 'CLDR')
+      if (add_vars) then
+        ctt => col_getColumn(columnhr, headerIndex, 'TT')
+        ctd => col_getColumn(columnhr, headerIndex, 'TD')
+        ces => col_getColumn(columnhr, headerIndex, 'ES')
+      end if
 
-        clw           => col_getColumn(columnhr, headerIndex, 'LWCR')
-        ciw           => col_getColumn(columnhr, headerIndex, 'IWCR')
-        cloudFraction => col_getColumn(columnhr, headerIndex, 'CLDR')
-        if (add_vars) then
-          ctt           => col_getColumn(columnhr, headerIndex, 'TT')
-          ctd           => col_getColumn(columnhr, headerIndex, 'TD')
-          ces           => col_getColumn(columnhr, headerIndex, 'ES')
+      model_cloud(:) = .false.
+      ! loop to find out layers of model cloud
+      LOOP_col: do levIndex = nlv_T, 1, -1 ! from bottom to top
+
+        pressure = col_getPressure(columnhr, levIndex, headerIndex, 'TH')
+
+        if (pressure > pressure_upper_limit ) then
+          if ( ( clw(levIndex) > cloud_water_limit .or. ciw(levIndex) > cloud_water_limit ) .and. &
+               ( cloudFraction(levIndex) > cloud_fraction_limit ) ) then
+            model_cloud(levIndex) = .true.
+          end if
+        else
+          exit LOOP_col
         end if
 
-        model_cloud(:) = .false.
-        ! loop to find out layers of model cloud
-        LOOP_col: do levIndex = nlv_T, 1, -1 ! from bottom to top
+      end do LOOP_col
 
-          pressure = col_getPressure(columnhr, levIndex, headerIndex, 'TH')
+      ! cehck how many clouds
+      call consecutive_true_lengths(model_cloud, levIndexBottom, levIndexTop, group_lengths, num_groups)
 
-          if (pressure > pressure_upper_limit ) then
+      ! find out model cloud top and bottom, and adjusted height when there is only one cloud layer whose thickness is more than 3 model levels
+      if (num_groups == 1 .and. (group_lengths(1)) > 2 ) then
 
+<<<<<<< HEAD
             if ( ( clw(levIndex) > cloud_water_limit .or. ciw(levIndex) > cloud_water_limit ) .and. &
                  ( cloudFraction(levIndex) > cloud_fraction_limit ) ) then
               model_cloud(levIndex) = .true.
@@ -415,83 +424,87 @@ contains
           modPressBottom = col_getPressure(columnhr, levIndexBottom(1), headerIndex, 'TH')
           modPressTop    = col_getPressure(columnhr, levIndexTop(1), headerIndex, 'TH')
           modPressAdjust = (1.0-height_adjust_ratio) * modPressTop + &
+=======
+        modPressBottom = col_getPressure(columnhr, levIndexBottom(1), headerIndex, 'TH')
+        modPressTop    = col_getPressure(columnhr, levIndexTop(1), headerIndex, 'TH')
+        modPressAdjust = (1.0-height_adjust_ratio) * modPressTop + &
+>>>>>>> 69e491c58 (Issue #1047: reflecting suggestions from code review (2))
                                 height_adjust_ratio  * modPressBottom
 
-          ! if AMV height is higher than model cloud top (i.e. pressure is lower)
-          if ( obsPress < modPressTop ) then
+        ! if AMV height is higher than model cloud top (i.e. pressure is lower)
+        if ( obsPress < modPressTop ) then
 
-            count = count + 1
+          count = count + 1
 
-            select case (trim(reassign_method))
-            case ('ADJUST')
-              newObsPress = modPressAdjust
-            case ('DIAG')
-              ! diagnostic model to get model cloud informaiton without height adjustment
-              newObsPress = obsPress
-            case default
-              call utl_abort('swd_setHeightWithModelCloud: Unsupported reassign method ' // trim(reassign_method) // 'select DIAG or ADJUST')
-            end select
+          select case (trim(reassign_method))
+          case ('ADJUST')
+            newObsPress = modPressAdjust
+          case ('DIAG')
+            ! diagnostic model to get model cloud informaiton without height adjustment
+            newObsPress = obsPress
+          case default
+            call utl_abort('swd_setHeightWithModelCloud: Unsupported reassign method ' // trim(reassign_method) // 'select DIAG or ADJUST')
+          end select
 
-            if (add_vars) then
-              write(*,'(A10,A10,2x,I8,243(F9.2,2x))') 'Profiles', stnId, headerIndex, ctt, ctd, ces
-            end if
+          if (add_vars) then
+            write(*,'(A10,A10,2x,I8,243(F9.2,2x))') 'Profiles', stnId, headerIndex, ctt, ctd, ces
+          end if
 
+          if (found_u) then
+            swd_ObsBody%obsFLG(bodyIndex_u)   = .true.
+            swd_ObsBody%obsPPP(1,bodyIndex_u) = newObsPress
+            swd_ObsBody%obsPPP(2,bodyIndex_u) = modPressTop
+            swd_ObsBody%obsPPP(3,bodyIndex_u) = modPressBottom
+          end if
+          if (found_v) then
+            swd_ObsBody%obsFLG(bodyIndex_v)   = .true.
+            swd_ObsBody%obsPPP(1,bodyIndex_v) = newObsPress
+            swd_ObsBody%obsPPP(2,bodyIndex_v) = modPressTop
+            swd_ObsBody%obsPPP(3,bodyIndex_v) = modPressBottom
+          end if
+
+          ! find layer, obsLYR2, for vertical interpolation using obsPPP2
+          if (found_u) JDATA = bodyIndex_u
+          if (found_v) JDATA = bodyIndex_v
+          bufrCode = obs_bodyElem_i(obsSpaceData,OBS_VNM ,JDATA)
+          varLevel = vnl_varLevelFromVarnum(bufrCode)
+          layerIndex1 = 1
+          layerIndex2 = 1
+          layerIndex3 = 1
+          nlev=COL_GETNUMLEV(columnhr,varLevel)
+          do levIndex = 2,NLEV - 1
+            ZPT = col_getPressure(columnhr,levIndex,headerIndex,varLevel)
+            if ( newObsPress    > ZPT ) layerIndex1 = levIndex
+            if ( modPressTop    > ZPT ) layerIndex2 = levIndex
+            if ( modPressBottom > ZPT ) layerIndex3 = levIndex
+          end do
+          swd_ObsBody%obsLYR(1,bodyIndex) = layerIndex1
+          swd_ObsBody%obsLYR(2,bodyIndex) = layerIndex2
+          swd_ObsBody%obsLYR(3,bodyIndex) = layerIndex3
+
+          if (print_debug) then
             if (found_u) then
-              swd_ObsBody%obsFLG(bodyIndex_u)   = .true.
-              swd_ObsBody%obsPPP(1,bodyIndex_u) = newObsPress
-              swd_ObsBody%obsPPP(2,bodyIndex_u) = modPressTop
-              swd_ObsBody%obsPPP(3,bodyIndex_u) = modPressBottom
+              write(strDummy,'(A10,A10,2(I8,2x),4(F9.2,2x))') 'mdlcld0U', stnId, headerIndex, bodyIndex_u, zlat, zlon, obsPress/100., newObsPress/100., modPressBottom, modPressTop
+              call msg('swd_detectModelCloud', strDummy, verb_opt=3)
             end if
             if (found_v) then
-              swd_ObsBody%obsFLG(bodyIndex_v)   = .true.
-              swd_ObsBody%obsPPP(1,bodyIndex_v) = newObsPress
-              swd_ObsBody%obsPPP(2,bodyIndex_v) = modPressTop
-              swd_ObsBody%obsPPP(3,bodyIndex_v) = modPressBottom
+              write(strDummy,'(A10,A10,2(I8,2x),4(F9.2,2x))') 'mdlcld0V', stnId, headerIndex, bodyIndex_v, zlat, zlon, obsPress/100., newObsPress/100., modPressBottom, modPressTop
+              call msg('swd_detectModelCloud', strDummy, verb_opt=3)
             end if
-
-            ! find layer, obsLYR2, for vertical interpolation using obsPPP2
-            if (found_u) JDATA = bodyIndex_u
-            if (found_v) JDATA = bodyIndex_v
-            bufrCode = obs_bodyElem_i(obsSpaceData,OBS_VNM ,JDATA)
-            varLevel = vnl_varLevelFromVarnum(bufrCode)
-            layerIndex1 = 1
-            layerIndex2 = 1
-            layerIndex3 = 1
-            nlev=COL_GETNUMLEV(columnhr,varLevel)
-            do levIndex = 2,NLEV - 1
-              ZPT = col_getPressure(columnhr,levIndex,headerIndex,varLevel)
-              if ( newObsPress    > ZPT ) layerIndex1 = levIndex
-              if ( modPressTop    > ZPT ) layerIndex2 = levIndex
-              if ( modPressBottom > ZPT ) layerIndex3 = levIndex
-            end do
-            swd_ObsBody%obsLYR(1,bodyIndex) = layerIndex1
-            swd_ObsBody%obsLYR(2,bodyIndex) = layerIndex2
-            swd_ObsBody%obsLYR(3,bodyIndex) = layerIndex3
-
-            if (print_debug) then
-              if (found_u) then
-                write(strDummy,'(A10,A10,2(I8,2x),4(F9.2,2x))') 'mdlcld0U', stnId, headerIndex, bodyIndex_u, zlat, zlon, obsPress/100., newObsPress/100., modPressBottom, modPressTop
-                call msg('swd_detectModelCloud', strDummy, verb_opt=3)
-              end if
-              if (found_v) then
-                write(strDummy,'(A10,A10,2(I8,2x),4(F9.2,2x))') 'mdlcld0V', stnId, headerIndex, bodyIndex_v, zlat, zlon, obsPress/100., newObsPress/100., modPressBottom, modPressTop
-                call msg('swd_detectModelCloud', strDummy, verb_opt=3)
-              end if
-            end if
-
           end if
 
         end if
 
-        nullify(cloudFraction)
-        nullify(ciw)
-        nullify(clw)
-
       end if
+
+      nullify(cloudFraction)
+      nullify(ciw)
+      nullify(clw)
 
     end do BODYUV
 
-    if (print_debug) print *, "The number of AMVs reassigned: ", count, " of ", count_total, ' ', count_u, ' ', count_v
+    write(*,*) 'The number of AMVs reassigned ', count, ' of ', count_total, ' ', count_u, ' ', count_v
+    call msg('swd_detectModelCloud', strDummy, verb_opt=3)
 
     deallocate(satname)
     deallocate(satmethod)
@@ -658,6 +671,11 @@ contains
     end do BODY
 
     write(*,*) 'swd_allocate_obsBody', bodyIndexFirstSW, bodyIndexLastSW
+
+    if (bodyIndexFirstSW == -1) then
+      write(*,*) 'swd_allocate_obsBody: No SW data exiting...'
+      return
+    end if
 
     allocate(swd_ObsBody%obsFLG(bodyIndexFirstSW:bodyIndexLastSW))
     allocate(swd_ObsBody%obsUseNewHeight(bodyIndexFirstSW:bodyIndexLastSW))
