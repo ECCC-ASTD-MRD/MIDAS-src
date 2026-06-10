@@ -695,16 +695,16 @@ contains
     if (trim(thinningTechnique) == 'grid-based') then
       write(*,*) 'Using grid-based thinning : deltmax, deltax, deltrad = ',deltmax, deltax, deltrad
       if ( deltmax < 0 .or. deltax < 0 .or. deltrad < 0 ) then
-        call utl_abort('thn_thinHyper: Both delta and deltrad should be a positive value in the namelist THIN_HYPER.')
+        call rti_abort('thn_thinHyper: Both delta and deltrad should be a positive value in the namelist THIN_HYPER.')
       end if
     else
       if (trim(thinningTechnique) == 'distance-dependent') then
         write(*,*) 'Using distance-dependent thinning : minDist = ',minDist
         if (minDist < 0.d0) then
-          call utl_abort('thn_thinHyper : Set a positive value for minDist in the namelist THIN_HYPER.')
+          call rti_abort('thn_thinHyper : Set a positive value for minDist in the namelist THIN_HYPER.')
         end if
       else
-        call utl_abort('thn_thinHyper: Set thinningTechnique to either grid-based or distance-dependent in the namelist THIN_HYPER.')
+        call rti_abort('thn_thinHyper: Set thinningTechnique to either grid-based or distance-dependent in the namelist THIN_HYPER.')
       end if
     end if
 
@@ -8014,17 +8014,14 @@ contains
     !-------------------------
 
     integer :: numHeader, numHeaderMaxMpi, numHeaderMpi
-    integer :: ierr
     integer :: headerIndex,headerIndex1, headerIndex2, bodyIndex
     integer :: countObs, countObsMpi, countObsOutMpi
-    integer :: obsFlag
     integer :: timbin
     integer :: numSelected
     integer :: headerIndexBeg, headerIndexEnd
     integer :: obsDate,obsTime
     real(8) :: obsLat1, obsLat2, obsLon1, obsLon2, distance
     character(len=codtyp_name_length) :: instrumName
-    logical :: rejectThisObs
 
     ! Allocatable Arrays
     logical, allocatable :: valid(:), validMpi(:), validMpi2(:), validMpi_lor(:)
@@ -8044,15 +8041,14 @@ contains
     !-------------------------------
     
     ! Check processor count
-    if (mmpi_nprocs < tim_nstepobs) call utl_abort('thn_hyper_dd: Too few processors.')
+    if (mmpi_nprocs < tim_nstepobs) call rti_abort('thn_hyper_dd: Too few processors.')
 
     instrumName = codtyp_get_name(codtyp)
     write(*,*) 'thn_hyper_dd: Starting thinning: ', trim(instrumName)
     
     ! Determine max header count across MPI tasks
     numHeader = obs_numHeader(obsdat)
-    call rpn_comm_allReduce(numHeader, numHeaderMaxMpi, 1, 'mpi_integer', 'mpi_max', 'grid', ierr)
-
+    call mmpi_allReduce(numHeader, numHeaderMaxMpi, mmpi_max)
     !--------------------------------------------
     ! Flag valid profiles by codtyp
     !--------------------------------------------
@@ -8067,7 +8063,7 @@ contains
     end do
 
     countObs = count(valid)
-    call rpn_comm_allReduce(countObs, countObsMpi, 1, 'mpi_integer', 'mpi_sum', 'grid', ierr)
+    call mmpi_allReduce(countObs, countObsMpi, mmpi_sum)
 
     if (countObsMpi == 0) then
       write(*,*) 'thn_hyper_dd: No valid observations.'
@@ -8078,7 +8074,7 @@ contains
     write(*,*) 'thn_hyper_dd: Initial valid observations count: ', countObs, countObsMpi
 
     !----------------------------------------------------------
-    ! Quality control: Flag profiles for rejection  by obsFlag
+    ! Quality control: Flag profiles for rejection  
     ! and count, for each profile, the actual number of channels
     ! available for assimilation
     !----------------------------------------------------------
@@ -8094,21 +8090,17 @@ contains
           bodyIndex = obs_getBodyIndex(obsdat)
           if (bodyIndex < 0) exit BODY
 
-          obsFlag = obs_bodyElem_i(obsdat, OBS_FLG, bodyIndex)
 
           ! mark for rejection if not bias corrected (bit 6 not set)
           if (removeUnCorrected) then
-             if (.not. btest(obsFlag,6)) then
-              call obs_bodySet_i(obsdat, OBS_FLG, bodyIndex, ibset(obsFlag,11))
-             end if
+            if (.not. flg_flagIsOn(obsdat, bodyIndex, flg_06biasCorr)) then
+              call flg_setFlag(obsdat, bodyIndex, flg_11rejSelect)
+            end if
           end if
 
-          ! count the actual number of channels available for assimilation
-          obsFlag = obs_bodyElem_i(obsdat, OBS_FLG, bodyIndex)
-
-          if ( .not. btest(obsFlag,8) .and. &
-               .not. btest(obsFlag,9) .and. &
-               .not. btest(obsFlag,11) ) then
+          ! count the number of accepted channels
+          if ( .not. flg_flagIsOn('OR', obsdat, bodyIndex,  &
+               [flg_08rejBlackL,flg_09rejBgck,flg_11rejSelect]) ) then
             numOfValidChannels(headerIndex) = numOfValidChannels(headerIndex) + 1
           end if
 
@@ -8128,7 +8120,7 @@ contains
     !----------------------------------------------------------
 
     countObs = count(valid(:))
-    call rpn_comm_allReduce(countObs, countObsMpi, 1, 'mpi_integer', 'mpi_sum', 'grid', ierr)
+    call mmpi_allReduce(countObs, countObsMpi, mmpi_sum)
 
     if (countObsMpi == 0) then
       write(*,*) 'thn_hyper_dd: No valid observations.'
@@ -8149,8 +8141,8 @@ contains
       obsLatInRad(headerIndex) = obs_headElem_r(obsdat, OBS_LAT, headerIndex)
       obsDate = obs_headElem_i(obsdat, OBS_DAT, headerIndex)
       obsTime = obs_headElem_i(obsdat, OBS_ETM, headerIndex)
-      call tim_getStepObsIndex(stepObsIndex_r8(headerIndex), tim_getDatestamp(), &
-                               obsDate, obsTime, tim_nstepobs)
+      stepObsIndex_r8(headerIndex) = tim_getStepObsIndex(tim_getDatestamp(), obsDate, &
+                                     obsTime, tim_nstepobs)
       stepObsIndex(headerIndex) = nint(stepObsIndex_r8(headerIndex))
     end do
     ! 
@@ -8161,16 +8153,11 @@ contains
     allocate(stepObsIndexMpi(numHeaderMpi), validMpi(numHeaderMpi))
     allocate(numOfValidChannelsMpi(numHeaderMpi))
 
-    call rpn_comm_allgather(obsLatInRad, numHeaderMaxMpi, 'mpi_real4', obsLatMpi, &
-                            numHeaderMaxMpi, 'mpi_real4', 'grid', ierr)
-    call rpn_comm_allgather(obsLonInRad, numHeaderMaxMpi, 'mpi_real4', obsLonMpi, &
-                            numHeaderMaxMpi, 'mpi_real4', 'grid', ierr)
-    call rpn_comm_allgather(stepObsIndex, numHeaderMaxMpi, 'mpi_integer', stepObsIndexMpi, &
-                            numHeaderMaxMpi, 'mpi_integer', 'grid', ierr)
-    call rpn_comm_allgather(valid, numHeaderMaxMpi, 'mpi_logical', validMpi, &
-                            numHeaderMaxMpi, 'mpi_logical', 'grid', ierr)
-    call rpn_comm_allgather(numOfValidChannels,numHeaderMaxMpi,'mpi_integer', numOfValidChannelsMpi, &
-                            numHeaderMaxMpi, 'mpi_integer', 'grid', ierr)
+    call mmpi_allGather(obsLatInRad,     obsLatMpi)
+    call mmpi_allGather(obsLonInRad,     obsLonMpi)
+    call mmpi_allGather(stepObsIndex,    stepObsIndexMpi)
+    call mmpi_allGather(valid,           validMpi)
+    call mmpi_allGather(numOfValidChannels, numOfValidChannelsMpi)
 
     deallocate(stepObsIndex_r8)
 
@@ -8218,28 +8205,24 @@ contains
         obsLat1 = obsLatMpi(headerIndex)
         obsLon1 = obsLonMpi(headerIndex)
         
-        if ( numSelected >= 1 ) then
-          rejectThisObs = .false.
-          OBSSELCTLOOP: do headerIndex2 = 1, numSelected 
+        OBSSELCTLOOP: do headerIndex2 = 1, numSelected
 
-            obsLat2 = obsLatMpi( headerIndexSelected(headerIndex2) )
-            obsLon2 = obsLonMpi( headerIndexSelected(headerIndex2) )
-            distance = 1.d-3 * phf_calcDistance(obsLat2, obsLon2, obsLat1, obsLon1)
-            if (distance < minDist) then
-              rejectThisObs = .true.
-              exit OBSSELCTLOOP
-            end if
-          end do OBSSELCTLOOP
-        else
-          rejectThisObs = .false.
-        endif
-        
-        ! Accept selected profile  if succesfully passed through OBSSELCTLOOP
-        if (.not. rejectThisObs) then
-          numSelected = numSelected + 1
-          headerIndexSelected(numSelected) = headerIndex
-        end if
-      end do OBSLOOP
+          obsLat2 = obsLatMpi( headerIndexSelected(headerIndex2) )
+          obsLon2 = obsLonMpi( headerIndexSelected(headerIndex2) )
+          distance = phf_calcDistance(obsLat2, obsLon2, obsLat1, obsLon1) ! [m]
+
+          if ( distance < mindist*1000.0D0 ) then
+            ! Skip this obs
+            cycle OBSLOOP
+          end if
+
+        end do OBSSELCTLOOP
+
+        ! Accept the candidate obs since it succesfully passed through OBSSELCTLOOP.
+        numSelected = numSelected + 1
+        headerIndexSelected(numSelected) = headerIndex ! index of sorted obs
+
+      end do OBSLOOP ! headerIndex1
       
       !---------------------------------------------------------------------------------------
       ! All the selected observations belong to the current time bin.
@@ -8255,9 +8238,9 @@ contains
     !--------------------------------------------
     ! Global OR-reduction for valid flags
     !--------------------------------------------
+    ! communicate values of validMpi computed on each mpi task
     allocate(validMpi_lor(numHeaderMpi))
-    call rpn_comm_allReduce(validMpi2, validMpi_lor, numHeaderMpi, &
-                            'mpi_logical', 'mpi_lor', 'grid', ierr)
+    call mmpi_allReduce(validMpi2, validMpi_lor, mmpi_lor)
 
     write(*,*) ''
     write(*,*) 'thn_hyper_dd: Total observations selected over all time bins = ',count(validMpi2)
@@ -8269,9 +8252,9 @@ contains
     headerIndexBeg = 1 + mmpi_myid * numHeaderMaxMpi
     headerIndexEnd = headerIndexBeg + numHeaderMaxMpi - 1
     valid = validMpi_lor(headerIndexBeg:headerIndexEnd)
-
+    
     countObs = count(valid)
-    call rpn_comm_allReduce(countObs, countObsOutMpi, 1, 'mpi_integer', 'mpi_sum', 'grid', ierr)
+    call mmpi_allReduce(countObs, countObsOutMpi, mmpi_sum)
 
     write(*,*) 'thn_hyper_dd : Count after thinning =', countObs, countObsOutMpi
 
@@ -8284,8 +8267,7 @@ contains
         BODY2: do
           bodyIndex = obs_getBodyIndex(obsdat)
           if (bodyIndex < 0) exit BODY2
-          obsFlag = obs_bodyElem_i(obsdat, OBS_FLG, bodyIndex)
-          call obs_bodySet_i(obsdat, OBS_FLG, bodyIndex, ibset(obsFlag, 11))
+          call flg_setFlag(obsdat, bodyIndex, flg_11rejSelect)
         end do BODY2
       end if
     end do
