@@ -17,6 +17,7 @@ echo "cat <<EOF " > gen_nml.dot
 cat ${UnitTest_run_namelist} >> gen_nml.dot
 printf "\nEOF" >> gen_nml.dot
 . ./gen_nml.dot > flnml
+rm gen_nml.dot
 
 cp ${TASK_BIN}/pgm .
 ln -s ${TASK_INPUT}/inputs/* .
@@ -266,8 +267,16 @@ if [ -n "${UnitTest_run_pgm_args}" ]; then
     run_pgm_args="--args ${UnitTest_run_pgm_args}"
 fi
 
+## GLOBAL
 status=0
-./launch_program.sh ${vtune_args} --npex ${SEQ_NPEX} --npey ${SEQ_NPEY} ${run_pgm_args} ./pgm 1> listing 2>&1 || status=1
+if [[ "${SEQ_NODE}" = /Tests/isbaPseudo/global/UnitTest/run ]]; then
+    ./pgm -isrc in_pseudo_anal -ii0i1 i0i1_06 -oi0i1 out_pseudo_anal -ohist hist -etik G210_0_0N -hourmod 6 -hourgmt 06 -level 93423264 -mgrej 0.001 -wsrej 0.5 -wfrej 0.50 -prrej 0.1 -uvrej 7.5 1> listing 2>&1 || status=1
+elif [[ "${SEQ_NODE}" = /Tests/isbaPseudo/lam/UnitTest/run ]]; then
+    ./pgm -isrc in_pseudo_anal -ii0i1 i0i1_06 -oi0i1 out_pseudo_anal -ohist hist -etik ENVAR10E  -hourmod 6 -hourgmt 00 -level 93423264 -mgrej 0.001 -wsrej 0.5 -wfrej 0.50 -prrej 0.1 -uvrej 7.5 1> listing 2>&1 || status=1
+else
+    ./launch_program.sh ${vtune_args} --npex ${SEQ_NPEX} --npey ${SEQ_NPEY} ${run_pgm_args} ./pgm 1> listing 2>&1 || status=1
+fi
+
 listingSize=$(stat --format="%s" listing)
 tenGigabytes=$((1024*1024*1024*10))
 if (( listingSize < tenGigabytes )); then
@@ -321,7 +330,7 @@ else
     ## remove other files created by the execution
     rm -f flnml pgm ptopo_nml run.sh mpiscript VAR3D_STATUS.dot isFileInList.sh
     rm -f load_env.dot launch_program.sh launch_cmd localFilesNotToErase
-    rm -r mpitmpdir
+    rm -rf mpitmpdir
     [ -d obs               ] && rm -r obs
     [ -d obsfiles_split    ] && rm -r obsfiles_split
     [ -d obsBeforeThinning ] && rm -r obsBeforeThinning
