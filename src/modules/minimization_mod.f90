@@ -276,7 +276,7 @@ CONTAINS
       type(struct_columnData), target, intent(in)    :: columnAnlInc
       type(struct_columnData), target, intent(in)    :: columnTrlOnAnlIncLev
       type(struct_obs),        target, intent(inout) :: obsSpaceData
-      real(8)                        , intent(out)   :: vazx(:)
+      real(8)                        , intent(inout) :: vazx(:)               ! controlvector
 
       ! Locals:
       integer              :: nulout = 6
@@ -337,9 +337,7 @@ CONTAINS
       isimtot = 0
 
       ! initialize control vector related arrays to zero
-      vazx(:) = 0.0d0
       vazg(:) = 0.0d0
-
 
       ! If minimization start without qcvar : turn off varqc to compute
       ! innovations and test the gradients
