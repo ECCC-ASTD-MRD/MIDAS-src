@@ -81,9 +81,9 @@ contains
     if (swd_isInitialized) then
       call msg('swd_init','already initialized', verb_opt=1, mpiAll_opt=.false.)
       return
+    else
+      call msg('swd_init', 'starting', verb_opt=1)
     end if
-
-    write(*,*) 'swd_init: starting'
 
     ! Set default values for namelist NAMCLDSW parameters
     mdl_cld_sw           = .false.
@@ -121,12 +121,12 @@ contains
     end if
 
     if (.not. mdl_cld_sw) then
-      Write (*,*) 'swd_init: MDL_CLD_SW set FALSE. Exiting'
+      call msg('swd_init', 'MDL_CLD_SW set FALSE. Exiting.', verb_opt=1)
       return
     end if
 
     swd_isInitialized = .true.
-    write(*,*) 'swd_init: Done'
+    call msg('swd_init', 'Done', verb_opt=1)
 
   end subroutine swd_init
 
@@ -251,7 +251,8 @@ contains
     real(8), pointer :: ctd(:)           ! pointer to get TD
     real(8), pointer :: ces(:)           ! pointer to get ES
 
-    character(len=200)             :: strdummy
+    character(len=200)             :: strDummy
+    character(len=2800)            :: strDummyLong
     character(len=9)               :: stnId
     character(len=4)               :: varLevel
     character(len=20)              :: reassign_method
@@ -422,7 +423,8 @@ contains
           end select
 
           if (add_vars) then
-            write(*,'(A10,A10,2x,I8,243(F9.2,2x))') 'Profiles', stnId, headerIndex, ctt, ctd, ces
+            write(strDummyLong,'(A10,A10,2x,I8,243(F9.2,2x))') 'Profiles', stnId, headerIndex, ctt, ctd, ces
+            call msg('swd_detectModelCloud', strDummy, verb_opt=0)
           end if
 
           if (found_u) then
@@ -478,7 +480,7 @@ contains
 
     end do BODYUV
 
-    write(*,*) 'The number of AMVs reassigned ', count, ' of ', count_total, ' ', count_u, ' ', count_v
+    write(strDummy,*) 'The number of AMVs reassigned ', count, ' of ', count_total, ' ', count_u, ' ', count_v
     call msg('swd_detectModelCloud', strDummy, verb_opt=3)
 
     deallocate(satname)
@@ -629,8 +631,9 @@ contains
     type(struct_obs), intent(inout) :: obsSpaceData
 
     ! Locals:
-    integer :: bodyIndexFirstSW, bodyIndexLastSW
-    integer :: bodyIndex
+    integer            :: bodyIndexFirstSW, bodyIndexLastSW
+    integer            :: bodyIndex
+    character(len=100) :: strDummy
 
     bodyIndexFirstSW = -1
     call obs_set_current_body_list(obsSpaceData, 'SW')
@@ -645,10 +648,11 @@ contains
 
     end do BODY
 
-    write(*,*) 'swd_allocate_obsBody', bodyIndexFirstSW, bodyIndexLastSW
+    write(strDummy,*) bodyIndexFirstSW, bodyIndexLastSW
+    call msg('swd_allocate_obsBody',strDummy, verb_opt=3)
 
     if (bodyIndexFirstSW == -1) then
-      write(*,*) 'swd_allocate_obsBody: No SW data exiting...'
+      call msg('swd_allocate_obsBody', 'No SW data exiting...', verb_opt=1)
       return
     end if
 
