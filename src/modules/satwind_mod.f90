@@ -401,34 +401,9 @@ contains
       ! find out model cloud top and bottom, and adjusted height when there is only one cloud layer whose thickness is more than 3 model levels
       if (num_groups == 1 .and. (group_lengths(1)) > 2 ) then
 
-<<<<<<< HEAD
-            if ( ( clw(levIndex) > cloud_water_limit .or. ciw(levIndex) > cloud_water_limit ) .and. &
-                 ( cloudFraction(levIndex) > cloud_fraction_limit ) ) then
-              model_cloud(levIndex) = .true.
-            end if
-
-          else
-
-            exit LOOP_col
-
-          end if
-
-        end do LOOP_col
-
-        ! check how many clouds
-        call consecutive_true_lengths(model_cloud, levIndexBottom, levIndexTop, group_lengths, num_groups)
-
-        ! find out model cloud top and bottom, and adjusted height when there is only one cloud layer whose thickness is more than 3 model levels
-        if (num_groups == 1 .and. (group_lengths(1)) > 2 ) then
-
-          modPressBottom = col_getPressure(columnhr, levIndexBottom(1), headerIndex, 'TH')
-          modPressTop    = col_getPressure(columnhr, levIndexTop(1), headerIndex, 'TH')
-          modPressAdjust = (1.0-height_adjust_ratio) * modPressTop + &
-=======
         modPressBottom = col_getPressure(columnhr, levIndexBottom(1), headerIndex, 'TH')
         modPressTop    = col_getPressure(columnhr, levIndexTop(1), headerIndex, 'TH')
         modPressAdjust = (1.0-height_adjust_ratio) * modPressTop + &
->>>>>>> 69e491c58 (Issue #1047: reflecting suggestions from code review (2))
                                 height_adjust_ratio  * modPressBottom
 
         ! if AMV height is higher than model cloud top (i.e. pressure is lower)
