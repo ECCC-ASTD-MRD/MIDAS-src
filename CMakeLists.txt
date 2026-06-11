@@ -247,6 +247,7 @@ endif()
 add_subdirectory(src/modules)
 add_subdirectory(src/programs)
 add_subdirectory(tools)
+add_subdirectory(src/modules/isbaPseudo)
 #Don't add dumpBmatrix for now: if needed, it can be compiled with its own Makefile
 #add_subdirectory(scripts/convenient_tools/dumpBmatrix)
 
