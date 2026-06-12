@@ -603,7 +603,8 @@ program midas_var
          dataKind_opt=pre_incrReal, allocHeight_opt=.false., allocPressure_opt=.false.)
 
     ! get final increment with mask if it exists
-    if ( excludeBchmFromOuterLoop ) then
+    if ( excludeBchmFromOuterLoop .and. &
+         outerLoopIndex < numOuterLoopIterations ) then
       call bmat_extractSubvectors( controlVectorIncr, &
                                    controlVectorIncrUpdate, &
                                    keepBchemOnly=.false. )
