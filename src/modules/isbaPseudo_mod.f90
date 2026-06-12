@@ -1,0 +1,1565 @@
+
+module isbaPseudo_mod
+  !
+  ! MODULE isbaPseudo_mod (prefix='isba' category='1. High-level functionality')
+  !
+  !:Purpose: Software
+  !
+  use rmn_fst98
+
+  implicit none
+
+  save
+  private
+
+  ! Public routines
+  public :: isba_reject, isba_anal, isba_increm
+
+contains
+
+  !--------------------------------------------------------------------------
+  ! isba_reject
+  !--------------------------------------------------------------------------
+  subroutine isba_reject(NI, NJ, grid, &
+                         mgrej, wsrej, wfrej, prrej, uvrej, virej, &
+                         level, hourmod )
+    !  :Purpose: Calculate the rejection factor for all points on the
+    !            grid. Store the result in history file.
+    implicit none
+
+    ! Arguments:
+    INTEGER ni, nj
+    INTEGER level, hourmod
+    INTEGER grid(3)
+    REAL mgrej, wsrej, wfrej, prrej, uvrej, virej
+
+    ! Locals:
+    LOGICAL pr18ok, pr06ok
+
+    INTEGER i, j
+    INTEGER lip1(2),lip2(2),lip3(2)
+    INTEGER nk, nii,njj,nkk
+
+    REAL frozen
+    REAL precip1, precip2, precipavg
+    REAL wind
+    REAL coeff1, coeff2
+
+    character(len=4)  :: nomvar
+    character(len=2)  :: typvar
+    character(len=1)  :: grtyp
+    character(len=12) :: etiket
+
+    INTEGER ier,number,key,IABT
+    INTEGER date,deet
+    INTEGER npas,nbits,datyp,ip1,ip2,ip3
+    INTEGER ig1,ig2,ig3,ig4,swa,lng,dltf,ubc
+    INTEGER extra1,extra2,extra3
+    INTEGER inf,npak,fstecr
+
+    ! Define variable-size arrays to be allocated later %%
+    REAL, allocatable, dimension(:,:) :: mg
+    REAL, allocatable, dimension(:,:) :: ga
+    REAL, allocatable, dimension(:,:) :: ws
+    REAL, allocatable, dimension(:,:) :: w2
+    REAL, allocatable, dimension(:,:) :: wf
+    REAL, allocatable, dimension(:,:) :: pr6
+    REAL, allocatable, dimension(:,:) :: prm6
+    REAL, allocatable, dimension(:,:) :: prp6
+    REAL, allocatable, dimension(:,:) :: uu
+    REAL, allocatable, dimension(:,:) :: vv
+    REAL, allocatable, dimension(:,:) :: fsgrnd
+    REAL, allocatable, dimension(:,:) :: fstop
+    REAL, allocatable, dimension(:,:) :: rej
+    REAL, allocatable, dimension(:,:) :: rej1
+    REAL, allocatable, dimension(:,:) :: rej2
+    REAL, allocatable, dimension(:,:) :: rej3
+    REAL, allocatable, dimension(:,:) :: rej4
+    REAL, allocatable, dimension(:,:) :: rej5
+    REAL, allocatable, dimension(:,:) :: rej6
+    REAL, allocatable, dimension(:,:) :: rej7
+    REAL, allocatable, dimension(:,:) :: work
+    REAL, allocatable, dimension(:,:) :: solm
+
+    integer, parameter :: npak = -16
+    integer, parameter :: nk = 1
+
+    pr18ok = .true.
+    pr06ok = .true.
+
+    ! ==================================================================
+    !     Allocate memory
+    ! ==================================================================
+
+    allocate( mg(ni,nj) );        allocate( ga(ni,nj) )
+    allocate( ws(ni,nj) );        allocate( w2(ni,nj) )
+    allocate( wf(ni,nj) );        allocate( pr6(ni,nj) )
+    allocate( prm6(ni,nj) );      allocate( prp6(ni,nj) )
+    allocate( uu(ni,nj) );        allocate( vv(ni,nj) )
+    allocate( fsgrnd(ni,nj) );    allocate( fstop(ni,nj) )
+
+    allocate( rej(ni,nj) ) ;      allocate( rej1(ni,nj) )
+    allocate( rej2(ni,nj) );      allocate( rej3(ni,nj) )
+    allocate( rej4(ni,nj) );      allocate( rej5(ni,nj) )
+    allocate( rej6(ni,nj) );      allocate( rej7(ni,nj) )
+
+    allocate( work(ni,nj) );      allocate( solm(ni,nj) )
+
+    ! ==================================================================
+    !     Read all necessary variables
+    ! ==================================================================
+
+    !    ------------------------------------------------------------
+    !     Precip fields:
+    !
+    !     Module can function if some fields are missing by ajusting
+    !     weights. If both accumulation are missing, module aborts.
+    !    ------------------------------------------------------------
+
+    call READFLD('PR', iunin, ni, nj, grid, 1, 0, hourmod+6, 0, &
+                 .false., prp6, key, 2, 0.0, 0.0, etiket, fileName)
+    if ( key .lt. 0 ) then
+      pr18ok = .false.
+    else
+      call READFLD('PR', iunin, ni, nj, grid, 1, 0, hourmod-6, 0, &
+                    .false., prm6, key, 2, 0.0, 0.0, etiket, fileName)
+      if ( key .lt. 0 ) pr18ok = .false.
+    end if
+
+    call READFLD('PR', iunin, ni, nj, grid, 1, 0, 6, 0, &
+                 .false., pr6, key, 2, 0.0, 0.0, etiket, fileName)
+    if ( key .lt. 0 ) pr06ok = .false.
+
+    if ( pr18ok .and. pr06ok ) then
+      coeff1 = 0.67
+      coeff2 = 0.33
+    else if ( pr18ok ) then
+      coeff1 = 0.5
+      coeff2 = 0.0
+    else if ( pr06ok ) then
+      coeff1 = 0.0
+      coeff2 = 1.0
+    else
+      call rti_abort('isba_reject: Could not find the ''PR'' field in the file ''' // trim(inputFileName) // '''')
+    end if
+
+    !    ------------------------------------------------------------
+    !     Land/Sea mask:
+    !
+    !     Can come from either R100 or R212
+    !    ------------------------------------------------------------
+
+    call READFLD('MG', iunin, ni, nj, grid, 1, -1, -1, -1, &
+                 .false., mg, key, 1, 0.0, 1.0, etiket, fileName)
+
+    call READFLD('2F', iunin, ni, nj, grid, 1, -1, -1, -1, &
+                 .false., ga, key, 1, 0.0, 1.0, etiket, fileName)
+
+    !    ------------------------------------------------------------
+    !     Winds
+    !
+    !     Preferentially taken from 6 hour forecast. Try getting
+    !     hourmod-hour forecast if unsuccessful.
+    !    ------------------------------------------------------------
+
+    lip1(1) = level
+    lip1(2) = level
+    lip2(1) = 6
+    lip2(2) = hourmod
+    lip3(1) = 0
+    lip3(2) = 0
+    call READFLD('UU', iunin, ni, nj, grid, 2, lip1, lip2, lip3, &
+                 .false., uu, key, 0, 0.0, 0.0, etiket, fileName)
+    call READFLD('VV', iunin, ni, nj, grid, 2, lip1, lip2, lip3, &
+                 .false., vv, key, 0, 0.0, 0.0, etiket, fileName)
+
+    !    ------------------------------------------------------------
+    !     Various fields
+    !
+    !     Preferentially taken from hourmod-hour forecast. Try getting
+    !     6-hour forecast if unsuccessful.
+    !    ------------------------------------------------------------
+
+    lip1(1) = 0
+    lip1(2) = 0
+    lip2(1) = hourmod
+    lip2(2) = 6
+    lip3(1) = 2
+    lip3(2) = 2
+    call READFLD('I1', iunin, ni, nj, grid, 2, lip1, lip2, lip3, &
+                 .true., w2, key, 1, 0.0, 2.0, etiket, fileName)
+
+    lip1(1) = 0
+    lip1(2) = 0
+    lip2(1) = hourmod
+    lip2(2) = 6
+    lip3(1) = 0
+    lip3(2) = 0
+    call READFLD('I5', iunin, ni, nj, grid, 2, lip1, lip2, lip3, &
+                 .false., ws, key, 2, 0.0, 0.0, etiket, fileName)
+    call READFLD('I2', iunin, ni, nj, grid, 2, lip1, lip2, lip3, &
+                 .false., wf, key, 1, 0.0, 2.0, etiket, fileName)
+    call READFLD('FB', iunin, ni, nj, grid, 2, lip1, lip2, lip3, &
+                 .false., fsgrnd, key, 1, 0.0, 2000.0, etiket, fileName)
+    call READFLD('IV', iunin, ni, nj, grid, 2, lip1, lip2, lip3, &
+                 .false., fstop, key, 1, 0.0, 2000.0, etiket, fileName)
+
+    ! ==================================================================
+    !     Calculate the rejection mask
+    ! ==================================================================
+
+    !    ------------------------------------------------------------
+    !     First rejection factor: NO LAND ... ONLY WATER
+    !
+    !     reject6 = 0.0 over WATER; remains 1.0 over LAND
+    !    ------------------------------------------------------------
+
+    solm=mg*(1.-ga)
+    rej1 = MAX( MIN( ( ( solm - 0.1 ) / 0.8 ), 1. ) , 0. )
+
+    !    ------------------------------------------------------------
+    !     Second rejection factor: SURFACE IS COVERED BY SNOW OR ICE
+    !
+    !     reject2 = MAX( 1.0-ws/wsrej, 0.0 )
+    !    ------------------------------------------------------------
+
+    rej2(:,:) = MAX( 1.0-ws(:,:)/wsrej, 0.0 )
+
+    !    ------------------------------------------------------------
+    !     Third rejection factor: SOIL IS PARTIALLY FROZEN
+    !
+    !     reject3 = MAX( 1.0-frozen/wfrej, 0.0 )
+    !    ------------------------------------------------------------
+
+    DO i=1,ni
+      DO j=1,nj
+        frozen = wf(i,j) / max(1.0e-6, w2(i,j)+wf(i,j) )
+        !frozen = wf(i,j) / ( w2(i,j)+wf(i,j) )
+        rej3(i,j) = MAX( 1.0-frozen/wfrej, 0.0 )
+      END DO
+    END DO
+
+    !    ------------------------------------------------------------
+    !     Fourth rejection factor: THERE IS PRECIPITATION IN THE
+    !                              6 HOURS PRECEDING OR FOLLOWING
+    !                              THE TIME OF THE PSEUDO-ANALYSIS
+    !
+    !                              FOR THIS WE USE THE LAST TWO
+    !                              PRECIPITATION FORECASTS, i.e. THE
+    !                              6h trial (pr6), THE
+    !                              12h forecast (prp6) AND THE
+    !                              24h forecast (prp6)
+    !
+    !     Note: We must watch out for filtering effects on the
+    !           precip fields which can lead to negative
+    !           accumulations and cause rejection factors > 1.
+    !
+    !           Ideal solution is to always use unfiltered precip
+    !           for this calculation. Cap is implemented to prevent
+    !           reject > 1 in all cases.
+    !
+    !     reject4 = MAX( 1.0-precipavg/prrej, 0.0 )
+    !    ------------------------------------------------------------
+
+    DO i=1,ni
+      DO j=1,nj
+        precip1   = 1000.*( MAX(0.0, prp6(i,j) - prm6(i,j)) )
+        precip2   = 1000.* pr6(i,j)
+        precipavg = coeff2 * precip2 + coeff1 * precip1
+        rej4(i,j) = MAX( 1.0-precipavg/prrej, 0.0 )
+      END DO
+    END DO
+
+    !    ------------------------------------------------------------
+    !     Fifth rejection factor: LOW-LEVEL WIND IS TOO STRONG
+    !
+    !     reject5 = MAX( 2.0-wind/uvrej, 0.0 )
+    !    ------------------------------------------------------------
+
+    DO i=1,ni
+      DO j=1,nj
+        wind = uu(i,j)*uu(i,j) + vv(i,j)*vv(i,j)
+	wind = SQRT( wind )
+        rej5(i,j) = MIN( MAX( 2.0-wind/uvrej, 0.0 ), 1.0 )
+      END DO
+    END DO
+
+    !    ------------------------------------------------------------
+    !     Sixth rejection factor: SKY IS NOT CLEAR ENOUGH
+    !
+    !     reject6 = MIN( fsgrnd/(0.5*fstop), 1.0 )
+    !
+    !     NOTE: fstop is not permitted to
+    !    ------------------------------------------------------------
+
+    rej6(:,:) = 0.0
+    where ( fstop .GT. 0.0 ) &
+         rej6(:,:) = MIN( 2.0*fsgrnd(:,:)/fstop(:,:), 1.0 )
+
+    !    ------------------------------------------------------------
+    !     Seventh rejection factor: APPLY CORRECTIONS ONLY
+    !                               UNDER DAYLIGHT
+    !
+    !     reject7 = MIN( fstop/virej, 1.0 )
+    !    ------------------------------------------------------------
+
+    rej7(:,:) = MIN( fstop(:,:)/virej, 1.0 )
+
+    !    ------------------------------------------------------------
+    !     Combine rejection masks to produce final mask
+    !
+    !     reject = reject1 * reject2 * reject3 * reject4 * reject5 *
+    !              reject6 * reject7
+    !    ------------------------------------------------------------
+
+    rej(:,:) = rej1(:,:) * rej2(:,:) * rej3(:,:) * rej4(:,:) * &
+         rej5(:,:) * rej6(:,:) * rej7(:,:)
+
+    DO i=1,ni
+      DO j=1,nj
+        if (rej(i,j) .gt. 1.0 ) then
+          print*,'WARNING: rej(',i,',',j,') = ',rej(i,j),' > 1.0 ', &
+               ':: changed to 1.0'
+          rej(i,j) = 1.0
+        end if
+      END DO
+    END DO
+
+
+    ! ==================================================================
+    !     Write the reject field to history file
+    !     It will be read there by the anal subroutine for now.
+    ! ==================================================================
+
+    ier = FSTPRM(key,date,deet,npas,nii,njj,nkk,nbits,datyp,ip1, &
+         ip2,ip3,typvar,nomvar,etiket,grtyp,ig1,ig2,ig3,ig4, &
+         swa,lng,dltf,ubc,extra1,extra2,extra3)
+
+    call INCDAT ( date, date, npas*deet/3600 )
+
+    ip1 = 0
+    ip2 = 0
+    ip3 = 0
+
+    call WRITFLD ( iuninout, 'RJ', rej, work,      &
+         date, ni, nj, ip1, ip3, .false., &
+         grtyp, grid, etiket, fileName)
+
+    call WRITFLD ( iuninout, 'YA', rej1, work,     &
+         date, ni, nj, ip1, ip3, .false., &
+         grtyp, grid, etiket, fileName)
+
+    call WRITFLD ( iuninout, 'YB', rej2, work,      &
+         date, ni, nj, ip1, ip3, .false., &
+         grtyp, grid, etiket, fileName)
+
+    call WRITFLD ( iuninout, 'YC', rej3, work,      &
+         date, ni, nj, ip1, ip3, .false., &
+         grtyp, grid, etiket, fileName)
+
+    call WRITFLD ( iuninout, 'YD', rej4, work,      &
+         date, ni, nj, ip1, ip3, .false., &
+         grtyp, grid, etiket, fileName)
+
+    call WRITFLD ( iuninout, 'YE', rej5, work,      &
+         date, ni, nj, ip1, ip3, .false., &
+         grtyp, grid, etiket, fileName)
+
+    call WRITFLD ( iuninout, 'YF', rej6, work,      &
+         date, ni, nj, ip1, ip3, .false., &
+         grtyp, grid, etiket, fileName)
+
+    call WRITFLD ( iuninout, 'YG', rej7, work,      &
+         date, ni, nj, ip1, ip3, .false., &
+         grtyp, grid, etiket, fileName)
+
+    ! ==================================================================
+    !     Deallocate memory
+    ! ==================================================================
+
+    deallocate ( mg, ga, ws, w2, wf )
+    deallocate ( pr6, prp6, prm6, uu, vv )
+    deallocate ( fsgrnd, fstop, rej, work )
+    deallocate ( rej1, rej2, rej3, rej4, rej5, rej6, rej7)
+
+    ! ==================================================================
+    !     Formats
+    ! ==================================================================
+
+333 format(/,                                                     &
+         3x,'-------------------------------------------------',/, &
+         3x,'Values selected for command line arguments:',/,/,     &
+         3x,'   mgrej [',e15.8,']',/,                              &
+         3x,'   wsrej [',e15.8,']',/,                              &
+         3x,'   wfrej [',e15.8,']',/,                              &
+         3x,'   prrej [',e15.8,']',/,                              &
+         3x,'   uvrej [',e15.8,']',/,/,                            &
+         3x,'   level [',i8,']',/,                                 &
+         3x,' hourmod [',i8,']',/,/,                               &
+         3x,'-------------------------------------------------',/,/)
+
+
+  end subroutine isba_reject
+
+
+  !--------------------------------------------------------------------------
+  ! isba_anal
+  !--------------------------------------------------------------------------
+  subroutine isba_anal ( NI, NJ, grid, level, hourmod, hourgmt, REJ_TT)
+
+    !  :Purpose: Calculate the increments to apply to the surface
+    !             temperature and soil water content fields for the
+    !             sequential analysis. Rejection factor field is read
+    !             from history file. Model error fields and increments
+    !             are written to history file.
+    !
+    !             modified to read the first rejection criteria and to
+    !             apply it to soil temperature as the only rejection
+    !             criteria when the option no-reject-on-i0 is
+    !             selected i.e. when REJ_TT = .false.
+    !
+    !             Conversion a fortran90 pour avoir compatibilite avec
+    !             les fonctions thermo qu_on prend maintenant dans
+    !             modelutil
+    !
+    !             Dans les sections:
+    !                Calculate the alpha and beta coefficients
+    !                 ncrements for soil water content (I1 field)
+    !             On introduit respectivement les lignes:
+    !                if(rsmin(i,j).eq.0.0) rsmin(i,j)=1.0e-6
+    !                if(d2(i,j).eq.0.0) d2(i,j)=1.0e-6
+    !             Pour eviter de generer des Nan pour beta1 (w2new)
+    !             lorsque rsmin (d2) = 0.0.
+    !             Avec l'ancien compilateur ca fonctionnait quand meme
+    !             et on se retrouvait miraculeusement avec des valeurs
+    !             de w2new = 0.0.
+    !             Cette modification n'induit aucun changement dans
+    !             les resultats parce que pour tous les points ou on a
+    !             rsmin (d2) = 0.0, le numerateur est aussi = 0.0.
+
+    USE TDPACK
+
+    IMPLICIT NONE
+
+    ! Arguments:
+    LOGICAL REJ_TT
+
+    INTEGER ni,nj
+    INTEGER level, hourmod
+    INTEGER grid(3)
+
+    REAL hourgmt
+
+    ! Locals:
+
+    INTEGER i,j,k
+
+    INTEGER deet2, date2
+
+    INTEGER lip1(2),lip2(2),lip3(2)
+
+    INTEGER hint
+
+    REAL julian, a, eot, dh
+    REAL hfract
+    REAL wwiltref, wfcref, dw, dwref
+
+    REAL JJULIEN
+
+    *     %% File identifiers %%
+#include "iounits.cdk90"
+
+
+    !     %% Standard file library variables %%
+    CHARACTER*4  nomvar
+    CHARACTER*2  typvar
+    CHARACTER*1  grtyp
+    CHARACTER*12 etiket
+
+    INTEGER ier,fnom,number,fstouv,key, IABT
+    INTEGER date,deet, key1, key2, key3
+    INTEGER npas,nbits,datyp,ip1,ip2,ip3
+    INTEGER ig1,ig2,ig3,ig4,swa,lng,dltf,ubc
+    INTEGER extra1,extra2,extra3,fstprm,fstlir
+    INTEGER fstfrm,fstinf,inf,fstecr
+    INTEGER nii,njj,nkk
+
+    !     %% Define variable-size arrays to be allocated later %%
+    REAL, allocatable, dimension(:,:) :: reject
+    REAL, allocatable, dimension(:,:) :: reject1
+    REAL, allocatable, dimension(:,:) :: hrmod
+    REAL, allocatable, dimension(:,:) :: ttmod
+    REAL, allocatable, dimension(:,:) :: ttanal
+    REAL, allocatable, dimension(:,:) :: esanal
+    REAL, allocatable, dimension(:,:) :: deltt
+    REAL, allocatable, dimension(:,:) :: p0anal
+    REAL, allocatable, dimension(:,:) :: hranal
+    REAL, allocatable, dimension(:,:) :: delhr
+    REAL, allocatable, dimension(:,:) :: long
+    REAL, allocatable, dimension(:,:) :: solart
+
+    REAL, allocatable, dimension(:,:) :: work
+
+    REAL, allocatable, dimension(:,:) :: a0tint
+    REAL, allocatable, dimension(:,:) :: a1tint
+    REAL, allocatable, dimension(:,:) :: a2tint
+    REAL, allocatable, dimension(:,:) :: b0tint
+    REAL, allocatable, dimension(:,:) :: b1tint
+    REAL, allocatable, dimension(:,:) :: b2tint
+    REAL, allocatable, dimension(:,:) :: c0tint
+    REAL, allocatable, dimension(:,:) :: c1tint
+
+    REAL, allocatable, dimension(:,:) :: a0hint
+    REAL, allocatable, dimension(:,:) :: a1hint
+    REAL, allocatable, dimension(:,:) :: a2hint
+    REAL, allocatable, dimension(:,:) :: b0hint
+    REAL, allocatable, dimension(:,:) :: b1hint
+    REAL, allocatable, dimension(:,:) :: b2hint
+    REAL, allocatable, dimension(:,:) :: c0hint
+    REAL, allocatable, dimension(:,:) :: c1hint
+
+    REAL, allocatable, dimension(:,:) :: clay
+    REAL, allocatable, dimension(:,:) :: veg
+    REAL, allocatable, dimension(:,:) :: lai
+    REAL, allocatable, dimension(:,:) :: rsmin
+    REAL, allocatable, dimension(:,:) :: mg
+    REAL, allocatable, dimension(:,:) :: d2
+
+    REAL, allocatable, dimension(:,:) :: wwilt
+    REAL, allocatable, dimension(:,:) :: wfc
+    REAL, allocatable, dimension(:,:) :: ftx
+
+    REAL, allocatable, dimension(:,:) :: alpha1
+    REAL, allocatable, dimension(:,:) :: alpha2
+    REAL, allocatable, dimension(:,:) :: beta1
+    REAL, allocatable, dimension(:,:) :: beta2
+
+    REAL, allocatable, dimension(:,:) :: dts
+    REAL, allocatable, dimension(:,:) :: dtp
+    REAL, allocatable, dimension(:,:) :: wg
+    REAL, allocatable, dimension(:,:) :: w2
+    REAL, allocatable, dimension(:,:) :: wgnew
+    REAL, allocatable, dimension(:,:) :: w2new
+    REAL, allocatable, dimension(:,:) :: dwg
+    REAL, allocatable, dimension(:,:) :: dw2
+
+    REAL a0t(0:24), a1t(0:24), a2t(0:24)
+    REAL b0t(0:24), b1t(0:24), b2t(0:24)
+    REAL c0t(0:24), c1t(0:24)
+    REAL a0h(0:24), a1h(0:24), a2h(0:24)
+    REAL b0h(0:24), b1h(0:24), b2h(0:24)
+    REAL c0h(0:24), c1h(0:24)
+
+    REAL dhmin, dhmax
+
+    !     %% Data initialization %%
+
+    real, parameter :: d1 = 0.01
+
+    !     TABLES OF COEFFICIENTS FOR THE SOIL WATER PSEUDO ANALYSIS
+
+    real, parameter :: a0t(25) =  (/    2.2252 ,                    &
+         2.2453 ,  1.8274 ,  0.9998 , -0.1810 , -1.6346 , -3.2619,  &
+         -4.9520 , -6.5897 , -8.0634 , -9.2728 , -10.135 , -10.592, &
+         -10.612 , -10.194 , -9.3668 , -8.1859 , -6.7324 , -5.1051, &
+         -3.4150 , -1.7773 , -0.3035 ,  0.9058 ,  1.7683 ,  2.2252  /)
+    real, parameter :: a1t(25) (/    5.2155 ,                       &
+         4.9425 ,  4.1537 ,  2.9030 ,  1.2755 , -0.6178 , -2.6480,  &
+         -4.6766 , -6.5654 , -8.1857 , -9.4271 , -10.205 , -10.466, &
+         -10.193 , -9.4045 , -8.1537 , -6.5262 , -4.6329 , -2.6028, &
+         -0.5742 ,  1.3147 ,  2.9350 ,  4.1763 ,  4.9542 ,  5.2155  /)
+    real, parameter :: a2t(25) (/    20.816 ,                       &
+         20.362 ,  18.034 ,  13.989 ,  8.5025 ,  1.9491 , -5.2249,  &
+         -12.531 , -19.470 , -25.570 , -30.416 , -33.676 , -35.129, &
+         -34.676 , -32.348 , -28.302 , -22.816 , -16.263 , -9.0887, &
+         -1.7831 ,  5.1563 ,  11.256 ,  16.102 ,  19.363 ,  20.816  /)
+    real, parameter :: b0t(25) (/   -0.9178 ,                       &
+         -1.1563 , -1.7212 , -2.5739 , -3.6565 , -4.8950 , -6.2051, &
+         -7.4975 , -8.6841 , -9.6841 , -10.429 , -10.869 , -10.973, &
+         -10.734 , -10.170 , -9.3168 , -8.2343 , -6.9957 , -5.6857, &
+         -4.3933 , -3.2066 , -2.2067 , -1.4615 , -1.0218 , -0.9178  /)
+    real, parameter :: b1t(25) (/   -36.166 ,                       &
+         -34.871 , -32.379 , -28.859 , -24.552 , -19.750 , -14.782, &
+         -9.9850 , -5.6868 , -2.1801 ,  0.2962 ,  1.5732 ,  1.5640, &
+         0.2691 , -2.2231 , -5.7428 , -10.050 , -14.852 , -19.820,  &
+         -24.617 , -28.915 , -32.422 , -34.898 , -36.175 , -36.166  /)
+    real, parameter :: b2t(25) (/    14.85  ,                       &
+         11.331 ,  6.7689 ,  1.4729 , -4.1964 , -9.8525 , -15.110,  &
+         -19.611 , -23.048 , -25.187 , -25.883 , -25.088 , -22.856, &
+         -19.339 , -14.777 , -9.4809 , -3.8117 ,  1.8445 ,  7.1021, &
+         11.603 ,  15.040 ,  17.179 ,  17.875 ,  17.080 ,  14.85   /)
+    real, parameter :: c0t(25) (/    263.42 ,                       &
+         349.42 ,  412.41 ,  448.11 ,  454.08 ,  429.92 ,  377.27,  &
+         299.72 ,  202.55 ,  92.393 , -23.251 , -136.50 , -239.64,  &
+         -325.63 , -388.62 , -424.32 , -430.29 , -406.13 , -353.47, &
+         -275.92 , -178.76 , -68.601 ,  47.043 ,  160.29 ,  263.42  /)
+    real, parameter :: c1t(25) (/   -382.86 ,                       &
+         -502.96 , -608.86 , -693.36 , -750.69 , -776.95 , -770.34, &
+         -731.32 , -662.55 , -568.72 , -456.21 , -332.70 , -206.70, &
+         -86.506 ,  19.398 ,  103.89 ,  161.22 ,  187.48 ,  180.88, &
+         141.86 ,  73.091 , -20.745 , -133.25 , -256.76 , -382.86  /)
+    real, parameter :: a0h(25) (/    0.7839 ,                      &
+         0.9415 ,  1.1171 ,  1.2986 ,  1.4737 ,  1.6305 ,  1.7582, &
+         1.8482 ,  1.8944 ,  1.8935 ,  1.8456 ,  1.7541 ,  1.6251, &
+         1.4674 ,  1.2918 ,  1.1103 ,  0.9352 ,  0.7784 ,  0.6507, &
+         0.5607 ,  0.5146 ,  0.5155 ,  0.5633 ,  0.6549 ,  0.7839  /)
+    real, parameter :: a1h(25) (/   -1.0428 ,                       &
+         -0.6367 , -0.1640 ,  0.3432 ,  0.8503 ,  1.3227 ,  1.7282, &
+         2.0393 ,  2.2346 ,  2.3010 ,  2.2338 ,  2.0377 ,  1.7259,  &
+         1.3199 ,  0.8472 ,  0.3400 , -0.1671 , -0.6395 , -1.0451,  &
+         -1.3561 , -1.5515 , -1.6178 , -1.5506 , -1.3545 , -1.0428  /)
+    real, parameter :: a2h(25) (/    4.8045 ,                       &
+         3.5823 ,  2.4018 ,  1.3435 ,  0.4796 , -0.1312 , -0.4471,  &
+         -0.4468 , -0.1301 ,  0.4814 ,  1.3459 ,  2.4045 ,  3.5852, &
+         4.8074 ,  5.9878 ,  7.0461 ,  7.9100 ,  8.5208 ,  8.8368,  &
+         8.8364 ,  8.5197 ,  7.9082 ,  7.0437 ,  5.9851 ,  4.8045  /)
+    real, parameter :: b0h(25) (/    0.1317 ,                       &
+         0.1469 ,  0.1462 ,  0.1298 ,  0.0987 ,  0.0551 ,  0.0019,  &
+         -0.0572 , -0.1182 , -0.1770 , -0.2295 , -0.2722 , -0.3021, &
+         -0.3173 , -0.3166 , -0.3002 , -0.2691 , -0.2255 , -0.1723, &
+         -0.1132 , -0.0522 ,  0.0066 ,  0.0591 ,  0.1018 ,  0.1317  /)
+    real, parameter :: b1h(25) (/    1.0135 ,                       &
+         1.0835 ,  1.0707 ,  0.9760 ,  0.8057 ,  0.5715 ,  0.2894,  &
+         -0.0215 , -0.3398 , -0.6441 , -0.9134 , -1.1295 , -1.2776, &
+         -1.3476 , -1.3349 , -1.2401 , -1.0698 , -0.8356 , -0.5535, &
+         -0.2427 ,  0.0757 ,  0.3799 ,  0.6493 ,  0.8654 ,  1.0135  /)
+    real, parameter :: b2h(25) (/   -1.2030 ,                       &
+         -1.3016 , -1.2129 , -0.9430 , -0.5104 ,  0.0556 ,  0.7163, &
+         1.4267 ,  2.1384 ,  2.8029 ,  3.3749 ,  3.8154 ,  4.0944,  &
+         4.1930 ,  4.1043 ,  3.8344 ,  3.4018 ,  2.8358 ,  2.1751,  &
+         1.4647 ,  0.7530 ,  0.0885 , -0.4835 , -0.9240 , -1.2030  /)
+    real, parameter :: c0h(25) (/   -21.064 ,                       &
+         -24.499 , -26.028 , -25.553 , -23.103 , -18.847 , -13.074, &
+         -6.1778 ,  1.3714 ,  9.0594 ,  16.362 ,  22.782 ,  27.882, &
+         31.313 ,  32.843 ,  32.367 ,  29.917 ,  25.661 ,  19.888,  &
+         12.992 ,  5.4428 , -2.2452 , -9.5479 , -15.968 , -21.064  /)
+    real, parameter :: c1h(25) (/    52.055 ,                      &
+         58.369 ,  62.965 ,  65.530 ,  65.889 ,  64.018 ,  60.044, &
+         54.238 ,  46.995 ,  38.810 ,  30.239 ,  21.868 ,  14.266, &
+         7.9517 ,  3.3554 ,  0.7903 ,  0.4312 ,  2.3024 ,  6.2766, &
+         12.083 ,  19.326 ,  27.511 ,  36.082 ,  44.453 ,  52.055  /)
+
+    ! ------------------------------------------------------------------
+    ! ==================================================================
+    !     Begin subprogram processing
+    ! ==================================================================
+    ! ------------------------------------------------------------------
+
+    write(*,333) level, hourmod, hourgmt
+
+    ! ==================================================================
+    !     Allocate memory
+    ! ==================================================================
+
+    allocate( reject (ni,nj) )
+    allocate( reject1 (ni,nj) )
+    allocate( hrmod (ni,nj) )
+    allocate( ttmod (ni,nj) )
+    allocate( ttanal (ni,nj) )
+    allocate( esanal (ni,nj) )
+    allocate( deltt (ni,nj) )
+    allocate( p0anal (ni,nj) )
+    allocate( delhr (ni,nj) )
+    allocate( long (ni,nj) )
+    allocate( solart (ni,nj) )
+    allocate( hranal (ni,nj) )
+
+    allocate( work (ni,nj) )
+
+    allocate( a0tint (ni,nj) )
+    allocate( a1tint (ni,nj) )
+    allocate( a2tint (ni,nj) )
+    allocate( b0tint (ni,nj) )
+    allocate( b1tint (ni,nj) )
+    allocate( b2tint (ni,nj) )
+    allocate( c0tint (ni,nj) )
+    allocate( c1tint (ni,nj) )
+
+    allocate( a0hint (ni,nj) )
+    allocate( a1hint (ni,nj) )
+    allocate( a2hint (ni,nj) )
+    allocate( b0hint (ni,nj) )
+    allocate( b1hint (ni,nj) )
+    allocate( b2hint (ni,nj) )
+    allocate( c0hint (ni,nj) )
+    allocate( c1hint (ni,nj) )
+
+    allocate( clay (ni,nj) )
+    allocate( veg (ni,nj) )
+    allocate( lai (ni,nj) )
+    allocate( rsmin (ni,nj) )
+    allocate( mg (ni,nj) )
+    allocate( d2 (ni,nj) )
+
+    allocate( wwilt (ni,nj) )
+    allocate( wfc (ni,nj) )
+    allocate( ftx (ni,nj) )
+
+    allocate( alpha1 (ni,nj) )
+    allocate( alpha2 (ni,nj) )
+    allocate( beta1 (ni,nj) )
+    allocate( beta2 (ni,nj) )
+
+    allocate( dts (ni,nj) )
+    allocate( dtp (ni,nj) )
+    allocate( wg (ni,nj) )
+    allocate( w2 (ni,nj) )
+    allocate( wgnew (ni,nj) )
+    allocate( w2new (ni,nj) )
+    allocate( dwg (ni,nj) )
+    allocate( dw2 (ni,nj) )
+
+    ! ==================================================================
+    !     Read all necessary variables
+    ! ==================================================================
+
+    !    ------------------------------------------------------------
+    !     Read reject field in history file
+    !    ------------------------------------------------------------
+
+    call READFLD('RJ', iuninout, ni, nj, grid, 1, 0, 0, 0, &
+                 .false., reject, key2, 1, 0.0, 1.0, etiket, fileName)
+
+    call READFLD('YA', iuninout, ni, nj, grid, 1, 0, 0, 0, &
+                 .false., reject1, key2, 1, 0.0, 1.0, etiket, fileName)
+
+    !    ------------------------------------------------------------
+    !     Read other fields in input file
+    !
+    !                         surface analysis: TS, ES, P0
+    !
+    !                           model forecast: TT, HR
+    !
+    !      necessary to calculate coefficients  LO, J2, J4, K1,
+    !          alpha1, alpha2, beta1 and beta2: RS, MG, D2
+    !
+    !                               soil water: I1
+    !    ------------------------------------------------------------
+
+    call READFLD('TS', iunin, ni, nj, grid, 1, -1, -1, -1, &
+                 .false., ttanal, key, 1, -140.0, 100.0, etiket, fileName)
+
+    call READFLD('ES', iunin, ni, nj, grid, 1, -1, -1, -1, &
+                 .false., esanal, key, 1, 0.0, 80.0, etiket, fileName)
+
+    lip1(1) = 0
+    lip1(2) = 0
+    lip2(1) = 6
+    lip2(2) = hourmod
+    lip3(1) = 0
+    lip3(2) = 0
+    call READFLD('P0', iunin, ni, nj, grid, 2, lip1, lip2, lip3, &
+                 .false., p0anal, key, 1, 000.0, 1500.0, etiket, fileName)
+
+    lip1(1) = level
+    lip1(2) = level
+    lip2(1) = hourmod
+    lip2(2) = 6
+    lip3(1) = 0
+    lip3(2) = 0
+    call READFLD('TT', iunin, ni, nj, grid, 2, lip1, lip2, lip3, &
+                 .false., ttmod, key, 1, -140.0, 100.0, etiket, fileName)
+    call READFLD('HR', iunin, ni, nj, grid, 2, lip1, lip2, lip3, &
+                 .false., hrmod, key1, 1, 0.0, 1.5, etiket, fileName)
+
+    lip1(1) = -1
+    lip2(1) = -1
+    lip3(1) = 1
+    call READFLD('I1', iunincr, ni, nj, grid, 1, lip1, lip2, lip3, &
+                 .true., wg, key, 1, 0.0, 1.0, etiket, fileName)
+
+    lip1(1) = -1
+    lip2(1) = -1
+    lip3(1) = 2
+    call READFLD('I1', iunincr, ni, nj, grid, 1, lip1, lip2, lip3, &
+                 .true., w2, key, 1, 0.0, 1.0, etiket, fileName)
+
+    !    ------------------------------------------------------------
+    !     Various fields
+    !
+    !     0-hour progs can be taken from either the R100 or R212 run
+    !    ------------------------------------------------------------
+
+    !     Modifs faite par Andre Plante, juin 2002, pour compatibilite avec
+    !     GEMDM 3.0.1
+    call READFLD('LO', iunin, ni, nj, grid, 1, 0, 0, 0, &
+                 .false., long, key, 1, -180.0, 360.0, etiket, fileName)
+    do i=1,ni
+      do j=1,nj
+        if(long(i,j).gt.180.)long(i,j)=long(i,j)-360.
+      enddo
+    enddo
+    !     Fin des Modifs
+
+    call READFLD('J4', iunin, ni, nj, grid, 1, 0, 0, 0, &
+                 .false., lai, key, 1, 0.0, 20.0, etiket, fileName)
+    call READFLD('RS', iunin, ni, nj, grid, 1, 0, 0, 0, &
+                 .false., rsmin, key, 0, 0.0, 0.0, etiket, fileName)
+    call READFLD('MG', iunin, ni, nj, grid, 1, 0, 0, 0, &
+                 .false., mg, key, 0, 0.0, 0.0, etiket, fileName)
+
+    call READFLD('J2', iunin, ni, nj, grid, 1, 0, 0, 1, &
+                 .true., clay, key, 1, 0.0, 101.0, etiket, fileName)
+    call READFLD('K1', iunin, ni, nj, grid, 1, 0, 0, 1, &
+                 .true., veg, key, 1, 0.0, 1.0, etiket, fileName)
+    call READFLD('D2', iunin, ni, nj, grid, 1, 0, 0, 0, &
+                 .false., d2, key, 2, 0.0, 0.0, etiket, fileName)
+
+    ! ==================================================================
+    !     Determine the differences between model and analysis
+    ! ==================================================================
+
+    !    ------------------------------------------------------------
+    !     Change units for P0 and calculate the relative humidity
+    !     in the analysis
+    !    ------------------------------------------------------------
+
+    DO i=1,ni
+      DO j=1,nj
+        p0anal(i,j) = 100. * p0anal(i,j)
+        ttanal(i,j) = ttanal(i,j) + TRPL
+        hranal(i,j) = SESAHR3( esanal(i,j), ttanal(i,j), p0anal(i,j), .true.)
+      END DO
+    END DO
+
+    !    ------------------------------------------------------------
+    !     Convert temperature to Kelvin
+    !     Convert relative humidity to percentages
+    !    ------------------------------------------------------------
+
+    DO i=1,ni
+      DO j=1,nj
+        ttmod(i,j)  = ttmod(i,j) + TRPL
+        hrmod(i,j)  = 100. * hrmod(i,j)
+        hranal(i,j) = 100. * hranal(i,j)
+      END DO
+    END DO
+
+    !    ------------------------------------------------------------
+    !     Calculate the differences between model and analysis
+    !     for temperature and relative humidity
+    !    ------------------------------------------------------------
+
+    DO i=1,ni
+      DO j=1,nj
+        deltt(i,j) = ttanal(i,j) - ttmod(i,j)
+        delhr(i,j) = hranal(i,j) - hrmod(i,j)
+        if ( delhr(i,j) .gt. 1e5 ) then
+          write(*,*) 'delhr',i,j,delhr(i,j),esanal(i,j), ttanal(i,j),p0anal(i,j),hranal(i,j),hrmod(i,j)
+          call rti_abort('isba_anal: Too large differences between model and analysis relative humidities.')
+        end if
+      END DO
+    END DO
+
+    ! ==================================================================
+    !     Determine the alpha and beta coefficients
+    ! ==================================================================
+
+    !    ------------------------------------------------------------
+    !     Get the date and time
+    !    ------------------------------------------------------------
+
+    ier = FSTPRM(key1,date,deet,npas,nii,njj,nkk,nbits,datyp,ip1,    &
+                 ip2,ip3,typvar,nomvar,etiket,grtyp,ig1,ig2,ig3,ig4, &
+                 swa,lng,dltf,ubc,extra1,extra2,extra3)
+
+    date2 = date
+    deet2 = deet
+
+    !    ------------------------------------------------------------
+    !     Evaluate the local solar time from longitude and GMT
+    !
+    !     ( based on formulas in subroutine "suncos" of the physics
+    !       package )
+    !    ------------------------------------------------------------
+
+    julian = JJULIEN( deet2, 0, date2)
+
+    a = julian/365. * 2. * PI
+    eot = 0.002733 - 7.343*SIN(a) + 0.5519*COS(a) - 9.47*SIN(2.*a)
+    &    - 3.02*COS(2.*a) - 0.3289*SIN(3.*a) - 0.07581*COS(3.*a)
+    &    - 0.1935*SIN(4.*a) - 0.1245*COS(4.*a)
+    eot = eot/60.
+    eot = eot*15.*PI/180
+
+    DO i=1,ni
+      DO j=1,nj
+        long(i,j) = long(i,j) / 180. * PI
+        IF (long(i,j).GT.PI) long(i,j) = long(i,j) - 2.*PI
+
+        !       ********************************************
+        !       CORRECTION AU CALCUL DE L'HEURE SOLAIRE
+        !       FRANCOIS LEMAY, FEVRIER 2003
+        !       Anciennes lignes de calcul:
+        !       dh = hourgmt * PI/12. + long(i,j) - PI + eot
+        !       solart(i,j) = 12. + dh*12./PI
+        !       Nouvelles lignes de calcul:
+        dh = hourgmt * PI/12. + long(i,j) + eot
+        solart(i,j) = dh*12./PI
+        IF (solart(i,j).lt.0.)  solart(i,j)=solart(i,j)+24.
+        IF (solart(i,j).ge.24.) solart(i,j)=solart(i,j)-24.
+        !       ********************************************
+
+      END DO
+    END DO
+
+    !    ------------------------------------------------------------
+    !     Temporal interpolation of the analysis coefficient
+    !    ------------------------------------------------------------
+
+    DO i=1,ni
+      DO j=1,nj
+        hint   = INT( solart(i,j) )
+        hfract = solart(i,j) - FLOAT( hint )
+
+        a0tint(i,j) = a0t(hint) + hfract*( a0t(hint+1)-a0t(hint) )
+        a1tint(i,j) = a1t(hint) + hfract*( a1t(hint+1)-a1t(hint) )
+        a2tint(i,j) = a2t(hint) + hfract*( a2t(hint+1)-a2t(hint) )
+        b0tint(i,j) = b0t(hint) + hfract*( b0t(hint+1)-b0t(hint) )
+        b1tint(i,j) = b1t(hint) + hfract*( b1t(hint+1)-b1t(hint) )
+        b2tint(i,j) = b2t(hint) + hfract*( b2t(hint+1)-b2t(hint) )
+        c0tint(i,j) = c0t(hint) + hfract*( c0t(hint+1)-c0t(hint) )
+        c1tint(i,j) = c1t(hint) + hfract*( c1t(hint+1)-c1t(hint) )
+
+        a0hint(i,j) = a0h(hint) + hfract*( a0h(hint+1)-a0h(hint) )
+        a1hint(i,j) = a1h(hint) + hfract*( a1h(hint+1)-a1h(hint) )
+        a2hint(i,j) = a2h(hint) + hfract*( a2h(hint+1)-a2h(hint) )
+        b0hint(i,j) = b0h(hint) + hfract*( b0h(hint+1)-b0h(hint) )
+        b1hint(i,j) = b1h(hint) + hfract*( b1h(hint+1)-b1h(hint) )
+        b2hint(i,j) = b2h(hint) + hfract*( b2h(hint+1)-b2h(hint) )
+        c0hint(i,j) = c0h(hint) + hfract*( c0h(hint+1)-c0h(hint) )
+        c1hint(i,j) = c1h(hint) + hfract*( c1h(hint+1)-c1h(hint) )
+      END DO
+    END DO
+
+    !    ------------------------------------------------------------
+    !     Evaluation of the volumetric water content at the wilting
+    !     point and field capacity
+    !    ------------------------------------------------------------
+
+    DO i=1,ni
+      DO j=1,nj
+        wwilt(i,j) = 37.1342E-3 * clay(i,j)**0.5
+        wfc(i,j)   = 89.0467E-3 * clay(i,j)**0.3496
+      END DO
+    END DO
+
+    !    ------------------------------------------------------------
+    !     Calculate the texture function
+    !    ------------------------------------------------------------
+
+    wwiltref = 0.162
+    wfcref   = 0.249
+
+    DO i=1,ni
+      DO j=1,nj
+        dw         = wfc(i,j) - wwilt(i,j)
+        dwref      = wfcref   - wwiltref
+        ftx(i,j)   = dw / dwref
+      END DO
+    END DO
+
+    !    ------------------------------------------------------------
+    !     Calculate the alpha and beta coefficients
+    !    ------------------------------------------------------------
+
+    DO i=1,ni
+      DO j=1,nj
+        alpha1(i,j) = ftx(i,j) * (1-veg(i,j))              &
+                       * (a0tint(i,j)+a1tint(i,j)*veg(i,j) &
+                       + a2tint(i,j)*veg(i,j)**2)
+        alpha2(i,j) = ftx(i,j) * (1-veg(i,j))              &
+                       * (a0hint(i,j)+a1hint(i,j)*veg(i,j) &
+                       + a2hint(i,j)*veg(i,j)**2)
+
+        if(rsmin(i,j).eq.0.0) rsmin(i,j)=1.0e-6
+
+        beta1(i,j)  = (1.-veg(i,j))                        &
+                       * (b0tint(i,j)+b1tint(i,j)*veg(i,j) &
+                       + b2tint(i,j)*veg(i,j)**2)          &
+                       + veg(i,j)*lai(i,j)/rsmin(i,j)      &
+                       * (c0tint(i,j)+c1tint(i,j)*veg(i,j))
+        beta1(i,j)  = ftx(i,j) * beta1(i,j)
+        beta2(i,j)  = (1.-veg(i,j))                        &
+                       * (b0hint(i,j)+b1hint(i,j)*veg(i,j) &
+                       + b2hint(i,j)*veg(i,j)**2)          &
+                       + veg(i,j)*lai(i,j)/rsmin(i,j)      &
+                       * (c0hint(i,j)+c1hint(i,j)*veg(i,j))
+        beta2(i,j)  = ftx(i,j) * beta2(i,j)
+      END DO
+    END DO
+
+    !    ------------------------------------------------------------
+    !     Scaling of the alpha and beta coefficients
+    !    ------------------------------------------------------------
+
+    DO i=1,ni
+      DO j=1,nj
+        alpha1(i,j) = 1.E-5 * alpha1(i,j)
+        alpha2(i,j) = 1.E-5 * alpha2(i,j)
+        beta1(i,j)  = 1.E-3 * beta1(i,j)
+        beta2(i,j)  = 1.E-3 * beta2(i,j)
+      END DO
+    END DO
+
+
+    ! ==================================================================
+    !     Calculate increments to apply
+    ! ==================================================================
+
+    !    ------------------------------------------------------------
+    !     Increments for surface temperatures (I0 field)
+    !    ------------------------------------------------------------
+
+    if ( REJ_TT ) then
+
+      dts(:,:) = reject(:,:) * deltt(:,:)
+      dtp(:,:) = reject(:,:) * deltt(:,:) / (2.*PI)
+
+    else
+
+      dts(:,:) = reject1(:,:) * deltt(:,:)
+      dtp(:,:) = reject1(:,:) * deltt(:,:) / (2.*PI)
+
+    end if
+
+    !    ------------------------------------------------------------
+    !     Increments for soil water content (I1 field)
+    !
+    !     Limits are imposed on the size of the increments to
+    !     prevent values > 1.0 or < 0.0 for the incremented I1
+    !     fields.
+    !    ------------------------------------------------------------
+
+    DO i=1,ni
+      DO j=1,nj
+        wgnew(i,j) =  wg(i,j)
+        &             + ( alpha1(i,j) * deltt(i,j)
+        &             +   alpha2(i,j) * delhr(i,j) ) / d1
+
+        if(d2(i,j).eq.0.0) d2(i,j)=1.0e-6
+
+        w2new(i,j) =  w2(i,j)
+        &             + ( beta1(i,j) * deltt(i,j)
+        &             +   beta2(i,j) * delhr(i,j) )  / d2(i,j)
+
+        wgnew(i,j) = MAX( 0.1*wwilt(i,j) , wgnew(i,j)      )
+        wgnew(i,j) = MIN( wfc(i,j)       , wgnew(i,j)      )
+
+        w2new(i,j) = MAX( veg(i,j)*wwilt(i,j) , w2new(i,j) )
+        w2new(i,j) = MAX(      0.1*wwilt(i,j) , w2new(i,j) )
+        w2new(i,j) = MIN( wfc(i,j)            , w2new(i,j) )
+
+        dwg(i,j) = ( wgnew(i,j) - wg(i,j) ) * reject(i,j)
+        dw2(i,j) = ( w2new(i,j) - w2(i,j) ) * reject(i,j)
+
+        if (dwg(i,j).lt.0.0.and.dwg(i,j).gt.-1.0e-5) dwg(i,j)=0.0
+        if (dw2(i,j).lt.0.0.and.dw2(i,j).gt.-1.0e-5) dw2(i,j)=0.0
+
+      END DO
+    END DO
+
+
+    ! ==================================================================
+    !     Write outputs to file
+    ! ==================================================================
+
+    !    ------------------------------------------------------------
+    !     Get the date and time from RJ field
+    !    ------------------------------------------------------------
+
+    ier = FSTPRM(key2,date,deet,npas,nii,njj,nkk,nbits,datyp,ip1,    &
+                 ip2,ip3,typvar,nomvar,etiket,grtyp,ig1,ig2,ig3,ig4, &
+                 swa,lng,dltf,ubc,extra1,extra2,extra3)
+
+    !    ------------------------------------------------------------
+    !     Fields written to history file i.e. YT, YH, Y1, Y2, Y3, Y4
+    !    ------------------------------------------------------------
+
+    ip1 = 0
+    ip2 = 0
+    ip3 = 0
+
+    call WRITFLD ( iuninout, 'YT', deltt, work,      &
+                    date, ni, nj, ip1, ip3, .false., &
+                    grtyp, grid, etiket, fileName)
+
+    call WRITFLD ( iuninout, 'YH', delhr, work,      &
+                    date, ni, nj, ip1, ip3, .false., &
+                    grtyp, grid, etiket, fileName)
+
+    call WRITFLD ( iuninout, 'Y1', dts, work,        &
+                    date, ni, nj, ip1, ip3, .false., &
+                    grtyp, grid, etiket, fileName)
+
+    call WRITFLD ( iuninout, 'Y2', dtp, work,        &
+                    date, ni, nj, ip1, ip3, .false., &
+                    grtyp, grid, etiket, fileName)
+
+    call WRITFLD ( iuninout, 'Y3', dwg, work,        &
+                    date, ni, nj, ip1, ip3, .false., &
+                    grtyp, grid, etiket, fileName)
+
+    call WRITFLD ( iuninout, 'Y4', dw2, work,        &
+                    date, ni, nj, ip1, ip3, .false., &
+                    grtyp, grid, etiket, fileName)
+
+    ! ==================================================================
+    !     Deallocate memory
+    ! ==================================================================
+
+    deallocate(reject, reject1, hrmod, ttmod, ttanal, hranal, esanal)
+    deallocate(deltt, p0anal, delhr, long, solart, work)
+    deallocate(a0tint, a1tint, a2tint)
+    deallocate(b0tint, b1tint, b2tint)
+    deallocate(c0tint, c1tint)
+    deallocate(a0hint, a1hint, a2hint)
+    deallocate(b0hint, b1hint, b2hint)
+    deallocate(c0hint, c1hint)
+    deallocate(clay, veg, lai, rsmin, mg, d2)
+    deallocate(wwilt, wfc, ftx)
+    deallocate(alpha1, alpha2, beta1, beta2)
+    deallocate(dts, dtp, wg, w2, wgnew, w2new, dwg, dw2)
+
+    ! ==================================================================
+    !     Formats
+    ! ==================================================================
+333 format(/,                                                     &
+        3x,'-------------------------------------------------',/, &
+        3x,'Values selected for command line arguments:',/,/,     &
+        3x,'   level [',i8,']',/,                                 &
+        3x,' hourmod [',i8,']',/,                                 &
+        3x,' hourgmt [',e15.8,']',/,/,                            &
+        3x,'-------------------------------------------------',/,/)
+
+  end subroutine isba_anal
+
+  !--------------------------------------------------------------------------
+  ! isba_increm
+  !--------------------------------------------------------------------------
+  subroutine isba_increm(NI, NJ, grid, level, hourmod, hourgmt, REJ_TT)
+    !  :Purpose: Calculate the rejection factor for all points on the
+    !            grid. Store the result in history file.
+    implicit none
+
+    ! Arguments:
+    INTEGER ni, nj
+    INTEGER grid(3)
+    INTEGER level, hourmod
+    REAL hourgmt
+    LOGICAL REJ_TT
+
+
+    ! Locals:
+
+  end subroutine isba_increm
+  !--------------------------------------------------------------------------
+  ! readfld (private)
+  !--------------------------------------------------------------------------
+  subroutine readfld(nomvar, iun, ni, nj, grid, ipN, ip1, ip2, ip3, &
+                     docvip, field, key, bndtyp, A, B, fileName )
+
+    !
+    !:Purpose: read the field identified by the input parameters and store it in 'field'
+    !
+    implicit none
+
+    ! Arguments:
+    character(len=*) :: nomvar ! Name of field to read
+    integer, intent(in) :: iun ! Unit on which to read field
+    integer, intent(in) :: ni, nj ! Size of output array
+    integer, intent(in) :: grid(3) ! Array of grid identifiers
+    integer, intent(in) :: ipN ! Number of ip[123] sets to check
+    integer, intent(in) :: ip1 ! ip1 value
+    integer, intent(in) :: ip2 ! ip2 value
+    integer, intent(in) :: ip3 ! ip3 value
+    logical, intent(in) :: docvip ! convert ip3 or not
+    real, intent(in) :: field (ni, nj) ! Array of values to read
+    integer, intent(out) :: key ! key indentifying read field in STD file
+    integer, intent(in) :: bndtyp ! type of bound testing required
+    real, intent(in) :: A ! lower bound to check
+    real, intent(in) :: B ! upper bound to check
+    character(len=*), intent(in) :: fileName ! name of the output file
+
+    ! Locals:
+    character(len=4) :: dum
+    integer :: key2, i, ip1r
+    integer :: ip1t, ip2t, ip3t
+    integer :: ier
+    integer :: nii,njj,nkk
+
+    ! ------------------------------------------------------------------
+    ! ==================================================================
+    !     Begin subprogram processing
+    ! ==================================================================
+    ! ------------------------------------------------------------------
+
+    ! ==================================================================
+    !     Read field. Try alternative ip[123] sets if available and
+    !     necessary. Abort upon failure.
+    ! ==================================================================
+
+    write(*,555) nom
+
+    key2=0
+    i=1
+
+22  if (i.le.ipN) then
+
+      ip1t=ip1(i)
+      ip2t=ip2(i)
+      ip3t=ip3(i)
+
+      if ( docvip ) then
+        write(*,560)
+        write(*,562) ip1t,ip2t,ip3t
+        ip1t=ip3t
+        ip3t = -1
+        write(*,557) ip1t,ip2t,ip3t
+        key2 = FSTLIR(field,iun,nii,njj,nkk,-1,' ', &
+                      ip1_all(float(ip1t),3),ip2t,ip3t,' ',nomvar)
+      else
+        write(*,561)
+        write(*,557) ip1t,ip2t,ip3t
+        key2 = FSTLIR(field,iun,nii,njj,nkk,-1,' ', &
+                      ip1t,ip2t,ip3t,' ',nomvar)
+      end if
+
+      if (key2.lt.0) then
+        write(*,558)
+        i=i+1
+        go to 22
+      end if
+
+      !    ------------------------------------------------------------
+      !     Verify that this field's grid is compatible with that of the
+      !     other fields read. Abort if the grid differs.
+      !    ------------------------------------------------------------
+
+      ier = CHKGRD(key2, grid, nomvar, iun)
+      if ( ier .lt. 0 ) call rti_abort('isbaPseudo_mod:readfld: check grid failed for ''' // trim(nomvar) // ''' in the file ''' // trim(inputFileName) // '''')
+
+      !    ------------------------------------------------------------
+      !     Check bounds (if required)
+      !    ------------------------------------------------------------
+
+      ier = CHKBND(field, ni, nj, bndtyp, A, B,.0005)
+      if ( ier .lt. 0 ) call rti_abort('isbaPseudo_mod:readfld: check bounds failed for ''' // trim(nomvar) // ''' in the file ''' // trim(inputFileName) // '''')
+
+    else if ( i.gt.ipN .and. nom .eq. 'PR' ) then
+
+      write(*,565) nomvar
+
+    else if ( i.gt.ipN ) then
+
+      call rti_abort('isbaPseudo_mod:readfld: No more ip[123] combinations available!')
+    end if
+
+
+    ! ==================================================================
+    !     Assign key and print message
+    ! ==================================================================
+
+    key=key2
+
+    write(*,556) nom
+
+    ! ==================================================================
+    !     Formats
+    ! ==================================================================
+
+555 format(' Reading field ',a,'...')
+556 format(' Field ',a,' read',/)
+557 format('Looking for (ip1, ip2, ip3) -> (',i10,',',i10,',',i10,')')
+558 format('  ip[123] combination  not found. Trying next one')
+560 format('  IP conversion requested for this field')
+561 format('  No IP conversion requested for this field')
+562 format('  Original (ip1, ip2, ip3) -> (',i10,',',i10,',',i10,')')
+565 format(' Field ',a,' not found. Will continue without it.')
+
+  end subroutine readfld
+
+  !--------------------------------------------------------------------------
+  ! writfld (private)
+  !--------------------------------------------------------------------------
+  subroutine writfld(iun, nomvar, field, work, &
+                     date, ni, nj, ip1, ip3,   &
+                     docvip, grtyp, grid, etiket, fileName)
+    !
+    !:Purpose: write the field in 'field' with the parameter to 'iun'
+    !
+    implicit none
+
+    ! Arguments:
+    integer, intent(in) :: iun ! Unit on which to write field
+    character(len=*) :: nomvar ! Name of field to write
+    real, intent(in) :: field (ni, nj) ! Array of values to write
+    real, intent(inout) :: work(ni, nj) ! work array
+    integer, intent(in) :: date ! date of validity of the field
+    integer, intent(in) :: ni, nj ! Size of output array
+    integer, intent(in) :: ip1 ! ip1 value
+    integer, intent(in) :: ip3 ! ip3 value
+    logical, intent(in) :: docvip ! convert ip3 or not
+    character(len=*) :: grtyp ! identifier for grid type
+    integer, intent(in) :: grid(3) ! Array of grid identifiers
+    character(len=*), intent(in) :: etiket ! etiket for the output field
+    character(len=*), intent(in) :: fileName ! name of the output file
+
+    ! Locals:
+    integer :: ier
+    integer :: ip2, ip1t, ip2t, ip3t
+    integer :: ig1,ig2,ig3,ig4
+
+    integer, parameter :: npak = -16
+    integer, parameter :: ig4 = 0
+    integer, parameter :: nk = 1
+    integer, parameter :: npas = 0
+    integer, parameter :: deet = 0
+    character(len=1), parameter :: typvar = 'A'
+
+    ! ------------------------------------------------------------------
+    ! ==================================================================
+    !     Begin subprogram processing
+    ! ==================================================================
+    ! ------------------------------------------------------------------
+
+    ig1 = grid(1)
+    ig2 = grid(2)
+    ig3 = grid(3)
+
+    ! ==================================================================
+    !     Write field to specified unit
+    !
+    !     All outputs have same
+    !          - etiket  -->  _ETIKET  (see defs.cdk)
+    !          - typvar  -->  'A'
+    !          - npas    -->  0
+    !          - deet    -->  0
+    !          - ip2     -->  0
+    !          - npak, ig4, nk  -->  -16, 0, 1
+    ! ==================================================================
+
+    write(*,555) nomvar, iun
+
+    ip1t=ip1
+    ip2t=0
+    ip3t=ip3
+
+    if ( docvip ) then
+      write(*,557)
+      call convip(ip1t, real(ip3t), 3, convip_mode, '    ',. false.)
+      ip3t = 0
+    else
+      write(*,558)
+    end if
+
+    ier = FSTECR(field,work,npak,iun,date,deet,npas,         &
+                 ni,nj,nk,ip1t,ip2t,ip3t,typvar,nomvar,etik, &
+                 grtyp,ig1,ig2,ig3,ig4,1,.true.)
+    if (ier < 0) call rti_abort('isbaPseudo_mod:writfld: Error ' // str(ier) // ' when calling ''fstecr'' for '''// trim(nomvar) //''' in the file ''' // trim(fileName) // '''')
+
+    write(*,556) nomvar
+
+    ! ==================================================================
+    !     Formats
+    ! ==================================================================
+
+555 format(' Writing field ',a,' to unit ',i2,'...')
+556 format(' Field ',a,' written',/)
+557 format('  IP conversion requested for this field')
+558 format('  No IP conversion requested for this field')
+
+  end subroutine writfld
+
+  !--------------------------------------------------------------------------
+  ! chkgrd (private)
+  !--------------------------------------------------------------------------
+  integer function chkgrd(key, grid, nomvar, iun )
+    !
+    !:Purpose: Test grid compatibility
+    !
+    implicit none
+
+    ! Arguments:
+    integer, intent(in) :: key ! key identifying the field in the file
+    integer, intent(in) :: grid(3) ! Array of grid identifiers
+    character(len=*) :: nomvar ! Name of field to check
+    integer, intent(in) :: iun ! Unit on which to read field
+
+    ! Locals:
+    integer :: i
+    integer :: ier
+    integer :: nii,njj,nkk
+    integer :: fstprm
+    integer :: date,deet
+    integer :: npas,nbits,datyp,ip1,ip2,ip3
+    integer :: ig1,ig2,ig3,ig4,swa,lng,dltf,ubc
+    integer :: extra1,extra2,extra3
+    character(len=4)  :: nomvar
+    character(len=2)  :: typvar
+    character(len=1)  :: grtyp
+    character(len=12) :: etiket
+
+! ==================================================================
+!     Retrieve field and determine grid compatibility
+! ==================================================================
+
+    CHKGRD = 1
+
+    write(*,561)
+
+    ier = FSTPRM(KEY,date,deet,npas,nii,njj,nkk,nbits,datyp,ip1,     &
+                 ip2,ip3,typvar,nomvar,etiket,grtyp,ig1,ig2,ig3,ig4, &
+                 swa,lng,dltf,ubc,extra1,extra2,extra3)
+
+    if ( ig1.ne.grid(1) .or. ig2.ne.grid(2) .or. ig3.ne.grid(3) ) then
+      write(*,599) (grid(i),i=1,3), ig1, ig2, ig3, nom, iun
+      CHKGRD = -1
+    else
+      write(*,566)
+    end if
+
+! ==================================================================
+!     Formats
+! ==================================================================
+ 561  format('  Checking grid compatibility...',$)
+ 566  format(' ok!')
+ 599  format(/,/,'  ERROR -- INCOMPATIBLE GRID SIZES',        &
+             /,/,'  EXPECTING ig1:',i6,' ig2:',i6,' ig3:',i6, &
+               /,'        GOT ig1:',i6,' ig2:',i6,' ig3:',i6, &
+               /,'  FOR VARIABLE [',a,'] IN FILE UNIT [',I2,']',/)
+
+  end function chkgrd
+
+  !--------------------------------------------------------------------------
+  ! chkbnd (private)
+  !--------------------------------------------------------------------------
+  integer function chkbnd(FIELD, NI, NJ, bndtyp, A, B, epsilon)
+    !
+    !:Purpose: Test bounds of array values.
+    !
+    implicit none
+
+    ! Arguments:
+    integer :: ni, nj
+    real, intent(in) :: FIELD(NI, NJ)
+    integer, intent(in) :: bndtyp ! type of bound checking
+    real, intent(in) :: A
+    real, intent(in) :: B
+    real, intent(in) :: epsilon ! tolerance
+
+    ! Locals:
+    integer :: i, j
+    real :: valmax
+
+    ! ==================================================================
+    !     Determine bound check type and proceed
+    ! ==================================================================
+
+    CHKBND = 1
+
+    if ( bndtyp .eq. 1 ) then
+
+      !    ------------------------------------------------------------
+      !     Type 1: Both upper and lower bounds are checked
+      !    ------------------------------------------------------------
+
+      write(*,561) A, B
+
+      valmax = 0.
+
+      DO i=1,ni
+        DO j=1,nj
+
+          if (FIELD(i,j) .gt. B .and. FIELD(i,j) .le. B+epsilon ) then
+            write(*,578) i,j,FIELD(i,j)
+            if ( FIELD(i,j) - B .gt. valmax ) valmax = FIELD(i,j) - B
+            FIELD(i,J) = B
+          endif
+
+          if (FIELD(i,j) .lt. A .and. FIELD(i,j) .ge. A-epsilon ) then
+            if ( A - FIELD(i,j) .gt. valmax ) valmax = A - FIELD(i,j)
+            FIELD(i,J) = A
+          endif
+
+          if ( FIELD(i,j) .lt. A .or. FIELD(i,j) .gt. B ) then
+            write(*,565)
+            write(*,577) i,j,FIELD(i,j)
+            CHKBND = -1
+            return
+          end if
+
+        END DO
+      END DO
+
+      if ( valmax .gt. 0. ) write(*,579) valmax
+      write(*,566)
+
+    else if ( bndtyp .eq. 2 ) then
+
+      !    ------------------------------------------------------------
+      !     Type 2: Only lower bound is checked
+      !    ------------------------------------------------------------
+
+      write(*,562) A
+
+      DO i=1,ni
+        DO j=1,nj
+          if ( FIELD(i,j) .lt. A ) then
+            write(*,565)
+            write(*,577) i,j,FIELD(i,j)
+            CHKBND = -1
+            return
+          end if
+        END DO
+      END DO
+
+      write(*,566)
+
+    else if ( bndtyp .eq. 3 ) then
+
+      !    ------------------------------------------------------------
+      !     Type 3: Only upper bound is checked
+      !    ------------------------------------------------------------
+
+      write(*,563) B
+
+      DO i=1,ni
+        DO j=1,nj
+          if ( FIELD(i,j) .gt. B ) then
+            write(*,565)
+            write(*,577) i, j, FIELD(i,j)
+            CHKBND = -1
+            return
+          end if
+        END DO
+      END DO
+
+      write(*,566)
+
+    else
+
+      !    ------------------------------------------------------------
+      !     Type 0: No checking is performed
+      !    ------------------------------------------------------------
+
+      write(*,564)
+
+    end if
+
+    ! ==================================================================
+    !     Formats
+    ! ==================================================================
+561 format('  Checking that field is between ',e15.8,
+    *       ' and ',e15.8,' ... ',$)
+562 format('  Checking that field is greater than ',e15.8,' ... ',$ )
+563 format('  Checking that field is less than ',e15.8,' ... ',$ )
+564 format('  No bound checking performed for this field')
+565 format(' nope!')
+566 format(' ok!')
+577 format('  Value at point i=',i5,' j=',i5,' is ',e15.8)
+578 format('  Correcting value at point i=',i5,' j=',i5,' is ',e15.8)
+579 format('  Maximum correction was ',e15.8)
+
+  end function chkbnd
+end module isbaPseudo_mod
