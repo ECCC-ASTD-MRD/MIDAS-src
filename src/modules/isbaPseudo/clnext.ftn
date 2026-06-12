@@ -181,7 +181,8 @@
 
  20   format(' File [',a,'] does not exist.')
  21   format(' File [',a,'] already exists and should not.')
- 22   format(' File [',a,'] is not a ''98 RPN random file.')
+ 22   format(' File [',a,'] is not a ''98 RPN random file or '
+     *       '''24 with RSF backend file.')
  23   format(' File [',a,'] exists and is empty.')
 
 *    ------------------------------------------------------------

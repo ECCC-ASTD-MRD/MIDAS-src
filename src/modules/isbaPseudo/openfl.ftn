@@ -78,7 +78,8 @@
 
       PRINT *, 'WKOFFIT=',kind
 
-      if ( (kind.ne.33 .and. kind.gt.1) .or. (kind.eq.-1) ) then
+      if ( (kind.ne.33 .and. kind.ne.39 .and. kind.gt.1) .or.
+     *        (kind.eq.-1) ) then
          call CLNEXT(22, line, filen, fname(1:b))
       else if ( kind .eq. -2 ) then
          call CLNEXT(23, line, filen, fname(1:b))
@@ -88,7 +89,7 @@
          write(*,556)
       else if ( kind .eq. 1 .and. .not. exist ) then
          call CLNEXT(21, line, filen, fname(1:b))
-      else if ( kind .eq. 33 ) then
+      else if ( kind .eq. 33 .or. kind .eq. 39 ) then
          write(*,555)
       else
          call CLNEXT(30, line, filen, 'wkoffit')
