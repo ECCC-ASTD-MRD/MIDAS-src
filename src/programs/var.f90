@@ -282,8 +282,8 @@ program midas_var
   real(8), allocatable :: controlVectorIncr(:)            ! current minimization result
   real(8), allocatable :: controlVectorIncrForOuterLoop(:)! CHM-only carryover
   real(8), allocatable :: controlVectorIncrUpdate(:)      ! increment used for state update
-  real(8), allocatable :: controlVectorIncrSum(:)
-  real(8), allocatable :: controlVectorIncrSum2(:)
+  real(8), allocatable :: controlVectorIncrSum(:)         ! accumulated controlvector increment for computing state increments 
+  real(8), allocatable :: controlVectorJb(:)              ! accumulated control vector used in Jb.
 
   type(struct_obs)       , target :: obsSpaceData
   type(struct_columnData), target :: columnTrlOnAnlIncLev
@@ -483,14 +483,14 @@ program midas_var
     call rti_abort('aborting in VAR')
   end if
   call utl_reallocate(controlVectorIncrSum,cvm_nvadim)
-  call utl_reallocate(controlVectorIncrSum2,cvm_nvadim)
+  call utl_reallocate(controlVectorJb,cvm_nvadim)
   call utl_reallocate(controlVectorIncrForOuterLoop,cvm_nvadim)
   call utl_reallocate(controlVectorIncrUpdate,cvm_nvadim)
   call msg_memUsage('var')
 
   controlVectorIncrForOuterLoop(:) = 0.0d0
   controlVectorIncrSum(:)          = 0.0d0
-  controlVectorIncrSum2(:)          = 0.0d0
+  controlVectorJb(:)       = 0.0d0
   numInnerLoopIterDone = 0
 
   ! Enter outer-loop
@@ -560,19 +560,24 @@ program midas_var
       controlVectorIncr(:) = 0.0d0
     end if
 
-    controlVectorIncrSum(:) = controlVectorIncrSum(:) - controlVectorIncr(:)
+    ! Remove initialized increment to avoid double-counting in Jb calculation
+    controlVectorJb(:) = controlVectorJb(:) - controlVectorIncr(:)
 
     ! Do minimization of cost function. Use numIterMaxInnerLoop from NAMVAR, instead of
     ! nitermax from NAMMIN, when numOuterLoopIterations > 1
     deallocHessian = ( numOuterLoopIterations == 1 )
     isMinimizationFinalCall = ( outerLoopIndex == numOuterLoopIterations )
     call rti_printTime()
-    call min_minimize( outerLoopIndex, columnTrlOnAnlIncLev, obsSpaceData, controlVectorIncrSum2, &
+    call min_minimize( outerLoopIndex, columnTrlOnAnlIncLev, obsSpaceData, controlVectorJb, &
                        controlVectorIncr, numIterMaxInnerLoop(outerLoopIndex), &
                        deallocHessian_opt=deallocHessian, &
                        isMinimizationFinalCall_opt=isMinimizationFinalCall, &
                        numIterMaxInnerLoopUsed_opt=numIterMaxInnerLoopUsed, &
                        numHorizWavebandUsed_opt=numHorizWavebandOuterLoop(outerLoopIndex) )
+
+    ! Set accumulated controlvector for next outer-loop Jb
+    controlVectorJb(:) = controlVectorJb(:) + controlVectorIncr(:)
+
     if ( excludeBchmFromOuterLoop ) then
       call bmat_extractSubvectors( controlVectorIncr, &
                                    controlVectorIncrForOuterLoop, &
@@ -581,7 +586,7 @@ program midas_var
     numInnerLoopIterDone = numInnerLoopIterDone + numIterMaxInnerLoopUsed
     call msg_memUsage('var')
 
-    ! Set accumulated controlvector increments
+    ! Set accumulated controlvector for increments
     if ( excludeBchmFromOuterLoop ) then
       call bmat_extractSubvectors( controlVectorIncrSum, &
                                    controlVectorIncrUpdate, &
@@ -594,7 +599,6 @@ program midas_var
       controlVectorIncrSum(:) = controlVectorIncrSum(:) + controlVectorIncr(:)
 
     end if
-    controlVectorIncrSum2(:) = controlVectorIncrSum2(:) + controlVectorIncr(:)
 
     ! Compute satellite bias correction increment and write to file on last outer-loop
     ! iteration
@@ -727,8 +731,10 @@ program midas_var
 
   ! write the Hessian
   call min_writeHessian(controlVectorIncr)
-  deallocate(controlVectorIncrForOuterLoop)
   deallocate(controlVectorIncrUpdate)
+  deallocate(controlVectorIncrForOuterLoop)
+  deallocate(controlVectorJb)
+  deallocate(controlVectorIncrSum)
   deallocate(controlVectorIncr)
 
   ! Deallocate memory related to variational bias correction
