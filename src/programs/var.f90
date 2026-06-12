@@ -283,6 +283,7 @@ program midas_var
   real(8), allocatable :: controlVectorIncrForOuterLoop(:)! CHM-only carryover
   real(8), allocatable :: controlVectorIncrUpdate(:)      ! increment used for state update
   real(8), allocatable :: controlVectorIncrSum(:)
+  real(8), allocatable :: controlVectorIncrSum2(:)
 
   type(struct_obs)       , target :: obsSpaceData
   type(struct_columnData), target :: columnTrlOnAnlIncLev
@@ -482,12 +483,14 @@ program midas_var
     call rti_abort('aborting in VAR')
   end if
   call utl_reallocate(controlVectorIncrSum,cvm_nvadim)
+  call utl_reallocate(controlVectorIncrSum2,cvm_nvadim)
   call utl_reallocate(controlVectorIncrForOuterLoop,cvm_nvadim)
   call utl_reallocate(controlVectorIncrUpdate,cvm_nvadim)
   call msg_memUsage('var')
 
   controlVectorIncrForOuterLoop(:) = 0.0d0
   controlVectorIncrSum(:)          = 0.0d0
+  controlVectorIncrSum2(:)          = 0.0d0
   numInnerLoopIterDone = 0
 
   ! Enter outer-loop
@@ -562,7 +565,7 @@ program midas_var
     deallocHessian = ( numOuterLoopIterations == 1 )
     isMinimizationFinalCall = ( outerLoopIndex == numOuterLoopIterations )
     call rti_printTime()
-    call min_minimize( outerLoopIndex, columnTrlOnAnlIncLev, obsSpaceData, controlVectorIncrSum, &
+    call min_minimize( outerLoopIndex, columnTrlOnAnlIncLev, obsSpaceData, controlVectorIncrSum2, &
                        controlVectorIncr, numIterMaxInnerLoop(outerLoopIndex), &
                        deallocHessian_opt=deallocHessian, &
                        isMinimizationFinalCall_opt=isMinimizationFinalCall, &
@@ -589,6 +592,7 @@ program midas_var
       controlVectorIncrSum(:) = controlVectorIncrSum(:) + controlVectorIncr(:)
 
     end if
+    controlVectorIncrSum2(:) = controlVectorIncrSum2(:) + controlVectorIncr(:)
 
     ! Compute satellite bias correction increment and write to file on last outer-loop
     ! iteration
