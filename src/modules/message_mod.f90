@@ -23,7 +23,7 @@ module message_mod
   integer, public, protected :: msg_NML      = msg_DEFAULT ! verbosity level fixed from namelist
 
   ! Public procedures
-  public :: msg, msg_memUsage, msg_section, msg_setVerbThreshold
+  public :: msg, msg_memUsage, msg_section, msg_setVerbThreshold, msg_getVerbThreshold
 
 
   ! intrinsic type string representations
@@ -103,7 +103,7 @@ module message_mod
     else if (verbLevel == msg_NEVER) then
       return
 
-    else
+    else ! else du if (verbLevel == msg_ALWAYS)
       call msg_readNml()
       if (verbLevel <= verbosityThreshold) then
         if (mpiAll) then
@@ -112,7 +112,7 @@ module message_mod
           if (mmpi_myid == 0) call msg_write(origin, message, separator_opt=separator_opt)
         end if
       end if
-    end if
+    end if ! fin du if (verbLevel == msg_ALWAYS)
 
   end subroutine msg
 
@@ -242,10 +242,21 @@ module message_mod
     verbosityThreshold = threshold
     if (.not. beSilent) then
       call msg( 'msg_setVerbThreshold', 'WARNING: Setting verbosity threshold to '&
-                //str(verbosityThreshold)//' for DEBUGGING purposes.', verb_opt=msg_ALWAYS)
+                //str(verbosityThreshold)//'.', verb_opt=msg_ALWAYS)
     end if
 
   end subroutine msg_setVerbThreshold
+
+  !--------------------------------------------------------------------------
+  ! msg_getVerbThreshold
+  !--------------------------------------------------------------------------
+  integer function msg_getVerbThreshold()
+    !
+    ! :Purpose: Access function for the private module variable `verbosityThreshold`
+    !
+    call msg_readNML()
+    msg_getVerbThreshold = verbosityThreshold
+  end function msg_getVerbThreshold
 
   !--------------------------------------------------------------------------
   ! msg_readNml (private)
