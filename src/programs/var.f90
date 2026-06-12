@@ -560,6 +560,8 @@ program midas_var
       controlVectorIncr(:) = 0.0d0
     end if
 
+    controlVectorIncrSum(:) = controlVectorIncrSum(:) - controlVectorIncr(:)
+
     ! Do minimization of cost function. Use numIterMaxInnerLoop from NAMVAR, instead of
     ! nitermax from NAMMIN, when numOuterLoopIterations > 1
     deallocHessian = ( numOuterLoopIterations == 1 )
