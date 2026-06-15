@@ -38,6 +38,7 @@ module message_mod
     module procedure msg_charArray2str
     module procedure msg_logArray2str
     module procedure msg_intArray2str
+    module procedure msg_int8Array2str
     module procedure msg_real4Array2str
     module procedure msg_real8Array2str
   end interface
@@ -719,6 +720,48 @@ module message_mod
     string = string//' /)'
 
   end function msg_intArray2str
+
+  !--------------------------------------------------------------------------
+  ! msg_int8Array2str (private)
+  !--------------------------------------------------------------------------
+  function msg_int8Array2str(array, vertical_opt) result(string)
+    !
+    ! :Purpose: Returns string representation of `integer, dimension(:)`
+    !
+    implicit none
+
+    ! Arguments:
+    integer(8),        intent(in) :: array(:)     ! input array of integer variables
+    logical, optional, intent(in) :: vertical_opt ! choose to represent the array vertically (defaults .false.)
+    ! Result:
+    character(len=:), allocatable :: string       ! resulting string
+
+    ! Locals:
+    integer           :: arrIndex
+    logical           :: vertical
+    character(len=:), allocatable  :: sep
+
+    if (present(vertical_opt)) then
+      vertical = vertical_opt
+    else
+      vertical = msg_arrayVertical
+    end if
+
+    if (vertical) then
+      sep = new_line('')//repeat(' ', msg_indent)
+      string = '(/'//sep
+    else
+      sep = ', '
+      string = '(/ '
+    end if
+
+    do arrIndex = 1, size(array)
+      string = string//msg_int82str(array(arrIndex))
+      if (arrIndex /= size(array)) string = string//sep
+    end do
+    string = string//' /)'
+
+  end function msg_int8Array2str
 
   !--------------------------------------------------------------------------
   ! msg_real4Array2str (private)
