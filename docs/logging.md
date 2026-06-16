@@ -276,9 +276,9 @@ call msg('testing string representation', &
 This will output:
 ```
 testing string representation: First, let's print an integer, such as 3.  A double, 1/7, but with
-    only 6 digits : 0.142857.  Booleans: T or F.  Ok, but what about arrays? Sure.  There are two
-    ways to do so: horizontally (the default): (/ 1.100, 2.220, 3.333, 4.444, 5.556, 6.667,
-    7.778, 8.889, 9900000256.000, 2718281728.000 /)
+    only 6 digits : 0.142857.  Booleans: T or F.  Ok, but what about arrays?  Sure.  There are
+    two ways to do so: horizontally (the default): (/ 1.10, 2.22, 3.33, 4.44, 5.56, 6.67, 7.78,
+    8.89, 0.990E+10, 0.272E+10 /)
     Or vertically (here with full precision): (/
     1.100000
     2.220000
@@ -296,6 +296,7 @@ testing string representation: First, let's print an integer, such as 3.  A doub
     laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in
     voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat
     cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.
+testing tailored output: '  3.1416  1.4142'
 ```
 The different implementations of the generic interface `str()` can take different
 optional arguments depending on the mandatory argument type (such as illustrated

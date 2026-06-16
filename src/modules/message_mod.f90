@@ -553,7 +553,7 @@ module message_mod
 
     if (present(digits_opt)) then
       write(digitBuffer, *) digits_opt
-      write(readFmt,*) '(F20.'//trim(adjustl(digitBuffer))//')'
+      write(readFmt,*) '(G20.'//trim(adjustl(digitBuffer))//')'
       write(buffer, readFmt) num
     else
       write(buffer,*) num
@@ -583,7 +583,7 @@ module message_mod
 
     if (present(digits_opt)) then
       write(digitBuffer, *) digits_opt
-      write(readFmt,*) '(F20.'//trim(adjustl(digitBuffer))//')'
+      write(readFmt,*) '(G20.'//trim(adjustl(digitBuffer))//')'
       write(buffer, readFmt) num
     else
       write(buffer,*) num
