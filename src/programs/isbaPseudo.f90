@@ -134,7 +134,7 @@ program midas_isbaPseudo
 
   call ver_printNameAndVersion('isbaPseudo','Compute the ISBA pseudo-analysis procedure')
 
-  ! MPI initilization
+  ! MPI initialization
   call mmpi_initialize
 
   if (mmpi_nprocs /= 1) then

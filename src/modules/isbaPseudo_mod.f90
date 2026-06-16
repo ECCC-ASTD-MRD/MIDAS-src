@@ -96,9 +96,6 @@ contains
     REAL, allocatable, dimension(:,:) :: rej7
     REAL, allocatable, dimension(:,:) :: solm
 
-    integer, parameter :: npak = -16
-    integer, parameter :: nk = 1
-
     pr18ok = .true.
     pr06ok = .true.
 
@@ -396,23 +393,6 @@ contains
     deallocate ( pr6, prp6, prm6, uu, vv )
     deallocate ( fsgrnd, fstop, rej)
     deallocate ( rej1, rej2, rej3, rej4, rej5, rej6, rej7)
-
-    ! ==================================================================
-    !     Formats
-    ! ==================================================================
-
-333 format(/,                                                     &
-         3x,'-------------------------------------------------',/, &
-         3x,'Values selected for command line arguments:',/,/,     &
-         3x,'   mgrej [',e15.8,']',/,                              &
-         3x,'   wsrej [',e15.8,']',/,                              &
-         3x,'   wfrej [',e15.8,']',/,                              &
-         3x,'   prrej [',e15.8,']',/,                              &
-         3x,'   uvrej [',e15.8,']',/,/,                            &
-         3x,'   level [',i8,']',/,                                 &
-         3x,' hourmod [',i8,']',/,/,                               &
-         3x,'-------------------------------------------------',/,/)
-
 
   end subroutine isba_reject
 
@@ -1174,8 +1154,6 @@ contains
     REAL, allocatable, dimension(:,:) :: w1
     REAL, allocatable, dimension(:,:) :: w2
 
-    integer, parameter :: npak = -16
-    integer, parameter :: nk = 1
     integer, parameter :: hourinc = -1
 
     ! ==================================================================
