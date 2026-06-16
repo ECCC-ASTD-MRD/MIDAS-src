@@ -1,27 +1,34 @@
-# Logging and program flow monitoring in MIDAS
+# Data output, logging and execution monitoring in MIDAS
 
-MIDAS has some dedicated functionalitiesto output information the the user.  Those informations can be of different types
-* program flow monitoring
-* technical information
-* scientific information (with the exclusion output data, still a summary of such data would be considered scientific information
-In most use cases, the user will access these information through the output listings.
-
-With very few exceptions (see **TODO**), these information are passed through the use of the module [`message`](src/modules/message_mod.f90).
+MIDAS has some dedicated functionalities to output information to the user (accessible
+generally through the listings).  Those should be used for almost all types of
+informations: execution tracking, technical information or scientific data.
+[Namelists outputs](#namelists) and `utilities_mod` outputs are exceptions to this.
 
 
 ## Why we use `message_mod`
 
-The idea is to standardize outputs from MIDAS.  If every developper uses the built-in `write(*,*)` statement in their code, we'll end up with very diverse formating in the listing and it will make them less easy to understand for other developpers (ans often future self!) and make maintenance and debugging more difficult.  By using `message_mod` the outputs are cleary identifiable with standard formating and taging and can be triggered only for specific run context such as debugging or operations.
-Another very important motivation to abstract the core output functionality inside a module is to allow to modify its behavior such that all the code inherit the modification without the developper having to `grep` for all `write()` and re-apply it at all those places.
+The idea is to standardize outputs from MIDAS, to allow for efficient reading and
+searching through the listing and easier maintenance and debugging for others and
+your future-self!  If every developper uses built-in `write(*,format)` statements
+in their code, we'll end up with very diverse rendering in the listing making these
+tasks more arduous.  By using [`message_mod`](/src/modules/message_mod.f90) the
+outputs are cleary identifiable with standard formating and labeling, and can be
+triggered for specific run contexts such as debugging or operations.
+
+Another very important motivation is to abstract `write()` statements inside a
+module which allows to modify its behavior such that all the code inherit the modifications.
+
 
 ## Basic usage
 
-To use `message_mod` it needs to be imported in your modules and programs:
+To use `message_mod`, first import it in your modules and programs:
 ```fortran
 use message_mod
 ```
 
-Then to output a string, simply call `msg()` by specifying the __origin__ of the message (generally a program or subroutine name) and the string:
+Then, to output a string, simply call `msg()` by specifying a label (generally
+the __origin__ of the message, a program or subroutine name) and the string:
 ```fortran
 call msg('thisSubroutine', 'Everything is running smoothly - enjoy!')
 ```
@@ -32,47 +39,57 @@ call msg('thisProgram', trim(messageForTheUser))
 ```
 That's (almost) it! :wink:
 
-Note that MIDAS being a constantly evolving library, not all modules or programs already use `message_mod` functionalities; a lot of code was preexisting its introduction.
-As it is with the rest of the coding standards, you are expected to
+Note that MIDAS being a constantly evolving library, not all modules or programs
+already use `message_mod` functionalities; a lot of code was preexisting its introduction.
+As it is with the rest of the [coding standards](./codingStandards.md), you are
+expected to
 * use it when introducing new code;
-* improve sections you work with, by replacing naked `write` statements with the `message_mod` subroutines.
-
-Thank you!!
+* improve sections you work with, by replacing naked `write()` statements with
+  the `message_mod` subroutines.
 
 
 ### Verbosity and context threshold
 
-`message_mod` defines message __verbosity levels__ to address different run contexts.  The lower the level, the more contexts in which the message will be outputed.  The message verbodity level reflecta both its importance as well as generality.  Here is the reference scale we use:
-
+`message_mod` defines message __verbosity levels__ to address different run contexts.
+The lower the level, the more contexts in which the message will be output.  The
+message verbosity level reflects both importance and generality.  Here is the reference
+scale we use:
 * `msg_ALWAYS` : always printed, irrespectively of threshold
 * 0 : critical, should always be printed
 * 1 : default priority, printed in operational context
 * 2 : detailed output, provides extra information (default for system tests)
-* 3 : intended for developers, printed for debugging or specific diagnostcs
+* 3 : intended for developers, provide even more detailed information for debugging
+      or specific diagnostics
 * `msg_NEVER` : never printed, irrespectively of threshold
 
-To specify the verbosity level of a message, you need to pass an `optional` argument to `msg()`:
+To specify the verbosity level of a message, you need to pass the `integer, optional`
+argument `verb_opt` to `msg()`:
 ```fortran
 character(len=100)  :: criticalMessage
 character(len=100)  :: runtimeImportantMessage
-character(len=100)  :: deggingMessage
-! ... some code that initialize those strings
+character(len=100)  :: debuggingMessage
+! ... some code that initialize these strings
 call msg('thisProgram', trim(criticaMessage), verb_opt=0)
 ! ...
-call msg('thisProgram', trim(runtimeImportantMessage), verb_opt=1)
+call msg('thisProgram', trim(runtimeImportantMessage)) ! `verb_opt=1` is the default
 ! ...
 call msg('thisProgram', trim(debuggingMessage), verb_opt=3)
 ```
 
-Correspondingly, the runtime context have a __verbosity threshold__.
-At any given time, a program using `message_mod` has a defined threshold; any message with a verbosity level lower or equal to the threshold will be outputed.
-The default threshold is `msg_DEFAULT = 1` (defined in `message_mod`).
+Correspondingly, the runtime context has a __verbosity threshold__.
+At any given time, a program using `message_mod` has a defined threshold; any message
+with a verbosity level lower or equal to the threshold will be output.  The default
+threshold is `msg_DEFAULT = 1` (defined in `message_mod`).
 
 You can modify the threshold in two different ways:
 1. globally through the namelist variable `&NAMMSG VERBOSITY`
 2. locally in the code with the subroutine `msg_setVerbThreshold()`
 
-In most cases, the global definition will be enough as the runtime context will be clear (development and debugging, system tests or operational).  But in some situation you might want to define a scope with a different threshold.  Remember however that runtime verbosity threshold act as a global variable (it is a private module variable), so you'll probably want to reset it to it's previous value:
+In most cases, the global definition will be enough as the runtime context will be
+clear (development and debugging, system tests or operational).  But in some situations
+you might want to define a scope with a different threshold.  Remember however
+that runtime verbosity threshold acts on global scope (it is a private module variable),
+so you'll probably want to reset it to it's previous value when the target scope exists:
 ```fortran
 integer :: globalVerbThreshold
 globalVerbThreshold = msg_getVerbThreshold()
@@ -81,9 +98,10 @@ call delicateProcess()
 call msg_setVerbThreshold(globalVerbThreshold)
 ```
 
+
 ### Debugging
 
-You will probably do this whem developping or debugging your code:
+It is customary while debugging to add some `write()` statements like this
 ```fortran
 logical :: iAmDebugging
 if iAmDebugging then
@@ -92,35 +110,45 @@ end if
 ```
 and that's fine while devedlopping.
 
-But __it's not ok when you submit a merge request!__.
+But __it's not when you submit the merge request!__
 
-Yet, don't necessarily delete those outputs; they might be very useful for future debugging or even as an implicit documentation on some more critical part of the code!
-When you submit the merge request, you might replace those lines with
+Yet, don't necessarily delete those outputs; they might be very useful
+for future debugging or even as an implicit documentation on some more critical
+part of the code!  When you submit the merge request, you might replace those
+lines with
 ```fortran
 call msg('yourModule', 'the program reaches this point', verb_opt=3)
 ```
-or simply remove the debugging `write` if you think it is no more useful.
+or simply remove the debugging `if-write()` block if you think it is no more relevant
+even for future debugging - in doubt: keep it!
+
 
 ### MPI
 
-It is sometime not necessary to print information from every MPI process, which is the default.
-To restrain the output to the headnode, pass the `optional` argument `mpiAll_opt=.false.`:
+By default, `msg()` output to every MPI process calling it, but it is not always
+necessary and can clutters listings.  To restrain the output to the headnode, pass
+the `logical, optional` argument `mpiAll_opt=.false.`:
 ```fortran
 call msg('thisSubroutine', 'This will be printed only once', mpiAll_opt=.false.)
 ```
 
 
-## Monitoring the process
+## Execution Flow Monitoring
 
-To facilitate reading and searching in listings, it is important to leave traces of the process in the execution stack.
-We thus add printouts in the source code indicating the passage of the process at that point in the program.
-We are also interested in the memory usage at different point in the execution.
-For the same aformentioned reasons, we want those informations to be standardized.
-Two subroutines answer those needs:
+To facilitate reading and searching in listings, it is important to leave traces
+of the process in the call stack.  We thus add printouts in the source code indicating
+the passage of the process at that point.  We are also interested in the memory
+usage at different points in the execution.  For the same aformentioned reasons,
+we want those informations to be standardized.  Two subroutines answer those needs:
+`msg_section()` and `msg_memUsage()`.
+
 
 ### `msg_section()`
-This subroutine is a preformatted wrapper around `msg()` to document the process evolution: entering a subroutine or a section of the program.
-It takes the same two options we discussed in the previous sections: `verb_opt` and `mpiAll_opt` as well as a third one: `description_opt`.  Here is an example of it's usage:
+This subroutine is a preformatted wrapper around `msg()` to monitor code execution:
+such as entering a subroutine or a section of the program.  It takes the same two
+options we discussed in the previous sections: `verb_opt` and `mpiAll_opt` as well
+as a third one: `description_opt`, a `character(len=*), optional`, which allows
+for more detailed informations.  Here is an example of it's usage:
 ```fortran
 program myMidasProgram
 
@@ -130,8 +158,8 @@ program myMidasProgram
   call msg_section('myMidasProgram', 'Section 1.')
   call thisSubroutine()
   call msg_section('myMidasProgram', 'Section 2.',  'terminating the program')
-  ! using optional third argument to add a precision
 
+contains
   subroutine thisSubroutine()
     call msg_section('thisSubroutine', 'Entering the subroutine')
   end subroutine thisSubroutine
@@ -148,8 +176,11 @@ thisSubroutine >>> Entering the subroutine
 myMidasProgram >>> Section 2. - terminating the program
 ```
 
-The other important subroutine is `msg_memUsage()`.  Again it is a `msg()` wrapper meant to report memory usage at time of call.
-Following is a snippet from [`var.f90`](src/programs/var.f90) to illustrate its usage:
+
+## `msg_memUsage()`
+This subroutine is meant to report memory usage at call time, it also allows
+for `verb_opt` and `mpiAll_opt`.  Following, is a snippet from [`var.f90`](/src/programs/var.f90#L427)
+that illustrates its usage:
 ```fortran
 call col_setVco(columnTrlOnAnlIncLev,vco_anl)
 call msg_memUsage('var')
@@ -163,9 +194,11 @@ call col_setup
 call msg_memUsage('var')
 ```
 
+
 ## Namelists
-Every time a midas program or subroutine reads a namelist, it will also print it out to the listing.
-The code producing this looks like this (from `var.f90`):
+Every time a MIDAS program or subroutine reads a namelist, it will also print it
+out to the listing.  The code dealing with looking for, reading and printing a
+namelist looks like this (from `var.f90`):
 ```fortran
   if ( .not. utl_isNamelistPresent('NAMVAR','./flnml') ) then
     call msg('midas-var','namvar is missing in the namelist. ' // &
@@ -180,16 +213,17 @@ The code producing this looks like this (from `var.f90`):
   end if
   if ( mmpi_myid == 0 ) write(*,nml=namvar)
 ```
-These namelist outputs __are not managed__ by `message_mod` - you should follow this model to read and output namelist content.
-
+The namelist output at the end,  __is not managed__ by `message_mod` - you should
+follow the above model to read and output namelist content.
 
 
 ## Multi-types formating
 
-Obviously, we are often led to output numerical or otherwise formatted data.
-These outputs should also be done using `message_mod`.
-Most cases can be handled using the conversion interface `str()` and string concatenation (`//`).
-`str()` is a function interface handling different types of arguments and returns a string representation that can be concatenated into a more complex string.  The accepted types are:
+Obviously, we are often led to output numerical or otherwise formatted data.  These
+outputs should also be done, whenever possible, using `message_mod`.  Most cases
+can be handled using the conversion interface function `str()` and built-in string
+concatenation (`//`).  `str()` returns a string representation and handles different
+types of arguments:
 * `character(len=*)`
 * `logical`
 * `integer`
@@ -198,7 +232,8 @@ Most cases can be handled using the conversion interface `str()` and string conc
 * `real(8)`
 * one dimensional arrays of these types
 
-For instance, you can combine different types like this:
+It's output can then be concatenated into more complex strings.  For instance,
+you can combine different types like this:
 ```fortran
 integer               :: intVal
 real(8)               :: real8Val
@@ -262,10 +297,17 @@ testing string representation: First, let's print an integer, such as 3.  A doub
     voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat
     cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.
 ```
+The different implementations of the generic interface `str()` can take different
+optional arguments depending on the mandatory argument type (such as illustrated
+above).  You can consult [`message_mod`](/src/modules/message_mod.f90#L31) for details
+on those.  Note that passing a `character(len=*)` to `str()` will implicitely trim
+the output.
 
 ### Edge cases
 
-It is possible that you'd still want tailored formating.  We ask that whenever possible use `message_mod`, but you can format using `write` like this:
+It is possible that you'd still want tailored formating.  We ask that, whenever
+possible, you still use `message_mod`; you can format using `write()` and pass
+it to `str()` like this:
 ```fortran
 character(len=100) :: formattedString
 character(len=100) :: someFormat
@@ -273,5 +315,5 @@ character(len=100) :: someFormat
 someFormat = '(A10,A10,2(I8,2x),4(F9.2,2x))'
 write(formattedString, trim(someFormat)) 'mdlcld0U', stnId, headerIndex, bodyIndex_u, zlat, zlon,&
   obsPress/100., newObsPress/100., modPressBottom, modPressTop
-call msg('testing tailored output', trim(formattedString))
+call msg('testing tailored output', str(formattedString))
 ```
