@@ -189,15 +189,18 @@ program midas_isbaPseudo
   call copyGridInformation(iunin, inputPseudoAnal, iunout, outputPseudoAnal, etiket, grid)
   call copyGridInformation(iunin, inputPseudoAnal, iunhist, outputHistory, etiket)
 
-  call isba_reject(ni, nj, grid,                      &
-                   wsrej, wfrej, prrej, uvrej, virej, &
-                   level, hourmod, iunin, inputPseudoAnal, iunhist, outputHistory)
+  call isba_reject(ni, nj, grid,                           &
+                   wsrej, wfrej, prrej, uvrej, virej,      &
+                   level, hourmod, iunin, inputPseudoAnal, &
+                   iunhist, outputHistory, etiket)
 
-  call isba_anal(ni, nj, grid, level, hourmod, hourgmt, rejectio, &
-                 iunin, inputPseudoAnal, iunincr, inputIncrements, iunhist, outputHistory)
+  call isba_anal(ni, nj, grid, level, hourmod, hourgmt, rejectio,  &
+                 iunin, inputPseudoAnal, iunincr, inputIncrements, &
+                 iunhist, outputHistory, etiket)
 
-  call isba_increm(ni, nj, grid, iunincr, inputIncrements, iunout, outputPseudoAnal, &
-                   iunhist, outputHistory)
+  call isba_increm(ni, nj, grid, iunincr, inputIncrements,           &
+                   iunout, outputPseudoAnal, iunhist, outputHistory, &
+                   etiket)
 
   ! close all opened files
   call closeFile(inputPseudoAnal, iunin)

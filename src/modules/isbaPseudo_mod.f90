@@ -30,10 +30,11 @@ contains
   !--------------------------------------------------------------------------
   ! isba_reject
   !--------------------------------------------------------------------------
-  subroutine isba_reject(NI, NJ, grid,                      &
-                         wsrej, wfrej, prrej, uvrej, virej, &
-                         level, hourmod,                    &
-                         iunin, inputFileName, iuninout, fileName)
+  subroutine isba_reject(NI, NJ, grid,                             &
+                         wsrej, wfrej, prrej, uvrej, virej,        &
+                         level, hourmod,                           &
+                         iunin, inputFileName, iuninout, fileName, &
+                         etiketOutput)
     !
     !  :Purpose: Calculate the rejection factor for all points on the
     !            grid. Store the result in history file.
@@ -49,6 +50,7 @@ contains
     character(len=*), intent(in) :: inputFileName
     INTEGER, intent(in) :: iuninout
     character(len=*), intent(in) :: fileName
+    character(len=*), intent(in) :: etiketOutput
 
     ! Locals:
     LOGICAL pr18ok, pr06ok
@@ -377,42 +379,42 @@ contains
     nomvar = 'RJ'
     call WRITFLD(iuninout, nomvar, rej,           &
                  date, ni, nj, ip1, ip3, .false., &
-                 grtyp, grid, etiket, fileName)
+                 grtyp, grid, etiketOutput, fileName)
 
     nomvar = 'YA'
     call WRITFLD(iuninout, nomvar, rej1,          &
                  date, ni, nj, ip1, ip3, .false., &
-                 grtyp, grid, etiket, fileName)
+                 grtyp, grid, etiketOutput, fileName)
 
     nomvar = 'YB'
     call WRITFLD(iuninout, nomvar, rej2,          &
                  date, ni, nj, ip1, ip3, .false., &
-                 grtyp, grid, etiket, fileName)
+                 grtyp, grid, etiketOutput, fileName)
 
     nomvar = 'YC'
     call WRITFLD(iuninout, nomvar, rej3,          &
                  date, ni, nj, ip1, ip3, .false., &
-                 grtyp, grid, etiket, fileName)
+                 grtyp, grid, etiketOutput, fileName)
 
     nomvar = 'YD'
     call WRITFLD(iuninout, nomvar, rej4,          &
                  date, ni, nj, ip1, ip3, .false., &
-                 grtyp, grid, etiket, fileName)
+                 grtyp, grid, etiketOutput, fileName)
 
     nomvar = 'YE'
     call WRITFLD(iuninout, nomvar, rej5,          &
                  date, ni, nj, ip1, ip3, .false., &
-                 grtyp, grid, etiket, fileName)
+                 grtyp, grid, etiketOutput, fileName)
 
     nomvar = 'YF'
     call WRITFLD(iuninout, nomvar, rej6,          &
                  date, ni, nj, ip1, ip3, .false., &
-                 grtyp, grid, etiket, fileName)
+                 grtyp, grid, etiketOutput, fileName)
 
     nomvar = 'YG'
     call WRITFLD(iuninout, nomvar, rej7,          &
                  date, ni, nj, ip1, ip3, .false., &
-                 grtyp, grid, etiket, fileName)
+                 grtyp, grid, etiketOutput, fileName)
 
     ! ==================================================================
     !     Deallocate memory
@@ -431,7 +433,7 @@ contains
   !--------------------------------------------------------------------------
   subroutine isba_anal(NI, NJ, grid, level, hourmod, hourgmt, REJ_TT,  &
                        iunin, inputFileName, iunincr, inputIncrements, &
-                       iuninout, fileName)
+                       iuninout, fileName, etiketOutput)
 
     !  :Purpose: Calculate the increments to apply to the surface
     !             temperature and soil water content fields for the
@@ -477,6 +479,7 @@ contains
     character(len=*), intent(in) :: inputIncrements
     INTEGER, intent(in) :: iuninout
     character(len=*), intent(in) :: fileName
+    character(len=*), intent(in) :: etiketOutput
 
     ! Locals:
     INTEGER i,j
@@ -1107,27 +1110,27 @@ contains
 
     nomvar = 'YT'
     call WRITFLD(iuninout, nomvar, deltt, date, ni, nj, ip1, ip3, .false., &
-                 grtyp, grid, etiket, fileName)
+                 grtyp, grid, etiketOutput, fileName)
 
     nomvar = 'YH'
     call WRITFLD(iuninout, nomvar, delhr, date, ni, nj, ip1, ip3, .false., &
-                 grtyp, grid, etiket, fileName)
+                 grtyp, grid, etiketOutput, fileName)
 
     nomvar = 'Y1'
     call WRITFLD(iuninout, nomvar, dts, date, ni, nj, ip1, ip3, .false., &
-                 grtyp, grid, etiket, fileName)
+                 grtyp, grid, etiketOutput, fileName)
 
     nomvar = 'Y2'
     call WRITFLD(iuninout, nomvar, dtp, date, ni, nj, ip1, ip3, .false., &
-                 grtyp, grid, etiket, fileName)
+                 grtyp, grid, etiketOutput, fileName)
 
     nomvar = 'Y3'
     call WRITFLD(iuninout, nomvar, dwg, date, ni, nj, ip1, ip3, .false., &
-                 grtyp, grid, etiket, fileName)
+                 grtyp, grid, etiketOutput, fileName)
 
     nomvar = 'Y4'
     call WRITFLD(iuninout, nomvar, dw2, date, ni, nj, ip1, ip3, .false., &
-                 grtyp, grid, etiket, fileName)
+                 grtyp, grid, etiketOutput, fileName)
 
     ! ==================================================================
     !     Deallocate memory
@@ -1164,7 +1167,7 @@ contains
   !--------------------------------------------------------------------------
   subroutine isba_increm(NI, NJ, grid, &
                          iunincr, inputIncrements, iunout, outputPseudoAnal, &
-                         iuninout, fileName)
+                         iuninout, fileName, etiketOutput)
     !
     !  :Purpose: Calculate the rejection factor for all points on the
     !            grid. Store the result in history file.
@@ -1180,6 +1183,7 @@ contains
     character(len=*), intent(in) :: outputPseudoAnal
     INTEGER, intent(in) :: iuninout
     character(len=*), intent(in) :: fileName
+    character(len=*), intent(in) :: etiketOutput
 
     ! Locals:
     INTEGER :: i, j
@@ -1331,7 +1335,7 @@ contains
 
     nomvar = 'I0'
     call WRITFLD(iunout, nomvar, i0s, date, ni, nj, 1, 1, .true., &
-                 grtyp, grid, etiket, outputPseudoAnal)
+                 grtyp, grid, etiketOutput, outputPseudoAnal)
 
     ier = FSTPRM(key2,date,deet,npas,nii,njj,nkk,nbits,datyp,ip1,    &
                  ip2,ip3,typvar,nomvar,etiket,grtyp,ig1,ig2,ig3,ig4, &
@@ -1341,7 +1345,7 @@ contains
 
     nomvar = 'I0'
     call WRITFLD(iunout, nomvar, i0d, date, ni, nj, 1, 2, .true., &
-                 grtyp, grid, etiket, outputPseudoAnal)
+                 grtyp, grid, etiketOutput, outputPseudoAnal)
 
     ier = FSTPRM(key3,date,deet,npas,nii,njj,nkk,nbits,datyp,ip1,    &
                  ip2,ip3,typvar,nomvar,etiket,grtyp,ig1,ig2,ig3,ig4, &
@@ -1351,7 +1355,7 @@ contains
 
     nomvar = 'I1'
     call WRITFLD(iunout, nomvar, i1s, date, ni, nj, 1, 1, .true., &
-                 grtyp, grid, etiket, outputPseudoAnal)
+                 grtyp, grid, etiketOutput, outputPseudoAnal)
 
     ier = FSTPRM(key4,date,deet,npas,nii,njj,nkk,nbits,datyp,ip1,    &
                  ip2,ip3,typvar,nomvar,etiket,grtyp,ig1,ig2,ig3,ig4, &
@@ -1361,7 +1365,7 @@ contains
 
     nomvar = 'I1'
     call WRITFLD(iunout, nomvar, i1d, date, ni, nj, 1, 2, .true., &
-                 grtyp, grid, etiket, outputPseudoAnal)
+                 grtyp, grid, etiketOutput, outputPseudoAnal)
 
     ! ==================================================================
     !     Deallocate memory
