@@ -282,14 +282,29 @@ module message_mod
     integer :: verbosity      ! maximum verbosity level of messages to be printed in the listing
     namelist /NAMMSG/verbosity, arrayVertical
 
+    character(len=1)  :: verbosityStr
+    integer           :: status,  verbStrLength
+
     if (alreadyRead) then
       return
     else
       alreadyRead = .true.
     end if
 
+    status = 0
+    call get_environment_variable('MIDAS_VERBOSITY_THRESHOLD', &
+                                  verbosityStr, verbStrLength, status, .true.)
+    if (status == 1) then
+      verbosity = msg_DEFAULT
+    else if (status > 1) then
+      call rti_abort('msg_readNml: Problem when getting the environment variable MIDAS_VERBOSITY_THRESHOLD')
+    end if
+    if (verbStrLength > 1) then
+      call rti_abort('msg_readNml: MIDAS_VERBOSITY_THRESHOLD is only one positive digit')
+    end if
+
     ! default namelist value
-    verbosity = msg_DEFAULT
+    read(verbosityStr, *) verbosity
     arrayVertical = .false.
 
     ! making sure namelist preprocessing completed

@@ -32,6 +32,7 @@ LETKF_GLB10KM_MPITOPOLOGY=11x52
 ##LETKF_GLB10KM_MPITOPOLOGY=48x52
 
 ## This part below is updated when running 'cmake'
+MIDAS_VERBOSITY_THRESHOLD=@MIDAS_VERBOSITY_THRESHOLD@
 
 ## This is to let the suite know how the compilation was done.
 COMPILATION_MODE=@CMAKE_BUILD_TYPE@
