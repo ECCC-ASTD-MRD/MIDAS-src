@@ -459,12 +459,13 @@ contains
           swd_ObsBody%obsLYR(3,bodyIndex) = layerIndex3
 
           if (found_u) then
-            write(strDummy,'(A10,A10,2(I8,2x),4(F9.2,2x))') 'mdlcld0U', stnId, headerIndex, bodyIndex_u, zlat, zlon, obsPress/100., newObsPress/100., modPressBottom, modPressTop
+            write(strDummy,'(A10,A10,2(I8,2x),6(F9.2,2x))') 'mdlcld0U', stnId, headerIndex, bodyIndex_u, zlat, zlon, obsPress/100., newObsPress/100., modPressBottom, modPressTop
             call msg('swd_detectModelCloud', strDummy, verb_opt=3)
           end if
           if (found_v) then
-            write(strDummy,'(A10,A10,2(I8,2x),4(F9.2,2x))') 'mdlcld0V', stnId, headerIndex, bodyIndex_v, zlat, zlon, obsPress/100., newObsPress/100., modPressBottom, modPressTop
+            write(strDummy,'(A10,A10,2(I8,2x),6(F9.2,2x))') 'mdlcld0V', stnId, headerIndex, bodyIndex_v, zlat, zlon, obsPress/100., newObsPress/100., modPressBottom, modPressTop
             call msg('swd_detectModelCloud', strDummy, verb_opt=3)
+          end if
 
         end if
 
