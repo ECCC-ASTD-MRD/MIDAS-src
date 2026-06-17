@@ -127,18 +127,18 @@ contains
     !     Module can function if some fields are missing by ajusting
     !     weights. If both accumulation are missing, module aborts.
     !    ------------------------------------------------------------
-
-    call READFLD('PR', iunin, ni, nj, grid, 0, hourmod+6, 0, &
+    nomvar = 'PR'
+    call READFLD(nomvar, iunin, ni, nj, grid, 0, hourmod+6, 0, &
                  .false., prp6, key, 2, 0.0, 0.0, inputFileName)
     if ( key .lt. 0 ) then
       pr18ok = .false.
     else
-      call READFLD('PR', iunin, ni, nj, grid, 0, hourmod-6, 0, &
-                    .false., prm6, key, 2, 0.0, 0.0, inputFileName)
+      call READFLD(nomvar, iunin, ni, nj, grid, 0, hourmod-6, 0, &
+                   .false., prm6, key, 2, 0.0, 0.0, inputFileName)
       if ( key .lt. 0 ) pr18ok = .false.
     end if
 
-    call READFLD('PR', iunin, ni, nj, grid, 0, 6, 0, &
+    call READFLD(nomvar, iunin, ni, nj, grid, 0, 6, 0, &
                  .false., pr6, key, 2, 0.0, 0.0, inputFileName)
     if ( key .lt. 0 ) pr06ok = .false.
 
@@ -161,10 +161,12 @@ contains
     !     Can come from either R100 or R212
     !    ------------------------------------------------------------
 
-    call READFLD('MG', iunin, ni, nj, grid, -1, -1, -1, &
+    nomvar = 'MG'
+    call READFLD(nomvar, iunin, ni, nj, grid, -1, -1, -1, &
                  .false., mg, key, 1, 0.0, 1.0, inputFileName)
 
-    call READFLD('2F', iunin, ni, nj, grid, -1, -1, -1, &
+    nomvar = '2F'
+    call READFLD(nomvar, iunin, ni, nj, grid, -1, -1, -1, &
                  .false., ga, key, 1, 0.0, 1.0, inputFileName)
 
     !    ------------------------------------------------------------
@@ -180,9 +182,11 @@ contains
     lip2(2) = hourmod
     lip3(1) = 0
     lip3(2) = 0
-    call READFLD('UU', iunin, ni, nj, grid, 2, lip1, lip2, lip3, &
+    nomvar = 'UU'
+    call READFLD(nomvar, iunin, ni, nj, grid, 2, lip1, lip2, lip3, &
                  .false., uu, key, 0, 0.0, 0.0, inputFileName)
-    call READFLD('VV', iunin, ni, nj, grid, 2, lip1, lip2, lip3, &
+    nomvar = 'VV'
+    call READFLD(nomvar, iunin, ni, nj, grid, 2, lip1, lip2, lip3, &
                  .false., vv, key, 0, 0.0, 0.0, inputFileName)
 
     !    ------------------------------------------------------------
@@ -198,7 +202,8 @@ contains
     lip2(2) = 6
     lip3(1) = 2
     lip3(2) = 2
-    call READFLD('I1', iunin, ni, nj, grid, 2, lip1, lip2, lip3, &
+    nomvar = 'I1'
+    call READFLD(nomvar, iunin, ni, nj, grid, 2, lip1, lip2, lip3, &
                  .true., w2, key, 1, 0.0, 2.0, inputFileName)
 
     lip1(1) = 0
@@ -207,13 +212,17 @@ contains
     lip2(2) = 6
     lip3(1) = 0
     lip3(2) = 0
-    call READFLD('I5', iunin, ni, nj, grid, 2, lip1, lip2, lip3, &
+    nomvar = 'I5'
+    call READFLD(nomvar, iunin, ni, nj, grid, 2, lip1, lip2, lip3, &
                  .false., ws, key, 2, 0.0, 0.0, inputFileName)
-    call READFLD('I2', iunin, ni, nj, grid, 2, lip1, lip2, lip3, &
+    nomvar = 'I2'
+    call READFLD(nomvar, iunin, ni, nj, grid, 2, lip1, lip2, lip3, &
                  .false., wf, key, 1, 0.0, 2.0, inputFileName)
-    call READFLD('FB', iunin, ni, nj, grid, 2, lip1, lip2, lip3, &
+    nomvar = 'FB'
+    call READFLD(nomvar, iunin, ni, nj, grid, 2, lip1, lip2, lip3, &
                  .false., fsgrnd, key, 1, 0.0, 2000.0, inputFileName)
-    call READFLD('IV', iunin, ni, nj, grid, 2, lip1, lip2, lip3, &
+    nomvar = 'IV'
+    call READFLD(nomvar, iunin, ni, nj, grid, 2, lip1, lip2, lip3, &
                  .false., fstop, key, 1, 0.0, 2000.0, inputFileName)
 
     ! ==================================================================
@@ -353,35 +362,43 @@ contains
     ip2 = 0
     ip3 = 0
 
-    call WRITFLD(iuninout, 'RJ', rej,             &
+    nomvar = 'RJ'
+    call WRITFLD(iuninout, nomvar, rej,           &
                  date, ni, nj, ip1, ip3, .false., &
                  grtyp, grid, etiket, fileName)
 
-    call WRITFLD(iuninout, 'YA', rej1,            &
+    nomvar = 'YA'
+    call WRITFLD(iuninout, nomvar, rej1,          &
                  date, ni, nj, ip1, ip3, .false., &
                  grtyp, grid, etiket, fileName)
 
-    call WRITFLD(iuninout, 'YB', rej2,            &
+    nomvar = 'YB'
+    call WRITFLD(iuninout, nomvar, rej2,          &
                  date, ni, nj, ip1, ip3, .false., &
                  grtyp, grid, etiket, fileName)
 
-    call WRITFLD(iuninout, 'YC', rej3,            &
+    nomvar = 'YC'
+    call WRITFLD(iuninout, nomvar, rej3,          &
                  date, ni, nj, ip1, ip3, .false., &
                  grtyp, grid, etiket, fileName)
 
-    call WRITFLD(iuninout, 'YD', rej4,            &
+    nomvar = 'YD'
+    call WRITFLD(iuninout, nomvar, rej4,          &
                  date, ni, nj, ip1, ip3, .false., &
                  grtyp, grid, etiket, fileName)
 
-    call WRITFLD(iuninout, 'YE', rej5,            &
+    nomvar = 'YE'
+    call WRITFLD(iuninout, nomvar, rej5,          &
                  date, ni, nj, ip1, ip3, .false., &
                  grtyp, grid, etiket, fileName)
 
-    call WRITFLD(iuninout, 'YF', rej6,            &
+    nomvar = 'YF'
+    call WRITFLD(iuninout, nomvar, rej6,          &
                  date, ni, nj, ip1, ip3, .false., &
                  grtyp, grid, etiket, fileName)
 
-    call WRITFLD(iuninout, 'YG', rej7,            &
+    nomvar = 'YG'
+    call WRITFLD(iuninout, nomvar, rej7,          &
                  date, ni, nj, ip1, ip3, .false., &
                  grtyp, grid, etiket, fileName)
 
@@ -697,10 +714,12 @@ contains
     !     Read reject field in history file
     !    ------------------------------------------------------------
 
-    call READFLD('RJ', iuninout, ni, nj, grid, 0, 0, 0, &
+    nomvar = 'RJ'
+    call READFLD(nomvar, iuninout, ni, nj, grid, 0, 0, 0, &
                  .false., reject, key2, 1, 0.0, 1.0, fileName)
 
-    call READFLD('YA', iuninout, ni, nj, grid, 0, 0, 0, &
+    nomvar = 'YA'
+    call READFLD(nomvar, iuninout, ni, nj, grid, 0, 0, 0, &
                  .false., reject1, key2, 1, 0.0, 1.0, fileName)
 
     !    ------------------------------------------------------------
@@ -716,10 +735,12 @@ contains
     !                               soil water: I1
     !    ------------------------------------------------------------
 
-    call READFLD('TS', iunin, ni, nj, grid, -1, -1, -1, &
+    nomvar = 'TS'
+    call READFLD(nomvar, iunin, ni, nj, grid, -1, -1, -1, &
                  .false., ttanal, key, 1, -140.0, 100.0, inputFileName)
 
-    call READFLD('ES', iunin, ni, nj, grid, -1, -1, -1, &
+    nomvar = 'ES'
+    call READFLD(nomvar, iunin, ni, nj, grid, -1, -1, -1, &
                  .false., esanal, key, 1, 0.0, 80.0, inputFileName)
 
     lip1(1) = 0
@@ -728,7 +749,8 @@ contains
     lip2(2) = hourmod
     lip3(1) = 0
     lip3(2) = 0
-    call READFLD('P0', iunin, ni, nj, grid, 2, lip1, lip2, lip3, &
+    nomvar = 'P0'
+    call READFLD(nomvar, iunin, ni, nj, grid, 2, lip1, lip2, lip3, &
                  .false., p0anal, key, 1, 000.0, 1500.0, inputFileName)
 
     lip1(1) = level
@@ -737,21 +759,25 @@ contains
     lip2(2) = 6
     lip3(1) = 0
     lip3(2) = 0
-    call READFLD('TT', iunin, ni, nj, grid, 2, lip1, lip2, lip3, &
+    nomvar = 'TT'
+    call READFLD(nomvar, iunin, ni, nj, grid, 2, lip1, lip2, lip3, &
                  .false., ttmod, key, 1, -140.0, 100.0, inputFileName)
-    call READFLD('HR', iunin, ni, nj, grid, 2, lip1, lip2, lip3, &
+    nomvar = 'HR'
+    call READFLD(nomvar, iunin, ni, nj, grid, 2, lip1, lip2, lip3, &
                  .false., hrmod, key1, 1, 0.0, 1.5, inputFileName)
 
     lip1(1) = -1
     lip2(1) = -1
     lip3(1) = 1
-    call READFLD('I1', iunincr, ni, nj, grid, 1, lip1, lip2, lip3, &
+    nomvar = 'I1'
+    call READFLD(nomvar, iunincr, ni, nj, grid, 1, lip1, lip2, lip3, &
                  .true., wg, key, 1, 0.0, 1.0, inputIncrements)
 
     lip1(1) = -1
     lip2(1) = -1
     lip3(1) = 2
-    call READFLD('I1', iunincr, ni, nj, grid, 1, lip1, lip2, lip3, &
+    nomvar = 'I1'
+    call READFLD(nomvar, iunincr, ni, nj, grid, 1, lip1, lip2, lip3, &
                  .true., w2, key, 1, 0.0, 1.0, inputIncrements)
 
     !    ------------------------------------------------------------
@@ -762,7 +788,8 @@ contains
 
     !     Modifs faite par Andre Plante, juin 2002, pour compatibilite avec
     !     GEMDM 3.0.1
-    call READFLD('LO', iunin, ni, nj, grid, 0, 0, 0, &
+    nomvar = 'LO'
+    call READFLD(nomvar, iunin, ni, nj, grid, 0, 0, 0, &
                  .false., long, key, 1, -180.0, 360.0, inputFileName)
     do i=1,ni
       do j=1,nj
@@ -771,18 +798,24 @@ contains
     enddo
     !     Fin des Modifs
 
-    call READFLD('J4', iunin, ni, nj, grid, 0, 0, 0, &
+    nomvar = 'J4'
+    call READFLD(nomvar, iunin, ni, nj, grid, 0, 0, 0, &
                  .false., lai, key, 1, 0.0, 20.0, inputFileName)
-    call READFLD('RS', iunin, ni, nj, grid, 0, 0, 0, &
+    nomvar = 'RS'
+    call READFLD(nomvar, iunin, ni, nj, grid, 0, 0, 0, &
                  .false., rsmin, key, 0, 0.0, 0.0, inputFileName)
-    call READFLD('MG', iunin, ni, nj, grid, 0, 0, 0, &
+    nomvar = 'MG'
+    call READFLD(nomvar, iunin, ni, nj, grid, 0, 0, 0, &
                  .false., mg, key, 0, 0.0, 0.0, inputFileName)
 
-    call READFLD('J2', iunin, ni, nj, grid, 0, 0, 1, &
+    nomvar = 'J2'
+    call READFLD(nomvar, iunin, ni, nj, grid, 0, 0, 1, &
                  .true., clay, key, 1, 0.0, 101.0, inputFileName)
-    call READFLD('K1', iunin, ni, nj, grid, 0, 0, 1, &
+    nomvar = 'K1'
+    call READFLD(nomvar, iunin, ni, nj, grid, 0, 0, 1, &
                  .true., veg, key, 1, 0.0, 1.0, inputFileName)
-    call READFLD('D2', iunin, ni, nj, grid, 0, 0, 0, &
+    nomvar = 'D2'
+    call READFLD(nomvar, iunin, ni, nj, grid, 0, 0, 0, &
                  .false., d2, key, 2, 0.0, 0.0, inputFileName)
 
     ! ==================================================================
@@ -1060,22 +1093,28 @@ contains
     ip2 = 0
     ip3 = 0
 
-    call WRITFLD(iuninout, 'YT', deltt, date, ni, nj, ip1, ip3, .false., &
+    nomvar = 'YT'
+    call WRITFLD(iuninout, nomvar, deltt, date, ni, nj, ip1, ip3, .false., &
                  grtyp, grid, etiket, fileName)
 
-    call WRITFLD(iuninout, 'YH', delhr, date, ni, nj, ip1, ip3, .false., &
+    nomvar = 'YH'
+    call WRITFLD(iuninout, nomvar, delhr, date, ni, nj, ip1, ip3, .false., &
                  grtyp, grid, etiket, fileName)
 
-    call WRITFLD(iuninout, 'Y1', dts, date, ni, nj, ip1, ip3, .false., &
+    nomvar = 'Y1'
+    call WRITFLD(iuninout, nomvar, dts, date, ni, nj, ip1, ip3, .false., &
                  grtyp, grid, etiket, fileName)
 
-    call WRITFLD(iuninout, 'Y2', dtp, date, ni, nj, ip1, ip3, .false., &
+    nomvar = 'Y2'
+    call WRITFLD(iuninout, nomvar, dtp, date, ni, nj, ip1, ip3, .false., &
                  grtyp, grid, etiket, fileName)
 
-    call WRITFLD(iuninout, 'Y3', dwg, date, ni, nj, ip1, ip3, .false., &
+    nomvar = 'Y3'
+    call WRITFLD(iuninout, nomvar, dwg, date, ni, nj, ip1, ip3, .false., &
                  grtyp, grid, etiket, fileName)
 
-    call WRITFLD(iuninout, 'Y4', dw2, date, ni, nj, ip1, ip3, .false., &
+    nomvar = 'Y4'
+    call WRITFLD(iuninout, nomvar, dw2, date, ni, nj, ip1, ip3, .false., &
                  grtyp, grid, etiket, fileName)
 
     ! ==================================================================
@@ -1173,33 +1212,41 @@ contains
     !     Read all necessary variables from input file
     ! ==================================================================
 
-    call READFLD('I0', iunincr, ni, nj, grid, -1, hourinc, 1, &
+    nomvar = 'I0'
+    call READFLD(nomvar, iunincr, ni, nj, grid, -1, hourinc, 1, &
                  .true., i0s, key1, 0, 0.0, 0.0, inputIncrements)
 
-    call READFLD('I0', iunincr, ni, nj, grid, -1, hourinc, 2, &
+    nomvar = 'I0'
+    call READFLD(nomvar, iunincr, ni, nj, grid, -1, hourinc, 2, &
                  .true., i0d, key2, 0, 0.0, 0.0, inputIncrements)
 
-    call READFLD('I1', iunincr, ni, nj, grid, -1, hourinc, 1, &
+    nomvar = 'I1'
+    call READFLD(nomvar, iunincr, ni, nj, grid, -1, hourinc, 1, &
                  .true., i1s, key3, 1, 0.0, 1.0, inputIncrements)
 
-    call READFLD('I1', iunincr, ni, nj, grid, -1, hourinc, 2, &
+    nomvar = 'I1'
+    call READFLD(nomvar, iunincr, ni, nj, grid, -1, hourinc, 2, &
                  .true., i1d, key4, 1, 0.0, 1.0, inputIncrements)
 
     ! ==================================================================
     !     Read all necessary variables from history file
     ! ==================================================================
 
-    call READFLD('Y1', iuninout, ni, nj, grid, -1, -1, -1, &
-                 .false., t1, key, 0, 0.0, 0.0, outputPseudoAnal)
+    nomvar = 'Y1'
+    call READFLD(nomvar, iuninout, ni, nj, grid, -1, -1, -1, &
+                 .false., t1, key, 0, 0.0, 0.0, fileName)
 
-    call READFLD('Y2', iuninout, ni, nj, grid, -1, -1, -1, &
-                 .false., t2, key, 0, 0.0, 0.0, outputPseudoAnal)
+    nomvar = 'Y2'
+    call READFLD(nomvar, iuninout, ni, nj, grid, -1, -1, -1, &
+                 .false., t2, key, 0, 0.0, 0.0, fileName)
 
-    call READFLD('Y3', iuninout, ni, nj, grid, -1, -1, -1, &
-                 .false., w1, key, 1, -1.0, 1.0, outputPseudoAnal)
+    nomvar = 'Y3'
+    call READFLD(nomvar, iuninout, ni, nj, grid, -1, -1, -1, &
+                 .false., w1, key, 1, -1.0, 1.0, fileName)
 
-    call READFLD('Y4', iuninout, ni, nj, grid, -1, -1, -1, &
-                 .false., w2, key, 1, -1.0, 1.0, outputPseudoAnal)
+    nomvar = 'Y4'
+    call READFLD(nomvar, iuninout, ni, nj, grid, -1, -1, -1, &
+                 .false., w2, key, 1, -1.0, 1.0, fileName)
 
 
     ! ==================================================================
@@ -1267,7 +1314,8 @@ contains
 
     call INCDAT(date, date, npas*deet/3600 )
 
-    call WRITFLD(iuninout, 'I0', i0s, date, ni, nj, 1, 1, .true., &
+    nomvar = 'I0'
+    call WRITFLD(iunout, nomvar, i0s, date, ni, nj, 1, 1, .true., &
                  grtyp, grid, etiket, outputPseudoAnal)
 
     ier = FSTPRM(key2,date,deet,npas,nii,njj,nkk,nbits,datyp,ip1,    &
@@ -1276,7 +1324,8 @@ contains
 
     call INCDAT(date, date, npas*deet/3600)
 
-    call WRITFLD(iuninout, 'I0', i0d, date, ni, nj, 1, 2, .true., &
+    nomvar = 'I0'
+    call WRITFLD(iunout, nomvar, i0d, date, ni, nj, 1, 2, .true., &
                  grtyp, grid, etiket, outputPseudoAnal)
 
     ier = FSTPRM(key3,date,deet,npas,nii,njj,nkk,nbits,datyp,ip1,    &
@@ -1285,7 +1334,8 @@ contains
 
     call INCDAT(date, date, npas*deet/3600)
 
-    call WRITFLD(iuninout, 'I1', i1s, date, ni, nj, 1, 1, .true., &
+    nomvar = 'I1'
+    call WRITFLD(iunout, nomvar, i1s, date, ni, nj, 1, 1, .true., &
                  grtyp, grid, etiket, outputPseudoAnal)
 
     ier = FSTPRM(key4,date,deet,npas,nii,njj,nkk,nbits,datyp,ip1,    &
@@ -1294,7 +1344,8 @@ contains
 
     call INCDAT(date, date, npas*deet/3600)
 
-    call WRITFLD(iuninout, 'I1', i1d, date, ni, nj, 1, 2, .true., &
+    nomvar = 'I1'
+    call WRITFLD(iunout, nomvar, i1d, date, ni, nj, 1, 2, .true., &
                  grtyp, grid, etiket, outputPseudoAnal)
 
     ! ==================================================================
@@ -1310,7 +1361,7 @@ contains
   ! readfl_ipScalar (private)
   !--------------------------------------------------------------------------
   subroutine readfld_ipScalar(nomvar, iun, ni, nj, grid, ip1, ip2, ip3, &
-                              docvip, field, key, bndtyp, A, B, fileName )
+                              docvip, field, key, bndtyp, A, B, fileName)
 
     !
     !:Purpose: read the field identified by the input parameters and store it in 'field'
@@ -1318,7 +1369,7 @@ contains
     implicit none
 
     ! Arguments:
-    character(len=*) :: nomvar ! Name of field to read
+    character(len=4), intent(in) :: nomvar ! Name of field to read
     integer, intent(in) :: iun ! Unit on which to read field
     integer, intent(in) :: ni, nj ! Size of output array
     integer, intent(in) :: grid(3) ! Array of grid identifiers
@@ -1326,7 +1377,7 @@ contains
     integer, intent(in) :: ip2 ! ip2 value
     integer, intent(in) :: ip3 ! ip3 value
     logical, intent(in) :: docvip ! convert ip3 or not
-    real, intent(out) :: field (ni, nj) ! Array of values to read
+    real,    intent(out) :: field (ni, nj) ! Array of values to read
     integer, intent(out) :: key ! key indentifying read field in STD file
     integer, intent(in) :: bndtyp ! type of bound testing required
     real, intent(in) :: A ! lower bound to check
@@ -1357,7 +1408,7 @@ contains
     implicit none
 
     ! Arguments:
-    character(len=*) :: nomvar ! Name of field to read
+    character(len=4), intent(in) :: nomvar ! Name of field to read
     integer, intent(in) :: iun ! Unit on which to read field
     integer, intent(in) :: ni, nj ! Size of output array
     integer, intent(in) :: grid(3) ! Array of grid identifiers
@@ -1531,7 +1582,7 @@ contains
     !          - npak, ig4, nk  -->  -16, 0, 1
     ! ==================================================================
 
-    write(*,555) nomvar, iun
+    write(*,*) ' Writing field ' // trim(nomvar) // ' to unit ' // str(iun)
 
     ip1t=ip1
     ip2t=0
@@ -1556,7 +1607,6 @@ contains
     !     Formats
     ! ==================================================================
 
-555 format(' Writing field ',a,' to unit ',i2,'...')
 556 format(' Field ',a,' written',/)
 557 format('  IP conversion requested for this field')
 558 format('  No IP conversion requested for this field')
