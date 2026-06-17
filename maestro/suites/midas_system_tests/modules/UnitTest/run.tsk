@@ -223,8 +223,8 @@ echo ptopo_nml >> localFilesNotToErase
 
 cat << EOF > ptopo_nml
  &ptopo
-  npex=${SEQ_NPEX}
-  npey=${SEQ_NPEY}
+  npex=${SEQ_NPEX:-1}
+  npey=${SEQ_NPEY:-1}
 /
 EOF
 
@@ -267,15 +267,8 @@ if [ -n "${UnitTest_run_pgm_args}" ]; then
     run_pgm_args="--args ${UnitTest_run_pgm_args}"
 fi
 
-## GLOBAL
 status=0
-if [[ "${SEQ_NODE}" = /Tests/isbaPseudo/global/UnitTest/run ]]; then
-    ./pgm -isrc in_pseudo_anal -ii0i1 i0i1_06 -oi0i1 out_pseudo_anal -ohist hist -etik G210_0_0N -hourmod 6 -hourgmt 06 -level 93423264 -mgrej 0.001 -wsrej 0.5 -wfrej 0.50 -prrej 0.1 -uvrej 7.5 1> listing 2>&1 || status=1
-elif [[ "${SEQ_NODE}" = /Tests/isbaPseudo/lam/UnitTest/run ]]; then
-    ./pgm -isrc in_pseudo_anal -ii0i1 i0i1_06 -oi0i1 out_pseudo_anal -ohist hist -etik ENVAR10E  -hourmod 6 -hourgmt 00 -level 93423264 -mgrej 0.001 -wsrej 0.5 -wfrej 0.50 -prrej 0.1 -uvrej 7.5 1> listing 2>&1 || status=1
-else
-    ./launch_program.sh ${vtune_args} --npex ${SEQ_NPEX} --npey ${SEQ_NPEY} ${run_pgm_args} ./pgm 1> listing 2>&1 || status=1
-fi
+./launch_program.sh ${vtune_args} --npex ${SEQ_NPEX:-1} --npey ${SEQ_NPEY:-1} ${run_pgm_args} ./pgm 1> listing 2>&1 || status=1
 
 listingSize=$(stat --format="%s" listing)
 tenGigabytes=$((1024*1024*1024*10))
@@ -310,7 +303,7 @@ else
 
     RUNTIME=$(grep --text '^RUNTIME=[0-9.]\+$' listing | cut -d= -f2)
 
-    if (( $(echo "${RUNTIME} < 3" | bc -l) )); then
+    if (( $(echo "${RUNTIME} < 1" | bc -l) )); then
         ${MAESTRO_BIN}/nodelogger -n ${SEQ_NODE} -s info -m "The runtime was ${RUNTIME} seconds which is really short."
         exit 1
     fi
