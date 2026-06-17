@@ -284,9 +284,21 @@ contains
 
     DO i=1,ni
       DO j=1,nj
-        precip1   = 1000.*( MAX(0.0, prp6(i,j) - prm6(i,j)) )
-        precip2   = 1000.* pr6(i,j)
-        precipavg = coeff2 * precip2 + coeff1 * precip1
+        if ( coeff1 > 0 ) then
+          precip1   = 1000.*( MAX(0.0, prp6(i,j) - prm6(i,j)) )
+        end if
+        if ( coeff2 > 0 ) then
+          precip2   = 1000.* pr6(i,j)
+        end if
+
+        if ( coeff1 > 0 .and. coeff2 > 0 ) then
+          precipavg = coeff2 * precip2 + coeff1 * precip1
+        elseif ( coeff2 > 0 ) then
+          precipavg = coeff2 * precip2
+        elseif ( coeff1 > 0 ) then
+          precipavg = coeff1 * precip1
+        end if
+
         rej4(i,j) = MAX( 1.0-precipavg/prrej, 0.0 )
       END DO
     END DO
