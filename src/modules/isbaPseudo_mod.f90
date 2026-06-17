@@ -1163,7 +1163,8 @@ contains
   ! isba_increm
   !--------------------------------------------------------------------------
   subroutine isba_increm(NI, NJ, grid, &
-                         iunincr, inputIncrements, iuninout, outputPseudoAnal)
+                         iunincr, inputIncrements, iunout, outputPseudoAnal, &
+                         iuninout, fileName)
     !
     !  :Purpose: Calculate the rejection factor for all points on the
     !            grid. Store the result in history file.
@@ -1175,8 +1176,10 @@ contains
     INTEGER, intent(in) :: grid(3)
     INTEGER, intent(in) :: iunincr
     character(len=*), intent(in) :: inputIncrements
-    INTEGER, intent(in) :: iuninout
+    INTEGER, intent(in) :: iunout
     character(len=*), intent(in) :: outputPseudoAnal
+    INTEGER, intent(in) :: iuninout
+    character(len=*), intent(in) :: fileName
 
     ! Locals:
     INTEGER :: i, j

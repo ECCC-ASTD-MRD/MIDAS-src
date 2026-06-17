@@ -196,7 +196,8 @@ program midas_isbaPseudo
   call isba_anal(ni, nj, grid, level, hourmod, hourgmt, rejectio, &
                  iunin, inputPseudoAnal, iunincr, inputIncrements, iunhist, outputHistory)
 
-  call isba_increm(ni, nj, grid, iunincr, inputIncrements, iunhist, outputHistory)
+  call isba_increm(ni, nj, grid, iunincr, inputIncrements, iunout, outputPseudoAnal, &
+                   iunhist, outputHistory)
 
   ! close all opened files
   call closeFile(inputPseudoAnal, iunin)
