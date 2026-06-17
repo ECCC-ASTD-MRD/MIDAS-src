@@ -289,18 +289,16 @@ contains
     character(len=2)  :: typvar
     character(len=1)  :: grtyp, grtypfld
     character(len=12) :: inputEtiket
-    character(len=4) :: nomvarInput
-    character(len=4), parameter :: nomvar = 'I2'
+    character(len=4) :: nomvar
+    character(len=4), parameter :: nomvarInput = 'I2'
     real :: work
     real, allocatable :: gridfld(:,:)
 
-    write(*,*) 'midas-isbaPseudo: '
-
-    key = FSTINF(iunin,ni,nj,nkk,-1,' ',-1,-1,-1,' ',nomvar)
-    if (key < 0) call rti_abort('midas-isbaPseudo: Cannot find ''' // trim(nomvar) // ''' in the file ''' // trim(inputFileName) // '''')
+    key = FSTINF(iunin,ni,nj,nkk,-1,' ',-1,-1,-1,' ',nomvarInput)
+    if (key < 0) call rti_abort('midas-isbaPseudo: Cannot find ''' // trim(nomvarInput) // ''' in the file ''' // trim(inputFileName) // '''')
 
     ier = FSTPRM(key,date,deet,npas,ni,nj,nkk,nbits,datyp,ip1,          &
-                 ip2,ip3,typvar,nomvarInput,inputEtiket,grtyp,ig1a,ig2a,ig3a,ig4, &
+                 ip2,ip3,typvar,nomvar,inputEtiket,grtypfld,ig1a,ig2a,ig3a,ig4, &
                  swa,lng,dltf,ubc,extra1,extra2,extra3)
     if (ier < 0) call rti_abort('midas-isbaPseudo: Error ' // str(ier) // ' when calling ''fstprm'' for ''' // trim(nomvar) // ''' in the file ''' // trim(inputFileName) // '''')
 
@@ -320,7 +318,7 @@ contains
       if (key < 0) call rti_abort('midas-isbaPseudo: Cannot find ''>>'' in the file ''' // trim(inputFileName) // '''')
 
       ier = FSTPRM(key,date,deet,npas,nii,njj,nkk,nbits,datyp,ip1,          &
-                   ip2,ip3,typvar,nomvarInput,inputEtiket,grtyp,ig1,ig2,ig3,ig4, &
+                   ip2,ip3,typvar,nomvar,inputEtiket,grtyp,ig1,ig2,ig3,ig4, &
                    swa,lng,dltf,ubc,extra1,extra2,extra3)
       if (ier < 0) call rti_abort('midas-isbaPseudo: Error ' // str(ier) // ' when calling ''fstprm'' for ''>>'' in the file ''' // trim(inputFileName) // '''')
 
@@ -337,7 +335,7 @@ contains
       if (key < 0) call rti_abort('midas-isbaPseudo: Cannot find ''^^'' in the file ''' // trim(inputFileName) // '''')
 
       ier = FSTPRM(key,date,deet,npas,nii,njj,nkk,nbits,datyp,ip1,     &
-                   ip2,ip3,typvar,nomvarInput,inputEtiket,grtyp,ig1,ig2,ig3,ig4, &
+                   ip2,ip3,typvar,nomvar,inputEtiket,grtyp,ig1,ig2,ig3,ig4, &
                    swa,lng,dltf,ubc,extra1,extra2,extra3)
       if (ier < 0) call rti_abort('midas-isbaPseudo: Error ' // str(ier) // ' when calling ''fstprm'' for ''^^'' in the file ''' // trim(inputFileName) // '''')
 
@@ -359,7 +357,7 @@ contains
       if (key < 0) call rti_abort('midas-isbaPseudo: Cannot find ''^>'' in the file ''' // trim(inputFileName) // '''')
 
       ier = FSTPRM(key,date,deet,npas,nii,njj,nkk,nbits,datyp,ip1,     &
-                   ip2,ip3,typvar,nomvarInput,inputEtiket,grtyp,ig1,ig2,ig3,ig4, &
+                   ip2,ip3,typvar,nomvar,inputEtiket,grtyp,ig1,ig2,ig3,ig4, &
                    swa,lng,dltf,ubc,extra1,extra2,extra3)
       if (ier < 0) call rti_abort('midas-isbaPseudo: Error ' // str(ier) // ' when calling ''fstprm'' for ''^>'' in the file ''' // trim(inputFileName) // '''')
 
