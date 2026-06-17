@@ -1,3 +1,0 @@
-      CHARACTER*12 etik
-
-      common /cetik/ etik
