@@ -128,7 +128,7 @@ program midas_isbaPseudo
   real ::  wsrej, wfrej, prrej, uvrej, virej, hourgmt
   character(len=12) :: etiket
   logical :: rejectio
-  namelist /namIsbaPseudo/ inputPseudoAnal, inputIncrements, outputPseudoAnal, outputHistory, &
+  namelist /namIsbaPseudo/ inputPseudoAnal, inputIncrements, outputPseudoAnal, outputHistory, etiket, &
                            hourmod, level, wsrej, wfrej, prrej, uvrej, virej, hourgmt, &
                            rejectio
 
