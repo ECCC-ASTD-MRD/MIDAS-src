@@ -47,6 +47,8 @@ expected to
 * improve sections you work with, by replacing naked `write()` statements with
   the `message_mod` subroutines.
 
+It is also a good practice to preprocess the namelist reading in programs using
+`utl_readNml()` __before__ calling any `message_mod` subroutine.
 
 ### Verbosity and context threshold
 

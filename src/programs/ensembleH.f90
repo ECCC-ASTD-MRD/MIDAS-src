@@ -172,12 +172,12 @@ program midas_ensembleH
   call mmpi_initialize
   call tmg_init(mmpi_myid, 'TMG_INFO')
 
+  ! Read the namelists
+  call utl_readNml()
+
   call rti_tmg_start(0,'Main')
   call msg_memUsage('midas-ensembleH')
   call rti_printTime()
-
-  ! Read the namelists
-  call utl_readNml()
 
   ! Setup the ramdisk directory (if supplied)
   call ram_setup
