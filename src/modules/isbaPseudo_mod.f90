@@ -1605,6 +1605,8 @@ contains
 
     if ( docvip ) then
       write(*,557)
+      ! Hard-code to use 'ip1 new style
+      convip_mode = 2
       call convip(ip1t, real(ip3t), 3, convip_mode, '    ', .false.)
       ip3t = 0
     else
