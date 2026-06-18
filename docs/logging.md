@@ -10,7 +10,7 @@ informations: execution tracking, technical information or scientific data.
 
 The idea is to standardize outputs from MIDAS, to allow for efficient reading and
 searching through the listing and easier maintenance and debugging for others and
-your future-self!  If every developper uses built-in `write(*,format)` statements
+your future-self!  If every developer uses built-in `write(*,format)` statements
 in their code, we'll end up with very diverse rendering in the listing making these
 tasks more arduous.  By using [`message_mod`](/src/modules/message_mod.f90) the
 outputs are cleary identifiable with standard formating and labeling, and can be
@@ -106,11 +106,11 @@ call msg_setVerbThreshold(globalVerbThreshold)
 It is customary while debugging to add some `write()` statements like this
 ```fortran
 logical :: iAmDebugging
-if iAmDebugging then
+if (iAmDebugging) then
   write(*,*) 'the program reaches this point'
 end if
 ```
-and that's fine while devedlopping.
+and that's fine while developing.
 
 But __it's not when you submit the merge request!__
 

@@ -84,7 +84,7 @@ mind is provided [here](codingStd_top10.md).
 
 ### Provided Functionalities to Use
 
-- Use [`message_mod`](/docs/logging.md) instead of naked
+- Use `msg()` ([consult full documentation on `message_mod`](/docs/logging.md)) instead of naked
   `write(*,*)` to output information: provide the _origin_ of the message (such
   as the caller subroutine, function or program).
   ```fortran
