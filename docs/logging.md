@@ -83,11 +83,12 @@ At any given time, a program using `message_mod` has a defined threshold; any me
 with a verbosity level lower or equal to the threshold will be output.  The default
 threshold is `msg_DEFAULT = 1` (defined in `message_mod`).
 
-You can modify the threshold in two different ways:
-1. globally through the namelist variable `&NAMMSG VERBOSITY`
-2. locally in the code with the subroutine `msg_setVerbThreshold()`
+You can modify the threshold in three different ways:
+1. locally in the code with the subroutine `msg_setVerbThreshold()`
+2. for a given program configuration or test through the namelist variable `&NAMMSG VERBOSITY`
+3. globally for a whole `maestro` run by passing it as an optional `maestro` argument
 
-In most cases, the global definition will be enough as the runtime context will be
+In most cases, the program namelist configuration will be enough as the runtime context will be
 clear (development and debugging, system tests or operational).  But in some situations
 you might want to define a scope with a different threshold.  Remember however
 that runtime verbosity threshold acts on global scope (it is a private module variable),
@@ -98,6 +99,13 @@ globalVerbThreshold = msg_getVerbThreshold()
 call msg_setVerbThreshold(msg_ALWAYS)
 call delicateProcess()
 call msg_setVerbThreshold(globalVerbThreshold)
+```
+
+The third option using a `maestro` optional argument, is intended mostly for debugging
+purposes.  You can define a global verbosity threshold override by passing the environment
+variable `MIDAS_VERBOSITY_THRESHOLD` when calling `maestro` such as the following:
+```bash
+maestro -n /Tests -s submit -o '-args MIDAS_VERBOSITY_THRESHOLD=3'
 ```
 
 

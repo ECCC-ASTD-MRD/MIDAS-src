@@ -2,10 +2,12 @@
 args=${*}
 
 ## The user can specify arguments using
-##   maestro -n ${SEQ_NODE} -d ${SEQ_DATE} -s submit -o -args 'UnitTest_stop_for_interactive_work=yes'
+##   maestro -n ${SEQ_NODE} -d ${SEQ_DATE} -s submit -o '-args UnitTest_stop_for_interactive_work=yes'
 if [ -n "${args}" ]; then
     for arg in ${args}; do
         if [[ "${arg}" = UnitTest_stop_for_interactive_work=* ]]; then
+            eval ${arg}
+        elif [[ "${arg}" = MIDAS_VERBOSITY_THRESHOLD=* ]]; then
             eval ${arg}
         fi
     done
