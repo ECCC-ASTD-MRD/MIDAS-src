@@ -21,66 +21,44 @@ program midas_isbaPseudo
   !
   !           --
   !
-  !:Input file format: Here is a description of the input file format ``inputFiles``
-  !
-  !                    Each line is a path to an input atmospheric
-  !                    state.
-  !
-  !                    The first file specified is considered as the
-  !                    reference state
-  !
-  !                    The energy norm of each other files will be
-  !                    computed using that reference state.
-  !
-  !                    A line starting with '#' or '!' will be ignored
-  !                    and considered as a comment.
-  !
-  !:Output file format: Here is a description of the output file format ``energyNorm_ascii``
-  !
-  !                     The first line is the path to the reference
-  !                     state.
-  !
-  !                     The second line is the multiplicative factor
-  !                     applied to the energy norms.
-  !
-  !                     The third line is an empty line.
-  !
-  !                     The fourth line is the legend of the following
-  !                     lines.
-  !
-  !                     Each other line starts with the file name and
-  !                     the energy norm total and followed with the
-  !                     energy of each component.
-  !
-  !           --
-  !
   !:Synopsis: Below is a summary of the ``energyNorm`` program calling sequence:
   !
   !           - **Initial setups:**
   !
-  !             - Parse ``inputFiles`` to get the reference state and
-  !                  the other states to compute the energy norm using
-  !                  the reference state.
+  !             - Read namelist
   !
-  !             - Setup horizontal and vertical grid objects the reference state.
+  !             - Open the input files specified by the namelist variables
   !
-  !             - Allocate the ``stateVector`` objects on the input grid
+  !                - ``inputPseudoAnal``
   !
-  !             - Read all the input files with ``gio_readFromFile``
+  !                - ``inputIncrements``
+  !
+  !             - Open the output files specified by the namelist variables
+  !
+  !                - ``outputPseudoAnal``
+  !
+  !                - ``outputHistory``
   !
   !           - **Computation:**
   !
-  !             - For each atmospheric state:
+  !             - Calculate the rejection factor for all points on the grid (routine ``isba_reject``)
   !
-  !                - Compute the difference between the atmospheric state and the reference state with ``gsv_add``
+  !                - Store the result in history file.
   !
-  !                - Call ``gvt_energyNorm``: Compute the energy norm for that atmospheric state
+  !             - Calculate the increments to apply to the surface temperature and soil water
+  !               content fields for the sequential analysis (routine ``isba_anal``)
   !
-  !                - Write the energy norm in the file ``energyNorm_ascii``
+  !                - Rejection factor field is read from history file.
+  !
+  !                - Model error fields and increments are written to history file.
+  !
+  !             - Apply increments to surface fields (routine ``isba_increm``)
+  !
+  !                - Store the result in the output peusdo-analysis file
   !
   !           - **Final steps:**
   !
-  !             - Deallocate the arrays and state vectors
+  !             - Close the files that have been opened
   !
   !           --
   !
@@ -93,11 +71,8 @@ program midas_isbaPseudo
   !========================= ====================== =============================================================
   ! Module                   Namelist               Description of what is controlled
   !========================= ====================== =============================================================
-  ! ``midas_energy``         ``NAMENERGYNORM``      The variable ``fullStates`` if input states are full or not.
-  !                                                 You can apply a scaling to energy norm values with ``multiplicativeFactor``.
-  ! ``timeCoord_mod``        ``NAMTIME``            assimilation time window length, temporal resolution of
-  !                                                 the background state and increment
-  ! ``gridStateVector_mod``  ``NAMSTATE``           set the variables to read
+  ! ``isbaPseudo``           ``NAMISBAPSEUDO``      Input and output file names
+  !                                                 Some parameters for the pseudo-analysis procedure.  The defaults are the values used in assimilation systems since ages.
   !========================= ====================== =============================================================
   !
   !
@@ -111,23 +86,31 @@ program midas_isbaPseudo
 
   implicit none
 
+  integer :: ni, nj ! dimensions of the input and output grids
   integer :: iunin ! Input file
   integer :: iunincr ! File containing fields to increment
   integer :: iunhist ! History file
   integer :: iunout ! Output file for incremented fields
   integer :: grid(3) ! Grid definition
+  integer :: ierr ! variable to store the output status when reading the namelist
 
   integer, parameter :: fileNameLength = 256
 
   ! Namelist variables
-  character(len=fileNameLength) :: inputPseudoAnal
-  character(len=fileNameLength) :: inputIncrements
-  character(len=fileNameLength) :: outputPseudoAnal
-  character(len=fileNameLength) :: outputHistory
-  integer :: ierr, hourmod, level, ni, nj
-  real ::  wsrej, wfrej, prrej, uvrej, virej, hourgmt
-  character(len=12) :: etiket
-  logical :: rejectio
+  character(len=fileNameLength) :: inputPseudoAnal ! name of the input file (default: 'in_pseudo_anal')
+  character(len=fileNameLength) :: inputIncrements ! name of the previous increments (default: 'i0i1_06')
+  character(len=fileNameLength) :: outputPseudoAnal ! name of the output file containing the new I0 and I1 fields (default: 'out_pseudo_anal')
+  character(len=fileNameLength) :: outputHistory ! name of the output history file containing the increments (default: 'hist')
+  integer :: hourmod ! value of 'ip2' for input fields (default: 6)
+  integer :: level ! ip1 value of the surface fields (default: 93423264 (hyb=1.0))
+  real    :: wsrej ! threshold for snow or ice presence (default: 0.5)
+  real    :: wfrej ! threshold for frozen soil (default: 0.5)
+  real    :: prrej ! threshold for precipitation preceding or following the analysis time (default: 0.1)
+  real    :: uvrej ! threshold for low-level winds (default: 7.5)
+  real    :: virej ! threshold for daylight corrections (default: 750)
+  real    :: hourgmt ! Hour of the day of the valid analysis date (default: 0)
+  character(len=12) :: etiket ! etiket of the output files (default: 'ETIKET')
+  logical :: rejectio ! When '.false.', apply only the first rejection criteria (default: .true.)
   namelist /namIsbaPseudo/ inputPseudoAnal, inputIncrements, outputPseudoAnal, outputHistory, etiket, &
                            hourmod, level, wsrej, wfrej, prrej, uvrej, virej, hourgmt, &
                            rejectio
