@@ -2420,7 +2420,6 @@ contains
     integer         :: obsIndex
     real            :: productRogueSTD
     real            :: rogueFac(ssbg_maxNumChan)
-    integer         :: newInovQcFlag
 
     !  Initialization. Assume all observations are to be kept.
 
@@ -2528,8 +2527,6 @@ contains
             ! Skip channels rejected by (UTIL value or FLAG bit 6 OFF) AND FLAG bit 7 ON
             if ( flagsInovQc(chanIndex) == 9 ) cycle
 
-            newInovQcFlag = flagsInovQc(chanIndex)
-
             !-----------------------------------------
             ! Flag definitions:
             !   0 = not rejected
@@ -2541,19 +2538,11 @@ contains
             select case (flagsInovQc(chanIndex))
               case (0)
               ! Newly rejected by rogue check
-              newInovQcFlag = 3
+              flagsInovQc(chanIndex) = 3
               case (2)
               ! Already rejected by UTIL → now rejected by both
-              newInovQcFlag = 4
-              case (3)
-              ! Already rejected by rogue → keep as is
-              newInovQcFlag = 3
-              case (4)
-              ! Already rejected by both → keep as is
-              newInovQcFlag = 4
+              flagsInovQc(chanIndex) = 4
             end select
-
-            flagsInovQc(chanIndex) = newInovQcFlag
 
           end do
         end if
@@ -2570,8 +2559,6 @@ contains
             ! Skip channels rejected by (UTIL value or FLAG bit 6 OFF) AND FLAG bit 7 ON
             if ( flagsInovQc(chanIndex) == 9 ) cycle
 
-            newInovQcFlag = flagsInovQc(chanIndex)
-
             !-----------------------------------------
             ! Flag definitions:
             !   0 = not rejected
@@ -2583,19 +2570,11 @@ contains
             select case (flagsInovQc(chanIndex))
               case (0)
               ! Newly rejected by rogue check
-              newInovQcFlag = 3
+              flagsInovQc(chanIndex) = 3
               case (2)
               ! Already rejected by UTIL → now rejected by both
-              newInovQcFlag = 4
-              case (3)
-              ! Already rejected by rogue → keep as is
-              newInovQcFlag = 3
-              case (4)
-              ! Already rejected by both → keep as is
-              newInovQcFlag = 4
+              flagsInovQc(chanIndex) = 4
             end select
-
-            flagsInovQc(chanIndex) = newInovQcFlag
 
           end do
         end if
@@ -2665,8 +2644,6 @@ contains
     real               :: heightLimit
     real               :: topoHeight
     real               :: topoLimit(nChanCheck)
-    integer            :: newInovQcFlag
-
 
     !------------------------------------------------------------------
     ! Define channels to check and height limits (m) for rejection
@@ -2708,8 +2685,6 @@ contains
         if ( flagsInovQc(chanIndex) == 1 ) cycle
         if ( flagsInovQc(chanIndex) == 9 ) cycle
 
-        newInovQcFlag = flagsInovQc(chanIndex)
-
         ! Apply orography check
         if ( topoHeight > heightLimit ) then
           ! Flag update rules for orography rejection:
@@ -2722,12 +2697,10 @@ contains
           !   - if flagsInovQc(chanIndex)== 2,3,4    → flagsInovQc(chanIndex) + 4
 
           if ( flagsInovQc(chanIndex) == 0 ) then
-             newInovQcFlag = 5
+             flagsInovQc(chanIndex) = 5
           else
-             newInovQcFlag = flagsInovQc(chanIndex) + 4
+              flagsInovQc(chanIndex)= flagsInovQc(chanIndex) + 4
           end if
-
-          flagsInovQc(chanIndex) = newInovQcFlag 
 
           if (ssbg_debug .and. debugSupp) write(*,*) 'check_topo: Incrementing topoReject for max topoHeight point for ch.= ', checkedChan(checkedChanIndex)
           topoReject = topoReject + 1
