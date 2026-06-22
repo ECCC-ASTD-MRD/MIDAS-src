@@ -142,6 +142,7 @@ Test Name, Mean, Stddev, Stddev/Mean, Min, Max, Number of cases
 /Tests/var/Var3D/chem_only-incH 	117.209 13.233 0.112901 97 202 2309
 /Tests/var/Var3D/gem-mach 	60.1143 17.3493 0.288605 39 172 3709
 /Tests/var/Var3D/gem-mach-ghg 	15.9701 6.83208 0.427806 10 110 10952
+/Tests/var/Var3D/ice_thickness 	13.0000 1.00000 0.076923 13 13 1
 /Tests/var/Var3D/radvel 	148.307 15.7205 0.105999 118 249 1844
 /Tests/var/Var3D/sea_ice 	34.945 14.0288 0.401452 21 172 4531
 /Tests/var/Var3D/sea_ice_y 	53.7559 21.9591 0.408496 35 214 3724
