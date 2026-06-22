@@ -2420,7 +2420,6 @@ contains
     integer         :: obsIndex
     real            :: productRogueSTD
     real            :: rogueFac(ssbg_maxNumChan)
-    integer         :: currentFlag
     integer         :: newInovQcFlag
 
     !  Initialization. Assume all observations are to be kept.
@@ -2529,8 +2528,7 @@ contains
             ! Skip channels rejected by (UTIL value or FLAG bit 6 OFF) AND FLAG bit 7 ON
             if ( flagsInovQc(chanIndex) == 9 ) cycle
 
-            currentFlag   = flagsInovQc(chanIndex)
-            newInovQcFlag = currentFlag
+            newInovQcFlag = flagsInovQc(chanIndex)
 
             !-----------------------------------------
             ! Flag definitions:
@@ -2540,7 +2538,7 @@ contains
             !   4 = rejected by UTIL and rogue check
             !-----------------------------------------
 
-            select case (currentFlag)
+            select case (flagsInovQc(chanIndex))
               case (0)
               ! Newly rejected by rogue check
               newInovQcFlag = 3
@@ -2572,8 +2570,7 @@ contains
             ! Skip channels rejected by (UTIL value or FLAG bit 6 OFF) AND FLAG bit 7 ON
             if ( flagsInovQc(chanIndex) == 9 ) cycle
 
-            currentFlag   = flagsInovQc(chanIndex)
-            newInovQcFlag = currentFlag
+            newInovQcFlag = flagsInovQc(chanIndex)
 
             !-----------------------------------------
             ! Flag definitions:
@@ -2583,7 +2580,7 @@ contains
             !   4 = rejected by UTIL and rogue check
             !-----------------------------------------
 
-            select case (currentFlag)
+            select case (flagsInovQc(chanIndex))
               case (0)
               ! Newly rejected by rogue check
               newInovQcFlag = 3
@@ -2668,7 +2665,6 @@ contains
     real               :: heightLimit
     real               :: topoHeight
     real               :: topoLimit(nChanCheck)
-    integer            :: currentFlag
     integer            :: newInovQcFlag
 
 
@@ -2712,8 +2708,7 @@ contains
         if ( flagsInovQc(chanIndex) == 1 ) cycle
         if ( flagsInovQc(chanIndex) == 9 ) cycle
 
-        currentFlag   = flagsInovQc(chanIndex)
-        newInovQcFlag = currentFlag
+        newInovQcFlag = flagsInovQc(chanIndex)
 
         ! Apply orography check
         if ( topoHeight > heightLimit ) then
@@ -2723,13 +2718,13 @@ contains
           !   3  -> 7            (rogue + orography)
           !   4  -> 8            (UTIL + rogue + orography)
           ! In general:
-          !   - if currentFlag == 0        → set to 5
-          !   - if currentFlag == 2,3,4    → currentFlag + 4
+          !   - if flagsInovQc(chanIndex) == 0        → set to 5
+          !   - if flagsInovQc(chanIndex)== 2,3,4    → flagsInovQc(chanIndex) + 4
 
-          if ( currentFlag == 0 ) then
+          if ( flagsInovQc(chanIndex) == 0 ) then
              newInovQcFlag = 5
           else
-             newInovQcFlag = currentFlag + 4
+             newInovQcFlag = flagsInovQc(chanIndex) + 4
           end if
 
           flagsInovQc(chanIndex) = newInovQcFlag 
