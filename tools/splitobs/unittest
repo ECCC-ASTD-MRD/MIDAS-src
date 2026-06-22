@@ -28,7 +28,7 @@ SPLITOBS=${SPLITOBS:-${PWD}/splitobs_${ORDENV_PLAT}}
 if [[ "${ORDENV_PLAT}" = rhel-8-icelake-64 ]]; then
     REFERENCE_MACHINE=ppp5
 elif [[ "${ORDENV_PLAT}" = rhel-9-graniterapids-64 ]]; then
-    REFERENCE_MACHINE=ppp8
+    REFERENCE_MACHINE=ppp7
 else
     echo "This platform is not supported: ORDENV_PLAT=${ORDENV_PLAT}"
     exit 1
@@ -402,8 +402,7 @@ test_rdb_concurrent () {
     npex=3
     npey=40
 
-    #cp ${INPUTS}/rdb/2011070112_${fam} obs${fam}
-    cp /home/erv000/data_maestro/midas/midas-1180/tools/splitobs/obs${fam} obs${fam}
+    cp ${INPUTS}/rdb/2022060700_${fam} obs${fam}
     chmod u+w obs${fam}
 
     for x in $(seq --format="%04g" 1 ${npex}); do
