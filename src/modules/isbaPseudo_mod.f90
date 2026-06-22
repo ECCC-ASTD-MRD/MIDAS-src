@@ -3,7 +3,7 @@ module isbaPseudo_mod
   !
   ! MODULE isbaPseudo_mod (prefix='isba' category='1. High-level functionality')
   !
-  !:Purpose: Software
+  !:Purpose: Apply the pseudo analysis procedure on ISBA fields
   !
   use rmn_fst98
   use rmn_date
@@ -42,15 +42,20 @@ contains
     implicit none
 
     ! Arguments:
-    INTEGER, intent(in) ::  ni, nj
-    INTEGER, intent(in) ::  grid(3)
-    REAL, intent(in) ::  wsrej, wfrej, prrej, uvrej, virej
-    INTEGER, intent(in) ::  level, hourmod
-    INTEGER, intent(in) :: iunin
-    character(len=*), intent(in) :: inputFileName
-    INTEGER, intent(in) :: iuninout
-    character(len=*), intent(in) :: fileName
-    character(len=*), intent(in) :: etiketOutput
+    INTEGER, intent(in) :: ni, nj ! dimension of the input grid
+    INTEGER, intent(in) :: grid(3) ! grid ids of the fields
+    REAL, intent(in) :: wsrej ! threshold for snow or ice presence
+    REAL, intent(in) :: wfrej ! threshold for frozen soil
+    REAL, intent(in) :: prrej ! threshold for precipitation preceding or following the analysis time
+    REAL, intent(in) :: uvrej ! threshold for low-level winds
+    REAL, intent(in) :: virej ! threshold for daylight corrections
+    INTEGER, intent(in) :: level ! ip1 value of the surface fields
+    INTEGER, intent(in) :: hourmod ! value of 'ip2' for input fields
+    INTEGER, intent(in) :: iunin ! IO unit for the input file
+    character(len=*), intent(in) :: inputFileName ! filename of the input file
+    INTEGER, intent(in) :: iuninout ! IO unit for the history file
+    character(len=*), intent(in) :: fileName ! filename of the history file
+    character(len=*), intent(in) :: etiketOutput ! etiket of the output field
 
     ! Locals:
     LOGICAL pr18ok, pr06ok
@@ -468,18 +473,19 @@ contains
     IMPLICIT NONE
 
     ! Arguments:
-    INTEGER, intent(in) ::  ni,nj
-    INTEGER, intent(in) ::  grid(3)
-    INTEGER, intent(in) ::  level, hourmod
-    REAL, intent(in) ::  hourgmt
-    LOGICAL, intent(in) ::  REJ_TT
-    INTEGER, intent(in) :: iunin
-    character(len=*), intent(in) :: inputFileName
-    INTEGER, intent(in) :: iunincr
-    character(len=*), intent(in) :: inputIncrements
-    INTEGER, intent(in) :: iuninout
-    character(len=*), intent(in) :: fileName
-    character(len=*), intent(in) :: etiketOutput
+    INTEGER, intent(in) :: ni, nj ! dimension of the input grid
+    INTEGER, intent(in) :: grid(3) ! grid ids of the fields
+    INTEGER, intent(in) :: level ! ip1 value of the surface fields
+    INTEGER, intent(in) :: hourmod ! value of 'ip2' for input fields
+    REAL, intent(in) ::  hourgmt ! Hour of the day of the valid analysis date
+    LOGICAL, intent(in) ::  REJ_TT ! When '.false.', apply only the first rejection criteria
+    INTEGER, intent(in) :: iunin ! IO unit for the input file
+    character(len=*), intent(in) :: inputFileName ! filename of the input file
+    INTEGER, intent(in) :: iunincr ! IO unit for the input increment file
+    character(len=*), intent(in) :: inputIncrements ! filename of the input increment file
+    INTEGER, intent(in) :: iuninout ! IO unit for the history file
+    character(len=*), intent(in) :: fileName ! filename of the history file
+    character(len=*), intent(in) :: etiketOutput ! etiket of the output field
 
     ! Locals:
     INTEGER i,j
@@ -1169,27 +1175,26 @@ contains
                          iunincr, inputIncrements, iunout, outputPseudoAnal, &
                          iuninout, fileName, etiketOutput)
     !
-    !  :Purpose: Calculate the rejection factor for all points on the
-    !            grid. Store the result in history file.
+    !  :Purpose: Apply increments to surface fields.
     !
     implicit none
 
     ! Arguments:
-    INTEGER, intent(in) :: ni, nj
-    INTEGER, intent(in) :: grid(3)
-    INTEGER, intent(in) :: iunincr
-    character(len=*), intent(in) :: inputIncrements
-    INTEGER, intent(in) :: iunout
-    character(len=*), intent(in) :: outputPseudoAnal
-    INTEGER, intent(in) :: iuninout
-    character(len=*), intent(in) :: fileName
-    character(len=*), intent(in) :: etiketOutput
+    INTEGER, intent(in) :: ni, nj ! dimension of the input grid
+    INTEGER, intent(in) :: grid(3) ! grid ids of the fields
+    INTEGER, intent(in) :: iunincr ! IO unit for the input increment file
+    character(len=*), intent(in) :: inputIncrements ! filename of the input increment file
+    INTEGER, intent(in) :: iunout ! IO unit for the output file
+    character(len=*), intent(in) :: outputPseudoAnal ! filename of the output file
+    INTEGER, intent(in) :: iuninout ! IO unit for the history file
+    character(len=*), intent(in) :: fileName ! filename of the history file
+    character(len=*), intent(in) :: etiketOutput ! etiket of the output field
 
     ! Locals:
     INTEGER :: i, j
     INTEGER :: nii,njj,nkk
 
-    !     %% Standard file library variables %%
+    ! Standard file library variables %%
     character(len=4)  :: nomvar
     character(len=2)  :: typvar
     character(len=1)  :: grtyp
@@ -1423,6 +1428,7 @@ contains
 
     !
     !:Purpose: read the field identified by the input parameters and store it in 'field'
+    !          This version supports a list of 'ipN' possibilities of 'ip1,ip2,ip3'
     !
     implicit none
 
@@ -1640,6 +1646,9 @@ contains
   integer function chkgrd(key, grid, nomvar, iun )
     !
     !:Purpose: Test grid compatibility
+    !          This function returns 1 if all the grid parameters of
+    !          the field identified by 'key' are as the 'grid' input
+    !          and -1 otherwise.
     !
     implicit none
 
@@ -1699,15 +1708,17 @@ contains
   integer function chkbnd(FIELD, NI, NJ, bndtyp, A, B, epsilon)
     !
     !:Purpose: Test bounds of array values.
+    !          This function returns 1 if all the values of the field
+    !          are within the specified tolerance and -1 otherwise.
     !
     implicit none
 
     ! Arguments:
-    integer :: ni, nj
-    real, intent(inout) :: FIELD(NI, NJ)
+    integer :: ni, nj  ! Size of input array
+    real, intent(inout) :: FIELD(NI, NJ) ! input array (values will be updated in-place)
     integer, intent(in) :: bndtyp ! type of bound checking
-    real, intent(in) :: A
-    real, intent(in) :: B
+    real, intent(in) :: A ! lower threshold
+    real, intent(in) :: B ! upper threshold
     real, intent(in) :: epsilon ! tolerance
 
     ! Locals:
