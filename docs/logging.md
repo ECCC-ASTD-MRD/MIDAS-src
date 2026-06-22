@@ -86,7 +86,7 @@ threshold is `msg_DEFAULT = 1` (defined in `message_mod`).
 You can modify the threshold in three different ways:
 1. locally in the code with the subroutine `msg_setVerbThreshold()`
 2. for a given program configuration or test through the namelist variable `&NAMMSG VERBOSITY`
-3. globally for a whole `maestro` run by passing it as an optional `maestro` argument
+3. globally through the environment variable `MIDAS_VERBOSITY_THRESHOLD`
 
 In most cases, the program namelist configuration will be enough as the runtime context will be
 clear (development and debugging, system tests or operational).  But in some situations
@@ -101,9 +101,11 @@ call delicateProcess()
 call msg_setVerbThreshold(globalVerbThreshold)
 ```
 
-The third option using a `maestro` optional argument, is intended mostly for debugging
-purposes.  You can define a global verbosity threshold override by passing the environment
-variable `MIDAS_VERBOSITY_THRESHOLD` when calling `maestro` such as the following:
+The third option using a `maestro` optional argument is intended mostly for debugging
+purposes.  You can define a global verbosity threshold default by passing the environment
+variable `MIDAS_VERBOSITY_THRESHOLD` when calling `maestro`.  This default value
+will however be overridden if the namelist of a given program explicitely define
+a threshold value.  You can set this default by passing the argument like this:
 ```bash
 maestro -n /Tests -s submit -o '-args MIDAS_VERBOSITY_THRESHOLD=3'
 ```
