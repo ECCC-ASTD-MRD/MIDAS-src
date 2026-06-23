@@ -109,11 +109,11 @@ contains
 
     ! Read the namelist for SatWinds observations
     if (utl_isNamelistPresent('NAMCLDSW','./flnml')) then
-      call utl_tmg_start(181,'low-level--readNML')
+      call rti_tmg_start(181,'low-level--readNML')
       read (utl_flnml, nml=NAMCLDSW, iostat=ierr)
-      if (ierr /= 0) call utl_abort('swd_init: Error reading namelist')
+      if (ierr /= 0) call rti_abort('swd_init: Error reading namelist')
       if (mmpi_myid == 0) write(*,nml=NAMCLDSW)
-      call utl_tmg_stop(181)
+      call rti_tmg_stop(181)
     else
       write(*,*)
       write(*,*) 'swd_init: NAMCLDSW is missing in the namelist. The default value will be taken.'
@@ -418,7 +418,7 @@ contains
             ! diagnostic model to get model cloud informaiton without height adjustment
             newObsPress = obsPress
           case default
-            call utl_abort('swd_setHeightWithModelCloud: Unsupported reassign method ' // trim(reassign_method) // 'select DIAG or ADJUST')
+            call rti_abort('swd_setHeightWithModelCloud: Unsupported reassign method ' // trim(reassign_method) // 'select DIAG or ADJUST')
           end select
 
           if (add_vars) then
@@ -523,7 +523,7 @@ contains
           if (start_idx /= -1) then
             count          = count + 1
             if (count > dimSize) then
-              call utl_abort('consecutive_true_lengths: there are too many true segments')
+              call rti_abort('consecutive_true_lengths: there are too many true segments')
             end if
             starts(count)  = start_idx
             ends(count)    = end_idx
@@ -537,7 +537,7 @@ contains
       if (start_idx /= -1) then
         count          = count + 1
         if (count > dimSize) then
-          call utl_abort('consecutive_true_lengths: there are too many true segments')
+          call rti_abort('consecutive_true_lengths: there are too many true segments')
         end if
         starts(count)  = start_idx
         ends(count)    = end_idx
