@@ -2377,6 +2377,7 @@ contains
     !                                =2  reject by UTIL value or FLAG bit 6 OFF (data not bias corrected),
     !                                =3  reject by rogue check,
     !                                =4  reject by both UTIL value and rogue check.
+    !                                =9  (reject by UTIL value or FLAG bit 6 OFF) AND FLAG bit 7 ON 
     !                                ==> individual channels may be rejected from each obs pt
     !   actualNumChannel - input  -  number of residual channels
     !   numObsToProcess  - input  -  number of groups of NVAL*NELE
@@ -2476,9 +2477,15 @@ contains
 
         end if
 
-      else
+      else ! intended not to be checked because FLAG bit 7 is ON
 
         flagsInovQc(obsChanIndex) = 1
+
+        !  however flag as reject if  UTIL value is 0 or bit 6 is OFF (data not bias-corrected)
+        !  This is required for consistent handling of bits 9 and 11
+        if ( oer_tovutil(channelNumber,sensorIndex) == 0 .or. (.not. btest(obsFlags(obsChanIndex),6)) ) then
+          flagsInovQc(obsChanIndex) = 9
+        endif
 
       end if
 
@@ -2515,7 +2522,28 @@ contains
         if ( abs(ompTb(chanIndex1)) >= productRogueSTD ) then
           do chanIndex = chanIndex1, chanIndex4
             channelNumber = obsChannels(chanIndex)
-            if (flagsInovQc(chanIndex) /= 1) flagsInovQc(chanIndex) = max(flagsInovQc(chanIndex),3)
+            ! Skip channels intended not to be checked because FLAG bit 7 is ON (flag = 1)
+            if ( flagsInovQc(chanIndex) == 1 ) cycle
+            ! Skip channels rejected by (UTIL value or FLAG bit 6 OFF) AND FLAG bit 7 ON
+            if ( flagsInovQc(chanIndex) == 9 ) cycle
+
+            !-----------------------------------------
+            ! Flag definitions:
+            !   0 = not rejected
+            !   2 = rejected by UTIL
+            !   3 = rejected by rogue check
+            !   4 = rejected by UTIL and rogue check
+            !-----------------------------------------
+
+            select case (flagsInovQc(chanIndex))
+              case (0)
+              ! Newly rejected by rogue check
+              flagsInovQc(chanIndex) = 3
+              case (2)
+              ! Already rejected by UTIL → now rejected by both
+              flagsInovQc(chanIndex) = 4
+            end select
+
           end do
         end if
       end if
@@ -2526,7 +2554,28 @@ contains
         if ( abs(ompTb(chanIndex8)) >= productRogueSTD ) then
           do chanIndex = chanIndex8, chanIndex11
             channelNumber = obsChannels(chanIndex)
-            if (flagsInovQc(chanIndex) /= 1) flagsInovQc(chanIndex) = max(flagsInovQc(chanIndex),3)
+            ! Skip channels intended not to be checked because FLAG bit 7 is ON (flag = 1)
+            if ( flagsInovQc(chanIndex) == 1 ) cycle
+            ! Skip channels rejected by (UTIL value or FLAG bit 6 OFF) AND FLAG bit 7 ON
+            if ( flagsInovQc(chanIndex) == 9 ) cycle
+
+            !-----------------------------------------
+            ! Flag definitions:
+            !   0 = not rejected
+            !   2 = rejected by UTIL
+            !   3 = rejected by rogue check
+            !   4 = rejected by UTIL and rogue check
+            !-----------------------------------------
+
+            select case (flagsInovQc(chanIndex))
+              case (0)
+              ! Newly rejected by rogue check
+              flagsInovQc(chanIndex) = 3
+              case (2)
+              ! Already rejected by UTIL → now rejected by both
+              flagsInovQc(chanIndex) = 4
+            end select
+
           end do
         end if
       end if
@@ -2558,6 +2607,7 @@ contains
     !                                 =2  reject by UTIL value or bit 6 OFF (data not bias corrected),
     !                                 =3  reject by rogue check,
     !                                 =4  reject by both UTIL value and rogue check.
+    !                                 =9  (reject by UTIL value or FLAG bit 6 OFF) AND FLAG bit 7 ON
     !                                 -- on OUTPUT,
     !                                 =0  ok
     !                                 =1  not checked because FLAG bit 7 ON,
@@ -2569,6 +2619,7 @@ contains
     !                                 =7  rejection due to topography, reject by rogue check
     !                                 =8  rejection due to topography, reject by UTIL value,
     !                                     reject by rogue check
+    !                                 =9  (reject by UTIL value or FLAG bit 6 OFF) AND FLAG bit 7 ON
     !                                 ==> individual channels may be rejected from each obs pt
     !   actualNumChannel  - input  -  number of residual channels
     !   numObsToProcess   - input  -  number of groups of NVAL*NELE
@@ -2627,20 +2678,41 @@ contains
       SUBHEADER: do checkedChanIndex = 1, nChanCheck        ! loop over channels to check (checkedChan)
         heightLimit = topoLimit(checkedChanIndex)   ! height limit [m] for channel checkedChan(checkedChanIndex)
         chanIndex = chanIndex1 + (checkedChan(checkedChanIndex)-1)  ! channel checkedChan(checkedChanIndex) index
-        if ( flagsInovQc(chanIndex) /= 1 ) then
-          if ( topoHeight > heightLimit ) then
-            flagsInovQc(chanIndex) = max(1,flagsInovQc(chanIndex)) + 4
-            if (ssbg_debug .and. debugSupp) write(*,*) 'check_topo: Incrementing topoReject for max topoHeight point for ch.= ', checkedChan(checkedChanIndex)
-            topoReject = topoReject + 1
-            if (ssbg_debug) then
-              if ( topoReject <= nChanCheck ) then
-                write(*,*) 'check_topo:'
-                write(*,*) ' Channel =          ', checkedChan(checkedChanIndex), &
-                     &     ' Height limit (m) = ', heightLimit,                   &
-                     &     ' Model height (m) = ', topoHeight
-              end if
+
+        ! Skip :
+        !  - channels intended not to be checked because FLAG bit 7 is ON (flag = 1)
+        !  - channels rejected by (UTIL value or FLAG bit 6 OFF) AND FLAG bit 7 ON (FLAG ==9)
+        if ( flagsInovQc(chanIndex) == 1 ) cycle
+        if ( flagsInovQc(chanIndex) == 9 ) cycle
+
+        ! Apply orography check
+        if ( topoHeight > heightLimit ) then
+          ! Flag update rules for orography rejection:
+          !   0  -> 5            (new rejection by orography only)
+          !   2  -> 6            (UTIL + orography)
+          !   3  -> 7            (rogue + orography)
+          !   4  -> 8            (UTIL + rogue + orography)
+          ! In general:
+          !   - if flagsInovQc(chanIndex) == 0        → set to 5
+          !   - if flagsInovQc(chanIndex)== 2,3,4    → flagsInovQc(chanIndex) + 4
+
+          if ( flagsInovQc(chanIndex) == 0 ) then
+             flagsInovQc(chanIndex) = 5
+          else
+              flagsInovQc(chanIndex)= flagsInovQc(chanIndex) + 4
+          end if
+
+          if (ssbg_debug .and. debugSupp) write(*,*) 'check_topo: Incrementing topoReject for max topoHeight point for ch.= ', checkedChan(checkedChanIndex)
+          topoReject = topoReject + 1
+          if (ssbg_debug) then
+            if ( topoReject <= nChanCheck ) then
+              write(*,*) 'check_topo:'
+              write(*,*) ' Channel =          ', checkedChan(checkedChanIndex), &
+                   &     ' Height limit (m) = ', heightLimit,                   &
+                   &     ' Model height (m) = ', topoHeight
             end if
           end if
+
         end if
       end do SUBHEADER
 
@@ -2767,6 +2839,8 @@ contains
         case(8)
           call flg_setFlag(obsFlags(dataIndex),[flg_09rejBgck,flg_11rejSelect, &
                                                 flg_16rejOmP,flg_18rejOro])
+        case(9) 
+          call flg_setFlag(obsFlags(dataIndex),[flg_09rejBgck,flg_11rejSelect])                
         end select
 
       end do
@@ -2814,7 +2888,7 @@ contains
     integer                             :: headerIndex
     integer                             :: indexFlags
     integer                             :: inovQcSize
-    integer                             :: statsInovQcFlags(10)
+    integer                             :: statsInovQcFlags(11)
     logical                             :: otherDataPresent
     logical                             :: ssmisDataPresent
     real                                :: percentInovQcFlags(9)
@@ -2892,13 +2966,13 @@ contains
       ! STEP 5) compute statistics of different inovQc flags types                   !
       !###############################################################################
       inovQcSize = size(flagsInovQc)
-      if (maxval(flagsInovQc) > 8) call rti_abort('ssbg_bgCheckSSMIS: Problem with flagsInovQc, value greater than 8.')
+      if (maxval(flagsInovQc) > 9) call rti_abort('ssbg_bgCheckSSMIS: Problem with flagsInovQc, value greater than 9.')
       do dataIndex = 1,inovQcSize
         dataIndex1 = flagsInovQc(dataIndex)+1
         ! Counting number of flags with value flagsInovQc(dataIndex)
         statsInovQcFlags(dataIndex1) = statsInovQcFlags(dataIndex1) + 1
         ! Counting total number of flags (observations)
-        statsInovQcFlags(10) = statsInovQcFlags(10) + 1
+        statsInovQcFlags(11) = statsInovQcFlags(11) + 1
       end do
 
     end do HEADER
@@ -2908,19 +2982,20 @@ contains
     !###############################################################################
 
     ! If data were not checked because all had the flag bit 7 ON, then set all percentage statistics to 0.
-    if ( statsInovQcFlags(10) == statsInovQcFlags(2) ) then
+    if ( statsInovQcFlags(11) == statsInovQcFlags(2) ) then
       percentInovQcFlags(:) = 0.0
     else
       do indexFlags = 1,9
-        percentInovQcFlags(indexFlags) = real(statsInovQcFlags(indexFlags),4)/real(statsInovQcFlags(10)-statsInovQcFlags(2),4)*100
+        percentInovQcFlags(indexFlags) = 100 * real(statsInovQcFlags(indexFlags),4)/ &
+                                       & real(statsInovQcFlags(11)-statsInovQcFlags(2)-statsInovQcFlags(10),4)
       end do
     end if
 
     write(*,*)   '------------------- Innovation Rejection Statistics -----------------------'
     write(*,*)   '     Flag description                                   Nm. Obs.  Prct (%) '
-    write(*,256) ' Total number of observations :                        ', statsInovQcFlags(10)
+    write(*,256) ' Total number of observations :                        ', statsInovQcFlags(11)
     write(*,256) ' (1) Not checked because flag bit 7 ON :               ', statsInovQcFlags(2)
-    write(*,256) ' Remaining number of observations :                    ', statsInovQcFlags(10)-statsInovQcFlags(2)
+    write(*,256) ' Remaining number of observations :                    ', statsInovQcFlags(11)-statsInovQcFlags(2)
     write(*,257) ' (0) Observations that are OK :                        ', statsInovQcFlags(1), percentInovQcFlags(1)
     write(*,257) ' (2) Rejected by UTIL value or bit 6 OFF :             ', statsInovQcFlags(3), percentInovQcFlags(3)
     write(*,257) ' (3) Rejected by rogue check (O-P) :                   ', statsInovQcFlags(4), percentInovQcFlags(4)
@@ -2929,6 +3004,7 @@ contains
     write(*,257) ' (6) Topography rejection and by UTIL value :          ', statsInovQcFlags(7), percentInovQcFlags(7)
     write(*,257) ' (7) Topography rejection and by rogue check :         ', statsInovQcFlags(8), percentInovQcFlags(8)
     write(*,257) ' (8) Topography rejection, by UTIL and rogue check :   ', statsInovQcFlags(9), percentInovQcFlags(9)
+    write(*,256) ' (9) flag bit 7 ON AND (Rejec. by UTIL or bit 6 OFF):  ', statsInovQcFlags(10)
     write(*,*)   '---------------------------------------------------------------------------'
 
 256 format(A55,i9)

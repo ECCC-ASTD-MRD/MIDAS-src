@@ -3499,7 +3499,7 @@ contains
       obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
 
       if ( oer_tovutil(obsChanNumWithOffset,sensorIndex) == 0 ) then
-        call flg_setFlag(obsSpaceData, bodyIndex, flg_08rejBlackL)
+        call flg_setFlag(obsSpaceData, bodyIndex, flg_11rejSelect)
         rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) = &
               rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) + 1
 
