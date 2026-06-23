@@ -44,64 +44,64 @@ contains
     ! Arguments:
     integer, intent(in) :: ni ! dimension of the input grid in the i-direction
     integer, intent(in) :: nj ! dimension of the input grid in the j-direction
-    REAL, intent(in) :: wsrej ! threshold for snow or ice presence
-    REAL, intent(in) :: wfrej ! threshold for frozen soil
-    REAL, intent(in) :: prrej ! threshold for precipitation preceding or following the analysis time
-    REAL, intent(in) :: uvrej ! threshold for low-level winds
-    REAL, intent(in) :: virej ! threshold for daylight corrections
-    INTEGER, intent(in) :: level ! ip1 value of the surface fields
-    INTEGER, intent(in) :: hourmod ! value of 'ip2' for input fields
-    INTEGER, intent(in) :: iunin ! IO unit for the input file
+    integer, intent(in) :: grid(3) ! grid ids of the fields
+    real,    intent(in) :: wsrej ! threshold for snow or ice presence
+    real,    intent(in) :: wfrej ! threshold for frozen soil
+    real,    intent(in) :: prrej ! threshold for precipitation preceding or following the analysis time
+    real,    intent(in) :: uvrej ! threshold for low-level winds
+    real,    intent(in) :: virej ! threshold for daylight corrections
+    integer, intent(in) :: level ! ip1 value of the surface fields
+    integer, intent(in) :: hourmod ! value of 'ip2' for input fields
+    integer,          intent(in) :: iunin ! IO unit for the input file
     character(len=*), intent(in) :: inputFileName ! filename of the input file
-    INTEGER, intent(in) :: iuninout ! IO unit for the history file
+    integer,          intent(in) :: iuninout ! IO unit for the history file
     character(len=*), intent(in) :: fileName ! filename of the history file
     character(len=*), intent(in) :: etiketOutput ! etiket of the output field
 
     ! Locals:
-    LOGICAL pr18ok, pr06ok
+    logical :: pr18ok, pr06ok
 
-    INTEGER i, j
-    INTEGER lip1(2),lip2(2),lip3(2)
-    INTEGER nii,njj,nkk
+    integer :: i, j
+    integer :: lip1(2),lip2(2),lip3(2)
+    integer :: nii,njj,nkk
+    integer :: ier,key
+    integer :: date,deet
+    integer :: npas,nbits,datyp,ip1,ip2,ip3
+    integer :: ig1,ig2,ig3,ig4,swa,lng,dltf,ubc
+    integer :: extra1,extra2,extra3
 
-    REAL frozen
-    REAL precip1, precip2, precipavg
-    REAL wind
-    REAL coeff1, coeff2
+    real :: frozen
+    real :: precip1, precip2, precipavg
+    real :: wind
+    real :: coeff1, coeff2
 
     character(len=4)  :: nomvar
     character(len=2)  :: typvar
     character(len=1)  :: grtyp
     character(len=12) :: etiket
 
-    INTEGER ier,key
-    INTEGER date,deet
-    INTEGER npas,nbits,datyp,ip1,ip2,ip3
-    INTEGER ig1,ig2,ig3,ig4,swa,lng,dltf,ubc
-    INTEGER extra1,extra2,extra3
-
     ! Define variable-size arrays to be allocated later %%
-    REAL, allocatable, dimension(:,:) :: mg
-    REAL, allocatable, dimension(:,:) :: ga
-    REAL, allocatable, dimension(:,:) :: ws
-    REAL, allocatable, dimension(:,:) :: w2
-    REAL, allocatable, dimension(:,:) :: wf
-    REAL, allocatable, dimension(:,:) :: pr6
-    REAL, allocatable, dimension(:,:) :: prm6
-    REAL, allocatable, dimension(:,:) :: prp6
-    REAL, allocatable, dimension(:,:) :: uu
-    REAL, allocatable, dimension(:,:) :: vv
-    REAL, allocatable, dimension(:,:) :: fsgrnd
-    REAL, allocatable, dimension(:,:) :: fstop
-    REAL, allocatable, dimension(:,:) :: rej
-    REAL, allocatable, dimension(:,:) :: rej1
-    REAL, allocatable, dimension(:,:) :: rej2
-    REAL, allocatable, dimension(:,:) :: rej3
-    REAL, allocatable, dimension(:,:) :: rej4
-    REAL, allocatable, dimension(:,:) :: rej5
-    REAL, allocatable, dimension(:,:) :: rej6
-    REAL, allocatable, dimension(:,:) :: rej7
-    REAL, allocatable, dimension(:,:) :: solm
+    real, allocatable, dimension(:,:) :: mg
+    real, allocatable, dimension(:,:) :: ga
+    real, allocatable, dimension(:,:) :: ws
+    real, allocatable, dimension(:,:) :: w2
+    real, allocatable, dimension(:,:) :: wf
+    real, allocatable, dimension(:,:) :: pr6
+    real, allocatable, dimension(:,:) :: prm6
+    real, allocatable, dimension(:,:) :: prp6
+    real, allocatable, dimension(:,:) :: uu
+    real, allocatable, dimension(:,:) :: vv
+    real, allocatable, dimension(:,:) :: fsgrnd
+    real, allocatable, dimension(:,:) :: fstop
+    real, allocatable, dimension(:,:) :: rej
+    real, allocatable, dimension(:,:) :: rej1
+    real, allocatable, dimension(:,:) :: rej2
+    real, allocatable, dimension(:,:) :: rej3
+    real, allocatable, dimension(:,:) :: rej4
+    real, allocatable, dimension(:,:) :: rej5
+    real, allocatable, dimension(:,:) :: rej6
+    real, allocatable, dimension(:,:) :: rej7
+    real, allocatable, dimension(:,:) :: solm
 
     pr18ok = .true.
     pr06ok = .true.
@@ -475,33 +475,35 @@ contains
     ! Arguments:
     integer, intent(in) :: ni ! dimension of the input grid in the i-direction
     integer, intent(in) :: nj ! dimension of the input grid in the j-direction
-    INTEGER, intent(in) :: grid(3) ! grid ids of the fields
-    INTEGER, intent(in) :: level ! ip1 value of the surface fields
-    INTEGER, intent(in) :: hourmod ! value of 'ip2' for input fields
-    REAL, intent(in) ::  hourgmt ! Hour of the day of the valid analysis date
-    LOGICAL, intent(in) ::  REJ_TT ! When '.false.', apply only the first rejection criteria
-    INTEGER, intent(in) :: iunin ! IO unit for the input file
+    integer, intent(in) :: grid(3) ! grid ids of the fields
+    integer, intent(in) :: level ! ip1 value of the surface fields
+    integer, intent(in) :: hourmod ! value of 'ip2' for input fields
+    real, intent(in) ::  hourgmt ! Hour of the day of the valid analysis date
+    logical, intent(in) ::  REJ_TT ! When '.false.', apply only the first rejection criteria
+    integer, intent(in) :: iunin ! IO unit for the input file
     character(len=*), intent(in) :: inputFileName ! filename of the input file
-    INTEGER, intent(in) :: iunincr ! IO unit for the input increment file
+    integer, intent(in) :: iunincr ! IO unit for the input increment file
     character(len=*), intent(in) :: inputIncrements ! filename of the input increment file
-    INTEGER, intent(in) :: iuninout ! IO unit for the history file
+    integer, intent(in) :: iuninout ! IO unit for the history file
     character(len=*), intent(in) :: fileName ! filename of the history file
     character(len=*), intent(in) :: etiketOutput ! etiket of the output field
 
     ! Locals:
-    INTEGER i,j
+    integer i,j
+    integer deet2, date2
+    integer lip1(2),lip2(2),lip3(2)
+    integer hint
+    integer ier,key
+    integer date,deet, key1, key2
+    integer npas,nbits,datyp,ip1,ip2,ip3
+    integer ig1,ig2,ig3,ig4,swa,lng,dltf,ubc
+    integer extra1,extra2,extra3
+    integer nii,njj,nkk
 
-    INTEGER deet2, date2
-
-    INTEGER lip1(2),lip2(2),lip3(2)
-
-    INTEGER hint
-
-    REAL julian, a, eot, dh
-    REAL hfract
-    REAL wwiltref, wfcref, dw, dwref
-
-    REAL JJULIEN
+    real julian, a, eot, dh
+    real hfract
+    real wwiltref, wfcref, dw, dwref
+    real JJULIEN
 
     !     %% Standard file library variables %%
     character(len=4)  :: nomvar
@@ -509,69 +511,62 @@ contains
     character(len=1)  :: grtyp
     character(len=12) :: etiket
 
-    INTEGER ier,key
-    INTEGER date,deet, key1, key2
-    INTEGER npas,nbits,datyp,ip1,ip2,ip3
-    INTEGER ig1,ig2,ig3,ig4,swa,lng,dltf,ubc
-    INTEGER extra1,extra2,extra3
-    INTEGER nii,njj,nkk
-
     !     %% Define variable-size arrays to be allocated later %%
-    REAL, allocatable, dimension(:,:) :: reject
-    REAL, allocatable, dimension(:,:) :: reject1
-    REAL, allocatable, dimension(:,:) :: hrmod
-    REAL, allocatable, dimension(:,:) :: ttmod
-    REAL, allocatable, dimension(:,:) :: ttanal
-    REAL, allocatable, dimension(:,:) :: esanal
-    REAL, allocatable, dimension(:,:) :: deltt
-    REAL, allocatable, dimension(:,:) :: p0anal
-    REAL, allocatable, dimension(:,:) :: hranal
-    REAL, allocatable, dimension(:,:) :: delhr
-    REAL, allocatable, dimension(:,:) :: long
-    REAL, allocatable, dimension(:,:) :: solart
+    real, allocatable, dimension(:,:) :: reject
+    real, allocatable, dimension(:,:) :: reject1
+    real, allocatable, dimension(:,:) :: hrmod
+    real, allocatable, dimension(:,:) :: ttmod
+    real, allocatable, dimension(:,:) :: ttanal
+    real, allocatable, dimension(:,:) :: esanal
+    real, allocatable, dimension(:,:) :: deltt
+    real, allocatable, dimension(:,:) :: p0anal
+    real, allocatable, dimension(:,:) :: hranal
+    real, allocatable, dimension(:,:) :: delhr
+    real, allocatable, dimension(:,:) :: long
+    real, allocatable, dimension(:,:) :: solart
 
-    REAL, allocatable, dimension(:,:) :: a0tint
-    REAL, allocatable, dimension(:,:) :: a1tint
-    REAL, allocatable, dimension(:,:) :: a2tint
-    REAL, allocatable, dimension(:,:) :: b0tint
-    REAL, allocatable, dimension(:,:) :: b1tint
-    REAL, allocatable, dimension(:,:) :: b2tint
-    REAL, allocatable, dimension(:,:) :: c0tint
-    REAL, allocatable, dimension(:,:) :: c1tint
+    real, allocatable, dimension(:,:) :: a0tint
+    real, allocatable, dimension(:,:) :: a1tint
+    real, allocatable, dimension(:,:) :: a2tint
+    real, allocatable, dimension(:,:) :: b0tint
+    real, allocatable, dimension(:,:) :: b1tint
+    real, allocatable, dimension(:,:) :: b2tint
+    real, allocatable, dimension(:,:) :: c0tint
+    real, allocatable, dimension(:,:) :: c1tint
 
-    REAL, allocatable, dimension(:,:) :: a0hint
-    REAL, allocatable, dimension(:,:) :: a1hint
-    REAL, allocatable, dimension(:,:) :: a2hint
-    REAL, allocatable, dimension(:,:) :: b0hint
-    REAL, allocatable, dimension(:,:) :: b1hint
-    REAL, allocatable, dimension(:,:) :: b2hint
-    REAL, allocatable, dimension(:,:) :: c0hint
-    REAL, allocatable, dimension(:,:) :: c1hint
+    real, allocatable, dimension(:,:) :: a0hint
+    real, allocatable, dimension(:,:) :: a1hint
+    real, allocatable, dimension(:,:) :: a2hint
+    real, allocatable, dimension(:,:) :: b0hint
+    real, allocatable, dimension(:,:) :: b1hint
+    real, allocatable, dimension(:,:) :: b2hint
+    real, allocatable, dimension(:,:) :: c0hint
+    real, allocatable, dimension(:,:) :: c1hint
 
-    REAL, allocatable, dimension(:,:) :: clay
-    REAL, allocatable, dimension(:,:) :: veg
-    REAL, allocatable, dimension(:,:) :: lai
-    REAL, allocatable, dimension(:,:) :: rsmin
-    REAL, allocatable, dimension(:,:) :: mg
-    REAL, allocatable, dimension(:,:) :: d2
+    real, allocatable, dimension(:,:) :: clay
+    real, allocatable, dimension(:,:) :: veg
+    real, allocatable, dimension(:,:) :: lai
+    real, allocatable, dimension(:,:) :: rsmin
+    real, allocatable, dimension(:,:) :: mg
+    real, allocatable, dimension(:,:) :: d2
 
-    REAL, allocatable, dimension(:,:) :: wwilt
-    REAL, allocatable, dimension(:,:) :: wfc
-    REAL, allocatable, dimension(:,:) :: ftx
+    real, allocatable, dimension(:,:) :: wwilt
+    real, allocatable, dimension(:,:) :: wfc
+    real, allocatable, dimension(:,:) :: ftx
 
-    REAL, allocatable, dimension(:,:) :: alpha1
-    REAL, allocatable, dimension(:,:) :: alpha2
-    REAL, allocatable, dimension(:,:) :: beta1
-    REAL, allocatable, dimension(:,:) :: beta2
+    real, allocatable, dimension(:,:) :: alpha1
+    real, allocatable, dimension(:,:) :: alpha2
+    real, allocatable, dimension(:,:) :: beta1
+    real, allocatable, dimension(:,:) :: beta2
 
-    REAL, allocatable, dimension(:,:) :: dts
-    REAL, allocatable, dimension(:,:) :: dtp
-    REAL, allocatable, dimension(:,:) :: wg
-    REAL, allocatable, dimension(:,:) :: w2
-    REAL, allocatable, dimension(:,:) :: wgnew
-    REAL, allocatable, dimension(:,:) :: w2new
-    REAL, allocatable, dimension(:,:) :: dwg
-    REAL, allocatable, dimension(:,:) :: dw2
+    real, allocatable, dimension(:,:) :: dts
+    real, allocatable, dimension(:,:) :: dtp
+    real, allocatable, dimension(:,:) :: wg
+    real, allocatable, dimension(:,:) :: w2
+    real, allocatable, dimension(:,:) :: wgnew
+    real, allocatable, dimension(:,:) :: w2new
+    real, allocatable, dimension(:,:) :: dwg
+    real, allocatable, dimension(:,:) :: dw2
 
     !     %% Data initialization %%
 
@@ -1183,18 +1178,24 @@ contains
     ! Arguments:
     integer, intent(in) :: ni ! dimension of the input grid in the i-direction
     integer, intent(in) :: nj ! dimension of the input grid in the j-direction
-    INTEGER, intent(in) :: grid(3) ! grid ids of the fields
-    INTEGER, intent(in) :: iunincr ! IO unit for the input increment file
+    integer, intent(in) :: grid(3) ! grid ids of the fields
+    integer, intent(in) :: iunincr ! IO unit for the input increment file
     character(len=*), intent(in) :: inputIncrements ! filename of the input increment file
-    INTEGER, intent(in) :: iunout ! IO unit for the output file
+    integer,          intent(in) :: iunout ! IO unit for the output file
     character(len=*), intent(in) :: outputPseudoAnal ! filename of the output file
-    INTEGER, intent(in) :: iuninout ! IO unit for the history file
+    integer,          intent(in) :: iuninout ! IO unit for the history file
     character(len=*), intent(in) :: fileName ! filename of the history file
     character(len=*), intent(in) :: etiketOutput ! etiket of the output field
 
     ! Locals:
-    INTEGER :: i, j
-    INTEGER :: nii,njj,nkk
+    integer :: i, j
+    integer :: nii,njj,nkk
+    integer :: key, key1, key2, key3, key4
+    integer :: ier
+    integer :: date,deet
+    integer :: npas,nbits,datyp,ip1,ip2,ip3
+    integer :: ig1,ig2,ig3,ig4,swa,lng,dltf,ubc
+    integer :: extra1,extra2,extra3
 
     ! Standard file library variables %%
     character(len=4)  :: nomvar
@@ -1202,22 +1203,15 @@ contains
     character(len=1)  :: grtyp
     character(len=12) :: etiket
 
-    INTEGER :: key, key1, key2, key3, key4
-    INTEGER :: ier
-    INTEGER :: date,deet
-    INTEGER :: npas,nbits,datyp,ip1,ip2,ip3
-    INTEGER :: ig1,ig2,ig3,ig4,swa,lng,dltf,ubc
-    INTEGER :: extra1,extra2,extra3
-
     !     %% Define variable-size arrays to be allocated later %%
-    REAL, allocatable, dimension(:,:) :: i0s
-    REAL, allocatable, dimension(:,:) :: i0d
-    REAL, allocatable, dimension(:,:) :: i1s
-    REAL, allocatable, dimension(:,:) :: i1d
-    REAL, allocatable, dimension(:,:) :: t1
-    REAL, allocatable, dimension(:,:) :: t2
-    REAL, allocatable, dimension(:,:) :: w1
-    REAL, allocatable, dimension(:,:) :: w2
+    real, allocatable, dimension(:,:) :: i0s
+    real, allocatable, dimension(:,:) :: i0d
+    real, allocatable, dimension(:,:) :: i1s
+    real, allocatable, dimension(:,:) :: i1d
+    real, allocatable, dimension(:,:) :: t1
+    real, allocatable, dimension(:,:) :: t2
+    real, allocatable, dimension(:,:) :: w1
+    real, allocatable, dimension(:,:) :: w2
 
     integer, parameter :: hourinc = -1
 
@@ -1407,8 +1401,8 @@ contains
     real,    intent(out) :: field (ni, nj) ! Array of values to read
     integer, intent(out) :: key ! key indentifying read field in STD file
     integer, intent(in) :: bndtyp ! type of bound testing required
-    real, intent(in) :: A ! lower bound to check
-    real, intent(in) :: B ! upper bound to check
+    real,    intent(in) :: A ! lower bound to check
+    real,    intent(in) :: B ! upper bound to check
     character(len=*), intent(in) :: fileName ! name of the output file
 
     ! Locals:
@@ -1438,18 +1432,19 @@ contains
     ! Arguments:
     character(len=4), intent(in) :: nomvar ! Name of field to read
     integer, intent(in) :: iun ! Unit on which to read field
-    integer, intent(in) :: ni, nj ! Size of output array
+    integer, intent(in) :: ni ! dimension of the input grid in the i-direction
+    integer, intent(in) :: nj ! dimension of the input grid in the j-direction
     integer, intent(in) :: grid(3) ! Array of grid identifiers
     integer, intent(in) :: ipN ! Number of ip[123] sets to check
     integer, intent(in) :: ip1(ipN) ! ip1 values
     integer, intent(in) :: ip2(ipN) ! ip2 values
     integer, intent(in) :: ip3(ipN) ! ip3 values
     logical, intent(in) :: docvip ! convert ip3 or not
-    real, intent(out) :: field (ni, nj) ! Array of values to read
+    real,    intent(out) :: field (ni, nj) ! Array of values to read
     integer, intent(out) :: key ! key indentifying read field in STD file
     integer, intent(in) :: bndtyp ! type of bound testing required
-    real, intent(in) :: A ! lower bound to check
-    real, intent(in) :: B ! upper bound to check
+    real,    intent(in) :: A ! lower bound to check
+    real,    intent(in) :: B ! upper bound to check
     character(len=*), intent(in) :: fileName ! name of the output file
 
     ! Locals:
@@ -1507,14 +1502,14 @@ contains
       !    ------------------------------------------------------------
 
       ier = CHKGRD(key2, grid, nomvar, iun)
-      if ( ier .lt. 0 ) call rti_abort('isbaPseudo_mod:readfld: check grid failed for ''' // trim(nomvar) // ''' in the file ''' // trim(fileName) // '''')
+      if ( ier .lt. 0 ) call rti_abort('isbaPseudo_mod: readfld: check grid failed for ''' // trim(nomvar) // ''' in the file ''' // trim(fileName) // '''')
 
       !    ------------------------------------------------------------
       !     Check bounds (if required)
       !    ------------------------------------------------------------
 
       ier = CHKBND(field, ni, nj, bndtyp, A, B,.0005)
-      if ( ier .lt. 0 ) call rti_abort('isbaPseudo_mod:readfld: check bounds failed for ''' // trim(nomvar) // ''' in the file ''' // trim(fileName) // '''')
+      if ( ier .lt. 0 ) call rti_abort('isbaPseudo_mod: readfld: check bounds failed for ''' // trim(nomvar) // ''' in the file ''' // trim(fileName) // '''')
 
     else if ( i > ipN .and. nomvar == 'PR' ) then
 
@@ -1522,7 +1517,7 @@ contains
 
     else if ( i.gt.ipN ) then
 
-      call rti_abort('isbaPseudo_mod:readfld: No more ip[123] combinations available!')
+      call rti_abort('isbaPseudo_mod: readfld: No more ip[123] combinations available!')
     end if
 
 
@@ -1563,14 +1558,14 @@ contains
     ! Arguments:
     integer, intent(in) :: iun ! Unit on which to write field
     character(len=*)    :: nomvar ! Name of field to write
-    real, intent(in)    :: field (:,:) ! Array of values to write
+    real,    intent(in) :: field (:,:) ! Array of values to write
     integer, intent(in) :: date ! date of validity of the field
     integer, intent(in) :: ni ! dimension of the input grid in the i-direction
     integer, intent(in) :: nj ! dimension of the input grid in the j-direction
     integer, intent(in) :: ip1 ! ip1 value
     integer, intent(in) :: ip3 ! ip3 value
     logical, intent(in) :: docvip ! convert ip3 or not
-    character(len=*)    :: grtyp ! identifier for grid type
+    character(len=*), intent(in) :: grtyp ! identifier for grid type
     integer, intent(in) :: grid(3) ! Array of grid identifiers
     character(len=*), intent(in) :: etiket ! etiket for the output field
     character(len=*), intent(in) :: fileName ! name of the output file
@@ -1630,7 +1625,7 @@ contains
     ier = FSTECR(field,worktmp,npak,iun,date,deet,npas,           &
                  ni,nj,nk,ip1t,ip2t,ip3t,typvar,nomvar,etiket, &
                  grtyp,ig1,ig2,ig3,ig4,1,.true.)
-    if (ier < 0) call rti_abort('isbaPseudo_mod:writfld: Error ' // str(ier) // ' when calling ''fstecr'' for '''// trim(nomvar) //''' in the file ''' // trim(fileName) // '''')
+    if (ier < 0) call rti_abort('isbaPseudo_mod: writfld: Error ' // str(ier) // ' when calling ''fstecr'' for '''// trim(nomvar) //''' in the file ''' // trim(fileName) // '''')
 
     write(*,556) nomvar
 
@@ -1720,15 +1715,15 @@ contains
     ! Arguments:
     integer, intent(in) :: ni ! dimension of the input grid in the i-direction
     integer, intent(in) :: nj ! dimension of the input grid in the j-direction
-    real, intent(inout) :: FIELD(NI, NJ) ! input array (values will be updated in-place)
+    real,    intent(inout) :: FIELD(NI, NJ) ! input array (values will be updated in-place)
     integer, intent(in) :: bndtyp ! type of bound checking
-    real, intent(in) :: A ! lower threshold
-    real, intent(in) :: B ! upper threshold
-    real, intent(in) :: epsilon ! tolerance
+    real,    intent(in) :: A ! lower threshold
+    real,    intent(in) :: B ! upper threshold
+    real,    intent(in) :: epsilon ! tolerance
 
     ! Locals:
     integer :: i, j
-    real :: valmax
+    real    :: valmax
 
     ! ==================================================================
     !     Determine bound check type and proceed
