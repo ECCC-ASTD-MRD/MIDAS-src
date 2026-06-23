@@ -118,7 +118,7 @@ contains
 
     ! Locals:
     integer       :: myid, fileSize, ierr, nulnam, positionBeg, positionEnd
-    logical       :: fileExists, fileMandatory
+    logical       :: fileExists, fileMandatory, isMPIInitialized
     logical, save :: nmlInitialized = .false.
 
     if (nmlInitialized) then
@@ -136,13 +136,23 @@ contains
     write(*,*)
     write(*,*) 'utl_readNML: reading namelist files into strings for later use'
 
-    ! We cannot use 'midasMPI_mod' modules variables 'mmpi_myid',
-    ! 'mmpi_myidx' and 'mmpi_myidy' because depending on that module
-    ! would introduce a circular dependency.
-    call mpi_comm_rank(mpi_comm_world, myid, ierr)
+    isMPIInitialized = .false.
+    call mpi_initialized(isMPIInitialized, ierr)
     if ( ierr /= 0 ) then
-      call rti_abort('MPI error raised in mpi_comm_rank called from utl_readNml')
+      call rti_abort('MPI error raised in mpi_initialized called from utl_readNml')
     end if
+
+    if (isMPIInitialized) then
+      ! We cannot use 'midasMPI_mod' modules variables 'mmpi_myid',
+      ! 'mmpi_myidx' and 'mmpi_myidy' because depending on that module
+      ! would introduce a circular dependency.
+      call mpi_comm_rank(mpi_comm_world, myid, ierr)
+      if ( ierr /= 0 ) then
+        call rti_abort('MPI error raised in mpi_comm_rank called from utl_readNml')
+      end if
+    else
+      myid = 0
+    end if ! if (isMPIInitialized)
 
     ! First read the file flnml which must exist
     inquire(file='./flnml', exist=fileExists, size=fileSize)
