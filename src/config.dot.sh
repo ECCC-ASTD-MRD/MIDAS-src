@@ -220,7 +220,7 @@ if [ "${__run_cmake}" != stop ]; then
         ## 'build_directory_local_to_the_repository', then we keep the build
         ## directory local to the Git repository.
         if [ "${MIDAS_COMPILE_DIR_MAIN}" = build_directory_local_to_the_repository ]; then
-            echo "Creating '${__compiledir_link}' since 'MIDAS_COMPILE_DIR_MAIN' is equal to this special value"
+            echo "Creating '${__compiledir_link}' since 'MIDAS_COMPILE_DIR_MAIN' is equal to this special value: '${MIDAS_COMPILE_DIR_MAIN}'"
             [ ! -d "${__compiledir_link}" ] && mkdir ${__compiledir_link}
             __midas_compile_dir_main=${__compiledir_link}
         else
