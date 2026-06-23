@@ -186,12 +186,12 @@ program midas_randomPert
   call mmpi_initialize
   call tmg_init(mmpi_myid, 'TMG_INFO')
 
+  ! Read the namelists
+  call utl_readNml()
+
   call rti_tmg_start(0,'Main')
   call msg_memUsage('midas-randomPert')
   call rti_printTime()
-
-  ! Read the namelists
-  call utl_readNml()
 
   ! Setup the format of the output RPN standard files to 'XDF' or 'RSF'
   call gio_setup

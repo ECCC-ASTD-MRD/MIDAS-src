@@ -114,8 +114,15 @@ contains
     implicit none
 
     ! Locals:
-    integer :: myid, fileSize, ierr, nulnam, positionBeg, positionEnd
-    logical :: fileExists
+    integer       :: myid, fileSize, ierr, nulnam, positionBeg, positionEnd
+    logical       :: fileExists
+    logical, save :: nmlInitialized = .false.
+
+    if (nmlInitialized) then
+      return
+    else
+      nmlInitialized = .true.
+    end if
 
     write(*,*)
     write(*,*) 'utl_readNML: reading namelist files into strings for later use'
