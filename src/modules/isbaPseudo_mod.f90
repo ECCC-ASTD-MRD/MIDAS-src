@@ -42,8 +42,8 @@ contains
     implicit none
 
     ! Arguments:
-    INTEGER, intent(in) :: ni, nj ! dimension of the input grid
-    INTEGER, intent(in) :: grid(3) ! grid ids of the fields
+    integer, intent(in) :: ni ! dimension of the input grid in the i-direction
+    integer, intent(in) :: nj ! dimension of the input grid in the j-direction
     REAL, intent(in) :: wsrej ! threshold for snow or ice presence
     REAL, intent(in) :: wfrej ! threshold for frozen soil
     REAL, intent(in) :: prrej ! threshold for precipitation preceding or following the analysis time
@@ -470,10 +470,11 @@ contains
     !             les resultats parce que pour tous les points ou on a
     !             rsmin (d2) = 0.0, le numerateur est aussi = 0.0.
 
-    IMPLICIT NONE
+    implicit none
 
     ! Arguments:
-    INTEGER, intent(in) :: ni, nj ! dimension of the input grid
+    integer, intent(in) :: ni ! dimension of the input grid in the i-direction
+    integer, intent(in) :: nj ! dimension of the input grid in the j-direction
     INTEGER, intent(in) :: grid(3) ! grid ids of the fields
     INTEGER, intent(in) :: level ! ip1 value of the surface fields
     INTEGER, intent(in) :: hourmod ! value of 'ip2' for input fields
@@ -1180,7 +1181,8 @@ contains
     implicit none
 
     ! Arguments:
-    INTEGER, intent(in) :: ni, nj ! dimension of the input grid
+    integer, intent(in) :: ni ! dimension of the input grid in the i-direction
+    integer, intent(in) :: nj ! dimension of the input grid in the j-direction
     INTEGER, intent(in) :: grid(3) ! grid ids of the fields
     INTEGER, intent(in) :: iunincr ! IO unit for the input increment file
     character(len=*), intent(in) :: inputIncrements ! filename of the input increment file
@@ -1395,7 +1397,8 @@ contains
     ! Arguments:
     character(len=4), intent(in) :: nomvar ! Name of field to read
     integer, intent(in) :: iun ! Unit on which to read field
-    integer, intent(in) :: ni, nj ! Size of output array
+    integer, intent(in) :: ni ! dimension of the input grid in the i-direction
+    integer, intent(in) :: nj ! dimension of the input grid in the j-direction
     integer, intent(in) :: grid(3) ! Array of grid identifiers
     integer, intent(in) :: ip1 ! ip1 value
     integer, intent(in) :: ip2 ! ip2 value
@@ -1562,7 +1565,8 @@ contains
     character(len=*)    :: nomvar ! Name of field to write
     real, intent(in)    :: field (:,:) ! Array of values to write
     integer, intent(in) :: date ! date of validity of the field
-    integer, intent(in) :: ni, nj ! Size of output array
+    integer, intent(in) :: ni ! dimension of the input grid in the i-direction
+    integer, intent(in) :: nj ! dimension of the input grid in the j-direction
     integer, intent(in) :: ip1 ! ip1 value
     integer, intent(in) :: ip3 ! ip3 value
     logical, intent(in) :: docvip ! convert ip3 or not
@@ -1714,7 +1718,8 @@ contains
     implicit none
 
     ! Arguments:
-    integer :: ni, nj  ! Size of input array
+    integer, intent(in) :: ni ! dimension of the input grid in the i-direction
+    integer, intent(in) :: nj ! dimension of the input grid in the j-direction
     real, intent(inout) :: FIELD(NI, NJ) ! input array (values will be updated in-place)
     integer, intent(in) :: bndtyp ! type of bound checking
     real, intent(in) :: A ! lower threshold
