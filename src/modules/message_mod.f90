@@ -310,7 +310,7 @@ module message_mod
 
     ! making sure namelist preprocessing completed
     if (.not. allocated(utl_flnml)) then
-      call utl_readNml()
+      call utl_readNml(fileMandatory_opt=.false.)
     end if
 
     if ( .not. utl_isNamelistPresent('NAMMSG','./flnml',failMode_opt='WARNING') ) then

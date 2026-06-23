@@ -103,7 +103,7 @@ module utilities_mod
 
 contains
 
-  subroutine utl_readNml()
+  subroutine utl_readNml(fileMandatory_opt)
     !
     !:Purpose: Read the namelist files into strings for quicker access.
     !
@@ -113,15 +113,24 @@ contains
     !
     implicit none
 
+    ! Arguments:
+    logical, optional   :: fileMandatory_opt   ! allows to bybpass the absence of `flnml`
+
     ! Locals:
     integer       :: myid, fileSize, ierr, nulnam, positionBeg, positionEnd
-    logical       :: fileExists
+    logical       :: fileExists, fileMandatory
     logical, save :: nmlInitialized = .false.
 
     if (nmlInitialized) then
       return
     else
       nmlInitialized = .true.
+    end if
+
+    if (present(fileMandatory_opt)) then
+      fileMandatory = fileMandatory_opt
+    else
+      fileMandatory = .true.
     end if
 
     write(*,*)
@@ -155,24 +164,26 @@ contains
         write(*,*) '============END   CONTENTS OF FLNML================'
       end if
     else
-      call rti_abort('utl_readNml: The file "flnml" is not accessible')
-    end if
-
-    ! Check for and remove comments
-    do
-      positionBeg = index(utl_flnml, '!')
-      if (positionBeg < 1) then
-        ! No (more) comments found
-        exit
-      else
-        ! Found a comment, replace it with blank space
-        do positionEnd = positionBeg, positionBeg+1000
-          if (utl_flnml(positionEnd:positionEnd) == new_line('A')) exit
-        end do
-        positionEnd = positionEnd - 1
-        utl_flnml(positionBeg:PositionEnd) = ' '
+      if (fileMandatory) then
+        call rti_abort('utl_readNml: The file "flnml" is not accessible')
       end if
-    end do
+
+      ! Check for and remove comments
+      do
+        positionBeg = index(utl_flnml, '!')
+        if (positionBeg < 1) then
+          ! No (more) comments found
+          exit
+        else
+          ! Found a comment, replace it with blank space
+          do positionEnd = positionBeg, positionBeg+1000
+            if (utl_flnml(positionEnd:positionEnd) == new_line('A')) exit
+          end do
+          positionEnd = positionEnd - 1
+          utl_flnml(positionBeg:PositionEnd) = ' '
+        end if
+      end do
+    end if
 
     ! Second read the file flnml_static which may exist
     inquire(file='./flnml_static', exist=fileExists, size=fileSize)
