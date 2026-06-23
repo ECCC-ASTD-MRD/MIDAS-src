@@ -703,15 +703,16 @@ contains
 
     ! Locals:
     character(len=200) :: strDummy
-    integer            :: obsdate, obsTime, obsStepIndex
+    integer            :: obsStepIndex
     real(8)            :: obsStepIndex_r8
 
     ! find time difference
-    obsDate = obs_headElem_i(obsSpaceData, OBS_DAT, headerIndex)
-    obsTime = obs_headElem_i(obsSpaceData, OBS_ETM, headerIndex)
-    call tim_getStepObsIndex(obsStepIndex_r8, tim_getDatestamp(), &
-                                obsDate, obsTime, tim_nstepobs)
-    obsStepIndex = nint(obsStepIndex_r8)
+    obsStepIndex_r8 = tim_getStepObsIndex(tim_getDatestamp(), &
+                                          obs_headElem_i(obsSpaceData, OBS_DAT, headerIndex), &
+                                          obs_headElem_i(obsSpaceData, OBS_ETM, headerIndex), &
+                                          tim_nstepobs)
+    obsStepIndex    = nint(obsStepIndex_r8)
+
     write(strDummy, '(A12,1x,A9,1x,2(I8,1x),I2,1x,7(F7.2,1x),4(G0.15,1x),2L2,1x,I4)') 'model_cloud:', &
                                     obs_elem_c(obsSpaceData,'STID',headerIndex), &
                                     headerIndex, bodyIndex, obsStepIndex, &
