@@ -173,10 +173,6 @@ contains
         write(*,'(A)') utl_flnml
         write(*,*) '============END   CONTENTS OF FLNML================'
       end if
-    else
-      if (fileMandatory) then
-        call rti_abort('utl_readNml: The file "flnml" is not accessible')
-      end if
 
       ! Check for and remove comments
       do
@@ -193,6 +189,11 @@ contains
           utl_flnml(positionBeg:PositionEnd) = ' '
         end if
       end do
+    else ! else du `if (fileExists)`
+      if (fileMandatory) then
+        call rti_abort('utl_readNml: The file "flnml" is not accessible')
+      end if
+
     end if
 
     ! Second read the file flnml_static which may exist
