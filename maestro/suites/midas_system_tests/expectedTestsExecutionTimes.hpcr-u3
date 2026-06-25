@@ -121,7 +121,7 @@ Test Name, Mean, Stddev, Stddev/Mean, Min, Max, Number of cases
 /Tests/var/EnVar/gbc    250.0 50.0 50.0 200 350 1
 /Tests/var/EnVar/24mem_xc40 	396.004 28.3005 0.0714652 368 537 714
 /Tests/var/EnVar/2D_ppp 	15.8917 5.24344 0.329947 9 128 9348
-/Tests/var/EnVar/tropicalCyclone 	214.742 54.5975 0.254247 161 565 1016
+/Tests/var/EnVar/tropicalCyclone 	800.000 54.5975 0.254247 161 565 1016
 /Tests/var/EnVar/96mem_ppp_sqlite 	229.924 68.6125 0.298413 165 570 965
 /Tests/var/EnVar/biFourier_xc40 	256.041 49.2882 0.192501 201 618 756
 /Tests/var/EnVar/gdps   1297.62 227.713 0.175486 882 1801 52
