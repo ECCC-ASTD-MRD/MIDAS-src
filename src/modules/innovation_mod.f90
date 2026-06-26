@@ -37,6 +37,7 @@ module innovation_mod
   use varqc_mod
   use humidityLimits_mod
   use interpolation_mod
+  use satWind_mod
 
   implicit none
   save
@@ -555,12 +556,18 @@ contains
 
     ! SatWinds
     if ( filterObsAndInitOer ) then
+      call swd_init()
+      call swd_detectModelCloud(columnTrlOnTrlLev,obsSpaceData)
       call oer_sw(columnTrlOnTrlLev,obsSpaceData)
     else
       if ( mmpi_myid == 0 .and. .not. beSilent ) write(*,*) 'inn_computeInnovation: skip oer_sw'
     end if
 
     call oop_ppp_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, 'SW', destObsColumn)
+
+    if ( filterObsAndInitOer ) then
+      call swd_setHeightWithModelCloud(obsSpaceData,destObsColumn)
+    end if
 
     ! Surface (SF, UA, SC, GP and RA families)
     call oop_sfc_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, 'SF', destObsColumn)

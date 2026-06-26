@@ -23,6 +23,7 @@ module obsOperators_mod
   use varNameList_mod
   use obsOperatorsChem_mod
   use obserrors_mod
+  use satWind_mod
 
   implicit none
   save
@@ -311,17 +312,19 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
     implicit none
 
     ! Arguments:
-    type(struct_columnData), intent(in)    :: columnTrlOnTrlLev
-    type(struct_obs)       , intent(inout) :: obsSpaceData
-    logical                , intent(in)    :: beSilent
-    character(len=*)       , intent(in)    :: cdfam ! family of obsservation
-    integer                , intent(in)    :: destObsColumn
+    type(struct_columnData), intent(in)              :: columnTrlOnTrlLev
+    type(struct_obs)       , intent(inout)           :: obsSpaceData
+    logical                , intent(in)              :: beSilent
+    character(len=*)       , intent(in)              :: cdfam ! family of obsservation
+    integer                , intent(in)              :: destObsColumn
 
     ! Locals:
     integer :: headerIndex,bodyIndex,ilyr
     integer :: iass,ixtr,ivco,bufrCode,nlev_T
+    integer :: swIdx
     real(8) :: zvar,zwb,zwt,zexp
-    real(8) :: zlev,zpt,zpb,zomp,ztvg
+    real(8) :: zpt,zpb,zomp,ztvg
+    real(8) :: zlev
     real(8) :: trlValueBot,trlValueTop,lat
     character(len=4) :: varName
     character(len=4) :: varLevel
@@ -338,70 +341,89 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
 
     call obs_set_current_body_list(obsSpaceData, cdfam)
     BODY: do
-       bodyIndex = obs_getBodyIndex(obsSpaceData)
-       if (bodyIndex < 0) exit BODY
+      bodyIndex = obs_getBodyIndex(obsSpaceData)
+      if (bodyIndex < 0) exit BODY
 
-       ! Only process pressure level observations flagged to be assimilated
-       iass=obs_bodyElem_i (obsSpaceData,OBS_ASS,bodyIndex)
-       ivco=obs_bodyElem_i (obsSpaceData,OBS_VCO,bodyIndex)
-       if (iass /= obs_assimilated .or. ivco /= obs_vcoPressure) cycle BODY
+      ! Only process pressure level observations flagged to be assimilated
+      iass=obs_bodyElem_i (obsSpaceData,OBS_ASS,bodyIndex)
+      ivco=obs_bodyElem_i (obsSpaceData,OBS_VCO,bodyIndex)
+      if (iass /= obs_assimilated .or. ivco /= obs_vcoPressure) cycle BODY
 
-       ixtr=obs_bodyElem_i (obsSpaceData,OBS_XTR,bodyIndex)
-       bufrCode=obs_bodyElem_i (obsSpaceData,OBS_VNM,bodyIndex)
-       zvar=obs_bodyElem_r(obsSpaceData,OBS_VAR,bodyIndex)
-       zlev=obs_bodyElem_r(obsSpaceData,OBS_PPP,bodyIndex)
-       headerIndex=obs_bodyElem_i (obsSpaceData,OBS_HIND,bodyIndex)
+      ixtr=obs_bodyElem_i (obsSpaceData,OBS_XTR,bodyIndex)
+      bufrCode=obs_bodyElem_i (obsSpaceData,OBS_VNM,bodyIndex)
+      zvar=obs_bodyElem_r(obsSpaceData,OBS_VAR,bodyIndex)
+      headerIndex=obs_bodyElem_i (obsSpaceData,OBS_HIND,bodyIndex)
+      zlev=obs_bodyelem_r(obsSpaceData,OBS_PPP,bodyIndex)
 
-       if ( ixtr == obs_xtrInside ) then
+      if ( ixtr == obs_xtrInside ) then
 
-         ! Process all data within the domain of the model
-         ilyr  =obs_bodyElem_i (obsSpaceData,OBS_LYR,bodyIndex)
-         varName = vnl_varNameFromVarnum(bufrCode)
-         varLevel = vnl_varLevelFromVarnum(bufrCode)
-         zpt= col_getPressure(columnTrlOnTrlLev,ilyr  ,headerIndex,varLevel)
-         zpb= col_getPressure(columnTrlOnTrlLev,ilyr+1,headerIndex,varLevel)
-         zwb  = log(zlev/zpt)/log(zpb/zpt)
-         zwt  = 1.d0 - zwb
-         lat = obs_headElem_r(obsSpaceData,OBS_LAT,headerIndex)
-         if (bufrCode == bufr_nees) then
-           col_ptr_hu=>col_getColumn(columnTrlOnTrlLev,headerIndex,'HU')
-           col_ptr_tt=>col_getColumn(columnTrlOnTrlLev,headerIndex,'TT')
-           trlValueBot=hutoes(col_ptr_hu(ilyr+1),col_ptr_tt(ilyr+1),zpb)
-           trlValueTop=hutoes(col_ptr_hu(ilyr  ),col_ptr_tt(ilyr  ),zpt)
-         else
-           if (trim(varName) == 'Z_T') then
-             col_ptr=>col_getColumn(columnTrlOnTrlLev,headerIndex,'Z_T')
-             call phf_height2geopotential(col_ptr,lat,geopotential)
-             trlValueBot=geopotential(ilyr+1)
-             trlValueTop=geopotential(ilyr  )
-           else
-             col_ptr=>col_getColumn(columnTrlOnTrlLev,headerIndex,varName)
-             trlValueBot=col_ptr(ilyr+1)
-             trlValueTop=col_ptr(ilyr  )
-           end if
-         end if
-         zomp = zvar-(zwb*trlValueBot+zwt*trlValueTop)
-         call obs_bodySet_r(obsSpaceData,destObsColumn,bodyIndex,zomp)
+        ! Process all data within the domain of the model
+        ilyr = obs_bodyElem_i(obsSpaceData,OBS_LYR,bodyIndex)
+        varName = vnl_varNameFromVarnum(bufrCode)
+        varLevel = vnl_varLevelFromVarnum(bufrCode)
+        zpt= col_getPressure(columnTrlOnTrlLev,ilyr  ,headerIndex,varLevel)
+        zpb= col_getPressure(columnTrlOnTrlLev,ilyr+1,headerIndex,varLevel)
+        zwb  = log(zlev/zpt)/log(zpb/zpt)
+        zwt  = 1.d0 - zwb
+        lat = obs_headElem_r(obsSpaceData,OBS_LAT,headerIndex)
+        if (bufrCode == bufr_nees) then
+          col_ptr_hu=>col_getColumn(columnTrlOnTrlLev,headerIndex,'HU')
+          col_ptr_tt=>col_getColumn(columnTrlOnTrlLev,headerIndex,'TT')
+          trlValueBot=hutoes(col_ptr_hu(ilyr+1),col_ptr_tt(ilyr+1),zpb)
+          trlValueTop=hutoes(col_ptr_hu(ilyr  ),col_ptr_tt(ilyr  ),zpt)
+        else
+          if (trim(varName) == 'Z_T') then
+            col_ptr=>col_getColumn(columnTrlOnTrlLev,headerIndex,'Z_T')
+            call phf_height2geopotential(col_ptr,lat,geopotential)
+            trlValueBot=geopotential(ilyr+1)
+            trlValueTop=geopotential(ilyr  )
+          else
+            col_ptr=>col_getColumn(columnTrlOnTrlLev,headerIndex,varName)
+            trlValueBot=col_ptr(ilyr+1)
+            trlValueTop=col_ptr(ilyr  )
+          end if
+        end if
+        zomp = zvar-(zwb*trlValueBot+zwt*trlValueTop)
+        call obs_bodySet_r(obsSpaceData,destObsColumn,bodyIndex,zomp)
+        ! compute omp for SW at alternative heights
+        if (cdfam == 'SW' ) then
+          if (swd_ObsBody%allocated) then
+            if (swd_ObsBody%obsFLG(bodyIndex)) then
+              do swIdx = 1, 3
+                ilyr        = swd_ObsBody%obsLYR(swIdx,bodyIndex)
+                zlev        = swd_ObsBody%obsPPP(swIdx,bodyIndex)
+                zpt         = col_getPressure(columnTrlOnTrlLev,ilyr  ,headerIndex,varLevel)
+                zpb         = col_getPressure(columnTrlOnTrlLev,ilyr+1,headerIndex,varLevel)
+                zwb         = log(zlev/zpt)/log(zpb/zpt)
+                zwt         = 1.d0 - zwb
+                trlValueBot = col_ptr(ilyr+1)
+                trlValueTop = col_ptr(ilyr  )
+                zomp        = zvar-(zwb*trlValueBot+zwt*trlValueTop)
+                swd_ObsBody%obsOMP(swIdx,bodyIndex) = zomp
+              end do
+            end if
+          end if
+        end if
 
-       else if (ixtr == obs_xtrBelow) then
+      else if (ixtr == obs_xtrBelow) then
 
-         ! Process only GZ that is data below model's orography
-         if (bufrCode == bufr_negz ) then
-           ! Forward nonlinear model for geopotential data below model's orography
-           ztvg = (1.0d0 + MPC_DELTA_R8 * col_getElem(columnTrlOnTrlLev,col_getNumLev(columnTrlOnTrlLev,'TH'),headerIndex,'HU'))*  &
-                col_getElem(columnTrlOnTrlLev,col_getNumLev(columnTrlOnTrlLev,'TH'),headerIndex,'TT')
+        ! Process only GZ that is data below model's orography
+        if (bufrCode == bufr_negz ) then
+          ! Forward nonlinear model for geopotential data below model's orography
+          ztvg = (1.0d0 + MPC_DELTA_R8 * col_getElem(columnTrlOnTrlLev,col_getNumLev(columnTrlOnTrlLev,'TH'),headerIndex,'HU'))*  &
+               col_getElem(columnTrlOnTrlLev,col_getNumLev(columnTrlOnTrlLev,'TH'),headerIndex,'TT')
 
-           ! convert height of surface to geopotential
-           heightSfc(1) = col_getHeight(columnTrlOnTrlLev,0,headerIndex,'SF')
-           lat = obs_headElem_r(obsSpaceData,OBS_LAT,headerIndex)
-           call phf_height2geopotential(heightSfc,lat,geopotentialSfc)
+          ! convert height of surface to geopotential
+          heightSfc(1) = col_getHeight(columnTrlOnTrlLev,0,headerIndex,'SF')
+          lat = obs_headElem_r(obsSpaceData,OBS_LAT,headerIndex)
+          call phf_height2geopotential(heightSfc,lat,geopotentialSfc)
 
-           zomp = (  zvar - geopotentialSfc(1) -  &
+          zomp = (  zvar - geopotentialSfc(1) -  &
                 ztvg/(temperatureLapseRate/ec_rg)*(1.D0-(zlev/col_getElem(columnTrlOnTrlLev,1,headerIndex,'P0'))**zexp))
-           call obs_bodySet_r(obsSpaceData,destObsColumn,bodyIndex,zomp)
-         end if
+          call obs_bodySet_r(obsSpaceData,destObsColumn,bodyIndex,zomp)
+        end if
 
-       end if
+      end if
 
     end do body
 
@@ -1993,18 +2015,18 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
   ! oop_Htl
   !--------------------------------------------------------------------------
   subroutine oop_Htl( columnAnlInc, columnTrlOnAnlIncLev, obsSpaceData, &
-                      min_nsim, initializeLinearization_opt )
+                      min_nsim, initializeLinearization_opt)
     !
     ! :Purpose: Compute simulated observations from profiled model increments.
     !           It returns Hdx in OBS_WORK. Calls the several linear observation operators.
     implicit none
 
     ! Arguments:
-    type(struct_columnData),   intent(in)    :: columnAnlInc
-    type(struct_columnData),   intent(inout) :: columnTrlOnAnlIncLev
-    type(struct_obs)       ,   intent(inout) :: obsSpaceData
-    integer,                   intent(in)    :: min_nsim
-    logical,         optional, intent(in)    :: initializeLinearization_opt
+    type(struct_columnData),           intent(in)    :: columnAnlInc
+    type(struct_columnData),           intent(inout) :: columnTrlOnAnlIncLev
+    type(struct_obs)       ,           intent(inout) :: obsSpaceData
+    integer,                           intent(in)    :: min_nsim
+    logical,                 optional, intent(in)    :: initializeLinearization_opt
 
     ! Locals:
     type(struct_vco), pointer :: vco_anl
@@ -2132,11 +2154,19 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
             if (obs_bodyElem_i(obsSpaceData,OBS_ASS,bodyIndex) == obs_assimilated .and. &
                 obs_bodyElem_i(obsSpaceData,OBS_XTR,bodyIndex) == obs_xtrInside   .and. &
                 obs_bodyElem_i(obsSpaceData,OBS_VCO,bodyIndex) == obs_vcoPressure) then
-               headerIndex = obs_bodyElem_i(obsSpaceData,OBS_HIND,bodyIndex)
-               ZLEV = obs_bodyElem_r(obsSpaceData,OBS_PPP,bodyIndex)
+               headerIndex  = obs_bodyElem_i(obsSpaceData,OBS_HIND,bodyIndex)
+               ZLEV         = obs_bodyElem_r(obsSpaceData,OBS_PPP,bodyIndex)
+               layerIndex   = obs_bodyElem_i(obsSpaceData,OBS_LYR,bodyIndex)
+               if (list_family(index_family) == 'SW' ) then
+                 if (swd_ObsBody%allocated) then
+                   if (swd_ObsBody%obsUseNewHeight(bodyIndex)) then
+                     ZLEV       = swd_ObsBody%obsPPP(1,bodyIndex)
+                     layerIndex = swd_ObsBody%obsLYR(1,bodyIndex)
+                   end if
+                 end if
+               end if
                bufrCode = obs_bodyElem_i(obsSpaceData,OBS_VNM,bodyIndex)
                varLevel = vnl_varLevelFromVarnum(bufrCode)
-               layerIndex   = obs_bodyElem_i(obsSpaceData,OBS_LYR,bodyIndex)
                levIndexTop  = layerIndex + col_getOffsetFromVarno(columnTrlOnAnlIncLev,bufrCode)
                levIndexBot  = levIndexTop+1
                ZPT    = col_getPressure(columnTrlOnAnlIncLev,layerIndex  ,headerIndex,varLevel)
@@ -2857,10 +2887,10 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
     implicit none
 
     ! Arguments:
-    type(struct_columnData), intent(inout) :: columnAnlInc
-    type(struct_columnData), intent(in)    :: columnTrlOnAnlIncLev
-    type(struct_obs)       , intent(inout) :: obsSpaceData
-    logical, optional      , intent(in)    :: initializeLinearization_opt
+    type(struct_columnData),           intent(inout) :: columnAnlInc
+    type(struct_columnData),           intent(in)    :: columnTrlOnAnlIncLev
+    type(struct_obs)       ,           intent(inout) :: obsSpaceData
+    logical, optional      ,           intent(in)    :: initializeLinearization_opt
 
     ! Locals:
     type(struct_vco), pointer :: vco_anl
@@ -2897,7 +2927,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
 
     call oop_HTsf
 
-    call oop_HTpp
+    call oop_HTpp()
 
     call oop_HToceanTS()
 
@@ -2910,7 +2940,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
 
     !--------------------------------------------------------------------------
 
-    subroutine oop_HTpp
+    subroutine oop_HTpp()
       ! :Purpose: Adjoint of the "vertical" interpolation, based on vint3d,
       !           for "UPPER AIR" data files.
       implicit none
@@ -2945,12 +2975,20 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
                 obs_bodyElem_i(obsSpaceData,OBS_XTR,bodyIndex) == obs_xtrInside   .and. &
                 obs_bodyElem_i(obsSpaceData,OBS_VCO,bodyIndex) == obs_vcoPressure) then
 
-              headerIndex = obs_bodyElem_i(obsSpaceData,OBS_HIND,bodyIndex)
+               headerIndex = obs_bodyElem_i(obsSpaceData,OBS_HIND,bodyIndex)
                ZRES = obs_bodyElem_r(obsSpaceData,OBS_WORK,bodyIndex)
                ZLEV = obs_bodyElem_r(obsSpaceData,OBS_PPP,bodyIndex)
+               layerIndex = obs_bodyElem_i(obsSpaceData,OBS_LYR,bodyIndex)
+               if (list_family(index_family) == 'SW' ) then
+                 if (swd_ObsBody%allocated) then
+                   if (swd_ObsBody%obsUseNewHeight(bodyIndex)) then
+                     ZLEV       = swd_ObsBody%obsPPP(1,bodyIndex)
+                     layerIndex = swd_ObsBody%obsLYR(1,bodyIndex)
+                   end if
+                 end if
+               end if
                bufrCode = obs_bodyElem_i(obsSpaceData,OBS_VNM,bodyIndex)
                varLevel = vnl_varLevelFromVarnum(bufrCode)
-               layerIndex   = obs_bodyElem_i(obsSpaceData,OBS_LYR,bodyIndex)
                levIndexTop  = layerIndex  + col_getOffsetFromVarno(columnTrlOnAnlIncLev,bufrCode)
                levIndexBot  = levIndexTop+1
                ZPT  = col_getPressure(columnTrlOnAnlIncLev,layerIndex,headerIndex,varLevel)
