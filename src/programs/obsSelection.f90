@@ -212,7 +212,6 @@ program midas_obsSelection
   use getGridPosition_mod
   use costFunction_mod
   use rmatrix_mod
-  use satWind_mod
   
   implicit none
 
