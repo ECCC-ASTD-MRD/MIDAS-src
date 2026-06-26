@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Added
 
+ * Implementation of a height reassignment method for geostationary satwinds over the ocean (#1047 and !1090)
  * Added documentation for `message_mod` and default verbosity for system tests (#1187 and !1105))
 
 ### Changed
