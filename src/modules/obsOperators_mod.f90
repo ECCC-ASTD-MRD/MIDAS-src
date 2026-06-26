@@ -1093,7 +1093,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
       ! To detect bad swaths in the cases of SMOS and SMAP for ice thickness,
       ! the RMS is needed over all points,
       ! including those locations where a flag has already been set prior to OMP calculation.
-           
+
       if ( obs_bodyElem_i( obsSpaceData, OBS_ASS, bodyIndex ) == obs_assimilated .or. &
            bufrCode == BUFR_ICET ) then
 
@@ -2559,9 +2559,9 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
       integer, parameter :: NUMFAMILY=3
       character(len=2) :: listFamily(NUMFAMILY), cfam
 
-      listFamily(1) = 'RA' ! Doppler velocity (Radial Wind) burf_radvel
-      listFamily(2) = 'PR' ! Dew point difference           burf_nees
-      listFamily(3) = 'AL' ! Aladin HLOS wind               burf_neal
+      listFamily(1) = 'RA' ! Doppler velocity (Radial Wind) bufr_radvel
+      listFamily(2) = 'PR' ! Dew point difference           bufr_nees
+      listFamily(3) = 'AL' ! Aladin HLOS wind               bufr_neal
       ! Loop over all family
       FAMILY: do familyIndex=1, NUMFAMILY
 
@@ -3606,9 +3606,9 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
       integer, parameter :: NUMFAMILY=3
       character(len=2) :: listFamily(NUMFAMILY), cfam
 
-      listFamily(1) = 'RA' ! Doppler velocity (Radial Wind) burf_radvel
-      listFamily(2) = 'PR' ! Dew point difference           burf_nees
-      listFamily(3) = 'AL' ! Aladin HLOS wind               burf_neal
+      listFamily(1) = 'RA' ! Doppler velocity (Radial Wind) bufr_radvel
+      listFamily(2) = 'PR' ! Dew point difference           bufr_nees
+      listFamily(3) = 'AL' ! Aladin HLOS wind               bufr_neal
 
       ! Loop over all families
       FAMILY: do familyIndex = 1, NUMFAMILY

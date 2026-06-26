@@ -692,7 +692,7 @@ contains
           call ssmi_ta2tb_fweng(remappedTa, Tb)
           ! IWV computed in determ_clw subroutine below.
         else
-          call rti_abort('cld_filter_fweng: Invalid algorithm option !!')
+          call rti_abort('cld_filter_fweng: Invalid algorithm option !')
         end if
 
         ! Call CLW retrieval algorithm subroutine.
@@ -2377,7 +2377,7 @@ contains
     !                                =2  reject by UTIL value or FLAG bit 6 OFF (data not bias corrected),
     !                                =3  reject by rogue check,
     !                                =4  reject by both UTIL value and rogue check.
-    !                                =9  (reject by UTIL value or FLAG bit 6 OFF) AND FLAG bit 7 ON 
+    !                                =9  (reject by UTIL value or FLAG bit 6 OFF) AND FLAG bit 7 ON
     !                                ==> individual channels may be rejected from each obs pt
     !   actualNumChannel - input  -  number of residual channels
     !   numObsToProcess  - input  -  number of groups of NVAL*NELE
@@ -2839,8 +2839,8 @@ contains
         case(8)
           call flg_setFlag(obsFlags(dataIndex),[flg_09rejBgck,flg_11rejSelect, &
                                                 flg_16rejOmP,flg_18rejOro])
-        case(9) 
-          call flg_setFlag(obsFlags(dataIndex),[flg_09rejBgck,flg_11rejSelect])                
+        case(9)
+          call flg_setFlag(obsFlags(dataIndex),[flg_09rejBgck,flg_11rejSelect])
         end select
 
       end do

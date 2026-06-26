@@ -5,8 +5,9 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
  * Fixed a bug in the thinning selection criteria so that the rejection rate is computed consistently for AMSU-A/B,ATMS,MWHS2 and SSMIS ( #994 and !1101)
-   * Corrected the data quality flag definitions for ATMS, MWHS-2, and SSMIS, resulting in minor changes to the data quality flags in both the evalalt 
+   * Corrected the data quality flag definitions for ATMS, MWHS-2, and SSMIS, resulting in minor changes to the data quality flags in both the evalalt
      and bgcklat files. Minor impact on the results.
 
 ### Added
@@ -115,6 +116,16 @@ And there was a another problem when generating the SSM domain for
  * Fix filtering all-sky obs before bias correction computation (#1044 and !946)
    * `channelsUsingClw` namelist variable is added to `NAMTOV`. Minor impact on results when using `bcs_filterObs` in `genCoeff`.
  * Fixed preparation of the constituent obs operators with averaging kernels (#1039 and !950)
+
+## [4.1.6]
+
+### Added
+
+ * Added several changes to improve the background check of dropsondes and the assimilation of dropsondes in VAR (#1132 and !1084)
+
+### Fixed
+
+ * Fixed two bugs when combining vSDL and hSDL (#1186 and !1107)
 
 ## [4.1.5]
 
@@ -1703,7 +1714,8 @@ Some other `v_2.2.*` subsequent versions have been published but we
 are not documenting them here.
 
 [Unreleased]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.2.0-rc3...main
-[4.2.0-rc3]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.1.5...v_4.2.0-rc3
+[4.2.0-rc3]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.1.6...v_4.2.0-rc3
+[4.1.6]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.1.5...v_4.1.6
 [4.1.5]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.1.4...v_4.1.5
 [4.1.4]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.1.3...v_4.1.4
 [4.1.3]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.1.2...v_4.1.3
