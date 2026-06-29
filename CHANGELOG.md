@@ -7,8 +7,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 ## [Unreleased]
 
  * Fixed a bug in the thinning selection criteria so that the rejection rate is computed consistently for AMSU-A/B,ATMS,MWHS2 and SSMIS ( #994 and !1101)
-   * Corrected the data quality flag definitions for ATMS, MWHS-2, and SSMIS, resulting in minor changes to the data quality flags in both the evalalt
-     and bgcklat files. Minor impact on the results.
+   * Corrected the data quality flag definitions for ATMS, MWHS-2, and SSMIS, resulting in minor changes to the data quality flags in both the `evalalt`
+     and `bgckalt` files. Minor impact on the results.
 
 ### Added
 
@@ -21,7 +21,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Fixed
 
- * (Nothing yet)
+ * Writing netCDF file performance issue fixed (#1183 and !1109)
 
 ### Removed
 
