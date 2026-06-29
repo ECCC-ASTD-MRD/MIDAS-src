@@ -208,7 +208,7 @@ cat >> load_env.dot <<EOF
 ulimit -c unlimited
 
 ## If you want to use DDT:
-## . ssmuse-sh -x main/opt/forge/23.1
+## . ssmuse-sh -x main/opt/forge/24.1.1
 
 EOF
 
