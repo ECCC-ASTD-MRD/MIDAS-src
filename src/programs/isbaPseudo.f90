@@ -72,7 +72,9 @@ program midas_isbaPseudo
   ! Module                   Namelist               Description of what is controlled
   !========================= ====================== =============================================================
   ! ``isbaPseudo``           ``NAMISBAPSEUDO``      Input and output file names
-  !                                                 Some parameters for the pseudo-analysis procedure.  The defaults are the values used in assimilation systems since ages.
+  !                                                 Some parameters for the pseudo-analysis procedure.
+  !                                                 The defaults are the values used in assimilation systems
+  !                                                 since ages.
   !========================= ====================== =============================================================
   !
   !
