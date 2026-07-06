@@ -2859,9 +2859,6 @@ module gridStateVectorFileIO_mod
           call rti_abort('gio_writeToFileNetCDF: requested variable name does not exist '//trim(varName))
       end select
 
-      work3d_r8(:,:,:) = 0.0d0
-      work2d_r8(:,:) = 0.0d0
-
       ! now do writing
       if (iDoWriting) then
         call msg('gio_writeToFileNetCDF', 'Writing: '//trim(varName)//&
