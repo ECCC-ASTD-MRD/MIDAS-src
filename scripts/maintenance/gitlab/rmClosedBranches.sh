@@ -4,6 +4,7 @@ REMOVE=false
 QUERY=false
 WARN=true
 REMOTE="origin"
+MIDAS_ID=235
 
 ##-- INTERFACE --
 usage() {
@@ -62,7 +63,7 @@ fi
   
 page=1
 while true; do
-  output=$( glab issue list --closed --page ${page} --per-page 100  --output json  2>&1)
+  output=$(curl -s "https://gitlab.science.gc.ca/api/v4/projects/${MIDAS_ID}/issues?state=closed&per_page=100&page=$page")
 
   if [ "${output}" == "[]" ]; then
     break
