@@ -1,18 +1,19 @@
 #! /bin/sh
 
-VERBOSE=false
 REMOVE=false
 QUERY=false
 WARN=true
+REMOTE="origin"
 
 ##-- INTERFACE --
 usage() {
   echo "Parse all closed issues on the Gitlab repo and remove related branches"
   echo
-  echo "Usage: $0 [-r -q -f]"
+  echo "Usage: $0 [-r -q -f] [-n REMOTE]"
   echo "  -r              proceed with the removal (otherwise, only proceed as dryrun)"
   echo "  -q              query before every single removal"
   echo "  -f              suppress initial confirmation (USE WITH CARE)"
+  echo "  -n REMOTE       name for the remote repo (default: origin)"
 }
 
 confirm() {
@@ -30,19 +31,19 @@ confirm() {
 
 
 ## Parse command line options
-while getopts "hvrqf" opt; do
+while getopts "hvrqfn:" opt; do
   case ${opt} in
     r )
       REMOVE=true
-      ;;
-    v )
-      VERBOSE=true
       ;;
     q )
       QUERY=true
       ;;
     f )
       WARN=false
+      ;;
+    n )
+      REMOTE="$OPTARG"
       ;;
     h )
       usage; exit
@@ -68,8 +69,8 @@ while true; do
   fi
 
   while read id state title; do
-    # searching for branch associated with the issue
-    branches=$(git branch -r | sed 's/^[^/]*\///' | grep "^${id}-")
+    # searching for remote branch associated with the issue
+    branches=$(git branch -r | sed "s/^ *${REMOTE}\///" | grep "^${id}-")
     if [ -n "${branches}" ]; then
       echo "$id ($state) $title"
       for branch in ${branches}; do
@@ -80,7 +81,7 @@ while true; do
               break
             fi
           fi
-          git push origin --delete ${branch}
+          git push ${REMOTE} --delete ${branch}
         fi
       done
     fi
