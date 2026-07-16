@@ -34,6 +34,7 @@ module bMatrix_mod
   public :: bmat_setup, bmat_finalize, bmat_sqrtB, bmat_sqrtBT
   public :: bmat_reduceToMPILocal, bmat_reduceToMPILocal_r4
   public :: bmat_expandToMPIGlobal, bmat_expandToMPIGlobal_r4
+  public :: bmat_extractSubvectors
 
   logical :: globalGrid = .true.
 
@@ -216,6 +217,50 @@ contains
     call rti_tmg_stop(50)
 
   end subroutine bmat_setup
+
+  !--------------------------------------------------------------------------
+  ! bmat_extractSubvectors
+  !--------------------------------------------------------------------------
+  subroutine bmat_extractSubvectors(controlVectorIn, controlVectorOut, keepBchemOnly)
+    !
+    !:Purpose: Zero selected B-matrix subvectors in the control vector.
+    !          If keepBchemOnly=.true., only the CHM subvector is retained.
+    !          Otherwise, the CHM subvector is zeroed and all others are retained.
+    !
+    implicit none
+
+    ! Arguments:
+    real(8), intent(in)  :: controlVectorIn(:)
+    real(8), intent(out) :: controlVectorOut(:)
+    logical, intent(in)  :: keepBchemOnly
+    
+    ! Locals:
+    integer :: bmatIndex
+    real(8), pointer :: subVectorIn(:)
+    real(8), pointer :: subVectorOut(:)
+
+    controlVectorOut(:) = 0.0d0
+
+    bmat_loop: do bmatIndex = 1, numBmat
+
+      if ( .not. bmatActive(bmatIndex) ) cycle bmat_loop
+
+      subVectorIn  => cvm_getSubVector(controlVectorIn,  bmatLabelList(bmatIndex))
+      subVectorOut => cvm_getSubVector(controlVectorOut, bmatLabelList(bmatIndex))
+
+      if ( keepBchemOnly ) then
+        if ( trim(bmatTypeList(bmatIndex)) == 'CHM' ) then
+          subVectorOut(:) = subVectorIn(:)
+        end if
+      else
+        if ( trim(bmatTypeList(bmatIndex)) /= 'CHM' ) then
+          subVectorOut(:) = subVectorIn(:)
+        end if
+      end if
+
+    end do bmat_loop
+
+  end subroutine bmat_extractSubvectors
 
   !--------------------------------------------------------------------------
   ! bmat_sqrtB
