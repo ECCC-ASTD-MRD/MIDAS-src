@@ -3,14 +3,16 @@
 VERBOSE=false
 REMOVE=false
 QUERY=false
+WARN=true
 
 ##-- INTERFACE --
 usage() {
   echo "Parse all closed issues on the Gitlab repo and remove related branches"
   echo
-  echo "Usage: $0 [-r -q]"
+  echo "Usage: $0 [-r -q -f]"
   echo "  -r              proceed with the removal (otherwise, only proceed as dryrun)"
   echo "  -q              query before every single removal"
+  echo "  -f              suppress initial confirmation (USE WITH CARE)"
 }
 
 confirm() {
@@ -28,7 +30,7 @@ confirm() {
 
 
 ## Parse command line options
-while getopts "hvrq" opt; do
+while getopts "hvrqf" opt; do
   case ${opt} in
     r )
       REMOVE=true
@@ -39,6 +41,9 @@ while getopts "hvrq" opt; do
     q )
       QUERY=true
       ;;
+    f )
+      WARN=false
+      ;;
     h )
       usage; exit
       ;;
@@ -48,6 +53,11 @@ while getopts "hvrq" opt; do
   esac
 done
     
+if $WARN && $REMOVE && ! $QUERY ; then
+  if ! confirm "ALL branched associated with closed issues" ; then
+    exit
+  fi
+fi
   
 page=1
 while true; do
@@ -57,7 +67,6 @@ while true; do
     break
   fi
 
-  should_continue=true
   while read id state title; do
     # searching for branch associated with the issue
     branches=$(git branch -r | sed 's/^[^/]*\///' | grep "^${id}-")
@@ -71,7 +80,7 @@ while true; do
               break
             fi
           fi
-          echo "  git push origin --delete ${branch}"
+          git push origin --delete ${branch}
         fi
       done
     fi
