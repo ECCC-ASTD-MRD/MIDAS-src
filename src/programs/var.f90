@@ -280,8 +280,8 @@ program midas_var
   character(len=9)  :: clmsg
   character(len=48) :: obsMpiStrategy, varMode
   real(8), allocatable :: controlVectorIncr(:)            ! current minimization result
-  real(8), allocatable :: controlVectorIncrForOuterLoop(:)! CHM-only carryover
-  real(8), allocatable :: controlVectorIncrUpdate(:)      ! increment used for state update
+  real(8), allocatable :: controlVectorIncrCHM(:)         ! CHM-only carryover
+  real(8), allocatable :: controlVectorIncrUpdateNoCHM(:) ! increment used for state update for no CHM
   real(8), allocatable :: controlVectorIncrSum(:)         ! accumulated controlvector increment for computing state increments 
   real(8), allocatable :: controlVectorJb(:)              ! accumulated control vector used in Jb.
 
@@ -484,13 +484,13 @@ program midas_var
   end if
   call utl_reallocate(controlVectorIncrSum,cvm_nvadim)
   call utl_reallocate(controlVectorJb,cvm_nvadim)
-  call utl_reallocate(controlVectorIncrForOuterLoop,cvm_nvadim)
-  call utl_reallocate(controlVectorIncrUpdate,cvm_nvadim)
+  call utl_reallocate(controlVectorIncrCHM,cvm_nvadim)
+  call utl_reallocate(controlVectorIncrUpdateNoCHM,cvm_nvadim)
   call msg_memUsage('var')
 
-  controlVectorIncrForOuterLoop(:) = 0.0d0
-  controlVectorIncrSum(:)          = 0.0d0
-  controlVectorJb(:)       = 0.0d0
+  controlVectorIncrCHM(:) = 0.0d0
+  controlVectorIncrSum(:) = 0.0d0
+  controlVectorJb(:)      = 0.0d0
   numInnerLoopIterDone = 0
 
   ! Enter outer-loop
@@ -555,13 +555,13 @@ program midas_var
 
     ! initialize controlvector increment before minimization
     if ( excludeBchmFromOuterLoop ) then
-      controlVectorIncr(:) = controlVectorIncrForOuterLoop(:)
+      controlVectorIncr(:) = controlVectorIncrCHM(:)
+
+      ! Remove initialized increment to avoid double-counting in Jb calculation
+      controlVectorJb(:) = controlVectorJb(:) - controlVectorIncr(:)      
     else
       controlVectorIncr(:) = 0.0d0
     end if
-
-    ! Remove initialized increment to avoid double-counting in Jb calculation
-    controlVectorJb(:) = controlVectorJb(:) - controlVectorIncr(:)
 
     ! Do minimization of cost function. Use numIterMaxInnerLoop from NAMVAR, instead of
     ! nitermax from NAMMIN, when numOuterLoopIterations > 1
@@ -580,7 +580,7 @@ program midas_var
 
     if ( excludeBchmFromOuterLoop ) then
       call bmat_extractSubvectors( controlVectorIncr, &
-                                   controlVectorIncrForOuterLoop, &
+                                   controlVectorIncrCHM, &
                                    keepBchemOnly=.true. )
     end if
     numInnerLoopIterDone = numInnerLoopIterDone + numIterMaxInnerLoopUsed
@@ -589,10 +589,10 @@ program midas_var
     ! Set accumulated controlvector for increments
     if ( excludeBchmFromOuterLoop ) then
       call bmat_extractSubvectors( controlVectorIncrSum, &
-                                   controlVectorIncrUpdate, &
+                                   controlVectorIncrUpdateNoCHM, &
                                    keepBchemOnly=.false. )
 
-      controlVectorIncrSum(:) = controlVectorIncrUpdate(:) + controlVectorIncr(:)
+      controlVectorIncrSum(:) = controlVectorIncrUpdateNoCHM(:) + controlVectorIncr(:)
 
     else
 
@@ -616,10 +616,10 @@ program midas_var
     if ( excludeBchmFromOuterLoop .and. &
          outerLoopIndex < numOuterLoopIterations ) then
       call bmat_extractSubvectors( controlVectorIncr, &
-                                   controlVectorIncrUpdate, &
+                                   controlVectorIncrUpdateNoCHM, &
                                    keepBchemOnly=.false. )
 
-      call inc_getIncrement( controlVectorIncrUpdate, stateVectorIncr, cvm_nvadim, &
+      call inc_getIncrement( controlVectorIncrUpdateNoCHM, stateVectorIncr, cvm_nvadim, &
                              numHorizWavebandUsed_opt=numHorizWavebandOuterLoop(outerLoopIndex) )
     else
       call inc_getIncrement( controlVectorIncr, stateVectorIncr, cvm_nvadim, &
@@ -731,8 +731,8 @@ program midas_var
 
   ! write the Hessian
   call min_writeHessian(controlVectorIncr)
-  deallocate(controlVectorIncrUpdate)
-  deallocate(controlVectorIncrForOuterLoop)
+  deallocate(controlVectorIncrUpdateNoCHM)
+  deallocate(controlVectorIncrCHM)
   deallocate(controlVectorJb)
   deallocate(controlVectorIncrSum)
   deallocate(controlVectorIncr)
