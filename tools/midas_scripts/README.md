@@ -182,7 +182,7 @@ workdir=${HOME}/data_maestro/ppp6/tmp/midas_copy_workdir
 ### Example of `midas.prepare_workdir`
 
 Here is an example of utilization of those three scripts where we use
-the test `/Tests/letkf/glb_xc40` as a reference:
+the test `/Tests/letkf/glb` as a reference:
 
 ```bash
 toplevel=$(git rev-parse --show-toplevel)
@@ -190,8 +190,8 @@ toplevel=$(git rev-parse --show-toplevel)
 cd ${toplevel}/tools/midas_scripts
 
 program_directory=/fs/ssm/eccc/mrd/rpn/anl/midas/4.0.4/rhel-8-icelake-64/bin
-inputs=/home/sanl000/data_maestro/ppp5/UnitTests/midas/letkf/glb_xc40/0014
-namelist=${toplevel}/maestro/suites/midas_system_tests/config/Tests/letkf/glb_xc40/nml
+inputs=/home/sanl000/data_maestro/ppp5/UnitTests/midas/letkf/glb/0020
+namelist=${toplevel}/maestro/suites/midas_system_tests/config/Tests/letkf/glb/nml
 
 workdir=${HOME}/data_maestro/ppp6/tmp/midas_letkf_workdir
 observations=${HOME}/data_maestro/ppp6/tmp/midas_letkf_observations
@@ -213,7 +213,7 @@ observations=${HOME}/data_maestro/ppp6/tmp/midas_letkf_observations
 ```
 
 The results have been verified with the reference for the test
-`/Tests/letkf/glb_xc40`.
+`/Tests/letkf/glb`.
 
 If we would have the original unsplit files, running
 `midas.unsplitobs` can be avoided.

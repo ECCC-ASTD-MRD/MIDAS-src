@@ -43,7 +43,7 @@ Test Name, Mean
 /Tests/letkf/glb_10km  1000
 /Tests/letkf/glb_15km   850
 /Tests/letkf/glb_3D	300
-/Tests/letkf/glb_xc40	600
+/Tests/letkf/glb	600
 /Tests/letkf/lamI0I1_gain-me	320
 /Tests/letkf/lamI0I1	320
 /Tests/letkf/lam	360

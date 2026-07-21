@@ -40,7 +40,7 @@ Test Name, Mean, Stddev, Stddev/Mean, Min, Max, Number of cases
 /Tests/letkf/glb_15km 	630.984 76.3694 0.121032 560 1041 304
 /Tests/letkf/glb_3D 	249.198 20.7088 0.083102 224 355 1113
 /Tests/letkf/glbGridSpaceLoc 	143.534 32.7079 0.227875 114 360 784
-/Tests/letkf/glb_xc40   544.144 121.693 0.223641 391 855 139
+/Tests/letkf/glb   544.144 121.693 0.223641 391 855 139
 /Tests/letkf/lamI0I1_gain-me 	78.9725 34.536 0.437317 58 416 2687
 /Tests/letkf/lamI0I1 	96.0527 34.3206 0.35731 74 379 2296
 /Tests/letkf/lam    117.639 7.8594 0.0668095 105 216 1025

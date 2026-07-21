@@ -98,7 +98,7 @@ if [ "${ORDENV_PLAT}" = rhel-9-graniterapids-64 ]; then
         ##         scratch files and shared memory backing storage will be placed)
         ##         resides on a shared file system:
         ##
-        ##            Directory: ${SUITE}/maestro/suites/midas_system_tests/hub/ppp6/work/20250731000000/Tests/var/EnVar/2D_ppp/UnitTest/run/work/mpitmpdir
+        ##            Directory: ${SUITE}/maestro/suites/midas_system_tests/hub/ppp6/work/20250731000000/Tests/var/EnVar/2D/UnitTest/run/work/mpitmpdir
         ##            File system type: gpfs
         ##
         ##         For performance reasons, it is strongly recommended that the session

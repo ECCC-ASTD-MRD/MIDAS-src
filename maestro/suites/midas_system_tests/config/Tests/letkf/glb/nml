@@ -1,7 +1,7 @@
  &NAMLETKF
    algorithm                = 'CVLETKF'
    ensPostProcessing        = .false.
-   NENS                     = ${LETKF_GLBXC40_NENS}
+   NENS                     = ${LETKF_GLB_NENS}
    numSubEns                = 8
    MAXNUMLOCALOBS           = 10000
    WEIGHTLATLONSTEP         = 9

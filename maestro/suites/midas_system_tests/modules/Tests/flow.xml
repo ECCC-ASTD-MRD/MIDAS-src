@@ -526,8 +526,8 @@
       <SUBMITS sub_name="UnitTest"/>
       <MODULE  name="UnitTest"/>
     </FAMILY>
-    <SUBMITS sub_name="glb_xc40"/>
-    <FAMILY  name="glb_xc40">
+    <SUBMITS sub_name="glb"/>
+    <FAMILY  name="glb">
       <SUBMITS sub_name="UnitTest"/>
       <MODULE  name="UnitTest"/>
     </FAMILY>
