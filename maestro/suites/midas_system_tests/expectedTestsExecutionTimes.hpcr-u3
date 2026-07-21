@@ -44,7 +44,7 @@ Test Name, Mean, Stddev, Stddev/Mean, Min, Max, Number of cases
 /Tests/letkf/lamI0I1_gain-me 	78.9725 34.536 0.437317 58 416 2687
 /Tests/letkf/lamI0I1 	96.0527 34.3206 0.35731 74 379 2296
 /Tests/letkf/lam    117.639 7.8594 0.0668095 105 216 1025
-/Tests/letkf/lam_xc40 	238.233 103.895 0.436106 175 1106 873
+/Tests/letkf/lam_128mem	238.233 103.895 0.436106 175 1106 873
 /Tests/letkf/ocean      268.784 17.6884 0.0658088 232 330 398
 /Tests/oMinusF/o-a 	172.387 14.3061 0.0829884 156 273 1618
 /Tests/oMinusF/o-p 	200.383 33.8242 0.168797 162 455 1153

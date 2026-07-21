@@ -521,8 +521,8 @@
       <SUBMITS sub_name="UnitTest"/>
       <MODULE  name="UnitTest"/>
     </FAMILY>
-    <SUBMITS sub_name="lam_xc40"/>
-    <FAMILY  name="lam_xc40">
+    <SUBMITS sub_name="lam_128mem"/>
+    <FAMILY  name="lam_128mem">
       <SUBMITS sub_name="UnitTest"/>
       <MODULE  name="UnitTest"/>
     </FAMILY>

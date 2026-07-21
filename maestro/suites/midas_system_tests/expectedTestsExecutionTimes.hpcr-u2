@@ -47,7 +47,7 @@ Test Name, Mean
 /Tests/letkf/lamI0I1_gain-me	320
 /Tests/letkf/lamI0I1	320
 /Tests/letkf/lam	360
-/Tests/letkf/lam_xc40	510
+/Tests/letkf/lam_128mem	510
 /Tests/letkf/ocean	350
 /Tests/oMinusF/o-a	150
 /Tests/oMinusF/o-p	190
