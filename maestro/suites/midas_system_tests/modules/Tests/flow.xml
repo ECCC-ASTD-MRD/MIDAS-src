@@ -28,8 +28,8 @@
         <SUBMITS sub_name="UnitTest"/>
         <MODULE  name="UnitTest"/>
       </FAMILY>
-      <SUBMITS sub_name="24mem_xc40"/>
-      <FAMILY  name="24mem_xc40">
+      <SUBMITS sub_name="24mem"/>
+      <FAMILY  name="24mem">
         <SUBMITS sub_name="UnitTest"/>
         <MODULE  name="UnitTest"/>
       </FAMILY>
@@ -48,8 +48,8 @@
         <SUBMITS sub_name="UnitTest"/>
         <MODULE  name="UnitTest"/>
       </FAMILY>
-      <SUBMITS sub_name="biFourier_xc40"/>
-      <FAMILY  name="biFourier_xc40">
+      <SUBMITS sub_name="biFourier"/>
+      <FAMILY  name="biFourier">
         <SUBMITS sub_name="UnitTest"/>
         <MODULE  name="UnitTest"/>
       </FAMILY>

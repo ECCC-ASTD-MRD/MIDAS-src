@@ -110,11 +110,11 @@ Test Name, Mean
 /Tests/randomPert/LQ	58
 /Tests/randomPert/Ocean	120
 /Tests/randomPert/SST	45
-/Tests/var/EnVar/24mem_xc40	660
+/Tests/var/EnVar/24mem	660
 /Tests/var/EnVar/2D	44
 /Tests/var/EnVar/96mem	437
 /Tests/var/EnVar/96mem_sqlite	312
-/Tests/var/EnVar/biFourier_xc40	312
+/Tests/var/EnVar/biFourier	312
 /Tests/var/EnVar/gdps	1100
 /Tests/var/EnVar/gdps_outerloop	1100
 /Tests/var/EnVar/gem-h/ioH-incH	440
