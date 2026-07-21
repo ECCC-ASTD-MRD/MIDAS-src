@@ -45,8 +45,8 @@ Test Name, Mean
 /Tests/letkf/glb_3D	300
 /Tests/letkf/glb_xc40	600
 /Tests/letkf/lamI0I1_gain-me	320
-/Tests/letkf/lamI0I1_ppp	320
-/Tests/letkf/lam_ppp	360
+/Tests/letkf/lamI0I1	320
+/Tests/letkf/lam	360
 /Tests/letkf/lam_xc40	510
 /Tests/letkf/ocean	350
 /Tests/oMinusF/o-a	150
@@ -111,9 +111,9 @@ Test Name, Mean
 /Tests/randomPert/Ocean	120
 /Tests/randomPert/SST	45
 /Tests/var/EnVar/24mem_xc40	660
-/Tests/var/EnVar/2D_ppp	44
-/Tests/var/EnVar/96mem_ppp	437
-/Tests/var/EnVar/96mem_ppp_sqlite	312
+/Tests/var/EnVar/2D	44
+/Tests/var/EnVar/96mem	437
+/Tests/var/EnVar/96mem_sqlite	312
 /Tests/var/EnVar/biFourier_xc40	312
 /Tests/var/EnVar/gdps	1100
 /Tests/var/EnVar/gdps_outerloop	1100
@@ -138,7 +138,7 @@ Test Name, Mean
 /Tests/var/Var3D/radvel	528
 /Tests/var/Var3D/sea_ice	100
 /Tests/var/Var3D/sea_ice_y	180
-/Tests/var/Var3D/splitobs_ppp	175
+/Tests/var/Var3D/splitobs	175
 /Tests/var/Var3D/splitobs_xc40	150
 /Tests/var/vbc	627
 /Tests/var1D/ensTestsAmsuA	270

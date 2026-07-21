@@ -27,7 +27,7 @@
       <FAMILY  name="gbc">
         <SUBMITS sub_name="UnitTest"/>
         <MODULE  name="UnitTest"/>
-      </FAMILY>    
+      </FAMILY>
       <SUBMITS sub_name="24mem_xc40"/>
       <FAMILY  name="24mem_xc40">
         <SUBMITS sub_name="UnitTest"/>
@@ -58,8 +58,8 @@
         <SUBMITS sub_name="UnitTest"/>
         <MODULE  name="UnitTest"/>
       </FAMILY>
-      <SUBMITS sub_name="96mem_ppp_sqlite"/>
-      <FAMILY  name="96mem_ppp_sqlite">
+      <SUBMITS sub_name="96mem_sqlite"/>
+      <FAMILY  name="96mem_sqlite">
         <SUBMITS sub_name="UnitTest"/>
         <MODULE  name="UnitTest"/>
       </FAMILY>
@@ -86,8 +86,8 @@
           <MODULE  name="UnitTest"/>
         </FAMILY>
       </FAMILY>
-      <SUBMITS sub_name="2D_ppp"/>
-      <FAMILY  name="2D_ppp">
+      <SUBMITS sub_name="2D"/>
+      <FAMILY  name="2D">
         <SUBMITS sub_name="UnitTest"/>
         <MODULE  name="UnitTest"/>
       </FAMILY>
@@ -114,8 +114,8 @@
         <SUBMITS sub_name="UnitTest"/>
         <MODULE  name="UnitTest"/>
       </FAMILY>
-      <SUBMITS sub_name="splitobs_ppp"/>
-      <FAMILY  name="splitobs_ppp">
+      <SUBMITS sub_name="splitobs"/>
+      <FAMILY  name="splitobs">
         <SUBMITS sub_name="UnitTest"/>
         <MODULE  name="UnitTest"/>
       </FAMILY>
@@ -506,13 +506,13 @@
   </FAMILY>
 
   <FAMILY  name="letkf">
-    <SUBMITS sub_name="lam_ppp"/>
-    <FAMILY  name="lam_ppp">
+    <SUBMITS sub_name="lam"/>
+    <FAMILY  name="lam">
       <SUBMITS sub_name="UnitTest"/>
       <MODULE  name="UnitTest"/>
     </FAMILY>
-    <SUBMITS sub_name="lamI0I1_ppp"/>
-    <FAMILY  name="lamI0I1_ppp">
+    <SUBMITS sub_name="lamI0I1"/>
+    <FAMILY  name="lamI0I1">
       <SUBMITS sub_name="UnitTest"/>
       <MODULE  name="UnitTest"/>
     </FAMILY>
