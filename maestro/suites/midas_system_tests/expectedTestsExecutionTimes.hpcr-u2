@@ -139,7 +139,6 @@ Test Name, Mean
 /Tests/var/Var3D/sea_ice	100
 /Tests/var/Var3D/sea_ice_y	180
 /Tests/var/Var3D/splitobs	175
-/Tests/var/Var3D/splitobs_xc40	150
 /Tests/var/vbc	627
 /Tests/var1D/ensTestsAmsuA	270
 /Tests/var1D/idealized	800

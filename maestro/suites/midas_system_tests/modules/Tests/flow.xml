@@ -109,11 +109,6 @@
     </FAMILY>
     <SUBMITS sub_name="Var3D"/>
     <FAMILY  name="Var3D">
-      <SUBMITS sub_name="splitobs_xc40"/>
-      <FAMILY  name="splitobs_xc40">
-        <SUBMITS sub_name="UnitTest"/>
-        <MODULE  name="UnitTest"/>
-      </FAMILY>
       <SUBMITS sub_name="splitobs"/>
       <FAMILY  name="splitobs">
         <SUBMITS sub_name="UnitTest"/>

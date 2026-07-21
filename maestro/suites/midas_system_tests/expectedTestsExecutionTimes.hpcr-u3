@@ -147,6 +147,5 @@ Test Name, Mean, Stddev, Stddev/Mean, Min, Max, Number of cases
 /Tests/var/Var3D/sea_ice 	34.945 14.0288 0.401452 21 172 4531
 /Tests/var/Var3D/sea_ice_y 	53.7559 21.9591 0.408496 35 214 3724
 /Tests/var/Var3D/splitobs 	109.389 35.7068 0.326419 81 496 1579
-/Tests/var/Var3D/splitobs_xc40 	113.658 57.989 0.510208 76 592 1703
 /Tests/var/Var3D/SST 	146.78 37.8256 0.257702 113 367 1626
 /Tests/var/vbc  389.699 6.22855 0.015983 380 426 332
