@@ -64,6 +64,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Changed
 
+ * Transfer all the tests running on the PPP but using more than half of a node to the supercomputer (#1194 et !1112)
+   * Rename the tests to remove `ppp` or `xc40` from their names
  * The limit of 1000 output files for `midas.splitobs.Abs` has been removed (#1167 and !1094)
  * Made `--fresh` the default in `midas_build` + some fixes in `config.dot.sh` (#1165 and !1091)
  * Adapt the code to use fortran interfaces for RMNLib routine (#1150 and !1088)
