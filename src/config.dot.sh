@@ -293,8 +293,13 @@ if [ "${__run_cmake}" != stop ]; then
 
         echo "... loading gnu 15.2.0 compiler"
         . r.load.dot rpn/code-tools/20260219/env/exp/gnu-15.2.0
+        echo "... unloading OpenMPI 5.0.9"
+        module unload openmpi/gcc-15.2.0/5.0.9
+        echo "... loading OpenMPI 5.0.10"
+        module load openmpi/gcc-15.2.0/5.0.10
         ## compile external libraries from local repo
         export MIDAS_COMPILE_EXTLIBS="f90sqlite,udfsqlite,perftools"
+
     else
         echo "... loading rpn/code-tools/20251217/env/${__compiler}"
         . r.load.dot rpn/code-tools/20260219/env/${__compiler}

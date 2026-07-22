@@ -91,6 +91,12 @@ if [ "${ORDENV_PLAT}" = rhel-9-graniterapids-64 ]; then
         MKLROOT=/fs/ssm/main/opt/intelcomp/master/inteloneapi_2025.1.0_amd64-64/mkl/latest/
         echo export LD_LIBRARY_PATH=${MKLROOT}/lib/intel64:\${LD_LIBRARY_PATH} >> load_env.dot
 
+        echo echo ... unloading OpenMPI 5.0.9        >> load_env.dot
+        echo module unload openmpi/gcc-15.2.0/5.0.9  >> load_env.dot
+
+        echo echo ... loading OpenMPI 5.0.10       >> load_env.dot
+        echo module load openmpi/gcc-15.2.0/5.0.10 >> load_env.dot
+
         ## Add 'PRTE_MCA_prte_silence_shared_fs' to remove a warning from OpenMPI
         ##    The warning is
         ##         --------------------------------------------------------------------------
