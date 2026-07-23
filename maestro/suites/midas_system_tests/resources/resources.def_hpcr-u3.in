@@ -21,8 +21,8 @@ SEQ_JOBNAME_PREFIX=midas-
 
 ## Resources for the test '/Tests/var/Envar/gdps'
 VAR_GDPS_CPUS=16x30x8
-## Resources for the test '/Tests/letkf/glb_xc40'
-LETKF_GLBXC40_CPUS=13x49x4
+## Resources for the test '/Tests/letkf/glb'
+LETKF_GLB_CPUS=13x49x4
 
 ## Set this variable to the MPI topology needed in the task
 ## '/Tests/letkf/glb_10km/UnitTest/run'
@@ -60,10 +60,10 @@ LETKF_GLB15KM_NUM_THREADS=@LETKF_GLB15KM_NUM_THREADS@
 LETKF_GLB10KM_CATCHUP=@LETKF_GLB10KM_CATCHUP@
 
 ## Set this variable to '9' if you want to avoid running the test
-## '/Tests/letkf/glb_xc40'.
-LETKF_GLBXC40_CATCHUP=@LETKF_GLBXC40_CATCHUP@
+## '/Tests/letkf/glb'.
+LETKF_GLB_CATCHUP=@LETKF_GLB_CATCHUP@
 ## Number of ensemble members
-LETKF_GLBXC40_NENS=@LETKF_GLBXC40_NENS@
+LETKF_GLB_NENS=@LETKF_GLB_NENS@
 
 ## Set this variable to '${CMAKE_Fortran_COMPILER_ID}' to
 ## choose the compiler
