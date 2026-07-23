@@ -1,0 +1,465 @@
+***
+*
+*     ID: REJECT
+*
+*     AUTHOR: Louis-Philippe Crevier, CMDN
+*
+*     BIRTHDATE: March 2001
+*
+*     LANGAGE: FORTRAN
+*
+*     OBJECT: Calculate the rejection factor for all points on the
+*             grid. Store the result in history file.
+*             
+*     PART OF "SEQUENTIAL ANALYSIS OF SURFACE VARIABLES" PACKAGE
+*
+*     REVISION: 1.2
+*
+*     LATEST MODIFICATIONS:
+*
+*        Oct 29 2015 - Andre Plante et Stephane Belair : Protect frozen fraction computation from zero division
+*
+*        Jan 8 2002: - move to fortran 90 allocatable arrays
+*                    - add division by 0 protection on rejection
+*                      factors
+*                    - add seventh rejection factor
+*                    - generalisation to global case
+*
+*       Dec 19 2002  - change the first rejection factor to a fancier
+*                      formulation (Francois Lemay)
+***
+
+*     Include macro definitions
+*     -------------------------
+#include "defs.cdk"
+
+
+      SUBROUTINE REJECT (NI, NJ, grid,
+     *             mgrej, wsrej, wfrej, prrej, uvrej, virej,
+     *             level, hourmod )
+
+      IMPLICIT NONE
+
+
+*     Input arguments
+*     ---------------
+
+      INTEGER ni, nj
+      INTEGER level, hourmod
+      INTEGER grid(3)
+
+      REAL mgrej, wsrej, wfrej, prrej, uvrej, virej
+
+
+*     Output arguments
+*     ----------------
+*     No output arguments for this subroutine
+
+
+*     Internal variables
+*     ------------------
+
+      LOGICAL pr18ok, pr06ok
+
+      INTEGER i, j
+      INTEGER lip1(2),lip2(2),lip3(2)
+      INTEGER nk, nii,njj,nkk
+
+      PARAMETER (nk=1)
+
+      REAL frozen
+      REAL precip1, precip2, precipavg
+      REAL wind
+      REAL coeff1, coeff2
+
+*     %% File identifiers %%
+#include "iounits.cdk"
+
+
+*     %% Standard file library variables %%
+      CHARACTER*4  nomvar
+      CHARACTER*2  typvar
+      CHARACTER*1  grtyp
+      CHARACTER*12 etiket
+
+      INTEGER ier,fnom,number,fstouv,key,IABT
+      INTEGER date,deet
+      INTEGER npas,nbits,datyp,ip1,ip2,ip3
+      INTEGER ig1,ig2,ig3,ig4,swa,lng,dltf,ubc
+      INTEGER extra1,extra2,extra3,fstprm,fstlir
+      INTEGER fstfrm,fstinf,inf,npak,fstecr
+
+      EXTERNAL fnom, fstouv, fstinf, fstprm, fstlir, fstecr
+
+
+*     %% Define variable-size arrays to be allocated later %%
+      REAL, allocatable, dimension(:,:) :: mg
+      REAL, allocatable, dimension(:,:) :: ga
+      REAL, allocatable, dimension(:,:) :: ws
+      REAL, allocatable, dimension(:,:) :: w2
+      REAL, allocatable, dimension(:,:) :: wf
+      REAL, allocatable, dimension(:,:) :: pr6
+      REAL, allocatable, dimension(:,:) :: prm6
+      REAL, allocatable, dimension(:,:) :: prp6
+      REAL, allocatable, dimension(:,:) :: uu
+      REAL, allocatable, dimension(:,:) :: vv
+      REAL, allocatable, dimension(:,:) :: fsgrnd
+      REAL, allocatable, dimension(:,:) :: fstop
+      REAL, allocatable, dimension(:,:) :: rej
+      REAL, allocatable, dimension(:,:) :: rej1
+      REAL, allocatable, dimension(:,:) :: rej2
+      REAL, allocatable, dimension(:,:) :: rej3
+      REAL, allocatable, dimension(:,:) :: rej4
+      REAL, allocatable, dimension(:,:) :: rej5
+      REAL, allocatable, dimension(:,:) :: rej6
+      REAL, allocatable, dimension(:,:) :: rej7
+      REAL, allocatable, dimension(:,:) :: work
+      REAL, allocatable, dimension(:,:) :: solm
+
+*     %% Data initialization %%
+      DATA npak/-16/
+      DATA pr18ok, pr06ok /2*.true./
+
+
+* ------------------------------------------------------------------
+* ==================================================================
+*     Begin subprogram processing
+* ==================================================================
+* ------------------------------------------------------------------
+
+
+* ==================================================================
+*     Header info
+* ==================================================================
+
+      call SUBLBL ( 'e', 'rejection' )
+
+      write(*,333) mgrej, wsrej, wfrej, prrej, uvrej,
+     *             level, hourmod
+
+
+* ==================================================================
+*     Allocate memory
+* ==================================================================
+
+      allocate( mg(ni,nj) );        allocate( ga(ni,nj) )
+      allocate( ws(ni,nj) );        allocate( w2(ni,nj) )
+      allocate( wf(ni,nj) );        allocate( pr6(ni,nj) )
+      allocate( prm6(ni,nj) );      allocate( prp6(ni,nj) )
+      allocate( uu(ni,nj) );        allocate( vv(ni,nj) )
+      allocate( fsgrnd(ni,nj) );    allocate( fstop(ni,nj) )
+
+      allocate( rej(ni,nj) ) ;      allocate( rej1(ni,nj) )
+      allocate( rej2(ni,nj) );      allocate( rej3(ni,nj) )
+      allocate( rej4(ni,nj) );      allocate( rej5(ni,nj) )
+      allocate( rej6(ni,nj) );      allocate( rej7(ni,nj) )
+
+      allocate( work(ni,nj) );      allocate( solm(ni,nj) )
+
+* ==================================================================
+*     Read all necessary variables
+* ==================================================================
+
+*    ------------------------------------------------------------
+*     Precip fields:
+*
+*     Module can function if some fields are missing by ajusting 
+*     weights. If both accumulation are missing, module aborts.
+*    ------------------------------------------------------------
+
+      call READFLD ( 'PR', iunin, ni, nj, grid, 1, 0, hourmod+6, 0, 
+     *               .false., prp6, key, 2, 0.0, 0.0, __L, __F )
+      if ( key .lt. 0 ) then
+         pr18ok = .false.
+      else
+         call READFLD ( 'PR', iunin, ni, nj, grid, 1, 0, hourmod-6, 0, 
+     *                 .false., prm6, key, 2, 0.0, 0.0, __L, __F )
+         if ( key .lt. 0 ) pr18ok = .false.
+      end if
+
+      call READFLD ( 'PR', iunin, ni, nj, grid, 1, 0, 6, 0, 
+     *               .false., pr6, key, 2, 0.0, 0.0, __L, __F )
+      if ( key .lt. 0 ) pr06ok = .false.
+
+      if ( pr18ok .and. pr06ok ) then
+         coeff1 = 0.67
+         coeff2 = 0.33
+      else if ( pr18ok ) then
+         coeff1 = 0.5
+         coeff2 = 0.0
+      else if ( pr06ok ) then
+         coeff1 = 0.0
+         coeff2 = 1.0
+      else
+         call CLNEXT(33, __L, __F, 'PR')
+      end if
+
+*    ------------------------------------------------------------
+*     Land/Sea mask:
+*
+*     Can come from either R100 or R212
+*    ------------------------------------------------------------
+
+      call READFLD ( 'MG', iunin, ni, nj, grid, 1, -1, -1, -1, 
+     *               .false., mg, key, 1, 0.0, 1.0, __L, __F )
+
+      call READFLD ( '2F', iunin, ni, nj, grid, 1, -1, -1, -1, 
+     *               .false., ga, key, 1, 0.0, 1.0, __L, __F )
+
+*    ------------------------------------------------------------
+*     Winds
+*
+*     Preferentially taken from 6 hour forecast. Try getting
+*     hourmod-hour forecast if unsuccessful.
+*    ------------------------------------------------------------
+
+      lip1(1) = level
+      lip1(2) = level
+      lip2(1) = 6
+      lip2(2) = hourmod
+      lip3(1) = 0
+      lip3(2) = 0
+      call READFLD ( 'UU', iunin, ni, nj, grid, 2, lip1, lip2, lip3, 
+     *               .false., uu, key, 0, 0.0, 0.0, __L, __F )
+      call READFLD ( 'VV', iunin, ni, nj, grid, 2, lip1, lip2, lip3,
+     *               .false., vv, key, 0, 0.0, 0.0, __L, __F )
+
+*    ------------------------------------------------------------
+*     Various fields
+*
+*     Preferentially taken from hourmod-hour forecast. Try getting
+*     6-hour forecast if unsuccessful.
+*    ------------------------------------------------------------
+
+      lip1(1) = 0
+      lip1(2) = 0
+      lip2(1) = hourmod
+      lip2(2) = 6
+      lip3(1) = 2
+      lip3(2) = 2
+      call READFLD ( 'I1', iunin, ni, nj, grid, 2, lip1, lip2, lip3,
+     *               .true., w2, key, 1, 0.0, 2.0, __L, __F )
+
+      lip1(1) = 0
+      lip1(2) = 0
+      lip2(1) = hourmod
+      lip2(2) = 6
+      lip3(1) = 0
+      lip3(2) = 0
+      call READFLD ( 'I5', iunin, ni, nj, grid, 2, lip1, lip2, lip3,
+     *               .false., ws, key, 2, 0.0, 0.0, __L, __F )
+      call READFLD ( 'I2', iunin, ni, nj, grid, 2, lip1, lip2, lip3,
+     *               .false., wf, key, 1, 0.0, 2.0, __L, __F )
+      call READFLD ( 'FB', iunin, ni, nj, grid, 2, lip1, lip2, lip3,
+     *               .false., fsgrnd, key, 1, 0.0, 2000.0, __L, __F )
+      call READFLD ( 'IV', iunin, ni, nj, grid, 2, lip1, lip2, lip3,
+     *               .false., fstop, key, 1, 0.0, 2000.0, __L, __F )
+
+
+* ==================================================================
+*     Calculate the rejection mask
+* ==================================================================
+
+*    ------------------------------------------------------------
+*     First rejection factor: NO LAND ... ONLY WATER
+*     
+*     reject6 = 0.0 over WATER; remains 1.0 over LAND
+*    ------------------------------------------------------------
+
+      solm=mg*(1.-ga)
+      rej1 = MAX( MIN( ( ( solm - 0.1 ) / 0.8 ), 1. ) , 0. )
+
+*    ------------------------------------------------------------
+*     Second rejection factor: SURFACE IS COVERED BY SNOW OR ICE
+*     
+*     reject2 = MAX( 1.0-ws/wsrej, 0.0 )
+*    ------------------------------------------------------------
+
+      rej2(:,:) = MAX( 1.0-ws(:,:)/wsrej, 0.0 )
+
+*    ------------------------------------------------------------
+*     Third rejection factor: SOIL IS PARTIALLY FROZEN
+*     
+*     reject3 = MAX( 1.0-frozen/wfrej, 0.0 )
+*    ------------------------------------------------------------
+
+      DO i=1,ni
+      DO j=1,nj
+         frozen = wf(i,j) / max(1.0e-6, w2(i,j)+wf(i,j) )
+        !frozen = wf(i,j) / ( w2(i,j)+wf(i,j) )
+        rej3(i,j) = MAX( 1.0-frozen/wfrej, 0.0 )
+      END DO
+      END DO
+
+*    ------------------------------------------------------------
+*     Fourth rejection factor: THERE IS PRECIPITATION IN THE 
+*                              6 HOURS PRECEDING OR FOLLOWING 
+*                              THE TIME OF THE PSEUDO-ANALYSIS
+*     
+*                              FOR THIS WE USE THE LAST TWO 
+*                              PRECIPITATION FORECASTS, i.e. THE
+*                              6h trial (pr6), THE
+*                              12h forecast (prp6) AND THE
+*                              24h forecast (prp6)
+*
+*     Note: We must watch out for filtering effects on the 
+*           precip fields which can lead to negative 
+*           accumulations and cause rejection factors > 1.
+*
+*           Ideal solution is to always use unfiltered precip
+*           for this calculation. Cap is implemented to prevent
+*           reject > 1 in all cases.
+*
+*     reject4 = MAX( 1.0-precipavg/prrej, 0.0 )
+*    ------------------------------------------------------------
+
+      DO i=1,ni
+      DO j=1,nj
+        precip1   = 1000.*( MAX(0.0, prp6(i,j) - prm6(i,j)) )
+        precip2   = 1000.* pr6(i,j)
+        precipavg = coeff2 * precip2 + coeff1 * precip1
+        rej4(i,j) = MAX( 1.0-precipavg/prrej, 0.0 )
+      END DO
+      END DO
+
+*    ------------------------------------------------------------
+*     Fifth rejection factor: LOW-LEVEL WIND IS TOO STRONG
+*     
+*     reject5 = MAX( 2.0-wind/uvrej, 0.0 )
+*    ------------------------------------------------------------
+
+      DO i=1,ni
+      DO j=1,nj
+        wind = uu(i,j)*uu(i,j) + vv(i,j)*vv(i,j)
+	wind = SQRT( wind )
+        rej5(i,j) = MIN( MAX( 2.0-wind/uvrej, 0.0 ), 1.0 )
+      END DO
+      END DO
+
+*    ------------------------------------------------------------
+*     Sixth rejection factor: SKY IS NOT CLEAR ENOUGH
+*     
+*     reject6 = MIN( fsgrnd/(0.5*fstop), 1.0 )
+*
+*     NOTE: fstop is not permitted to 
+*    ------------------------------------------------------------
+
+      rej6(:,:) = 0.0
+      where ( fstop .GT. 0.0 ) 
+     *         rej6(:,:) = MIN( 2.0*fsgrnd(:,:)/fstop(:,:), 1.0 )
+
+*    ------------------------------------------------------------
+*     Seventh rejection factor: APPLY CORRECTIONS ONLY 
+*                               UNDER DAYLIGHT
+*     
+*     reject7 = MIN( fstop/virej, 1.0 )
+*    ------------------------------------------------------------
+
+      rej7(:,:) = MIN( fstop(:,:)/virej, 1.0 )
+
+*    ------------------------------------------------------------
+*     Combine rejection masks to produce final mask
+*     
+*     reject = reject1 * reject2 * reject3 * reject4 * reject5 *
+*              reject6 * reject7
+*    ------------------------------------------------------------
+
+      rej(:,:) = rej1(:,:) * rej2(:,:) * rej3(:,:) * rej4(:,:) *
+     *           rej5(:,:) * rej6(:,:) * rej7(:,:)
+
+      DO i=1,ni
+      DO j=1,nj
+        if (rej(i,j) .gt. 1.0 ) then
+           print*,'WARNING: rej(',i,',',j,') = ',rej(i,j),' > 1.0 ',
+     *            ':: changed to 1.0'
+           rej(i,j) = 1.0
+        end if
+      END DO
+      END DO
+
+
+* ==================================================================
+*     Write the reject field to history file
+*     It will be read there by the anal subroutine for now.
+* ==================================================================
+
+      ier = FSTPRM(key,date,deet,npas,nii,njj,nkk,nbits,datyp,ip1,
+     1     ip2,ip3,typvar,nomvar,etiket,grtyp,ig1,ig2,ig3,ig4,
+     2     swa,lng,dltf,ubc,extra1,extra2,extra3)
+
+
+      call INCDAT ( date, date, npas*deet/3600 )
+      
+      ip1 = 0
+      ip2 = 0
+      ip3 = 0
+
+      call WRITFLD ( iuninout, 'RJ', rej, work,
+     *               date, ni, nj, ip1, ip3, .false.,
+     *               grtyp, grid, __L, __F )
+
+      call WRITFLD ( iuninout, 'YA', rej1, work,
+     *               date, ni, nj, ip1, ip3, .false.,
+     *               grtyp, grid, __L, __F )
+
+      call WRITFLD ( iuninout, 'YB', rej2, work,
+     *               date, ni, nj, ip1, ip3, .false.,
+     *               grtyp, grid, __L, __F )
+
+      call WRITFLD ( iuninout, 'YC', rej3, work,
+     *               date, ni, nj, ip1, ip3, .false.,
+     *               grtyp, grid, __L, __F )
+
+      call WRITFLD ( iuninout, 'YD', rej4, work,
+     *               date, ni, nj, ip1, ip3, .false.,
+     *               grtyp, grid, __L, __F )
+
+      call WRITFLD ( iuninout, 'YE', rej5, work,
+     *               date, ni, nj, ip1, ip3, .false.,
+     *               grtyp, grid, __L, __F )
+
+      call WRITFLD ( iuninout, 'YF', rej6, work,
+     *               date, ni, nj, ip1, ip3, .false.,
+     *               grtyp, grid, __L, __F )
+
+      call WRITFLD ( iuninout, 'YG', rej7, work,
+     *               date, ni, nj, ip1, ip3, .false.,
+     *               grtyp, grid, __L, __F )
+
+
+* ==================================================================
+*     Deallocate memory
+* ==================================================================
+
+      deallocate ( mg, ga, ws, w2, wf )
+      deallocate ( pr6, prp6, prm6, uu, vv )
+      deallocate ( fsgrnd, fstop, rej, work )
+      deallocate ( rej1, rej2, rej3, rej4, rej5, rej6, rej7)
+
+
+* ==================================================================
+*     Footer info
+* ==================================================================
+
+      call SUBLBL ( 's', 'rejection' )
+
+
+* ==================================================================
+*     Formats
+* ==================================================================
+
+ 333  format(/,
+     *    3x,'-------------------------------------------------',/,
+     *    3x,'Values selected for command line arguments:',/,/,
+     *    3x,'   mgrej [',e15.8,']',/,
+     *    3x,'   wsrej [',e15.8,']',/,
+     *    3x,'   wfrej [',e15.8,']',/,
+     *    3x,'   prrej [',e15.8,']',/,
+     *    3x,'   uvrej [',e15.8,']',/,/,
+     *    3x,'   level [',i8,']',/,
+     *    3x,' hourmod [',i8,']',/,/,
+     *    3x,'-------------------------------------------------',/,/)
+
+      return
+      END
+

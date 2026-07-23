@@ -1,0 +1,57 @@
+# Argument 1 Platform e.g. ubuntu-12.04-amd64-64
+# Argument 2 Compiler e.g. intel13sp1u2
+
+if [[ ${#} -ne 2 ]];then
+   echo Usage: . setupt.dot Platform Compiler
+   return
+fi
+
+__PLAT__=${1}
+__COMP__=${2}
+
+if [[ ${__PLAT__} != ${ORDENV_PLAT} ]];then
+   echo "Error with Platform, expecting ${ORDENV_PLAT}"
+   return
+fi
+
+unset OPT_LEVEL
+unset FFLAGS_INTEL
+
+case ${__COMP__} in 
+
+   pgi9xx)
+      if [[ ${__PLAT__} != ubuntu-10.04-amd64-64 ]];then
+         echo "Compiler ${__COMP__} must be used on platform ubuntu-10.04-amd64-64"
+	 return
+      fi
+      # Ceci valide avec OPS sur ubuntu 10.04 mais il faut utiliser legacy
+      . s.ssmuse.dot legacy
+      . s.ssmuse.dot devtools pgi9xx rmnlib-dev
+      export RMN=rmn_014_rc1
+      . s.ssmuse.dot ENV/d/x/modelutils/modelutils_1.3.0-b10-pgi
+      export COMPILE='r.compile -src'
+      :;;
+
+   intel13sp1u2)
+      if [[ ${__PLAT__} != ubuntu-12.04-amd64-64 ]];then
+         echo "Compiler ${__COMP__} must be used on platform ubuntu-12.04-amd64-64"
+	 return
+      fi
+      . ssmuse-sh \
+         -d hpcs/201402/02/base\
+         -d hpcs/201402/02/intel13sp1u2\
+         -d rpn/libs/15.2
+	 export RMN=rmn_015.2
+	 # A confirmer avec Stephane Chamberland
+	 . s.ssmuse.dot ENV/d/x/modelutils/modelutils_1.3.0-rc3
+	 export COMPILE='s.compile -src'
+	 export FFLAGS_INTEL='-fp-model source'
+      :;;
+
+   *)
+      echo
+      echo "!!!!!!!!! ERROR !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"
+      echo "   Unsuported compiler ${__COMP__}"
+      echo "!!!!!!!!! ERROR !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"
+      :;;
+esac      

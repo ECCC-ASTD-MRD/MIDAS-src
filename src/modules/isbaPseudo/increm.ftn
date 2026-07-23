@@ -1,0 +1,272 @@
+***
+*
+*     ID: INCREM
+*
+*     AUTHOR: Louis-Philippe Crevier, CMDN
+*
+*     BIRTHDATE: March 2001
+*
+*     LANGAGE: FORTRAN
+*
+*     OBJECT: Apply increments to surface fields.
+*             
+*     PART OF "SEQUENTIAL ANALYSIS OF SURFACE VARIABLES" PACKAGE
+*
+*     REVISION: 1.2
+*
+***
+
+*     Include macro definitions
+*     -------------------------
+#include "defs.cdk"
+
+
+      SUBROUTINE INCREM ( NI, NJ, grid )
+
+      IMPLICIT NONE
+
+
+*     Input arguments
+*     ---------------
+
+*     ni, nj -> Array size
+
+      INTEGER ni, nj
+      INTEGER grid(3)
+
+      INTEGER hourinc
+      parameter ( hourinc = -1 )
+
+
+*     Output arguments
+*     ----------------
+*     No output arguments for this subroutine
+
+
+*     Internal variables
+*     ------------------
+
+      INTEGER i, j
+      INTEGER lip1(2),lip2(2),lip3(2)
+      INTEGER nk,nii,njj,nkk
+
+      PARAMETER (nk=1)
+
+*     %% File identifiers %%
+#include "iounits.cdk"
+
+
+*     %% Standard file library variables %%
+      CHARACTER*4  nomvar
+      CHARACTER*2  typvar
+      CHARACTER*1  grtyp
+      CHARACTER*12 etiket
+
+      INTEGER key, key1, key2, key3, key4
+      INTEGER ier,fnom,number,fstouv,IABT
+      INTEGER date,deet
+      INTEGER npas,nbits,datyp,ip1,ip2,ip3
+      INTEGER ig1,ig2,ig3,ig4,swa,lng,dltf,ubc
+      INTEGER extra1,extra2,extra3,fstprm,fstlir
+      INTEGER fstfrm,fstinf,inf,npak,fstecr
+
+      EXTERNAL fnom, fstouv, fstinf, fstprm, fstlir, fstecr
+
+
+*     %% Define variable-size arrays to be allocated later %%
+      REAL, allocatable, dimension(:,:) :: i0s
+      REAL, allocatable, dimension(:,:) :: i0d
+      REAL, allocatable, dimension(:,:) :: i1s
+      REAL, allocatable, dimension(:,:) :: i1d
+      REAL, allocatable, dimension(:,:) :: t1
+      REAL, allocatable, dimension(:,:) :: t2
+      REAL, allocatable, dimension(:,:) :: w1
+      REAL, allocatable, dimension(:,:) :: w2
+      REAL, allocatable, dimension(:,:) :: work
+
+
+*     %% Data initialization %%
+      DATA npak/-16/
+
+
+
+* ------------------------------------------------------------------
+* ==================================================================
+*     Begin subprogram processing
+* ==================================================================
+* ------------------------------------------------------------------
+
+
+* ==================================================================
+*     Header info
+* ==================================================================
+
+      call SUBLBL ( 'e', 'incrementation' )
+
+
+* ==================================================================
+*     Allocate memory
+* ==================================================================
+
+      allocate( i0s(ni,nj) )
+      allocate( i0d(ni,nj) )
+      allocate( i1s(ni,nj) )
+      allocate( i1d(ni,nj) )
+      allocate( t1(ni,nj) )
+      allocate( t2(ni,nj) )
+      allocate( w1(ni,nj) )
+      allocate( w2(ni,nj) )
+      allocate( work(ni,nj) )
+
+
+* ==================================================================
+*     Read all necessary variables from input file
+* ==================================================================
+
+      call READFLD ( 'I0', iunincr, ni, nj, grid, 1, -1, hourinc, 1, 
+     *               .true., i0s, key1, 0, 0.0, 0.0, __L, __F )
+
+      call READFLD ( 'I0', iunincr, ni, nj, grid, 1, -1, hourinc, 2, 
+     *               .true., i0d, key2, 0, 0.0, 0.0, __L, __F )
+
+      call READFLD ( 'I1', iunincr, ni, nj, grid, 1, -1, hourinc, 1, 
+     *               .true., i1s, key3, 1, 0.0, 1.0, __L, __F )
+
+      call READFLD ( 'I1', iunincr, ni, nj, grid, 1, -1, hourinc, 2, 
+     *               .true., i1d, key4, 1, 0.0, 1.0, __L, __F )
+
+
+* ==================================================================
+*     Read all necessary variables from history file
+* ==================================================================
+
+      call READFLD ( 'Y1', iuninout, ni, nj, grid, 1, -1, -1, -1,
+     *               .false., t1, key, 0, 0.0, 0.0, __L, __F )
+
+      call READFLD ( 'Y2', iuninout, ni, nj, grid, 1, -1, -1, -1, 
+     *               .false., t2, key, 0, 0.0, 0.0, __L, __F )
+
+      call READFLD ( 'Y3', iuninout, ni, nj, grid, 1, -1, -1, -1, 
+     *               .false., w1, key, 1, -1.0, 1.0, __L, __F )
+
+      call READFLD ( 'Y4', iuninout, ni, nj, grid, 1, -1, -1, -1, 
+     *               .false., w2, key, 1, -1.0, 1.0, __L, __F )
+
+
+* ==================================================================
+*     Increment fields
+* ==================================================================
+
+*     ------------------------------------------------------------
+*      Increment surface temperature
+*     ------------------------------------------------------------
+
+      i0s(:,:) = i0s(:,:) + t1(:,:)
+
+*     ------------------------------------------------------------
+*      Increment deep temperature
+*     ------------------------------------------------------------
+
+      i0d(:,:) = i0d(:,:) + t2(:,:)
+
+*     ------------------------------------------------------------
+*      Increment surface soil water content
+*     ------------------------------------------------------------
+      
+      DO i=1,ni
+         DO j=1,nj
+            i1s(i,j) = i1s(i,j) + w1(i,j)
+            if (i1s(i,j).gt.1.0) then
+               write(*,*) 'surface', i, j, i1s(i,j), w1(i,j)
+               call CLNEXT ( 41, __L, __F, 'surface')
+            end if
+            if (i1s(i,j).lt.-1.0e5) then
+               write(*,*) 'surface', i, j, i1s(i,j), w1(i,j)
+               call CLNEXT ( 42, __L, __F, 'surface')
+            end if
+         END DO
+      END DO
+
+*    ------------------------------------------------------------
+*     Increment deep soil water content
+*    ------------------------------------------------------------
+
+      DO i=1,ni
+         DO j=1,nj
+            i1d(i,j) = i1d(i,j) + w2(i,j)
+            if (i1d(i,j).gt.1.0) then
+               write(*,*) 'deep', i, j, i1d(i,j), w2(i,j)
+               call CLNEXT ( 41, __L, __F, 'deep')
+            end if
+            if (i1d(i,j).lt.-1.0e5) then
+               write(*,*) 'deep', i, j, i1d(i,j), w2(i,j)
+               call CLNEXT ( 42, __L, __F, 'deep')
+            end if
+         END DO
+      END DO
+
+* ==================================================================
+*     Write the incremented fields to output file
+*
+*     Modify the date of each field so that it reflects the date 
+*     of validity instead of the date of origin. 
+* ==================================================================
+
+      ier = FSTPRM(key1,date,deet,npas,nii,njj,nkk,nbits,datyp,ip1,
+     1     ip2,ip3,typvar,nomvar,etiket,grtyp,ig1,ig2,ig3,ig4,
+     2     swa,lng,dltf,ubc,extra1,extra2,extra3)
+
+      call INCDAT ( date, date, npas*deet/3600 )
+
+      call WRITFLD ( iunout, 'I0', i0s, work,
+     *               date, ni, nj, 1, 1, .true.,
+     *               grtyp, grid, __L, __F )
+
+      ier = FSTPRM(key2,date,deet,npas,nii,njj,nkk,nbits,datyp,ip1,
+     1     ip2,ip3,typvar,nomvar,etiket,grtyp,ig1,ig2,ig3,ig4,
+     2     swa,lng,dltf,ubc,extra1,extra2,extra3)
+
+      call INCDAT ( date, date, npas*deet/3600 )
+      
+      call WRITFLD ( iunout, 'I0', i0d, work,
+     *               date, ni, nj, 1, 2, .true.,
+     *               grtyp, grid, __L, __F )
+
+      ier = FSTPRM(key3,date,deet,npas,nii,njj,nkk,nbits,datyp,ip1,
+     1     ip2,ip3,typvar,nomvar,etiket,grtyp,ig1,ig2,ig3,ig4,
+     2     swa,lng,dltf,ubc,extra1,extra2,extra3)
+
+      call INCDAT ( date, date, npas*deet/3600 )
+
+      call WRITFLD ( iunout, 'I1', i1s, work,
+     *               date, ni, nj, 1, 1, .true.,
+     *               grtyp, grid, __L, __F )
+
+      ier = FSTPRM(key4,date,deet,npas,nii,njj,nkk,nbits,datyp,ip1,
+     1     ip2,ip3,typvar,nomvar,etiket,grtyp,ig1,ig2,ig3,ig4,
+     2     swa,lng,dltf,ubc,extra1,extra2,extra3)
+
+      call INCDAT ( date, date, npas*deet/3600 )
+
+      call WRITFLD ( iunout, 'I1', i1d, work,
+     *               date, ni, nj, 1, 2, .true.,
+     *               grtyp, grid, __L, __F )
+
+
+* ==================================================================
+*     Deallocate memory
+* ==================================================================
+
+      deallocate ( i0s, i0d, i1s, i1d )
+      deallocate ( t1, t2, w1, w2 )
+      deallocate ( work )
+
+
+* ==================================================================
+*     Footer info
+* ==================================================================
+
+      call SUBLBL ( 's', 'incrementation' )
+
+      return
+      END

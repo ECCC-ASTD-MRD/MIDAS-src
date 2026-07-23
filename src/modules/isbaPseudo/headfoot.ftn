@@ -1,0 +1,89 @@
+***
+*
+*     ID: HEADFOOT
+*
+*     AUTHOR: Louis-Philippe Crevier, CMDN
+*
+*     BIRTHDATE: March 2001
+*
+*     LANGAGE: FORTRAN
+*
+*     OBJECT: Call EXDEB / EXFIN as appropriate
+*             
+*     PART OF "SEQUENTIAL ANALYSIS OF SURFACE VARIABLES" PACKAGE
+*
+*     REVISION: 1.2
+*
+*     Version 2.5: A. Patoine (novembre 2013)
+*                  On enleve traitement de la version juge initile
+*
+*                  A. PLante (decembre 2015)
+*                  Correction d'un bug revele par compilateur intel :
+*                  Le character d'entree ne doit par etre modifie car
+*                  l'argument passe par l'usager peut etre une constante
+*                  comme par exemple call headfoot ("e")
+*
+***
+
+*     Include macro definitions
+*     -------------------------
+#include "defs.cdk"
+
+
+      SUBROUTINE HEADFOOT ( F_s_S )
+
+      IMPLICIT NONE
+
+
+*     Input arguments
+*     ---------------
+
+*     F_s_S -> Identifier to select message format
+
+      CHARACTER(len=1), intent(in) :: F_s_S
+
+
+*     Internal variables
+*     ------------------
+
+      CHARACTER*256 version
+      character(len=1) s_S
+      INTEGER b, ier
+
+      INTEGER EXDB, EXFIN
+      EXTERNAL EXDB, EXFIN
+
+      version="VERSION_NUMBER_TO_SUBSTITUTE"
+      s_S=F_s_S
+
+* ------------------------------------------------------------------
+* ==================================================================
+*     Begin subprogram processing
+* ==================================================================
+* ------------------------------------------------------------------
+
+* ==================================================================
+*     Select message format and print it
+* ==================================================================
+
+      CALL LOW2UP ( s_S, s_S )
+
+      if ( s_S(1:1) .eq. 'E' ) then
+         ier = EXDB ( _PROG_NAME, version, 'NON' )
+      else if ( s_S(1:1) .eq. 'S' ) then
+         ier = EXFIN ( _PROG_NAME, 'OK', 'NON' )
+      else if ( s_S(1:1) .eq. 'C' ) then
+         ier = EXFIN ( _PROG_NAME, 'ERROR', 'NON' )
+      else
+         write(*,666) s_S
+      end if
+
+
+* ==================================================================
+*     Formats
+* ==================================================================
+ 666  format(/,'I DON''T KNOW MY HEAD FROM MY FOOT WITH "',A,'"!?!',/)
+ 
+      return
+
+      END

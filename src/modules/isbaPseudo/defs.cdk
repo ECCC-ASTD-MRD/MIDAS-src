@@ -1,0 +1,6 @@
+
+#define _PROG_NAME 'd.isba.pseudo'
+
+#define __F __FILE__
+
+#define __L __LINE__

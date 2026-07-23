@@ -1,0 +1,119 @@
+      module glb_param
+      
+         integer, public, save :: convip_mode
+      
+      end module glb_param
+
+***
+*
+*     ID: PSEUDO
+*
+*     AUTHOR: Louis-Philippe Crevier, CMDN
+*
+*     BIRTHDATE: March 2001
+*
+*     LANGAGE: FORTRAN
+*
+*     OBJECT: Main program of the sequential analysis package
+*
+*     PART OF "SEQUENTIAL ANALYSIS OF SURFACE VARIABLES" PACKAGE
+*
+*     REVISION: 1.2
+*
+*     LATEST MODIFICATIONS:
+*
+*        Jan 8 2002: - move to fortran 90 allocatable arrays
+*                    - add division by 0 protection on rejection
+*                      factors
+*                    - add seventh rejection factor
+*                    - generalisation to global case
+*
+*
+*        April 2008, version 2.4, Andre Plante, support to new ip1 encoding
+***
+
+*     Include macro definitions
+*     -------------------------
+#include "defs.cdk"
+
+
+      PROGRAM PSEUDO
+
+      IMPLICIT NONE
+
+
+*     Internal variables
+*     ------------------
+
+      LOGICAL REJ_TT
+
+      INTEGER ni, nj, ier
+      INTEGER grid(3)
+
+      INTEGER level, hourmod
+
+      REAL mgrej, wsrej, wfrej, prrej, uvrej, virej
+      REAL hourgmt
+
+*     %% File identifiers %%
+#include "iounits.cdk"
+
+*     %% Etiket common %%
+#include "etiket.cdk"
+
+
+* ------------------------------------------------------------------
+* ==================================================================
+*     Begin program processing
+* ==================================================================
+* ------------------------------------------------------------------
+
+
+* ==================================================================
+*     Header info
+* ==================================================================
+
+      call HEADFOOT ( 'E' )
+
+
+* ==================================================================
+*     Process command-line arguments. Open file. 
+*     Determine grid size to use throughout program.
+* ==================================================================
+      call INITF ( ni, nj, grid,
+     *             mgrej, wsrej, wfrej, prrej, uvrej, virej,
+     *             level, hourmod, 
+     *             hourgmt, REJ_TT )
+
+
+* ==================================================================
+*     Calculate rejection factors. Store rejection factors in 
+*     history file.
+* ==================================================================
+      call REJECT ( ni, nj, grid,
+     *              mgrej, wsrej, wfrej, prrej, uvrej, virej,
+     *              level, hourmod )
+
+
+* ==================================================================
+*     Read rejection factors and calculate temperature and soil
+*     water increments to apply to surface fields. Store increments
+*     in output file.
+* ==================================================================
+      call ANAL ( ni, nj, grid,
+     *            level, hourmod, 
+     *            hourgmt, REJ_TT )
+
+
+* ==================================================================
+*     Apply increments to surface fields.
+* ==================================================================
+      call INCREM ( ni, nj, grid )
+
+* ==================================================================
+*     Exit nicely
+* ==================================================================
+
+      call QUITTE (0)
+
+      END

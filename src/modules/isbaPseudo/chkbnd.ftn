@@ -1,0 +1,173 @@
+***
+*
+*     ID: INCREM
+*
+*     AUTHOR: Louis-Philippe Crevier, CMDN
+*
+*     BIRTHDATE: April 2001
+*
+*     LANGAGE: FORTRAN
+*
+*     OBJECT: Test bounds of array values.
+*             
+*     PART OF "SEQUENTIAL ANALYSIS OF SURFACE VARIABLES" PACKAGE
+*
+*     REVISION: 
+*
+*     Andre Plante et Stephane Belair : 
+*        29 Oc 2015 Add test on epsilon for A. Modif value like
+*        it is done for B.
+*
+***
+
+*     Include macro definitions
+*     -------------------------
+#include "defs.cdk"
+
+
+      INTEGER FUNCTION CHKBND ( FIELD, NI, NJ, bndtyp, A, B, epsilon )
+
+      IMPLICIT NONE
+
+
+*     Input arguments
+*     ---------------
+
+*     ni, nj -> Array size
+
+      INTEGER ni, nj, bndtyp
+
+      REAL FIELD(NI, NJ), A, B, epsilon
+
+*     Output arguments
+*     ----------------
+*     No output arguments for this function
+
+
+*     Internal variables
+*     ------------------
+
+      INTEGER i, j
+
+      REAL valmax
+
+
+* ------------------------------------------------------------------
+* ==================================================================
+*     Begin function processing
+* ==================================================================
+* ------------------------------------------------------------------
+
+
+* ==================================================================
+*     Determine bound check type and proceed
+* ==================================================================
+
+      CHKBND = 1
+
+      if ( bndtyp .eq. 1 ) then
+
+*    ------------------------------------------------------------
+*     Type 1: Both upper and lower bounds are checked
+*    ------------------------------------------------------------
+
+         write(*,561) A, B
+         
+         valmax = 0.
+
+         DO i=1,ni
+            DO j=1,nj
+
+            if (FIELD(i,j) .gt. B .and. FIELD(i,j) .le. B+epsilon ) then
+*              write(*,578) i,j,FIELD(i,j)
+               if ( FIELD(i,j) - B .gt. valmax ) valmax = FIELD(i,j) - B
+               FIELD(i,J) = B
+            endif
+
+            if (FIELD(i,j) .lt. A .and. FIELD(i,j) .ge. A-epsilon ) then
+               if ( A - FIELD(i,j) .gt. valmax ) valmax = A - FIELD(i,j)
+               FIELD(i,J) = A
+            endif
+
+            if ( FIELD(i,j) .lt. A .or. FIELD(i,j) .gt. B ) then
+               write(*,565)
+               write(*,577) i,j,FIELD(i,j)
+               CHKBND = -1
+               return
+            end if
+
+            END DO
+         END DO
+
+         if ( valmax .gt. 0. ) write(*,579) valmax
+         write(*,566)
+
+      else if ( bndtyp .eq. 2 ) then
+
+*    ------------------------------------------------------------
+*     Type 2: Only lower bound is checked
+*    ------------------------------------------------------------
+
+         write(*,562) A
+
+         DO i=1,ni
+            DO j=1,nj
+               if ( FIELD(i,j) .lt. A ) then
+                  write(*,565)
+                  write(*,577) i,j,FIELD(i,j)
+                  CHKBND = -1
+                  return
+               end if
+            END DO
+         END DO
+
+         write(*,566)
+
+      else if ( bndtyp .eq. 3 ) then
+
+*    ------------------------------------------------------------
+*     Type 3: Only upper bound is checked
+*    ------------------------------------------------------------
+
+         write(*,563) B
+
+         DO i=1,ni
+            DO j=1,nj
+               if ( FIELD(i,j) .gt. B ) then
+                  write(*,565)
+                  write(*,577) i, j, FIELD(i,j)
+                  CHKBND = -1
+                  return
+               end if
+            END DO
+         END DO
+
+         write(*,566)
+
+      else
+
+*    ------------------------------------------------------------
+*     Type 0: No checking is performed
+*    ------------------------------------------------------------
+
+         write(*,564)
+
+      end if
+
+* ==================================================================
+*     Formats
+* ==================================================================
+ 561  format('  Checking that field is between ',e15.8,
+     *       ' and ',e15.8,' ... ',$)
+ 562  format('  Checking that field is greater than ',e15.8,' ... ',$ )
+ 563  format('  Checking that field is less than ',e15.8,' ... ',$ )
+ 564  format('  No bound checking performed for this field')
+ 565  format(' nope!')
+ 566  format(' ok!')
+ 577  format('  Value at point i=',i5,' j=',i5,' is ',e15.8)
+ 578  format('  Correcting value at point i=',i5,' j=',i5,' is ',e15.8)
+ 579  format('  Maximum correction was ',e15.8)
+      
+      return
+
+      END

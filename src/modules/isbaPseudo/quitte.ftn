@@ -1,0 +1,92 @@
+***
+*
+*     ID: QUITTE
+*
+*     AUTHOR: Louis-Philippe Crevier, CMDN
+*
+*     BIRTHDATE: March 2001
+*
+*     LANGAGE: FORTRAN
+*
+*     OBJECT: Close files and print ID footer. Exit program.
+*             
+*     PART OF "SEQUENTIAL ANALYSIS OF SURFACE VARIABLES" PACKAGE
+*
+*     REVISION: 1.2
+*
+***
+
+*     Include macro definitions
+*     -------------------------
+#include "defs.cdk"
+
+
+      SUBROUTINE QUITTE ( ERRCODE )
+
+      IMPLICIT NONE
+
+
+*     Input arguments
+*     ---------------
+
+*     ERRCODE -> exit signal to issue upon program exit
+
+      INTEGER ERRCODE
+
+
+*     Output arguments
+*     ----------------
+*     No output arguments for this subroutine
+
+
+*     Internal variables
+*     ------------------
+
+*     %% Standard file library variables %%
+      INTEGER ier
+      INTEGER fstfrm
+
+      EXTERNAL fstfrm
+
+
+*     %% File identifiers %%
+#include "iounits.cdk"
+
+* ------------------------------------------------------------------
+* ==================================================================
+*     Begin subprogram processing
+* ==================================================================
+* ------------------------------------------------------------------
+
+
+* ==================================================================
+*     Close files and print ID footer. Exit program.
+* ==================================================================
+
+*      call FLUSH(6)
+
+      write(*,444) 
+
+      ier = FSTFRM(iunin)
+      ier = FSTFRM(iunincr)
+      ier = FSTFRM(iuninout)
+      ier = FSTFRM(iunout)
+
+      write(*,445)
+
+      if ( ERRCODE .eq. 0 ) then
+         call HEADFOOT ( 'S' )
+      else
+         call HEADFOOT ( 'C' )
+      end if
+
+      call EXIT(ERRCODE)
+
+
+* ==================================================================
+*     Formats
+* ==================================================================
+ 444  format('Closing files... ',/)
+ 445  format(/,'Files closed!',/)
+
+      END
