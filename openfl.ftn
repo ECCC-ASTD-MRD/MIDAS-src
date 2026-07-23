@@ -1,0 +1,116 @@
+***
+*
+*     ID: OPENFL
+*
+*     AUTHOR: Louis-Philippe Crevier, CMDN
+*
+*     BIRTHDATE: MAY 2001
+*
+*     LANGAGE: FORTRAN
+*
+*     OBJECT: Open file and check its integrity.
+*             
+*     PART OF "SEQUENTIAL ANALYSIS OF SURFACE VARIABLES" PACKAGE
+*
+*     REVISION: 1.2
+*
+***
+
+*     Include macro definitions
+*     -------------------------
+#include "defs.cdk"
+
+
+      SUBROUTINE OPENFL ( iun, fname, exist, line, filen )
+
+      IMPLICIT NONE
+
+
+*     Input arguments
+*     ---------------
+
+      CHARACTER*(*) fname
+      CHARACTER*(*) filen
+
+      INTEGER iun, line
+
+      LOGICAL exist
+
+
+*     Output arguments
+*     ----------------
+*     No output arguments for this subroutine
+
+
+*     Internal variables
+*     ------------------
+
+      integer b
+
+*     %% Standard file library variables %%
+      INTEGER ier
+      INTEGER fnom, fstouv
+
+      EXTERNAL fnom, fstouv
+
+
+*     %% Function to determine file type %%
+      integer kind, wkoffit 
+
+      external wkoffit 
+
+
+* ------------------------------------------------------------------
+* ==================================================================
+*     Begin subprogram processing
+* ==================================================================
+* ------------------------------------------------------------------
+
+* ==================================================================
+*     Write field
+* ==================================================================
+
+      b=index(fname,' ')-1
+
+      write(*,666) fname(1:b)
+
+      kind = wkoffit(fname) 
+
+      PRINT *, 'WKOFFIT=',kind
+
+      if ( (kind.ne.33 .and. kind.gt.1) .or. (kind.eq.-1) ) then
+         call CLNEXT(22, line, filen, fname(1:b))
+      else if ( kind .eq. -2 ) then
+         call CLNEXT(23, line, filen, fname(1:b))
+      else if ( kind .eq. -3 .and. exist ) then
+         call CLNEXT(20, line, filen, fname(1:b))
+      else if ( kind .eq. -3 .and. .not. exist ) then
+         write(*,556)
+      else if ( kind .eq. 1 .and. .not. exist ) then
+         call CLNEXT(21, line, filen, fname(1:b))
+      else if ( kind .eq. 33 ) then
+         write(*,555)
+      else
+         call CLNEXT(30, line, filen, 'wkoffit')
+      end if
+
+      ier = FNOM( iun,fname,'STD+RND',0 )
+      if (ier.lt.0) call CLNEXT(15, line, filen, fname(1:b))
+      ier = FSTOUV( iun,'STD+RND' )
+      if (ier.lt.0) call CLNEXT(15, line, filen, fname(1:b))
+
+      write(*,667) fname(1:b), iun
+
+
+* ==================================================================
+*     Formats
+* ==================================================================
+
+ 555  format(' File was found and is RPN98 standard file')
+ 556  format(' File was not found and will be created')
+
+ 666  format(' Trying file [',a,']')
+ 667  format(' File [',a,'] opened on unit ',i2,/)
+
+      return
+      END

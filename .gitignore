@@ -1,0 +1,11 @@
+*~
+*.f
+*.f90
+*.o
+*.mod
+isba.pseudo
+isba-pseudo
+isba-pseudo*ssm
+log*
+*html
+

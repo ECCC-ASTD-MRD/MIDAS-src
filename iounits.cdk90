@@ -1,0 +1,47 @@
+!**
+!
+!     ID: IOUNITS
+!
+!     AUTHOR: Louis-Philippe Crevier, CMDN
+!
+!     BIRTHDATE: March 2001
+!
+!     LANGAGE: FORTRAN
+!
+!     OBJECT: Define file descriptors
+!             
+!     PART OF "SEQUENTIAL ANALYSIS OF SURFACE VARIABLES" PACKAGE
+!
+!**
+
+! ==================================================================
+!     File descriptor definitions 
+! ==================================================================
+
+!    ------------------------------------------------------------
+!     Input file
+!    ------------------------------------------------------------
+
+      INTEGER iunin
+      PARAMETER (iunin=51)
+
+!    ------------------------------------------------------------
+!     File containing fields to increment
+!    ------------------------------------------------------------
+
+      INTEGER iunincr
+      PARAMETER (iunincr=52)
+
+!    ------------------------------------------------------------
+!     History file
+!    ------------------------------------------------------------
+
+      INTEGER iuninout
+      PARAMETER (iuninout=53)
+
+!    ------------------------------------------------------------
+!     Output file for incremented fields
+!    ------------------------------------------------------------
+
+      INTEGER iunout
+      PARAMETER (iunout=54)

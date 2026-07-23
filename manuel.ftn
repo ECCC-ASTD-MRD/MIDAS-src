@@ -1,0 +1,113 @@
+***
+*
+*     ID: MANUEL
+*
+*     AUTHOR: Louis-Philippe Crevier, CMDN
+*
+*     BIRTHDATE: May 2001
+*
+*     LANGAGE: FORTRAN
+*
+*     OBJECT: Close files and print ID footer. Exit program.
+*             
+*     PART OF "SEQUENTIAL ANALYSIS OF SURFACE VARIABLES" PACKAGE
+*
+*     REVISION: 1.2
+*
+***
+
+*     Include macro definitions
+*     -------------------------
+#include "defs.cdk"
+
+
+      SUBROUTINE MANUEL ( ERRCODE )
+
+      IMPLICIT NONE
+
+
+*     Input arguments
+*     ---------------
+
+*     ERRCODE -> exit signal to issue upon program exit
+
+      INTEGER ERRCODE
+
+
+*     Output arguments
+*     ----------------
+*     No output arguments for this subroutine
+
+
+*     Internal variables
+*     ------------------
+
+*     %% Standard file library variables %%
+      INTEGER ier
+      INTEGER fstfrm, EXFIN
+
+      EXTERNAL fstfrm, EXFIN
+
+
+*     %% File identifiers %%
+#include "iounits.cdk"
+
+
+* ------------------------------------------------------------------
+* ==================================================================
+*     Begin subprogram processing
+* ==================================================================
+* ------------------------------------------------------------------
+
+
+* ==================================================================
+*     Close files and print ID footer. Exit program.
+* ==================================================================
+
+      write(*,999)
+ 
+      write(*,333) 
+
+      if ( ERRCODE .eq. 0 ) then
+         call HEADFOOT ( 'S' )
+      else
+         call HEADFOOT ( 'C' )
+      end if
+
+      call EXIT(ERRCODE)
+
+* ==================================================================
+*     Formats
+* ==================================================================
+
+ 333  format(/,
+     *   x,'Sequential analysis module',/,/,
+     *   x,'Command-line arguments :: ',/,/,
+     *   x,5x,'Mandatory keys:',/,/,
+     *   x,5x,'-isrc     [Input file name]',/,
+     *   x,5x,'-ii0i1    [File containing fields I0/I1]',/,
+     *   x,5x,'-ohist    [History file name]',/,
+     *   x,5x,'-oi0i1    [Incremented field file name]',/,
+     *   x,5x,'-etik     [Etiket to apply to output fields]',/,/,
+     *   x,5x,'Optional keys:',/,/,
+     *   x,5x,'-mgrej    [real value (>0.0), '
+     *   'land/water mask critical value]',/,
+     *   x,5x,'-wsrej    [real value (>0.0), '
+     *   'snow mass critical value in kg m-2]',/,
+     *   x,5x,'-wfrej    [real value (>0.0), '
+     *   'soil frozen water critical value in m3 m-3]',/,
+     *   x,5x,'-prrej    [real value (>0.0), '
+     *   'precipitation critical value in m]',/,
+     *   x,5x,'-uvrej    [real value (>0.0), '
+     *   'wind speed critical value in m/s]',/,
+     *   x,5x,'-hourgmt  [real value (>0.0), hour of pseudo-analysis]',/,
+     *   x,5x,'-level    [integer value (>0), '
+     *   'surface field model level]',/,
+     *   x,5x,'-hourmod  [integer value (>0), model time]',/,/,
+     *   x,5x,'-rejectI0 [YES/NO, apply rejection ',
+     *   'mask to I0 increments (default: YES) ]',/,
+     *   /)
+ 999  format(/,60('*'),/,'*',27x,'Help',
+     *       27x,'*',/,60('*'),/)
+
+      END
