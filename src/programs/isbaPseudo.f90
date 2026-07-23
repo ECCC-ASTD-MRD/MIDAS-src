@@ -21,7 +21,7 @@ program midas_isbaPseudo
   !
   !           --
   !
-  !:Synopsis: Below is a summary of the ``energyNorm`` program calling sequence:
+  !:Synopsis: Below is a summary of the ``isbaPseudo`` program calling sequence:
   !
   !           - **Initial setups:**
   !
