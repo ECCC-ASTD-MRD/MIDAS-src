@@ -105,10 +105,10 @@ program midas_isbaPseudo
   real    :: virej ! threshold for daylight corrections (default: 750)
   real    :: hourgmt ! Hour of the day of the valid analysis date (default: 0)
   character(len=12) :: etiket ! etiket of the output files (default: 'ETIKET')
-  logical :: rejectio ! When '.false.', apply only the first rejection criteria (default: .true.)
+  logical :: rejection ! When '.false.', apply only the first rejection criteria (default: .true.)
   namelist /namIsbaPseudo/ inputPseudoAnal, inputIncrements, outputPseudoAnal, outputHistory, etiket, &
                            hourmod, level, wsrej, wfrej, prrej, uvrej, virej, hourgmt, &
-                           rejectio
+                           rejection
 
   call ver_printNameAndVersion('isbaPseudo','Compute the ISBA pseudo-analysis procedure')
 
@@ -142,7 +142,7 @@ program midas_isbaPseudo
   uvrej = 7.5
   virej = 750.0
   hourgmt = 0
-  rejectio = .true.
+  rejection = .true.
   if (utl_isNamelistPresent('namIsbaPseudo', './flnml')) then
     call rti_tmg_start(181,'low-level--readNML')
     read(utl_flnml, nml = namIsbaPseudo, iostat = ierr)
@@ -158,7 +158,7 @@ program midas_isbaPseudo
 
   call isba_processing(inputPseudoAnal, inputIncrements,outputPseudoAnal, outputHistory, &
                        wsrej, wfrej, prrej, uvrej, virej, level, hourmod, hourgmt,       &
-                       rejectio, etiket)
+                       rejection, etiket)
 
   call rti_printTime()
   call rti_tmg_stop(0)

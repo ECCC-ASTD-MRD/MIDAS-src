@@ -32,7 +32,7 @@ contains
   !--------------------------------------------------------------------------
   subroutine isba_processing(inputPseudoAnal, inputIncrements, outputPseudoAnal, outputHistory, &
                              wsrej, wfrej, prrej, uvrej, virej, level, hourmod, hourgmt,        &
-                             rejectio, etiket)
+                             rejection, etiket)
     !
     !  :Purpose: Calculate the rejection factor for all points on the
     !            grid. Store the result in history file.
@@ -44,15 +44,15 @@ contains
     character(len=*), intent(in) :: inputIncrements  ! filename of the previous increments
     character(len=*), intent(in) :: outputPseudoAnal ! filename for the new I0 and I1 fields
     character(len=*), intent(in) :: outputHistory    ! filename of the history file
-    real,             intent(in) :: wsrej    ! threshold for snow or ice presence
-    real,             intent(in) :: wfrej    ! threshold for frozen soil
-    real,             intent(in) :: prrej    ! threshold for precipitation preceding or following the analysis time
-    real,             intent(in) :: uvrej    ! threshold for low-level winds
-    real,             intent(in) :: virej    ! threshold for daylight corrections
-    integer,          intent(in) :: level    ! ip1 value of the surface fields
-    integer,          intent(in) :: hourmod  ! value of 'ip2' for input fields
-    real,             intent(in) :: hourgmt  ! Hour of the day of the valid analysis date (default: 0)
-    logical,          intent(in) :: rejectio ! When '.false.', apply only the first rejection criteria (default: .true.)
+    real,             intent(in) :: wsrej     ! threshold for snow or ice presence
+    real,             intent(in) :: wfrej     ! threshold for frozen soil
+    real,             intent(in) :: prrej     ! threshold for precipitation preceding or following the analysis time
+    real,             intent(in) :: uvrej     ! threshold for low-level winds
+    real,             intent(in) :: virej     ! threshold for daylight corrections
+    integer,          intent(in) :: level     ! ip1 value of the surface fields
+    integer,          intent(in) :: hourmod   ! value of 'ip2' for input fields
+    real,             intent(in) :: hourgmt   ! Hour of the day of the valid analysis date (default: 0)
+    logical,          intent(in) :: rejection ! When '.false.', apply only the first rejection criteria (default: .true.)
     character(len=*), intent(in) :: etiket   ! etiket of the output field
 
     ! Locals:
@@ -79,7 +79,7 @@ contains
                      level, hourmod, iunin, inputPseudoAnal, &
                      iunhist, outputHistory, etiket)
 
-    call isba_anal(ni, nj, grid, level, hourmod, hourgmt, rejectio,  &
+    call isba_anal(ni, nj, grid, level, hourmod, hourgmt, rejection, &
                    iunin, inputPseudoAnal, iunincr, inputIncrements, &
                    iunhist, outputHistory, etiket)
 
