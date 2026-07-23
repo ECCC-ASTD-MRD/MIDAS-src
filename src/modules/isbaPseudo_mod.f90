@@ -17,7 +17,7 @@ module isbaPseudo_mod
   private
 
   ! Public routines
-  public :: isba_reject, isba_anal, isba_increm
+  public :: isba_processing
 
   ! private interface
   interface readfld
@@ -26,6 +26,74 @@ module isbaPseudo_mod
   end interface readfld
 
 contains
+
+  !--------------------------------------------------------------------------
+  ! isba_processing
+  !--------------------------------------------------------------------------
+  subroutine isba_processing(inputPseudoAnal, inputIncrements, outputPseudoAnal, outputHistory, &
+                             wsrej, wfrej, prrej, uvrej, virej, level, hourmod, hourgmt,        &
+                             rejectio, etiket)
+    !
+    !  :Purpose: Calculate the rejection factor for all points on the
+    !            grid. Store the result in history file.
+    !
+    implicit none
+
+    ! Arguments:
+    character(len=*), intent(in) :: inputPseudoAnal  ! filename of the input file
+    character(len=*), intent(in) :: inputIncrements  ! filename of the previous increments
+    character(len=*), intent(in) :: outputPseudoAnal ! filename for the new I0 and I1 fields
+    character(len=*), intent(in) :: outputHistory    ! filename of the history file
+    real,             intent(in) :: wsrej    ! threshold for snow or ice presence
+    real,             intent(in) :: wfrej    ! threshold for frozen soil
+    real,             intent(in) :: prrej    ! threshold for precipitation preceding or following the analysis time
+    real,             intent(in) :: uvrej    ! threshold for low-level winds
+    real,             intent(in) :: virej    ! threshold for daylight corrections
+    integer,          intent(in) :: level    ! ip1 value of the surface fields
+    integer,          intent(in) :: hourmod  ! value of 'ip2' for input fields
+    real,             intent(in) :: hourgmt  ! Hour of the day of the valid analysis date (default: 0)
+    logical,          intent(in) :: rejectio ! When '.false.', apply only the first rejection criteria (default: .true.)
+    character(len=*), intent(in) :: etiket   ! etiket of the output field
+
+    ! Locals:
+    integer :: ni, nj ! dimensions of the input and output grids
+    integer :: iunin ! Input file
+    integer :: iunincr ! File containing fields to increment
+    integer :: iunhist ! History file
+    integer :: iunout ! Output file for incremented fields
+    integer :: grid(3) ! Grid definition
+
+    ! open input files
+    call openFile(inputPseudoAnal, iunin,   readonly = .true.)
+    call openFile(inputIncrements, iunincr, readonly = .true.)
+    ! open output files
+    call openFile(outputPseudoAnal, iunout,  readonly = .false.)
+    call openFile(outputHistory,    iunhist, readonly = .false.)
+
+    ! Copy the input tictic-tactac into each output file
+    call copyGridInformation(iunin, inputPseudoAnal, iunout, outputPseudoAnal, etiket, ni, nj, grid)
+    call copyGridInformation(iunin, inputPseudoAnal, iunhist, outputHistory, etiket)
+
+    call isba_reject(ni, nj, grid,                           &
+                     wsrej, wfrej, prrej, uvrej, virej,      &
+                     level, hourmod, iunin, inputPseudoAnal, &
+                     iunhist, outputHistory, etiket)
+
+    call isba_anal(ni, nj, grid, level, hourmod, hourgmt, rejectio,  &
+                   iunin, inputPseudoAnal, iunincr, inputIncrements, &
+                   iunhist, outputHistory, etiket)
+
+    call isba_increm(ni, nj, grid, iunincr, inputIncrements,           &
+                     iunout, outputPseudoAnal, iunhist, outputHistory, &
+                     etiket)
+
+    ! close all opened files
+    call closeFile(inputPseudoAnal, iunin)
+    call closeFile(inputIncrements, iunincr)
+    call closeFile(outputPseudoAnal, iunhist)
+    call closeFile(outputHistory, iunout)
+
+  end subroutine isba_processing
 
   !--------------------------------------------------------------------------
   ! isba_reject
@@ -1376,6 +1444,200 @@ contains
     deallocate ( t1, t2, w1, w2 )
 
   end subroutine isba_increm
+
+  !--------------------------------------------------------------------------
+  ! openFile (private)
+  !--------------------------------------------------------------------------
+  subroutine openFile(fileName, iun, readonly)
+    !
+    ! :Purpose: Helper to open a file and associate the IO unit
+    !
+    implicit none
+
+    ! Arguments:
+    character(len=*), intent(in) :: fileName ! name of the file to open
+    integer, intent(out) :: iun ! IO unit associated to the opened file
+    logical, intent(in) :: readonly ! Should the file be opened in read-only or read-write mode
+
+    ! Locals:
+    integer :: ier
+    character(len=20) :: mode
+
+    if (readonly) then
+      mode = 'STD+RND+OLD+R/O'
+    else
+      mode = 'STD+RND'
+    end if
+
+    iun = 0
+    ier = fnom(iun, fileName, trim(mode), 0)
+    if (ier < 0) call rti_abort('midas-isbaPseudo: The file ''' // trim(fileName) // ''' cannot be opened (error ' // str(ier) // 'by fnom')
+    ier = fstouv(iun, 'RND')
+    if (ier < 0) call rti_abort('midas-isbaPseudo: The file ''' // trim(fileName) // ''' cannot be opened (error ' // str(ier) // 'by fstouv')
+
+  end subroutine openFile
+
+  !--------------------------------------------------------------------------
+  ! closeFile (private)
+  !--------------------------------------------------------------------------
+  subroutine closeFile(fileName, iun)
+    !
+    ! :Purpose: Helper to close a file associated the IO unit
+    !
+    implicit none
+
+    ! Arguments:
+    character(len=*), intent(in) :: fileName ! name of the file to close
+    integer, intent(in) :: iun ! IO unit associated to the opened file
+
+    ! Locals:
+    integer :: ier
+
+    ier = fstfrm(iun)
+    if (ier < 0) call rti_abort('midas-isbaPseudo: The file ''' // trim(fileName) // ''' cannot be closed (error ' // str(ier) // 'by fstfrm')
+    ier = fclos(iun)
+    if (ier < 0) call rti_abort('midas-isbaPseudo: The file ''' // trim(fileName) // ''' cannot be closed (error ' // str(ier) // 'by fclose')
+
+  end subroutine closeFile
+
+  !--------------------------------------------------------------------------
+  ! copyGridInformation (private)
+  !--------------------------------------------------------------------------
+  subroutine copyGridInformation(iunin, inputFileName, iunout, outputFileName, &
+                                 etiket, ni_opt, nj_opt, grid_opt)
+    !
+    ! :Purpose: Copy the input grid in the output files
+    !
+    implicit none
+
+    ! Arguments:
+    integer, intent(in) :: iunin  ! IO unit associated to the input file
+    character(len=*), intent(in) :: inputFileName ! name of the input file
+    integer, intent(in) :: iunout ! IO unit associated to the output file
+    character(len=*), intent(in) :: outputFileName ! name of the output file
+    character(len=*), intent(in) :: etiket ! etiket to use when writing fields
+    integer, intent(out), optional :: ni_opt ! dimension of the input grid in the i-direction
+    integer, intent(out), optional :: nj_opt ! dimension of the input grid in the j-direction
+    integer, intent(out), optional :: grid_opt(3) ! Information about the grid
+
+    ! Locals:
+    integer :: grid(3)
+    integer :: ier, key
+    integer :: date,deet,ni,nj,nii,njj,nkk
+    integer :: npas,nbits,datyp,ip1,ip2,ip3
+    integer :: ig1,ig2,ig3,ig4,swa,lng,dltf,ubc
+    integer :: ig1a,ig2a,ig3a
+    integer :: extra1,extra2,extra3
+    character(len=2)  :: typvar
+    character(len=1)  :: grtyp, grtypfld
+    character(len=12) :: inputEtiket
+    character(len=4) :: nomvar
+    character(len=4), parameter :: nomvarInput = 'I2'
+    real :: work
+    real, allocatable :: gridfld(:,:)
+
+    key = FSTINF(iunin,ni,nj,nkk,-1,' ',-1,-1,-1,' ',nomvarInput)
+    if (key < 0) call rti_abort('midas-isbaPseudo: Cannot find ''' // trim(nomvarInput) // ''' in the file ''' // trim(inputFileName) // '''')
+
+    ier = FSTPRM(key,date,deet,npas,ni,nj,nkk,nbits,datyp,ip1,          &
+                 ip2,ip3,typvar,nomvar,inputEtiket,grtypfld,ig1a,ig2a,ig3a,ig4, &
+                 swa,lng,dltf,ubc,extra1,extra2,extra3)
+    if (ier < 0) call rti_abort('midas-isbaPseudo: Error ' // str(ier) // ' when calling ''fstprm'' for ''' // trim(nomvar) // ''' in the file ''' // trim(inputFileName) // '''')
+
+    grid(1) = ig1a
+    grid(2) = ig2a
+    grid(3) = ig3a
+
+    allocate( gridfld(ni,nj) )
+
+    if ( grtypfld.eq.'Z' ) then
+
+!    ------------------------------------------------------------
+!     Select and transfer '>>' and '^^' fields
+!    ------------------------------------------------------------
+
+      key = FSTINF(iunin,nii,njj,nkk,-1,' ',ig1a,ig2a,ig3a,' ','>>')
+      if (key < 0) call rti_abort('midas-isbaPseudo: Cannot find ''>>'' in the file ''' // trim(inputFileName) // '''')
+
+      ier = FSTPRM(key,date,deet,npas,nii,njj,nkk,nbits,datyp,ip1,          &
+                   ip2,ip3,typvar,nomvar,inputEtiket,grtyp,ig1,ig2,ig3,ig4, &
+                   swa,lng,dltf,ubc,extra1,extra2,extra3)
+      if (ier < 0) call rti_abort('midas-isbaPseudo: Error ' // str(ier) // ' when calling ''fstprm'' for ''>>'' in the file ''' // trim(inputFileName) // '''')
+
+      key = FSTLUK(gridfld,key,nii,njj,nkk)
+      if (key < 0) call rti_abort('midas-isbaPseudo: Error ' // str(key) // ' when calling ''fstluk'' for ''>>'' in the file ''' // trim(inputFileName) // '''')
+
+      ier = FSTECR(gridfld,work,-nbits,iunout,date,0,0, &
+                   ni,1,1,ip1,ip2,ip3,typvar,nomvar,etiket, &
+                   grtyp,ig1,ig2,ig3,ig4,1,.true.)
+      if (ier < 0) call rti_abort('midas-isbaPseudo: Error ' // str(ier) // ' when calling ''fstecr'' for ''>>'' in the file ''' // trim(outputFileName) // '''')
+
+
+      key = FSTINF(iunin,nii,njj,nkk,-1,' ',ig1a,ig2a,ig3a,' ','^^')
+      if (key < 0) call rti_abort('midas-isbaPseudo: Cannot find ''^^'' in the file ''' // trim(inputFileName) // '''')
+
+      ier = FSTPRM(key,date,deet,npas,nii,njj,nkk,nbits,datyp,ip1,     &
+                   ip2,ip3,typvar,nomvar,inputEtiket,grtyp,ig1,ig2,ig3,ig4, &
+                   swa,lng,dltf,ubc,extra1,extra2,extra3)
+      if (ier < 0) call rti_abort('midas-isbaPseudo: Error ' // str(ier) // ' when calling ''fstprm'' for ''^^'' in the file ''' // trim(inputFileName) // '''')
+
+      key = FSTLUK(gridfld,key,nii,njj,nkk)
+      if (key < 0) call rti_abort('midas-isbaPseudo: Error ' // str(key) // ' when calling ''fstluk'' for ''^^'' in the file ''' // trim(inputFileName) // '''')
+
+      ier = FSTECR(gridfld,work,-nbits,iunout,date,0,0,1, &
+                   nj,1,ip1,ip2,ip3,typvar,nomvar,etiket, &
+                   grtyp,ig1,ig2,ig3,ig4,1,.true.)
+      if (ier < 0) call rti_abort('midas-isbaPseudo: Error ' // str(ier) // ' when calling ''fstecr'' for ''^^'' in the file ''' // trim(outputFileName) // '''')
+
+    else if ( grtypfld.eq.'U' ) then
+
+      !    ------------------------------------------------------------
+      !     Select and transfer '^>' field
+      !    ------------------------------------------------------------
+
+      key = FSTINF(iunin,nii,njj,nkk,-1,' ',ig1a,ig2a,ig3a,' ','^>')
+      if (key < 0) call rti_abort('midas-isbaPseudo: Cannot find ''^>'' in the file ''' // trim(inputFileName) // '''')
+
+      ier = FSTPRM(key,date,deet,npas,nii,njj,nkk,nbits,datyp,ip1,     &
+                   ip2,ip3,typvar,nomvar,inputEtiket,grtyp,ig1,ig2,ig3,ig4, &
+                   swa,lng,dltf,ubc,extra1,extra2,extra3)
+      if (ier < 0) call rti_abort('midas-isbaPseudo: Error ' // str(ier) // ' when calling ''fstprm'' for ''^>'' in the file ''' // trim(inputFileName) // '''')
+
+      key = FSTLUK(gridfld,key,nii,njj,nkk)
+      if (key < 0) call rti_abort('midas-isbaPseudo: Error ' // str(key) // ' when calling ''fstluk'' for ''^>'' in the file ''' // trim(inputFileName) // '''')
+
+
+      ier = FSTECR(gridfld,work,-nbits,iunout,date,0,0,      &
+                   nii,njj,1,ip1,ip2,ip3,typvar,nomvar,etiket, &
+                   grtyp,ig1,ig2,ig3,ig4,1,.true.)
+      if (ier < 0) call rti_abort('midas-isbaPseudo: Error ' // str(ier) // ' when calling ''fstecr'' for ''^>'' in the file ''' // trim(outputFileName) // '''')
+
+    else
+
+      call rti_abort('midas-isbaPseudo: The grid type ''' // trim(grtypfld) // ''' in the file ''' // trim(outputFileName) // ''' is not supported.  Only ''Z'' and ''U'' are.')
+
+    endif
+
+    ! ==================================================================
+    !     Deallocate memory
+    ! ==================================================================
+
+    deallocate ( gridfld )
+
+    if (present(grid_opt)) then
+      grid_opt(1) = grid(1)
+      grid_opt(2) = grid(2)
+      grid_opt(3) = grid(3)
+    end if
+
+    if (present(ni_opt)) then
+      ni_opt = ni
+    end if
+    if (present(nj_opt)) then
+      nj_opt = nj
+    end if
+
+  end subroutine copyGridInformation
 
   !--------------------------------------------------------------------------
   ! readfl_ipScalar (private)
