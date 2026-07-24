@@ -142,6 +142,11 @@ elif [ "${__compiler}" != gnu-15.2.0 -a "${__compiler}" != inteloneapi-2025.1.0 
     __run_cmake=stop
 fi
 
+if [[ "${MIDAS_COMPILE_ADD_DEBUG_OPTIONS}" = yes ]]; then
+    echo "config.dot.sh: The debug mode with RTTOV14 is not yes supported.  Use at your own risks!" >&2
+fi
+
+
 if [[ "${__compiler}" = gnu-15.2.0 && ! -r /home/sidr000/modules ]]; then
     echo "You do not have access to the compiler ${__compiler}" >&2
     echo "Please request access at https://gitlab.science.gc.ca/RPN-SI/Support/-/issues" >&2
