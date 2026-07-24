@@ -96,20 +96,20 @@ program midas_isbaPseudo
   character(len=fileNameLength) :: inputIncrements ! name of the previous increments (default: 'i0i1_06')
   character(len=fileNameLength) :: outputPseudoAnal ! name of the output file containing the new I0 and I1 fields (default: 'out_pseudo_anal')
   character(len=fileNameLength) :: outputHistory ! name of the output history file containing the increments (default: 'hist')
-  integer :: leadTimeInHours ! lead time of the forecast in hours (value of 'ip2' for input fields) (default: 6)
   integer :: level   ! ip1 value of the surface fields (default: 93423264 (hyb=1.0))
+  integer :: leadTimeInHours ! lead time of the forecast in hours (value of 'ip2' for input fields) (default: 6)
+  real    :: validHour ! Hour of the day of the valid analysis date (default: 0)
+  character(len=12) :: etiket ! etiket of the output files (default: 'ETIKET')
+  logical :: rejection ! When '.false.', apply only the first rejection criteria (default: .true.)
   real    :: snowIceThreshold       ! threshold for snow or ice presence (default: 0.5)
   real    :: frozenSoilThreshold    ! threshold for frozen soil (default: 0.5)
   real    :: precipitationTreshold  ! threshold for precipitation preceding or following the analysis time (default: 0.1)
   real    :: lowLevelWindsThreshold ! threshold for low-level winds (default: 7.5)
   real    :: daylightTheshold       ! threshold for daylight corrections (default: 750)
-  real    :: validHour ! Hour of the day of the valid analysis date (default: 0)
-  character(len=12) :: etiket ! etiket of the output files (default: 'ETIKET')
-  logical :: rejection ! When '.false.', apply only the first rejection criteria (default: .true.)
-  namelist /namIsbaPseudo/ inputPseudoAnal, inputIncrements, outputPseudoAnal, outputHistory,            &
-                           leadTimeInHours, level, snowIceThreshold, frozenSoilThreshold, precipitationTreshold, &
-                           lowLevelWindsThreshold, daylightTheshold, validHour,                          &
-                           etiket, rejection
+  namelist /namIsbaPseudo/ inputPseudoAnal, inputIncrements, outputPseudoAnal, outputHistory, &
+                           level, leadTimeInHours, validHour, etiket, rejection,              &
+                           snowIceThreshold, frozenSoilThreshold, precipitationTreshold,      &
+                           lowLevelWindsThreshold, daylightTheshold
 
   call ver_printNameAndVersion('isbaPseudo','Compute the ISBA pseudo-analysis procedure')
 
@@ -134,16 +134,16 @@ program midas_isbaPseudo
   inputIncrements = 'i0i1_06'
   outputPseudoAnal = 'out_pseudo_anal'
   outputHistory = 'hist'
-  etiket = 'ETIKET'
   level = 93423264
   leadTimeInHours = 6
+  validHour = 0
+  etiket = 'ETIKET'
+  rejection = .true.
   snowIceThreshold = 0.5
   frozenSoilThreshold = 0.5
   precipitationTreshold = 0.1
   lowLevelWindsThreshold = 7.5
   daylightTheshold = 750.0
-  validHour = 0
-  rejection = .true.
   if (utl_isNamelistPresent('namIsbaPseudo', './flnml')) then
     call rti_tmg_start(181,'low-level--readNML')
     read(utl_flnml, nml = namIsbaPseudo, iostat = ierr)

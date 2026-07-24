@@ -50,11 +50,11 @@ contains
     real,             intent(in) :: precipitationTreshold  ! threshold for precipitation preceding or following the analysis time
     real,             intent(in) :: lowLevelWindsThreshold ! threshold for low-level winds
     real,             intent(in) :: daylightTheshold       ! threshold for daylight corrections
-    integer,          intent(in) :: level     ! ip1 value of the surface fields
+    integer,          intent(in) :: level ! ip1 value of the surface fields
     integer,          intent(in) :: leadTimeInHours ! value of 'ip2' for input fields
-    real,             intent(in) :: validHour ! Hour of the day of the valid analysis date (default: 0)
+    real,             intent(in) :: validHour       ! Hour of the day of the valid analysis date (default: 0)
     logical,          intent(in) :: rejection ! When '.false.', apply only the first rejection criteria (default: .true.)
-    character(len=*), intent(in) :: etiket    ! etiket of the output field
+    character(len=*), intent(in) :: etiket ! etiket of the output field
 
     ! Locals:
     integer :: ni, nj ! dimensions of the input and output grids
@@ -119,7 +119,7 @@ contains
     real,    intent(in) :: precipitationTreshold  ! threshold for precipitation preceding or following the analysis time
     real,    intent(in) :: lowLevelWindsThreshold ! threshold for low-level winds
     real,    intent(in) :: daylightTheshold       ! threshold for daylight corrections
-    integer, intent(in) :: level   ! ip1 value of the surface fields
+    integer, intent(in) :: level ! ip1 value of the surface fields
     integer, intent(in) :: leadTimeInHours ! value of 'ip2' for input fields
     integer,          intent(in) :: iunin         ! IO unit for the input file
     character(len=*), intent(in) :: inputFileName ! filename of the input file
@@ -422,7 +422,7 @@ contains
     !    ------------------------------------------------------------
 
     rej(:,:) = rej1(:,:) * rej2(:,:) * rej3(:,:) * rej4(:,:) * &
-         rej5(:,:) * rej6(:,:) * rej7(:,:)
+               rej5(:,:) * rej6(:,:) * rej7(:,:)
 
     DO i=1,ni
       DO j=1,nj
@@ -440,9 +440,9 @@ contains
     !     It will be read there by the anal subroutine for now.
     ! ==================================================================
 
-    ier = FSTPRM(key,date,deet,npas,nii,njj,nkk,nbits,datyp,ip1, &
-         ip2,ip3,typvar,nomvar,etiket,grtyp,ig1,ig2,ig3,ig4, &
-         swa,lng,dltf,ubc,extra1,extra2,extra3)
+    ier = FSTPRM(key,date,deet,npas,nii,njj,nkk,nbits,datyp,ip1,     &
+                 ip2,ip3,typvar,nomvar,etiket,grtyp,ig1,ig2,ig3,ig4, &
+                 swa,lng,dltf,ubc,extra1,extra2,extra3)
 
     call INCDAT ( date, date, npas*deet/3600 )
 
@@ -547,7 +547,7 @@ contains
     integer, intent(in) :: grid(3) ! grid ids of the fields
     integer, intent(in) :: level   ! ip1 value of the surface fields
     integer, intent(in) :: leadTimeInHours ! value of 'ip2' for input fields
-    real,    intent(in) :: validHour ! Hour of the day of the valid analysis date
+    real,    intent(in) :: validHour       ! Hour of the day of the valid analysis date
     logical, intent(in) :: REJ_TT  ! When '.false.', apply only the first rejection criteria
     integer, intent(in) :: iunin   ! IO unit for the input file
     character(len=*), intent(in) :: inputFileName   ! filename of the input file
@@ -1236,7 +1236,7 @@ contains
   !--------------------------------------------------------------------------
   ! isba_increm
   !--------------------------------------------------------------------------
-  subroutine isba_increm(NI, NJ, grid, &
+  subroutine isba_increm(ni, nj, grid, &
                          iunincr, inputIncrements, iunout, outputPseudoAnal, &
                          iuninout, fileName, etiketOutput)
     !
@@ -1254,7 +1254,7 @@ contains
     character(len=*), intent(in) :: outputPseudoAnal ! filename of the output file
     integer,          intent(in) :: iuninout         ! IO unit for the history file
     character(len=*), intent(in) :: fileName         ! filename of the history file
-    character(len=*), intent(in) :: etiketOutput     ! etiket of the output field
+    character(len=*), intent(in) :: etiketOutput ! etiket of the output field
 
     ! Locals:
     integer :: i, j
@@ -1456,9 +1456,9 @@ contains
     implicit none
 
     ! Arguments:
-    character(len=*), intent(in) :: fileName ! name of the file to open
-    integer, intent(out) :: iun ! IO unit associated to the opened file
-    logical, intent(in) :: readonly ! Should the file be opened in read-only or read-write mode
+    character(len=*), intent(in)  :: fileName ! name of the file to open
+    integer,          intent(out) :: iun ! IO unit associated to the opened file
+    logical,          intent(in)  :: readonly ! Should the file be opened in read-only or read-write mode
 
     ! Locals:
     integer :: ier
@@ -1489,7 +1489,7 @@ contains
 
     ! Arguments:
     character(len=*), intent(in) :: fileName ! name of the file to close
-    integer, intent(in) :: iun ! IO unit associated to the opened file
+    integer,          intent(in) :: iun ! IO unit associated to the opened file
 
     ! Locals:
     integer :: ier
@@ -1512,14 +1512,14 @@ contains
     implicit none
 
     ! Arguments:
-    integer, intent(in) :: iunin  ! IO unit associated to the input file
+    integer,          intent(in) :: iunin  ! IO unit associated to the input file
     character(len=*), intent(in) :: inputFileName ! name of the input file
-    integer, intent(in) :: iunout ! IO unit associated to the output file
+    integer,          intent(in) :: iunout ! IO unit associated to the output file
     character(len=*), intent(in) :: outputFileName ! name of the output file
     character(len=*), intent(in) :: etiket ! etiket to use when writing fields
-    integer, intent(out), optional :: ni_opt ! dimension of the input grid in the i-direction
-    integer, intent(out), optional :: nj_opt ! dimension of the input grid in the j-direction
-    integer, intent(out), optional :: grid_opt(3) ! Information about the grid
+    integer,          intent(out), optional :: ni_opt ! dimension of the input grid in the i-direction
+    integer,          intent(out), optional :: nj_opt ! dimension of the input grid in the j-direction
+    integer,          intent(out), optional :: grid_opt(3) ! Information about the grid
 
     ! Locals:
     integer :: grid(3)
@@ -1532,10 +1532,10 @@ contains
     character(len=2)  :: typvar
     character(len=1)  :: grtyp, grtypfld
     character(len=12) :: inputEtiket
-    character(len=4) :: nomvar
-    character(len=4), parameter :: nomvarInput = 'I2'
+    character(len=4)  :: nomvar
     real :: work
     real, allocatable :: gridfld(:,:)
+    character(len=4), parameter :: nomvarInput = 'I2'
 
     key = FSTINF(iunin,ni,nj,nkk,-1,' ',-1,-1,-1,' ',nomvarInput)
     if (key < 0) call rti_abort('midas-isbaPseudo: Cannot find ''' // trim(nomvarInput) // ''' in the file ''' // trim(inputFileName) // '''')
@@ -1652,21 +1652,21 @@ contains
     implicit none
 
     ! Arguments:
-    character(len=4), intent(in) :: nomvar ! Name of field to read
-    integer, intent(in) :: iun ! Unit on which to read field
-    integer, intent(in) :: ni ! dimension of the input grid in the i-direction
-    integer, intent(in) :: nj ! dimension of the input grid in the j-direction
-    integer, intent(in) :: grid(3) ! Array of grid identifiers
-    integer, intent(in) :: ip1 ! ip1 value
-    integer, intent(in) :: ip2 ! ip2 value
-    integer, intent(in) :: ip3 ! ip3 value
-    logical, intent(in) :: docvip ! convert ip3 or not
-    real,    intent(out) :: field (ni, nj) ! Array of values to read
-    integer, intent(out) :: key ! key indentifying read field in STD file
-    integer, intent(in) :: bndtyp ! type of bound testing required
-    real,    intent(in) :: A ! lower bound to check
-    real,    intent(in) :: B ! upper bound to check
-    character(len=*), intent(in) :: fileName ! name of the output file
+    character(len=4), intent(in)  :: nomvar ! Name of field to read
+    integer,          intent(in)  :: iun ! Unit on which to read field
+    integer,          intent(in)  :: ni ! dimension of the input grid in the i-direction
+    integer,          intent(in)  :: nj ! dimension of the input grid in the j-direction
+    integer,          intent(in)  :: grid(3) ! Array of grid identifiers
+    integer,          intent(in)  :: ip1 ! ip1 value
+    integer,          intent(in)  :: ip2 ! ip2 value
+    integer,          intent(in)  :: ip3 ! ip3 value
+    logical,          intent(in)  :: docvip ! convert ip3 or not
+    real,             intent(out) :: field (ni, nj) ! Array of values to read
+    integer,          intent(out) :: key ! key indentifying read field in STD file
+    integer,          intent(in)  :: bndtyp ! type of bound testing required
+    real,             intent(in)  :: A ! lower bound to check
+    real,             intent(in)  :: B ! upper bound to check
+    character(len=*), intent(in)  :: fileName ! name of the output file
 
     ! Locals:
     integer :: ip1Vector(1), ip2Vector(1), ip3Vector(1)
@@ -1693,22 +1693,22 @@ contains
     implicit none
 
     ! Arguments:
-    character(len=4), intent(in) :: nomvar ! Name of field to read
-    integer, intent(in) :: iun ! Unit on which to read field
-    integer, intent(in) :: ni ! dimension of the input grid in the i-direction
-    integer, intent(in) :: nj ! dimension of the input grid in the j-direction
-    integer, intent(in) :: grid(3) ! Array of grid identifiers
-    integer, intent(in) :: ipN ! Number of ip[123] sets to check
-    integer, intent(in) :: ip1(ipN) ! ip1 values
-    integer, intent(in) :: ip2(ipN) ! ip2 values
-    integer, intent(in) :: ip3(ipN) ! ip3 values
-    logical, intent(in) :: docvip ! convert ip3 or not
-    real,    intent(out) :: field (ni, nj) ! Array of values to read
-    integer, intent(out) :: key ! key indentifying read field in STD file
-    integer, intent(in) :: bndtyp ! type of bound testing required
-    real,    intent(in) :: A ! lower bound to check
-    real,    intent(in) :: B ! upper bound to check
-    character(len=*), intent(in) :: fileName ! name of the output file
+    character(len=4), intent(in)  :: nomvar ! Name of field to read
+    integer,          intent(in)  :: iun ! Unit on which to read field
+    integer,          intent(in)  :: ni ! dimension of the input grid in the i-direction
+    integer,          intent(in)  :: nj ! dimension of the input grid in the j-direction
+    integer,          intent(in)  :: grid(3) ! Array of grid identifiers
+    integer,          intent(in)  :: ipN ! Number of ip[123] sets to check
+    integer,          intent(in)  :: ip1(ipN) ! ip1 values
+    integer,          intent(in)  :: ip2(ipN) ! ip2 values
+    integer,          intent(in)  :: ip3(ipN) ! ip3 values
+    logical,          intent(in)  :: docvip ! convert ip3 or not
+    real,             intent(out) :: field (ni, nj) ! Array of values to read
+    integer,          intent(out) :: key ! key indentifying read field in STD file
+    integer,          intent(in)  :: bndtyp ! type of bound testing required
+    real,             intent(in)  :: A ! lower bound to check
+    real,             intent(in)  :: B ! upper bound to check
+    character(len=*), intent(in)  :: fileName ! name of the output file
 
     ! Locals:
     integer :: key2, i
@@ -1818,17 +1818,17 @@ contains
     implicit none
 
     ! Arguments:
-    integer, intent(in) :: iun ! Unit on which to write field
+    integer,          intent(in) :: iun ! Unit on which to write field
     character(len=*), intent(in) :: nomvar ! Name of field to write
-    real,    intent(in) :: field (:,:) ! Array of values to write
-    integer, intent(in) :: date ! date of validity of the field
-    integer, intent(in) :: ni ! dimension of the input grid in the i-direction
-    integer, intent(in) :: nj ! dimension of the input grid in the j-direction
-    integer, intent(in) :: ip1 ! ip1 value
-    integer, intent(in) :: ip3 ! ip3 value
-    logical, intent(in) :: docvip ! convert ip3 or not
+    real,             intent(in) :: field (:,:) ! Array of values to write
+    integer,          intent(in) :: date ! date of validity of the field
+    integer,          intent(in) :: ni ! dimension of the input grid in the i-direction
+    integer,          intent(in) :: nj ! dimension of the input grid in the j-direction
+    integer,          intent(in) :: ip1 ! ip1 value
+    integer,          intent(in) :: ip3 ! ip3 value
+    logical,          intent(in) :: docvip ! convert ip3 or not
     character(len=*), intent(in) :: grtyp ! identifier for grid type
-    integer, intent(in) :: grid(3) ! Array of grid identifiers
+    integer,          intent(in) :: grid(3) ! Array of grid identifiers
     character(len=*), intent(in) :: etiket ! etiket for the output field
     character(len=*), intent(in) :: fileName ! name of the output file
 
@@ -1975,13 +1975,13 @@ contains
     implicit none
 
     ! Arguments:
-    integer, intent(in) :: ni ! dimension of the input grid in the i-direction
-    integer, intent(in) :: nj ! dimension of the input grid in the j-direction
+    integer, intent(in)    :: ni ! dimension of the input grid in the i-direction
+    integer, intent(in)    :: nj ! dimension of the input grid in the j-direction
     real,    intent(inout) :: FIELD(NI, NJ) ! input array (values will be updated in-place)
-    integer, intent(in) :: bndtyp ! type of bound checking
-    real,    intent(in) :: A ! lower threshold
-    real,    intent(in) :: B ! upper threshold
-    real,    intent(in) :: epsilon ! tolerance
+    integer, intent(in)    :: bndtyp ! type of bound checking
+    real,    intent(in)    :: A ! lower threshold
+    real,    intent(in)    :: B ! upper threshold
+    real,    intent(in)    :: epsilon ! tolerance
 
     ! Locals:
     integer :: i, j
