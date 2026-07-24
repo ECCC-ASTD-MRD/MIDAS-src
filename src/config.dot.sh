@@ -131,7 +131,7 @@ if [ "${__fresh_build_directory}" != true -a "${__fresh_build_directory}" != fal
     __run_cmake=stop
 fi
 
-__supported_compilers="'inteloneapi-2025.1.0', 'gnu-15.2.0'"
+__supported_compilers="'inteloneapi-2025.1.0' and 'gnu-15.2.0'"
 if [ "${__compiler}" = list ]; then
     echo "The compiler supported are ${__supported_compilers}"
     echo "The supported compilers are ${__supported_compilers}."
