@@ -1819,7 +1819,7 @@ contains
 
     ! Arguments:
     integer, intent(in) :: iun ! Unit on which to write field
-    character(len=*)    :: nomvar ! Name of field to write
+    character(len=*), intent(in) :: nomvar ! Name of field to write
     real,    intent(in) :: field (:,:) ! Array of values to write
     integer, intent(in) :: date ! date of validity of the field
     integer, intent(in) :: ni ! dimension of the input grid in the i-direction
