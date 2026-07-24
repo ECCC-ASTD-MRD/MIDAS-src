@@ -31,7 +31,8 @@ contains
   ! isba_processing
   !--------------------------------------------------------------------------
   subroutine isba_processing(inputPseudoAnal, inputIncrements, outputPseudoAnal, outputHistory, &
-                             wsrej, wfrej, prrej, uvrej, virej, level, hourmod, hourgmt,        &
+                             snowIceThreshold, frozenSoilThreshold, precipitationTreshold,      &
+                             lowLevelWindsThreshold, daylightTheshold, level, hourmod, hourgmt, &
                              rejection, etiket)
     !
     !  :Purpose: Calculate the rejection factor for all points on the
@@ -44,11 +45,11 @@ contains
     character(len=*), intent(in) :: inputIncrements  ! filename of the previous increments
     character(len=*), intent(in) :: outputPseudoAnal ! filename for the new I0 and I1 fields
     character(len=*), intent(in) :: outputHistory    ! filename of the history file
-    real,             intent(in) :: wsrej     ! threshold for snow or ice presence
-    real,             intent(in) :: wfrej     ! threshold for frozen soil
-    real,             intent(in) :: prrej     ! threshold for precipitation preceding or following the analysis time
-    real,             intent(in) :: uvrej     ! threshold for low-level winds
-    real,             intent(in) :: virej     ! threshold for daylight corrections
+    real,             intent(in) :: snowIceThreshold       ! threshold for snow or ice presence
+    real,             intent(in) :: frozenSoilThreshold    ! threshold for frozen soil
+    real,             intent(in) :: precipitationTreshold  ! threshold for precipitation preceding or following the analysis time
+    real,             intent(in) :: lowLevelWindsThreshold ! threshold for low-level winds
+    real,             intent(in) :: daylightTheshold       ! threshold for daylight corrections
     integer,          intent(in) :: level     ! ip1 value of the surface fields
     integer,          intent(in) :: hourmod   ! value of 'ip2' for input fields
     real,             intent(in) :: hourgmt   ! Hour of the day of the valid analysis date (default: 0)
@@ -74,10 +75,10 @@ contains
     call copyGridInformation(iunin, inputPseudoAnal, iunout, outputPseudoAnal, etiket, ni, nj, grid)
     call copyGridInformation(iunin, inputPseudoAnal, iunhist, outputHistory, etiket)
 
-    call isba_reject(ni, nj, grid,                           &
-                     wsrej, wfrej, prrej, uvrej, virej,      &
-                     level, hourmod, iunin, inputPseudoAnal, &
-                     iunhist, outputHistory, etiket)
+    call isba_reject(ni, nj, grid,                                                 &
+                     snowIceThreshold, frozenSoilThreshold, precipitationTreshold, &
+                     lowLevelWindsThreshold, daylightTheshold, level, hourmod,     &
+                     iunin, inputPseudoAnal, iunhist, outputHistory, etiket)
 
     call isba_anal(ni, nj, grid, level, hourmod, hourgmt, rejection, &
                    iunin, inputPseudoAnal, iunincr, inputIncrements, &
@@ -98,10 +99,10 @@ contains
   !--------------------------------------------------------------------------
   ! isba_reject
   !--------------------------------------------------------------------------
-  subroutine isba_reject(NI, NJ, grid,                             &
-                         wsrej, wfrej, prrej, uvrej, virej,        &
-                         level, hourmod,                           &
-                         iunin, inputFileName, iuninout, fileName, &
+  subroutine isba_reject(ni, nj, grid,                                                 &
+                         snowIceThreshold, frozenSoilThreshold, precipitationTreshold, &
+                         lowLevelWindsThreshold, daylightTheshold,                     &
+                         level, hourmod, iunin, inputFileName, iuninout, fileName,     &
                          etiketOutput)
     !
     !  :Purpose: Calculate the rejection factor for all points on the
@@ -113,11 +114,11 @@ contains
     integer, intent(in) :: ni ! dimension of the input grid in the i-direction
     integer, intent(in) :: nj ! dimension of the input grid in the j-direction
     integer, intent(in) :: grid(3) ! grid ids of the fields
-    real,    intent(in) :: wsrej ! threshold for snow or ice presence
-    real,    intent(in) :: wfrej ! threshold for frozen soil
-    real,    intent(in) :: prrej ! threshold for precipitation preceding or following the analysis time
-    real,    intent(in) :: uvrej ! threshold for low-level winds
-    real,    intent(in) :: virej ! threshold for daylight corrections
+    real,    intent(in) :: snowIceThreshold       ! threshold for snow or ice presence
+    real,    intent(in) :: frozenSoilThreshold    ! threshold for frozen soil
+    real,    intent(in) :: precipitationTreshold  ! threshold for precipitation preceding or following the analysis time
+    real,    intent(in) :: lowLevelWindsThreshold ! threshold for low-level winds
+    real,    intent(in) :: daylightTheshold       ! threshold for daylight corrections
     integer, intent(in) :: level ! ip1 value of the surface fields
     integer, intent(in) :: hourmod ! value of 'ip2' for input fields
     integer,          intent(in) :: iunin ! IO unit for the input file
@@ -316,22 +317,22 @@ contains
     !    ------------------------------------------------------------
     !     Second rejection factor: SURFACE IS COVERED BY SNOW OR ICE
     !
-    !     reject2 = MAX( 1.0-ws/wsrej, 0.0 )
+    !     reject2 = MAX( 1.0-ws/snowIceThreshold, 0.0 )
     !    ------------------------------------------------------------
 
-    rej2(:,:) = MAX( 1.0-ws(:,:)/wsrej, 0.0 )
+    rej2(:,:) = MAX( 1.0-ws(:,:)/snowIceThreshold, 0.0 )
 
     !    ------------------------------------------------------------
     !     Third rejection factor: SOIL IS PARTIALLY FROZEN
     !
-    !     reject3 = MAX( 1.0-frozen/wfrej, 0.0 )
+    !     reject3 = MAX( 1.0-frozen/frozenSoilThreshold, 0.0 )
     !    ------------------------------------------------------------
 
     DO i=1,ni
       DO j=1,nj
         frozen = wf(i,j) / max(1.0e-6, w2(i,j)+wf(i,j) )
         !frozen = wf(i,j) / ( w2(i,j)+wf(i,j) )
-        rej3(i,j) = MAX( 1.0-frozen/wfrej, 0.0 )
+        rej3(i,j) = MAX( 1.0-frozen/frozenSoilThreshold, 0.0 )
       END DO
     END DO
 
@@ -354,7 +355,7 @@ contains
     !           for this calculation. Cap is implemented to prevent
     !           reject > 1 in all cases.
     !
-    !     reject4 = MAX( 1.0-precipavg/prrej, 0.0 )
+    !     reject4 = MAX( 1.0-precipavg/precipitationTreshold, 0.0 )
     !    ------------------------------------------------------------
 
     DO i=1,ni
@@ -374,21 +375,21 @@ contains
           precipavg = coeff1 * precip1
         end if
 
-        rej4(i,j) = MAX( 1.0-precipavg/prrej, 0.0 )
+        rej4(i,j) = MAX( 1.0-precipavg/precipitationTreshold, 0.0 )
       END DO
     END DO
 
     !    ------------------------------------------------------------
     !     Fifth rejection factor: LOW-LEVEL WIND IS TOO STRONG
     !
-    !     reject5 = MAX( 2.0-wind/uvrej, 0.0 )
+    !     reject5 = MAX( 2.0-wind/lowLevelWindsThreshold, 0.0 )
     !    ------------------------------------------------------------
 
     DO i=1,ni
       DO j=1,nj
         wind = uu(i,j)*uu(i,j) + vv(i,j)*vv(i,j)
         wind = SQRT( wind )
-        rej5(i,j) = MIN( MAX( 2.0-wind/uvrej, 0.0 ), 1.0 )
+        rej5(i,j) = MIN( MAX( 2.0-wind/lowLevelWindsThreshold, 0.0 ), 1.0 )
       END DO
     END DO
 
@@ -408,10 +409,10 @@ contains
     !     Seventh rejection factor: APPLY CORRECTIONS ONLY
     !                               UNDER DAYLIGHT
     !
-    !     reject7 = MIN( fstop/virej, 1.0 )
+    !     reject7 = MIN( fstop/daylightTheshold, 1.0 )
     !    ------------------------------------------------------------
 
-    rej7(:,:) = MIN( fstop(:,:)/virej, 1.0 )
+    rej7(:,:) = MIN( fstop(:,:)/daylightTheshold, 1.0 )
 
     !    ------------------------------------------------------------
     !     Combine rejection masks to produce final mask
