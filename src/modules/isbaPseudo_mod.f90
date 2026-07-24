@@ -505,7 +505,7 @@ contains
   !--------------------------------------------------------------------------
   ! isba_anal
   !--------------------------------------------------------------------------
-  subroutine isba_anal(NI, NJ, grid, level, leadTimeInHours, validHour, REJ_TT, &
+  subroutine isba_anal(NI, NJ, grid, level, leadTimeInHours, validHour, rejection, &
                        iunin, inputFileName, iunincr, inputIncrements,  &
                        iuninout, fileName, etiketOutput)
 
@@ -518,7 +518,7 @@ contains
     !             modified to read the first rejection criteria and to
     !             apply it to soil temperature as the only rejection
     !             criteria when the option no-reject-on-i0 is
-    !             selected i.e. when REJ_TT = .false.
+    !             selected i.e. when 'rejection = .false.'.
     !
     !             Conversion a fortran90 pour avoir compatibilite avec
     !             les fonctions thermo qu_on prend maintenant dans
@@ -548,7 +548,7 @@ contains
     integer, intent(in) :: level   ! ip1 value of the surface fields
     integer, intent(in) :: leadTimeInHours ! value of 'ip2' for input fields
     real,    intent(in) :: validHour       ! Hour of the day of the valid analysis date
-    logical, intent(in) :: REJ_TT  ! When '.false.', apply only the first rejection criteria
+    logical, intent(in) :: rejection ! When '.false.', apply only the first rejection criteria
     integer, intent(in) :: iunin   ! IO unit for the input file
     character(len=*), intent(in) :: inputFileName   ! filename of the input file
     integer,          intent(in) :: iunincr         ! IO unit for the input increment file
@@ -1110,7 +1110,7 @@ contains
     !     Increments for surface temperatures (I0 field)
     !    ------------------------------------------------------------
 
-    if ( REJ_TT ) then
+    if ( rejection ) then
 
       dts(:,:) = reject(:,:) * deltt(:,:)
       dtp(:,:) = reject(:,:) * deltt(:,:) / (2.*PI)
