@@ -5,6 +5,7 @@ module minimization_mod
   !:Purpose:  Minimization for variational assimilation, including the
   !           subroutine that evaluates the cost function and its gradient.
   !
+  use rmn_fnom
   use midasMpi_mod
   use codePrecision_mod
   use message_mod
@@ -27,8 +28,10 @@ module minimization_mod
   use obsOperators_mod
   use quasinewton_mod
   use utilities_mod
+  use runtimeInfo_mod
   use biasCorrectionSat_mod
   use columnVariableTransforms_mod
+  use mathPhysConstants_mod
 
   implicit none
   save
@@ -62,6 +65,7 @@ module minimization_mod
   integer :: itertot, isimtot, iztrl(5), imode
   integer :: outerLoopIndex
   integer :: numIterMaxInnerLoopUsed
+  integer :: numHorizWavebandUsed
   logical :: llvazx
   logical :: initializeForOuterLoop
   logical :: deallocHessian
@@ -106,11 +110,11 @@ CONTAINS
     ! Locals:
     integer :: ierr
 
-    call utl_tmg_start(90,'--Minimization')
+    call rti_tmg_start(90,'--Minimization')
 
     if ( nvadim_mpilocal_in /= cvm_nvadim ) then
       write(*,*) 'nvadim_mpilocal_in,cvm_nvadim=',nvadim_mpilocal_in,cvm_nvadim
-      call utl_abort('min_setup: control vector dimension not consistent')
+      call rti_abort('min_setup: control vector dimension not consistent')
     endif
 
     nvadim_mpilocal = nvadim_mpilocal_in
@@ -137,16 +141,16 @@ CONTAINS
     nwoqcv   = 5
 
     ! read in the namelist NAMMIN
-    call utl_tmg_start(181,'low-level--readNML')
+    call rti_tmg_start(181,'low-level--readNML')
     read(utl_flnml, nml=nammin, iostat=ierr)
-    if(ierr /= 0) call utl_abort('min_setup: Error reading namelist')
+    if(ierr /= 0) call rti_abort('min_setup: Error reading namelist')
     write(*,nml=nammin)
-    call utl_tmg_stop(181)
+    call rti_tmg_stop(181)
 
     IF(N1GC == 3)THEN
       NMTRA = (4 + 2*NVAMAJ)*nvadim_mpilocal
     ELSE
-      call utl_abort('min_setup: only N1GC=3 currently supported!')
+      call rti_abort('min_setup: only N1GC=3 currently supported!')
     END IF
     WRITE(*,9401)N1GC,NVAMAJ,NMTRA
  9401 FORMAT(4X,'N1GC = ',I2,4X,'NVAMAJ = ',I3,/5X,"NMTRA =",1X,I14)
@@ -158,14 +162,15 @@ CONTAINS
 
     initialized=.true.
 
-    call utl_tmg_stop(90)
+    call rti_tmg_stop(90)
 
   end subroutine min_setup
 
 
   subroutine min_minimize( outerLoopIndex_in, columnTrlOnAnlIncLev, obsSpaceData, controlVectorIncrSum, &
                            vazx, numIterMaxInnerLoop, deallocHessian_opt, &
-                           isMinimizationFinalCall_opt, numIterMaxInnerLoopUsed_opt )
+                           isMinimizationFinalCall_opt, numIterMaxInnerLoopUsed_opt, &
+                           numHorizWavebandUsed_opt )
     !
     ! :Purpose: Minimizing cost function to get the increments.
     !           The maximum number of inner-loop iterations is set to nitermax if the
@@ -184,13 +189,14 @@ CONTAINS
     real(8),                 intent(inout) :: vazx(:)
     integer,                 intent(in)    :: numIterMaxInnerLoop
     integer,       optional, intent(out)   :: numIterMaxInnerLoopUsed_opt
+    integer,       optional, intent(in)    :: numHorizWavebandUsed_opt
     logical,       optional, intent(in)    :: deallocHessian_opt
     logical,       optional, intent(in)    :: isMinimizationFinalCall_opt
 
     ! Locals:
     type(struct_columnData) :: columnAnlInc
 
-    call utl_tmg_start(90,'--Minimization')
+    call rti_tmg_start(90,'--Minimization')
 
     write(*,*) '------------------------------------'
     write(*,*) '--Starting subroutine min_minimize--'
@@ -213,7 +219,7 @@ CONTAINS
 
     if ( (nitermax > 0 .and. numIterMaxInnerLoop > 0) .or. &
          (nitermax == 0 .and. numIterMaxInnerLoop == 0) ) then
-      call utl_abort('min_minimize: one of nitermax or numIterMaxInnerLoop should be zero and the other positive')
+      call rti_abort('min_minimize: one of nitermax or numIterMaxInnerLoop should be zero and the other positive')
     end if
 
     if ( nitermax > 0 ) then
@@ -221,9 +227,18 @@ CONTAINS
     else if ( numIterMaxInnerLoop > 0 ) then
       numIterMaxInnerLoopUsed = numIterMaxInnerLoop
     else
-      call utl_abort('min_minimize: one of the variables nIterMax and numIterMaxInnerLoop must be positive')
+      call rti_abort('min_minimize: one of the variables nIterMax and numIterMaxInnerLoop must be positive')
     end if
     if ( present(numIterMaxInnerLoopUsed_opt) ) numIterMaxInnerLoopUsed_opt = numIterMaxInnerLoopUsed
+
+    ! Set the module variable numHorizWavebandUsed before entering the minimization.
+    ! This variable is accessed by simvar, which is called internally by n1qn3 and
+    ! therefore cannot receive it through the normal argument list.
+    if ( present(numHorizWavebandUsed_opt) ) then
+      numHorizWavebandUsed = numHorizWavebandUsed_opt
+    else
+      numHorizWavebandUsed = MPC_missingValue_INT
+    end if
 
     controlVectorIncrSum_ptr => controlVectorIncrSum
 
@@ -246,7 +261,7 @@ CONTAINS
     call msg_memUsage('min_minimize')
     write(*,*) '--Done subroutine minimize--'
 
-    call utl_tmg_stop(90)
+    call rti_tmg_stop(90)
 
   end subroutine min_minimize
 
@@ -261,7 +276,7 @@ CONTAINS
       type(struct_columnData), target, intent(in)    :: columnAnlInc
       type(struct_columnData), target, intent(in)    :: columnTrlOnAnlIncLev
       type(struct_obs),        target, intent(inout) :: obsSpaceData
-      real(8)                        , intent(out)   :: vazx(:)
+      real(8)                        , intent(inout) :: vazx(:)               ! controlvector
 
       ! Locals:
       integer              :: nulout = 6
@@ -307,7 +322,7 @@ CONTAINS
       allocate(vazg(nvadim_mpilocal),stat=ierr)
       if(ierr.ne.0) then
         write(*,*) 'minimization: Problem allocating memory! id=2',ierr
-        call utl_abort('min quasiNewtonMinimization')
+        call rti_abort('min quasiNewtonMinimization')
       endif
 
       ! set module variable pointers for obsspacedata and the two column objects
@@ -322,9 +337,7 @@ CONTAINS
       isimtot = 0
 
       ! initialize control vector related arrays to zero
-      vazx(:) = 0.0d0
       vazg(:) = 0.0d0
-
 
       ! If minimization start without qcvar : turn off varqc to compute
       ! innovations and test the gradients
@@ -364,9 +377,9 @@ CONTAINS
         llvarqc = lvarqc
 
         if ( nwoqcv > 0 ) lvarqc = .false.
-        call utl_tmg_start(91,'----QuasiNewton')
+        call rti_tmg_start(91,'----QuasiNewton')
         call grtest2(simvar,nvadim_mpilocal,vazx,ngrange)
-        call utl_tmg_stop(91)
+        call rti_tmg_stop(91)
 
         lvarqc = llvarqc
       endif
@@ -377,9 +390,9 @@ CONTAINS
       llvarqc = lvarqc
       if ( nwoqcv > 0 .and. outerLoopIndex == 1 ) lvarqc = .false.
       INDIC =2
-      call utl_tmg_start(91,'----QuasiNewton')
+      call rti_tmg_start(91,'----QuasiNewton')
       call simvar(indic,nvadim_mpilocal,vazx,zjsp,vazg)
-      call utl_tmg_stop(91)
+      call rti_tmg_stop(91)
       lvarqc = llvarqc
 
       if ( outerLoopIndex == 1 ) zdf1 = rdf1fac * ABS(zjsp)
@@ -409,7 +422,7 @@ CONTAINS
           iitnovqc = min(nwoqcv - iterdone,itermax)
           isimnovqc = isimmax
           lvarqc = .false.
-          call utl_tmg_start(91,'----QuasiNewton')
+          call rti_tmg_start(91,'----QuasiNewton')
 
           zeps1 = zeps0
 
@@ -417,7 +430,7 @@ CONTAINS
               zjsp,vazg, zxmin, zdf1, zeps1, impres, nulout, imode,       &
               iitnovqc, isimnovqc ,iztrl, vatra, nmtra, intUnused,   &
               zzsunused, dlds)
-          call utl_tmg_stop(91)
+          call rti_tmg_stop(91)
           call fool_optimizer(obsSpaceData)
 
           isimnovqc = isimnovqc - 1
@@ -433,17 +446,17 @@ CONTAINS
           if ((imode == 4 .or. imode == 1) .and. itertot < itermax) then
             imode = 2
             INDIC = 2
-            call utl_tmg_start(91,'----QuasiNewton')
+            call rti_tmg_start(91,'----QuasiNewton')
             call simvar(indic,nvadim_mpilocal,vazx,zjsp,vazg)
-            call utl_tmg_stop(91)
+            call rti_tmg_stop(91)
           else
             write(*,*) 'minimization_mod: qna_n1qn3 imode = ', imode
-            call utl_abort('minimization_mod: qna_n1qn3 mode not equal to 1 or 4')
+            call rti_abort('minimization_mod: qna_n1qn3 mode not equal to 1 or 4')
           endif
         endif
 
         ! Now do main minimization with var-QC
-        call utl_tmg_start(91,'----QuasiNewton')
+        call rti_tmg_start(91,'----QuasiNewton')
 
         if ( outerLoopIndex > 1 ) imode = 2
 
@@ -453,7 +466,7 @@ CONTAINS
             zjsp,vazg, zxmin, zdf1, zeps1, impres, nulout, imode,   &
             itermaxtodo,isimmax, iztrl, vatra, nmtra, intUnused, zzsunused,   &
             dlds)
-        call utl_tmg_stop(91)
+        call rti_tmg_stop(91)
         call fool_optimizer(obsSpaceData)
 
         itertot = itertot + itermaxtodo
@@ -478,9 +491,9 @@ CONTAINS
         if ( lgrtest .and. isMinimizationFinalCall ) then
           WRITE(*,FMT=9400)
  9400     FORMAT(//,12X,40('**'),/,12X,'TESTING THE GRADIENT AT THE FINAL POINT',/,40('**'))
-          call utl_tmg_start(91,'----QuasiNewton')
+          call rti_tmg_start(91,'----QuasiNewton')
           call grtest2(simvar,nvadim_mpilocal,vazx,ngrange)
-          call utl_tmg_stop(91)
+          call rti_tmg_stop(91)
         end if
 
         ! Print some contents of obsSpaceData to the listing
@@ -515,7 +528,7 @@ CONTAINS
     ! Locals:
     integer :: dateStamp
 
-    call utl_tmg_start(90,'--Minimization')
+    call rti_tmg_start(90,'--Minimization')
 
     if ( lwrthess ) then
       ! Write out the Hessian to file
@@ -541,7 +554,7 @@ CONTAINS
       deallocate(vatra)
     end if
 
-    call utl_tmg_stop(90)
+    call rti_tmg_stop(90)
 
   end subroutine min_writeHessian
 
@@ -583,8 +596,8 @@ CONTAINS
     logical, save :: firstCall = .true.
     logical       :: beSilent
 
-    call utl_tmg_stop(91)
-    call utl_tmg_stop(90)
+    call rti_tmg_stop(91)
+    call rti_tmg_stop(90)
 
     ! Be silent after the first call
     if (firstCall) then
@@ -600,7 +613,7 @@ CONTAINS
        if(mmpi_myid == 0) then
          write(*,*) 'Entering simvar for simulation ',min_nsim
          call msg_memUsage('simvar')
-         call utl_printTime(reset_opt = (min_nsim==1))
+         call rti_printTime(reset_opt = (min_nsim==1))
        endif
 
        ! note: controlVectorIncrSum_ptr is sum of previous outer-loops
@@ -622,7 +635,8 @@ CONTAINS
            call gio_readMaskFromFile(statevector,'./analysisgrid')
          end if
 
-         call bmat_sqrtB(da_v,nvadim_mpilocal,statevector)
+         call bmat_sqrtB(da_v,nvadim_mpilocal,statevector, &
+                         numHorizWavebandUsed_opt=numHorizWavebandUsed)
 
          ! put in columnAnlInc H_horiz dx
          call s2c_tl(statevector, columnAnlInc_ptr, columnTrlOnAnlIncLev_ptr, &
@@ -630,12 +644,12 @@ CONTAINS
        end if
 
        ! Save as OBS_WORK: H_vert H_horiz dx = Hdx
-       call utl_tmg_start(10,'--Observations')
-       call utl_tmg_start(18,'----ObsOper_TL')
+       call rti_tmg_start(10,'--Observations')
+       call rti_tmg_start(18,'----ObsOper_TL')
        call oop_Htl(columnAnlInc_ptr,columnTrlOnAnlIncLev_ptr,obsSpaceData_ptr,min_nsim, &
                     initializeLinearization_opt=initializeForOuterLoop)
-       call utl_tmg_stop(18)
-       call utl_tmg_stop(10)
+       call rti_tmg_stop(18)
+       call rti_tmg_stop(10)
 
        ! Calculate OBS_OMA from OBS_WORK : d-Hdx
        call res_compute(obsSpaceData_ptr)
@@ -643,9 +657,9 @@ CONTAINS
        call bcs_calcbias_tl(da_v,OBS_OMA,obsSpaceData_ptr,columnTrlOnAnlIncLev_ptr)
 
        ! Save as OBS_WORK : R**-1/2 (d-Hdx)
-       call utl_tmg_start(10,'--Observations')
+       call rti_tmg_start(10,'--Observations')
        call rmat_RsqrtInverseAllObs(obsSpaceData_ptr,OBS_WORK,OBS_OMA)
-       call utl_tmg_stop(10)
+       call rti_tmg_stop(10)
 
        ! Store J-obs in OBS_JOBS : 1/2 * R**-1 (d-Hdx)**2
        call cfn_calcJo(obsSpaceData_ptr)
@@ -656,8 +670,8 @@ CONTAINS
        endif
 
        dl_Jo = 0.d0
-       call utl_tmg_start(90,'--Minimization')
-       call utl_tmg_start(92,'----SumCostFunction')
+       call rti_tmg_start(90,'--Minimization')
+       call rti_tmg_start(92,'----SumCostFunction')
        call cfn_sumJo(obsSpaceData_ptr,dl_Jo)
        da_J = dl_Jb + dl_Jo
        if (na_indic  ==  3) then
@@ -667,13 +681,13 @@ CONTAINS
           da_J = dl_Jb + dl_Jo
           IF(mmpi_myid == 0) write(*,FMT='(6X,"SIMVAR:  Jb = ",G23.16,6X,"JO = ",G23.16,6X,"Jt = ",G23.16)') dl_Jb,dl_Jo,da_J
        endif
-       call utl_tmg_stop(92)
-       call utl_tmg_stop(90)
+       call rti_tmg_stop(92)
+       call rti_tmg_stop(90)
 
        ! Modify OBS_WORK : R**-1 (d-Hdx)
-       call utl_tmg_start(10,'--Observations')
+       call rti_tmg_start(10,'--Observations')
        call rmat_RsqrtInverseAllObs(obsSpaceData_ptr,OBS_WORK,OBS_WORK)
-       call utl_tmg_stop(10)
+       call rti_tmg_stop(10)
 
        IF ( LVARQC ) THEN
          call vqc_ad(obsSpaceData_ptr)
@@ -685,12 +699,12 @@ CONTAINS
        call col_zero(columnAnlInc_ptr)
 
        ! Put in column : -H_vert**T R**-1 (d-Hdx)
-       call utl_tmg_start(10,'--Observations')
-       call utl_tmg_start(19,'----ObsOper_AD')
+       call rti_tmg_start(10,'--Observations')
+       call rti_tmg_start(19,'----ObsOper_AD')
        call oop_Had(columnAnlInc_ptr,columnTrlOnAnlIncLev_ptr,obsSpaceData_ptr, &
                     initializeLinearization_opt=initializeForOuterLoop)
-       call utl_tmg_stop(19)
-       call utl_tmg_stop(10)
+       call rti_tmg_stop(19)
+       call rti_tmg_stop(10)
 
        ! Put in statevector -H_horiz**T H_vert**T R**-1 (d-Hdx)
        if (oneDVarMode) then
@@ -707,7 +721,8 @@ CONTAINS
          call cvt_transform( columnAnlInc_ptr, 'ZandP_ad', columnTrlOnAnlIncLev_ptr)      ! IN
          call bmat1D_sqrtBT(da_gradJ, nvadim_mpilocal, columnAnlInc_ptr, obsSpaceData_ptr)
        else
-         call bmat_sqrtBT(da_gradJ,nvadim_mpilocal,statevector)
+         call bmat_sqrtBT(da_gradJ,nvadim_mpilocal,statevector, &
+                          numHorizWavebandUsed_opt=numHorizWavebandUsed)
        end if
 
        if (na_indic .ne. 3) then
@@ -715,8 +730,8 @@ CONTAINS
        endif
     endif
 
-    call utl_tmg_start(90,'--Minimization')
-    call utl_tmg_start(91,'----QuasiNewton')
+    call rti_tmg_start(90,'--Minimization')
+    call rti_tmg_start(91,'----QuasiNewton')
 
     initializeForOuterLoop = .false.
 
@@ -875,7 +890,7 @@ CONTAINS
     real(4), allocatable :: vatravec_r4_mpiglobal(:)
     real(4), allocatable :: vatra_r4(:)
     real(8), allocatable :: vazxbar_mpiglobal(:),vazx_mpiglobal(:)
-    integer :: ibrpstamp,ireslun, ierr, fnom, fclos
+    integer :: ibrpstamp,ireslun, ierr
     integer :: nvadim_mpiglobal,nmtra_mpiglobal
     integer :: ivadim, itrunc
     integer :: ivamaj
@@ -885,12 +900,12 @@ CONTAINS
 
     if (status == 0) then
       if (mmpi_myid == 0) write(*,*) 'Read  Hessian in min_hessianIO from file ', cfname
-      call utl_tmg_start(93,'----ReadHess')
+      call rti_tmg_start(93,'----ReadHess')
     elseif (status == 1) then
       if (mmpi_myid == 0) write(*,*) 'Write Hessian in min_hessianIO to file ', cfname
-      call utl_tmg_start(94,'----WriteHess')
+      call rti_tmg_start(94,'----WriteHess')
     else
-      call utl_abort('min_hessianIO: status not valid ')
+      call rti_abort('min_hessianIO: status not valid ')
     endif
 
     call mmpi_allReduce(nvadim_mpilocal, nvadim_mpiglobal, mmpi_sum)
@@ -916,14 +931,14 @@ CONTAINS
          else
             write(*,*)
             write(*,*) 'min_hessianIO : Only V5 Hessian are supported, found ', trim(cl_version)
-            call utl_abort('min_hessianIO')
+            call rti_abort('min_hessianIO')
          endif
 
          if (i1gc == 3 .and. i1gc == k1gc) then
             write(*,*) trim(cl_version),' M1QN3'
          else
             write(*,*) 'Version, n1gc =',trim(cl_version),i1gc
-            call utl_abort('min_hessianIO: Inconsistant input hessian')
+            call rti_abort('min_hessianIO: Inconsistant input hessian')
          endif
 
          rewind (ireslun)
@@ -932,7 +947,7 @@ CONTAINS
          read(ireslun) ivamaj,iztrl_io
          if ((ivamaj.ne.nvamaj).or.(nvadim_mpiglobal.ne.ivadim)) then
             write(*,*) nvamaj,ivamaj,nvadim_mpiglobal,ivadim
-            call utl_abort('min_hessianIO : ERROR, size of V5 Hessian not consistent')
+            call rti_abort('min_hessianIO : ERROR, size of V5 Hessian not consistent')
          endif
 
       end if
@@ -1075,13 +1090,13 @@ CONTAINS
       !- Close the Hessian matrix file
       if (mmpi_myid == 0) ierr = fclos(ireslun)
     else
-      call utl_abort('min_hessianIO: status not valid')
+      call rti_abort('min_hessianIO: status not valid')
     endif
 
     if (status == 0) then
-      call utl_tmg_stop(93)
+      call rti_tmg_stop(93)
     elseif (status == 1) then
-      call utl_tmg_stop(94)
+      call rti_tmg_stop(94)
     endif
 
   end subroutine hessianIO

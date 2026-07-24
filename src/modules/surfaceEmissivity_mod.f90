@@ -4,6 +4,8 @@ module surfaceEmissivity_mod
   !:Purpose: Manipulate surface emissivity for idealized assimilation of
   !          surface sensitive AMSU-A channels.
   !
+  use rmn_fnom
+  use linearAlgebra_mod
   use obsSpaceData_mod
   use rttov_types, only : rttov_emis_refl, rttov_chanprof
   use rttov_const, only : surftype_land, surftype_seaice
@@ -11,6 +13,7 @@ module surfaceEmissivity_mod
   use midasMpi_mod
   use randomNumber_mod
   use utilities_mod
+  use runtimeInfo_mod
   use columnData_mod
   use verticalCoord_mod
   use varNameList_mod
@@ -80,7 +83,6 @@ contains
     integer,              intent(out) :: numChan        ! Number of Channels
 
     ! Locals:
-    integer, external      :: fnom, fclos
     integer                :: iunit, ierr
     character(len=20)      :: fileName
     character(len = 512)   :: tmpStr
@@ -89,7 +91,7 @@ contains
     fileName = 'EmissErrStd.dat'
     iunit = 0
     ierr = fnom(iunit, fileName, 'SEQ+FMT', 0)
-    if (ierr /= 0) call utl_abort('sse_readEmissError: Error reading surface emissivity error stdev. file')
+    if (ierr /= 0) call rti_abort('sse_readEmissError: Error reading surface emissivity error stdev. file')
 
     ! Read temporary strings
     read(iunit, *) tmpStr
@@ -112,7 +114,7 @@ contains
     read(iunit, '(A)') tmpStr
 
     ierr = fclos(iunit)
-    if (ierr /= 0) call utl_abort ('sse_readEmissError')
+    if (ierr /= 0) call rti_abort ('sse_readEmissError')
   end subroutine sse_readEmissError
 
   !--------------------------------------------------------------------------
@@ -133,7 +135,6 @@ contains
     ! Locals:
     integer              :: chanIndex1, chanIndex2
     integer              :: iunit, ierr, count, readChanIndex
-    integer, external    :: fnom,fclos
     real(8)              :: tmpCor
     integer, allocatable :: foundChanIndex(:)
 
@@ -141,7 +142,7 @@ contains
     ierr = fnom(iunit, trim(infile), 'FTN+SEQ+R/O', 0)
     if (ierr /= 0) then
       write(*,*) 'Cannot open ' // trim(infile)
-      call utl_abort('sse_readCEmissMatrixByFileName')
+      call rti_abort('sse_readCEmissMatrixByFileName')
     end if
 
     write(*,*) 'sse_readCEmissMatrixByFileName: Reading ' // trim(infile)
@@ -226,7 +227,7 @@ contains
       write(*,*) 'Missing information for some channel !'
       write(*,*) list_sub(:)
       write(*,*) foundChanIndex(:)
-      call utl_abort('sse_emissErrMatSqrt')
+      call rti_abort('sse_emissErrMatSqrt')
     end if
 
     do chanIndex2 = 1, nsubset
@@ -237,7 +238,7 @@ contains
     end do
 
     ! Calculation of F**1/2
-    call utl_matSqrt(emissErrMat, nsubset, 1.d0, .false.)
+    call linalg_matSqrt(emissErrMat, nsubset, 1.d0, .false.)
 
     alpha = 1.d0
     beta = 0.d0
@@ -298,7 +299,7 @@ contains
     do sensorIndex = 1, nSensor
       if (trim(instrumentName(sensorIndex)) /= 'AMSUA') then
         write(*,*) 'Satellite Name: ', trim(instrumentName(sensorIndex))
-        call utl_abort('sse_setupEmissivityfromState: !! can only be used for AMSUA instrument')
+        call rti_abort('sse_setupEmissivityfromState: !! can only be used for AMSUA instrument')
       end if
     end do
 
@@ -326,7 +327,7 @@ contains
     end if
 
     if (numSourceFile /= 1) then
-      call utl_abort('sse_setupEmissivityfromState: Only one source of emissivity variable must be supplied')
+      call rti_abort('sse_setupEmissivityfromState: Only one source of emissivity variable must be supplied')
     end if
 
     btCount = size(chanprof)
@@ -447,7 +448,7 @@ contains
     integer :: nlevEmiss, latitudeBandIndex(1)
 
     if (.not. any(bmat1D_includeAnlVar(:) == 'EMMW')) then
-      call utl_abort('sse_updateBEnsMatEmissFromBHi: bmat1D_includeAnlVar does not include EMMW')
+      call rti_abort('sse_updateBEnsMatEmissFromBHi: bmat1D_includeAnlVar does not include EMMW')
     end if
 
     ! Get number of levels in the surface emssivity analysis variable
@@ -519,7 +520,7 @@ contains
       emissPtrRef => col_getAllColumns(columnRef_opt, 'EMMW')
 
       if (numCol /= numColRef .and. numLev /= numLevRef) then
-        call utl_abort('sse_emissivityRttovLimits: number of column and ' // &
+        call rti_abort('sse_emissivityRttovLimits: number of column and ' // &
                         'levels between column and reference column are not the same')
       end if
     end if

@@ -12,6 +12,7 @@ module obsErrors_mod
   use codtyp_mod
   use bufr_mod
   use utilities_mod
+  use runtimeInfo_mod
   use earthConstants_mod
   use physicsFunctions_mod
   use gps_mod
@@ -28,6 +29,7 @@ module obsErrors_mod
   use statetocolumn_mod
   use satWind_mod
   use obsFlags_mod
+  use codePrecision_mod
 
   implicit none
   save
@@ -48,7 +50,8 @@ module obsErrors_mod
   logical, public, protected :: oer_useStateDepSigmaObs(tvs_maxChannelNumber,tvs_maxNumberOfSensors)
 
   ! Public procedures
-  public :: oer_setObsErrors, oer_SETERRGPSGB, oer_SETERRGPSRO, oer_setErrBackScatAnisIce, oer_sw
+  public :: oer_setObsErrors, oer_setObsErrorsFlowDependent
+  public :: oer_SETERRGPSGB, oer_SETERRGPSRO, oer_setErrBackScatAnisIce, oer_sw
   public :: oer_setInterchanCorr, oer_inflateErrAllsky, oer_chanIsAllsky
   public :: oer_getOceanDataParam_char, oer_getOceanDataParam_int, oer_getOceanDataParam_R8
 
@@ -177,7 +180,13 @@ module obsErrors_mod
   real(8) :: minRetrievableSiValue      ! min threshould for 0.5 * (SI_obs + SI_FG) in all sky HU
   real(8) :: maxRetrievableSiValue      ! max threshould for 0.5 * (SI_obs + SI_FG) in all sky HU
   logical :: readOldSymmetricObsErrFile ! choose to read 'old style' obs error file, when only AMSU-A was all sky
-
+  character(len=12) :: dropSondeWindDynamic  ! dynamic approach to inflate dropsonde wind errors based on O-B, sigmaO and sigmaB
+  character(len=12) :: dropSondePsurfDynamic ! dynamic approach to inflate dropsonde surface pressure errors based on O-B, sigmaO and sigmaB
+  logical :: dropSondeWindSameUVerror   ! give the same inflated dropsonde error to both wind components (true) or not (false)
+  real(8) :: dropSondeWindTransitionFactor  ! factor to the transition point in the dynamic approach to inflate the dropsonde wind errors
+  real(8) :: dropSondePsurfTransitionFactor ! factor to the transition point in the dynamic approach to inflate the droopsonde surface pressure error
+  real(8) :: dropSondeWindSlope         ! slope used in the dynamic approach to inflate the dropsonde wind errors
+  real(8) :: dropSondePsurfSlope        ! slope used in the dynamic approach to inflate the droopsonde surface pressure errors
 contains
 
   !--------------------------------------------------------------------------
@@ -198,7 +207,7 @@ contains
       return
     end if
 
-! Initialization of the correlation matrices
+    ! Initialization of the correlation matrices
     call rmat_init(tvs_nsensors, tvs_headerEnd)
     if (rmat_lnondiagr) then
       do isens = 1, tvs_nsensors
@@ -213,7 +222,7 @@ contains
   !--------------------------------------------------------------------------
   subroutine oer_setObsErrors(obsSpaceData, obserrorMode_in, useTovsUtil_opt)
     !
-    ! :Purpose: read and set observation errors (from former sucovo subroutine).
+    ! :Purpose: read and set (static) observation errors
     !
     type(struct_obs)             :: obsSpaceData
     character(len=*), intent(in) :: obserrorMode_in
@@ -226,7 +235,9 @@ contains
     namelist /namoer/ minRetrievableClwValue, maxRetrievableClwValue
     namelist /namoer/ minRetrievableSiValue, maxRetrievableSiValue
     namelist /namoer/ instrumentNamesInflateErrAllskyTt, instrumentNamesInflateErrAllskyHu
-    namelist /namoer/ readOldSymmetricObsErrFile
+    namelist /namoer/ readOldSymmetricObsErrFile, dropSondeWindDynamic, dropSondePsurfDynamic
+    namelist /namoer/ dropSondeWindSameUVerror, dropSondeWindTransitionFactor, dropSondePsurfTransitionFactor
+    namelist /namoer/ dropSondeWindSlope, dropSondePsurfSlope
     integer :: ierr
 
     !
@@ -260,16 +271,23 @@ contains
     instrumentNamesInflateErrAllskyTt(:) = '***UNDEFINED***'
     instrumentNamesInflateErrAllskyHu(:) = '***UNDEFINED***'
     readOldSymmetricObsErrFile = .true.
+    dropSondeWindDynamic  = 'none'
+    dropSondePsurfDynamic = 'none'
+    dropSondeWindSameUVerror = .false.
+    dropSondeWindTransitionFactor  = 1.0d0
+    dropSondePsurfTransitionFactor = 1.0d0
+    dropSondeWindSlope    = 1.0d0
+    dropSondePsurfSlope   = 1.0d0
 
     if (utl_isNamelistPresent('namoer','./flnml')) then
-      call utl_tmg_start(181,'low-level--readNML')
+      call rti_tmg_start(181,'low-level--readNML')
       read (utl_flnml, nml = NAMOER, iostat = ierr)
-      if (ierr /= 0) call utl_abort('oer_setObsErrors: Error reading namelist')
+      if (ierr /= 0) call rti_abort('oer_setObsErrors: Error reading namelist')
       if (mmpi_myid == 0) write(*,nml=namoer)
-      call utl_tmg_stop(181)
+      call rti_tmg_stop(181)
     else
       write(*,*)
-      write(*,*) 'oer_setObsErrors: namoer is missing in the namelist. The default value will be taken.'
+      write(*,*) 'oer_setObsErrorsStatic: namoer is missing in the namelist. The default value will be taken.'
     end if
 
     !
@@ -288,13 +306,9 @@ contains
     if (obs_famExist(obsSpaceData, 'UA') .or. obs_famExist(obsSpaceData, 'AI') .or. obs_famExist(obsSpaceData, 'SW') .or. &
         obs_famExist(obsSpaceData, 'SF') .or. obs_famExist(obsSpaceData, 'GP') .or. obs_famExist(obsSpaceData, 'SC') .or. &
         obs_famExist(obsSpaceData, 'PR')) then
-
       call oer_readObsErrorsCONV()
-
     else
-
       write(*,*) "oer_setObsErrors: No conventional weather observations found."
-
     end if
 
     !- 2.3 Constituent data
@@ -351,7 +365,6 @@ contains
     ! Locals:
     integer, parameter :: bgckColumnIndex = 1
     integer, parameter :: analysisColumnIndex = 2
-    integer,external  :: FNOM, FCLOS
     integer :: IER, ILUTOV, ILUTOV2, JI, obsErrorColumnIndex, JL, JM
     integer :: INUMSAT, INUMSAT2, ISAT, IPLF
     integer :: IPLATFORM(tvs_maxNumberOfSensors), ISATID(tvs_maxNumberOfSensors)
@@ -412,7 +425,7 @@ contains
     !
     ilutov = 0
     IER =  FNOM(ILUTOV,'stats_tovs','SEQ+FMT',0)
-    if (IER < 0) call utl_abort ('oer_readObsErrorsTOVS: Problem opening file stats_tovs')
+    if (IER < 0) call rti_abort ('oer_readObsErrorsTOVS: Problem opening file stats_tovs')
 
     !
     !     3. Read number of satellites
@@ -424,7 +437,7 @@ contains
 
     if (inumsat > tvs_maxNumberOfSensors) then
       write(*,'(A)') ' Number of sensors in stats_tovs file is greater than maximum allowed (tvs_maxNumberOfSensors)'
-      call utl_abort('oer_readObsErrorsTOVS')
+      call rti_abort('oer_readObsErrorsTOVS')
     end if
 
     !
@@ -463,11 +476,11 @@ contains
 
       IPLATFORM(JL) =  tvs_getPlatformId(CPLATF)
 
-      if (IPLATFORM(JL) == -1) call utl_abort ('oer_readObsErrorsTOVS: Unknown platform!')
+      if (IPLATFORM(JL) == -1) call rti_abort ('oer_readObsErrorsTOVS: Unknown platform!')
 
       IINSTRUMENT(JL) = tvs_getInstrumentId(CINSTR)
 
-      if (IINSTRUMENT(JL) == -1) call utl_abort ('oer_readObsErrorsTOVS: Unknown instrument!')
+      if (IINSTRUMENT(JL) == -1) call rti_abort ('oer_readObsErrorsTOVS: Unknown instrument!')
 
       do JI = 1, NUMCHNIN(JL)
         read(ILUTOV,*) ICHNIN(JI,JL), TOVERRIN(ICHNIN(JI,JL),1,JL), TOVERRIN(ICHNIN(JI,JL),2,JL), IUTILST(ICHNIN(JI,JL),JL), tovsObsInflation(ICHNIN(JI,JL),JL)
@@ -480,7 +493,7 @@ contains
     if (tvs_mwAllskyAssim) then
       ilutov2 = 10
       IER =  FNOM(ILUTOV2,'stats_tovs_symmetricObsErr','SEQ+FMT',0)
-      if (IER < 0) call utl_abort ('oer_readObsErrorsTOVS: Problem opening symmetricObsErr file.')
+      if (IER < 0) call rti_abort ('oer_readObsErrorsTOVS: Problem opening symmetricObsErr file.')
 
       read(ILUTOV2,*)
       read(ILUTOV2,*) INUMSAT2
@@ -509,19 +522,19 @@ contains
           if (wordCount == 3) then
             instrumId = IINSTRUMENT(JL)
             if (tvs_isInstrumAllskyTtAssim(instrumId) .and. tvs_isInstrumAllskyHuAssim(instrumId)) then
-              call utl_abort ('oer_readObsErrorsTOVS: provide new stats_tovs_symmetricObsErr file for all-sky TT/HU.')
+              call rti_abort ('oer_readObsErrorsTOVS: provide new stats_tovs_symmetricObsErr file for all-sky TT/HU.')
             end if
             read(lineRead,*) ISATID2, NUMCHNIN2, inflateErrAllskyTtCoeffInput(JL)
           else if (wordCount == 4) then
             read(lineRead,*) ISATID2, NUMCHNIN2, inflateErrAllskyTtCoeffInput(JL), inflateErrAllskyHuCoeffInput(JL)
           else
-            call utl_abort ('oer_readObsErrorsTOVS: incorrect number of words in stats_tovs_symmetricObsErr file.')
+            call rti_abort ('oer_readObsErrorsTOVS: incorrect number of words in stats_tovs_symmetricObsErr file.')
           end if
         end if
 
         if (ISATID2 /= ISATID(JL) .or. NUMCHNIN2 /= NUMCHNIN(JL)) then
           write(*,*) 'ISATID2=', ISATID2, ', NUMCHNIN2=', NUMCHNIN2
-          call utl_abort ('oer_readObsErrorsTOVS: problem with ISATID2, NUMCHNIN2 in symmetricObsErr')
+          call rti_abort ('oer_readObsErrorsTOVS: problem with ISATID2, NUMCHNIN2 in symmetricObsErr')
         end if
 
         do JI = 1, 3
@@ -531,7 +544,7 @@ contains
         IPLATFORM2 = tvs_getPlatformId(CPLATF)
         IINSTRUMENT2 = tvs_getInstrumentId(CINSTR)
         if (IPLATFORM2 /= IPLATFORM(JL) .or. IINSTRUMENT2 /= IINSTRUMENT(JL)) &
-          call utl_abort ('oer_readObsErrorsTOVS: problem with IPLATFORM2, IINSTRUMENT2 in symmetricObsErr')
+          call rti_abort ('oer_readObsErrorsTOVS: problem with IPLATFORM2, IINSTRUMENT2 in symmetricObsErr')
 
         do JI = 1, NUMCHNIN2
           ! If reading the old style stats_tovs_symmetricObsErr, then the all-sky parameters are available only for AMSUA.
@@ -556,7 +569,7 @@ contains
           end if
 
           if (ICHNIN2(JI) /= ICHNIN(JI,JL)) &
-            call utl_abort ('oer_readObsErrorsTOVS: problem with ICHNIN2 in symmetricObsErr')
+            call rti_abort ('oer_readObsErrorsTOVS: problem with ICHNIN2 in symmetricObsErr')
 
         end do
         read(ILUTOV2,*)
@@ -564,7 +577,7 @@ contains
       end do
 
       IER = FCLOS(ILUTOV2)
-      if (IER /= 0) call utl_abort ('oer_readObsErrorsTOVS')
+      if (IER /= 0) call rti_abort ('oer_readObsErrorsTOVS')
 
     end if
 
@@ -574,7 +587,7 @@ contains
     !
     if (trim(obserrorMode) == 'analysis' .or. trim(obserrorMode) == 'FSO') THEN
       obsErrorColumnIndex = analysisColumnIndex
-    ELSE
+    else
       obsErrorColumnIndex = bgckColumnIndex
     end if
 
@@ -633,11 +646,11 @@ contains
       ISAT =  utl_findloc(ISATID(1:INUMSAT), tvs_satellites(JL))
       if (IPLF == 0 .OR. ISAT == 0) THEN
         write(*,'(A,I3)') 'oer_readObsErrorsTOVS: Observation errors not defined for sensor #', JL
-        call utl_abort ('oer_readObsErrorsTOVS')
+        call rti_abort ('oer_readObsErrorsTOVS')
       end if
       if (NUMCHN(JL) == 0) THEN
         write(*,'(A,I3)') 'oer_readObsErrorsTOVS: Problem setting errors for sensor #', JL
-        call utl_abort ('oer_readObsErrorsTOVS')
+        call rti_abort ('oer_readObsErrorsTOVS')
       end if
     end do
 
@@ -676,7 +689,7 @@ contains
     !       --------------
     !
     IER = FCLOS(ILUTOV)
-    if (IER /= 0) call utl_abort ('oer_readObsErrorsTOVS')
+    if (IER /= 0) call rti_abort ('oer_readObsErrorsTOVS')
 
     ! Check all-sky channel numbers in useStateDepSigmaObs and all-sky channel numbers from NAMTOV match
     call tvs_checkAllskyChanNum(useStateDepSigmaObs(:,:))
@@ -849,7 +862,7 @@ contains
       if (instrumentNamesInflateErrAllskyTt(sensorIndex) /= '***UNDEFINED***') then
         if (instrumentIdsInflateErrAllskyTt(sensorIndex) == -1) then
           write(*,*) sensorIndex, instrumentNamesInflateErrAllskyTt(sensorIndex)
-          call utl_abort('oer_setInstrumIdArrInflateErrAllsky: Unknown instrument name to inflate error for all-sky TT')
+          call rti_abort('oer_setInstrumIdArrInflateErrAllsky: Unknown instrument name to inflate error for all-sky TT')
         end if
       else
         numInstrumInflateErrAllskyTt = sensorIndex - 1
@@ -863,7 +876,7 @@ contains
       if (instrumentNamesInflateErrAllskyHu(sensorIndex) /= '***UNDEFINED***') then
         if (instrumentIdsInflateErrAllskyHu(sensorIndex) == -1) then
           write(*,*) sensorIndex, instrumentNamesInflateErrAllskyHu(sensorIndex)
-          call utl_abort('oer_setInstrumIdArrInflateErrAllsky: Unknown instrument name to inflate error for all-sky Hu')
+          call rti_abort('oer_setInstrumIdArrInflateErrAllsky: Unknown instrument name to inflate error for all-sky Hu')
         end if
       else
         numInstrumInflateErrAllskyHu = sensorIndex - 1
@@ -890,7 +903,7 @@ contains
     implicit none
 
     ! Locals:
-    integer :: fnom, fclos, ierr, jlev, jelm, jcat, icodtyp, nulstat
+    integer :: ierr, jlev, jelm, jcat, icodtyp, nulstat
     logical             :: LnewExists
     character (len=128) :: ligne
 
@@ -907,7 +920,7 @@ contains
       write(*,*) 'oer_readObsErrorsCONV: reads observation errors in obserr'
       write(*,*) '--------------------------------------------------------'
     else
-      call utl_abort('oer_readObsErrorsCONV: NO OBSERVATION STAT FILE FOUND!!')
+      call rti_abort('oer_readObsErrorsCONV: NO OBSERVATION STAT FILE FOUND!!')
     end if
 
     ! Read observation errors from file obserr for conventional data
@@ -918,7 +931,7 @@ contains
       write(*,*) ' opened as unit file ',nulstat
       open(unit=nulstat, file='obserr', status='OLD')
     else
-      call utl_abort('oer_readObsErrorsCONV: COULD NOT OPEN FILE obserr!!!')
+      call rti_abort('oer_readObsErrorsCONV: COULD NOT OPEN FILE obserr!!!')
     end if
 
     write(*, '(A)') ' '
@@ -1031,9 +1044,8 @@ contains
     implicit none
 
     ! Locals:
-    external fnom, fclos
-    integer :: fnom, fclos, ierr, jlev, jelm, nulstat
-    logical            :: fileExists
+    integer :: ierr, jlev, jelm, nulstat
+    logical :: fileExists
     character(len=128) :: ligne
     character(len=15), parameter :: fileName = 'sea_ice_obs-err'
     ! Variables for the ASCAT backscatter anisotropy
@@ -1047,7 +1059,7 @@ contains
       write(*,*) 'oer_readObsErrorsICE: reads observation errors in ',fileName
       write(*,*) '--------------------------------------------------------'
     else
-      call utl_abort('oer_readObsErrorsICE: NO OBSERVATION STAT FILE FOUND!!')
+      call rti_abort('oer_readObsErrorsICE: NO OBSERVATION STAT FILE FOUND!!')
     end if
 
     ! Read observation errors from file
@@ -1058,7 +1070,7 @@ contains
       write(*,*) ' opened as unit file ',nulstat
       open(unit=nulstat, file=fileName, status='OLD')
     else
-      call utl_abort('oer_readObsErrorsICE: COULD NOT OPEN FILE '//fileName//'!!!')
+      call rti_abort('oer_readObsErrorsICE: COULD NOT OPEN FILE '//fileName//'!!!')
     end if
 
     if (mmpi_myid == 0) write(*, '(A)') ' '
@@ -1122,13 +1134,13 @@ contains
     namelist /namOceanObsErrors/ numberOceanDatasets, oceanDataParams
 
     if (utl_isNamelistPresent('namOceanObsErrors','./flnml')) then
-      call utl_tmg_start(181,'low-level--readNML')
+      call rti_tmg_start(181,'low-level--readNML')
       read (utl_flnml, nml = namOceanObsErrors, iostat = ierr)
-      if (ierr /= 0) call utl_abort('oer_readObsErrorsOcean: Error reading namelist')
+      if (ierr /= 0) call rti_abort('oer_readObsErrorsOcean: Error reading namelist')
       if (mmpi_myid == 0) write(*,nml = namOceanObsErrors)
-      call utl_tmg_stop(181)
+      call rti_tmg_stop(181)
       if (numberOceanDatasets /= MPC_missingValue_INT) then
-        call utl_abort('oer_readObsErrorsOcean: check namOceanObsErrors '// &
+        call rti_abort('oer_readObsErrorsOcean: check namOceanObsErrors '// &
                        'namelist section: numberOceanDatasets should be removed')
       end if
       numberOceanDatasets = 0
@@ -1143,7 +1155,7 @@ contains
         numberOceanDatasets = numberOceanDatasets + 1
       end do
     else
-       call utl_abort('oer_readObsErrorsOcean: namOceanObsErrors is missing in the namelist.')
+       call rti_abort('oer_readObsErrorsOcean: namOceanObsErrors is missing in the namelist.')
     end if
 
   end subroutine oer_readObsErrorsOcean
@@ -1155,8 +1167,7 @@ contains
     implicit none
 
     ! Locals:
-    external :: fnom, fclos
-    integer                      :: fnom, fclos, ierr, nulstat
+    integer                      :: ierr, nulstat
     logical                      :: fileExists
     character(len=15), parameter :: fileName = 'obserr_hydro'
     character(len=*) , parameter :: myName   = 'oer_readObsErrorsHydro'
@@ -1167,7 +1178,7 @@ contains
       write(*,*) myName//': reads observation errors in ', fileName
       write(*,*) '--------------------------------------------------------'
     else
-      call utl_abort(myName//': NO OBSERVATION STAT FILE FOUND!!')
+      call rti_abort(myName//': NO OBSERVATION STAT FILE FOUND!!')
     end if
 
     nulstat=0
@@ -1177,7 +1188,7 @@ contains
       write(*,*) myName//' opened as unit file ',nulstat
       open(unit=nulstat, file=fileName, status='OLD')
     else
-      call utl_abort(myName//': COULD NOT OPEN FILE '//fileName//'!!!')
+      call rti_abort(myName//': COULD NOT OPEN FILE '//fileName//'!!!')
     end if
 
     read(nulstat, *)    xstd_hydro(1)
@@ -1247,10 +1258,9 @@ contains
 
         if (iass == obs_assimilated) then
 
-             !***********************************************************************
-             !                           TOVS DATA
-             !***********************************************************************
-
+          !***********************************************************************
+          !                           TOVS DATA
+          !***********************************************************************
           if (cfam == 'TO') then
 
             if (ityp == BUFR_NBT1 .or. &
@@ -1302,26 +1312,29 @@ contains
 
             end if
 
-                !***********************************************************************
-                !                      RADIOSONDE DATA
-                !***********************************************************************
-
+          !***********************************************************************
+          !                      RADIOSONDE DATA
+          !***********************************************************************
           else if (cfam == 'UA') then
 
             zlev = obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex)
 
             if ((ityp == BUFR_NEUS) .or. (ityp == BUFR_NEVS)) then
-              call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, xstd_sf(1,4))
-            else if (ityp == BUFR_NETS) then
-              call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, xstd_sf(1,2))
-            else if (ityp == BUFR_NESS) then
-              call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, xstd_sf(1,3))
-            else if (ityp == BUFR_NEPS) then
-              call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, xstd_sf(1,1))
-            else if (ityp == BUFR_NEPN) then
-              call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, xstd_sf(1,1))
-            else
+              sigmaObsErrUsed = xstd_sf(1,4)
 
+            else if (ityp == BUFR_NETS) then
+              sigmaObsErrUsed = xstd_sf(1,2)
+
+            else if (ityp == BUFR_NESS) then
+              sigmaObsErrUsed = xstd_sf(1,3)
+
+            else if (ityp == BUFR_NEPS) then
+              sigmaObsErrUsed = xstd_sf(1,1)
+
+            else if (ityp == BUFR_NEPN) then
+              sigmaObsErrUsed = xstd_sf(1,1)
+
+            else
               if ((ityp == BUFR_NEUU) .or. (ityp == BUFR_NEVV)) then
                 ielem = 4
               else if (ityp == BUFR_NETT) then
@@ -1333,34 +1346,25 @@ contains
               end if
 
               if ((zlev * MPC_MBAR_PER_PA_R8) >= xstd_ua_ai_sw(1,1)) then
-
-                call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, xstd_ua_ai_sw(1, ielem))
-
+                sigmaObsErrUsed = xstd_ua_ai_sw(1, ielem)
               else if ((zlev * MPC_MBAR_PER_PA_R8) <= xstd_ua_ai_sw(19, 1)) then
-
-                call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, xstd_ua_ai_sw(19, ielem))
-
+                sigmaObsErrUsed = xstd_ua_ai_sw(19, ielem)
               else
-
                 do jn = 1, 18
                   if ((zlev * MPC_MBAR_PER_PA_R8) >= xstd_ua_ai_sw(jn + 1, 1)) exit
                 end do
-
                 zwb = log((zlev * MPC_MBAR_PER_PA_R8) / xstd_ua_ai_sw(jn, 1)) / log(xstd_ua_ai_sw(jn + 1, 1) / xstd_ua_ai_sw(jn, 1))
                 zwt = 1.0D0 - zwb
-
-                call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex,  &
-                                    zwt * xstd_ua_ai_sw(jn, ielem) +  &
-                                    zwb * xstd_ua_ai_sw(jn + 1, ielem))
-
+                sigmaObsErrUsed = zwt * xstd_ua_ai_sw(jn, ielem) + zwb * xstd_ua_ai_sw(jn + 1, ielem)
               end if
 
             end if
 
-                !***********************************************************************
-                !                          AMV, AIREP, AMDAR DATA
-                !***********************************************************************
+            call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, sigmaObsErrUsed)
 
+          !***********************************************************************
+          !                          AMV, AIREP, AMDAR DATA
+          !***********************************************************************
           else if (cfam == 'AI' .or. cfam == 'SW') then
 
             zlev=obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex)
@@ -1406,10 +1410,9 @@ contains
 
             end if
 
-                !***********************************************************************
-                !                         SURFACE DATA
-                !***********************************************************************
-
+          !***********************************************************************
+          !                         SURFACE DATA
+          !***********************************************************************
           else if (cfam == 'SF') then
             icodtyp = 1   ! Default values
             if (codeType == codtyp_get_codtyp('synopnonauto')) icodtyp = 2 ! SYNOP
@@ -1447,22 +1450,21 @@ contains
               if (surfaceObsTypeNumber >= 5) then
                 call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, xstd_sf(icodtyp, 5))
               else
-                call utl_abort('oer_fillObsErrors: observation error missing for visibility')
+                call rti_abort('oer_fillObsErrors: observation error missing for visibility')
               end if
             else if (ityp == bufr_gust) then
               if (surfaceObsTypeNumber >= 6) then
                 call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, xstd_sf(icodtyp, 6))
               else
-                call utl_abort('oer_fillObsErrors: observation error missing for wind gust')
+                call rti_abort('oer_fillObsErrors: observation error missing for wind gust')
               end if
             else if (ityp == BUFR_NEFS) then ! SAR wind speed
               call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, 2.0d0)
             end if
 
-                !***********************************************************************
-                !                             GPS RO DATA
-                !***********************************************************************
-
+          !***********************************************************************
+          !                             GPS RO DATA
+          !***********************************************************************
           else if (cfam == 'RO') then
             ! Process only refractivity data (codtyp 169)
             if (codeType == codtyp_get_codtyp('ro')) then
@@ -1483,10 +1485,9 @@ contains
           !***********************************************************************
           !                   GB-GPS SFC MET DATA
           !***********************************************************************
-
-          !              ERRORS ARE SET TO SYNO SFC OBS ERRORS FROM S/R SUCOVO
-          !              AND WEIGHTED BY FACTOR YSFERRWGT FOR 3D-VAR FGAT OR 4D-VAR ASSIM.
-          !              OF TIME-SERIES (YSFERRWGT = 1.0 FOR 3D THINNING)
+          ! ERRORS ARE SET TO SYNO SFC OBS ERRORS FROM S/R SUCOVO
+          ! AND WEIGHTED BY FACTOR YSFERRWGT FOR 3D-VAR FGAT OR 4D-VAR ASSIM.
+          ! OF TIME-SERIES (YSFERRWGT = 1.0 FOR 3D THINNING)
           !
           else if (cfam == 'GP') then
 
@@ -1507,10 +1508,9 @@ contains
               end if
             end if
 
-                !***********************************************************************
-                !        SCATTEROMETER, WIND PROFILER DATA
-                !***********************************************************************
-
+          !***********************************************************************
+          !        SCATTEROMETER, WIND PROFILER DATA
+          !***********************************************************************
           else if (cfam == 'SC') then
 
             call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, xstd_sc(1))
@@ -1525,19 +1525,17 @@ contains
               call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, xstd_pr(1))
             end if
 
-                !***********************************************************************
-                !        ALADIN HORIZONTAL LINE-OF-SIGHT WIND DATA
-                !***********************************************************************
-
+          !***********************************************************************
+          !        ALADIN HORIZONTAL LINE-OF-SIGHT WIND DATA
+          !***********************************************************************
           else if (cfam == 'AL') then
 
             ! TEMPORARILY, hard-code the observation error of AL winds to 2 m/s
             call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, 2.0d0)
 
-                !***********************************************************************
-                !               CONSTITUENT DATA (OZONE AND OTHER CHEMICALS)
-                !***********************************************************************
-
+          !***********************************************************************
+          !               CONSTITUENT DATA (OZONE AND OTHER CHEMICALS)
+          !***********************************************************************
           else if (cfam == 'CH') then
 
                 !        Process only retrieved constituent data
@@ -1568,10 +1566,9 @@ contains
 
             end if
 
-                !***********************************************************************
-                !               Ocean Temperature and salinity
-                !***********************************************************************
-
+          !***********************************************************************
+          !               Ocean Temperature and salinity
+          !***********************************************************************
           else if (cfam == 'OS') then
 
             if (obs_bodyElem_i(obsSpaceData, obs_vnm, bodyIndex) /= bufr_sst   .and. &
@@ -1594,8 +1591,8 @@ contains
               if(unsupportedCodeType) then
                 write(*,'(a,i5,3a,2i5)') 'oer_fillObsErrors: unsupported ocean data, codtype ', codeType,', cstnid ', &
                                          cstnid,' found in ocean datasets, where oceanDataParams(indexDataset)%codeType: ', &
-                                         oceanDataParams(indexDataset)%codeType, indexDataset 
-                call utl_abort('oer_fillObsErrors: unsupported codeType!')
+                                         oceanDataParams(indexDataset)%codeType, indexDataset
+                call rti_abort('oer_fillObsErrors: unsupported codeType!')
               end if
 
             else if (codeType == codtyp_get_codtyp('satob')) then
@@ -1604,7 +1601,7 @@ contains
               if (utl_isEqual(solarZenith, MPC_missingValue_R8)) then
                 write(*,*) 'oer_fillObsErrors: Solar zenith value is missing for satellite SST data ', &
                            cstnid, ', headerIndex: ', headerIndex,', bodyIndex: ', bodyIndex
-                call utl_abort('oer_fillObsErrors: Solar zenith value is missing!')
+                call rti_abort('oer_fillObsErrors: Solar zenith value is missing!')
               end if
 
               unsupportedSensor = .true.
@@ -1622,31 +1619,30 @@ contains
 
               if(unsupportedSensor) then
                 write(*,'(3a)') 'oer_fillObsErrors: unsupported satellite SST data sensor ', cstnid,' found in sensor_loop!'
-                call utl_abort('oer_fillObsErrors: unsupported satellite SST data sensor!')
+                call rti_abort('oer_fillObsErrors: unsupported satellite SST data sensor!')
               end if
 
             else
 
               write(*,'(a,i5,2a)') 'oer_fillObsErrors: unsupported SST data, codtype ', codeType,', cstnid ', cstnid,' found!'
-              call utl_abort('oer_fillObsErrors: unsupported codeType!')
+              call rti_abort('oer_fillObsErrors: unsupported codeType!')
 
             end if
 
-                !***********************************************************************
-                !               Sea Ice Concentration
-                !***********************************************************************
-
+          !***********************************************************************
+          !               Sea Ice Concentration and Thickness
+          !***********************************************************************
           else if (cfam == 'GL') then
 
             if (index(cstnid,'DMSP') == 1) then
-              select case(cstnid)
-              case('DMSP15')
+              read(cstnid(5:6),'(i2.2)') isat
+              if (isat <= 15) then
                 call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, xstd_sic(1))
-              case('DMSP16','DMSP17','DMSP18')
+              else if (isat >= 16 .and. isat <= 20) then
                 call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, xstd_sic(2))
-              case DEFAULT
-                call utl_abort('oer_fillObsErrors: UNKNOWN station id: '//cstnid)
-              end select
+              else
+                call rti_abort('oer_fillObsErrors: UNKNOWN station id: '//cstnid)
+              end if
             else if (cstnid == 'GCOM-W1') then
               call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, xstd_sic(3))
             else if (cstnid(1:6) == 'METOP-') then
@@ -1658,7 +1654,7 @@ contains
                  ! For now just put a large positive value
                  call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, 1000.0)
               else
-                 call utl_abort('oer_fillObsErrors: UNKNOWN varno: '// trim(utl_str(ityp)) // 'station id: '//cstnid)
+                 call rti_abort('oer_fillObsErrors: UNKNOWN varno: '// trim(utl_str(ityp)) // 'station id: '//cstnid)
               end if
             else if (cstnid == 'noaa-19') then
               call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, xstd_sic(5))
@@ -1672,13 +1668,21 @@ contains
               call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, xstd_sic(9))
             else if (index(cstnid,'RCM') == 1) then
               ! For RCM, obs-error comes from SQLite file
+            else if (index(cstnid,'SMOS') == 1) then
+              ! For SMOS, obs-error comes from SQLite file
+            else if (index(cstnid,'SMAP') == 1) then
+              ! For SMAP, obs-error comes from SQLite file
+            else if (index(cstnid,'CryoSat') == 1) then
+              ! For CryoSat, obs-error comes from SQLite file
+            else if (index(cstnid,'ICESAT') == 1) then
+              ! For ICESAT, obs-error comes from SQLite file
             else
-              call utl_abort('oer_fillObsErrors: UNKNOWN station id: '//cstnid)
+              call rti_abort('oer_fillObsErrors: UNKNOWN station id: '//cstnid)
             end if
 
-            !***********************************************************************
-            !               Hydrology
-            !***********************************************************************
+          !***********************************************************************
+          !               Hydrology
+          !***********************************************************************
           else if (cfam == 'HY') then
 
             if (obs_bodyElem_i(obsSpaceData, OBS_VNM, bodyIndex) /= bufr_riverFlow) cycle BODY
@@ -1690,7 +1694,7 @@ contains
               call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, obsStdDevError)
             else
               write(*,*) 'oer_fillObsErrors: unsupported codeType for hydro data found in the observations: ', codeType
-              call utl_abort('oer_fillObsErrors: unsupported codeType')
+              call rti_abort('oer_fillObsErrors: unsupported codeType')
             end if
 
           else if (cfam == 'RA') then
@@ -1703,7 +1707,7 @@ contains
               call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, 1.0D0)
             else
               write(*,*) 'varnum = ', ityp
-              call utl_abort('oer_fillObsErrors: unknown varnum for RA family')
+              call rti_abort('oer_fillObsErrors: unknown varnum for RA family')
             end if
 
           else
@@ -1732,7 +1736,7 @@ contains
             write(*,'(1X,"ELEMENT= ",I6," LEVEL= ",F10.2," OBSERR = ",E10.2)')         &
                  ityp, obsPPP, obsOER
 
-            call utl_abort('oer_fillObsErrors: PROBLEM OBSERR VARIANCE.')
+            call rti_abort('oer_fillObsErrors: PROBLEM OBSERR VARIANCE.')
 
           end if
 
@@ -1817,7 +1821,7 @@ contains
       call oer_chanIsAllsky(obsSpaceData, bodyIndex, chanIsAllskyTt, chanIsAllskyHu)
 
       if (.not. (chanIsAllskyTt .or. chanIsAllskyHu)) then
-        call utl_abort('computeCloudPredictor: channel is not TT nor HU allSky assimilation.')
+        call rti_abort('computeCloudPredictor: channel is not TT nor HU allSky assimilation.')
       end if
 
       if (chanIsAllskyTt) then
@@ -1840,7 +1844,7 @@ contains
                      ', satelliteId=', satelliteId, ', instrumId=', instrumId
           write(*,*) 'computeCloudPredictor: clwObs=', clwObs, &
                     ', clwFG=', clwFG, ', channelNumber=', channelNumber_withOffset
-          call utl_abort('computeCloudPredictor: not usable to define obs error with CLW')
+          call rti_abort('computeCloudPredictor: not usable to define obs error with CLW')
         end if
 
       else if (chanIsAllskyHu) then
@@ -1863,7 +1867,7 @@ contains
                      ', satelliteId=', satelliteId, ', instrumId=', instrumId
           write(*,*) 'computeCloudPredictor: siObs=', siObs, &
                     ', siFG=', siFG, ', channelNumber=', channelNumber_withOffset
-          call utl_abort('computeCloudPredictor: not usable to define obs error with SI')
+          call rti_abort('computeCloudPredictor: not usable to define obs error with SI')
         end if
       end if
 
@@ -2130,9 +2134,529 @@ contains
       end if
     end if
 
-    if (chanIsAllskyTt .and. chanIsAllskyHu) call utl_abort('oer_chanIsAllsky: channel can not be both all-sky TT and HU')
+    if (chanIsAllskyTt .and. chanIsAllskyHu) call rti_abort('oer_chanIsAllsky: channel can not be both all-sky TT and HU')
 
   end subroutine oer_chanIsAllsky
+
+  !--------------------------------------------------------------------------
+  ! oer_setObsErrorsFlowDependent
+  !--------------------------------------------------------------------------
+  subroutine oer_setObsErrorsFlowDependent(obsSpaceData, obsOMPcolumn)
+    !
+    ! :Purpose: set flow-dependent observation errors
+    !
+    type(struct_obs), intent(inout) :: obsSpaceData
+    integer, intent(in)             :: obsOMPcolumn
+
+    if (obs_famExist(obsSpaceData, 'UA') .and. (dropSondeWindDynamic  /= 'none' &
+                                           .or. dropSondePsurfDynamic /= 'none') ) then
+      call setObsErrorsFlowDependentUA(obsSpaceData, obsOMPcolumn)
+    end if
+
+  end subroutine oer_setObsErrorsFlowDependent
+
+  !--------------------------------------------------------------------------
+  ! setObsErrorsFlowDependentUA
+  !--------------------------------------------------------------------------
+  subroutine setObsErrorsFlowDependentUA(obsSpaceData, obsOMPcolumn)
+    !
+    ! :Purpose: set flow-dependent observation errors for conventional data
+    !
+    type(struct_obs), intent(inout) :: obsSpaceData
+    integer, intent(in)             :: obsOMPcolumn
+
+    if (dropSondeWindDynamic /= 'none') then
+      call readHBHTFromObsFileForUA(obsSpaceData, 'winds', 'ua')
+      call readHBHTFromObsFileForUA(obsSpaceData, 'winds', 'sf')
+      call setDynamicObsErrors(obsSpaceData, obsOMPcolumn, 'winds')
+    end if
+    if (dropSondePsurfDynamic /= 'none') then
+      call readHBHTFromObsFileForUA(obsSpaceData, 'psurf', 'sf')
+      call setDynamicObsErrors(obsSpaceData, obsOMPcolumn, 'psurf')
+    end if
+
+  end subroutine setObsErrorsFlowDependentUA
+
+  !--------------------------------------------------------------------------
+  ! readHBHTFromObsFileForUA
+  !--------------------------------------------------------------------------
+  subroutine readHBHTFromObsFileForUA(obsSpaceData, obsType, obsLevel)
+    !
+    ! :Purpose: Read HBHT from the UA obsFiles so as to use
+    !           the values computed during background check
+    !
+    implicit none
+
+    ! Arguments:
+    type(struct_obs), intent(inout) :: obsSpaceData
+    character(len=*), intent(in) :: obsType
+    character(len=*), intent(in) :: obsLevel
+
+    ! Locals:
+    character(len=1060) :: filename
+    type(BURP_FILE)  :: fileIn
+    type(BURP_BLOCK) :: blkobs
+    type(BURP_RPT)   :: report
+    character(len=9) :: stnid
+    real(4), allocatable :: fge(:), fge2(:)
+    real(4), allocatable :: obsVal(:), obsVal2(:)
+    integer(kind=int_def) :: error, ref_rpt
+    integer  :: numLevels, numReports, numReportsWithObs, obsCount, obsValidCount
+    integer  :: levelIndex, reportIndex, obsFgeIndex, obsValIndex
+    integer  :: varIndex, varIndex2, headerIndex, bodyIndex, blockIndex
+    integer  :: btyp_fge, btyp_obsval, bfam_fge, bfam_obsval
+    integer  :: bodyIndexBeg, bodyIndexEnd
+    integer  :: varType, varType2
+    logical  :: fileFound, doUpperAir, winds
+
+    !
+    !- Setup
+    !
+    select case (obsLevel)
+    case('ua')
+      doUpperAir= .true.
+      btyp_fge    = 9327
+      bfam_fge    =   10
+      btyp_obsval = 9312
+      bfam_obsval =    0
+    case('sf')
+      doUpperAir= .false.
+      btyp_fge    =  111
+      bfam_fge    =   10
+      btyp_obsval =   98
+      bfam_obsval =    0
+    case default
+      call rti_abort('readHBHTFromObsFileForUA: Invalid obsLevel '//obsLevel)
+    end select
+
+    select case (obsType)
+    case('winds')
+      winds=.true.
+      if (doUpperAir) then
+        varType  = bufr_neuu
+        varType2 = bufr_nevv
+      else
+        varType  = bufr_neus
+        varType2 = bufr_nevs
+      end if
+    case('psurf')
+      winds=.false.
+      varType = bufr_neps
+    case default
+      call rti_abort('readHBHTFromObsFileForUA: Invalid obsType '//obsType)
+    end select
+
+    filename = obsf_getFileName('UA',fileFound)
+    if (fileFound) then
+      write(*,*) 'readHBHTFromObsFileForUA: reading FGE (HBHT) from the file: ', trim(filename)
+      write(*,*) '                          for '//trim(obsType)//' and '//trim(obsLevel)
+    else
+      write(*,*) 'readHBHTFromObsFileForUA: no obsfile with UA family, returning'
+      return
+    end if
+
+    call burp_init(report)
+    call burp_init(blkobs)
+    call burp_init(fileIn)
+    call burp_new(fileIn, FILENAME=filename, MODE=FILE_ACC_READ, IOSTAT=error)
+
+    !
+    !- Process UA file
+    !
+    call burp_get_property(fileIn, NRPTS=numReports, FILENAME=filename, IOSTAT=error)
+    ref_rpt  = 0
+    obsCount = 0
+
+    !- Scan reports
+    numReportsWithObs = 0
+    do reportIndex = 1, numReports
+      ref_rpt = burp_find_report(fileIn, REPORT=report, SEARCH_FROM=ref_rpt, IOSTAT=error)
+
+      call burp_get_Property(report, STNID=stnid)
+      if (stnid(1:2)==">>") cycle
+
+      blockIndex = 0
+      blockIndex = burp_find_block(report, block=blkobs, search_from=blockIndex, btyp=btyp_fge, bfam=bfam_fge, convert=.false., iostat=error)
+      if (blockIndex == -1) cycle ! missing block
+
+      call burp_get_property(blkobs, NVAL=numLevels, IOSTAT=error)
+      obsCount = obsCount + numLevels
+      numReportsWithObs = numReportsWithObs + 1
+    end do
+
+    write(*,*) 'readHBHTFromObsFileForUA: numReportsWithObs, obsCount  = ',numReportsWithObs, obsCount
+    if (obsCount == 0) then
+      write(*,*) 'readHBHTFromObsFileForUA: no obs found in file, returning'
+      return
+    end if
+
+    !- Read obsValue from file
+    allocate(obsVal(obsCount))
+    if (winds) then
+      allocate(obsVal2(obsCount))
+    end if
+
+    ref_rpt  = 0
+    obsValIndex = 0
+
+    obsval_records_in: do
+      ref_rpt = burp_find_report(fileIn, REPORT=report, SEARCH_FROM=ref_rpt, IOSTAT=error)
+      if (ref_rpt <0) exit
+
+      call burp_get_property(report, STNID=stnid, IOSTAT=error)
+      if (stnid(1:2) == ">>") cycle obsval_records_in
+
+      blockIndex = 0
+      blockIndex = burp_find_block(report, block=blkobs, search_from=blockIndex, btyp=btyp_obsval, bfam=bfam_obsval, convert=.true., iostat=error)
+      if (blockIndex == -1) cycle ! missing block
+
+      call BURP_Get_Property(blkobs, NVAL=numLevels, IOSTAT=error)
+
+      varIndex = burp_find_element(blkobs, ELEMENT=varType, IOSTAT=error)
+      if (varIndex == -1) then
+        write(*,*) 'readHBHTFromObsFileForUA: Element not found, ABORT!', varIndex, varType
+        call rti_abort('readHBHTFromObsFileForUA')
+      end if
+      if (winds) then
+        varIndex2 = burp_find_element(blkobs, ELEMENT=varType2, IOSTAT=error)
+        if (varIndex2 == -1) then
+          write(*,*) 'readHBHTFromObsFileForUA: SECOND element not found, ABORT!', varIndex2, varType2
+          call rti_abort('readHBHTFromObsFileForUA')
+        end if
+      end if
+
+      do levelIndex = 1, numLevels
+        obsValIndex = obsValIndex + 1
+        if (obsValIndex > obsCount) call rti_abort('readHBHTFromObsFileForUA: Something went wrong when reading obs file')
+        obsVal(obsValIndex) = BURP_Get_Rval(blkobs, NELE_IND=varIndex, NVAL_IND=levelIndex, NT_IND=1, IOSTAT=error)
+        if (winds) then
+          obsVal2(obsValIndex) = BURP_Get_Rval(blkobs, NELE_IND=varIndex2, NVAL_IND=levelIndex, NT_IND=1, IOSTAT=error)
+        end if
+      end do
+
+    end do obsval_records_in
+    if (obsValIndex /= obsCount) then
+      write(*,*) 'Number of obs, FGE vs obsVal ', obsCount, obsValIndex
+      call rti_abort('readHBHTFromObsFileForUA: number of obs value in file is not consistent with the number of fge values')
+    end if
+
+    !- Read HBHT from file
+    allocate(fge(obsCount))
+    fge(:) = MPC_missingValue_R4
+    if (winds) then
+      allocate(fge2(obsCount))
+      fge2(:) = MPC_missingValue_R4
+    end if
+
+    ref_rpt  = 0
+    obsFgeIndex = 0
+    obsValIndex = 0
+
+    records_in: do
+      ref_rpt = burp_find_report(fileIn, REPORT=report, SEARCH_FROM=ref_rpt, IOSTAT=error)
+      if (ref_rpt <0) exit
+
+      call burp_get_property(report, STNID=stnid, IOSTAT=error)
+      if (stnid(1:2) == ">>") cycle records_in
+
+      blockIndex = 0
+      blockIndex = burp_find_block(report, block=blkobs, search_from=blockIndex, btyp=btyp_fge, bfam=bfam_fge, convert=.true., iostat=error)
+      if (blockIndex == -1) cycle ! missing block
+
+      call BURP_Get_Property(blkobs, NVAL=numLevels, IOSTAT=error)
+
+      varIndex = burp_find_element(blkobs, ELEMENT=varType, IOSTAT=error)
+      if (varIndex == -1) then
+        write(*,*) 'readHBHTFromObsFileForUA: Element not found, ABORT!', varIndex, varType
+        call rti_abort('readHBHTFromObsFileForUA')
+      end if
+      if (winds) then
+        varIndex2 = burp_find_element(blkobs, ELEMENT=varType2, IOSTAT=error)
+        if (varIndex2 == -1) then
+          write(*,*) 'readHBHTFromObsFileForUA: SECOND element not found, ABORT!', varIndex2, varType2
+          call rti_abort('readHBHTFromObsFileForUA')
+        end if
+      end if
+
+      do levelIndex = 1, numLevels
+        obsValIndex = obsValIndex + 1
+        if (obsVal(obsValIndex) == MPC_missingValue_R4) cycle ! skip missing values
+        if (winds) then
+          if (obsVal(obsValIndex) == MPC_missingValue_R4) cycle ! skip missing values
+        end if
+        obsFgeIndex = obsFgeIndex + 1
+        if (obsFgeIndex > obsCount) call rti_abort('readHBHTFromObsFileForUA: Something went wrong when reading obs file')
+        fge(obsFgeIndex) = BURP_Get_Rval(blkobs, NELE_IND=varIndex, NVAL_IND=levelIndex, NT_IND=1, IOSTAT=error)
+        if (winds) then
+          fge2(obsFgeIndex) = BURP_Get_Rval(blkobs, NELE_IND=varIndex2, NVAL_IND=levelIndex, NT_IND=1, IOSTAT=error)
+        end if
+      end do
+
+    end do records_in
+    obsValidCount = obsFgeIndex
+    write(*,*) 'readHBHTFromObsFileForUA: number of valid obs', obsValidCount
+
+    !
+    !- Fill obsSpaceData with HBHT
+    !
+    obsFgeIndex = 0
+    HEADER: do headerIndex = 1, obs_numheader(obsSpaceData)
+      if (obs_getFamily(obsSpaceData,headerIndex_opt=headerIndex) /= 'UA') cycle HEADER
+      bodyIndexBeg = obs_headElem_i(obsSpaceData,OBS_RLN,headerIndex)
+      bodyIndexEnd = obs_headElem_i(obsSpaceData,OBS_NLV,headerIndex) + bodyIndexBeg - 1
+      !write(*,*) 'OBS_HPHT-1 Header', headerIndex, obs_elem_c(obsSpaceData,'STID',headerIndex), obs_headElem_i(obsSpaceData,OBS_NLV,headerIndex)
+      do bodyIndex = bodyIndexBeg, bodyIndexEnd
+        !write(*,*) '          Body ', obs_bodyElem_i(obsSpaceData,OBS_VNM,bodyIndex)
+        if (obs_bodyElem_i(obsSpaceData,OBS_VNM,bodyIndex) == varType) then
+          obsFgeIndex = obsFgeIndex + 1
+          if (obsFgeIndex > obsCount) call rti_abort('readHBHTFromObsFileForUA: Something went wrong when filling obsSpaceData')
+          !write(*,*) '              u-wind Body', obsFgeIndex, headerIndex, bodyIndex, fge(obsFgeIndex)
+          write(*,*) 'OBS_HPHT-1 ', obsFgeIndex, headerIndex, bodyIndex, fge(obsFgeIndex)
+          call obs_bodySet_r(obsSpaceData,OBS_HPHT,bodyIndex,fge(obsFgeIndex))
+        end if
+      end do
+    end do HEADER
+    if (obsFgeIndex /= obsValidCount) then
+      write(*,*) 'Nobs File vs ObsSpaceData ', obsValidCount, obsFgeIndex
+      call rti_abort('readHBHTFromObsFileForUA: number of valid obs in file and obsSpacaData differs')
+    end if
+    deallocate (fge)
+
+    if (winds) then
+      obsFgeIndex = 0
+      HEADER_2: do headerIndex = 1, obs_numheader(obsSpaceData)
+        if (obs_getFamily(obsSpaceData,headerIndex_opt=headerIndex) /= 'UA') cycle HEADER_2
+        bodyIndexBeg = obs_headElem_i(obsSpaceData,OBS_RLN,headerIndex)
+        bodyIndexEnd = obs_headElem_i(obsSpaceData,OBS_NLV,headerIndex) + bodyIndexBeg - 1
+        do bodyIndex = bodyIndexBeg, bodyIndexEnd
+          if (obs_bodyElem_i(obsSpaceData,OBS_VNM,bodyIndex) == varType2) then
+            obsFgeIndex = obsFgeIndex + 1
+            if (obsFgeIndex > obsCount) call rti_abort('readHBHTFromObsFileForUA: (2) Something went wrong when filling obsSpaceData')
+            write(*,*) 'OBS_HPHT-2 ', obsFgeIndex, headerIndex, bodyIndex, fge2(obsFgeIndex)
+            call obs_bodySet_r(obsSpaceData,OBS_HPHT,bodyIndex,fge2(obsFgeIndex))
+          end if
+        end do
+      end do HEADER_2
+      if (obsFgeIndex /= obsValidCount) then
+        write(*,*) '(2) Nobs File vs ObsSpaceData ', obsValidCount, obsFgeIndex
+        call rti_abort('readHBHTFromObsFileForUA: (2) number of valid obs in file and obsSpacaData differs')
+      end if
+      deallocate (fge2)
+    end if
+
+    !
+    !- Clean-up
+    !
+    call burp_free(report)
+    call burp_free(blkobs)
+    call burp_free(fileIn)
+
+  end subroutine readHBHTFromObsFileForUA
+
+  !--------------------------------------------------------------------------
+  ! setDynamicObsErrors
+  !--------------------------------------------------------------------------
+  subroutine setDynamicObsErrors(obsSpaceData, obsOMPcolumn, obsType)
+    !
+    ! :Purpose: Set observation errors based on omp, sigmaO and sigmaP
+    !
+    type(struct_obs), intent(inout) :: obsSpaceData
+    integer, intent(in)             :: obsOMPcolumn
+    character(len=*), intent(in)    :: obsType
+
+    ! Locals
+    integer :: headerIndex, bodyIndex, bodyIndexStart, bodyIndexEnd
+    integer :: bodyIndex1, bodyIndex2, bodyIndexUU, bodyIndexVV
+    integer :: codeType, varType, assimFlag, nVar
+    integer :: varType1, varType2
+    integer, allocatable :: varTypeList(:)
+    real(8) :: omp, fge, sigmaObsStatic, sigmaObsDynamic, slope, transitionFactor
+    real(8) :: sigmaObsUU, sigmaObsVV, sigmaObsUV
+    real(8) :: obsLevUU, obsLev2
+    character(len=12) :: dynamicApproach
+
+    !
+    !- Settings
+    !
+    select case (obsType)
+    case('winds')
+      nVar=4
+      allocate(varTypeList(nVar))
+      varTypeList=(/bufr_neuu,bufr_nevv,bufr_neus,bufr_nevs/)
+      dynamicApproach = dropSondeWindDynamic
+      transitionFactor = dropSondeWindTransitionFactor
+      slope = dropSondeWindSlope
+    case('psurf')
+      nVar=1
+      allocate(varTypeList(nVar))
+      varTypeList=(/bufr_neps/)
+      dynamicApproach = dropSondePsurfDynamic
+      transitionFactor = dropSondePsurfTransitionFactor
+      slope = dropSondePsurfSlope
+    case default
+      call rti_abort('setDynamicObsErrors: Invalid obsType '//obsType)
+    end select
+
+    !
+    !- Adjust observation errors if needed
+    !
+    HEADER: do headerIndex = 1, obs_numheader(obsSpaceData)
+
+      codeType = obs_headElem_i(obsSpaceData, OBS_ITY, headerIndex)
+      if (codeType /= 37) cycle
+
+      bodyIndexStart = obs_headElem_i(obsSpaceData, OBS_RLN, headerIndex)
+      bodyIndexEnd   = obs_headElem_i(obsSpaceData, OBS_NLV, headerIndex) + bodyIndexStart - 1
+
+      BODY: do bodyIndex  = bodyIndexStart, bodyIndexEnd
+
+        assimFlag = obs_bodyElem_i(obsSpaceData, OBS_ASS, bodyIndex)
+        if (assimFlag /= obs_assimilated) cycle
+
+        varType = obs_bodyElem_i(obsSpaceData, OBS_VNM, bodyIndex)
+        if (any(varTypeList == varType)) then
+          omp             = obs_bodyElem_r(obsSpaceData, obsOMPcolumn, bodyIndex)
+          fge             = obs_bodyElem_r(obsSpaceData, OBS_HPHT, bodyIndex)
+          sigmaObsStatic  = obs_bodyElem_r(obsSpaceData, OBS_OER , bodyIndex)
+          sigmaObsDynamic = calcDynamicObsErr(omp, sigmaObsStatic, fge, dynamicApproach, transitionFactor, slope)
+          if (sigmaObsDynamic /= sigmaObsStatic) then
+            call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, sigmaObsDynamic)
+          end if
+        end if
+
+      end do BODY
+    end do HEADER
+
+    !
+    !- Enforce same errors for u and v components
+    !
+    if (trim(obsType) == 'winds' .and. dropSondeWindSameUVerror) then
+      HEADER_UV: do headerIndex = 1, obs_numheader(obsSpaceData)
+
+        codeType = obs_headElem_i(obsSpaceData, OBS_ITY, headerIndex)
+        if (codeType /= 37) cycle
+
+        bodyIndexStart = obs_headElem_i(obsSpaceData, OBS_RLN, headerIndex)
+        bodyIndexEnd   = obs_headElem_i(obsSpaceData, OBS_NLV, headerIndex) + bodyIndexStart - 1
+
+        BODY_1: do bodyIndex1  = bodyIndexStart, bodyIndexEnd
+          assimFlag = obs_bodyElem_i(obsSpaceData, OBS_ASS, bodyIndex1)
+          if (assimFlag /= obs_assimilated) cycle
+
+          varType1 = obs_bodyElem_i(obsSpaceData, OBS_VNM, bodyIndex1)
+          if (varType1 == bufr_neuu .or. varType1 == bufr_neus) then
+            bodyIndexUU = bodyIndex1
+            obsLevUU = obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndexUU)
+
+            bodyIndexVV = -1
+            BODY_2: do bodyIndex2  = bodyIndexStart, bodyIndexEnd
+              varType2 = obs_bodyElem_i(obsSpaceData, OBS_VNM, bodyIndex2)
+              obsLev2 = obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex2)
+              if ( (varType2 == bufr_nevv .or. varType2 == bufr_nevs) .and. &
+                   obsLev2 == obsLevUU) then
+                bodyIndexVV = bodyIndex2
+                exit BODY_2
+              end if
+            end do BODY_2
+
+            if (bodyIndexVV == -1) then
+              write(*,*) headerIndex, bodyIndexUU, varType1, obsLevUU
+              call rti_abort('setDynamicObsErrors: no v-wind found for u-wind')
+            end if
+            if (varType1 == bufr_neuu .and. varType2 == bufr_nevs ) then
+              write(*,*) headerIndex, bodyIndexUU, varType1, obsLevUU, varType2, obsLev2
+              call rti_abort('setDynamicObsErrors: VV-sf should not be associated with UU-ua')
+            end if
+            if (varType1 == bufr_neus .and. varType2 == bufr_nevv ) then
+              write(*,*) headerIndex, bodyIndexUU, varType1, obsLevUU, varType2, obsLev2
+              call rti_abort('setDynamicObsErrors: VV-ua should not be associated with UU-sf')
+            end if
+
+            sigmaObsUU = obs_bodyElem_r(obsSpaceData, OBS_OER, bodyIndexUU)
+            sigmaObsVV = obs_bodyElem_r(obsSpaceData, OBS_OER, bodyIndexVV)
+            sigmaObsUV = max(sigmaObsUU,sigmaObsVV)
+            call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndexUU, sigmaObsUV)
+            call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndexVV, sigmaObsUV)
+
+          end if ! u-wind
+
+        end do BODY_1
+      end do HEADER_UV
+    end if ! same errors for u and v components
+
+  end subroutine setDynamicObsErrors
+
+  !--------------------------------------------------------------------------
+  ! calcDynamicObsErr
+  !--------------------------------------------------------------------------
+  function calcDynamicObsErr(omp, sigmaObsErrStatic, fge, formulation, &
+                             transitionFactor, slope) result(sigmaObsErrDynamic)
+    !
+    ! :Purpose: Calculate observation error based on omp, sigmaO and sigmaP
+    !           Inspired by Bonavita et al. (2017; ECMWF tech memo)
+    !
+    implicit none
+
+    ! Arguments:
+    real(8), intent(in) :: omp                  ! y - Hx
+    real(8), intent(in) :: sigmaObsErrStatic    ! static/default observation error std dev
+    real(8), intent(in) :: fge                  ! HBHT
+    character(len=*), intent(in) :: formulation ! adjusted observation error formulation
+    real(8), intent(in) :: transitionFactor     ! factor applied to the transition point
+    real(8), intent(in) :: slope                ! slope controlling the error adjustment in the linear approach
+    ! Result:
+    real(8) ::  sigmaObsErrDynamic              ! adjusted observation error std dev
+
+    ! Locals
+    real(8)            :: transitionPoint
+    real(pre_obsReal)  :: missingValue
+
+    missingValue = real(MPC_missingValue_R8,pre_obsReal)
+
+    if (sigmaObsErrStatic <= 0) then
+      write(*,*) 'calcDynamicObsErr: sigmaObsErrStatic <= 0 ', sigmaObsErrStatic
+      call rti_abort ('calcDynamicObsErr')
+    end if
+    if (fge <= 0) then
+      write(*,*) 'calcDynamicObsErr: fge <= 0 ', fge
+      call rti_abort ('calcDynamicObsErr')
+    end if
+    if (omp == missingValue) then
+      write(*,*) 'calcDynamicObsErr: omp is missing ', omp
+      call rti_abort ('calcDynamicObsErr')
+    end if
+    if (slope < 0) then
+      write(*,*) 'calcDynamicObsErr: slope is negative ', slope
+      call rti_abort ('calcDynamicObsErr')
+    end if
+    if (transitionFactor < 1.d0) then
+      write(*,*) 'calcDynamicObsErr: transitionFactor is smaller than 1 ', transitionFactor
+      call rti_abort ('calcDynamicObsErr')
+    end if
+
+    transitionPoint = transitionFactor * sqrt(sigmaObsErrStatic**2 + fge**2)
+
+    if (abs(omp) <= transitionPoint) then
+      sigmaObsErrDynamic = sigmaObsErrStatic ! don't modify the obs error
+    else
+      select case(trim(formulation))
+      case('b17')
+        ! Redefining the obs error such that the innovation
+        ! is at exactly the transition point as in Bonavita et al. 2017
+        sigmaObsErrDynamic = sqrt(omp**2/transitionFactor**2 - fge**2)
+      case('linear')
+        ! A new, more flexible approach
+        sigmaObsErrDynamic = sigmaObsErrStatic + &
+             slope*(abs(omp)/transitionFactor - sqrt(sigmaObsErrStatic**2 + fge**2))
+      case('huber')
+        ! Follow the Huber norm with a transition point (c) defined as above
+        sigmaObsErrDynamic = sigmaObsErrStatic * sqrt(abs(omp)/(transitionPoint))
+      case default
+        call rti_abort('calcDynamicObsErr: unknown formulation ' //trim(formulation))
+      end select
+    end if
+
+  end function calcDynamicObsErr
 
   !--------------------------------------------------------------------------
   ! readOerFromObsFileForSW
@@ -2225,7 +2749,7 @@ contains
       do levelIndex = 1, numLevels
 
         obsIndex = obsIndex + 1
-        if (obsIndex > obsCount) call utl_abort('readOerFromObsFileForSW: Something went wrong')
+        if (obsIndex > obsCount) call rti_abort('readOerFromObsFileForSW: Something went wrong')
         uu_oer(obsIndex) = (burp_get_tblval(blkoer, NELE_IND=uuIndex, NVAL_IND=numValues, NT_IND=levelIndex, IOSTAT=error) - 4096)/10.0
         vv_oer(obsIndex) = (burp_get_tblval(blkoer, NELE_IND=vvIndex, NVAL_IND=numValues, NT_IND=levelIndex, IOSTAT=error) - 4096)/10.0
 
@@ -2246,30 +2770,38 @@ contains
     obsIndex = 0
     HEADER_UU: do headerIndex = 1, obs_numheader(obsSpaceData)
       if (obs_getFamily(obsSpaceData,headerIndex_opt=headerIndex) /= 'SW') cycle HEADER_UU
-      bodyIndexBeg   = obs_headElem_i(obsSpaceData,OBS_RLN,headerIndex)
+      bodyIndexBeg = obs_headElem_i(obsSpaceData,OBS_RLN,headerIndex)
       bodyIndexEnd = obs_headElem_i(obsSpaceData,OBS_NLV,headerIndex) + bodyIndexBeg - 1
       do bodyIndex = bodyIndexBeg, bodyIndexEnd
         if (obs_bodyElem_i(obsSpaceData,OBS_VNM,bodyIndex) == BUFR_NEUU) then
           obsIndex = obsIndex + 1
-          if (obsIndex > obsCount) call utl_abort('readOerFromObsFileForSW: Something went wrong')
+          if (obsIndex > obsCount) call rti_abort('readOerFromObsFileForSW: Something went wrong')
           call obs_bodySet_r(obsSpaceData,OBS_OER,bodyIndex,uu_oer(obsIndex))
         end if
       end do
     end do HEADER_UU
+    if (obsIndex /= obsCount) then
+      write(*,*) 'u-wind Nobs File vs ObsSpaceData ', obsIndex, obsCount
+      call rti_abort('readHBHTFromObsFile: number of UU obs in file and obsSpacaData differs')
+    end if
 
     obsIndex = 0
     HEADER_VV: do headerIndex = 1, obs_numheader(obsSpaceData)
       if (obs_getFamily(obsSpaceData,headerIndex_opt=headerIndex) /= 'SW') cycle HEADER_VV
-      bodyIndexBeg   = obs_headElem_i(obsSpaceData,OBS_RLN,headerIndex)
+      bodyIndexBeg = obs_headElem_i(obsSpaceData,OBS_RLN,headerIndex)
       bodyIndexEnd = obs_headElem_i(obsSpaceData,OBS_NLV,headerIndex) + bodyIndexBeg - 1
       do bodyIndex = bodyIndexBeg, bodyIndexEnd
         if (obs_bodyElem_i(obsSpaceData,OBS_VNM,bodyIndex) == BUFR_NEVV) then
           obsIndex = obsIndex + 1
-          if (obsIndex > obsCount) call utl_abort('readOerFromObsFileForSW: Something went wrong')
+          if (obsIndex > obsCount) call rti_abort('readOerFromObsFileForSW: Something went wrong')
           call obs_bodySet_r(obsSpaceData,OBS_OER,bodyIndex,vv_oer(obsIndex))
         end if
       end do
     end do HEADER_VV
+    if (obsIndex /= obsCount) then
+      write(*,*) 'v-wind Nobs File vs ObsSpaceData ', obsIndex, obsCount
+      call rti_abort('readHBHTFromObsFile: number of VV obs in file and obsSpacaData differs')
+    end if
 
     deallocate (uu_oer)
     deallocate (vv_oer)
@@ -2381,7 +2913,7 @@ contains
         end if
         if (isat == nsats) then
           write(*,*) cstnid
-          call utl_abort('oer_sw: not supported satname')
+          call rti_abort('oer_sw: not supported satname')
         end if
       end do LOOP_QI
 
@@ -2770,7 +3302,7 @@ contains
                 end select
               end do
             else
-              call utl_abort('oer_setErrGPSro: Invalid value for gps_roError')
+              call rti_abort('oer_setErrGPSro: Invalid value for gps_roError')
             endif
           else
             if (trim(gps_roError) == 'DYNAMIC') then
@@ -3094,14 +3626,14 @@ contains
                  ZZTD*1000.D0, ZTDOER*1000.D0, zlev, ZPSFC/100.D0, ZWD*1000.D0, ZSTDOMP*1000.D0
           end if
         ELSE
-          call utl_abort('SETERRGPSGB: ERROR:NEGATIVE ZTD VALUE!')
+          call rti_abort('SETERRGPSGB: ERROR:NEGATIVE ZTD VALUE!')
         end if
       end if
 
        !
     end do  HEADER
 
-    !      IF (DEBUG) call utl_abort('******DEBUG STOP*******')
+    !      IF (DEBUG) call rti_abort('******DEBUG STOP*******')
 
     IF (.not.ldata) call gps_setNumZTD(0)
 
@@ -3248,12 +3780,10 @@ contains
     implicit none
 
     ! Locals:
-    integer :: FNOM, FCLOS
     integer :: IERR, JLEV, JELM, nulstat, ios, isize, icount
     logical :: LnewExists
     character(len=11) :: chemAuxObsDataFile = 'obsinfo_chm'
     character (len=128) :: ligne
-    EXTERNAL FNOM,FCLOS
 
     ! Initialization
 
@@ -3277,7 +3807,7 @@ contains
     IF (IERR .EQ. 0) THEN
       open(unit=nulstat, file=trim(chemAuxObsDataFile), status='OLD')
     ELSE
-      CALL utl_abort('chm_read_obs_err_stddev_file: COULD NOT OPEN AUXILIARY FILE ' // trim(chemAuxObsDataFile))
+      CALL rti_abort('chm_read_obs_err_stddev_file: COULD NOT OPEN AUXILIARY FILE ' // trim(chemAuxObsDataFile))
     ENDIF
 
     ! Read error standard deviations for constituents if available.
@@ -3340,7 +3870,7 @@ contains
 
       if (icount+chm_std%n_lvl(jelm)*chm_std%n_lat(jelm).gt.isize) then
         write(*,'(10X,"Max array size exceeded: ",I6)') isize
-        CALL utl_abort('chm_read_obs_err_stddev_file: PROBLEM READING OBSERR STD DEV.')
+        CALL rti_abort('chm_read_obs_err_stddev_file: PROBLEM READING OBSERR STD DEV.')
       end if
 
       ! disregard line of dashes
@@ -3411,7 +3941,7 @@ contains
 
 10  if (ios.gt.0) then
       WRITE(*,*) 'File read error message number: ',ios
-      CALL utl_abort('chm_read_obs_err_stddev_file: PROBLEM READING OBSERR STD DEV.')
+      CALL rti_abort('chm_read_obs_err_stddev_file: PROBLEM READING OBSERR STD DEV.')
     end if
 
     CLOSE(UNIT=NULSTAT)
@@ -3474,7 +4004,7 @@ contains
           end do
        end if
        write(*,*)
-       call utl_abort('chm_obs_err_stddev_index: Check section I of the auxiliary file.')
+       call rti_abort('chm_obs_err_stddev_index: Check section I of the auxiliary file.')
     ELSE
 
        IF (chm_std%n_lat(ISTNID) .GT. 1) THEN
@@ -3592,7 +4122,7 @@ contains
        case(4)
           obs_err_stddev = sqrt(chm_std%std2(ISTNID)**2+(wgt*ZVAL)**2)
        case default
-          call utl_abort('chm_get_obs_err_stddev: std_type = ' // trim(utl_str(chm_std%std_type(ISTNID))) // &
+          call rti_abort('chm_get_obs_err_stddev: std_type = ' // trim(utl_str(chm_std%std_type(ISTNID))) // &
                ' for STNID = ' // trim(CSTNID) // ' is not recognized.')
        end select
 
@@ -3604,10 +4134,10 @@ contains
 
        select case(stat)
        case(1)
-          call utl_abort("chm_get_obs_err_stddev: No reports available for STNID = " // trim(cstnid) // &
+          call rti_abort("chm_get_obs_err_stddev: No reports available for STNID = " // trim(cstnid) // &
                        ", nlev = " // trim(utl_str(nlev)) // ", varno = " // trim(utl_str(varno)))
        case(2)
-          call utl_abort("chm_get_obs_err_stddev: Report not found for STNID = " // trim(cstnid) // &
+          call rti_abort("chm_get_obs_err_stddev: Report not found for STNID = " // trim(cstnid) // &
                        ", nlev = " // trim(utl_str(nlev)) // ", varno = " // trim(utl_str(varno)))
        end select
 
@@ -3623,7 +4153,7 @@ contains
        case(4)
           obs_err_stddev = sqrt(chm_std%std2(ISTNID)**2+(wgt*sigma)**2)
        case default
-          call utl_abort('chm_get_obs_err_stddev: std_type = ' // trim(utl_str(chm_std%std_type(ISTNID))) // &
+          call rti_abort('chm_get_obs_err_stddev: std_type = ' // trim(utl_str(chm_std%std_type(ISTNID))) // &
                ' for STNID = ' // trim(CSTNID) // ' is not recognized.')
        end select
 
@@ -3694,7 +4224,7 @@ contains
       case('sensorType')
         value = oceanDataParams(itemIndex)%sensorType
       case default
-        call utl_abort('oer_getOceanDataParam_char: invalid item '//(trim(item)))
+        call rti_abort('oer_getOceanDataParam_char: invalid item '//(trim(item)))
     end select
 
   end function oer_getOceanDataParam_char
@@ -3719,7 +4249,7 @@ contains
         case('codeType')
           value = oceanDataParams(itemIndex_opt)%codeType
         case default
-          call utl_abort('oer_getOceanDataParam_int: invalid item '//(trim(item)))
+          call rti_abort('oer_getOceanDataParam_int: invalid item '//(trim(item)))
       end select
     else
       select case(trim(item))
@@ -3728,7 +4258,7 @@ contains
         case('numberOceanDatasets')
           value = numberOceanDatasets
         case default
-          call utl_abort('oer_getOceanDataParam_int: invalid item '//(trim(item)))
+          call rti_abort('oer_getOceanDataParam_int: invalid item '//(trim(item)))
       end select
 
     end if
@@ -3756,7 +4286,7 @@ contains
       case('nightError')
         value = oceanDataParams(itemIndex)%nightError
       case default
-        call utl_abort('oer_getOceanDataParam_R8: invalid item '//(trim(item)))
+        call rti_abort('oer_getOceanDataParam_R8: invalid item '//(trim(item)))
     end select
 
   end function oer_getOceanDataParam_R8

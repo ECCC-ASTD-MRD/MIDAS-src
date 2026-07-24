@@ -8,10 +8,13 @@ module biasCorrectionSat_mod
   !          for estimating the bias. Existing bias correction estimates
   !          can also be applied to observations.
   !
+  use rmn_fnom
   use midasMpi_mod
+  use linearAlgebra_mod
   use mathPhysConstants_mod
   use earthConstants_mod
   use utilities_mod
+  use runtimeInfo_mod
   use ramDisk_mod
   use obsSpaceData_mod
   use controlVector_mod
@@ -68,6 +71,7 @@ module biasCorrectionSat_mod
   type  :: struct_bias
     type(struct_chaninfo), allocatable :: chans(:)
     integer :: numscan
+    logical :: multipleScanBias
     integer :: numChannels
     real(8), allocatable  :: BHalfScanBias(:,:)
     real(8), allocatable  :: BMinusHalfScanBias(:,:)
@@ -79,7 +83,7 @@ module biasCorrectionSat_mod
   type(struct_columnData) :: column_mask
   logical               :: bcs_mimicSatbcor
   logical               :: doRegression
-  integer, parameter    :: NumPredictors = 16
+  integer, parameter    :: NumPredictors = 18
   integer, parameter    :: maxfov = 120
   integer, parameter    :: maxNumInst = 25
   integer, parameter    :: maxPassiveChannels = 15
@@ -95,8 +99,7 @@ module biasCorrectionSat_mod
   real(8), allocatable  :: trialConvolutedLapseRate(:,:)
   real(8), allocatable  :: RadiosondeWeight(:)
   real(8), allocatable  :: trialTG(:)
-  integer, external     :: fnom, fclos
-  character(len=2), parameter  :: predTab(0:NumPredictors) = [ "SB", "KK","T1", "T2", "T3", "T4", "SV", "TG", "T5", "T6", "WC", "L1", "L2", "L3", "SA", "R1", "R2"]
+  character(len=2), parameter  :: predTab(0:NumPredictors) = [ "SB", "KK","T1", "T2", "T3", "T4", "SV", "TG", "T5", "T6", "WC", "L1", "L2", "L3", "L4", "L5", "SA", "R1", "R2"]
   integer               :: passiveChannelNumber(maxNumInst)
   ! Namelist variables
   character(len=5) :: biasMode  ! "varbc" for varbc, "reg" to compute bias correction coefficients by regression, "apply" to compute and apply bias correction
@@ -116,6 +119,7 @@ module biasCorrectionSat_mod
   character(len=7) :: cinst(maxNumInst)   ! to read the bcif file for each instrument in cinst
   character(len=3) :: cglobal(maxNumInst) ! a "global" parameter and
   integer          :: nbscan(maxNumInst)  ! the number of scan positions
+  character(len=9) :: scanBiasCorrectionMode(maxNumInst)
   integer          :: passiveChannelList(maxNumInst, maxPassiveChannels)
   ! To understand the meaning of the following parameters controling filtering,
   ! please see  https://wiki.cmc.ec.gc.ca/images/f/f6/Unified_SatRad_Dyn_bcor_v19.pdf pages 20-22
@@ -127,7 +131,7 @@ module biasCorrectionSat_mod
   logical  :: dumpToSqliteAfterThinning  ! option to output all usefull parameters to sqlite files after thinning
   namelist /nambiassat/ biasActive, biasMode, bg_stddev, removeBiasCorrection, refreshBiasCorrection
   namelist /nambiassat/ centerPredictors, scanBiasCorLength, mimicSatbcor, weightedEstimate
-  namelist /nambiassat/ cglobal, cinst, nbscan, passiveChannelList, filterObs, outstats, outCoeffCov
+  namelist /nambiassat/ cglobal, cinst, nbscan, scanBiasCorrectionMode, passiveChannelList, filterObs, outstats, outCoeffCov
   namelist /nambiassat/ offlineMode, allModeSsmis, allModeTovs, allModeCsr, allModeHyperIr
   namelist /nambiassat/ dumpToSqliteAfterThinning, outOmFPredCov, removeHeightSfcOffset
 contains
@@ -164,6 +168,7 @@ contains
     outOmFPredCov = .false.
     removeHeightSfcOffset = .true.
     nbscan(:) = -1
+    scanBiasCorrectionMode(:) = "default"
     cinst(:) = "XXXXXXX"
     cglobal(:) = "XXX"
     outstats = .false.
@@ -178,11 +183,11 @@ contains
     !
     ! read in the namelist NAMBIASSAT
     if (utl_isNamelistPresent('nambiassat', './flnml')) then
-      call utl_tmg_start(181,'low-level--readNML')
+      call rti_tmg_start(181,'low-level--readNML')
       read(utl_flnml, nml=nambiassat, iostat=ierr)
-      if (ierr /= 0) call utl_abort('bcs_readConfig: Error reading namelist section nambiassat')
+      if (ierr /= 0) call rti_abort('bcs_readConfig: Error reading namelist section nambiassat')
       if (mmpi_myid == 0) write(*,nml=nambiassat)
-      call utl_tmg_stop(181)
+      call rti_tmg_stop(181)
     else
       write(*,*)
       write(*,*) 'bcs_readconfig: nambiassat is missing in the namelist. The default value will be taken.'
@@ -211,17 +216,17 @@ contains
     integer  :: cvdim
     integer  :: iSensor, iPredictor, instIndex
     integer  :: iChan
-    integer  :: iPred, jPred, kPred, iScan1, iScan2
+    integer  :: iPred, kPred, iScan1, iScan2
     character(len=85)  :: bcifFile
     character(len=10)  :: instrName, instrNamecoeff, satNamecoeff
     logical            :: bcifExists
+    character(len=9)   :: scanBiasMode
     ! variables from background coeff file
     integer            :: nfov, exitCode
     character(len=2)   :: predBCIF(tvs_maxchannelnumber,numPredictors)
     integer            :: canBCIF(tvs_maxchannelnumber), npredBCIF(tvs_maxchannelnumber), ncanBcif, npredictors
     character(len=1)   :: bcmodeBCIF(tvs_maxchannelnumber), bctypeBCIF(tvs_maxchannelnumber)
     character(len=3)   :: global
-    character(len=128) :: errorMessage
     real(8), allocatable :: Bmatrix(:,:)
 
     call bcs_readConfig()
@@ -250,12 +255,25 @@ contains
           if (trim(instrNamecoeff) == trim(cinst(instIndex))) then
             global = cglobal(instIndex)
             nfov = nbscan(instIndex)
+            if (scanBiasCorrectionMode(instIndex) == "default") then
+              if (nfov == 1) then
+                scanBiasCorrectionMode(instIndex) = 'none'
+              else if (nfov > 1) then
+                scanBiasCorrectionMode(instIndex) = 'all'
+              end if
+              write(*,*) "bcs_setup: Warning: default behavior scanBiasCorrectionMode was set to " // &
+                  trim(scanBiasCorrectionMode(instIndex)) // " for instrument " // trim(instrNamecoeff)
+            end if
+            scanBiasMode = scanBiasCorrectionMode(instIndex)
+            if ( trim(scanBiasMode) /= 'all' .and. trim(scanBiasMode) /= 'none') then
+              call rti_abort('bcs_setup: scanBiasCorrectionMode should be set to "default", "all" or "none" for instrument ' // trim(instrNamecoeff))
+            end if
           end if
         end do
         if (nfov == -1) then
           write(*,*) "bcs_setup: Problem with instrName ", instrNamecoeff
           write(*,'(15(A10,1x))')  cinst(:)
-          call utl_abort('bcs_setup: check nambiassat namelist')
+          call rti_abort('bcs_setup: check nambiassat namelist')
         end if
 
         inquire(file=trim(bcifFile), exist=bcifExists)
@@ -264,7 +282,7 @@ contains
           call read_bcif(bcifFile, tvs_isNameHyperSpectral(instrName), ncanBcif, &
                canBCIF, bcmodeBCIF, bctypeBCIF, npredBCIF, predBCIF, global, exitcode)
           if (exitcode /= 0) then
-            call utl_abort("bcs_setup: Problem in read_bcif while reading " // trim(bcifFile))
+            call rti_abort("bcs_setup: Problem in read_bcif while reading " // trim(bcifFile))
           end if
 
           bias(iSensor)%numChannels = ncanBcif
@@ -291,53 +309,17 @@ contains
             bias(iSensor) % chans(ichan) % coeff_offset(:) = 0.d0
 
             bias(iSensor)%chans(ichan)% predictorIndex(1) = 1 !the constant term is always included
-            jPred = 1
-            do ipred = 1, npredBCIF(ichan + 1)
-              jPred =  jPred + 1
-              select case(predBCIF(ichan + 1, ipred))
-              case('T1')
-                kpred = 2
-              case('T2')
-                kpred = 3
-              case('T3')
-                kpred = 4
-              case('T4')
-                kpred = 5
-              case('SV')
-                kpred = 6
-              case('TG')
-                kpred = 7
-              case('T5')
-                kpred = 8
-              case('T6')
-                kpred = 9
-              case('WC')
-                kpred = 10
-              case('L1')
-                kpred = 11
-              case('L2')
-                kpred = 12
-              case('L3')
-                kpred = 13
-              case('SA')
-                kpred = 14
-              case('R1')
-                kpred = 15
-              case('R2')
-                kpred = 16
-              case default
-                write(errorMessage,*) "bcs_setup: Unknown predictor ", predBCIF(ichan+1, ipred), ichan, ipred
-                call utl_abort(errorMessage)
-              end select
-              bias(iSensor)%chans(ichan)%predictorIndex(jPred) = kpred
+            do iPred = 1, npredBCIF(ichan + 1)
+              kpred = getPredictorIndex( predBCIF(ichan + 1, iPred) )
+              bias(iSensor)%chans(ichan)%predictorIndex(iPred+1) = kpred
             end do
           end do
         else
-          call utl_abort("bcs_setup: Error : " // trim(bcifFile) // " not present !")
+          call rti_abort("bcs_setup: Error : " // trim(bcifFile) // " not present !")
         end if
 
         bias(iSensor)%numscan = nfov
-
+        bias(iSensor)%multipleScanBias = ( scanBiasMode == 'all' )
         allocate( bias(iSensor) % BHalfScanBias (nfov,nfov))
         if (doRegression) allocate( bias(iSensor) % BMinusHalfScanBias (nfov,nfov))
         allocate( Bmatrix(nfov,nfov))
@@ -378,10 +360,10 @@ contains
             end do
           end if
           bias(iSensor)%BHalfScanBias(:,:) =  Bmatrix(:,:)
-          call utl_matsqrt(bias(iSensor)%BHalfScanBias, nfov, 1.d0, printInformation_opt=.true.)
+          call linalg_matsqrt(bias(iSensor)%BHalfScanBias, nfov, 1.d0, printInformation_opt=.true.)
           if (doRegression) then
             bias(iSensor)%BMinusHalfScanBias(:,:) = Bmatrix(:,:)
-            call utl_matsqrt(bias(iSensor)%BMinusHalfScanBias, nfov, -1.d0, printInformation_opt=.true.)
+            call linalg_matsqrt(bias(iSensor)%BMinusHalfScanBias, nfov, -1.d0, printInformation_opt=.true.)
           end if
           deallocate(Bmatrix)
         end if
@@ -696,7 +678,7 @@ contains
       call obs_set_current_body_list(obsSpaceData, headerIndex)
       iFov = obs_headElem_i(obsSpaceData, OBS_FOV, headerIndex)
 
-      if (bias(iSensor)%numScan > 1) then
+      if (bias(iSensor)%multipleScanBias) then
         iScan = iFov
       else
         iScan = 1
@@ -869,7 +851,7 @@ contains
         if (status /= clib_ok) then
           status = clib_mkdir_r(trim(dirName))
           if (status /= clib_ok) then
-            call utl_abort('bcs_dumpBiasToSqliteAfterThinning: Failed to create directory: ' // trim(dirName))
+            call rti_abort('bcs_dumpBiasToSqliteAfterThinning: Failed to create directory: ' // trim(dirName))
           end if
         end if
         ! Construct full path of sqlite files from genCoeff
@@ -904,7 +886,7 @@ contains
       sunaz = obs_headElem_r(obsSpaceData, OBS_SAZ, headerIndex)
       satzen = obs_headElem_r(obsSpaceData, OBS_SZA, headerIndex)
       sataz = obs_headElem_r(obsSpaceData, OBS_AZA, headerIndex)
-      if (bias(sensorIndex)%numScan > 1) then
+      if (bias(sensorIndex)%multipleScanBias) then
         iScan = iFov
       else
         iScan = 1
@@ -1002,7 +984,7 @@ contains
       character(len=*),  intent(in) :: message
 
       write(*,*) message, fSQL_errmsg(stat)
-      call utl_abort(trim(message))
+      call rti_abort(trim(message))
     end subroutine handleError
 
   end subroutine bcs_dumpBiasToSqliteAfterThinning
@@ -1063,7 +1045,7 @@ contains
         if (iSensor /= sensorIndex) cycle HEADER
 
         iFov = obs_headElem_i(obsSpaceData, OBS_FOV, headerIndex)
-        if (nscan > 1) then
+        if (bias(sensorIndex)%multipleScanBias) then
           iScan = iFov
         else
           iScan = 1
@@ -1186,9 +1168,10 @@ contains
         iSensor = tvs_lsensor(headerIndex)
         if (iSensor /= sensorIndex) cycle HEADER1
 
-        call tim_getStepObsIndex(stepObsIndex, tim_getDatestamp(), &
-             obs_headElem_i(obsSpaceData, OBS_DAT, headerIndex), &
-             obs_headElem_i(obsSpaceData, OBS_ETM, headerIndex), tim_nstepobs)
+        stepObsIndex =  tim_getStepObsIndex(tim_getDatestamp(),                                 &
+                                            obs_headElem_i(obsSpaceData, OBS_DAT, headerIndex), &
+                                            obs_headElem_i(obsSpaceData, OBS_ETM, headerIndex), &
+                                            tim_nstepobs)
 
         timeIndex = nint(stepObsIndex)
         if  (timeIndex < 0) cycle HEADER1
@@ -1242,9 +1225,10 @@ contains
           iSensor = tvs_lsensor(headerIndex)
           if (iSensor /= sensorIndex) cycle HEADER2
 
-          call tim_getStepObsIndex(stepObsIndex, tim_getDatestamp(), &
-               obs_headElem_i(obsSpaceData, OBS_DAT, headerIndex), &
-               obs_headElem_i(obsSpaceData, OBS_ETM, headerIndex), tim_nstepobs)
+          stepObsIndex =  tim_getStepObsIndex(tim_getDatestamp(),                                 &
+                                              obs_headElem_i(obsSpaceData, OBS_DAT, headerIndex), &
+                                              obs_headElem_i(obsSpaceData, OBS_ETM, headerIndex), &
+                                              tim_nstepobs)
 
           timeIndex = nint(stepObsIndex)
           if  (timeIndex < 0) cycle HEADER2
@@ -1375,7 +1359,7 @@ contains
             do iPredictor = 1, bias(iSensor)%chans(chanIndx)%NumActivePredictors
               jPred = bias(iSensor)%chans(chanIndx)%PredictorIndex(iPredictor)
               if (iPredictor == 1) then
-                if (bias(iSensor)%numScan > 1) then
+                if (bias(iSensor)%multipleScanBias) then
                   iScan = iFov
                 else
                   iScan = 1
@@ -1742,58 +1726,64 @@ contains
     sensorIndex = tvs_lsensor(headerIndex)
 
     !computation of scan bias position normalized to [-1;1]
-    normalizedScanPosition = (2.d0*obs_headElem_i(obsSpaceData, OBS_FOV, headerIndex) - bias(sensorIndex)%numscan) / bias(sensorIndex)%numscan
+    normalizedScanPosition = (2.d0*obs_headElem_i(obsSpaceData, OBS_FOV, headerIndex) - bias(sensorIndex)%numscan - 1) / bias(sensorIndex)%numscan
 
     do iPredictor = 1, NumPredictors
 
-      if (iPredictor == 1) then
+      if (iPredictor == getPredictorIndex('KK')) then
         ! constant
         predictor(iPredictor) = 1.0d0
-      else if (iPredictor == 2) then
-        ! Height300-Height1000 (dam) /1000 T1
+      else if (iPredictor == getPredictorIndex('T1')) then
+        ! Height300-Height1000 (dam) /1000
         predictor(iPredictor) = trialHeight300m1000(headerIndex) / 1000.0d0
-      else if (iPredictor == 3) then
-        ! Height50-Height200 (dam) /1000   T2
+      else if (iPredictor == getPredictorIndex('T2')) then
+        ! Height50-Height200 (dam) /1000
         predictor(iPredictor) = trialHeight50m200(headerIndex) / 1000.0d0
-      else if (iPredictor == 4) then
-        ! Height5-Height50 (dam) /1000    T3
+      else if (iPredictor == getPredictorIndex('T3')) then
+        ! Height5-Height50 (dam) /1000
         predictor(iPredictor) = trialHeight5m50(headerIndex) / 1000.0d0
-      else if (iPredictor == 5) then
-        ! Height1-Height10 (dam) /1000    T4
+      else if (iPredictor == getPredictorIndex('T4')) then
+        ! Height1-Height10 (dam) /1000
         predictor(iPredictor) = trialHeight1m10(headerIndex) / 1000.0d0
-      else if (iPredictor == 6) then
+      else if (iPredictor == getPredictorIndex('SV')) then
         ! SV secant of satellite zenith angle minus one
         zenithAngle = obs_headElem_r(obsSpaceData, OBS_SZA, headerIndex)
         if (zenithAngle < 75.) predictor(iPredictor) = (1.d0 / cos(zenithAngle * MPC_RADIANS_PER_DEGREE_R8)) - 1.d0
-      else if (iPredictor == 7) then
+      else if (iPredictor == getPredictorIndex('TG')) then
         ! skin temperature (C) /10
         predictor(iPredictor) = trialTG(headerIndex)
-      else if (iPredictor == 8) then
-        ! Height300-Height900 (dam) /1000    T5
+      else if (iPredictor == getPredictorIndex('T5')) then
+        ! Height300-Height900 (dam) /1000
         predictor(iPredictor) = trialHeight300m900(headerIndex) / 1000.0d0
-      else if (iPredictor == 9) then
-        ! Height300-Height850 (dam) /1000    T6
+      else if (iPredictor == getPredictorIndex('T6')) then
+        ! Height300-Height850 (dam) /1000 
         predictor(iPredictor) = trialHeight300m850(headerIndex) / 1000.0d0
-      else if (iPredictor == 10) then
+      else if (iPredictor == getPredictorIndex('WC')) then
         ! Total Water Vapor Content (aka precipitable water)
         predictor(iPredictor) = trialTotalWaterVaporContent(headerIndex)
-      else if (iPredictor == 11) then
+      else if (iPredictor == getPredictorIndex('L1')) then
         ! first order Legendre polynomial of normalized scan bias position
         predictor(iPredictor) = normalizedScanPosition
-      else if (iPredictor == 12) then
+      else if (iPredictor == getPredictorIndex('L2')) then
         ! second order Legendre polynomial of normalized scan bias position
         predictor(iPredictor) = 0.5d0 * (3.d0*normalizedScanPosition*normalizedScanPosition - 1.d0)
-      else if (iPredictor == 13) then
+      else if (iPredictor == getPredictorIndex('L3')) then
         ! third order Legendre polynomial of normalized scan bias position
         predictor(iPredictor) = 0.5d0 * normalizedScanPosition * (5.d0*normalizedScanPosition*normalizedScanPosition - 3.d0)
-      else if (iPredictor == 14) then
+      else if (iPredictor == getPredictorIndex('L4')) then
+        ! fourth order Legendre polynomial of normalized scan bias position
+        predictor(iPredictor) = 0.125d0 * (35.d0*(normalizedScanPosition**4) - 30.d0*(normalizedScanPosition**2) + 3.d0)
+      else if (iPredictor == getPredictorIndex('L5')) then
+        ! fifth order Legendre polynomial of normalized scan bias position
+        predictor(iPredictor) = 0.125d0 * normalizedScanPosition * (63.d0*(normalizedScanPosition**4) -70.d0*(normalizedScanPosition**2) +15.d0)
+      else if (iPredictor == getPredictorIndex('SA')) then
         ! sun zenith angle (should we use this angle or a well chosen function of this angle? TBD later)
         predictor(iPredictor) = obs_headElem_r(obsSpaceData, OBS_SUN, headerIndex)
-      else if (iPredictor == 15) then
-        ! channel convoluted lapse rate (R1)
+      else if (iPredictor == getPredictorIndex('R1')) then
+        ! channel convoluted lapse rate
         predictor(iPredictor) = trialConvolutedLapseRate(headerIndex,chanIndx)
-      else if (iPredictor == 16) then
-        ! channel convoluted lapse rate squared (R2)
+      else if (iPredictor == getPredictorIndex('R2')) then
+        ! channel convoluted lapse rate squared
         predictor(iPredictor) = trialConvolutedLapseRate(headerIndex,chanIndx)**2
       end if
     end do
@@ -1886,7 +1876,7 @@ contains
             do iPredictor = 1, bias(iSensor)%chans(chanIndx)%numActivePredictors
               jPred = bias(iSensor)%chans(chanIndx)%PredictorIndex(iPredictor)
               if (jPred == 1) then
-                if (bias(iSensor)%numScan > 1) then
+                if (bias(iSensor)%multipleScanBias) then
                   iScan = iFov
                 else
                   iScan = 1
@@ -2482,7 +2472,7 @@ contains
         end if
       end do
       if (instrumentList(sensorIndex) == -1) then
-        call utl_abort('bcs_filterObs: Instrument ' // trim(instrName) // &
+        call rti_abort('bcs_filterObs: Instrument ' // trim(instrName) // &
             'missing in CINST table fron NAMBIASSAT namelist section')
       end if
     end do
@@ -2927,7 +2917,7 @@ contains
         iSensor = tvs_lsensor(headerIndex)
         if (iSensor /= sensorIndex) cycle HEADER1
         iFov = obs_headElem_i(obsSpaceData, OBS_FOV, headerIndex)
-        if (nscan > 1) then
+        if (bias(sensorIndex)%multipleScanBias) then
           iScan = iFov
         else
           iScan = 1
@@ -2989,7 +2979,7 @@ contains
 
         call obs_set_current_body_list(obsSpaceData, headerIndex)
         iFov = obs_headElem_i(obsSpaceData, OBS_FOV, headerIndex)
-        if (nscan > 1) then
+        if (bias(sensorIndex)%multipleScanBias) then
           iScan = iFov
         else
           iScan = 1
@@ -3076,7 +3066,7 @@ contains
           end if
 
           pIMatrix(:,:) = 0.d0
-          call utl_pseudo_inverse(matrixMpiGlobal(iChannel, 1:ndim, 1:ndim), pIMatrix(1:ndim, 1:ndim))
+          call linalg_pseudo_inverse(matrixMpiGlobal(iChannel, 1:ndim, 1:ndim), pIMatrix(1:ndim, 1:ndim))
           LineVec(1:ndim) = matmul(pIMatrix(1:ndim,1:ndim), vectorMpiGlobal(iChannel,1:ndim))
           !call dsymv("L", ndim, 1.d0, pIMatrix, ndim,vectorMpiGlobal(iChannel,:), 1, 0.d0, LineVec(1:ndim), 1)
         end if
@@ -3521,7 +3511,7 @@ contains
     iun = 0
     ier = fnom(iun, bcifFileName, 'FMT', 0)
     if (ier /= 0) then
-      call utl_abort('read_bcif: ERROR - Problem opening the bcif file! ' // trim(bcifFileName))
+      call rti_abort('read_bcif: ERROR - Problem opening the bcif file! ' // trim(bcifFileName))
     end if
 
     pred(:,:) = 'XX'
@@ -3529,14 +3519,14 @@ contains
     read(iun,'(A64)') line
     do while(line(1:3)== 'DEF')
       read(line(8:), *, iostat=ier) par1, par2
-      if (ier /= 0) call utl_abort('read_bcif: ERROR ; check DEF section in ' // trim(bcifFileName))
+      if (ier /= 0) call rti_abort('read_bcif: ERROR ; check DEF section in ' // trim(bcifFileName))
       xpred(1) = line(5:6)
       select case(xpred(1))
       case('T1')
         bottomPressureT1 = par1
         topPressureT1 = par2
       case default
-        call utl_abort('read_bcif: predictor redefinition not supported for ' // xpred(1))
+        call rti_abort('read_bcif: predictor redefinition not supported for ' // xpred(1))
       end select
       write(*,*) 'read_bcif: Warning redefining predictor ' // xpred(1)
       write(*,*) 'read_bcif: new bottom and top pressure :', par1, par2
@@ -3769,7 +3759,7 @@ contains
       iun = 0
       ier = fnom(iun, coeff_file, 'FMT', 0)
       if (ier /= 0) then
-        call utl_abort('read_coeff: ERROR - Problem opening the coefficient file! ' // trim(coeff_file))
+        call rti_abort('read_coeff: ERROR - Problem opening the coefficient file! ' // trim(coeff_file))
       end if
 
       write(*,*)
@@ -3817,7 +3807,7 @@ contains
         newsat = .true.
         read(line,'(T53,A8,1X,A7,1X,I6,1X,I8,1X,I2,1X,I3)',iostat=istat) sat, cinstrum, chan, nobs, nbpred, nbfov
         if (istat /= 0) then
-          call utl_abort('read_coeff: ERROR - reading data from SATELLITE line in coeff file!')
+          call rti_abort('read_coeff: ERROR - reading data from SATELLITE line in coeff file!')
         end if
         do i = 1, maxsat
           if (trim(sats(i)) == trim(sat)) then
@@ -3828,7 +3818,7 @@ contains
         if (newsat) then
           ii = ii + 1
           if (ii > maxsat) then
-            call utl_abort('read_coeff: ERROR - max number of satellites exceeded in coeff file!')
+            call rti_abort('read_coeff: ERROR - max number of satellites exceeded in coeff file!')
           end if
           sats(ii) = sat
           if (ii > 1) nchan(ii - 1) = j
@@ -3840,22 +3830,22 @@ contains
         npred(ii,j) = nbpred
         ndata(ii,j) = nobs
         if (nbpred > maxpred) then
-          call utl_abort('read_coeff: ERROR - max number of predictors exceeded in coeff file!')
+          call rti_abort('read_coeff: ERROR - max number of predictors exceeded in coeff file!')
         end if
         read(iun,'(A)',iostat=istat) line
         if (line(1:3) /= 'PTY') then
-          call utl_abort('read_coeff: ERROR - list of predictors is missing in coeff file!')
+          call rti_abort('read_coeff: ERROR - list of predictors is missing in coeff file!')
         end if
         if (nbpred > 0) then
           write(cnum,'(i2)') nbpred
           read(line,'(T8,'// trim(cnum) //'(1X,A2))', iostat = istat) (ptypes(ii,j,k), k = 1, nbpred)
           if (istat /= 0) then
-            call utl_abort('read_coeff: ERROR - reading predictor types from PTYPES line in coeff file!')
+            call rti_abort('read_coeff: ERROR - reading predictor types from PTYPES line in coeff file!')
           end if
         end if
         read(iun,*,iostat=istat) (fovbias(ii,j,k), k= 1, nbfov)
         if (istat /= 0) then
-          call utl_abort('read_coeff: ERROR - reading fovbias in coeff file!')
+          call rti_abort('read_coeff: ERROR - reading fovbias in coeff file!')
         end if
         if (nbpred > 0) then
           read(iun,*,iostat=istat) (coeff(ii,j,k), k = 1, nbpred + 1)
@@ -3863,7 +3853,7 @@ contains
           read(iun,*,iostat=istat) dummy
         end if
         if (istat /= 0) then
-          call utl_abort('read_coeff: ERROR - reading coeff in coeff file!')
+          call rti_abort('read_coeff: ERROR - reading coeff in coeff file!')
         end if
       else
         exit
@@ -3872,7 +3862,7 @@ contains
     end do
 
     if (ii == 0) then
-      call utl_abort('read_coeff: ERROR - No data read from coeff file!')
+      call rti_abort('read_coeff: ERROR - No data read from coeff file!')
     end if
 
     nsat = ii
@@ -4033,5 +4023,29 @@ contains
     deallocate(allNumBody)
 
   end subroutine getInitialIdObsData
+
+  !-----------------------------------------
+  ! getPredictorIndex
+  !-----------------------------------------
+  function getPredictorIndex(predictorName) result(predictorIndex)
+    !
+    ! :Purpose: Compute predictor index from predictor string
+    !           
+    !
+    implicit none
+
+    ! Arguments:
+    character(len=*), intent(in) :: predictorName ! 2 letters predictor name
+
+    ! Result:
+    integer :: predictorIndex
+    
+    predictorIndex = utl_findloc(predTab(1:NumPredictors), predictorName)
+    
+    if (predictorIndex == 0) then
+      call rti_abort('getPredictorIndex: unknown predictor ' // predictorName)
+    end if
+    
+  end function getPredictorIndex
 
 end module biasCorrectionSat_mod

@@ -1,0 +1,29 @@
+#!/bin/bash
+
+set -euo pipefail
+
+gitobject=${1:-}
+
+status=0
+tag_list=$(
+    ## Get the list of tags which contains the ${gitobject}
+    git tag --merged ${gitobject}                          |
+        ## Only keep those match the format 'v_X.X.X*'
+        grep --extended-regexp '^v_[0-9]+\.[0-9]+\.[0-9]+' |
+        ## Sort the list according to the version in the reverse order
+        sort --reverse --version-sort
+        ) || exit 1
+
+most_recent_reachable_tag=$(printf "${tag_list}\n" | head --lines=1)
+if [[ "${most_recent_reachable_tag}" =~ -([ab]|rc)[0-9]+$ ]]; then
+    ## If the '{most_recent_reachable_tag}' is matching one of '-a*', '-b*' or '-rc*', then
+    ## We check if
+    tag_without_extension=$(echo "${most_recent_reachable_tag}" | sed 's/-\(a\|b\|rc\)[0-9]\+$//')
+    grep_status=0
+    printf "${tag_list}\n" | grep -sq "^${tag_without_extension}$" || grep_status=1
+    if [[ "${grep_status}" -eq 0 ]]; then
+        most_recent_reachable_tag=${tag_without_extension}
+    fi
+fi
+
+echo "${most_recent_reachable_tag}"

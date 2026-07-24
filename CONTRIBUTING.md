@@ -9,7 +9,7 @@ The general contribution workflow described in this guide can be summarized in t
 
 ## Create an issue
 
-Anyone can open an issue, even if they don't intend to actually address it 
+Anyone can open an issue, even if they don't intend to actually address it
 themself; the author of an issue does not have to be the assignee.
 Opening an issue to signify and document a bug or a feature request is an
 important part of the workflow.
@@ -30,15 +30,15 @@ it locally on their workstation to start working on it.
 
 ### Get a local copy of the code
 
-**Create a branch**  
+**Create a branch**
 In the issue page, just under the issue description there is green drop down green menu
-choose `Create a branch`. 
+choose `Create a branch`.
 That button will create automatically a new branch at the same point as the `main` branch
 
-**Get a local copy of that branch**  
+**Get a local copy of that branch**
 
 ```bash
-. ssmuse-sh -d eccc/cmd/cmdi/utils/2.6 ## needed only if it is not already loaded in your interactive profile
+. ssmuse-sh -d eccc/cmd/cmdi/utils/2.12 ## needed only if it is not already loaded in your interactive profile
 . setcentraldepot.dot unset  ## needed only if 'setcentraldepot.dot' has already been called
 clone_projet -c ${ISSUE_NUMBER} git@gitlab.science.gc.ca:atmospheric-data-assimilation/midas.git midas-${ISSUE_NUMBER}
 ```
@@ -115,7 +115,7 @@ of the latest commit in the `main` branch in the **GitLab** project.
 
 [Note: Because *rebase* will replace existing commits with new
 versions of these commits, you should not *rebase* a branch if it has
-been pushed to the central repository and someone else is already using 
+been pushed to the central repository and someone else is already using
 it in their work. However, this is not a common situation.]
 
 If the branch has not yet been pushed to the central repository, then it
@@ -208,7 +208,7 @@ MIDAS_MAKE_LINKS_MACHINE_LIST
 
 ### Create and assign the `Merge Request`
 
-  - Go to **Gitlab** [*branch* page](https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/branches) and press on `Merge Request` button appearing next to the appropriate *branch* (`${ISSUE_NUMBER}-...`).
+  - Go to **Gitlab** [*branch* page](https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/-/branches) and press on `Merge Request` button appearing next to the appropriate *branch* (`${ISSUE_NUMBER}-...`).
   - Verify the information, in particular the source branch should be the branch you worked on and the target branch should be `main`.
   - Select the template, then follow the guidelines when filling in the Description box.
   - Assign the `Merge Request` to a colleague.
@@ -223,12 +223,11 @@ MIDAS_MAKE_LINKS_MACHINE_LIST
 A merge request does not need to be a final review step.  You can use
 it as a development process to share code with colleagues.  To prevent
 the branch to be merged accidentally, you can prefix the title of the
-merge request with [`WIP: ` ("Work In
-Progress")](https://docs.gitlab.com/ce/user/project/merge_requests/work_in_progress_merge_requests.html).
+merge request with [`Draft:`](https://docs.gitlab.com/user/project/merge_requests/drafts/).
 You will see instructions about this feature in the **GitLab** merge
 request page.
 
-Once the `Merge Request` is accepted with the `main` branch as target (as 
+Once the `Merge Request` is accepted with the `main` branch as target (as
 is generally the case), the modifications are pushed and the system tests are
 automatically launched to guarantee that all the tests pass for the `main` branch.  The [instructions for automatic
 testing using **GitLab-CI** are available in a separate file](docs/CI.md).
@@ -238,8 +237,8 @@ testing using **GitLab-CI** are available in a separate file](docs/CI.md).
 
 * [Activating the code coverage report](docs/unitTests.md#activating-the-code-coverage-report)
 * [Creating SSM packages](docs/ssm.md)
-* [Managing Continuous Integration](docs/CI.md) 
-* [Advanced Unit Testing Topics](docs/unitTests.md) 
+* [Managing Continuous Integration](docs/CI.md)
+* [Advanced Unit Testing Topics](docs/unitTests.md)
     * [Updating Test Results](docs/unitTests.md#updating-test-results)
     * [Interactive debugging](docs/unitTests.md#interactive-debugging)
 * [Adding New Observations](docs/newObs.md)

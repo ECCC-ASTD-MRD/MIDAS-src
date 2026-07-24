@@ -43,6 +43,22 @@ __dateStampBeg=$(date +%s)
 __toplevel=$(git rev-parse --show-toplevel)
 __revstring=$(${__toplevel}/midas.version)
 
+__default_compiler=inteloneapi-2025.1.0
+__debug_compiler=gnu-15.2.0
+
+##=========================================================
+##  checking if the environment has already been defined
+if [ "${MIDAS_CONFIG_ALREADY_SOURCED}" == "true" ]; then
+    echo "+-----------------------------------------+"
+    echo "|                                         |"
+    echo "| WARNING: config.dot.sh already sourced! |"
+    echo "|     possible environment conflict       |"
+    echo "|   open a new shell before proceeding    |"
+    echo "|                                         |"
+    echo "+-----------------------------------------+"
+    exit 1
+fi
+
 ##=========================================================
 ##  sourcing user configuration
 if [ "${ORDENV_PLAT}" != rhel-8-icelake-64 -a "${ORDENV_PLAT}" != rhel-9-graniterapids-64 ];then
@@ -60,11 +76,18 @@ __abs_all="${__abs_all} ${__abs_external}"
 ##  parsing input and building job for submissions
 ##
 
-## default: make all
-__target=all
 __abs_exist_list=${__abs_all}
 
-__fresh_build_directory=--no-fresh
+function default_compiler {
+    if [ "${ORDENV_PLAT}" = rhel-9-graniterapids-64 ]; then
+        echo ${__default_compiler}
+    else
+        echo "midas_build: This platform '${ORDENV_PLAT}' is not supported.  Only 'rhel-9-graniterapids-64' is." >&2
+        exit 1
+    fi
+}
+
+__fresh_build_directory=--fresh
 ## When using 'midas_build', we want verbose compilation listing
 ## This can be overriden with '--no-verbose' option
 MIDAS_COMPILE_VERBOSE=TRUE
@@ -74,14 +97,15 @@ function print_usage {
 
     echo "midas_build: "
     echo "        -d|-debug|--debug: compile using the debug options (override the variable 'MIDAS_COMPILE_ADD_DEBUG_OPTIONS')"
+    echo "        --compiler: set the compiler to use (default is $(default_compiler) and if 'list' then it will list the supported compilers)"
     echo "        --opt-report: add the compiler options to output the optimization report (override the variable 'MIDAS_COMPILE_OPTIMIZE_REPORT')"
     echo "        --vtune: activate the compiler options to allow 'vtune' to profile the code"
-    echo "        --codecov: activate the code covering compiler options (override the variable 'MIDAS_COMPILE_CODECOVERAGE_DATAPATH')"
-    echo "        --local: avoid launching a batch job to compile (override the variable 'MIDAS_COMPILE_'HEADNODE_FRONTEND)"
-    echo "        --fresh: erase the build directory if it already exists before compilation"
-    echo "        --no-clean: do not erase the build directory after the compilation (override the variable 'MIDAS_COMPILE_CLEAN'"
+    echo "        --codecov: activate the code covering compiler options (needs a directory for storing the code coverage information) (override the variable 'MIDAS_COMPILE_CODECOVERAGE_DATAPATH')"
+    echo "        --local: avoid launching a batch job to compile (override the variable 'MIDAS_COMPILE_HEADNODE_FRONTEND')"
+    echo "        --no-fresh: won't erase the build directory if it already exists before compilation"
+    echo "        --no-clean: do not erase the build directory after the compilation (override the variable 'MIDAS_COMPILE_CLEAN')"
     echo "        --keep-listing: do not erase compilation listing after the compilation (override the variable 'MIDAS_COMPILE_KEEP_LISTING')"
-    echo "        --append-version-id-builddir: append version id to the build directory (override the variable 'MIDAS_COMPILE_APPEND_VERSION_ID_BUILDDIR'"
+    echo "        --append-version-id-builddir: append version id to the build directory (override the variable 'MIDAS_COMPILE_APPEND_VERSION_ID_BUILDDIR')"
     echo "        --no-verbose: Turn off the verbose output for the compilation (override the variable 'MIDAS_COMPILE_VERBOSE')"
     echo "        -h|-help|--help: show this help"
 } ## End of 'function print_usage'
@@ -92,7 +116,25 @@ if [ $# -gt 0 ]; then
 
         if [[ "${arg}" = -d || "${arg}" = -debug || "${arg}" = --debug ]]; then
             export MIDAS_COMPILE_ADD_DEBUG_OPTIONS=yes
-        elif [[ "${arg}" = --opt-report ]]; then
+            ## defaults to debug compiler
+            if [[ -z "${compiler}" ]]; then
+              compiler=${__debug_compiler}
+            fi
+        elif [[ "${arg}" = --compiler ]]; then
+            if [[ $# -lt 2 ]]; then
+                echo "midas_build: The option '--compiler' must be followed by a compiler identificator" >&2
+                exit 1
+            elif [[ ${2} = -* || -z "${2}" ]]; then
+                echo "midas_build: The option '--compiler' must be followed by a compiler identificator" >&2
+                exit 1
+            fi
+            compiler=${2}
+            if [ "${compiler}" = list ]; then
+                echo "midas_build: The compiler supported are '${__default_compiler}' and '${__debug_compiler}'."
+                exit 0
+            fi
+            shift
+       elif [[ "${arg}" = --opt-report ]]; then
             export MIDAS_COMPILE_OPTIMIZE_REPORT=yes
         elif [[ "${arg}" = --optreport ]]; then
             echo "midas_build: use '--opt-report' instead of '--optreport'" >&2
@@ -116,8 +158,8 @@ if [ $# -gt 0 ]; then
             MIDAS_COMPILE_HEADNODE_FRONTEND=true
         elif [[ "${arg}" = --no-verbose ]]; then
             MIDAS_COMPILE_VERBOSE=FALSE  ## We use 'FALSE' here because it is the standard for the variable 'CMAKE_VERBOSE_MAKEFILE'
-        elif [[ "${arg}" = --fresh ]]; then
-            __fresh_build_directory=--fresh
+        elif [[ "${arg}" = --no-fresh ]]; then
+            __fresh_build_directory=--no-fresh
         elif [[ "${arg}" = --no-clean ]]; then
             MIDAS_COMPILE_CLEAN=false
         elif [[ "${arg}" = --keep-listing ]]; then
@@ -129,7 +171,7 @@ if [ $# -gt 0 ]; then
             export MIDAS_COMPILE_APPEND_VERSION_ID_BUILDDIR=true
         elif [[ "${arg}" = -h || "${arg}" = -help || "${arg}" = --help ]]; then
             print_usage
-            exit 1
+            exit 0
         elif [[ "${arg}" = -* ]]; then
             echo "midas_build: this option '${arg}' is not allowed" >&2
             if [[ "${arg}" = --code-cov ]]; then
@@ -177,20 +219,31 @@ if [ $# -gt 0 ]; then
     fi
 fi ## End of 'else' associated to 'if [ $# -gt 0 ]'
 
+if [[ -z "${compiler}" ]]; then
+  compiler=$(default_compiler)
+fi
+
+## default: make all
+if [[ -z "${__target}" ]]; then
+  __target=all
+fi
+
 __midas_dot_cfg=${__here}/config.dot.sh
 echo "Sourcing MIDAS build configuration <<< ${__midas_dot_cfg}"
 __midas_source_config_status__=0
-source ${__midas_dot_cfg} --cmake --no-show-instructions ${__fresh_build_directory} &> ${__here}/.tmp.config.out || __midas_source_config_status__=1
+source ${__midas_dot_cfg} --compiler ${compiler} --cmake --no-show-instructions ${__fresh_build_directory} &> ${__here}/.tmp.config.out || __midas_source_config_status__=1
 
 __listing_config=${__here}/${MIDAS_COMPILE_JOBNAME}.config-${__date}.out
-__listing_frontend=${__here}/${MIDAS_COMPILE_JOBNAME}.${MIDAS_COMPILE_FRONTEND}-${__date}.out
+mv ${__here}/.tmp.config.out ${__listing_config}
+
 if [ "${__midas_source_config_status__}" -ne 0 ]; then
-    mv ${__here}/.tmp.config.out ${__listing_config}
-    echo "An error occured in the build configuration, consult ${__listing_config}"
+    echo "An error occured in the build configuration!"
+    cat ${__listing_config}
+    rm ${__listing_config}
     exit 1
 fi
 
-mv ${__here}/.tmp.config.out ${__listing_config}
+__listing_frontend=${__here}/${MIDAS_COMPILE_JOBNAME}.${MIDAS_COMPILE_FRONTEND}-${__date}.out
 
 cd ${__here}
 
@@ -250,6 +303,7 @@ function printHeader {
     done
     echo "| code version : ${__revstring}"
     echo "| debug : ${MIDAS_COMPILE_ADD_DEBUG_OPTIONS}"
+    echo "| compiler: ${compiler}"
     echo "| codecoverage : ${MIDAS_COMPILE_CODECOVERAGE_DATAPATH:-no}"
     echo "| optimization report : ${MIDAS_COMPILE_OPTIMIZE_REPORT}"
     echo "| build directory : ${MIDAS_COMPILE_DIR_BUILD}"
@@ -257,7 +311,7 @@ function printHeader {
         ##-- an absolute is in the targets; installation will be attempted
         ##   only then the build dir can be removed
         if [ "${MIDAS_COMPILE_CLEAN}" = true ]; then
-            echo "|   (will be removed if installation is successful)"
+            echo "|   (will be removed if installation is successful (use '--no-clean' to avoid that))"
         fi
         echo "| installation directory : ${MIDAS_COMPILE_DIR_MAIN}/${MIDAS_ABS_LEAFDIR}"
     else
@@ -269,7 +323,7 @@ function printHeader {
     echo "| listings"
     echo "| * ${__listing_frontend}"
     if [ "${MIDAS_COMPILE_KEEP_LISTING}" = false ]; then
-        echo "|   (will be removed if compilation is successful)"
+        echo "|   (will be removed if compilation is successful (use '--keep-listing' to avoid that))"
     fi
     echo "+-----------------------------------------------------------------------------"
     echo
@@ -327,19 +381,20 @@ export MIDAS_COMPILE_FRONTEND=${MIDAS_COMPILE_FRONTEND}
 export MIDAS_COMPILE_JOBNAME=${MIDAS_COMPILE_JOBNAME}
 export MIDAS_COMPILE_DIR_MAIN=${MIDAS_COMPILE_DIR_MAIN}
 export MIDAS_COMPILE_NCORES=${MIDAS_COMPILE_NCORES}
+export MIDAS_ABS_LEAFDIR=${MIDAS_ABS_LEAFDIR}
 export MIDAS_COMPILE_CLEAN=${MIDAS_COMPILE_CLEAN}
 export MIDAS_COMPILE_HEADNODE_FRONTEND=${MIDAS_COMPILE_HEADNODE_FRONTEND}
 export MIDAS_COMPILE_KEEP_LISTING=${MIDAS_COMPILE_KEEP_LISTING}
 export MIDAS_COMPILE_ADD_DEBUG_OPTIONS=${MIDAS_COMPILE_ADD_DEBUG_OPTIONS}
 export MIDAS_COMPILE_APPEND_VERSION_ID_BUILDDIR=${MIDAS_COMPILE_APPEND_VERSION_ID_BUILDDIR}
-export MIDAS_COMPILE_CODECOVERAGE_DATAPATH=${MIDAS_COMPILE_CODECOVERAGE_DATAPATH}
 export MIDAS_COMPILE_OPTIMIZE_REPORT=${MIDAS_COMPILE_OPTIMIZE_REPORT}
+[ -n "${MIDAS_COMPILE_CODECOVERAGE_DATAPATH}" ] && export MIDAS_COMPILE_CODECOVERAGE_DATAPATH=${MIDAS_COMPILE_CODECOVERAGE_DATAPATH}
 
 cd ${__here}
 
 ## No need to rerun 'cmake' here since it has already been run by the
 ## calling script
-source ${__midas_dot_cfg} --no-cmake --no-show-instructions
+source ${__midas_dot_cfg} --compiler ${compiler} --no-cmake --no-show-instructions
 
 make --jobs=${MIDAS_COMPILE_NCORES} ${__target}
 EOF

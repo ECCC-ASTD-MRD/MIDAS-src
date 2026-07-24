@@ -8,7 +8,11 @@ module midasMpi_mod
   !           specific to the MIDAS code.
   !
   use mpi_f08 ! this is the Fortran 2008 MPI library module
+  use omp_lib
+  use rmn_fnom
   use rpn_comm
+  use linearAlgebra_mod
+  use runtimeInfo_mod
   use utilities_mod
 
   implicit none
@@ -16,7 +20,6 @@ module midasMpi_mod
   private
 
   ! Public variables
-  logical, public, protected :: mmpi_doBarrier = .true.
   integer, public, protected :: mmpi_myid      = 0
   integer, public, protected :: mmpi_myidHost  = 0
   integer, public, protected :: mmpi_nprocs    = 0
@@ -62,6 +65,9 @@ module midasMpi_mod
   public :: mmpi_send, mmpi_recv, mmpi_sendrecv, mmpi_finalize, mmpi_barrier
   public :: mmpi_stopAndWait4Debug, mmpi_gathervDisplacements
   public :: mmpi_xch_halo, mmpi_adj_halo
+
+  ! Private module variables
+  logical :: mmpi_doBarrier
 
   ! module interfaces
   ! -----------------
@@ -188,12 +194,17 @@ contains
 
     ! Locals:
     integer :: mythread, numthread
-    integer :: omp_get_thread_num, omp_get_num_threads
     integer :: ierr, numNodeMasters
-    integer :: npex, npey
+    integer :: npex  ! number of MPI tasks in 'x' direction (set automatically by launch script)
+    integer :: npey  ! number of MPI tasks in 'y' direction (set automatically by launch script)
     integer(kind=MPI_ADDRESS_KIND) :: maxTagValue
     integer, allocatable :: allMyidHost(:)
     logical :: flag
+
+    ! read main namelist if there is a namelist block NAMMMPI
+    call readNml()
+
+    call linalg_setMKLThreads()
 
     ! read MPI topology in namelist 'ptopo_nml'
     ! will initialize 'mmpi_npex', 'mmpi_npey' and 'mmpi_nprocs'
@@ -282,20 +293,62 @@ contains
     if (flag) then
       if (mmpi_myid == 0) write(*,*) 'mmpi_initialize: Maximum mpi tag value = ', maxTagValue
     else
-      call utl_abort('mmpi_initialize: Could not obtain maximum tag value')
+      call rti_abort('mmpi_initialize: Could not obtain maximum tag value')
     end if
 
     mmpi_maxTagValue = int(maxTagValue)
 
     write(*,*) ' '
     if(mmpi_doBarrier) then
-      write(*,*) 'mmpi_initialize: MPI_BARRIERs will be done to help with interpretation of timings'
+      write(*,*) 'mmpi_initialize: optional MPI_BARRIERs will be done to help with interpretation of timings'
     else
-      write(*,*) 'mmpi_initialize: no MPI_BARRIERs will be done'
+      write(*,*) 'mmpi_initialize: no optional MPI_BARRIERs will be done'
     endif
     write(*,*) ' '
 
   end subroutine mmpi_initialize
+
+  !--------------------------------------------------------------------------
+  ! readNml (private)
+  !--------------------------------------------------------------------------
+  subroutine readNml()
+    !
+    !:Purpose: Read the namelist NAMMMPI
+    !
+    implicit none
+
+    ! Locals:
+    integer       :: ierr
+    logical       :: doBarrier
+    logical, save :: firstCall = .true.
+
+    NAMELIST /NAMMMPI/ doBarrier
+
+    if (firstCall) then
+
+      ! set the default values
+      doBarrier = .false.
+
+      ! read the namelist block if it exists
+      if (.not. utl_isNamelistPresent('NAMMMPI','./flnml')) then
+        if (mmpi_myid == 0) then
+          call msg('readNml (ens)', 'nammmpi is missing in the namelist. The default values will be taken.')
+        end if
+      else
+        ! Read namelist NAMMMPI
+        call rti_tmg_start(181,'low-level--readNML')
+        read(utl_flnml, nml=nammmpi, iostat=ierr)
+        if (ierr /= 0) call rti_abort('readNml (ens): Error reading namelist')
+        call rti_tmg_stop(181)
+      end if
+      if (mmpi_myid == 0) write(*,nml=nammmpi)
+
+      mmpi_doBarrier = doBarrier
+      firstCall = .false.
+
+    end if
+
+  end subroutine readNml
 
   !--------------------------------------------------------------------------
   ! mmpi_finalize
@@ -309,6 +362,11 @@ contains
     ! Locals:
     integer :: ierr
 
+    ! We call here 'mmpi_barrier' to make sure all the PE are
+    ! finished.  Some MPI implementations (notably OpenMPI) requires
+    ! this to avoid crashes when calling 'mpi_finalize'.
+    call mmpi_barrier
+
     ! We need to call 'rpn_comm_finalize' because there was a
     ! 'rpn_comm_init' in 'mmpi_initialize'
     ! call mpi_finalize(ierr)
@@ -321,7 +379,7 @@ contains
   !--------------------------------------------------------------------------
   ! mmpi_barrier
   !--------------------------------------------------------------------------
-  subroutine mmpi_barrier(communicator_opt)
+  subroutine mmpi_barrier(communicator_opt, doAlways_opt)
     !
     !:Purpose: Execute 'mpi_barrier' while catching any error that may be raised.
     !
@@ -329,13 +387,21 @@ contains
 
     ! Arguments:
     type(mpi_comm), optional, intent(in)  :: communicator_opt ! string identifying the MPI communicator
+    logical,        optional, intent(in)  :: doAlways_opt     ! indicate that the barrier is always needed
 
     ! Locals:
     integer :: ierr, nameLength
     type(mpi_comm) :: communicator
     character(len=MPI_MAX_OBJECT_NAME) :: commName
+    logical :: doAlways
 
-    if (mmpi_doBarrier) then
+    if (present(doAlways_opt)) then
+      doAlways = doAlways_opt
+    else
+      doAlways = .true.
+    end if
+
+    if (mmpi_doBarrier .or. doAlways) then
       communicator = handleCommunicator(communicator_opt)
 
       call mpi_barrier(communicator, ierr)
@@ -395,8 +461,7 @@ contains
     integer, intent(out) :: npey  ! number of MPI tasks in 'y' direction (set automatically by launch script)
 
     ! Locals:
-    integer :: ierr
-    integer :: nulnam, fnom, fclos
+    integer :: ierr, nulnam
 
     ! Namelist variables
     namelist /ptopo/ npex, npey
@@ -404,20 +469,20 @@ contains
     npex=1
     npey=1
 
-    call utl_tmg_start(181,'low-level--readNML')
+    call rti_tmg_start(181,'low-level--readNML')
 
     nulnam=0
     ierr=fnom(nulnam,'ptopo_nml','FTN+SEQ+R/O',0)
 
-    if(ierr.ne.0) call utl_abort('mpi_getptopo: Error opening file ptopo_nml')
+    if(ierr.ne.0) call rti_abort('mpi_getptopo: Error opening file ptopo_nml')
     read(nulnam,nml=ptopo,iostat=ierr)
-    if(ierr.ne.0) call utl_abort('mpi_getptopo: Error reading namelist')
+    if(ierr.ne.0) call rti_abort('mpi_getptopo: Error reading namelist')
 
     write(*,nml=ptopo)
 
     ierr=fclos(nulnam)
 
-    call utl_tmg_stop(181)
+    call rti_tmg_stop(181)
 
   end subroutine mmpi_getptopo
 
@@ -447,11 +512,11 @@ contains
     end if
 
     ! do a barrier so that timing on reduce operation is accurate
-    call utl_tmg_start(171,'low-level--mpi_allreduce_barr')
-    call mmpi_barrier
-    call utl_tmg_stop(171)
+    call rti_tmg_start(171,'low-level--mpi_allreduce_barr')
+    call mmpi_barrier(doAlways_opt=.false.)
+    call rti_tmg_stop(171)
 
-    call utl_tmg_start(170,'low-level--mpi_allreduce_sum8')
+    call rti_tmg_start(170,'low-level--mpi_allreduce_sum8')
 
     call mmpi_allreduce(mmpi_myid, root, mmpi_min)
 
@@ -472,7 +537,7 @@ contains
 
     call mmpi_bcast(sendRecvValue, procID_opt = root)
 
-    call utl_tmg_stop(170)
+    call rti_tmg_stop(170)
 
   end subroutine mmpi_allreduce_sumreal8scalar
 
@@ -502,11 +567,11 @@ contains
     end if
 
     ! do a barrier so that timing on reduce operation is accurate
-    call utl_tmg_start(171,'low-level--mpi_allreduce_barr')
-    call mmpi_barrier
-    call utl_tmg_stop(171)
+    call rti_tmg_start(171,'low-level--mpi_allreduce_barr')
+    call mmpi_barrier(doAlways_opt=.false.)
+    call rti_tmg_stop(171)
 
-    call utl_tmg_start(170,'low-level--mpi_allreduce_sum8')
+    call rti_tmg_start(170,'low-level--mpi_allreduce_sum8')
 
     numElements = size(sendRecvVector)
 
@@ -529,7 +594,7 @@ contains
 
     call mmpi_bcast(sendRecvVector, procID_opt = root)
 
-    call utl_tmg_stop(170)
+    call rti_tmg_stop(170)
 
   end subroutine mmpi_allreduce_sumR8_1d
 
@@ -551,11 +616,11 @@ contains
     real(8), allocatable :: all_sendRecvVector(:,:,:)
 
     ! do a barrier so that timing on reduce operation is accurate
-    call utl_tmg_start(171,'low-level--mpi_allreduce_barr')
-    call mmpi_barrier
-    call utl_tmg_stop(171)
+    call rti_tmg_start(171,'low-level--mpi_allreduce_barr')
+    call mmpi_barrier(doAlways_opt=.false.)
+    call rti_tmg_stop(171)
 
-    call utl_tmg_start(170,'low-level--mpi_allreduce_sum8')
+    call rti_tmg_start(170,'low-level--mpi_allreduce_sum8')
 
     numElements1 = size(sendRecvVector,1)
     numElements2 = size(sendRecvVector,2)
@@ -572,7 +637,7 @@ contains
 
     call mmpi_bcast(sendRecvVector, procID_opt = root)
 
-    call utl_tmg_stop(170)
+    call rti_tmg_stop(170)
 
   end subroutine mmpi_allreduce_sumR8_2d
 
@@ -596,11 +661,11 @@ contains
     real(8), allocatable :: all_sendRecvVector(:,:)
 
     ! do a barrier so that timing on reduce operation is accurate
-    call utl_tmg_start(171,'low-level--mpi_allreduce_barr')
-    call mmpi_barrier
-    call utl_tmg_stop(171)
+    call rti_tmg_start(171,'low-level--mpi_allreduce_barr')
+    call mmpi_barrier(doAlways_opt=.false.)
+    call rti_tmg_stop(171)
 
-    call utl_tmg_start(170,'low-level--mpi_allreduce_sum8')
+    call rti_tmg_start(170,'low-level--mpi_allreduce_sum8')
 
     numElements = size(sendVector)
 
@@ -616,7 +681,7 @@ contains
     if ( mmpi_myid == ROOT ) recvVector(:) = sum(all_sendRecvVector(:,:),2)
     deallocate(all_sendRecvVector)
 
-    call utl_tmg_stop(170)
+    call rti_tmg_stop(170)
 
   end subroutine mmpi_reduce_sumR8_1d
 
@@ -640,11 +705,11 @@ contains
     real(8), allocatable :: all_sendRecvVector(:,:,:)
 
     ! do a barrier so that timing on reduce operation is accurate
-    call utl_tmg_start(171,'low-level--mpi_allreduce_barr')
-    call mmpi_barrier
-    call utl_tmg_stop(171)
+    call rti_tmg_start(171,'low-level--mpi_allreduce_barr')
+    call mmpi_barrier(doAlways_opt=.false.)
+    call rti_tmg_stop(171)
 
-    call utl_tmg_start(170,'low-level--mpi_allreduce_sum8')
+    call rti_tmg_start(170,'low-level--mpi_allreduce_sum8')
 
     numElements1 = size(sendVector,1)
     numElements2 = size(sendVector,2)
@@ -661,7 +726,7 @@ contains
     if ( mmpi_myid == ROOT ) recvVector(:,:) = sum(all_sendRecvVector(:,:,:),3)
     deallocate(all_sendRecvVector)
 
-    call utl_tmg_stop(170)
+    call rti_tmg_stop(170)
 
   end subroutine mmpi_reduce_sumR8_2d
 
@@ -685,11 +750,11 @@ contains
     real(8), allocatable :: all_sendRecvVector(:,:,:,:)
 
     ! do a barrier so that timing on reduce operation is accurate
-    call utl_tmg_start(171,'low-level--mpi_allreduce_barr')
-    call mmpi_barrier
-    call utl_tmg_stop(171)
+    call rti_tmg_start(171,'low-level--mpi_allreduce_barr')
+    call mmpi_barrier(doAlways_opt=.false.)
+    call rti_tmg_stop(171)
 
-    call utl_tmg_start(170,'low-level--mpi_allreduce_sum8')
+    call rti_tmg_start(170,'low-level--mpi_allreduce_sum8')
 
     numElements1 = size(sendVector,1)
     numElements2 = size(sendVector,2)
@@ -707,7 +772,7 @@ contains
     if ( mmpi_myid == ROOT ) recvVector(:,:,:) = sum(all_sendRecvVector(:,:,:,:),4)
     deallocate(all_sendRecvVector)
 
-    call utl_tmg_stop(170)
+    call rti_tmg_stop(170)
 
   end subroutine mmpi_reduce_sumR8_3d
 
@@ -2726,7 +2791,7 @@ contains
         length = length/mmpi_npex
       else
         call mpi_comm_get_name(communicator, commName, nameLength, ierr)
-        call utl_abort('handleLengthWithRespectToCommunicator: cannot guess the size of the data for communicator='''// commName // '''')
+        call rti_abort('handleLengthWithRespectToCommunicator: cannot guess the size of the data for communicator='''// commName // '''')
       end if
     end if ! 'if ( .not. present(length_opt) ) then'
 
@@ -2751,7 +2816,7 @@ contains
 
     if (errCode /= MPI_SUCCESS) then
       call MPI_Error_string(errcode, errorMsg, resultlen, ierror)
-      call utl_abort('MPI error found in ' // context // ' : ' // trim(errorMsg))
+      call rti_abort('MPI error found in ' // context // ' : ' // trim(errorMsg))
     end if
   end subroutine handleMpiError
 

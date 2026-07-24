@@ -5,7 +5,6 @@ module burpRead_mod
   !:Purpose:  To read and update BURP observation files. Data is stored in
   !           obsSpaceData object.
   !
-
   use codePrecision_mod
   use bufr_mod
   use burp_module
@@ -13,12 +12,14 @@ module burpRead_mod
   use MathPhysConstants_mod
   use earthConstants_mod
   use utilities_mod
+  use runtimeInfo_mod
   use obsUtil_mod
   use obsVariableTransforms_mod
   use obsFilter_mod
   use tovs_mod
   use kdTree2_mod
   use codtyp_mod
+  use timeCoord_mod
 
   implicit none
   save
@@ -49,6 +50,7 @@ module burpRead_mod
   integer          :: siFgElementId        ! bufr element id of scattering index in all-sky mode
   integer          :: btClearElementId     ! bufr element id of clear-sky radiance in all-sky mode
   integer          :: scanPosElementIdCris ! bufr element id for CrIS scan position (default to 5045)
+  logical          :: copyOERblockFromInputFile   ! copy obs errors (OER) block from the input file
 contains
 
   character(len=7) function brpr_getTypeResume()
@@ -140,7 +142,7 @@ contains
 
     integer                :: LISTE_ELE(maxElements),LISTE_ELE_SFC(maxElements),is_in_list
 
-    LOGICAL                :: LBLOCK_OER_CP, LBLOCK_FGE_CP
+    LOGICAL                :: OERblockFoundInInputFile, FGEblockFoundInInputFile
     TYPE(BURP_BLOCK)       :: BLOCK_OER_CP, BLOCK_FGE_CP
     logical                :: FSOFound, convertOnRead
     logical                :: btClearElementFound
@@ -261,7 +263,7 @@ contains
           end do elementLoop
 
           if ( .not. btClearElementFound ) &
-            call utl_abort('brpr_updateBurp: btClearElement element should be in namelist.')
+            call rti_abort('brpr_updateBurp: btClearElement element should be in namelist.')
         end if
 
         NELE_INFO=24
@@ -278,7 +280,7 @@ contains
         FAMILYTYPE2='CH'
         call BRPACMA_NML('namburp_filter_chm')
       CASE default
-        call utl_abort('brpr_updateBurp: unknown familyType : ' // trim(familyType))
+        call rti_abort('brpr_updateBurp: unknown familyType : ' // trim(familyType))
     END SELECT
 
     NELE=NELEMS
@@ -334,7 +336,7 @@ contains
     elseif ( TRIM(FAMILYTYPE2) == 'CH') then
       btyp_offset_uni= 256
     else
-      btyp_offset_uni= -999 !set to -999 when not used
+      btyp_offset_uni= MPC_missingValue_INT
     end if
 
 
@@ -345,9 +347,9 @@ contains
     write(*,*) 'BURP_TYP btyp_offset_uni=',BURP_TYP, btyp_offset_uni
     write(*,*) '----------------------------------------------------'
 
-
-    ! initialisation
-
+    !
+    !- Initialisation
+    !
     SUM=0
     opt_missing = 'MISSING'
 
@@ -386,13 +388,14 @@ contains
     call BURP_Init(BLOCK_OBS_SFC_CP)
     call BURP_Init(BLOCK_MAR_SFC_CP)
 
-    Call BURP_Init(BLOCK_GEN)
-    Call BURP_Init(BLOCK_OBS_BND)
-    Call BURP_Init(BLOCK_MAR_BND)
-    Call BURP_Init(BLOCK_ORB)
+    call BURP_Init(BLOCK_GEN)
+    call BURP_Init(BLOCK_OBS_BND)
+    call BURP_Init(BLOCK_MAR_BND)
+    call BURP_Init(BLOCK_ORB)
 
-    ! opening file
-    ! ------------
+    !
+    !- Opening file
+    !
     write(*,*) 'OPENING BURP FILE FOR UPDATE = ', trim(brp_file)
 
     call BURP_New(File_in, FILENAME = brp_file, &
@@ -400,8 +403,9 @@ contains
                    & IOSTAT  = error )
     call handle_error(error, "brpr_updateBurp: BURP_new error while opening burp file " // trim(brp_file))
 
-    ! obtain input burp file number of reports
-    ! ----------------------------------------
+    !
+    !- Obtain input burp file number of reports
+    !
     call BURP_Get_Property(File_in, NRPTS=nb_rpts)
     call BURP_Init(Rpt_in)
 
@@ -410,9 +414,9 @@ contains
     write(*,*) 'NUMBER OF REPORTS IN FILE  = ',nb_rpts
     write(*,*) '-----------------------------------------'
 
-    ! scan input burp file to get all reports address
-    ! -----------------------------------------------
-
+    !
+    !- Scan input burp file to get all reports address
+    !
     Allocate(address(nb_rpts))
     address(:) = 0
     count      = 0
@@ -508,7 +512,9 @@ contains
       call BURP_New(Cp_rpt, ALLOC_SPACE=12*LNMX, IOSTAT=error)
       call handle_error(error, "brpr_updateBurp: error while allocating Cp_rpt")
 
-      ! LOOP ON REPORTS
+      !
+      !- LOOP ON REPORTS
+      !
       REPORTS: do kk = 1, count
 
         call BURP_Get_Report(File_in, &
@@ -523,7 +529,6 @@ contains
         call handle_error(error, "brpr_updateBurp: burp_get_property #1")
 
         IF ( stnid(1:2) == ">>" ) THEN
-          ! write(*,*)  ' RESUME RECORD POSITION IN BURP FILE =',stnid,kk
           call BURP_Copy_Header(TO=Cp_rpt,FROM=Rpt_in)
           call BURP_Init_Report_Write(File_in,Cp_Rpt, IOSTAT=error)
           call handle_error(error, "brpr_updateBurp: Burp_Init_Report_Write #1")
@@ -533,33 +538,31 @@ contains
           call BURP_Write_Report(File_in,Cp_rpt, IOSTAT=error)
           call handle_error(error, "brpr_updateBurp: BURP_Write_report #1")
           cycle REPORTS
-        ELSE
-          !write(*,*) ' UPDATING STN IN BURP FILE =',  TRIM(FAMILYTYPE),KK,stnid,lati,LONG,dx,DY,elev,idtyp
         END IF
         call BURP_Copy_Header(TO=Cp_rpt,FROM=Rpt_in)
         call BURP_Init_Report_Write(File_in,Cp_Rpt, IOSTAT=error)
         call handle_error(error, "brpr_updateBurp: Burp_Init_Report_Write #2")
 
-        ! FIRST LOOP ON BLOCKS
-
+        !
+        !- Fisrt loop on blocks
+        !
         ref_blk = 0
 
-        LBLOCK_OER_CP=.false.
-        LBLOCK_FGE_CP=.false.
+        OERblockFoundInInputFile=.false.
+        FGEblockFoundInInputFile=.false.
         HIRES=.FALSE.
         HIPCS=.FALSE.
         REGRUP=.false.
         NDATA_SF=-1
-        !WRITE(*,*)'  record number =',kk,' obs_start =',obs_start
         BLOCK_LIST(:)=-1
-        BLOCKS0: do
+        BLOCKS_1: do
           ref_blk = BURP_Find_Block(Rpt_in, &
                      & BLOCK       = Block_in, &
                      & SEARCH_FROM = ref_blk, &
                      & IOSTAT      = error)
           call handle_error(error, "brpr_updateBurp: BURP_Find_Block #1")
 
-          if (ref_blk < 0) EXIT BLOCKS0
+          if (ref_blk < 0) EXIT BLOCKS_1
 
           call BURP_Get_Property(Block_in, &
                                  & NELE   = nbele, &
@@ -611,24 +614,25 @@ contains
           else if (trim(familytype) == 'RO' .and. bfam == 0 .and. btyp ==  9220) then
             BLOCK_LIST(9) = BTYP
             BLOCK_ORB     = BLOCK_IN
-          else
-            !WRITE(*, *)' POUR STATION bloc NON CONNU: ',STNID,ref_blk,bfam,familytype
           end if
-          if (bfam == 10.and.bkstp == 14) then
-              LBLOCK_OER_CP=.true.
-              BLOCK_OER_CP=BLOCK_IN
-          else  if (bfam == 10.and.bkstp == 15) then
-              LBLOCK_FGE_CP=.true.
-              BLOCK_FGE_CP=BLOCK_IN
+          if       (bfam == 10 .and. bkstp == 14) then
+            OERblockFoundInInputFile=.true.
+            BLOCK_OER_CP=BLOCK_IN
+          else  if (bfam == 10 .and. bkstp == 15) then
+            FGEblockFoundInInputFile=.true.
+            BLOCK_FGE_CP=BLOCK_IN
           end if
-        end do BLOCKS0
+        end do BLOCKS_1
         if ( TYPE_RESUME == 'POSTALT' .or. TYPE_RESUME == 'BGCKALT') THEN
           post_bit=2
         else
           post_bit=0
         end if
 
-        BLOCKS1: do bl=1,NBLOC_LIST
+        !
+        !- Second loop on blocks
+        !
+        BLOCKS_2: do bl=1,NBLOC_LIST
 
           if( BLOCK_LIST(bl) < 0 ) cycle
           if ( bl == 6 ) then
@@ -643,7 +647,7 @@ contains
                                & IOSTAT      = error)
           call handle_error(error, "brpr_updateBurp: BURP_Find_Block #2")
 
-          if (ref_blk < 0) cycle BLOCKS1
+          if (ref_blk < 0) cycle BLOCKS_2
 
           if (bl == 6) then
             BLOCK_GEN = BLOCK_IN
@@ -670,12 +674,9 @@ contains
           end if
 
           ! observation block (btyp = 0100 100011X XXXX)
-          !======================================================
           btyp10    = ishft(btyp,-5)
-          !======================================================
 
           OBS_START=SAVE_OBS
-          !if ( btyp10 - btyp10obs_uni == 0 .and. bfam == 0 ) then
           if ( bl == 2 ) then
             OBSN=OBS_START
 
@@ -697,8 +698,6 @@ contains
             end if
 
             il_index=0
-
-            !call BURP_Delete_BLOCK(Rpt_in,BLOCK=Block_in)
 
             OMA_SFC_EXIST=.true.
 
@@ -808,14 +807,10 @@ contains
 
              end if
 
-!=========================================
              REGRUP_SFC: do k=1,nte
-!=========================================
                KOBSN=0
 
-!-------------------------------------------
                elems_sfc: do IL = 1, NBELE
-!-------------------------------------------
 
                  iele=-1
                  iele=BURP_Get_Element(BLOCK_OBS_SFC_CP,INDEX =il,IOSTAT= error)
@@ -895,9 +890,9 @@ contains
                      FLG=obs_bodyElem_i(obsdat,OBS_FLG ,LK)
                      KOBSN= KOBSN + 1
                      SUM=SUM +1
-                     call BURP_Set_Rval( Block_OER_SFC, NELE_IND =IND_ele_stat ,NVAL_IND =1,NT_IND = k , RVAL = OER   )
-                     call BURP_Set_Rval( Block_FGE_SFC, NELE_IND =IND_ele_stat ,NVAL_IND =1,NT_IND = k , RVAL = FGE  )
-                     call BURP_Set_Rval( Block_FSO_SFC, NELE_IND =IND_ele_stat ,NVAL_IND =1,NT_IND = k , RVAL = FSO  )
+                     call BURP_Set_Rval(Block_OER_SFC, NELE_IND =IND_ele_stat ,NVAL_IND =1,NT_IND = k , RVAL = OER)
+                     call BURP_Set_Rval(Block_FGE_SFC, NELE_IND =IND_ele_stat ,NVAL_IND =1,NT_IND = k , RVAL = FGE)
+                     call BURP_Set_Rval(Block_FSO_SFC, NELE_IND =IND_ele_stat ,NVAL_IND =1,NT_IND = k , RVAL = FSO)
 
                      IND_ELE_stat  = BURP_Find_Element(BLOCK_OMA_SFC, ELEMENT=iele)
                      if (IND_ELE_stat==-1) call handle_error(IND_ELE_stat, "brpr_updateBurp: element not found in BLOCK_OMA_SFC #3")
@@ -928,9 +923,7 @@ contains
                    end if
 
                  end do  OBSDATA
-!-------------------------------------------
                end do  elems_sfc
-!-------------------------------------------
 
                if ( REGRUP .and. KOBSN > 0   )  then
                  STATUS=obs_headElem_i(obsdat,OBS_ST1,OBS_START )
@@ -941,9 +934,7 @@ contains
                  OBSN=OBSN +1
                  OBS_START=OBS_START +1
                end if
-!==============================================
              end do  REGRUP_SFC
-!=============================================
 
              do item=1,BN_ITEMS
 
@@ -962,34 +953,37 @@ contains
                  cycle
                end if
               if ( BITEMLIST(item) == 'OER') then
-                if (.not.LBLOCK_OER_CP) then
-                  call BURP_Reduce_Block(BLOCK_OER_SFC, NEW_NELE =il_index )
-                  call BURP_Write_Block( CP_RPT, BLOCK_OER_SFC,&
-                       ENCODE_BLOCK = .TRUE., CONVERT_BLOCK = .TRUE., IOSTAT= error)
-                  call handle_error(error, "brpr_updateBurp: BURP_Write_Block CP_RPT BLOCK_OER_SFC")
-                else
+                if (OERblockFoundInInputFile .and. (copyOERblockFromInputFile .or. trim(familytype) == 'CH')) then
+                  ! Copy OER block from the input burp file
                   call BURP_Set_Property(BLOCK_OER_CP ,BKTYP =new_bktyp)
                   call BURP_Write_Block( CP_RPT, BLOCK_OER_CP,&
                        ENCODE_BLOCK = .FALSE., CONVERT_BLOCK = .FALSE., IOSTAT= error)
                   call handle_error(error, "brpr_updateBurp: BURP_Write_Block CP_RPT BLOCK_OER_CP")
+                else
+                  ! Write OER read above from obs space data
+                  call BURP_Reduce_Block(BLOCK_OER_SFC, NEW_NELE =il_index )
+                  call BURP_Write_Block( CP_RPT, BLOCK_OER_SFC,&
+                       ENCODE_BLOCK = .TRUE., CONVERT_BLOCK = .TRUE., IOSTAT= error)
+                  call handle_error(error, "brpr_updateBurp: BURP_Write_Block CP_RPT BLOCK_OER_SFC")
                 end if
                 cycle
               end if
               if ( BITEMLIST(item) == 'FGE') then
-                if (.not.LBLOCK_FGE_CP) then
-                  call BURP_Reduce_Block(BLOCK_FGE_SFC, NEW_NELE =il_index )
-                  call BURP_Write_Block( CP_RPT, BLOCK_FGE_SFC,&
-                       ENCODE_BLOCK = .TRUE., CONVERT_BLOCK = .TRUE., IOSTAT= error)
-                  call handle_error(error, "brpr_updateBurp: BURP_Write_Block CP_RPT BLOCK_FGE_SFC")
-                else
+                if (FGEblockFoundInInputFile) then
+                  ! Copy FGE block from the input burp file
                   call BURP_Set_Property(BLOCK_FGE_CP ,BKTYP =new_bktyp)
                   call BURP_Write_Block( CP_RPT, BLOCK_FGE_CP,&
                        ENCODE_BLOCK = .FALSE., CONVERT_BLOCK = .FALSE., IOSTAT= error)
                   call handle_error(error, "brpr_updateBurp: BURP_Write_Block CP_RPT BLOCK_FGE_CP")
+                else
+                  ! Write FGE read above from obs space data
+                  call BURP_Reduce_Block(BLOCK_FGE_SFC, NEW_NELE =il_index )
+                  call BURP_Write_Block( CP_RPT, BLOCK_FGE_SFC,&
+                       ENCODE_BLOCK = .TRUE., CONVERT_BLOCK = .TRUE., IOSTAT= error)
+                  call handle_error(error, "brpr_updateBurp: BURP_Write_Block CP_RPT BLOCK_FGE_SFC")
                 end if
                 cycle
               end if
-
               if ( BITEMLIST(item) == 'FSO') then
                 call BURP_Reduce_Block(BLOCK_FSO_SFC, NEW_NELE =il_index )
                 call BURP_Write_Block( CP_RPT, BLOCK_FSO_SFC,&
@@ -998,7 +992,7 @@ contains
                 cycle
               end if
 
-            end do
+            end do ! item
 
             call BURP_Set_Property(BLOCK_OBS_SFC_CP ,BFAM =0)
             call BURP_Set_Property(BLOCK_MAR_SFC_CP ,BFAM =0)
@@ -1024,8 +1018,6 @@ contains
 
           end if  ! bl == 2
 
-
-          !if ( btyp10 - btyp10obs == 0 .and. bfam == 0 ) then
           if ( bl == 4 ) then
             ILEMU=11003
             ILEMV=11004
@@ -1082,7 +1074,7 @@ contains
               !write(*,*) '  PAS DE COORDONNEE VERTICALE famille ',trim(FAMILYTYPE)
               il_index=0
             end if
-            VCOORD = -999.
+            VCOORD = MPC_missingValue_R4
 
             IND_eleu  = BURP_Find_Element(BLOCK_OBS_MUL_CP, ELEMENT=ILEMU)
             IND_elef  = BURP_Find_Element(BLOCK_OBS_MUL_CP, ELEMENT=ILEMD)
@@ -1162,7 +1154,6 @@ contains
 
               il_index=il_index+2
             end if
-            !call BURP_Delete_BLOCK(Rpt_in,BLOCK=Block_in)
 
             ! LAT LON TIME IN DATA BLOCK
             IND_LAT   = BURP_Find_Element(BLOCK_OBS_MUL_CP, ELEMENT=5001)
@@ -1172,8 +1163,6 @@ contains
             if(ENFORCE_CLASSIC_SONDES) hires=.false.
 
             if( (TRIM(FAMILYTYPE2) == 'UA') .and. UA_HIGH_PRECISION_TT_ES ) HIPCS=.true.
-
-            !print * , ' hires =true ? ndata_sf ',stnid,hires,NDATA_SF
 
             if ( HIRES .AND. NDATA_SF  > 0 ) OBS_START =OBS_START +1
             OBSN=OBS_START
@@ -1206,9 +1195,7 @@ contains
                   end if
                 end if
 
-                !pikpik
                 if(HIRES) KOBSN=0
-                !pikpik
 
                 ! Loop over elements to add all to the new blocks and the initialize values
                 elems0: do IL = 1, NBELE
@@ -1387,7 +1374,6 @@ contains
                     end if
                   endif
 
-                  !if(trim(familytype) == 'TO' )print *,' bingo  stnid kk vnm ppp flg omp ',stnid,kk,vnm,ppp,flg,omp,oma
                   SUM=SUM +1
                   IND_ELE_stat  = BURP_Find_Element(BLOCK_OMP, ELEMENT=iele)
                   if (IND_ELE_stat==-1)call handle_error(IND_ELE_stat, "element not found in BLOCK_OMP")
@@ -1401,7 +1387,7 @@ contains
                     if(iele == 12192) call BURP_Set_Rval(Block_OMP,  NELE_IND =IND_ele_esh ,NVAL_IND =j , NT_IND  = k , RVAL = OMP )
                   endif
 
-                  call BURP_Set_Rval(  Block_OER,  NELE_IND =IND_ele_stat ,NVAL_IND =j , NT_IND  = k , RVAL = OER  )
+                  call BURP_Set_Rval(  Block_OER,  NELE_IND =IND_ele_stat ,NVAL_IND =j , NT_IND  = k , RVAL = OER)
 
                   if(HIPCS) then
                     if(iele == 12001) call BURP_Set_Rval(Block_OER,  NELE_IND =IND_ele_tth ,NVAL_IND =j , NT_IND  = k , RVAL = OER )
@@ -1501,7 +1487,6 @@ contains
 
             IF (HIRES .and. KOBSN > 0 .and. .not. regrup ) THEN
               STATUS=obs_headElem_i(obsdat,OBS_ST1,OBS_START)
-!pik 8-2014   STATUS=IBSET(STATUS,BIT_STATUS)
               STATUS_HIRES=IBSET(STATUS_HIRES,BIT_STATUS)
               call BURP_Set_Property(CP_RPT ,FLGS =STATUS_HIRES)
             END IF
@@ -1554,28 +1539,31 @@ contains
                 call handle_error(error, "brpr_updateBurp: BURP_Write_Block CP_RPT BLOCK_OMP")
               end if
               if ( BITEMLIST(item) == 'OER') then
-                if (.not.LBLOCK_OER_CP) then
-                   call BURP_Write_Block( CP_RPT, BLOCK_OER,&
-                          ENCODE_BLOCK = .TRUE., CONVERT_BLOCK = .TRUE., IOSTAT= error)
-                   call handle_error(error, "brpr_updateBurp: BURP_Write_Block CP_RPT BLOCK_OER")
+                if (OERblockFoundInInputFile .and. (copyOERblockFromInputFile .or. trim(familytype) == 'CH')) then
+                  ! Copy OER from the input burp file
+                  call BURP_Set_Property(BLOCK_OER_CP ,BKTYP =new_bktyp)
+                  call BURP_Write_Block( CP_RPT, BLOCK_OER_CP,&
+                       ENCODE_BLOCK = .FALSE., CONVERT_BLOCK = .FALSE., IOSTAT= error)
+                  call handle_error(error, "brpr_updateBurp: BURP_Write_Block CP_RPT BLOCK_OER_CP")
                 else
-                   call BURP_Set_Property(BLOCK_OER_CP ,BKTYP =new_bktyp)
-                   call BURP_Write_Block( CP_RPT, BLOCK_OER_CP,&
-                        ENCODE_BLOCK = .FALSE., CONVERT_BLOCK = .FALSE., IOSTAT= error)
-                   call handle_error(error, "brpr_updateBurp: BURP_Write_Block CP_RPT BLOCK_OER_CP")
-                  end if
+                  call BURP_Write_Block( CP_RPT, BLOCK_OER,&
+                       ENCODE_BLOCK = .TRUE., CONVERT_BLOCK = .TRUE., IOSTAT= error)
+                  call handle_error(error, "brpr_updateBurp: BURP_Write_Block CP_RPT BLOCK_OER")
+                end if
               end if
               if ( BITEMLIST(item) == 'FGE') then
-                if (.not.LBLOCK_FGE_CP) then
-                   call BURP_Write_Block( CP_RPT, BLOCK_FGE,&
-                          ENCODE_BLOCK = .TRUE., CONVERT_BLOCK = .TRUE., IOSTAT= error)
-                   call handle_error(error, "brpr_updateBurp: BURP_Write_Block CP_RPT BLOCK_FGE")
+                if (FGEblockFoundInInputFile) then
+                  ! Copy FGE block from the input burp file
+                  call BURP_Set_Property(BLOCK_FGE_CP ,BKTYP =new_bktyp)
+                  call BURP_Write_Block( CP_RPT, BLOCK_FGE_CP,&
+                       ENCODE_BLOCK = .FALSE., CONVERT_BLOCK = .FALSE., IOSTAT= error)
+                  call handle_error(error, "brpr_updateBurp: BURP_Write_Block CP_RPT BLOCK_FGE_CP")
                 else
-                   call BURP_Set_Property(BLOCK_FGE_CP ,BKTYP =new_bktyp)
-                   call BURP_Write_Block( CP_RPT, BLOCK_FGE_CP,&
-                        ENCODE_BLOCK = .FALSE., CONVERT_BLOCK = .FALSE., IOSTAT= error)
-                   call handle_error(error, "brpr_updateBurp: BURP_Write_Block CP_RPT BLOCK_FGE_CP")
-                  end if
+                  ! Write FGE read above from obs space data
+                  call BURP_Write_Block( CP_RPT, BLOCK_FGE,&
+                       ENCODE_BLOCK = .TRUE., CONVERT_BLOCK = .TRUE., IOSTAT= error)
+                  call handle_error(error, "brpr_updateBurp: BURP_Write_Block CP_RPT BLOCK_FGE")
+                end if
               end if
               if ( BITEMLIST(item) == 'FSO') then
                  call BURP_Write_Block( CP_RPT, BLOCK_FSO,&
@@ -1600,20 +1588,18 @@ contains
 
           BTYP10des = 160
 
-          !if ( BTYP10 - BTYP10des == 0 ) then
           if (  bl == 1 ) then
             OBS_START=SAVE_OBS
           end if
 
-          !==================== IASI  SPECIAL BLOCK==================
+          ! IASI SPECIAL BLOCK
           if ( (BTYP == 9217 .or. BTYP == 15361) .and.  IDTYP == 186   ) then
             call BURP_Write_Block( CP_RPT, BLOCK_in, ENCODE_BLOCK = .FALSE., &
                                    CONVERT_BLOCK = .FALSE., IOSTAT= error)
             call handle_error(error, "brpr_updateBurp: BURP_Write_Block bloc special IASI")
           end if
-          !==================== IASI  SPECIAL BLOCK==================
 
-          !==================== GPSRO BLOCKS TO KEEP IF THEY EXIST===
+          ! GPSRO BLOCKS TO KEEP IF THEY EXIST
           if ( IDTYP == codtyp_get_codtyp('ro') ) then
             if (BTYP ==  9217) then
               Call BURP_Write_Block( CP_RPT, BLOCK_OBS_BND, &
@@ -1634,10 +1620,10 @@ contains
               call handle_error(error, "brpr_updateBurp: BURP_Write_Block CP_RPT BLOCK_ORB")
             end if
           end if
-          !==================== GPSRO BLOCKS=========================
-        end do BLOCKS1
 
-        if (  REGRUP )  then
+        end do BLOCKS_2
+
+        if (REGRUP)  then
           call BURP_Write_Block( CP_RPT, Block_FLG_CP, ENCODE_BLOCK = .TRUE., CONVERT_BLOCK = .FALSE.)
         end if
 
@@ -1648,7 +1634,7 @@ contains
 
       end do REPORTS
 
-    end if
+    end if ! count > 0
 
     call cleanup()
 
@@ -1711,7 +1697,7 @@ contains
         write(*,*) "history"
         call BURP_STR_ERROR_HISTORY()
         call cleanup()
-        call utl_abort(trim(errorMessage))
+        call rti_abort(trim(errorMessage))
       end if
     end subroutine handle_error
 
@@ -1737,7 +1723,7 @@ contains
     NAMELIST /NAMBURP_FILTER_TOVS/NELEMS, BLISTELEMENTS, scanPosElementIdCris
     NAMELIST /NAMBURP_FILTER_CHM_SFC/NELEMS_SFC, BLISTELEMENTS_SFC
     NAMELIST /NAMBURP_FILTER_CHM/NELEMS, BLISTELEMENTS
-    NAMELIST /NAMBURP_UPDATE/BN_ITEMS, BITEMLIST, TYPE_RESUME
+    NAMELIST /NAMBURP_UPDATE/BN_ITEMS, BITEMLIST, TYPE_RESUME, copyOERblockFromInputFile
 
     if (present(beSilent_opt)) then
       beSilent = beSilent_opt
@@ -1745,7 +1731,7 @@ contains
       beSilent = .false.
     end if
 
-    call utl_tmg_start(181,'low-level--readNML')
+    call rti_tmg_start(181,'low-level--readNML')
     write(*,*) ' READ NML_SECTION =',trim(NML_SECTION)
 
     SELECT CASE(trim(NML_SECTION))
@@ -1756,7 +1742,7 @@ contains
         call getListAndSize(nElems_gps, LISTE_ELE_GPS, "nElems_gps")
         if (.not.beSilent) write(*,nml=NAMBURP_FILTER_SFC)
         if (nElems_gps == 0) then
-          call utl_abort('brpacma_nml (burpread_mod): no GPS elements specified in NAMBURP_FILTER_SFC')
+          call rti_abort('brpacma_nml (burpread_mod): no GPS elements specified in NAMBURP_FILTER_SFC')
         end if
       CASE( 'namburp_filter_sfc')
         nElems_sfc = MPC_missingValue_INT
@@ -1765,7 +1751,7 @@ contains
         call getListAndSize(nelems_sfc, blistelements_sfc, "nelems_sfc")
         if (.not.beSilent) write(*,nml=NAMBURP_FILTER_SFC)
         if (nElems_sfc == 0) then
-          call utl_abort('brpacma_nml (burpread_mod): no SFC elements specified in NAMBURP_FILTER_SFC')
+          call rti_abort('brpacma_nml (burpread_mod): no SFC elements specified in NAMBURP_FILTER_SFC')
         end if
       CASE( 'namburp_filter_conv')
         nElems = MPC_missingValue_INT
@@ -1774,7 +1760,7 @@ contains
         call getListAndSize(nelems, blistelements, "nelems")
         if (.not.beSilent) write(*,nml=NAMBURP_FILTER_CONV)
         if (nElems == 0) then
-          call utl_abort('brpacma_nml (burpread_mod): no elements specified in NAMBURP_FILTER_CONV')
+          call rti_abort('brpacma_nml (burpread_mod): no elements specified in NAMBURP_FILTER_CONV')
         end if
       CASE( 'namburp_filter_tovs')
         nElems = MPC_missingValue_INT
@@ -1784,7 +1770,7 @@ contains
         call getListAndSize(nelems, blistelements, "nelems")
         if (.not.beSilent) write(*,nml=NAMBURP_FILTER_TOVS)
         if (nElems == 0) then
-          call utl_abort('brpacma_nml (burpread_mod): no elements specified in NAMBURP_FILTER_TOVS')
+          call rti_abort('brpacma_nml (burpread_mod): no elements specified in NAMBURP_FILTER_TOVS')
         end if
       CASE( 'namburp_filter_chm_sfc')
         nElems_sfc = MPC_missingValue_INT
@@ -1793,7 +1779,7 @@ contains
         call getListAndSize(nelems_sfc, blistelements_sfc, "nelems_sfc")
         if (.not.beSilent) write(*,nml=NAMBURP_FILTER_CHM_SFC)
         if (nElems_sfc == 0) then
-          call utl_abort('brpacma_nml (burpread_mod): no elements specified in NAMBURP_FILTER_CHM_SFC')
+          call rti_abort('brpacma_nml (burpread_mod): no elements specified in NAMBURP_FILTER_CHM_SFC')
         end if
       CASE( 'namburp_filter_chm')
         nElems = MPC_missingValue_INT
@@ -1802,14 +1788,15 @@ contains
         call getListAndSize(nelems, blistelements, "nelems")
         if (.not.beSilent) write(*,nml=NAMBURP_FILTER_CHM)
         if (nElems == 0) then
-          call utl_abort('brpacma_nml (burpread_mod): no elements specified in NAMBURP_FILTER_CHM')
+          call rti_abort('brpacma_nml (burpread_mod): no elements specified in NAMBURP_FILTER_CHM')
         end if
       CASE( 'namburp_update')
         BN_ITEMS = MPC_missingValue_INT
         bItemList(:) = '***'
+        copyOERblockFromInputFile = .true. ! legacy mode
         READ(utl_flnml,NML=NAMBURP_UPDATE)
         if (BN_ITEMS /= MPC_missingValue_INT) then
-          call utl_abort('brpacma_nml: check namburp_update namelist section, you should remove BN_ITEMS')
+          call rti_abort('brpacma_nml: check namburp_update namelist section, you should remove BN_ITEMS')
         end if
         BN_ITEMS = 0
         do itemIndex = 1, maxItems
@@ -1818,10 +1805,10 @@ contains
         end do
         if (.not.beSilent) write(*,nml=NAMBURP_UPDATE)
       CASE default
-        call utl_abort('brpacma_nml: unknown namelist section ' // trim(NML_SECTION))
+        call rti_abort('brpacma_nml: unknown namelist section ' // trim(NML_SECTION))
       END SELECT
 
-    call utl_tmg_stop(181)
+    call rti_tmg_stop(181)
 
   contains
 
@@ -1837,7 +1824,7 @@ contains
       integer :: listIndex
 
       if (numberElements /= MPC_missingValue_INT) then
-        call utl_abort('brpacma_nml: check '//trim(nml_section)//' namelist section, you should remove '//trim(variable))
+        call rti_abort('brpacma_nml: check '//trim(nml_section)//' namelist section, you should remove '//trim(variable))
       end if
       numberElements = 0
       do listIndex = 1, size(list)
@@ -1945,7 +1932,7 @@ contains
     CHARACTER(LEN=9)       :: STNID,STN_RESUME
     LOGICAL                :: HIRES,HIRES_SFC,HIPCS,phasePresent,LOK,LROK
     integer                :: NDATA,NDATA_SF
-    integer                :: IER,date2,time2,time_sonde,NEWDATE
+    integer                :: date2,time2,time_sonde
     real                   :: RAD_MOY,RAD_STD
     integer                :: iclass,NCHANAVHRR,NCLASSAVHRR,ichan,iobs,inorm
     integer                :: infot
@@ -2061,7 +2048,7 @@ contains
         FAMILYTYPE2='CH'
         call BRPACMA_NML('namburp_filter_chm')
       CASE default
-        call utl_abort('brpr_readBurp: unknown familyType : ' // trim(familyType))
+        call rti_abort('brpr_readBurp: unknown familyType : ' // trim(familyType))
     END SELECT
 
     !Exception CrIS
@@ -2099,8 +2086,8 @@ contains
       call ovt_setup(LISTE_ELE_SFC(1:NELE_SFC))
     end if
 
-    btyp_offset_uni=-999
-    btyp_offset=-999
+    btyp_offset_uni=MPC_missingValue_INT
+    btyp_offset=MPC_missingValue_INT
     if (trim(BURP_TYP) == 'uni') then
       btyp_offset=256
     else
@@ -2119,7 +2106,7 @@ contains
     elseif (TRIM(FAMILYTYPE2) == 'CH') then
       btyp_offset_uni= 256
     else
-      btyp_offset_uni= -999 ! set to -999 when not used
+      btyp_offset_uni= MPC_missingValue_INT
     end if
 
     write(*,*) '-----------------------------------------------'
@@ -2287,14 +2274,15 @@ contains
         LROK = .false.
         nte = -1
 
-        BLOCKS1: do
+        BLOCKS: do
+
           ref_blk = BURP_Find_Block(Rpt_in, &
                     & BLOCK       = Block_in, &
                     & SEARCH_FROM = ref_blk, &
                     & IOSTAT      = error)
           call handle_error(error, "brpr_readBurp: BURP_Find_Block")
 
-          if (ref_blk < 0) EXIT BLOCKS1
+          if (ref_blk < 0) EXIT BLOCKS
 
           call BURP_Get_Property(Block_in, &
                       & NELE   = nbele, &
@@ -2500,7 +2488,7 @@ contains
               IND_dataQcFlag0 = BURP_Find_Element(Block_in, ELEMENT=33081)
               IND_dataQcFlag1 = BURP_Find_Element(Block_in, ELEMENT=33032)
               if ( IND_dataQcFlag0 > 0 .and. IND_dataQcFlag1 > 0 ) then
-                call  utl_abort('readBurp : Got two valid indices for IND_dataQcFlag2 in family' // trim(familyType))
+                call  rti_abort('readBurp : Got two valid indices for IND_dataQcFlag2 in family' // trim(familyType))
               elseif ( IND_dataQcFlag0 > 0 .and. IND_dataQcFlag1 < 0 ) then
                 IND_dataQcFlag2 = IND_dataQcFlag0
               elseif ( IND_dataQcFlag0 < 0 .and. IND_dataQcFlag1 > 0 ) then
@@ -2938,7 +2926,7 @@ contains
 
           end if
 
-        end do BLOCKS1
+        end do BLOCKS
 
         ! Loop over observations/locations (nte > 1 for families with grouped data like AI and TO)
         ! Fill obsSpaceData HEADER and BODY
@@ -2984,12 +2972,12 @@ contains
               IF ( HIRES_SFC) THEN
                 XLAT=HLAT_SFC(k);XLON=HLON_SFC(k);XTIME=HTIME_SFC(k)
                 IF ( XLON  < 0. ) XLON  = 360. + XLON
-                ier= NEWDATE(kstamp2,YMD_DATE,HM*10000,3)
+                kstamp2 = tim_yyyymmddhhToDatestamp(YMD_DATE,HM*10000)
                 XLAT=XLAT*MPC_RADIANS_PER_DEGREE_R8
                 XLON=XLON*MPC_RADIANS_PER_DEGREE_R8
 
                 call INCDATR(kstamp, kstamp2, XTIME/60.d0  )
-                IER=newdate(kstamp,date2,time_sonde,-3)
+                call tim_dateStampToYYYYMMDDHH(kstamp,date2,time_sonde,.false.)
                 time2=time_sonde/10000
                 YMD_DATE_SFC=date2
                 HM_SFC=time2
@@ -3042,7 +3030,7 @@ contains
                 dataCloudFracLEV(:) = MPC_missingValue_INT
               end if
 
-              ier= NEWDATE(kstamp2,YMD_DATE,HM*10000,3)
+              kstamp2 = tim_yyyymmddhhToDatestamp(YMD_DATE,HM*10000)
               do  JJ =1,nval
                 OBSERV(1:NELE,1:1) = obsvalue(1:NELE,jj:jj,k)
                 if (allocated(BCOR2))  BiasCorrection2(1:NELE,1:1) = BCOR2(1:NELE,jj:jj,k)
@@ -3057,7 +3045,7 @@ contains
                 XLON=XLON*MPC_RADIANS_PER_DEGREE_R8
 
                 call INCDATR(kstamp, kstamp2, XTIME/60.d0  )
-                IER=newdate(kstamp,date2,time_sonde,-3)
+                call tim_dateStampToYYYYMMDDHH(kstamp,date2,time_sonde,.false.)
 
                 time2=time_sonde/10000
 
@@ -3128,12 +3116,12 @@ contains
               IF ( HIRES_SFC) THEN
                 XLAT=HLAT_SFC(k);XLON=HLON_SFC(k);XTIME=HTIME_SFC(k)
                 IF ( XLON  < 0. ) XLON  = 360. + XLON
-                ier= NEWDATE(kstamp2,YMD_DATE,HM*10000,3)
+                kstamp2 = tim_yyyymmddhhToDatestamp(YMD_DATE,HM*10000)
                 XLAT=XLAT*MPC_RADIANS_PER_DEGREE_R8
                 XLON=XLON*MPC_RADIANS_PER_DEGREE_R8
 
                 call INCDATR(kstamp, kstamp2, XTIME/60.d0  )
-                IER=newdate(kstamp,date2,time_sonde,-3)
+                call tim_dateStampToYYYYMMDDHH(kstamp,date2,time_sonde,.false.)
                 time2=time_sonde/10000
                 YMD_DATE=date2
                 HM=time2
@@ -3433,7 +3421,7 @@ contains
         write(*,*) "history"
         call BURP_STR_ERROR_HISTORY()
         call cleanup()
-        call utl_abort(trim(errormessage))
+        call rti_abort(trim(errormessage))
       end if
     end subroutine handle_error
 
@@ -3546,7 +3534,7 @@ contains
                  end if
               END DO
            ELSE
-              call utl_abort('write_body: Invalid BURP vertical coordinate type.')
+              call rti_abort('write_body: Invalid BURP vertical coordinate type.')
            END IF
         END IF
     END SELECT
@@ -3954,7 +3942,7 @@ contains
           IF (trim(FAMTYP) == 'CH') THEN
              RCONSTITUENT=INFOV
              IF (utl_isEqual(RCONSTITUENT, MPC_missingValue_R4)) THEN
-                call utl_abort('writeInfo: Missing 08046 element for the CH family.')
+                call rti_abort('writeInfo: Missing 08046 element for the CH family.')
              ELSE
                 CONSTITUENT_TYPE=NINT(RCONSTITUENT)
              END IF
@@ -3992,7 +3980,7 @@ contains
     end if
 
     if (  trim(FAMTYP) == trim('GO') ) then
-      call utl_abort('writeInfo: unknown familyType : ' // trim(FAMTYP))
+      call rti_abort('writeInfo: unknown familyType : ' // trim(FAMTYP))
     END IF
 
 
@@ -4249,8 +4237,9 @@ contains
       end if
       idata3 = idata2
 
-      ! Loop on reports
-
+      !
+      !- Loop on reports
+      !
       REPORTS: do reportIndex = 1, count
 
         call BURP_Get_Report(inputFile,        &
@@ -4264,7 +4253,9 @@ contains
         call BURP_Get_Property(inputReport, IDTYP=idatyp, iostat = error)
         call handle_error(error, "brpr_addCloudParametersandEmissivity: BURP_Get_Property REPORTS")
 
-        ! First loop on blocks
+        !
+        !- First loop on blocks
+        !
 
         ! Find bad profiles not in CMA. This occurs if :
         !  - all observations are -1 and/or have a quality flag not zero
@@ -4461,7 +4452,7 @@ contains
                     headElem_i = obs_headElem_i(obsSpaceData,OBS_IDF,idata2)
                     write(*,*) "File Inconsistency ", headElem_i, fileIndex
                     write(*,*) "Should not happen..."
-                    call utl_abort('brpr_addCloudParametersandEmissivity')
+                    call rti_abort('brpr_addCloudParametersandEmissivity')
                     end if
 
                   val_r4 = real(obs_headElem_r(obsSpaceData, OBS_ETOP, idata2),4)
@@ -4544,7 +4535,7 @@ contains
                     write(*,*) "File Inconsistency emissivity block", &
                          headElem_i, fileIndex, idata3
                     write(*,*) "Should not happen..."
-                    call utl_abort('brpr_addCloudParametersandEmissivity')
+                    call rti_abort('brpr_addCloudParametersandEmissivity')
                   end if
                   idata   = obs_headElem_i(obsSpaceData,OBS_RLN,idata3)
                   idatend = obs_headElem_i(obsSpaceData,OBS_NLV,idata3) + idata - 1
@@ -4699,7 +4690,7 @@ contains
                     headElem_i = obs_headElem_i(obsSpaceData,OBS_IDF,idata2)
                     write(*,*) "File Inconsistency ", headElem_i, fileIndex
                     write(*,*) "Should not happen..."
-                    call utl_abort('brpr_addCloudParametersandEmissivity')
+                    call rti_abort('brpr_addCloudParametersandEmissivity')
                   end if
 
                   ! clwObs
@@ -4791,7 +4782,7 @@ contains
                     headElem_i = obs_headElem_i(obsSpaceData,OBS_IDF,idata2)
                     write(*,*) "File Inconsistency ", headElem_i, fileIndex
                     write(*,*) "Should not happen..."
-                    call utl_abort('brpr_addCloudParametersandEmissivity')
+                    call rti_abort('brpr_addCloudParametersandEmissivity')
                   end if
 
                   ! siObs
@@ -4945,7 +4936,7 @@ contains
                     headElem_i = obs_headElem_i(obsSpaceData,OBS_IDF,idata2)
                     write(*,*) "File Inconsistency ", headElem_i, fileIndex
                     write(*,*) "Should not happen..."
-                    call utl_abort('brpr_addCloudParametersandEmissivity')
+                    call rti_abort('brpr_addCloudParametersandEmissivity')
                   end if
 
                   ! clwObs
@@ -5100,7 +5091,7 @@ contains
                     headElem_i = obs_headElem_i(obsSpaceData,OBS_IDF,idata2)
                     write(*,*) "File Inconsistency ", headElem_i, fileIndex
                     write(*,*) "Should not happen..."
-                    call utl_abort('brpr_addCloudParametersandEmissivity')
+                    call rti_abort('brpr_addCloudParametersandEmissivity')
                   end if
 
                   ! clwObs
@@ -5249,7 +5240,7 @@ contains
         write(*,*) "history"
         call BURP_STR_ERROR_HISTORY()
         call cleanup()
-        call utl_abort(trim(errormessage))
+        call rti_abort(trim(errormessage))
       end if
     end subroutine handle_error
 
@@ -5358,7 +5349,7 @@ contains
     character(len=9)       :: station_id
     !! This is for 'burp_set_options'
     character(len=7), parameter :: opt_missing='MISSING'
-    real, parameter             :: val_option = -9999.0
+    real, parameter             :: val_option = MPC_missingValue_R4
 
     write(*,*) '----------------------------------------------------------'
     write(*,*) '-- Begin subroutine brpr_updateMissingObsFlags----'
@@ -5606,7 +5597,7 @@ contains
         write(*,*) "history"
         call BURP_STR_ERROR_HISTORY()
         call cleanup()
-        call utl_abort(trim(errormessage))
+        call rti_abort(trim(errormessage))
       end if
     end subroutine handle_error
 
@@ -5643,7 +5634,7 @@ contains
     integer                     :: icodele(3)
     integer                     :: icodeleMrq(3)
     integer                     :: btClearMrqElementID
-    real, parameter             :: val_option = -9999.0
+    real, parameter             :: val_option = MPC_missingValue_R4
     logical                     :: isDerialt
     logical                     :: isInstrumUsingCLW, isInstrumHydro
     logical                     :: beSilent
@@ -5691,11 +5682,11 @@ contains
     if ( familyType == "TO" ) then
       if (utl_isNamelistPresent('NAMADDTOBURP','./flnml')) then
         ! read the namelist
-        call utl_tmg_start(181,'low-level--readNML')
+        call rti_tmg_start(181,'low-level--readNML')
         read(utl_flnml, nml=NAMADDTOBURP, iostat=error)
-        if ( error /= 0 ) call utl_abort('brpr_addElementsToBurp: Error reading namelist')
+        if ( error /= 0 ) call rti_abort('brpr_addElementsToBurp: Error reading namelist')
         write(*,nml=NAMADDTOBURP)
-        call utl_tmg_stop(181)
+        call rti_tmg_stop(181)
       else
         write(*,*)
         write(*,*) 'brpr_addElementsToBurp: Namelist block NAMADDTOBURP is missing in the namelist.'
@@ -5705,7 +5696,7 @@ contains
 
       ! check clear-sky radiance element is in the namelist
       if ( addBtClearToBurp .and. btClearElementId < 0 ) then
-        call utl_abort('brpr_addElementsToBurp: btClearElementId missing in the namelist')
+        call rti_abort('brpr_addElementsToBurp: btClearElementId missing in the namelist')
       end if
 
       btClearMrqElementID = 200000 + btClearElementId
@@ -5735,7 +5726,7 @@ contains
 
     if (error /= burp_noerr) then
       write(*,*) "cannot open BURP input file ", inputFileName
-      call utl_abort('brpr_addElementsToBurp')
+      call rti_abort('brpr_addElementsToBurp')
     end if
 
     ! obtain input burp file number of reports
@@ -5800,13 +5791,13 @@ contains
         ! check clwFG element is in the namelist in all-sky mode.
         if (tvs_isInstrumAllskyTtAssim(tvs_getInstrumentId(codtyp_get_name(idatyp))) .and. &
             clwFgElementId < 0) then
-          call utl_abort('brpr_addElementsToBurp: clwFgElementId missing in the namelist')
+          call rti_abort('brpr_addElementsToBurp: clwFgElementId missing in the namelist')
         end if
 
         ! check siFG element is in the namelist in all-sky mode.
         if (tvs_isInstrumAllskyHuAssim(tvs_getInstrumentId(codtyp_get_name(idatyp))) .and. &
             siFgElementId < 0) then
-          call utl_abort('brpr_addElementsToBurp: siFgElementId missing in the namelist')
+          call rti_abort('brpr_addElementsToBurp: siFgElementId missing in the namelist')
         end if
       end if
 
@@ -6034,7 +6025,7 @@ contains
         write(*,*) "history"
         call BURP_STR_ERROR_HISTORY()
         call cleanup()
-        call utl_abort(trim(errorMessage))
+        call rti_abort(trim(errorMessage))
       end if
     end subroutine handle_error
 
@@ -6070,13 +6061,14 @@ contains
     integer                     :: reportIndex, btyp, datyp, error
     integer                     :: nsize, iun_burpin, numReject, numRejectTotal
     character(len=7), parameter :: opt_missing='MISSING'
-    real, parameter             :: missingValue = -9999.0
-    integer, external           :: mrfbfl
+    real, parameter             :: missingValue = MPC_missingValue_R4
     logical                     :: groupedData, foundFlags, foundObs, emptyReport
     logical                     :: resumeReport, cleanLevels, checkBlock, cleanLevelsCH
     character(len=2)            :: familyTypesToDo(8) = (/'AI','SW','TO','SC','GP','UA','SF','CH'/)
     character(len=9)            :: stnid
     logical                     :: debug = .false.
+    ! external definitions
+    integer, external           :: mrfbfl
 
     write(*,*)
     write(*,*) 'brpr_burpClean: starting'
@@ -6473,7 +6465,7 @@ contains
         write(*,*) "history"
         call BURP_STR_ERROR_HISTORY()
         call cleanup()
-        call utl_abort(trim(errorMessage))
+        call rti_abort(trim(errorMessage))
       end if
     end subroutine handle_error
 
@@ -6561,7 +6553,7 @@ contains
         write(*,*) "history"
         call BURP_STR_ERROR_HISTORY()
         call cleanup()
-        call utl_abort(trim(errorMessage))
+        call rti_abort(trim(errorMessage))
       end if
     end subroutine handle_error
 
@@ -6648,7 +6640,7 @@ contains
         write(*,*) "history"
         call BURP_STR_ERROR_HISTORY()
         call cleanup()
-        call utl_abort(trim(errorMessage))
+        call rti_abort(trim(errorMessage))
       end if
     end subroutine handle_error
 
@@ -6841,7 +6833,7 @@ contains
       deallocate(bListElementsMax)
 
     case default
-      call utl_abort('getElementIdsRead: unknown familyType: ' // trim(familyType))
+      call rti_abort('getElementIdsRead: unknown familyType: ' // trim(familyType))
 
     end select
 

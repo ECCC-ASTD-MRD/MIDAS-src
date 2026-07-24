@@ -1,3 +1,4 @@
+
 # Changelog
 All notable changes to this project will be documented in this file.
 
@@ -8,8 +9,52 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Added
 
- * Add the support of the platform `rhel-9-graniterapids-64` (#1100, !1059 and !1062 for RTTOV14)
+ * Add the support of the platform `rhel-9-graniterapids-64` (#1100 and !1062 for RTTOV14)
+
+### Changed
+
+ * Last set of changes in Midas RTTOV-14 implementation. Further
+   changes should not impact results. (#1122 and !1068)
+ * Major reorganization and simplification of Midas RTTOV-14
+   implementation with some optimization (#1098 and !1049)
+ * RTTOV14: Simplification of clear-sky radiances for QC of all-sky
+   MW; preliminary support of Jacobians with hydrometeors (#1094 and
+   !1007)
+    * Note: Modified existing NAMTOV namelist variables
+ * First step of the upgrade from RTTOV-13 to RTTOV-14. Major impact
+   on the results when radiances are involved (#973 and !992)
+
+### Fixed
+
+ * Fix memory allocation bug in rttov adjoint affecting allsky mode
+   when both temperature and humidity sounding channels are
+   assimilated (#1170 and !1095)
+
+### Removed
+
+ * (Nothing yet)
+
+## [4.2.0]
+
+### Added
+
+ * Implementation of a height reassignment method for geostationary satwinds over the ocean (#1047 and !1090)
+ * Added documentation for `message_mod` and default verbosity for system tests (#1187 and !1105))
+ * Added `excludeBchmFromOuterLoop` namelist variable in `NAMVAR` to exclude O3 from outer-loop treatment (#1181 and !1103)
+ * Added `numHorizWavebandOuterLoop` namelist variable in `NAMVAR` to use different horizontal wavebands in each outer loop iteration (#1179 and !1100)
+ * Two logical variables `writeFSTDensAnalysis` and `writeFSTDInc` are added to `namEnsPostProcModule` to disable LETKF output in RPN stdf format (#1177 and !1099)
+ * Added gnu-15.2.0 compiler which is used in debug mode (#1152 and !1098)
+ * Scripts for unit tests file tree maintenance (#1148 and !1087)
+ * Update `var/Var3D/gbc` with `var/EnVar/gbc` and GDPS configs of `main/assimcycle/genbiascoeff/var` (#1172 and !1097)
+ * Added `writeOuterLoopIncrements` namelist variable in `NAMVAR` to write increments from outer-loop iterations (#1171 and !1096)
+ * Added Introduction of sea ice thickness analysis (#1156 and !1093)
+ * Added new standalone program (`createLamTemplateGrids`) to generate LAM analysis grids (#1158 and !1086)
+ * Added the computation of pseudo sea-ice concentration observations (#1142 and !1074)
+ * Added namelist variable `writeAsciiRmsStats` in `namEnsPostProcModule` (#1153 and !1082)
+ * Added a checkbox in the MR for documentation update (#785 and !1081)
+ * Added support for gzipped listing in `midas.timingTool` (#1137 and !1069)
  * Remove the usage of the RAM disk for test `ensPostProcess/afterLETKF` (#1143 and !1063)
+ * Add the support of the platform `rhel-9-graniterapids-64` (#1100 and !1059)
  * Added output RMSD of OMP per swath in ascii files for sea ice observations (#1128 and !1046)
  * Added `cloudAboveDesertFix` to `NAMBGCKIR` to activate fix in IASI quality control (#1104 and !1040)
  * Adapt ocean-related components to deal with different types of ocean temperature and salinity observations (#1119 and !1036)
@@ -29,13 +74,16 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
  * Introduction of an option for nearest neighbour interpolation for specific case (DFS) (#1050 and !968)
  * Introduce flexibility to select either QI1 or QI2 for thinning of AMVs (#1006 and !958)
 
-	### Changed
-	
- * Last set of changes in Midas RTTOV-14 implementation. Further changes should not impact results. (#1122 and !1068)
- * Major reorganization and simplification of Midas RTTOV-14 implementation with some optimization (#1098 and !1049)
- * RTTOV14: Simplification of clear-sky radiances for QC of all-sky MW; preliminary support of Jacobians with hydrometeors (#1094 and !1007)
-   * Note: Modified existing NAMTOV namelist variables
- * First step of the upgrade from RTTOV-13 to RTTOV-14. Major impact on the results when radiances are involved (#973 and !992)
+### Changed
+
+ * Transfer all the tests running on the PPP but using more than half of a node to the supercomputer (#1194 et !1112)
+   * Rename the tests to remove `ppp` or `xc40` from their names
+ * The limit of 1000 output files for `midas.splitobs.Abs` has been removed (#1167 and !1094)
+ * Made `--fresh` the default in `midas_build` + some fixes in `config.dot.sh` (#1165 and !1091)
+ * Adapt the code to use fortran interfaces for RMNLib routine (#1150 and !1088)
+ * Replaced explicit missing values with a named constant (#1093 and !1083)
+ * Refactor the way the file `maestro/suites/midas_system_tests/resources/resources.def` is built by using CMake (#1131 and !1079)
+ * Parallelize writing of `rebm` files and make some `mpi_barrier` calls optional (#1144 and !1066)
  * Avoid unnecessary vertical interpolation of `columnData_mod` data (#1101 and !1032)
   * Very small impact on increment and/or analysis files for `var` program
  * Removed support of SLEVE with GEM-P (Vcode = 5100) (#1106 and !1016)
@@ -50,7 +98,15 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Fixed
 
- * Fix memory allocation bug in rttov adjoint affecting allsky mode when both temperature and humidity sounding channels are assimilated (#1170 and !1095)
+ * Writing netCDF file performance issue fixed (#1183 and !1109)
+ * Fixed a bug in the thinning selection criteria so that the rejection rate is computed consistently for AMSU-A/B,ATMS,MWHS2 and SSMIS (#994 and !1101)
+   * Corrected the data quality flag definitions for ATMS, MWHS-2, and SSMIS, resulting in minor changes to the data quality flags in both the `evalalt` and `bgckalt` files.
+   * Minor impact on the results.
+ * The program `midas.splitobs.Abs` can now be run concurrently using the same input SQLite database (#1180 and !1104)
+ * Adapt the CMake build configuration to allow compilation on external systems (#1182 and !1102)
+ * Fixed rejection of sfc wind obs over land, activated with namelist variable DISCARDLANDSFCWIND_ALL (#1126 and !1092)
+ * Fixed bug for bias correction predictors L1, L2 and L3 and add L4 and L5. Add `scanBiasCorrectionMode` to `NAMBIASSAT` namelist (#1164 and !1089)
+ * Fix gcc compiler warnings in splitobs (#1092 and !1078)
  * No more Kelvin-Celcius conversion for TM missing values (#1136 and !1061)
  * Bugfix in netCDF writes (#1134 and !1055)
  * Fix use of Bit 19 to reject land-/sea-ice-affected microwave radiances (#1021 and !931)
@@ -71,9 +127,21 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
    * `channelsUsingClw` namelist variable is added to `NAMTOV`. Minor impact on results when using `bcs_filterObs` in `genCoeff`.
  * Fixed preparation of the constituent obs operators with averaging kernels (#1039 and !950)
 
-### Removed
+## [4.1.6]
 
- * (Nothing yet)
+### Added
+
+ * Added several changes to improve the background check of dropsondes and the assimilation of dropsondes in VAR (#1132 and !1084)
+
+### Fixed
+
+ * Fixed two bugs when combining vSDL and hSDL (#1186 and !1107)
+
+## [4.1.5]
+
+### Fixed
+
+ * Fixed missing namelists in web documentation (#1135 and !1071)
 
 ## [4.1.4]
 
@@ -409,6 +477,32 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
  * Place the compiled object before the libraries when linking the final absolute (#854 and !766)
  * Fixed directory creation bug in midas.launch (#860 and !767)
  * Introduced some missing `deallocates` to reduce memory usage of 4D-EnVar (#845 and !759)
+
+## [3.10.4]
+
+### Fixed
+
+ * The script `tools/midas_scripts/midas.mpirun` now works fine on both
+   HPCR-U2 and HPCR-U3 (#1149 and !1076)
+
+## [3.10.3]
+
+### Changed
+
+ * Update the RPN and CMDA libraries and utilities to 20260202 (#1145 and !1070)
+   * Set Intel MPI environment variable `I_MPI_PIN_PROCESSOR_EXCLUDE_LIST`
+     to ignore some cores when the OpenMP configuration allows MPI ranks
+     to be spread over several NUMA nodes on `rhel-9-graniterapids-64`.
+ * Add ability to control number of threads used by math library (#1139 and !1065)
+
+### Fixed
+
+ * Add changes to the code needed to compile with `gfortran` (#1141 and !1064)
+   * This change is fixing some occasional non-validation observed on HPCR-U3.
+
+### Removed
+
+ * Remove support for HPCR-U2 platform in the CI (#1047 and !1072)
 
 ## [3.10.2]
 
@@ -1629,7 +1723,10 @@ network.
 Some other `v_2.2.*` subsequent versions have been published but we
 are not documenting them here.
 
-[Unreleased]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.1.4...v_4.1
+[Unreleased]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.2.0...rttov14
+[4.2.0]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.1.6...v_4.2.0
+[4.1.6]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.1.5...v_4.1.6
+[4.1.5]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.1.4...v_4.1.5
 [4.1.4]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.1.3...v_4.1.4
 [4.1.3]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.1.2...v_4.1.3
 [4.1.2]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.1.1...v_4.1.2
@@ -1639,7 +1736,9 @@ are not documenting them here.
 [4.0.3]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.0.2...v_4.0.3
 [4.0.2]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.0.1...v_4.0.2
 [4.0.1]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.0.0...v_4.0.1
-[4.0.0]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.10.2...v_4.0.0
+[4.0.0]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.10.4...v_4.0.0
+[3.10.4]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.10.3...v_3.10.4
+[3.10.3]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.10.2...v_3.10.3
 [3.10.2]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.10.1...v_3.10.2
 [3.10.1]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.10.0...v_3.10.1
 [3.10.0]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.9.7...v_3.10.0

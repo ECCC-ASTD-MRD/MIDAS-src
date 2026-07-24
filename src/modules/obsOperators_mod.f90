@@ -18,10 +18,12 @@ module obsOperators_mod
   use timeCoord_mod
   use tovs_mod
   use utilities_mod
+  use runtimeInfo_mod
   use verticalCoord_mod
   use varNameList_mod
   use obsOperatorsChem_mod
   use obserrors_mod
+  use satWind_mod
 
   implicit none
   save
@@ -111,7 +113,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
         if (obs_bodyElem_i(obsSpaceData, OBS_VNM, bodyIndex) /= bufr_nedz) then
           zlev = obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex)
         else
-          call utl_abort('oop_vobslyrs: zlev cannot be set, bufr_nedz not supported!')
+          call rti_abort('oop_vobslyrs: zlev cannot be set, bufr_nedz not supported!')
         end if
         headerIndex = obs_bodyElem_i(obsSpaceData, OBS_HIND, bodyIndex)
         bufrCode = obs_bodyElem_i(obsSpaceData, OBS_VNM, bodyIndex)
@@ -152,7 +154,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
             zlev = zlev - obs_headElem_r(obsSpaceData, OBS_TRAD, headerIndex)
           end if
         else
-          call utl_abort('oop_vobslyrs: zlev cannot be set, bufr_nedz not supported!')
+          call rti_abort('oop_vobslyrs: zlev cannot be set, bufr_nedz not supported!')
         end if
 
         varLevel = vnl_varLevelFromVarnum(bufrCode)
@@ -310,17 +312,19 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
     implicit none
 
     ! Arguments:
-    type(struct_columnData), intent(in)    :: columnTrlOnTrlLev
-    type(struct_obs)       , intent(inout) :: obsSpaceData
-    logical                , intent(in)    :: beSilent
-    character(len=*)       , intent(in)    :: cdfam ! family of obsservation
-    integer                , intent(in)    :: destObsColumn
+    type(struct_columnData), intent(in)              :: columnTrlOnTrlLev
+    type(struct_obs)       , intent(inout)           :: obsSpaceData
+    logical                , intent(in)              :: beSilent
+    character(len=*)       , intent(in)              :: cdfam ! family of obsservation
+    integer                , intent(in)              :: destObsColumn
 
     ! Locals:
     integer :: headerIndex,bodyIndex,ilyr
     integer :: iass,ixtr,ivco,bufrCode,nlev_T
+    integer :: swIdx
     real(8) :: zvar,zwb,zwt,zexp
-    real(8) :: zlev,zpt,zpb,zomp,ztvg
+    real(8) :: zpt,zpb,zomp,ztvg
+    real(8) :: zlev
     real(8) :: trlValueBot,trlValueTop,lat
     character(len=4) :: varName
     character(len=4) :: varLevel
@@ -337,70 +341,89 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
 
     call obs_set_current_body_list(obsSpaceData, cdfam)
     BODY: do
-       bodyIndex = obs_getBodyIndex(obsSpaceData)
-       if (bodyIndex < 0) exit BODY
+      bodyIndex = obs_getBodyIndex(obsSpaceData)
+      if (bodyIndex < 0) exit BODY
 
-       ! Only process pressure level observations flagged to be assimilated
-       iass=obs_bodyElem_i (obsSpaceData,OBS_ASS,bodyIndex)
-       ivco=obs_bodyElem_i (obsSpaceData,OBS_VCO,bodyIndex)
-       if (iass /= obs_assimilated .or. ivco /= obs_vcoPressure) cycle BODY
+      ! Only process pressure level observations flagged to be assimilated
+      iass=obs_bodyElem_i (obsSpaceData,OBS_ASS,bodyIndex)
+      ivco=obs_bodyElem_i (obsSpaceData,OBS_VCO,bodyIndex)
+      if (iass /= obs_assimilated .or. ivco /= obs_vcoPressure) cycle BODY
 
-       ixtr=obs_bodyElem_i (obsSpaceData,OBS_XTR,bodyIndex)
-       bufrCode=obs_bodyElem_i (obsSpaceData,OBS_VNM,bodyIndex)
-       zvar=obs_bodyElem_r(obsSpaceData,OBS_VAR,bodyIndex)
-       zlev=obs_bodyElem_r(obsSpaceData,OBS_PPP,bodyIndex)
-       headerIndex=obs_bodyElem_i (obsSpaceData,OBS_HIND,bodyIndex)
+      ixtr=obs_bodyElem_i (obsSpaceData,OBS_XTR,bodyIndex)
+      bufrCode=obs_bodyElem_i (obsSpaceData,OBS_VNM,bodyIndex)
+      zvar=obs_bodyElem_r(obsSpaceData,OBS_VAR,bodyIndex)
+      headerIndex=obs_bodyElem_i (obsSpaceData,OBS_HIND,bodyIndex)
+      zlev=obs_bodyelem_r(obsSpaceData,OBS_PPP,bodyIndex)
 
-       if ( ixtr == obs_xtrInside ) then
+      if ( ixtr == obs_xtrInside ) then
 
-         ! Process all data within the domain of the model
-         ilyr  =obs_bodyElem_i (obsSpaceData,OBS_LYR,bodyIndex)
-         varName = vnl_varNameFromVarnum(bufrCode)
-         varLevel = vnl_varLevelFromVarnum(bufrCode)
-         zpt= col_getPressure(columnTrlOnTrlLev,ilyr  ,headerIndex,varLevel)
-         zpb= col_getPressure(columnTrlOnTrlLev,ilyr+1,headerIndex,varLevel)
-         zwb  = log(zlev/zpt)/log(zpb/zpt)
-         zwt  = 1.d0 - zwb
-         lat = obs_headElem_r(obsSpaceData,OBS_LAT,headerIndex)
-         if (bufrCode == bufr_nees) then
-           col_ptr_hu=>col_getColumn(columnTrlOnTrlLev,headerIndex,'HU')
-           col_ptr_tt=>col_getColumn(columnTrlOnTrlLev,headerIndex,'TT')
-           trlValueBot=hutoes(col_ptr_hu(ilyr+1),col_ptr_tt(ilyr+1),zpb)
-           trlValueTop=hutoes(col_ptr_hu(ilyr  ),col_ptr_tt(ilyr  ),zpt)
-         else
-           if (trim(varName) == 'Z_T') then
-             col_ptr=>col_getColumn(columnTrlOnTrlLev,headerIndex,'Z_T')
-             call phf_height2geopotential(col_ptr,lat,geopotential)
-             trlValueBot=geopotential(ilyr+1)
-             trlValueTop=geopotential(ilyr  )
-           else
-             col_ptr=>col_getColumn(columnTrlOnTrlLev,headerIndex,varName)
-             trlValueBot=col_ptr(ilyr+1)
-             trlValueTop=col_ptr(ilyr  )
-           end if
-         end if
-         zomp = zvar-(zwb*trlValueBot+zwt*trlValueTop)
-         call obs_bodySet_r(obsSpaceData,destObsColumn,bodyIndex,zomp)
+        ! Process all data within the domain of the model
+        ilyr = obs_bodyElem_i(obsSpaceData,OBS_LYR,bodyIndex)
+        varName = vnl_varNameFromVarnum(bufrCode)
+        varLevel = vnl_varLevelFromVarnum(bufrCode)
+        zpt= col_getPressure(columnTrlOnTrlLev,ilyr  ,headerIndex,varLevel)
+        zpb= col_getPressure(columnTrlOnTrlLev,ilyr+1,headerIndex,varLevel)
+        zwb  = log(zlev/zpt)/log(zpb/zpt)
+        zwt  = 1.d0 - zwb
+        lat = obs_headElem_r(obsSpaceData,OBS_LAT,headerIndex)
+        if (bufrCode == bufr_nees) then
+          col_ptr_hu=>col_getColumn(columnTrlOnTrlLev,headerIndex,'HU')
+          col_ptr_tt=>col_getColumn(columnTrlOnTrlLev,headerIndex,'TT')
+          trlValueBot=hutoes(col_ptr_hu(ilyr+1),col_ptr_tt(ilyr+1),zpb)
+          trlValueTop=hutoes(col_ptr_hu(ilyr  ),col_ptr_tt(ilyr  ),zpt)
+        else
+          if (trim(varName) == 'Z_T') then
+            col_ptr=>col_getColumn(columnTrlOnTrlLev,headerIndex,'Z_T')
+            call phf_height2geopotential(col_ptr,lat,geopotential)
+            trlValueBot=geopotential(ilyr+1)
+            trlValueTop=geopotential(ilyr  )
+          else
+            col_ptr=>col_getColumn(columnTrlOnTrlLev,headerIndex,varName)
+            trlValueBot=col_ptr(ilyr+1)
+            trlValueTop=col_ptr(ilyr  )
+          end if
+        end if
+        zomp = zvar-(zwb*trlValueBot+zwt*trlValueTop)
+        call obs_bodySet_r(obsSpaceData,destObsColumn,bodyIndex,zomp)
+        ! compute omp for SW at alternative heights
+        if (cdfam == 'SW' ) then
+          if (swd_ObsBody%allocated) then
+            if (swd_ObsBody%obsFLG(bodyIndex)) then
+              do swIdx = 1, 3
+                ilyr        = swd_ObsBody%obsLYR(swIdx,bodyIndex)
+                zlev        = swd_ObsBody%obsPPP(swIdx,bodyIndex)
+                zpt         = col_getPressure(columnTrlOnTrlLev,ilyr  ,headerIndex,varLevel)
+                zpb         = col_getPressure(columnTrlOnTrlLev,ilyr+1,headerIndex,varLevel)
+                zwb         = log(zlev/zpt)/log(zpb/zpt)
+                zwt         = 1.d0 - zwb
+                trlValueBot = col_ptr(ilyr+1)
+                trlValueTop = col_ptr(ilyr  )
+                zomp        = zvar-(zwb*trlValueBot+zwt*trlValueTop)
+                swd_ObsBody%obsOMP(swIdx,bodyIndex) = zomp
+              end do
+            end if
+          end if
+        end if
 
-       else if (ixtr == obs_xtrBelow) then
+      else if (ixtr == obs_xtrBelow) then
 
-         ! Process only GZ that is data below model's orography
-         if (bufrCode == bufr_negz ) then
-           ! Forward nonlinear model for geopotential data below model's orography
-           ztvg = (1.0d0 + MPC_DELTA_R8 * col_getElem(columnTrlOnTrlLev,col_getNumLev(columnTrlOnTrlLev,'TH'),headerIndex,'HU'))*  &
-                col_getElem(columnTrlOnTrlLev,col_getNumLev(columnTrlOnTrlLev,'TH'),headerIndex,'TT')
+        ! Process only GZ that is data below model's orography
+        if (bufrCode == bufr_negz ) then
+          ! Forward nonlinear model for geopotential data below model's orography
+          ztvg = (1.0d0 + MPC_DELTA_R8 * col_getElem(columnTrlOnTrlLev,col_getNumLev(columnTrlOnTrlLev,'TH'),headerIndex,'HU'))*  &
+               col_getElem(columnTrlOnTrlLev,col_getNumLev(columnTrlOnTrlLev,'TH'),headerIndex,'TT')
 
-           ! convert height of surface to geopotential
-           heightSfc(1) = col_getHeight(columnTrlOnTrlLev,0,headerIndex,'SF')
-           lat = obs_headElem_r(obsSpaceData,OBS_LAT,headerIndex)
-           call phf_height2geopotential(heightSfc,lat,geopotentialSfc)
+          ! convert height of surface to geopotential
+          heightSfc(1) = col_getHeight(columnTrlOnTrlLev,0,headerIndex,'SF')
+          lat = obs_headElem_r(obsSpaceData,OBS_LAT,headerIndex)
+          call phf_height2geopotential(heightSfc,lat,geopotentialSfc)
 
-           zomp = (  zvar - geopotentialSfc(1) -  &
+          zomp = (  zvar - geopotentialSfc(1) -  &
                 ztvg/(temperatureLapseRate/ec_rg)*(1.D0-(zlev/col_getElem(columnTrlOnTrlLev,1,headerIndex,'P0'))**zexp))
-           call obs_bodySet_r(obsSpaceData,destObsColumn,bodyIndex,zomp)
-         end if
+          call obs_bodySet_r(obsSpaceData,destObsColumn,bodyIndex,zomp)
+        end if
 
-       end if
+      end if
 
     end do body
 
@@ -474,11 +497,11 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
 
     ! Read in the namelist NAMALADIN_OBS
     do_adjust_aladin = .false.
-    call utl_tmg_start(181,'low-level--readNML')
+    call rti_tmg_start(181,'low-level--readNML')
     read(utl_flnml, nml=namaladin_obs, iostat=ierr)
-    if (ierr /= 0) call utl_abort('oop_zzz_nl: Error reading namelist')
+    if (ierr /= 0) call rti_abort('oop_zzz_nl: Error reading namelist')
     if (.not.beSilent) write(*,nml=namaladin_obs)
-    call utl_tmg_stop(181)
+    call rti_tmg_stop(181)
 
     BODY: do
       bodyIndex = obs_getBodyIndex(obsSpaceData)
@@ -587,7 +610,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
         call obs_bodySet_i(obsSpaceData,OBS_ASS,bodyIndex,obs_notAssimilated)
         cycle BODY
       case (bufr_nees)
-        call utl_abort('oop_zzz_nl: CANNOT ASSIMILATE ES!!!')
+        call rti_abort('oop_zzz_nl: CANNOT ASSIMILATE ES!!!')
 
       case default
         ! These are the profiler observations
@@ -643,11 +666,11 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
       adjustTemperature = .true. ! default value
 
       if (utl_isNamelistPresent('namSurfaceObs','./flnml')) then
-        call utl_tmg_start(181,'low-level--readNML')
+        call rti_tmg_start(181,'low-level--readNML')
         read(utl_flnml, nml=namSurfaceObs, iostat=ierr)
-        if (ierr /= 0) call utl_abort('oop_sfc_nl: Error reading namelist namSurfaceObs')
+        if (ierr /= 0) call rti_abort('oop_sfc_nl: Error reading namelist namSurfaceObs')
         if (.not. beSilent) write(*,nml=namSurfaceObs)
-        call utl_tmg_stop(181)
+        call rti_tmg_stop(181)
       else if (.not. beSilent) then
         write(*,*)
         write(*,*) 'oop_sfc_nl: namSurfaceObs is missing in the namelist. The default value will be taken.'
@@ -809,7 +832,6 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
     logical           :: found, debugOceanInterp
     character(len=50) :: charDataType
     real(8)           :: weight
-    integer, parameter :: maxDebugObs = 10
 
     if (.not. beSilent) then
       write(*,*) 'Entering oop_oceanTS_nl...'
@@ -910,7 +932,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
                                                       headerIndex, varName)
         else
           ! unexpected negative obs depth
-          call utl_abort('oop_oceanTS_nl: undefined obs depth: '//str(obsDepth))
+          call rti_abort('oop_oceanTS_nl: undefined obs depth: '//str(obsDepth))
         end if ! different types of obsDepth: diurnal SST, foundation SST or vertical T/S profile
 
         ! Compute innovation (observation minus model)
@@ -1062,33 +1084,43 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
       bodyIndex = obs_getBodyIndex( obsSpaceData )
       if ( bodyIndex < 0 ) exit BODY
 
-      ! only process observations flagged to be assimilated
-      if ( obs_bodyElem_i( obsSpaceData, OBS_ASS, bodyIndex ) /= obs_assimilated ) cycle BODY
-
       bufrCode = obs_bodyElem_i( obsSpaceData, OBS_VNM, bodyIndex )
 
-      headerIndex = obs_bodyElem_i( obsSpaceData, OBS_HIND, bodyIndex )
-      varName = vnl_varNameFromVarNum(bufrCode)
+      ! Only process observations flagged to be assimilated
+      ! or for sea ice thickness.
+      ! OMP is needed for the gross check, where entire swath are rejected
+      ! if the RMS of OMP exceeds a threshold.
+      ! To detect bad swaths in the cases of SMOS and SMAP for ice thickness,
+      ! the RMS is needed over all points,
+      ! including those locations where a flag has already been set prior to OMP calculation.
 
-      select case (bufrCode)
-      case(bufr_icec, bufr_icep)
-        backValue = 100.0d0*col_getElem( columnTrlOnTrlLev, 1, headerIndex, varName )
-      case(bufr_icev)
-        backValue = 1.0d0*col_getElem( columnTrlOnTrlLev, 1, headerIndex, varName )
-      case(bufr_ices)
-        obsDate = obs_headElem_i( obsSpaceData, OBS_DAT, headerIndex )
-        write(ccyymmdd, FMT='(i8.8)') obsDate
-        read(ccyymmdd(5:6), FMT='(i2)') monthIndex
-        conc = col_getElem( columnTrlOnTrlLev, 1, headerIndex, varName)
-        trackCellNum = obs_headElem_i( obsSpaceData, OBS_FOV, headerIndex )
-        backValue = (1.0d0-conc)*oer_ascatAnisOpenWater(trackCellNum,monthIndex) + &
+      if ( obs_bodyElem_i( obsSpaceData, OBS_ASS, bodyIndex ) == obs_assimilated .or. &
+           bufrCode == BUFR_ICET ) then
+
+        headerIndex = obs_bodyElem_i( obsSpaceData, OBS_HIND, bodyIndex )
+        varName = vnl_varNameFromVarNum(bufrCode)
+
+        select case (bufrCode)
+        case(BUFR_ICEC, BUFR_ICEP)
+          backValue = 100.0d0*col_getElem( columnTrlOnTrlLev, 1, headerIndex, varName )
+        case(BUFR_ICEV, BUFR_ICET)
+          backValue = 1.0d0*col_getElem( columnTrlOnTrlLev, 1, headerIndex, varName )
+        case(BUFR_ICES)
+          obsDate = obs_headElem_i( obsSpaceData, OBS_DAT, headerIndex )
+          write(ccyymmdd, FMT='(i8.8)') obsDate
+          read(ccyymmdd(5:6), FMT='(i2)') monthIndex
+          conc = col_getElem( columnTrlOnTrlLev, 1, headerIndex, varName)
+          trackCellNum = obs_headElem_i( obsSpaceData, OBS_FOV, headerIndex )
+          backValue = (1.0d0-conc)*oer_ascatAnisOpenWater(trackCellNum,monthIndex) + &
                          conc*oer_ascatAnisIce(trackCellNum,monthIndex)
-      case default
-        cycle BODY
-      end select
+        case default
+          cycle BODY
+        end select
 
-      obsValue = obs_bodyElem_r( obsSpaceData, OBS_VAR, bodyIndex )
-      call obs_bodySet_r( obsSpaceData, destObsColumn, bodyIndex, obsValue - backValue )
+        obsValue = obs_bodyElem_r( obsSpaceData, OBS_VAR, bodyIndex )
+        call obs_bodySet_r( obsSpaceData, destObsColumn, bodyIndex, obsValue - backValue )
+
+      end if
 
     end do BODY
 
@@ -1318,7 +1350,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
           zuu(nwndlev) = zuu(nwndlev-1)
           zvv(nwndlev) = zuu(nwndlev-1)
        else
-          call utl_abort('oop_gpsro_nl: invalid vertical coord!')
+          call rti_abort('oop_gpsro_nl: invalid vertical coord!')
        end if
        zuu(ngpslev) = zuu(nwndlev)
        zvv(ngpslev) = zuu(nwndlev)
@@ -1607,7 +1639,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
        !      (2) Ps observation is missing or out of normal range
        !      (3) the ABS(Ps(obs)-Ps(mod)) difference is too large
        llrej = .false.
-       zpomp = -9999.0D0
+       zpomp = MPC_missingValue_R8
        if ( analysisMode ) then
           llrej = ( zpwmod < zpwmin )
           if ( gps_gb_lassmet .and. lfsl ) then
@@ -1654,7 +1686,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
                 write(*,*) ' Problem with ZTD observation error!'
                 write(*,*) ' Station =',cstnid
                 write(*,*) ' Error =', zoer
-                call utl_abort('OOP_GPSGB_NL: ABORT! BAD ZTD OBSERR')
+                call rti_abort('OOP_GPSGB_NL: ABORT! BAD ZTD OBSERR')
              end if
 
              ! Observation height (m)
@@ -1736,7 +1768,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
              end if
           end do HEADER_1
        else
-          call utl_abort('ERROR: FAILED TO SELECT SINGLE OBSERVATION!')
+          call rti_abort('ERROR: FAILED TO SELECT SINGLE OBSERVATION!')
        end if
     end if
 
@@ -1788,7 +1820,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
        end do HEADER_2
 
        if ( iztd /= gps_gb_numztd ) then
-          call utl_abort('ERROR: gps_ZTD_Index init: iztd /= gps_gb_numZTD!')
+          call rti_abort('ERROR: gps_ZTD_Index init: iztd /= gps_gb_numZTD!')
        end if
 
     end if
@@ -1847,7 +1879,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
     else
        option = 'HR'
     end if
-    if ( option /= 'HR' ) call utl_abort('oop_tovs_nl: Invalid option for input state')
+    if ( option /= 'HR' ) call rti_abort('oop_tovs_nl: Invalid option for input state')
 
     if (present(sourceObs_opt)) then
        sourceObs = sourceObs_opt
@@ -1913,7 +1945,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
         call tvs_getChannelNumIndexFromPPP( obsSpaceData, headerIndex, bodyIndex, &
                                             channelNumber, channelIndex )
 
-        if ( channelIndex == 0 ) call utl_abort('oop_tovs_nl: error with channel number')
+        if ( channelIndex == 0 ) call rti_abort('oop_tovs_nl: error with channel number')
 
         zdtb = obs_bodyElem_r(obsSpaceData,OBS_PRM,bodyIndex) - &
              tvs_radiance (headerIndex) % bt(channelIndex)
@@ -1983,18 +2015,18 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
   ! oop_Htl
   !--------------------------------------------------------------------------
   subroutine oop_Htl( columnAnlInc, columnTrlOnAnlIncLev, obsSpaceData, &
-                      min_nsim, initializeLinearization_opt )
+                      min_nsim, initializeLinearization_opt)
     !
     ! :Purpose: Compute simulated observations from profiled model increments.
     !           It returns Hdx in OBS_WORK. Calls the several linear observation operators.
     implicit none
 
     ! Arguments:
-    type(struct_columnData),   intent(in)    :: columnAnlInc
-    type(struct_columnData),   intent(inout) :: columnTrlOnAnlIncLev
-    type(struct_obs)       ,   intent(inout) :: obsSpaceData
-    integer,                   intent(in)    :: min_nsim
-    logical,         optional, intent(in)    :: initializeLinearization_opt
+    type(struct_columnData),           intent(in)    :: columnAnlInc
+    type(struct_columnData),           intent(inout) :: columnTrlOnAnlIncLev
+    type(struct_obs)       ,           intent(inout) :: obsSpaceData
+    integer,                           intent(in)    :: min_nsim
+    logical,                 optional, intent(in)    :: initializeLinearization_opt
 
     ! Locals:
     type(struct_vco), pointer :: vco_anl
@@ -2122,11 +2154,19 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
             if (obs_bodyElem_i(obsSpaceData,OBS_ASS,bodyIndex) == obs_assimilated .and. &
                 obs_bodyElem_i(obsSpaceData,OBS_XTR,bodyIndex) == obs_xtrInside   .and. &
                 obs_bodyElem_i(obsSpaceData,OBS_VCO,bodyIndex) == obs_vcoPressure) then
-               headerIndex = obs_bodyElem_i(obsSpaceData,OBS_HIND,bodyIndex)
-               ZLEV = obs_bodyElem_r(obsSpaceData,OBS_PPP,bodyIndex)
+               headerIndex  = obs_bodyElem_i(obsSpaceData,OBS_HIND,bodyIndex)
+               ZLEV         = obs_bodyElem_r(obsSpaceData,OBS_PPP,bodyIndex)
+               layerIndex   = obs_bodyElem_i(obsSpaceData,OBS_LYR,bodyIndex)
+               if (list_family(index_family) == 'SW' ) then
+                 if (swd_ObsBody%allocated) then
+                   if (swd_ObsBody%obsUseNewHeight(bodyIndex)) then
+                     ZLEV       = swd_ObsBody%obsPPP(1,bodyIndex)
+                     layerIndex = swd_ObsBody%obsLYR(1,bodyIndex)
+                   end if
+                 end if
+               end if
                bufrCode = obs_bodyElem_i(obsSpaceData,OBS_VNM,bodyIndex)
                varLevel = vnl_varLevelFromVarnum(bufrCode)
-               layerIndex   = obs_bodyElem_i(obsSpaceData,OBS_LYR,bodyIndex)
                levIndexTop  = layerIndex + col_getOffsetFromVarno(columnTrlOnAnlIncLev,bufrCode)
                levIndexBot  = levIndexTop+1
                ZPT    = col_getPressure(columnTrlOnAnlIncLev,layerIndex  ,headerIndex,varLevel)
@@ -2281,7 +2321,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
                 call obs_bodySet_r(obsSpaceData,OBS_WORK,bodyIndex, ZDELPS+ZDELTV)
               else
 
-                call utl_abort('oop_Hsf: You have entered the twilight zone!')
+                call rti_abort('oop_Hsf: You have entered the twilight zone!')
 
               end if
 
@@ -2311,12 +2351,11 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
 
       ! Locals:
       integer           :: headerIndex, bodyIndex, bufrCode
-      real(8)           :: anlIncValueBot
       character(len=4)  :: varName
       integer           :: verticalLevelIndex, layerIndex
       real(pre_obsReal) :: obsDepth_r ! raw (pre_obsReal) value returned by obs API
       real(8)           :: obsDepth, weight, modelPert
-      integer           :: numberVerticalLevels, nlev
+      integer           :: numberVerticalLevels
 
       ! Loop over all headers
       call obs_set_current_body_list(obsSpaceData)
@@ -2393,7 +2432,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
                                weight  * col_getElem(columnAnlInc, layerIndex + 1, &
                                                      headerIndex, varName_opt = varName)
         else
-          call utl_abort('oop_HoceanTS: undefined obs depth: '//str(obsDepth))
+          call rti_abort('oop_HoceanTS: undefined obs depth: '//str(obsDepth))
         end if
 
         call obs_bodySet_r(obsSpaceData, obs_work, bodyIndex, modelPert)
@@ -2520,9 +2559,9 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
       integer, parameter :: NUMFAMILY=3
       character(len=2) :: listFamily(NUMFAMILY), cfam
 
-      listFamily(1) = 'RA' ! Doppler velocity (Radial Wind) burf_radvel
-      listFamily(2) = 'PR' ! Dew point difference           burf_nees
-      listFamily(3) = 'AL' ! Aladin HLOS wind               burf_neal
+      listFamily(1) = 'RA' ! Doppler velocity (Radial Wind) bufr_radvel
+      listFamily(2) = 'PR' ! Dew point difference           bufr_nees
+      listFamily(3) = 'AL' ! Aladin HLOS wind               bufr_neal
       ! Loop over all family
       FAMILY: do familyIndex=1, NUMFAMILY
 
@@ -2610,7 +2649,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
               cfam = obs_getfamily(obsSpaceData,headerIndex_opt=headerIndex)
               write(*,*) 'CANNOT ASSIMILATE OBSERVATION!!!', &
                          'bufrCode =', bufrCode, 'cfam =',  cfam
-              call utl_abort('oop_HheightCoordObs')
+              call rti_abort('oop_HheightCoordObs')
 
             end if
           end do BODY
@@ -2769,7 +2808,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
          if ( ASSIM ) THEN
             iztd = gps_iztd_from_index(headerIndex)
             if ( iztd < 1 .or. iztd > gps_gb_numZTD ) then
-               call utl_abort('oop_Hgp: ERROR: index from gps_iztd_from_index() is out of range!')
+               call rti_abort('oop_Hgp: ERROR: index from gps_iztd_from_index() is out of range!')
             end if
 
             ! Local vector state (analysis increments)
@@ -2848,10 +2887,10 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
     implicit none
 
     ! Arguments:
-    type(struct_columnData), intent(inout) :: columnAnlInc
-    type(struct_columnData), intent(in)    :: columnTrlOnAnlIncLev
-    type(struct_obs)       , intent(inout) :: obsSpaceData
-    logical, optional      , intent(in)    :: initializeLinearization_opt
+    type(struct_columnData),           intent(inout) :: columnAnlInc
+    type(struct_columnData),           intent(in)    :: columnTrlOnAnlIncLev
+    type(struct_obs)       ,           intent(inout) :: obsSpaceData
+    logical, optional      ,           intent(in)    :: initializeLinearization_opt
 
     ! Locals:
     type(struct_vco), pointer :: vco_anl
@@ -2888,7 +2927,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
 
     call oop_HTsf
 
-    call oop_HTpp
+    call oop_HTpp()
 
     call oop_HToceanTS()
 
@@ -2901,7 +2940,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
 
     !--------------------------------------------------------------------------
 
-    subroutine oop_HTpp
+    subroutine oop_HTpp()
       ! :Purpose: Adjoint of the "vertical" interpolation, based on vint3d,
       !           for "UPPER AIR" data files.
       implicit none
@@ -2936,12 +2975,20 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
                 obs_bodyElem_i(obsSpaceData,OBS_XTR,bodyIndex) == obs_xtrInside   .and. &
                 obs_bodyElem_i(obsSpaceData,OBS_VCO,bodyIndex) == obs_vcoPressure) then
 
-              headerIndex = obs_bodyElem_i(obsSpaceData,OBS_HIND,bodyIndex)
+               headerIndex = obs_bodyElem_i(obsSpaceData,OBS_HIND,bodyIndex)
                ZRES = obs_bodyElem_r(obsSpaceData,OBS_WORK,bodyIndex)
                ZLEV = obs_bodyElem_r(obsSpaceData,OBS_PPP,bodyIndex)
+               layerIndex = obs_bodyElem_i(obsSpaceData,OBS_LYR,bodyIndex)
+               if (list_family(index_family) == 'SW' ) then
+                 if (swd_ObsBody%allocated) then
+                   if (swd_ObsBody%obsUseNewHeight(bodyIndex)) then
+                     ZLEV       = swd_ObsBody%obsPPP(1,bodyIndex)
+                     layerIndex = swd_ObsBody%obsLYR(1,bodyIndex)
+                   end if
+                 end if
+               end if
                bufrCode = obs_bodyElem_i(obsSpaceData,OBS_VNM,bodyIndex)
                varLevel = vnl_varLevelFromVarnum(bufrCode)
-               layerIndex   = obs_bodyElem_i(obsSpaceData,OBS_LYR,bodyIndex)
                levIndexTop  = layerIndex  + col_getOffsetFromVarno(columnTrlOnAnlIncLev,bufrCode)
                levIndexBot  = levIndexTop+1
                ZPT  = col_getPressure(columnTrlOnAnlIncLev,layerIndex,headerIndex,varLevel)
@@ -3117,7 +3164,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
                                      col_getOltv(columnTrlOnAnlIncLev,2,nlev_T,headerIndex)*ZATV
                else
 
-                 call utl_abort('oop_HTsf: You have entered the twilight zone!')
+                 call rti_abort('oop_HTsf: You have entered the twilight zone!')
 
                end if
 
@@ -3229,7 +3276,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
           columnOceanTS(layerIndex)     = columnOceanTS(layerIndex)     + (1.0d0 - weight) * residual
           columnOceanTS(layerIndex + 1) = columnOceanTS(layerIndex + 1) +          weight  * residual
         else
-          call utl_abort('oop_HToceanTS: undefined obs depth: '//str(obsDepth))
+          call rti_abort('oop_HToceanTS: undefined obs depth: '//str(obsDepth))
         end if
 
       end do BODY
@@ -3499,7 +3546,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
             icount = icount + 1
             iztd = gps_iztd_from_index(headerIndex)
             if ( iztd < 1 .or. iztd > gps_gb_numZTD ) then
-               call utl_abort('oop_HTgp: ERROR: index from gps_iztd_from_index() is out of range!')
+               call rti_abort('oop_HTgp: ERROR: index from gps_iztd_from_index() is out of range!')
             end if
 
             do JL = 1, 4*NFLEV
@@ -3559,9 +3606,9 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
       integer, parameter :: NUMFAMILY=3
       character(len=2) :: listFamily(NUMFAMILY), cfam
 
-      listFamily(1) = 'RA' ! Doppler velocity (Radial Wind) burf_radvel
-      listFamily(2) = 'PR' ! Dew point difference           burf_nees
-      listFamily(3) = 'AL' ! Aladin HLOS wind               burf_neal
+      listFamily(1) = 'RA' ! Doppler velocity (Radial Wind) bufr_radvel
+      listFamily(2) = 'PR' ! Dew point difference           bufr_nees
+      listFamily(3) = 'AL' ! Aladin HLOS wind               bufr_neal
 
       ! Loop over all families
       FAMILY: do familyIndex = 1, NUMFAMILY
@@ -3636,7 +3683,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
               cfam = obs_getfamily(obsSpaceData,headerIndex_opt=headerIndex)
               write(*,*) 'CANNOT ASSIMILATE OBSERVATION!!!', &
                          'bufrCode =', bufrCode, 'cfam =',  cfam
-              call utl_abort('oop_HTheighCoordObs')
+              call rti_abort('oop_HTheighCoordObs')
 
             end if
           end do BODY
@@ -4018,7 +4065,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
     NFLEV  = col_getNumLev(columnTrlOnAnlIncLev,'TH')
 
     ! Initializations
-    if ( .not. allocated(gps_ZTD_Index) ) call utl_abort('oop_calcGPSGBJacobian: ERROR:  gps_ZTD_Index not allocated!')
+    if ( .not. allocated(gps_ZTD_Index) ) call rti_abort('oop_calcGPSGBJacobian: ERROR:  gps_ZTD_Index not allocated!')
     if ( allocated(oop_vZTD_Jacobian) ) write(*,*) 'oop_calcGPSGBJacobian: WARNING, oop_vZTD_Jacobian is already allocated. Re-allocating'
     call utl_reallocate(oop_vZTD_Jacobian,gps_gb_numZTD,4*NFLEV)
     oop_vZTD_Jacobian(:,:) = 0.0d0
@@ -4152,13 +4199,13 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
     write(*,*) '           gps_ZTD_Index(iztd)             = ', gps_ZTD_Index(iztd)
 
     if ( icount /= gps_gb_numZTD ) then
-      call utl_abort('oop_calcGPSGBJacobian: ERROR: icount /= gps_gb_numZTD!')
+      call rti_abort('oop_calcGPSGBJacobian: ERROR: icount /= gps_gb_numZTD!')
     end if
     if ( icount /= iztd ) then
-      call utl_abort('oop_calcGPSGBJacobian: ERROR: icount /= iztd!')
+      call rti_abort('oop_calcGPSGBJacobian: ERROR: icount /= iztd!')
     end if
     if ( gps_gb_numZTD /= iztd ) then
-      call utl_abort('oop_calcGPSGBJacobian: ERROR: gps_gb_numZTD /= iztd!')
+      call rti_abort('oop_calcGPSGBJacobian: ERROR: gps_gb_numZTD /= iztd!')
     end if
 
     write(*,*) 'EXIT oop_calcGPSGBJacobian'
@@ -4191,7 +4238,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
     select case (bufrCode)
     case(BUFR_ICEC, BUFR_ICEP)
        scaling = 100.0d0
-    case(BUFR_ICEV)
+    case(BUFR_ICEV, BUFR_ICET)
        scaling = 1.0d0
     case(BUFR_ICES)
        headerIndex = obs_bodyElem_i( obsSpaceData, OBS_HIND, bodyIndex )

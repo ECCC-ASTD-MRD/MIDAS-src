@@ -16,6 +16,7 @@ module diffusion_mod
   !:Basic equations: * Lcorr^2 = 2*k*dt*numt   (1)
   !                  * stab    = k*dt/dx^2     (2)
   !
+  use rmn_fst98
   use midasMpi_mod
   use horizontalCoord_mod
   use verticalCoord_mod
@@ -23,7 +24,7 @@ module diffusion_mod
   use earthConstants_mod
   use randomNumber_mod
   use utilities_mod
-  use midasMpi_mod
+  use runtimeInfo_mod
   use gridStateVector_mod
   use gridStateVectorFileIO_mod
 
@@ -118,8 +119,6 @@ contains
     logical  :: rewrit, file_exist
     real     :: dumwrk(1)
 
-    integer, external :: fnom,fstouv,fstecr,fstfrm,fclos
-
     integer  :: diffID
 
     integer :: ni, nj
@@ -133,7 +132,7 @@ contains
 
     if ( nDiffAlreadyAllocated == nMaxDiff ) then
       write(*,*) 'diff_setup: the maximum number of diffusion operators have already been allocated! ',nMaxDiff
-      call utl_abort('diff_setup')
+      call rti_abort('diff_setup')
     end if
 
     nDiffAlreadyAllocated = nDiffAlreadyAllocated + 1
@@ -175,7 +174,7 @@ contains
 
     ! For implicit diffusion we only allow decomposition by latitude bands
     if (useImplicit .and.  mmpi_npex > 1) then
-      call utl_abort('diff_setup: Error: for implicit diffusion NPEX must be 1 (i.e. 1xNPEYxNUMTHREADS)' )
+      call rti_abort('diff_setup: Error: for implicit diffusion NPEX must be 1 (i.e. 1xNPEYxNUMTHREADS)' )
     end if
 
     allocate(diff(diffID)%cosyhalf(nj        ), diff(diffID)%cosyinv(nj)       , diff(diffID)%cosyinvsq(nj))
@@ -281,7 +280,7 @@ contains
     end do
 
     mindxy = min( mindxy, diff(diffID)%dlat )
-    write(*,*) 'diff_setup: minimim grid spacing: mindxy = ', mindxy
+    write(*,*) 'diff_setup: minimum grid spacing: mindxy = ', mindxy
 
     if ( utl_isEqual(corr_len, -1.0) ) then
 
@@ -417,7 +416,11 @@ contains
       allocate(buf2d(ni, nj))
       ! Looking for FST record parameters..
       dateo = -1
-      etiket = ''
+      if (useImplicit) then
+        write (etiket, FMT='(''KM'',i3.3,''IMPLICI'')') int(corr_len)
+      else
+        write (etiket, FMT='(''KM'',i3.3,''STAB'',f3.1)') int(corr_len), stab
+      end if
       ip1 = -1
       ip2 = -1
       ip3 = -1
@@ -425,7 +428,10 @@ contains
       ikey = utl_fstlir_r4( buf2d, std_unit, nii, njj, nkk, dateo, etiket, ip1, ip2, ip3, grtyp, 'LAMB')
       write(*,*) 'diff_setup: nii / njj: ', nii, njj
       write(*,*) 'diff_setup: ni  / nj : ', ni, nj
-      if (ikey <= 0) write(*,*) 'diff_setup: Attention! ikey = ', ikey
+      if (ikey <= 0) then
+        write(*,*) 'Did not find variable LAMB with etiket ',trim(etiket)
+        write(*,*) 'in file: ', trim(diff_norm_fact)
+      end if
 
       ierr = fstfrm(std_unit)
       ierr = fclos(std_unit)
@@ -434,14 +440,15 @@ contains
 
       deallocate(buf2d)
 
+    else
+
+      write(*,*) 'diff_setup: file does not exist: ', trim(diff_norm_fact)
+
     end if
 
     if (nii /= ni .or. njj /= nj .or. ikey <= 0 .or. ( .not. file_exist)) then
 
-      if (.not. file_exist) then
-        write(*,*) 'diff_setup: file does not exist: ', trim(diff_norm_fact)
-        write(*,*) 'diff_setup: normalization factors will be computed...'
-      end if
+      write(*,*) 'diff_setup: normalization factors will be computed...'
 
       seed = 1
       call rng_setup(abs(seed + mmpi_myid))

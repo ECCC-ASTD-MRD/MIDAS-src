@@ -5,8 +5,10 @@ module ensPostProcess_mod
   !:Purpose:  Various routines that are used to modify or process
   !           ensembles, usually produced by the LETKF.
   !
+  use rmn_fnom
   use midasMpi_mod
   use utilities_mod
+  use runtimeInfo_mod
   use mathPhysConstants_mod
   use timeCoord_mod
   use verticalCoord_mod
@@ -57,7 +59,7 @@ contains
     logical, optional, intent(in)    :: writeHeightSfc_opt
 
     ! Locals:
-    integer                   :: ierr, nEns, dateStamp, datePrint, timePrint, imode, randomSeedRandomPert
+    integer                   :: ierr, nEns, dateStamp, datePrint, timePrint, randomSeedRandomPert
     integer                   :: stepIndex, middleStepIndex
     integer, allocatable      :: dateStampListInc(:)
     type(struct_hco), pointer :: hco_ens
@@ -79,30 +81,21 @@ contains
     character(len=256)        :: outFileName
     character(len=4), pointer :: varNames(:)
     character(len=12)         :: hInterpolationDegree = 'LINEAR'
-    integer, external         :: newdate
     logical                   :: outputOnlyEnsMean
     logical                   :: writeHeightSfc
 
     ! Namelist variables
     integer  :: randomSeed           ! seed used for random perturbation additive inflation
-    logical  :: includeYearInSeed    ! switch for choosing to include year in default random seed
-    logical  :: writeSubSample       ! write sub-sample members for initializing medium-range fcsts
-    logical  :: writeSubSampleUnPert ! write unperturbed sub-sample members for medium-range fcsts
-    logical  :: recenterSubSample    ! recenter sub-sample members for initializing medium-range fcsts
-    logical  :: recenterSubSampleUnPert ! recenter unperturbed sub-sample members for initializing medium-range fcsts
+    integer  :: numMembersToRecenter   ! number of members that get recentered on supplied analysis
+    integer  :: numBits   ! number of bits when writing ensemble mean and spread
+    integer  :: numBits2D ! number of bits when writing ensemble mean and spread for 2D surface variables
     real(8)  :: alphaRTPS            ! RTPS coefficient (between 0 and 1; 0 means no relaxation)
     real(8)  :: alphaRTPP            ! RTPP coefficient (between 0 and 1; 0 means no relaxation)
     real(8)  :: alphaRandomPert      ! Random perturbation additive inflation coeff (0->1)
     real(8)  :: alphaRandomPertSubSample ! Random pert. additive inflation coeff for medium-range fcsts
-    logical  :: huLimitsBeforeRecenter   ! Choose to apply humidity limits before recentering
-    logical  :: qcLimitsBeforeRecenter   ! Choose to apply limits on QC before recentering
-    logical  :: imposeSaturationLimit  ! switch for choosing to impose saturation limit of humidity
-    logical  :: imposeRttovHuLimits    ! switch for choosing to impose the RTTOV limits on humidity
-    logical  :: imposeQcLimits         ! switch for choosing to impose limits QC
     real(8)  :: weightRecenter(vco_maxNumLevels)  ! weight applied to recentering increment (between 0 and 1; 0 means no recentering)
     real(8)  :: weightRecenterLand     ! weight applied to recentering increment for land variables
-    integer  :: numMembersToRecenter   ! number of members that get recentered on supplied analysis
-    logical  :: useOptionTableRecenter ! use values in the optiontable file
+    real(8)  :: horizSmoothMeanInc ! Length scale (in meters) for smoothing the control member increment
     character(len=8)  :: etiket_anl ! etiket for ensemble output files (member number will be appended)
     character(len=8)  :: etiket_inc ! etiket for ensemble output files (member number will be appended)
     character(len=8)  :: etiket_trl ! etiket for ensemble output files (member number will be appended)
@@ -114,16 +107,27 @@ contains
     character(len=12) :: etiket_anlrmspert  ! etiket for rms of perturbed analyses
     character(len=12) :: etiket_trlmean     ! etiket for mean of trials
     character(len=12) :: etiket_trlrms      ! etiket for rms of trials
-    integer  :: numBits ! number of bits when writing ensemble mean and spread
-    integer  :: numBits2D ! number of bits when writing ensemble mean and spread for 2D surface variables
+    character(len=10) :: horizSmoothMeanIncShape ! Shape of smoothing function ('tophat' or 'gaussian')
+    logical  :: includeYearInSeed    ! switch for choosing to include year in default random seed
+    logical  :: writeSubSample       ! write sub-sample members for initializing medium-range fcsts
+    logical  :: writeSubSampleUnPert ! write unperturbed sub-sample members for medium-range fcsts
+    logical  :: recenterSubSample    ! recenter sub-sample members for initializing medium-range fcsts
+    logical  :: recenterSubSampleUnPert ! recenter unperturbed sub-sample members for initializing medium-range fcsts
+    logical  :: huLimitsBeforeRecenter   ! Choose to apply humidity limits before recentering
+    logical  :: qcLimitsBeforeRecenter   ! Choose to apply limits on QC before recentering
+    logical  :: imposeSaturationLimit  ! switch for choosing to impose saturation limit of humidity
+    logical  :: imposeRttovHuLimits    ! switch for choosing to impose the RTTOV limits on humidity
+    logical  :: imposeQcLimits         ! switch for choosing to impose limits QC
+    logical  :: useOptionTableRecenter ! use values in the optiontable file
     logical  :: useAnalIncMask        ! mask out the increment on the pilot zone
     logical  :: writeRawAnalStats     ! write mean and standard deviation of the raw analysis ensemble
+    logical  :: writeAsciiRmsStats    ! write the global statistics in an ASCII file
     logical  :: useMemberAsHuRefState ! use each member as reference state for variable transforms
     logical  :: use4Drecentering3Densemble ! Choose to use 4D recentering analysis with 3D ensemble
     logical  :: writeNetCDFInc             ! to write LETKF increments into a netCDF file
     logical  :: writeNetCDFensAnalysis     ! to write LETKF ensemble analysis into a netCDF file
-    real(8)  :: horizSmoothMeanInc ! Length scale (in meters) for smoothing the control member increment
-    character(len=10) :: horizSmoothMeanIncShape ! Shape of smoothing function ('tophat' or 'gaussian')
+    logical  :: writeFSTDensAnalysis ! to activate LETKF ensemble analysis writing into RPN standard file format
+    logical  :: writeFSTDInc         ! to activate LETKF increment writing into RPN standard file format
 
     NAMELIST /namEnsPostProcModule/randomSeed, includeYearInSeed, writeSubSample, writeSubSampleUnPert, &
                                    recenterSubSample, recenterSubSampleUnPert, alphaRTPS, alphaRTPP,    &
@@ -136,7 +140,8 @@ contains
                                    numBits2D, useAnalIncMask, writeRawAnalStats, useMemberAsHuRefState, &
                                    use4Drecentering3Densemble, writeNetCDFInc, imposeQcLimits,          &
                                    qcLimitsBeforeRecenter, writeNetCDFensAnalysis,                      &
-                                   horizSmoothMeanInc, horizSmoothMeanIncShape
+                                   horizSmoothMeanInc, horizSmoothMeanIncShape, writeAsciiRmsStats,     &
+                                   writeFSTDensAnalysis, writeFSTDInc
 
     ! Check if the two numSteps are as expected
     if (tim_nstepobs == tim_nstepobsinc .or. &
@@ -146,7 +151,7 @@ contains
     else
       write(*,*) 'epp_postProcess: Unexpected combination of values for nstepobs, nstepobsinc = ', &
                  tim_nstepobs, tim_nstepobsinc
-      call utl_abort('epp_postProcess')
+      call rti_abort('epp_postProcess')
     end if
 
     ! Optional argument settings
@@ -174,7 +179,7 @@ contains
     end if
 
     !- Setting default namelist variable values
-    randomSeed               =  -999
+    randomSeed               =  MPC_missingValue_INT
     includeYearInSeed        = .false.
     writeSubSample           = .false.
     writeSubSampleUnPert     = .false.
@@ -195,6 +200,8 @@ contains
     useOptionTableRecenter   = .false.
     writeNetCDFInc           = .false.
     writeNetCDFensAnalysis   = .false.
+    writeFSTDensAnalysis     = .true.
+    writeFSTDInc             = .true.
 
     ! For the next 3 variables, the member number will be appended to this string
     ! for files '${trialdate}_006_${member}'
@@ -216,32 +223,33 @@ contains
     etiket_trlrms = 'E27_0_0PRMS' ! for file '${trialdate}_006_trialrms'
     !
     numBits = 16
-    numBits2D = -999
+    numBits2D = MPC_missingValue_INT
     useAnalIncMask = .false.
     writeRawAnalStats = .false.
+    writeAsciiRmsStats = .true.
     useMemberAsHuRefState = .false.
     use4Drecentering3Densemble = .false.
     horizSmoothMeanInc = MPC_missingValue_R8 ! A large negative value
     horizSmoothMeanIncShape = 'tophat'
 
     !- Read the namelist
-    call utl_tmg_start(181,'low-level--readNML')
+    call rti_tmg_start(181,'low-level--readNML')
     read(utl_flnml, nml = namEnsPostProcModule, iostat = ierr)
-    if (ierr /= 0) call utl_abort('epp_postProc: Error reading namelist')
+    if (ierr /= 0) call rti_abort('epp_postProc: Error reading namelist')
     if (mmpi_myid == 0) write(*,nml = namEnsPostProcModule)
-    call utl_tmg_stop(181)
+    call rti_tmg_stop(181)
 
     !- Set numBits2D if it does not appear in the namelist
-    if (numBits2D == -999) then
+    if (numBits2D == MPC_missingValue_INT) then
       numBits2D = numBits
     end if
 
     if (use4Drecentering3Densemble) then
       if (tim_nstepobsinc > 1) then
-        call utl_abort('epp_postProc: Not able to use 4D recentering analysis when ensemble is also 4D')
+        call rti_abort('epp_postProc: Not able to use 4D recentering analysis when ensemble is also 4D')
       end if
       if (tim_nstepobs == 1) then
-        call utl_abort('epp_postProc: Not able to use 4D recentering analysis when tim_nstepobs equal 1')
+        call rti_abort('epp_postProc: Not able to use 4D recentering analysis when tim_nstepobs equal 1')
       end if
     end if
 
@@ -253,19 +261,19 @@ contains
 
     if (writeSubSample) then
       if (.not.(ens_isAllocated(ensembleTrl).and.ens_isAllocated(ensembleAnl))) then
-        call utl_abort('epp_postProc: subSample can only be produced if both Anl and Trl ensembles available')
+        call rti_abort('epp_postProc: subSample can only be produced if both Anl and Trl ensembles available')
       end if
     end if
 
     if (writeSubSampleUnPert) then
       if (.not.ens_isAllocated(ensembleAnl)) then
-        call utl_abort('epp_postProc: subSampleUnPert can only be produced if Anl ensemble available')
+        call rti_abort('epp_postProc: subSampleUnPert can only be produced if Anl ensemble available')
       end if
     end if
 
     if (writeRawAnalStats) then
       if (.not.ens_isAllocated(ensembleAnl)) then
-        call utl_abort('epp_postProc: RawAnalStats can only be produced if Anl ensemble available')
+        call rti_abort('epp_postProc: RawAnalStats can only be produced if Anl ensemble available')
       end if
     end if
 
@@ -445,13 +453,12 @@ contains
 
       !- Apply random additive inflation, if requested
       if (alphaRandomPert > 0.0D0) then
-        ! If namelist value is -999, set random seed using the date (as in standard EnKF)
-        if (randomSeed == -999) then
-          imode = -3 ! stamp to printable date and time: YYYYMMDD, HHMMSShh
+        ! If namelist value is MPC_missingValue_INT, set random seed using the date (as in standard EnKF)
+        if (randomSeed == MPC_missingValue_INT) then
           dateStamp = tim_getDateStamp()
-          ierr = newdate(dateStamp, datePrint, timePrint, imode)
+          call tim_dateStampToYYYYMMDDHH(dateStamp, datePrint, timePrint)
           timePrint = timePrint/1000000
-          datePrint =  datePrint*100 + timePrint
+          datePrint = datePrint*100 + timePrint
           if (includeYearInSeed) then
             ! Remove the century, keeping 2 digits of the year
             randomSeedRandomPert = datePrint - 100000000*(datePrint/100000000)
@@ -488,11 +495,10 @@ contains
 
         ! Apply random additive inflation to sub-sampled ensemble, if requested
         if (alphaRandomPertSubSample > 0.0D0) then
-          ! If namelist value is -999, set random seed using the date (as in standard EnKF)
-          if (randomSeed == -999) then
-            imode = -3 ! stamp to printable date and time: YYYYMMDD, HHMMSShh
+          ! If namelist value is MPC_missingValue_INT, set random seed using the date (as in standard EnKF)
+          if (randomSeed == MPC_missingValue_INT) then
             dateStamp = tim_getDateStamp()
-            ierr = newdate(dateStamp, datePrint, timePrint, imode)
+            call tim_dateStampToYYYYMMDDHH(dateStamp, datePrint, timePrint)
             timePrint = timePrint/1000000
             datePrint =  datePrint*100 + timePrint
             if (includeYearInSeed) then
@@ -685,7 +691,7 @@ contains
 
     if (ens_isAllocated(ensembleTrl)) then
       ! output trialmean, trialrms
-      call utl_tmg_start(5,'--WriteEnsMeanRms')
+      call rti_tmg_start(5,'--WriteEnsMeanRms')
       call fln_ensTrlFileName(outFileName, '.', tim_getDateStamp())
       outFileName = trim(outFileName) // '_trialmean'
       call ens_copyMaskToGsv(ensembleTrl, stateVectorMeanTrl)
@@ -703,19 +709,19 @@ contains
                            numBits2D_opt = numBits2D, stepIndex_opt = middleStepIndex, &
                            containsFullField_opt = .false.)
       outFileName = trim(outFileName) // '_ascii'
-      call epp_printRmsStats(stateVectorStdDevTrl, outFileName, elapsed = 0.0D0,ftype = 'F',nEns = nEns)
-      call utl_tmg_stop(5)
+      if (writeAsciiRmsStats) call epp_printRmsStats(stateVectorStdDevTrl, outFileName, ftype = 'F', nEns = nEns)
+      call rti_tmg_stop(5)
 
       ! output the trial ensemble if requested (because it was interpolated)
       if (writeTrlEnsemble .and. .not. outputOnlyEnsMean) then
-        call utl_tmg_start(3,'--WriteEnsemble')
+        call rti_tmg_start(3,'--WriteEnsemble')
         if (writeHeightSfc) then
           call ens_copyHeightSfc(ensembleTrl,stateVectorHeightSfc)
         end if
         call ens_writeEnsemble(ensembleTrl, '.', '', etiket_trl, 'P',  &
                                numBits_opt = 16, etiketAppendMemberNumber_opt = .true.,  &
                                containsFullField_opt = .true., writeHeightSfc_opt = writeHeightSfc)
-        call utl_tmg_stop(3)
+        call rti_tmg_stop(3)
       end if
     end if
 
@@ -754,7 +760,7 @@ contains
       end if
 
       ! output analmean, analrms
-      call utl_tmg_start(5,'--WriteEnsMeanRms')
+      call rti_tmg_start(5,'--WriteEnsMeanRms')
       call fln_ensAnlFileName(outFileName, '.', tim_getDateStamp())
       outFileName = trim(outFileName) // '_analmean'
       call ens_copyMaskToGsv(ensembleAnl, stateVectorMeanAnl)
@@ -772,7 +778,7 @@ contains
                            numBits2D_opt = numBits2D, stepIndex_opt = middleStepIndex,  &
                            containsFullField_opt = .false.)
       outFileName = trim(outFileName) // '_ascii'
-      call epp_printRmsStats(stateVectorStdDevAnl, outFileName, elapsed = 0.0D0, ftype='A', nEns = nEns)
+      if (writeAsciiRmsStats) call epp_printRmsStats(stateVectorStdDevAnl, outFileName, ftype = 'A', nEns = nEns)
 
       ! output analmean_raw and analrms_raw, if requested
       if (writeRawAnalStats) then
@@ -793,7 +799,7 @@ contains
                              numBits2D_opt = numBits2D, stepIndex_opt = middleStepIndex, &
                              containsFullField_opt=.false.)
         outFileName = trim(outFileName) // '_ascii'
-        call epp_printRmsStats(stateVectorStdDevAnlRaw,outFileName,elapsed=0.0D0,ftype='A',nEns=nEns)
+        if (writeAsciiRmsStats) call epp_printRmsStats(stateVectorStdDevAnlRaw, outFileName, ftype = 'A', nEns = nEns)
       end if  ! writeRawAnalStats
 
       if (alphaRandomPert > 0.0D0) then
@@ -815,13 +821,13 @@ contains
                              numBits2D_opt=numBits2D, stepIndex_opt=middleStepIndex,  &
                              containsFullField_opt = .false.)
         outFileName = trim(outFileName) // '_ascii'
-        call epp_printRmsStats(stateVectorStdDevAnlPert,outFileName,elapsed=0.0D0,ftype='P',nEns=nEns)
+        if (writeAsciiRmsStats) call epp_printRmsStats(stateVectorStdDevAnlPert, outFileName, ftype = 'P', nEns = nEns)
       end if
-      call utl_tmg_stop(5)
+      call rti_tmg_stop(5)
 
       !- Output the ensemble mean increment (include MeanAnl Psfc) and ensemble increments
       if (ens_isAllocated(ensembleTrl)) then
-        call utl_tmg_start(5,'--WriteEnsMeanRms')
+        call rti_tmg_start(5,'--WriteEnsMeanRms')
         ! output ensemble mean increment
         call fln_ensAnlFileName(outFileName, '.', tim_getDateStamp(), 0, ensFileNameSuffix_opt = 'inc')
         ! here we assume 4 digits for the ensemble member!!!!
@@ -830,10 +836,14 @@ contains
         if (gsv_isAllocated(stateVectorMeanAnl4D)) then
           call ens_copyMaskToGsv(ensembleAnl, stateVectorMeanInc4D)
           do stepIndex = 1, tim_nstepobs
-            call gio_writeToFile(stateVectorMeanInc4D, outFileName, etiket, &
-                                 typvar_opt = 'R', writeHeightSfc_opt = .false., &
-                                 numBits_opt = numBits, stepIndex_opt = stepIndex, &
-                                 containsFullField_opt = .false.)
+
+            if (writeFSTDInc) then
+              call gio_writeToFile(stateVectorMeanInc4D, outFileName, etiket, &
+                                   typvar_opt = 'R', writeHeightSfc_opt = .false., &
+                                   numBits_opt = numBits, stepIndex_opt = stepIndex, &
+                                   containsFullField_opt = .false.)
+            end if
+
             if (gsv_isAllocated(stateVectorMeanAnlSfcPres4D)) then
               call gio_writeToFile(stateVectorMeanAnlSfcPres4D, outFileName, etiket,  &
                                    typvar_opt = 'A', writeHeightSfc_opt = .true., &
@@ -848,15 +858,19 @@ contains
             end if
           end do
           if (writeNetCDFInc) then
-            call utl_abort('epp_postProcess: output netCDF file requested but not required.')
+            call rti_abort('epp_postProcess: output netCDF file requested but not required.')
           end if
         else
           call ens_copyMaskToGsv(ensembleAnl, stateVectorMeanInc)
           do stepIndex = 1, tim_nstepobsinc
-            call gio_writeToFile(stateVectorMeanInc, outFileName, etiket,  &
-                                 typvar_opt = 'R', writeHeightSfc_opt = .false., &
-                                 numBits_opt = numBits, stepIndex_opt = stepIndex,&
-                                 containsFullField_opt = .false.)
+
+            if (writeFSTDInc) then
+              call gio_writeToFile(stateVectorMeanInc, outFileName, etiket,  &
+                                   typvar_opt = 'R', writeHeightSfc_opt = .false., &
+                                   numBits_opt = numBits, stepIndex_opt = stepIndex,&
+                                   containsFullField_opt = .false.)
+            end if
+
             if (gsv_isAllocated(stateVectorMeanAnlSfcPres)) then
               call gio_writeToFile(stateVectorMeanAnlSfcPres, outFileName, etiket,  &
                                    typvar_opt = 'A', writeHeightSfc_opt = .true., &
@@ -872,16 +886,21 @@ contains
           end do
         end if
 
-        call utl_tmg_stop(5)
+        call rti_tmg_stop(5)
 
         !- Output all ensemble member increments
-        call utl_tmg_start(3,'--WriteEnsemble')
+        call rti_tmg_start(3,'--WriteEnsemble')
         if (.not. outputOnlyEnsMean) then
-          call ens_writeEnsemble(ensembleAnlInc, '.', '', etiket_inc, 'R',  &
-                                 numBits_opt = 16, etiketAppendMemberNumber_opt = .true., &
-                                 containsFullField_opt = .false., &
-                                 resetTimeParams_opt = .true., &
-                                 writeNetCDF_opt = writeNetCDFInc)
+
+          if (writeFSTDInc .or. writeNetCDFInc) then
+            call ens_writeEnsemble(ensembleAnlInc, '.', '', etiket_inc, 'R',  &
+                                   numBits_opt = 16, etiketAppendMemberNumber_opt = .true., &
+                                   containsFullField_opt = .false., &
+                                   resetTimeParams_opt = .true., &
+                                   writeNetCDF_opt = writeNetCDFInc, &
+                                   writeFSTD_opt = writeFSTDInc)
+          end if
+        
           if (gsv_isAllocated(stateVectorMeanAnlSfcPresMpiGlb)) then
             ! Also write the reference (analysis) surface pressure to increment files
             call epp_writeToAllMembers(stateVectorMeanAnlSfcPresMpiGlb, nEns, &
@@ -889,12 +908,12 @@ contains
                                        fileNameSuffix = 'inc', ensPath='.')
           end if
         end if
-        call utl_tmg_stop(3)
+        call rti_tmg_stop(3)
 
       end if ! allocated(ensembleTrl)
 
       ! output ensemble mean analysis state
-      call utl_tmg_start(5,'--WriteEnsMeanRms')
+      call rti_tmg_start(5,'--WriteEnsMeanRms')
       call fln_ensAnlFileName(outFileName, '.', tim_getDateStamp(), 0)
       ! here we assume 4 digits for the ensemble member!!!!
       etiket = trim(etiket_anl) // '0000'
@@ -907,16 +926,18 @@ contains
         end do
 
         if (writeNetCDFensAnalysis) then
-          call utl_abort('epp_postProcess: output netCDF file requested but not required.')
+          call rti_abort('epp_postProcess: output netCDF file requested but not required.')
         end if
 
       else
         call ens_copyMaskToGsv(ensembleAnl, stateVectorMeanAnl)
-        do stepIndex = 1, tim_nstepobsinc
-          call gio_writeToFile(stateVectorMeanAnl, outFileName, etiket,  &
-                               typvar_opt = 'A', writeHeightSfc_opt = .false., numBits_opt = numBits, &
-                               stepIndex_opt = stepIndex, containsFullField_opt = .true.)
-        end do
+        if (writeFSTDensAnalysis) then
+          do stepIndex = 1, tim_nstepobsinc
+            call gio_writeToFile(stateVectorMeanAnl, outFileName, etiket,  &
+                                 typvar_opt = 'A', writeHeightSfc_opt = .false., numBits_opt = numBits, &
+                                 stepIndex_opt = stepIndex, containsFullField_opt = .true.)
+          end do
+        end if
 
         if (writeNetCDFensAnalysis) then
           call gio_writeToFileNetCDF(stateVectorMeanAnl, outFileName, &
@@ -925,22 +946,24 @@ contains
                                      containsFullField_opt = .false.)
         end if
       end if
-      call utl_tmg_stop(5)
+      call rti_tmg_stop(5)
 
       !- Output all ensemble member analyses
       ! convert transformed to model variables for analysis and trial ensembles
-      call utl_tmg_start(3,'--WriteEnsemble')
-      if (.not. outputOnlyEnsMean) then
+      call rti_tmg_start(3,'--WriteEnsemble')
+      if (.not. outputOnlyEnsMean .and. &
+          (writeFSTDensAnalysis .or. writeNetCDFensAnalysis)) then
         call ens_writeEnsemble(ensembleAnl, '.', '', etiket_anl, 'A',  &
                                numBits_opt = 16, etiketAppendMemberNumber_opt = .true.,  &
                                containsFullField_opt = .true., &
-                               writeNetCDF_opt = writeNetCDFensAnalysis)
+                               writeNetCDF_opt = writeNetCDFensAnalysis, &
+                               writeFSTD_opt = writeFSTDensAnalysis)
       end if
-      call utl_tmg_stop(3)
+      call rti_tmg_stop(3)
 
       !- Output the sub-sampled ensemble analyses and increments
       if (writeSubSample) then
-        call utl_tmg_start(5,'--WriteEnsMeanRms')
+        call rti_tmg_start(5,'--WriteEnsMeanRms')
         ! Output the ensemble mean increment (include MeanAnl Psfc)
         call fln_ensAnlFileName( outFileName, 'subspace', tim_getDateStamp(), 0, ensFileNameSuffix_opt='inc' )
         ! here we assume 4 digits for the ensemble member!!!!
@@ -986,19 +1009,19 @@ contains
                                  stepIndex_opt = stepIndex, containsFullField_opt = .true.)
           end do
         end if
-        call utl_tmg_stop(5)
+        call rti_tmg_stop(5)
 
         ! Output the sub-sampled analysis ensemble members
-        call utl_tmg_start(3,'--WriteEnsemble')
+        call rti_tmg_start(3,'--WriteEnsemble')
         if (.not. outputOnlyEnsMean) then
           call ens_writeEnsemble(ensembleAnlSubSample, 'subspace', '', etiket_anl, 'A',  &
                                  numBits_opt = 16, etiketAppendMemberNumber_opt = .true.,  &
                                  containsFullField_opt = .true.)
         end if
-        call utl_tmg_stop(3)
+        call rti_tmg_stop(3)
 
         ! Output the sub-sampled ensemble increments (include MeanAnl Psfc)
-        call utl_tmg_start(3,'--WriteEnsemble')
+        call rti_tmg_start(3,'--WriteEnsemble')
         if (.not. outputOnlyEnsMean) then
           call ens_writeEnsemble(ensembleAnlIncSubSample, 'subspace', '', etiket_inc, 'R',  &
                                  numBits_opt = 16, etiketAppendMemberNumber_opt = .true.,  &
@@ -1011,7 +1034,7 @@ contains
                                        ensPath = 'subspace')
           end if
         end if
-        call utl_tmg_stop(3)
+        call rti_tmg_stop(3)
 
       end if ! writeSubSample
 
@@ -1019,13 +1042,13 @@ contains
       if (writeSubSampleUnPert) then
 
         ! Output the sub-sampled analysis ensemble members
-        call utl_tmg_start(3,'--WriteEnsemble')
+        call rti_tmg_start(3,'--WriteEnsemble')
         if (.not. outputOnlyEnsMean) then
           call ens_writeEnsemble(ensembleAnlSubSampleUnPert, 'subspace_unpert', '', etiket_anl, 'A',  &
                                  numBits_opt = 16, etiketAppendMemberNumber_opt = .true.,  &
                                  containsFullField_opt = .true.)
         end if
-        call utl_tmg_stop(3)
+        call rti_tmg_stop(3)
 
       end if
 
@@ -1263,7 +1286,7 @@ contains
     character(len=4), pointer :: varNamesWithLQ(:)
     character(len=4) :: varName
 
-    call utl_tmg_start(4,'--AddEnsRandomPert')
+    call rti_tmg_start(4,'--AddEnsRandomPert')
 
     ! Get ensemble dimensions
     nEns = ens_getNumMembers(ensemble)
@@ -1309,10 +1332,10 @@ contains
 
     hco_core => hco_randomPert
     if (firstCall) then
-      call utl_tmg_stop(4) ! stop counter, since Bmat has it's own counters
+      call rti_tmg_stop(4) ! stop counter, since Bmat has it's own counters
       call bmat_setup(hco_randomPert, hco_core, vco_randomPert)
       firstCall = .false.
-      call utl_tmg_start(4,'--AddEnsRandomPert')
+      call rti_tmg_start(4,'--AddEnsRandomPert')
     end if
     call gvt_setup(hco_randomPert, hco_core, vco_randomPert)
 
@@ -1389,7 +1412,7 @@ contains
       end do
       call bmat_reduceToMPILocal( controlVector, controlVector_mpiglobal )
 
-      call utl_tmg_stop(4) ! stop counter, since Bmat has it's own counters
+      call rti_tmg_stop(4) ! stop counter, since Bmat has it's own counters
       if (ens_varExist(ensemble,'HU') .and. .not.useMemberAsHuRefState) then
         ! Use supplied reference state for LQ to HU conversion
         call bmat_sqrtB(controlVector, cvm_nvadim, &       ! IN
@@ -1400,7 +1423,7 @@ contains
         call bmat_sqrtB(controlVector, cvm_nvadim, &   ! IN
                         stateVectorPerturbation)       ! OUT
       end if
-      call utl_tmg_start(4,'--AddEnsRandomPert')
+      call rti_tmg_start(4,'--AddEnsRandomPert')
 
       if (vco_ens%vcode == 21001 .and. vco_randomPert%vcode /= 21001) then
         call int_interp_gsv(stateVectorPerturbation, stateVectorPerturbationInterp, &
@@ -1485,7 +1508,7 @@ contains
       call gsv_deallocate(stateVectorHuRefStateInterpV)
     end if
 
-    call utl_tmg_stop(4)
+    call rti_tmg_stop(4)
 
   end subroutine epp_addRandomPert
 
@@ -1511,7 +1534,6 @@ contains
     integer :: memberIndex, memberIndexSubSample, memberIndexFull
     integer :: memberIndexesSubSample(1000), memberIndexesFull(1000)
     integer, allocatable :: dateStampListInc(:)
-    integer, external :: fnom, fclos
 
     numSubSample = 0
 
@@ -1605,7 +1627,6 @@ contains
     real(8), allocatable :: weightArray(:,:), weightArrayEnsMean1(:), weightArrayEnsMean2(:)
     real(8), allocatable :: weightArrayLand(:)
     real(8)              :: weightFound
-    integer, external    :: fnom, fclos
     integer              :: localDateStamp
 
     write(*,*) 'epp_hybridRecentering: RecenterAnlFileName = ', recenterAnlFileName
@@ -1613,7 +1634,7 @@ contains
     ! check if recentering analysis file exists
     inquire(file = recenterAnlFileName, exist = recenterAnlFileExists)
     if (.not. recenterAnlFileExists) then
-      call utl_abort('epp_hybridRecentering: The recentering analysis file does not exist')
+      call rti_abort('epp_hybridRecentering: The recentering analysis file does not exist')
     end if
 
     hco_ens => ens_getHco(ensembleAnl)
@@ -1632,7 +1653,7 @@ contains
       status = fnom(nulFile, './optiontable', 'FMT+SEQ+R/O', 0)
       read(nulFile,'(a)', IOSTAT = status) textLine
       if (status /= 0) then
-        call utl_abort('epp_hybridRecentering: unable to read optiontable file')
+        call rti_abort('epp_hybridRecentering: unable to read optiontable file')
       end if
       call utl_parseColumns(textLine, numColumns)
       if (mmpi_myid == 0) write(*,*) 'epp_hybridRecentering: optiontable file has ', numColumns, ' columns.'
@@ -1652,7 +1673,7 @@ contains
         write(*,*) 'Number of weightRecenter coefficients needed = ', vco_getNumLev(vco_ens, 'MM')
         write(*,*) 'Provided values : '
         write(*,*) weightRecenter(1:vco_getNumLev(vco_ens, 'MM'))
-        call utl_abort('epp_hybridRecentering: A valid weightRecenter coefficient was not provided for all the vertical levels')
+        call rti_abort('epp_hybridRecentering: A valid weightRecenter coefficient was not provided for all the vertical levels')
       end if
       do memberIndex = 0, numMembers
         weightArray(:, memberIndex) = weightRecenter(:)
@@ -1671,7 +1692,7 @@ contains
     else if (trim(utl_fileType(recenterAnlFileName)) == 'FST') then
       localDateStamp = tim_getDateStamp()
     else
-      call utl_abort('epp_hybridRecentering: unknown filetype of file: '//recenterAnlFileName)
+      call rti_abort('epp_hybridRecentering: unknown filetype of file: '//recenterAnlFileName)
     end if
 
     call gsv_allocate(stateVectorRecenterAnl, tim_nstepobsinc, hco_ens, vco_ens, &
@@ -1761,18 +1782,17 @@ contains
   !-----------------------------------------------------------------
   ! epp_printRmsStats
   !-----------------------------------------------------------------
-  subroutine epp_printRmsStats(stateVectorStdDev,fileName,elapsed,ftype,nEns)
+  subroutine epp_printRmsStats(stateVectorStdDev, fileName, ftype, nEns)
     !
     ! :Purpose: Print statistics of a field to an ASCII output file
     !
     implicit none
 
     ! Arguments:
-    type(struct_gsv), intent(in) :: stateVectorStdDev
-    character(len=*), intent(in) :: fileName
-    real(8),          intent(in) :: elapsed
-    character(len=1), intent(in) :: ftype
-    integer,          intent(in) :: nEns
+    type(struct_gsv),  intent(in) :: stateVectorStdDev  ! State vector containing the precomputed standard deviation
+    character(len=*),  intent(in) :: fileName           ! File name containing the output
+    character(len=1),  intent(in) :: ftype              ! Type of fields ('A' for analysis, 'F' for forecast and 'P' for perturbed)
+    integer,           intent(in) :: nEns               ! Size of the ensemble
 
     ! Locals:
     real(8), allocatable          :: rmsvalue(:)
@@ -1789,9 +1809,9 @@ contains
     real(4), pointer              :: stdDev_ptr_r4(:,:,:)
     real(8)                       :: pzSfc(1,1)
     real(8), pointer              :: pressureOrHeight_T(:,:,:), pressureOrHeight_M(:,:,:)
-    integer, external             :: fnom, fclos
     real(8), save, allocatable    :: weight(:,:)
     logical, save                 :: firstCall = .true.
+    real(8), parameter            :: elapsed = 0.0d0
 
     vco => gsv_getVco(stateVectorStdDev)
     nLev_M = vco_getNumLev(vco,'MM')
@@ -1841,7 +1861,7 @@ contains
                                fldM_opt=pressureOrHeight_M, fldT_opt=pressureOrHeight_T)
       else
         write(*,*) 'vCode = ', vco%vcode
-        call utl_abort('epp_printRmsStats: Unknown vCode')
+        call rti_abort('epp_printRmsStats: Unknown vCode')
       end if
 
       ! set the variable name and pressure for each element of column
@@ -1881,7 +1901,7 @@ contains
 
     else
 
-      call utl_abort('epp_printRmsStats: Unknown type of levels')
+      call rti_abort('epp_printRmsStats: Unknown type of levels')
 
     end if
 
@@ -1903,7 +1923,7 @@ contains
       nulFile = 0
       ierr = fnom (nulFile, fileName, 'SEQ+R/W', 0)
       if (ierr /= 0) then
-        call utl_abort('epp_printRmsStats: Cannot open ascii output file')
+        call rti_abort('epp_printRmsStats: Cannot open ascii output file')
       end if
 
       varLevIndexCount = 0

@@ -2,7 +2,7 @@
 module bMatrix_mod
   ! MODULE bMatrix_mod (prefix='bmat' category='2. B and R matrices')
   !
-  !:Purpose:  A higher-level module that takes care of calling subroutines 
+  !:Purpose:  A higher-level module that takes care of calling subroutines
   !           in the lower-level modules for each specific type of B matrix:
   !            * bMatrixHI/lamBmatrixHI
   !            * bMatrixEnsemble
@@ -24,6 +24,7 @@ module bMatrix_mod
   use gridStateVector_mod
   use horizontalCoord_mod
   use utilities_mod
+  use runtimeInfo_mod
 
   implicit none
   save
@@ -33,11 +34,12 @@ module bMatrix_mod
   public :: bmat_setup, bmat_finalize, bmat_sqrtB, bmat_sqrtBT
   public :: bmat_reduceToMPILocal, bmat_reduceToMPILocal_r4
   public :: bmat_expandToMPIGlobal, bmat_expandToMPIGlobal_r4
+  public :: bmat_extractSubvectors
 
   logical :: globalGrid = .true.
 
   integer,          parameter :: numMasterBmat = 4
-  character(len=4), parameter :: masterBmatTypeList (numMasterBmat) = (/'HI  ', 'ENS ' , 'CHM ' , 'DIFF'  /)
+  character(len=4), parameter :: masterBmatTypeList (numMasterBmat) = (/'HI  ', 'ENS ', 'CHM ', 'DIFF'/)
   character(len=8), parameter :: masterBmatLabelList(numMasterBmat) = (/'B_HI  ', 'B_ENS ', 'B_CHM ', 'B_DIFF'/)
   logical,          parameter :: masterbmatIs3dList (numMasterBmat) = (/.true., .false., .true. , .true.  /)
 
@@ -75,7 +77,7 @@ contains
     character(len=3) :: bMatExtraLabel
     logical :: active
 
-    call utl_tmg_start(50,'--Bmatrix')
+    call rti_tmg_start(50,'--Bmatrix')
 
     !
     !- 1.  Get/Check the analysis grid info
@@ -154,7 +156,7 @@ contains
 
       case default
 
-        call utl_abort( 'bmat_setup: requested bmatrix type does not exist ' // trim(masterBmatTypeList(masterBmatIndex)) )
+        call rti_abort( 'bmat_setup: requested bmatrix type does not exist ' // trim(masterBmatTypeList(masterBmatIndex)) )
 
       end select
 
@@ -166,7 +168,7 @@ contains
         if (nBmatInstance == 1) then
           bMatExtraLabel= ""
         else
-          write(bMatInstanceIndexString,'(I2.2)') bMatInstanceIndex 
+          write(bMatInstanceIndexString,'(I2.2)') bMatInstanceIndex
           bMatExtraLabel="_"//trim(bMatInstanceIndexString)
         end if
         bmatLabelList (numBmat) = trim(masterbmatLabelList(masterBmatIndex))//trim(bMatExtraLabel)
@@ -209,31 +211,77 @@ contains
     !- 4. Check if the control vector has zero length (i.e. no B matrix is active)
     !
     if (cvm_nvadim_mpiglobal == 0) then
-      call utl_abort('bmat_setup: The control vector has zero length. No B matrix has been set up.')
+      call rti_abort('bmat_setup: The control vector has zero length. No B matrix has been set up.')
     end if
 
-    call utl_tmg_stop(50)
+    call rti_tmg_stop(50)
 
   end subroutine bmat_setup
 
   !--------------------------------------------------------------------------
-  ! bmat_sqrtB
-  !-------------------------------------------------------------------------- 
-  subroutine bmat_sqrtB(controlVector, cvdim, statevector,  &
-                        useFSOFcst_opt, stateVectorRef_opt)
+  ! bmat_extractSubvectors
+  !--------------------------------------------------------------------------
+  subroutine bmat_extractSubvectors(controlVectorIn, controlVectorOut, keepBchemOnly)
     !
-    !:Purpose: To transform model state from control-vector space to grid-point
-    !          space.
-    !          
+    !:Purpose: Zero selected B-matrix subvectors in the control vector.
+    !          If keepBchemOnly=.true., only the CHM subvector is retained.
+    !          Otherwise, the CHM subvector is zeroed and all others are retained.
     !
     implicit none
 
     ! Arguments:
-    integer                   , intent(in)    :: cvdim
-    real(8)                   , intent(in)    :: controlVector(cvdim)
-    type(struct_gsv)          , intent(inout) :: statevector
-    logical, optional         , intent(in)    :: useFSOFcst_opt
-    type(struct_gsv), optional, intent(in)    :: stateVectorRef_opt
+    real(8), intent(in)  :: controlVectorIn(:)
+    real(8), intent(out) :: controlVectorOut(:)
+    logical, intent(in)  :: keepBchemOnly
+    
+    ! Locals:
+    integer :: bmatIndex
+    real(8), pointer :: subVectorIn(:)
+    real(8), pointer :: subVectorOut(:)
+
+    controlVectorOut(:) = 0.0d0
+
+    bmat_loop: do bmatIndex = 1, numBmat
+
+      if ( .not. bmatActive(bmatIndex) ) cycle bmat_loop
+
+      subVectorIn  => cvm_getSubVector(controlVectorIn,  bmatLabelList(bmatIndex))
+      subVectorOut => cvm_getSubVector(controlVectorOut, bmatLabelList(bmatIndex))
+
+      if ( keepBchemOnly ) then
+        if ( trim(bmatTypeList(bmatIndex)) == 'CHM' ) then
+          subVectorOut(:) = subVectorIn(:)
+        end if
+      else
+        if ( trim(bmatTypeList(bmatIndex)) /= 'CHM' ) then
+          subVectorOut(:) = subVectorIn(:)
+        end if
+      end if
+
+    end do bmat_loop
+
+  end subroutine bmat_extractSubvectors
+
+  !--------------------------------------------------------------------------
+  ! bmat_sqrtB
+  !--------------------------------------------------------------------------
+  subroutine bmat_sqrtB(controlVector, cvdim, statevector,  &
+                        useFSOFcst_opt, stateVectorRef_opt, &
+                        numHorizWavebandUsed_opt)
+    !
+    !:Purpose: To transform model state from control-vector space to grid-point
+    !          space.
+    !
+    !
+    implicit none
+
+    ! Arguments:
+    integer                   , intent(in)    :: cvdim                ! control vector dimension
+    real(8)                   , intent(in)    :: controlVector(cvdim) ! control vector
+    type(struct_gsv)          , intent(inout) :: statevector          ! statevector in/out
+    logical,          optional, intent(in)    :: useFSOFcst_opt       ! use FSO
+    type(struct_gsv), optional, intent(in)    :: stateVectorRef_opt   ! optional reference statevector
+    integer,          optional, intent(in)    :: numHorizWavebandUsed_opt ! number of horizontal wavebands to use
 
     ! Locals:
     integer :: bmatIndex
@@ -241,7 +289,7 @@ contains
     type(struct_gsv) :: statevector_temp
     character(len=4), pointer :: varNames(:)
 
-    call utl_tmg_start(50,'--Bmatrix')
+    call rti_tmg_start(50,'--Bmatrix')
 
     !
     !- 1.  Set analysis increment to zero and allocate a temporary statevector
@@ -269,7 +317,7 @@ contains
       case ('HI')
 
         !- 2.1 Time-Mean Homogeneous and Isotropic...
-        call utl_tmg_start(52,'----B_HI_TL')
+        call rti_tmg_start(52,'----B_HI_TL')
         if ( globalGrid ) then
           call bhi_bsqrt( subVector,        &  ! IN
                           statevector_temp, &  ! OUT
@@ -279,35 +327,37 @@ contains
                            statevector_temp, &  ! OUT
                            stateVectorRef_opt ) ! IN
         end if
-        call utl_tmg_stop(52)
+        call rti_tmg_stop(52)
 
       case ('CHM')
 
         !- 2.2  Static (Time-Mean Homogeneous and Isotropic) covariances for constituents
-        call utl_tmg_start(68,'----B_CHM_TL')
+        call rti_tmg_start(68,'----B_CHM_TL')
         if ( globalGrid ) then
           call bchm_bsqrt( subVector,        &  ! IN
                            statevector_temp, &  ! OUT
                            stateVectorRef_opt ) ! IN
         end if
-        call utl_tmg_stop(68)
+        call rti_tmg_stop(68)
 
       case ('DIFF')
 
         !- 2.3 Covariances modelled using a diffusion operator.
-        call utl_tmg_start(66,'----B_DIFF_TL')
+        call rti_tmg_start(66,'----B_DIFF_TL')
         call bdiff_bsqrt( subVector,       & ! IN
                           statevector_temp ) ! OUT
-        call utl_tmg_stop(66)
+        call rti_tmg_stop(66)
 
       case ('ENS')
 
         !- 2.4 Flow-dependent Ensemble-Based
-        call utl_tmg_start(57,'----B_ENS_TL')
+        call rti_tmg_start(57,'----B_ENS_TL')
         call ben_bsqrt( bmatInstanceID(bmatIndex), subVector, & ! IN
                         statevector_temp,                     & ! OUT
-                        useFSOFcst_opt, stateVectorRef_opt )    ! IN
-        call utl_tmg_stop(57)
+                        useFSOFcst_opt, stateVectorRef_opt,   & ! IN
+                        numHorizWavebandUsed_opt )              ! IN
+
+        call rti_tmg_stop(57)
 
       end select
 
@@ -321,7 +371,7 @@ contains
 
     call gsv_deallocate( statevector_temp )
 
-    call utl_tmg_stop(50)
+    call rti_tmg_stop(50)
 
   end subroutine bmat_sqrtB
 
@@ -329,7 +379,8 @@ contains
   ! bmat_sqrtBT
   !--------------------------------------------------------------------------
   subroutine bmat_sqrtBT(controlVector, cvdim, statevector,  &
-                         useFSOFcst_opt, stateVectorRef_opt)
+                         useFSOFcst_opt, stateVectorRef_opt, &
+                         numHorizWavebandUsed_opt)
     !
     !:Purpose: To transform model state from grid-point space to
     !          error-covariance space.
@@ -337,11 +388,13 @@ contains
     implicit none
 
     ! Arguments:
-    integer ,                   intent(in)    :: cvdim
-    real(8) ,                   intent(inout) :: controlVector(cvdim)
-    type(struct_gsv),           intent(in)    :: statevector
-    logical,optional,           intent(in)    :: useFSOFcst_opt
-    type(struct_gsv), optional, intent(in)    :: stateVectorRef_opt
+    integer,                    intent(in)    :: cvdim                ! control vector dimension
+    real(8),                    intent(inout) :: controlVector(cvdim) ! control vector
+    type(struct_gsv),           intent(in)    :: statevector          ! statevector in/out
+    logical,          optional, intent(in)    :: useFSOFcst_opt       ! use FSO
+    type(struct_gsv), optional, intent(in)    :: stateVectorRef_opt   ! optional reference statevector
+    integer,          optional, intent(in)    :: numHorizWavebandUsed_opt ! number of horizontal wavebands to use
+
 
     ! Locals:
     integer :: bmatIndex
@@ -349,7 +402,7 @@ contains
     type(struct_gsv) :: statevector_temp
     character(len=4), pointer :: varNames(:)
 
-    call utl_tmg_start(50,'--Bmatrix')
+    call rti_tmg_start(50,'--Bmatrix')
 
     nullify(varNames)
     call gsv_varNamesList(varNames, statevector)
@@ -375,36 +428,38 @@ contains
       case ('ENS')
 
         !- 2.1 Flow-dependent Ensemble-Based
-        call utl_tmg_start(61,'----B_ENS_AD')
+        call rti_tmg_start(61,'----B_ENS_AD')
 
         call ben_bsqrtad( bmatInstanceID(bmatIndex), statevector_temp, &  ! IN
                           subVector,                                   &  ! OUT
-                          useFSOFcst_opt, stateVectorRef_opt )            ! IN
-        call utl_tmg_stop(61)
+                          useFSOFcst_opt, stateVectorRef_opt,          &  ! IN
+                          numHorizWavebandUsed_opt )                      ! IN
+
+        call rti_tmg_stop(61)
 
       case ('DIFF')
 
         !- 2.2 Covariances modelled using a diffusion operator.
-        call utl_tmg_start(67,'----B_DIFF_AD')
+        call rti_tmg_start(67,'----B_DIFF_AD')
         call bdiff_bsqrtad( statevector_temp, & ! IN
                             subVector )         ! OUT
-        call utl_tmg_stop(67)
- 
+        call rti_tmg_stop(67)
+
       case ('CHM')
 
         !- 2.3  Static (Time-Mean Homogeneous and Isotropic) covariances for constituents
-        call utl_tmg_start(69,'----B_CHM_AD')
+        call rti_tmg_start(69,'----B_CHM_AD')
         if ( globalGrid ) then
           call bchm_bsqrtad( statevector_temp, &  ! IN
                              subVector,        &  ! OUT
                              stateVectorRef_opt ) ! IN
         end if
-        call utl_tmg_stop(69)
+        call rti_tmg_stop(69)
 
       case ('HI')
 
         !- 2.4 Time-Mean Homogeneous and Isotropic...
-        call utl_tmg_start(53,'----B_HI_AD')
+        call rti_tmg_start(53,'----B_HI_AD')
         if ( globalGrid ) then
           call bhi_bsqrtad( statevector_temp, &  ! IN
                             subVector,        &  ! OUT
@@ -414,7 +469,7 @@ contains
                               subVector,        &  ! OUT
                               stateVectorRef_opt ) ! IN
         end if
-        call utl_tmg_stop(53)
+        call rti_tmg_stop(53)
 
       end select
 
@@ -422,18 +477,18 @@ contains
 
     call gsv_deallocate( statevector_temp )
 
-    call utl_tmg_stop(50)
+    call rti_tmg_stop(50)
 
   end subroutine bmat_sqrtBT
 
   !--------------------------------------------------------------------------
   ! bmat_finalize
   !--------------------------------------------------------------------------
-  subroutine bmat_finalize()   
+  subroutine bmat_finalize()
     !
     !:Purpose: To release memory used by B matrices.
     !
-    implicit none 
+    implicit none
 
     call bhi_finalize()
     call ben_finalize()
@@ -446,7 +501,7 @@ contains
   !--------------------------------------------------------------------------
   ! bmat_reduceToMPILocal
   !--------------------------------------------------------------------------
-  subroutine bmat_reduceToMPILocal(cv_mpilocal,cv_mpiglobal)    
+  subroutine bmat_reduceToMPILocal(cv_mpilocal,cv_mpiglobal)
     !
     !:Purpose: To distribute MPI_global control vector from task 0 to all tasks
     !          where the arguments are real(8)'s
@@ -556,7 +611,7 @@ contains
       case ('DIFF')
 
         !- 2.3 Covariances modelled using a diffusion operator.
-        call utl_abort('bmat_reduceToMPILocal_r4: not yet implemented for bMatrixDiff')
+        call rti_abort('bmat_reduceToMPILocal_r4: not yet implemented for bMatrixDiff')
         !call bdiff_reduceToMPILocal_r4( subVector_mpilocal, subVector_mpiglobal )
 
       case ('ENS')

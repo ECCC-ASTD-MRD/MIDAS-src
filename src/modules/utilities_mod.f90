@@ -6,7 +6,9 @@ module utilities_mod
   !
   use mpi_f08 ! this is the Fortran 2008 MPI library module
   use netcdf
+  use rmn_fst98
   use clibInterfaces_mod
+  use runtimeInfo_mod
   use randomNumber_mod
   use mathPhysConstants_mod
 
@@ -15,26 +17,20 @@ module utilities_mod
   private
 
   ! Public procedures
-  public :: utl_readNml, utl_flnml, utl_flnml_static
-  public :: utl_fstlir,  utl_fstlir_r4, utl_fstecr
+  public :: utl_readNml, utl_flnml, utl_flnml_static, utl_isNamelistPresent
+  public :: utl_fstlir,  utl_fstlir_r4, utl_fstecr, utl_readFstField
   public :: utl_unitConvMultFactor_r8, utl_unitConvMultFactor_r4
-  public :: utl_matSqrt, utl_matInverse, utl_eigenDecomp, utl_fastInverse
-  public :: utl_pseudo_inverse, utl_fastMatMul
-  public :: utl_writeStatus, utl_getfldprm, utl_abort
-  public :: utl_printTime
+  public :: utl_getfldprm
   public :: utl_open_asciifile, utl_stnid_equal, utl_resize, utl_str
-  public :: utl_get_stringId, utl_get_Id, utl_isNamelistPresent
-  public :: utl_readFstField
+  public :: utl_get_stringId, utl_get_Id
   public :: utl_reAllocate
-  public :: utl_heapsort2d
-  public :: utl_heapsort1d
+  public :: utl_heapsort1d, utl_heapsort2d
   public :: utl_isEqual
   public :: utl_combineString, utl_splitString, utl_removeEmptyStrings
   public :: utl_stringArrayToIntegerArray, utl_parseColumns
-  public :: utl_copyFile, utl_findloc, utl_findlocs
+  public :: utl_findloc, utl_findlocs, utl_medianIndex
   public :: utl_randomOrderInt, utl_cosDegrees
-  public :: utl_tmg_start, utl_tmg_stop, utl_medianIndex
-  public :: utl_fileType, utl_checkNetCDFstatus
+  public :: utl_copyFile, utl_fileType, utl_checkNetCDFstatus
   public :: utl_varPresentInNetcdfFile
 
   ! module interfaces
@@ -49,7 +45,7 @@ module utilities_mod
     module procedure utl_resize_3d_real
   end interface utl_resize
 
-  ! interface for conversion to a left-justified string (useful for calls to utl_abort)
+  ! interface for conversion to a left-justified string (useful for calls to rti_abort)
   interface utl_str
     module procedure utl_int2str
     module procedure utl_float2str
@@ -107,7 +103,7 @@ module utilities_mod
 
 contains
 
-  subroutine utl_readNml()
+  subroutine utl_readNml(fileMandatory_opt)
     !
     !:Purpose: Read the namelist files into strings for quicker access.
     !
@@ -117,20 +113,46 @@ contains
     !
     implicit none
 
+    ! Arguments:
+    logical, optional   :: fileMandatory_opt   ! allows to bybpass the absence of `flnml`
+
     ! Locals:
-    integer :: myid, fileSize, ierr, nulnam, positionBeg, positionEnd
-    logical :: fileExists
+    integer       :: myid, fileSize, ierr, nulnam, positionBeg, positionEnd
+    logical       :: fileExists, fileMandatory, isMPIInitialized
+    logical, save :: nmlInitialized = .false.
+
+    if (nmlInitialized) then
+      return
+    else
+      nmlInitialized = .true.
+    end if
+
+    if (present(fileMandatory_opt)) then
+      fileMandatory = fileMandatory_opt
+    else
+      fileMandatory = .true.
+    end if
 
     write(*,*)
     write(*,*) 'utl_readNML: reading namelist files into strings for later use'
 
-    ! We cannot use 'midasMPI_mod' modules variables 'mmpi_myid',
-    ! 'mmpi_myidx' and 'mmpi_myidy' because depending on that module
-    ! would introduce a circular dependency.
-    call mpi_comm_rank(mpi_comm_world, myid, ierr)
+    isMPIInitialized = .false.
+    call mpi_initialized(isMPIInitialized, ierr)
     if ( ierr /= 0 ) then
-      call utl_abort('MPI error raised in mpi_comm_rank called from utl_readNml')
+      call rti_abort('MPI error raised in mpi_initialized called from utl_readNml')
     end if
+
+    if (isMPIInitialized) then
+      ! We cannot use 'midasMPI_mod' modules variables 'mmpi_myid',
+      ! 'mmpi_myidx' and 'mmpi_myidy' because depending on that module
+      ! would introduce a circular dependency.
+      call mpi_comm_rank(mpi_comm_world, myid, ierr)
+      if ( ierr /= 0 ) then
+        call rti_abort('MPI error raised in mpi_comm_rank called from utl_readNml')
+      end if
+    else
+      myid = 0
+    end if ! if (isMPIInitialized)
 
     ! First read the file flnml which must exist
     inquire(file='./flnml', exist=fileExists, size=fileSize)
@@ -148,28 +170,31 @@ contains
       if (myid == 0) then
         write(*,*)
         write(*,*) '============BEGIN CONTENTS OF FLNML================'
-        write(*,*) utl_flnml
+        write(*,'(A)') utl_flnml
         write(*,*) '============END   CONTENTS OF FLNML================'
       end if
-    else
-      call utl_abort('utl_readNml: The file "flnml" is not accessible')
-    end if
 
-    ! Check for and remove comments
-    do
-      positionBeg = index(utl_flnml, '!')
-      if (positionBeg < 1) then
-        ! No (more) comments found
-        exit
-      else
-        ! Found a comment, replace it with blank space
-        do positionEnd = positionBeg, positionBeg+1000
-          if (utl_flnml(positionEnd:positionEnd) == new_line('A')) exit
-        end do
-        positionEnd = positionEnd - 1
-        utl_flnml(positionBeg:PositionEnd) = ' '
+      ! Check for and remove comments
+      do
+        positionBeg = index(utl_flnml, '!')
+        if (positionBeg < 1) then
+          ! No (more) comments found
+          exit
+        else
+          ! Found a comment, replace it with blank space
+          do positionEnd = positionBeg, positionBeg+1000
+            if (utl_flnml(positionEnd:positionEnd) == new_line('A')) exit
+          end do
+          positionEnd = positionEnd - 1
+          utl_flnml(positionBeg:PositionEnd) = ' '
+        end if
+      end do
+    else ! else du `if (fileExists)`
+      if (fileMandatory) then
+        call rti_abort('utl_readNml: The file "flnml" is not accessible')
       end if
-    end do
+
+    end if
 
     ! Second read the file flnml_static which may exist
     inquire(file='./flnml_static', exist=fileExists, size=fileSize)
@@ -188,7 +213,7 @@ contains
       if (myid == 0) then
         write(*,*)
         write(*,*) '============BEGIN CONTENTS OF FLNML_STATIC================'
-        write(*,*) utl_flnml_static
+        write(*,'(A)') utl_flnml_static
         write(*,*) '============END   CONTENTS OF FLNML_STATIC================'
       end if
 
@@ -243,7 +268,6 @@ contains
     ! Locals:
     integer :: key1,key2, ilen, jk1, jk2, jk3, la
     real(4), allocatable :: buffer4(:)
-    integer :: fstluk, fstinf
 
     !     Get field dimensions and allow memory for REAL copy of fld8.
     key1 = fstinf(iun, ni, nj, nk, datev, etiket, &
@@ -295,7 +319,6 @@ contains
     ! Locals:
     integer :: key1,key2, ilen, jk1, jk2, jk3, la
     real(4), allocatable :: buffer_r4(:)
-    integer :: fstluk, fstinf
 
     !     Get field dimensions.
     key1 = fstinf(iun, ni, nj, nk, datev, etiket, &
@@ -360,7 +383,6 @@ contains
     real(4) :: work
     integer :: ikey, jk1, jk2, jk3
     real(4), allocatable :: buffer4(:,:,:)
-    integer :: fstecr
 
     allocate(buffer4(ni,nj,nk))
 
@@ -382,132 +404,6 @@ contains
 
   end function utl_fstecr
 
-  subroutine utl_fastMatMul(AmatrixIn, BmatrixIn, CmatrixOut, &
-                            isATransposed_opt, isBTransposed_opt, isCSymmetric_opt, &
-                            firstDim_opt, lastDim_opt, summationDim_opt)
-    !
-    !:Purpose: Compute matrix multiplication CmatrixOut=AmatrixIn*BmatrixIn
-    !             AmatrixIn  is a matrix MxK
-    !             BmatrixIn  is a matrix KxN
-    !             CmatrixOut is a matrix MxN
-    !
-    !          The matrix dimensions (M, N and K) are usually inferred
-    !          from argument array allocated dimensions but the arrays
-    !          'AmatrixIn', 'BmatrixIn' and 'CmatrixOut' can be larger
-    !          allocated arrays than 'M', 'N' and 'K' in which case
-    !          you have to specify those numbers with arguments:
-    !               firstDim_opt     for M
-    !               lastDim_opt      for N
-    !               summationDim_opt for K
-    !
-    !          If the result matrix is expected to be symmetric, you
-    !          can avoid to do the full matrix multiplication with
-    !          'isCSymmeric_opt = .true.' and compute only the upper
-    !          half of the result matrix.  The lower half will be
-    !          copied from the just computed upper half.
-    implicit none
-
-    ! Arguments:
-    real(8),           intent(in)  :: AmatrixIn(:,:)  ! Input  matrix
-    real(8),           intent(in)  :: BmatrixIn(:,:)  ! Input  matrix
-    real(8),           intent(out) :: CmatrixOut(:,:) ! Output matrix
-    logical, optional, intent(in)  :: isATransposed_opt ! Should the matrix 'AmatrixIn' be transposed before multiplication?
-    logical, optional, intent(in)  :: isBTransposed_opt ! Should the matrix 'BmatrixIn' be transposed before multiplication?
-    logical, optional, intent(in)  :: isCSymmetric_opt  ! Is the result matrix 'CmatrixOut' expected to be symmetric?
-    integer, optional, intent(in)  :: firstDim_opt     ! First  dimension of 'AmatrixIn' or 'CmatrixOut' (defaults to first  dimension of 'CmatrixOut')
-    integer, optional, intent(in)  :: lastDim_opt      ! Second dimension of 'BmatrixIn' or 'CmatrixOut' (defaults to second dimension of 'CmatrixOut')
-    integer, optional, intent(in)  :: summationDim_opt ! Second dimension of 'AmatrixIn' or first dimension of 'BmatrixIn' (defaults to second dimension of 'AmatrixIn')
-
-    ! Locals:
-    integer :: firstDim, lastDim, summationDim
-    integer :: firstDimA, firstDimB, firstDimC
-    integer :: iIndex, jIndex
-    character :: transposeA, transposeB
-    logical :: isCSymmetric
-
-    firstDimA = size(AmatrixIn, 1)
-    firstDimB = size(BmatrixIn, 1)
-    firstDimC = size(CmatrixOut,1)
-
-    if (present(firstDim_opt)) then
-      firstDim = firstDim_opt
-    else
-      firstDim = size(CmatrixOut,1)
-    end if
-
-    if (present(lastDim_opt)) then
-      lastDim = lastDim_opt
-    else
-      lastDim = size(CmatrixOut,2)
-    end if
-
-    ! default value
-    transposeA = 'N'
-    if (present(isATransposed_opt)) then
-      if (isATransposed_opt) then
-        transposeA = 'T'
-      end if
-    end if
-
-    ! default value
-    transposeB = 'N'
-    if (present(isBTransposed_opt)) then
-      if (isBTransposed_opt) then
-        transposeB = 'T'
-      end if
-    end if
-
-    if (present(summationDim_opt)) then
-      summationDim = summationDim_opt
-    else
-      if (transposeA == 'N') then
-         summationDim = size(AmatrixIn,2)
-      else
-         summationDim = size(AmatrixIn,1)
-      end if
-    end if
-
-    if (present(isCSymmetric_opt)) then
-      isCSymmetric = isCSymmetric_opt
-    else
-      isCSymmetric = .false.
-    end if
-
-    call utl_tmg_start(184,'low-level--utl_fastMatMul')
-
-    if (isCSymmetric) then
-      ! https://www.intel.com/content/www/us/en/docs/onemkl/developer-reference-fortran/2025-0/gemmt.html
-      call dgemmt('U', transposeA, transposeB, &
-                   lastDim, summationDim,      & ! N, K
-                   1.0d0,                      & ! alpha
-                   AmatrixIn,  firstDimA,      & ! A
-                   BmatrixIn,  firstDimB,      & ! B
-                   0.0d0,                      & ! beta
-                   CmatrixOut, firstDimC)        ! C
-
-      ! Copy upper triangle to lower triangle (symmetric matrix)
-      !$OMP PARALLEL DO PRIVATE (iIndex,jIndex)
-      do jIndex = 1, lastDim
-        do iIndex = jIndex+1, lastDim
-          CmatrixOut(iIndex,jIndex) = CmatrixOut(jIndex,iIndex)
-        end do
-      end do
-      !$OMP END PARALLEL DO
-    else
-      ! https://www.netlib.org/lapack/explore-html/dd/d09/group__gemm_ga1e899f8453bcbfde78e91a86a2dab984.html#ga1e899f8453bcbfde78e91a86a2dab984
-      call dgemm(transposeA, transposeB, &
-                 firstDim, lastDim, summationDim, & ! M, N, K
-                 1.0d0,                  & ! alpha
-                 AmatrixIn,  firstDimA,  & ! A
-                 BmatrixIn,  firstDimB,  & ! B
-                 0.0d0,                  & ! beta
-                 CmatrixOut, firstDimC)    ! C
-    end if
-
-    call utl_tmg_stop(184)
-
-  end subroutine utl_fastMatMul
-
   !--------------------------------------------------------------------------
   ! utl_unitConvMultFactor_r4
   !--------------------------------------------------------------------------
@@ -525,7 +421,7 @@ contains
     real(4) :: multFactor
 
     if (trim(direction) /= 'toFSTfile' .and. trim(direction) /= 'fromFSTfile' ) then
-      call utl_abort('utl_unitConvMultFactor: invalid direction ' // direction )
+      call rti_abort('utl_unitConvMultFactor: invalid direction ' // direction )
     end if
 
     ! Multiplicative factor for data conversion
@@ -579,7 +475,7 @@ contains
     real(8) :: multFactor
 
     if (trim(direction) /= 'toFSTfile' .and. trim(direction) /= 'fromFSTfile' ) then
-      call utl_abort('utl_unitConvMultFactor: invalid direction ' // direction )
+      call rti_abort('utl_unitConvMultFactor: invalid direction ' // direction )
     end if
 
     ! Multiplicative factor for data conversion
@@ -616,555 +512,8 @@ contains
 
   end function utl_unitConvMultFactor_r8
 
-  subroutine utl_matsqrt(matrix, rank, exponentSign, printInformation_opt )
-    !
-    !:Purpose: Calculate square root of an error covariance matrix
-    !
-    implicit none
-
-    ! Arguments:
-    integer,           intent(in)    :: rank
-    real(8),           intent(inout) :: matrix(rank,rank)
-    real(8),           intent(in)    :: exponentSign
-    logical, optional, intent(in)    :: printInformation_opt ! switch to print be more verbose
-
-    ! Locals:
-    real(8), allocatable :: eigenValues(:)
-    real(8), allocatable :: work(:)
-    real(8), allocatable :: eigenVectors(:,:)
-    integer :: sizework, info, index, index1, index2
-    logical :: printInformation
-
-    if (present(printInformation_opt)) then
-       printInformation = printInformation_opt
-    else
-       printInformation = .false.
-    end if
-
-    if (printInformation) then
-      write(*,*)
-      write(*,*) 'utl_matsqrt: Starting...'
-    end if
-
-    sizework = 64 * rank
-    allocate(work(sizework))
-
-    allocate(eigenValues (rank))
-    allocate(eigenVectors(rank,rank))
-
-    !- Calculate EigenVectors (V) and EigenValues (D) of B matrix
-    eigenVectors(:,:) = matrix(:,:)
-
-    call dsyev('V','U',rank,   & ! IN
-               eigenVectors,   & ! INOUT
-               rank,           & ! IN
-               eigenValues,    & ! OUT
-               work, sizework, & ! IN
-               info )            ! OUT
-
-    if ( info /= 0 ) then
-      write(*,*)
-      write(*,*) 'dsyev: ',info
-      call utl_abort('utl_matsqrt: DSYEV failed!')
-    end if
-
-    if (printInformation) then
-      write(*,*)
-      write(*,'(1x,"Original EIGEN VALUES: ")')
-      write(*,'(1x,10f7.3)') (eigenValues(index),index=1,rank)
-      if (exponentSign < 0.d0) then
-        write(*,*)
-        write(*,'(A,1x,e14.6)') "Condition number:", &
-             maxval(eigenValues(:))/minval(eigenValues(:))
-      end if
-    end if
-
-    !- Calculate Matrix^0.5 = V D^0.5 V^t
-    where(eigenValues(:) < 0.d0)
-      eigenValues = 0.d0
-    end where
-
-    eigenValues(:) = eigenValues(:)**(0.5d0*exponentSign)
-
-    do index1 = 1, rank
-      do index2 = 1, rank
-        matrix(index1,index2) = sum ( eigenVectors (index1,1:rank)   &
-                                    * eigenVectors (index2,1:rank)   &
-                                    * eigenValues(1:rank) )
-      end do
-    end do
-
-    deallocate(eigenVectors)
-    deallocate(eigenValues)
-    deallocate(work)
-
-    if (printInformation) then
-      write(*,*)
-      write(*,*) 'utl_matsqrt: Ending...'
-    end if
-
-  end subroutine utl_matsqrt
-
-  !--------------------------------------------------------------------------
-  ! utl_matInverse
-  !--------------------------------------------------------------------------
-  subroutine utl_matInverse(matrix, rank, inverseSqrt_opt, printInformation_opt, &
-                            eigenValueRelThreshold_opt)
-    !
-    !:Purpose: Calculate the inverse of a covariance matrix
-    !          and, optionally, also the inverse square-root.
-    !
-    implicit none
-
-    ! Arguments:
-    integer,           intent(in)    :: rank                 ! order of the matrix
-    real(8),           intent(inout) :: matrix(:,:)          ! on entry, the original matrix; on exit, the inverse
-    real(8), optional, intent(inout) :: inverseSqrt_opt(:,:) ! if present, the inverse sqrt matrix on exit
-    real(8), optional, intent(in)    :: eigenValueRelThreshold_opt
-    logical, optional, intent(in)    :: printInformation_opt ! switch to print be more verbose
-
-    ! Locals:
-    integer :: index1, index2, info, sizework
-    real(8) :: sizework_r8(1), eigenValueMin
-    real(8), allocatable :: work(:), eigenVectors(:,:), eigenValues(:)
-    logical :: printInformation
-
-    call utl_tmg_start(180,'low-level--utl_matInverse')
-
-    if (present(printInformation_opt)) then
-      printInformation = printInformation_opt
-    else
-      printInformation = .false.
-    end if
-
-    if (printInformation) then
-      write(*,*)' utl_matInvers: Inverse matrix of a symmetric matrix'
-    end if
-
-    ! 1. Computation of eigenvalues and eigenvectors
-
-    allocate(eigenVectors(rank,rank))
-    allocate(eigenValues(rank))
-
-    do index2=1,rank
-      do index1=1,rank
-        eigenVectors(index1,index2)=matrix(index1,index2)
-      end do
-    end do
-
-    ! query the size of the 'work' vector by calling 'DSYEV' with 'sizework=-1'
-    sizework = -1
-    info = -1
-    call dsyev('V','U',rank, eigenVectors, rank, eigenValues, sizework_r8, sizework, info)
-
-    ! compute the eigenvalues
-    sizework=int(sizework_r8(1))
-    allocate(work(sizework))
-    call dsyev('V','U',rank, eigenVectors,rank, eigenValues, work, sizework, info)
-    deallocate(work)
-
-    if (printInformation) then
-      write(*,'(1x,"Original eigen values: ")')
-      write(*,'(1x,10f7.3)') (eigenValues(index1),index1=1,rank)
-
-      if(minval(eigenValues) > 1.0d-10) then
-        write(*,'(A,1x,e14.6)') "Condition number:", &
-             maxval(eigenValues)/minval(eigenValues)
-      end if
-    end if
-
-    ! 2.  Take inverse of eigenvalues
-
-    if (present(eigenValueRelThreshold_opt)) then
-      eigenValueMin = eigenValueRelThreshold_opt*maxval(eigenValues(1:rank))
-    else
-      eigenValueMin = 1.0d-10
-    end if
-
-    do index1=1,rank
-      if(eigenValues(index1) > eigenValueMin) then
-        eigenValues(index1)= 1.0d0/eigenValues(index1)
-      else
-        write(*,*) 'utl_matInverse: WARNING eigenvalue is too small = ', index1, eigenValues(index1)
-        eigenValues(index1) = 0.0d0
-      end if
-    end do
-
-    if (printInformation) then
-      write(*,'(1x,"Inverse of original eigen values: ")')
-      write(*,'(1x,10f7.3)') (eigenValues(index1),index1=1,rank)
-    end if
-
-    ! 3.  Compute the inverse matrix
-
-    do index2 = 1, rank
-      do index1 = 1, rank
-        matrix(index1,index2) = sum ( eigenVectors (index1,1:rank)   &
-                                    * eigenVectors (index2,1:rank)   &
-                                    * eigenValues(1:rank) )
-      end do
-    end do
-
-    ! 4.  If requested, computed the inverse square-root also
-
-    if (present(inverseSqrt_opt)) then
-      do index1=1,rank
-        if(eigenValues(index1) > 1.0d-10) then
-          eigenValues(index1)= sqrt(eigenValues(index1))
-        else
-          eigenValues(index1) = 0.0d0
-        end if
-      end do
-      do index2 = 1, rank
-        do index1 = 1, rank
-          inverseSqrt_opt(index1,index2) = sum ( eigenVectors (index1,1:rank)   &
-                                               * eigenVectors (index2,1:rank)   &
-                                               * eigenValues(1:rank) )
-        end do
-      end do
-    end if
-
-    ! 5. Deallocate local arrays
-    deallocate(eigenVectors,eigenValues)
-
-    if (printInformation) then
-      write(*,*) 'utl_matInverse: done'
-      write(*,*) ' '
-    end if
-
-    call utl_tmg_stop(180)
-
-  end subroutine utl_matInverse
-
-  !--------------------------------------------------------------------------
-  ! utl_eigenDecomp
-  !--------------------------------------------------------------------------
-  subroutine utl_eigenDecomp(matrix, eigenValues, eigenVectors, tolerance, numReturned, printInformation_opt)
-    !
-    !:Purpose: Calculate eigenValues/Vectors and return only those with eigenValues
-    !          whose magnitude is greater than the specified tolerance.
-    !
-    implicit none
-
-    ! Arguments:
-    real(8),           intent(in)  :: matrix(:,:)          ! on entry, the original matrix; on exit, the inverse
-    real(8),           intent(out) :: eigenValues(:)       ! computed eigenValues
-    real(8),           intent(out) :: eigenVectors(:,:)    ! computed eigenVectors
-    real(8),           intent(in)  :: tolerance            ! threshold for eigenValue magnitude to be returned
-    integer,           intent(out) :: numReturned          ! number of eigenValues/Vectors returned
-    logical, optional, intent(in)  :: printInformation_opt ! switch to print be more verbose
-
-    ! Locals:
-    integer :: rank, index1, index2, info, sizework
-    real(8) :: sizework_r8(1)
-    real(8), allocatable :: work(:), eigenVectorsOrig(:,:), eigenValuesOrig(:)
-    logical :: printInformation
-
-    if (present(printInformation_opt)) then
-      printInformation = printInformation_opt
-    else
-      printInformation = .false.
-    end if
-
-    if (printInformation) then
-      write(*,*)' utl_eigenDecomp: Eigen decomposition of a symmetric matrix'
-    end if
-
-    !     1. Computation of eigenvalues and eigenvectors
-
-    rank = size(matrix,1)
-    allocate(eigenVectorsOrig(rank,rank))
-    allocate(eigenValuesOrig(rank))
-
-    do index2 = 1, rank
-      do index1 = 1, rank
-        eigenVectorsOrig(index1,index2)=matrix(index1,index2)
-      end do
-    end do
-
-    ! Query the size of the 'work' vector by calling 'DSYEV' with 'sizework=-1'
-    sizework = -1
-    info = -1
-    call dsyev('V', 'U', rank, eigenVectorsOrig, rank, eigenValuesOrig,  &
-               sizework_r8, sizework, info)
-
-    ! Compute the eigenvalues/vectors
-    sizework = int(sizework_r8(1))
-    allocate(work(sizework))
-    call dsyev('V', 'U', rank, eigenVectorsOrig, rank, eigenValuesOrig,  &
-               work, sizework, info)
-    deallocate(work)
-
-    if (printInformation) then
-      write(*,'(1x,"Original eigen values: ")')
-      write(*,'(1x,10f7.3)') (eigenValuesOrig(index1),index1=1,rank)
-
-      if(minval(eigenValuesOrig) > tolerance) then
-        write(*,'(A,1x,e14.6)') "Condition number:", &
-             maxval(eigenValuesOrig)/minval(eigenValuesOrig)
-      end if
-    end if
-
-    !     2.  Determine which eigen values/vectors to return
-
-    numReturned = 0
-    do index1 = rank, 1, -1
-      if (eigenValuesOrig(index1) > tolerance) then
-        numReturned = numReturned + 1
-      else
-        exit
-      end if
-    end do
-
-    if (printInformation) then
-      write(*,*) 'Number of eigen values returned =', numReturned, ' out of', rank
-    end if
-
-    !     3.  Copy eigenValues/Vectors into output arrays with reversed order
-
-    do index1 = 1, numReturned
-      ! And set negative values to zero
-      eigenValues(index1) = max(0.0D0,eigenValuesOrig(rank-index1+1))
-    end do
-    do index1 = numReturned+1, rank
-      eigenValues(index1) = 0.0D0
-    end do
-
-    do index2 = 1, numReturned
-      do index1 = 1, rank
-        eigenVectors(index1,index2) = eigenVectorsOrig(index1,rank-index2+1)
-      end do
-    end do
-    do index2 = numReturned+1, rank
-      do index1 = 1, rank
-        eigenVectors(index1,index2) = 0.0D0
-      end do
-    end do
-
-    !     4. Deallocate local arrays
-    deallocate(eigenVectorsOrig,eigenValuesOrig)
-
-    if (printInformation) then
-      write(*,*) 'utl_eigenDecomp: done'
-      write(*,*) ' '
-    end if
-
-  end subroutine utl_eigenDecomp
-
-  !-----------------------------------------
-  ! utl_fastInverse
-  !-----------------------------------------
-  subroutine utl_fastInverse(inputMatrix, inverse)
-    !
-    !:Purpose: for fast computation of matrix inverse using LU decomposition
-    !
-    implicit none
-
-    ! Arguments:
-    real(8),           intent(in)  :: inputMatrix(:,:)   ! Input Matrix
-    real(8),           intent(out) :: inverse(:,:)       ! its inverse
-
-    ! Locals:
-    integer :: info, lwork, lineDim, columnDim
-    real(8), allocatable :: work(:)
-    integer, allocatable :: pivot(:)
-
-    lineDim = size(inputMatrix, dim=1)
-    columnDim = size(inputMatrix, dim=2)
-    if (lineDim /= columnDim) then
-      call utl_abort('utl_fastInverse: the input matrix should be square !')
-    end if
-
-    inverse(1:lineDim,1:columnDim) = inputMatrix(:,:)
-
-    allocate(pivot(lineDim))
-    call dgetrf(lineDim, lineDim, inverse, columnDim, pivot, info)
-    if (info < 0) then
-      call utl_abort('utl_fastInverse: invalid value for parameter ' // utl_str(-info) // ' in lapack subroutine dgetrf')
-    else if (info > 0) then
-      call utl_abort('utl_fastInverse: in dgetrf the U matrix is exactly singular ' // utl_str(info) )
-    end if
-
-    lwork = -1
-    allocate(work(1))
-    !first call to query work array work size
-    call dgetri(columnDim, inverse, columnDim, pivot, work, lwork, info)
-    lwork = int(work(1))
-    call utl_reallocate(work, lwork)
-    call dgetri(columnDim, inverse, columnDim, pivot, work, lwork, info)
-    if (info < 0) then
-      call utl_abort('utl_fastInverse: invalid value for parameter ' // utl_str(-info) // ' in lapack subroutine dgetri')
-    else if (info > 0) then
-      call utl_abort('utl_fastInverse: in dgetri singular matrix' // utl_str(info) )
-    end if
-
-    deallocate(work)
-    deallocate(pivot)
-
-  end subroutine utl_fastInverse
-
-
-  !-----------------------------------------
-  ! utl_pseudo_inverse
-  !-----------------------------------------
-  subroutine utl_pseudo_inverse(inputMatrix, pseudoInverse, threshold_opt)
-    !
-    !:Purpose: to calculate the More-Penrose pseudo inverse of the matrix inputMatrix
-    !
-    implicit none
-
-    ! Arguments:
-    real(8),           intent(in)  :: inputMatrix(:,:)   ! Input Matrix
-    real(8),           intent(out) :: pseudoInverse(:,:) ! its Moore Penrose Pseudo-Inverse
-    real(8), optional, intent(in)  :: threshold_opt
-
-    ! Locals:
-    real(8), allocatable :: copyMatrix(:,:), leftSingularVector(:,:), rightSingularVectorT(:,:)
-    real(8), allocatable :: singularValues(:)
-    integer :: info, lwork, lineIndex
-    integer :: lineDim, columnDim, minDim
-    real(8) :: thresh
-    real(8), allocatable :: work(:)
-    character(len=80) :: errorMessage
-
-    lineDim = size(inputMatrix, dim=1)
-    columnDim = size(inputMatrix, dim=2)
-    minDim = min(lineDim, columnDim)
-
-    allocate( copyMatrix(lineDim,columnDim), leftSingularVector(lineDim,lineDim) )
-    allocate( rightSingularVectorT(columnDim,columnDim), singularValues(minDim) )
-
-    copyMatrix(:,:) = inputMatrix(:,:) ! Work with a copy because copyMatrix will be overwriten
-    lwork = max(10000, max(1, 3 * min(lineDim,columnDim) + max(lineDim,columnDim), 5 * minDim ))
-    allocate(work(lwork))
-    call dgesvd("A", "A", lineDim, columnDim, copyMatrix, lineDim, singularValues, &
-         leftSingularVector, lineDim, rightSingularVectorT, columnDim, work, lwork, info )
-
-    if (info /= 0) then
-      write(errorMessage,*) "utl_pseudo_inverse: Problem in DGESVD ! ",info
-      call utl_abort(errorMessage)
-    end if
-
-    deallocate(work)
-
-    if (present(threshold_opt)) then
-      thresh = threshold_opt
-    else
-      !according to wikipedia... as in matlab or numpy
-      thresh = epsilon(thresh) * max(lineDim, columnDim) * maxval(singularValues)
-    end if
-    print *,"utl_pseudo_inverse: threshold= ",thresh
-
-    pseudoInverse(:,:)=0.d0
-    do lineIndex = 1, minDim
-      If (singularValues(lineIndex) > thresh) then
-        pseudoInverse(lineIndex,:) = ( 1.d0 / singularValues(lineIndex) ) * leftSingularVector(:,lineIndex)
-      end if
-    end do
-
-    pseudoInverse = matmul( transpose(rightSingularVectorT), pseudoInverse)
-
-    deallocate( singularValues, rightSingularVectorT )
-    deallocate( leftSingularVector, copyMatrix )
-
-  end subroutine utl_pseudo_inverse
-
-  !--------------------------------------------------------------------------
-  ! utl_writeStatus
-  !--------------------------------------------------------------------------
-  subroutine utl_writeStatus(cmsg)
-    implicit none
-
-    ! Arguments:
-    character(len=*), intent(in) :: cmsg
-
-    ! Locals:
-    INTEGER :: iulstatus,fnom,fclos, ierr
-    character(len=22):: clmsg
-
-    clmsg='VAR3D_STATUS='//cmsg
-    iulstatus = 0
-    IERR =  FNOM(iulstatus,'VAR3D_STATUS.dot','SEQ+FMT',0)
-    rewind (iulstatus)
-    WRITE(iulstatus,'(a22)') clmsg
-    ierr = fclos(iulstatus)
-
-  end subroutine utl_writeStatus
-
-  !--------------------------------------------------------------------------
-  ! utl_printTime
-  !--------------------------------------------------------------------------
-  subroutine utl_printTime(reset_opt)
-    !
-    !:Purpose: Print the elapsed time in the listing. Use of the optional
-    !          argument `reset_opt=.true.` resets the accumulator to zero.
-    !
-    implicit none
-
-    ! Arguments:
-    logical, optional, intent(in) :: reset_opt ! Allow user to reset the accumulator
-
-    ! Locals:
-    real(8), save :: startTime = -1.0d0
-    real(8), save :: accumulatedStart = -1.0d0
-    real(8), save :: previousTime = -1.0d0
-    real(8)       :: currentTime, omp_get_wtime
-    logical, save :: firstCall = .true.
-    logical       :: reset
-    character(len=8)  :: dateString
-    character(len=10) :: timeString
-
-    if (present(reset_opt)) then
-      reset = reset_opt
-    else
-      reset = .false.
-    end if
-
-    currentTime = omp_get_wtime()
-
-    if (startTime < 0.0d0) then
-      startTime = currentTime
-    end if
-
-    if (previousTime < 0.0d0) then
-      previousTime = currentTime
-    end if
-
-    if (accumulatedStart < 0.0d0 .or. reset) then
-      accumulatedStart = currentTime
-    end if
-
-    ! Also get the actual date and time
-    call date_and_time(dateString, timeString)
-
-    if (firstCall) then
-      write(*,'(A,A)') &
-           ' utl_printTime: '//dateString//' '//timeString(1:2)//'h '//timeString(3:4)//'m '//timeString(5:10)//'s, ', &
-           'First call, counters initialized'
-    end if
-
-    if (reset .and. .not.firstCall) then
-      write(*,'(A,A)') &
-           ' utl_printTime: '//dateString//' '//timeString(1:2)//'h '//timeString(3:4)//'m '//timeString(5:10)//'s, ', &
-           'Accumulator reset'
-    end if
-
-    if (.not. firstCall) then
-      write(*,'(A,A,f10.4,A,A,f10.4,A,A,f10.4,A)') &
-           ' utl_printTime: '//dateString//' '//timeString(1:2)//'h '//timeString(3:4)//'m '//timeString(5:10)//'s, ', &
-                          'deltaT = ', (currentTime - previousTime), ' s, ', &
-                          'accumT = ', (currentTime - accumulatedStart), ' s, ', &
-                          'totalT = ', (currentTime - startTime), ' s'
-    end if
-
-    previousTime = currentTime
-    firstCall = .false.
-
-  end subroutine utl_printTime
-
-
   subroutine utl_getfldprm(kip1s,kip2,kip3,knlev,cdetiket,cdtypvar,kgid, &
-                           cdvar,kstampv,knmaxlev,kinmpg,kip1style,kip1kind, &
+                           cdvar,knmaxlev,kinmpg,kip1style,kip1kind, &
                            ktrials,koutmpg)
     !
     !:Purpose:  Get 3D grid parameters for a specific trial field
@@ -1174,7 +523,6 @@ contains
     implicit none
 
     ! Arguments:
-    integer,          intent(out) :: kstampv
     integer,          intent(in)  :: knmaxlev
     integer,          intent(out) :: knlev
     integer,          intent(out) :: kgid
@@ -1187,26 +535,25 @@ contains
     integer,          intent(out) :: koutmpg
     integer,          intent(in)  :: kinmpg(ktrials)
     character(len=*), intent(out) :: cdtypvar
-    character(len=*), intent(out) :: cdvar
+    character(len=*), intent(in)  :: cdvar
     character(len=*), intent(out) :: cdetiket
 
     ! Locals:
-    integer :: fstinl,fstprm,ezqkdef,newdate
-    integer :: ini,inj,ink,jlev,ier
+    integer :: k,ini,inj,ink,jlev,ier
     integer :: idateo, idateo2, idatyp, idatyp2, ideet, ideet2, idltf
     integer :: iextra1, iextra2, iextra3, iig12, iig22
     integer :: iig32, iig42, ilng, inbits,iig1,iig2,iig3,iig4
-    integer :: inpas,inpas2, iswa, iubc, iip2, iip3
-    integer :: ipmode,idate2,idate3,idatefull
-    integer :: k,ier1
+    integer :: ipmode,inpas,inpas2, iswa, iubc, iip2, iip3
     real(4) :: zlev_r4
     character(len=12) :: cletiket
-    character(len=4) :: clnomvar
-    character(len=3) :: clnomvar_3
-    character(len=2) :: cltypvar
-    character(len=1) :: clgrtyp2,clgrtyp,clstring
+    character(len=4)  :: clnomvar
+    character(len=3)  :: clnomvar_3
+    character(len=2)  :: cltypvar
+    character(len=1)  :: clgrtyp2,clgrtyp,clstring
     logical :: llflag
     integer :: ikeys(knmaxlev)
+    ! external definitions
+    integer, external :: ezqkdef
 
     knlev = 0
 
@@ -1225,22 +572,19 @@ contains
        end if
        !
        if(knlev > 0 ) then
-          ier1   = newdate(kstampv,idate2,idate3,-3)
-
-          idatefull = idate2*100 + idate3/1000000
-          idateo = -9999
-          ideet = -9999
-          inpas = -9999
+          idateo = MPC_missingValue_INT
+          ideet = MPC_missingValue_INT
+          inpas = MPC_missingValue_INT
           cdetiket = '-9999999'
           clgrtyp = '-'
-          kip2 = -9999
-          kip3 = -9999
+          kip2 = MPC_missingValue_INT
+          kip3 = MPC_missingValue_INT
           cdtypvar = '-'
-          idatyp = -9999
-          iig1 = -9999
-          iig2 = -9999
-          iig3 = -9999
-          iig4 = -9999
+          idatyp = MPC_missingValue_INT
+          iig1 = MPC_missingValue_INT
+          iig2 = MPC_missingValue_INT
+          iig3 = MPC_missingValue_INT
+          iig4 = MPC_missingValue_INT
           llflag = .true.
           koutmpg = kinmpg(k)
           exit
@@ -1253,20 +597,20 @@ contains
                ink,inbits,idatyp2, kip1s(jlev),iip2, iip3, &
                cltypvar,clnomvar,cletiket,clgrtyp2, iig12, iig22,iig32 &
                ,iig42,iswa,ilng,idltf,iubc,iextra1, iextra2, iextra3)
-          llflag = (llflag.and.(idateo.eq.idateo2.or.idateo.eq.-9999))
-          llflag = (llflag.and.(ideet.eq.ideet2.or.ideet.eq.-9999))
-          llflag = (llflag.and.(inpas.eq.inpas2.or.inpas.eq.-9999))
+          llflag = (llflag.and.(idateo.eq.idateo2.or.idateo.eq.MPC_missingValue_INT))
+          llflag = (llflag.and.(ideet.eq.ideet2.or.ideet.eq.MPC_missingValue_INT))
+          llflag = (llflag.and.(inpas.eq.inpas2.or.inpas.eq.MPC_missingValue_INT))
           !          llflag = (llflag.and.(cdetiket.eq.cletiket.or.cdetiket.eq.
           !     &         '-9999999'))
           llflag = (llflag.and.(clgrtyp.eq.clgrtyp2.or.clgrtyp.eq.'-'))
-          llflag = (llflag.and.(kip2.eq.iip2.or.kip2.eq.-9999))
-          llflag = (llflag.and.(kip3.eq.iip3.or.kip3.eq.-9999))
+          llflag = (llflag.and.(kip2.eq.iip2.or.kip2.eq.MPC_missingValue_INT))
+          llflag = (llflag.and.(kip3.eq.iip3.or.kip3.eq.MPC_missingValue_INT))
           llflag = (llflag.and.(cdtypvar.eq.cltypvar.or.cdtypvar.eq.'-'))
-          llflag = (llflag.and.(idatyp.eq.idatyp2.or.idatyp.eq.-9999))
-          llflag = (llflag.and.(iig1.eq.iig12.or.iig1.eq.-9999))
-          llflag = (llflag.and.(iig2.eq.iig22.or.iig2.eq.-9999))
-          llflag = (llflag.and.(iig3.eq.iig32.or.iig3.eq.-9999))
-          llflag = (llflag.and.(iig4.eq.iig42.or.iig4.eq.-9999))
+          llflag = (llflag.and.(idatyp.eq.idatyp2.or.idatyp.eq.MPC_missingValue_INT))
+          llflag = (llflag.and.(iig1.eq.iig12.or.iig1.eq.MPC_missingValue_INT))
+          llflag = (llflag.and.(iig2.eq.iig22.or.iig2.eq.MPC_missingValue_INT))
+          llflag = (llflag.and.(iig3.eq.iig32.or.iig3.eq.MPC_missingValue_INT))
+          llflag = (llflag.and.(iig4.eq.iig42.or.iig4.eq.MPC_missingValue_INT))
           if (llflag) then
              idateo = idateo2
              ideet = ideet2
@@ -1286,8 +630,8 @@ contains
                   '****** Unit ', kinmpg &
                   ,' contains mixed dateo,deet,npas,etiket,grtyp,ip2,ip3' &
                   ,',typvar,datyp,ig1,ig2,ig3 and/or ig4 ' &
-                  ,'for variable ',cdvar,' and datev, ',kstampv
-             call utl_abort('GETFLDPRM2')
+                  ,'for variable ',cdvar
+             call rti_abort('utl_getfldprm')
           end if
        end do
        !
@@ -1313,31 +657,13 @@ contains
           ier = fstinl(kinmpg(k),ini,inj, ink, -1, ' ', -1, -1, -1, &
                ' ',cdvar,ikeys, knlev, knmaxlev)
        end do
-       write(*,*) 'Error - getfldprm2: no record found at time ' &
-            ,idatefull,' for field ',cdvar,' but',knlev, &
-            ' records found in unit ',kinmpg(k)
-       call utl_abort('GETFLDPRM2')
+       write(*,*) 'Error - utl_getfldprm: no record found for field ', cdvar, &
+                  ' but', knlev, ' records found in unit ', kinmpg(k)
+       call rti_abort('utl_getfldprm')
     end if
     !
   end subroutine utl_getfldprm
 
-
-  subroutine utl_abort(message)
-    implicit none
-
-    ! Arguments:
-    character(len=*), intent(in) :: message
-
-    ! Locals:
-    integer :: ierr
-
-    write(6,9000) message
-9000 format(//,4X,"!!!---ABORT---!!!",/,8X,"MIDAS stopped in ",A)
-    flush(6)
-
-    call mpi_abort(mpi_comm_world, 1, ierr)
-
-  end subroutine utl_abort
 
   subroutine utl_open_asciifile(filename,unit)
     !
@@ -1366,7 +692,7 @@ contains
 
     ier = utl_open_file(unit,trim(filename),trim(mode))
 
-    if (ier.ne.0) call utl_abort('utl_open_messagefile: Error associating unit number')
+    if (ier.ne.0) call rti_abort('utl_open_messagefile: Error associating unit number')
 
   end subroutine utl_open_asciifile
 
@@ -1387,7 +713,6 @@ contains
 
     ! Locals:
     character(len=10) :: position,action
-    integer :: fnom
 
     if (index(mode,'APPEND').gt.0) then
        position = 'APPEND'
@@ -1461,7 +786,7 @@ contains
 
   character(len=20) function utl_int2str(i)
     !
-    !:Purpose: Function for integer to string conversion. Helpful when calling subroutine utl_abort.
+    !:Purpose: Function for integer to string conversion. Helpful when calling subroutine rti_abort.
     !
     implicit none
 
@@ -1476,7 +801,7 @@ contains
 
   character(len=20) function utl_float2str(x)
     !
-    !:Purpose: Function for integer to string conversion. Helpful when calling subroutine utl_abort.
+    !:Purpose: Function for integer to string conversion. Helpful when calling subroutine rti_abort.
     !
     implicit none
 
@@ -1676,7 +1001,7 @@ contains
     elemId=0
     if (NListSize.gt.Nmax-1) then
        write(*,*) 'utl_get_stringId: NListSize > Nmax-1 (', NListSize, '>', Nmax-1, ')'
-       call utl_abort('utl_get_stringId: Dimension error, NListSize > Nmax-1.')
+       call rti_abort('utl_get_stringId: Dimension error, NListSize > Nmax-1.')
     else if (NListSize.gt.0) then
        if (nobslev.eq.1) then
           cstring=trim(cstringin)//'U'
@@ -1737,7 +1062,7 @@ contains
 
     elemId=0
     if (NListSize.gt.Nmax-1) then
-       call utl_abort('utl_get_Id: Dimension error, NListSize > Nmax-1.')
+       call rti_abort('utl_get_Id: Dimension error, NListSize > Nmax-1.')
     else if (NListSize.gt.0) then
        do i=1,NListSize
           if (id.eq.IdList(i)) then
@@ -1802,7 +1127,6 @@ contains
     real(8), allocatable, optional, intent(out) :: xlong_opt(:)
 
     ! Locals:
-    integer, external :: fnom,fclos,fstouv,fstfrm,fstinl,fstlir,fstluk,fstprm
     real(4) :: lvl_r4
     logical :: Exists
     character(len=1) :: string
@@ -1826,7 +1150,7 @@ contains
     iun = 0
     inquire(file=trim(fname),exist=Exists)
     if(.not.Exists) then
-      call utl_abort('utl_readFstField: Did not find file ' // trim(fname))
+      call rti_abort('utl_readFstField: Did not find file ' // trim(fname))
     else
       ier=fnom(iun,trim(fname),'RND+OLD+R/O',0)
       ier=fstouv(iun,'RND+OLD')
@@ -1836,13 +1160,13 @@ contains
     ier = fstinl(iun,ni,nj,nk,-1,etiketi,iip1,iip2,iip3,'',varName,keys,nkeys,maxkeys)
 
     if(ier.lt.0.or.nkeys.eq.0) then
-      call utl_abort('utl_readFstField: Search field missing ' // trim(varName) // &
+      call rti_abort('utl_readFstField: Search field missing ' // trim(varName) // &
            ' from file ' // trim(fname) // '. IPs and etiket: ' // &
            utl_str(iip1) // ', ' // utl_str(iip2) // ', ' // utl_str(iip3) // &
            ',  ' // trim(etiketi) // '.')
     else if (nk.gt.1) then
       if (nkeys > 1 .or. present(kind_opt) .or. present(lvls_opt) ) then
-        call utl_abort('utl_readFstField: Unexpected size nk ' // trim(utl_str(nk)) // &
+        call rti_abort('utl_readFstField: Unexpected size nk ' // trim(utl_str(nk)) // &
              ' for ' // trim(varName) // ' of file ' // trim(fname))
       end if
     end if
@@ -1853,8 +1177,8 @@ contains
 
       if (allocated(xlat_opt)) deallocate(xlat_opt,xlong_opt)
       allocate(xlat_opt(nj),xlong_opt(ni),buffer(ni*nj,1))
-      xlat_opt(:)=-999.
-      xlong_opt(:)=-999.
+      xlat_opt(:)=MPC_missingValue_R8
+      xlong_opt(:)=MPC_missingValue_R8
 
       ier = fstprm(keys(1),dateo, deet, npas, ni, nj, nk, nbits,    &
            datyp, ip1, ip2, ip3, cltypvar, nomvar, cletiket, &
@@ -1888,7 +1212,7 @@ contains
              ig1, ig2, ig3, ig4 ) ! IN
 
         if ( .not. utl_isEqual(xlat1_4, xlat2_4) .or. .not. utl_isEqual(xlon1_4,xlon2_4) ) &
-             call utl_abort('utl_readFstField: Cannot currently handle rotated grid')
+             call rti_abort('utl_readFstField: Cannot currently handle rotated grid')
 
       else if (trim(clgrtyp) == 'B') then
 
@@ -1939,7 +1263,7 @@ contains
 
       else if (trim(clgrtyp) /= 'G') then
 
-        call utl_abort('utl_readFstField: Cannot currently handle grid type ' // trim(clgrtyp) )
+        call rti_abort('utl_readFstField: Cannot currently handle grid type ' // trim(clgrtyp) )
 
       end if
 
@@ -2024,6 +1348,21 @@ contains
       fileType = 'NetCDF'
     case (41)
       fileType = 'sqliteOrObsdb'
+    ! For 'typeCode' less than 0, this is an error
+    ! Error codes are available at https://gitlab.science.gc.ca/RPN-SI/librmn/-/blob/master/src/PUBLIC_INCLUDES/rmn/c_wkoffit.h
+    case (-1,-2,-3,-4)
+      write(*,*) 'utl_fileType: fileName     = ', trim(fileName_opt)
+      write(*,*) 'utl_fileType: wkoffit code = ', typeCode
+      select case(typeCode)
+      case (-1)
+        call rti_abort('utl_fileType: unknown file type')
+      case (-2)
+        call rti_abort('utl_fileType: file is empty')
+      case (-3)
+        call rti_abort('utl_fileType: file does not exist')
+      case (-4)
+        call rti_abort('utl_fileType: file is corrupted')
+      end select
     case default
       ! check if filename contain '.nc' in case it is a new netCDF version
       if (index(trim(fileName_opt),'.nc') /= 0) then
@@ -2032,7 +1371,7 @@ contains
       else
         write(*,*) 'utl_fileType: fileName     = ', trim(fileName_opt)
         write(*,*) 'utl_fileType: wkoffit code = ', typeCode
-        call utl_abort('utl_fileType: unknown file type')
+        call rti_abort('utl_fileType: unknown file type')
       end if
     end select
 
@@ -2522,7 +1861,7 @@ contains
     integer :: ileft,iright
 
     if (size(rvalues) /= size(rvalues)) then
-      call utl_abort('utl_heapsort1d: input arrays have different sizes.')
+      call rti_abort('utl_heapsort1d: input arrays have different sizes.')
     endif
     nsize  = size(rvalues)
     ileft  = nsize/2+1
@@ -2703,7 +2042,7 @@ contains
   !--------------------------------------------------------------------------
   ! utl_isNamelistPresent
   !--------------------------------------------------------------------------
-  function utl_isNamelistPresent(namelistSectionName, namelistFileName) result(found)
+  function utl_isNamelistPresent(namelistSectionName, namelistFileName, failMode_opt) result(found)
     !
     !:Purpose: To find if a namelist name tag is present in a namelist file
     !
@@ -2712,20 +2051,35 @@ contains
     ! Arguments:
     character(len=*), intent(in) :: namelistSectionName
     character(len=*), intent(in) :: namelistFileName
+    character(len=*), optional, intent(in) :: failMode_opt
     ! Result:
     logical :: found
 
     ! Locals:
-    integer :: unit, fnom, fclos, ierr, positionBeg, positionEnd
-    character(len=1000) :: line
+    integer :: unit, ierr, positionBeg, positionEnd
+    character(len=1000) :: line, failMode
     character(len=100)  :: word, namelistSectionNameUpper
     logical :: namelistExist
     character(len=:), pointer :: nameListStr_ptr
 
+    ! Set action if namelist is missing
+    if (present(failMode_opt)) then
+      failMode = failMode_opt
+    else
+      failMode = 'ABORT'
+    end if
+
     ! Check if namelistFileName is present
     inquire(file=namelistFileName,exist=namelistExist)
     if (.not. namelistExist) then
-      call utl_abort('utl_isNamelistPresent: namelist file is missing : '// namelistFileName)
+      if (trim(failMode) == 'ABORT') then
+        call rti_abort('utl_isNamelistPresent: namelist file is missing : '// namelistFileName)
+      else
+        write(*,*)
+        write(*,*) 'utl_isNamelistPresent: WARNING, namelist file is missing : ' // namelistFileName
+        found = .false.
+        return
+      end if
     end if
 
     ! Ensure namelist section name is all in upper case
@@ -2875,7 +2229,7 @@ contains
 
     write(*,*) 'utl_copyFile: copy from ', trim(filein), ' to ', trim(fileout)
 
-    call utl_tmg_start(175,'low-level--utl_copyFile')
+    call rti_tmg_start(175,'low-level--utl_copyFile')
 
     unitin=10
     open(unit=unitin, file=trim(filein), status='OLD', form='UNFORMATTED', &
@@ -2936,16 +2290,16 @@ contains
     else
       status = -1
       if (numChar == 0) then
-        call utl_abort('utl_copyFile: ERROR, zero bytes copied')
+        call rti_abort('utl_copyFile: ERROR, zero bytes copied')
       else
         ! Note: If 'numChar' becomes negative then it means it got bigger
         !       than the maximum integer the 'integer' type and so the
         !       variable 'numChar' wraps around and becomes negative.
-        call utl_abort('utl_copyFile: ERROR, overflow detected since number of bytes copied is negative!')
+        call rti_abort('utl_copyFile: ERROR, overflow detected since number of bytes copied is negative!')
       end if
     end if
 
-    call utl_tmg_stop(175)
+    call rti_tmg_stop(175)
 
   end function utl_copyFile
 
@@ -3220,57 +2574,6 @@ contains
   end subroutine utl_randomOrderInt
 
   !--------------------------------------------------------------------------
-  ! utl_tmg_start
-  !--------------------------------------------------------------------------
-  subroutine utl_tmg_start(blockIndex, blockLabel)
-    !
-    !:Purpose: Wrapper for rpnlib subroutine tmg_start
-    !
-    implicit none
-
-    ! Arguments:
-    integer,          intent(in) :: blockIndex
-    character(len=*), intent(in) :: blockLabel
-
-    ! Locals:
-    integer            :: labelLength, omp_get_thread_num
-    integer, parameter :: labelPaddedLength = 40
-    character(len=labelPaddedLength) :: blockLabelPadded
-
-    ! only the first thread does the timing
-    if (omp_get_thread_num() > 0) return
-
-    blockLabelPadded = '........................................'
-    labelLength = min(len_trim(blockLabel), labelPaddedLength)
-    blockLabelPadded(1:labelLength) = blockLabel(1:labelLength)
-
-    call tmg_start(blockIndex, blockLabelPadded)
-
-  end subroutine utl_tmg_start
-
-  !--------------------------------------------------------------------------
-  ! utl_tmg_stop
-  !--------------------------------------------------------------------------
-  subroutine utl_tmg_stop(blockIndex)
-    !
-    !:Purpose: Wrapper for rpnlib subroutine tmg_stop
-    !
-    implicit none
-
-    ! Arguments:
-    integer,          intent(in) :: blockIndex
-
-    ! Locals:
-    integer            :: omp_get_thread_num
-
-    ! only the first thread does the timing
-    if (omp_get_thread_num() > 0) return
-
-    call tmg_stop(blockIndex)
-
-  end subroutine utl_tmg_stop
-
-  !--------------------------------------------------------------------------
   ! utl_medianIndex
   !--------------------------------------------------------------------------
   function utl_medianIndex(inputVector) result(medianIndex)
@@ -3348,7 +2651,7 @@ contains
       end if
 
       write(*,*) 'nf90 error status: ', trim(nf90_strerror(status))
-      call utl_abort(trim(errorMessage))
+      call rti_abort(trim(errorMessage))
 
     end if
 
