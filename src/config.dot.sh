@@ -25,7 +25,7 @@ function __default_compiler {
     if [ "${ORDENV_PLAT}" = rhel-9-graniterapids-64 ]; then
         echo inteloneapi-2025.1.0
     else
-        echo "config.dot.sh: This platform '${ORDENV_PLAT}' is not supported.  Only 'rhel-8-icelake-64' and 'rhel-9-graniterapids-64' are    ." >&2
+        echo "config.dot.sh: This platform '${ORDENV_PLAT}' is not supported.  Only 'rhel-9-graniterapids-64' is." >&2
         exit 1
     fi
 }
