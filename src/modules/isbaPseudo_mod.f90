@@ -32,7 +32,7 @@ contains
   !--------------------------------------------------------------------------
   subroutine isba_processing(inputPseudoAnal, inputIncrements, outputPseudoAnal, outputHistory,   &
                              snowIceThreshold, frozenSoilThreshold, precipitationTreshold,        &
-                             lowLevelWindsThreshold, daylightTheshold, level, hourmod, validHour, &
+                             lowLevelWindsThreshold, daylightTheshold, level, leadTimeInHours, validHour, &
                              rejection, etiket)
     !
     !  :Purpose: Calculate the rejection factor for all points on the
@@ -51,7 +51,7 @@ contains
     real,             intent(in) :: lowLevelWindsThreshold ! threshold for low-level winds
     real,             intent(in) :: daylightTheshold       ! threshold for daylight corrections
     integer,          intent(in) :: level     ! ip1 value of the surface fields
-    integer,          intent(in) :: hourmod   ! value of 'ip2' for input fields
+    integer,          intent(in) :: leadTimeInHours ! value of 'ip2' for input fields
     real,             intent(in) :: validHour ! Hour of the day of the valid analysis date (default: 0)
     logical,          intent(in) :: rejection ! When '.false.', apply only the first rejection criteria (default: .true.)
     character(len=*), intent(in) :: etiket    ! etiket of the output field
@@ -77,10 +77,10 @@ contains
 
     call isba_reject(ni, nj, grid,                                                 &
                      snowIceThreshold, frozenSoilThreshold, precipitationTreshold, &
-                     lowLevelWindsThreshold, daylightTheshold, level, hourmod,     &
+                     lowLevelWindsThreshold, daylightTheshold, level, leadTimeInHours,     &
                      iunin, inputPseudoAnal, iunhist, outputHistory, etiket)
 
-    call isba_anal(ni, nj, grid, level, hourmod, validHour, rejection, &
+    call isba_anal(ni, nj, grid, level, leadTimeInHours, validHour, rejection, &
                    iunin, inputPseudoAnal, iunincr, inputIncrements,   &
                    iunhist, outputHistory, etiket)
 
@@ -102,7 +102,7 @@ contains
   subroutine isba_reject(ni, nj, grid,                                                 &
                          snowIceThreshold, frozenSoilThreshold, precipitationTreshold, &
                          lowLevelWindsThreshold, daylightTheshold,                     &
-                         level, hourmod, iunin, inputFileName, iuninout, fileName,     &
+                         level, leadTimeInHours, iunin, inputFileName, iuninout, fileName,     &
                          etiketOutput)
     !
     !  :Purpose: Calculate the rejection factor for all points on the
@@ -120,7 +120,7 @@ contains
     real,    intent(in) :: lowLevelWindsThreshold ! threshold for low-level winds
     real,    intent(in) :: daylightTheshold       ! threshold for daylight corrections
     integer, intent(in) :: level   ! ip1 value of the surface fields
-    integer, intent(in) :: hourmod ! value of 'ip2' for input fields
+    integer, intent(in) :: leadTimeInHours ! value of 'ip2' for input fields
     integer,          intent(in) :: iunin         ! IO unit for the input file
     character(len=*), intent(in) :: inputFileName ! filename of the input file
     integer,          intent(in) :: iuninout      ! IO unit for the history file
@@ -204,12 +204,12 @@ contains
     !     weights. If both accumulation are missing, module aborts.
     !    ------------------------------------------------------------
     nomvar = 'PR'
-    call READFLD(nomvar, iunin, ni, nj, grid, 0, hourmod+6, 0, &
+    call READFLD(nomvar, iunin, ni, nj, grid, 0, leadTimeInHours+6, 0, &
                  .false., prp6, key, 2, 0.0, 0.0, inputFileName)
     if ( key .lt. 0 ) then
       pr18ok = .false.
     else
-      call READFLD(nomvar, iunin, ni, nj, grid, 0, hourmod-6, 0, &
+      call READFLD(nomvar, iunin, ni, nj, grid, 0, leadTimeInHours-6, 0, &
                    .false., prm6, key, 2, 0.0, 0.0, inputFileName)
       if ( key .lt. 0 ) pr18ok = .false.
     end if
@@ -249,13 +249,13 @@ contains
     !     Winds
     !
     !     Preferentially taken from 6 hour forecast. Try getting
-    !     hourmod-hour forecast if unsuccessful.
+    !     leadTimeInHours-hour forecast if unsuccessful.
     !    ------------------------------------------------------------
 
     lip1(1) = level
     lip1(2) = level
     lip2(1) = 6
-    lip2(2) = hourmod
+    lip2(2) = leadTimeInHours
     lip3(1) = 0
     lip3(2) = 0
     nomvar = 'UU'
@@ -268,13 +268,13 @@ contains
     !    ------------------------------------------------------------
     !     Various fields
     !
-    !     Preferentially taken from hourmod-hour forecast. Try getting
+    !     Preferentially taken from leadTimeInHours-hour forecast. Try getting
     !     6-hour forecast if unsuccessful.
     !    ------------------------------------------------------------
 
     lip1(1) = 0
     lip1(2) = 0
-    lip2(1) = hourmod
+    lip2(1) = leadTimeInHours
     lip2(2) = 6
     lip3(1) = 2
     lip3(2) = 2
@@ -284,7 +284,7 @@ contains
 
     lip1(1) = 0
     lip1(2) = 0
-    lip2(1) = hourmod
+    lip2(1) = leadTimeInHours
     lip2(2) = 6
     lip3(1) = 0
     lip3(2) = 0
@@ -505,7 +505,7 @@ contains
   !--------------------------------------------------------------------------
   ! isba_anal
   !--------------------------------------------------------------------------
-  subroutine isba_anal(NI, NJ, grid, level, hourmod, validHour, REJ_TT, &
+  subroutine isba_anal(NI, NJ, grid, level, leadTimeInHours, validHour, REJ_TT, &
                        iunin, inputFileName, iunincr, inputIncrements,  &
                        iuninout, fileName, etiketOutput)
 
@@ -546,7 +546,7 @@ contains
     integer, intent(in) :: nj ! dimension of the input grid in the j-direction
     integer, intent(in) :: grid(3) ! grid ids of the fields
     integer, intent(in) :: level   ! ip1 value of the surface fields
-    integer, intent(in) :: hourmod   ! value of 'ip2' for input fields
+    integer, intent(in) :: leadTimeInHours ! value of 'ip2' for input fields
     real,    intent(in) :: validHour ! Hour of the day of the valid analysis date
     logical, intent(in) :: REJ_TT  ! When '.false.', apply only the first rejection criteria
     integer, intent(in) :: iunin   ! IO unit for the input file
@@ -730,7 +730,7 @@ contains
     ! ==================================================================
     ! ------------------------------------------------------------------
 
-    write(*,333) level, hourmod, validHour
+    write(*,333) level, leadTimeInHours, validHour
 
     ! ==================================================================
     !     Allocate memory
@@ -832,7 +832,7 @@ contains
     lip1(1) = 0
     lip1(2) = 0
     lip2(1) = 6
-    lip2(2) = hourmod
+    lip2(2) = leadTimeInHours
     lip3(1) = 0
     lip3(2) = 0
     nomvar = 'P0'
@@ -841,7 +841,7 @@ contains
 
     lip1(1) = level
     lip1(2) = level
-    lip2(1) = hourmod
+    lip2(1) = leadTimeInHours
     lip2(2) = 6
     lip3(1) = 0
     lip3(2) = 0
@@ -1226,9 +1226,9 @@ contains
 333 format(/,                                                     &
         3x,'-------------------------------------------------',/, &
         3x,'Values selected for command line arguments:',/,/,     &
-        3x,'   level   [',i8,']',/,                               &
-        3x,' hourmod   [',i8,']',/,                               &
-        3x,' validHour [',e15.8,']',/,/,                          &
+        3x,'   level           [',i8,']',/,                       &
+        3x,' leadTimeInHours   [',i8,']',/,                       &
+        3x,' validHour         [',e15.8,']',/,/,                  &
         3x,'-------------------------------------------------',/,/)
 
   end subroutine isba_anal

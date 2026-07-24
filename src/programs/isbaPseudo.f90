@@ -96,7 +96,7 @@ program midas_isbaPseudo
   character(len=fileNameLength) :: inputIncrements ! name of the previous increments (default: 'i0i1_06')
   character(len=fileNameLength) :: outputPseudoAnal ! name of the output file containing the new I0 and I1 fields (default: 'out_pseudo_anal')
   character(len=fileNameLength) :: outputHistory ! name of the output history file containing the increments (default: 'hist')
-  integer :: hourmod ! value of 'ip2' for input fields (default: 6)
+  integer :: leadTimeInHours ! lead time of the forecast in hours (value of 'ip2' for input fields) (default: 6)
   integer :: level   ! ip1 value of the surface fields (default: 93423264 (hyb=1.0))
   real    :: snowIceThreshold       ! threshold for snow or ice presence (default: 0.5)
   real    :: frozenSoilThreshold    ! threshold for frozen soil (default: 0.5)
@@ -107,7 +107,7 @@ program midas_isbaPseudo
   character(len=12) :: etiket ! etiket of the output files (default: 'ETIKET')
   logical :: rejection ! When '.false.', apply only the first rejection criteria (default: .true.)
   namelist /namIsbaPseudo/ inputPseudoAnal, inputIncrements, outputPseudoAnal, outputHistory,            &
-                           hourmod, level, snowIceThreshold, frozenSoilThreshold, precipitationTreshold, &
+                           leadTimeInHours, level, snowIceThreshold, frozenSoilThreshold, precipitationTreshold, &
                            lowLevelWindsThreshold, daylightTheshold, validHour,                          &
                            etiket, rejection
 
@@ -135,8 +135,8 @@ program midas_isbaPseudo
   outputPseudoAnal = 'out_pseudo_anal'
   outputHistory = 'hist'
   etiket = 'ETIKET'
-  hourmod = 6
   level = 93423264
+  leadTimeInHours = 6
   snowIceThreshold = 0.5
   frozenSoilThreshold = 0.5
   precipitationTreshold = 0.1
@@ -157,10 +157,10 @@ program midas_isbaPseudo
     if (mmpi_myid == 0) write(*, nml = namIsbaPseudo)
   end if
 
-  call isba_processing(inputPseudoAnal, inputIncrements,outputPseudoAnal, outputHistory,    &
-                       snowIceThreshold, frozenSoilThreshold, precipitationTreshold,        &
-                       lowLevelWindsThreshold, daylightTheshold, level, hourmod, validHour, &
-                       rejection, etiket)
+  call isba_processing(inputPseudoAnal, inputIncrements,outputPseudoAnal, outputHistory, &
+                       snowIceThreshold, frozenSoilThreshold, precipitationTreshold,     &
+                       lowLevelWindsThreshold, daylightTheshold,                         &
+                       level, leadTimeInHours, validHour, rejection, etiket)
 
   call rti_printTime()
   call rti_tmg_stop(0)
