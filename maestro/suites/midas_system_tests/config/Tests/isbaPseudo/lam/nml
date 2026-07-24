@@ -4,5 +4,5 @@
   outputPseudoAnal = 'out_pseudo_anal'
   outputHistory = 'hist'
   etiket = 'ENVAR10E'
-  hourgmt = 0
+  validHour = 0
 /

@@ -103,12 +103,12 @@ program midas_isbaPseudo
   real    :: precipitationTreshold  ! threshold for precipitation preceding or following the analysis time (default: 0.1)
   real    :: lowLevelWindsThreshold ! threshold for low-level winds (default: 7.5)
   real    :: daylightTheshold       ! threshold for daylight corrections (default: 750)
-  real    :: hourgmt ! Hour of the day of the valid analysis date (default: 0)
+  real    :: validHour ! Hour of the day of the valid analysis date (default: 0)
   character(len=12) :: etiket ! etiket of the output files (default: 'ETIKET')
   logical :: rejection ! When '.false.', apply only the first rejection criteria (default: .true.)
   namelist /namIsbaPseudo/ inputPseudoAnal, inputIncrements, outputPseudoAnal, outputHistory,            &
                            hourmod, level, snowIceThreshold, frozenSoilThreshold, precipitationTreshold, &
-                           lowLevelWindsThreshold, daylightTheshold, hourgmt, &
+                           lowLevelWindsThreshold, daylightTheshold, validHour,                          &
                            etiket, rejection
 
   call ver_printNameAndVersion('isbaPseudo','Compute the ISBA pseudo-analysis procedure')
@@ -142,7 +142,7 @@ program midas_isbaPseudo
   precipitationTreshold = 0.1
   lowLevelWindsThreshold = 7.5
   daylightTheshold = 750.0
-  hourgmt = 0
+  validHour = 0
   rejection = .true.
   if (utl_isNamelistPresent('namIsbaPseudo', './flnml')) then
     call rti_tmg_start(181,'low-level--readNML')
@@ -157,9 +157,9 @@ program midas_isbaPseudo
     if (mmpi_myid == 0) write(*, nml = namIsbaPseudo)
   end if
 
-  call isba_processing(inputPseudoAnal, inputIncrements,outputPseudoAnal, outputHistory,  &
-                       snowIceThreshold, frozenSoilThreshold, precipitationTreshold,      &
-                       lowLevelWindsThreshold, daylightTheshold, level, hourmod, hourgmt, &
+  call isba_processing(inputPseudoAnal, inputIncrements,outputPseudoAnal, outputHistory,    &
+                       snowIceThreshold, frozenSoilThreshold, precipitationTreshold,        &
+                       lowLevelWindsThreshold, daylightTheshold, level, hourmod, validHour, &
                        rejection, etiket)
 
   call rti_printTime()

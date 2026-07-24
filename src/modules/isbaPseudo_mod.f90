@@ -30,9 +30,9 @@ contains
   !--------------------------------------------------------------------------
   ! isba_processing
   !--------------------------------------------------------------------------
-  subroutine isba_processing(inputPseudoAnal, inputIncrements, outputPseudoAnal, outputHistory, &
-                             snowIceThreshold, frozenSoilThreshold, precipitationTreshold,      &
-                             lowLevelWindsThreshold, daylightTheshold, level, hourmod, hourgmt, &
+  subroutine isba_processing(inputPseudoAnal, inputIncrements, outputPseudoAnal, outputHistory,   &
+                             snowIceThreshold, frozenSoilThreshold, precipitationTreshold,        &
+                             lowLevelWindsThreshold, daylightTheshold, level, hourmod, validHour, &
                              rejection, etiket)
     !
     !  :Purpose: Calculate the rejection factor for all points on the
@@ -52,7 +52,7 @@ contains
     real,             intent(in) :: daylightTheshold       ! threshold for daylight corrections
     integer,          intent(in) :: level     ! ip1 value of the surface fields
     integer,          intent(in) :: hourmod   ! value of 'ip2' for input fields
-    real,             intent(in) :: hourgmt   ! Hour of the day of the valid analysis date (default: 0)
+    real,             intent(in) :: validHour ! Hour of the day of the valid analysis date (default: 0)
     logical,          intent(in) :: rejection ! When '.false.', apply only the first rejection criteria (default: .true.)
     character(len=*), intent(in) :: etiket    ! etiket of the output field
 
@@ -80,8 +80,8 @@ contains
                      lowLevelWindsThreshold, daylightTheshold, level, hourmod,     &
                      iunin, inputPseudoAnal, iunhist, outputHistory, etiket)
 
-    call isba_anal(ni, nj, grid, level, hourmod, hourgmt, rejection, &
-                   iunin, inputPseudoAnal, iunincr, inputIncrements, &
+    call isba_anal(ni, nj, grid, level, hourmod, validHour, rejection, &
+                   iunin, inputPseudoAnal, iunincr, inputIncrements,   &
                    iunhist, outputHistory, etiket)
 
     call isba_increm(ni, nj, grid, iunincr, inputIncrements,           &
@@ -505,8 +505,8 @@ contains
   !--------------------------------------------------------------------------
   ! isba_anal
   !--------------------------------------------------------------------------
-  subroutine isba_anal(NI, NJ, grid, level, hourmod, hourgmt, REJ_TT,  &
-                       iunin, inputFileName, iunincr, inputIncrements, &
+  subroutine isba_anal(NI, NJ, grid, level, hourmod, validHour, REJ_TT, &
+                       iunin, inputFileName, iunincr, inputIncrements,  &
                        iuninout, fileName, etiketOutput)
 
     !  :Purpose: Calculate the increments to apply to the surface
@@ -546,8 +546,8 @@ contains
     integer, intent(in) :: nj ! dimension of the input grid in the j-direction
     integer, intent(in) :: grid(3) ! grid ids of the fields
     integer, intent(in) :: level   ! ip1 value of the surface fields
-    integer, intent(in) :: hourmod ! value of 'ip2' for input fields
-    real,    intent(in) :: hourgmt ! Hour of the day of the valid analysis date
+    integer, intent(in) :: hourmod   ! value of 'ip2' for input fields
+    real,    intent(in) :: validHour ! Hour of the day of the valid analysis date
     logical, intent(in) :: REJ_TT  ! When '.false.', apply only the first rejection criteria
     integer, intent(in) :: iunin   ! IO unit for the input file
     character(len=*), intent(in) :: inputFileName   ! filename of the input file
@@ -730,7 +730,7 @@ contains
     ! ==================================================================
     ! ------------------------------------------------------------------
 
-    write(*,333) level, hourmod, hourgmt
+    write(*,333) level, hourmod, validHour
 
     ! ==================================================================
     !     Allocate memory
@@ -990,10 +990,10 @@ contains
         !       CORRECTION AU CALCUL DE L'HEURE SOLAIRE
         !       FRANCOIS LEMAY, FEVRIER 2003
         !       Anciennes lignes de calcul:
-        !       dh = hourgmt * PI/12. + long(i,j) - PI + eot
+        !       dh = validHour * PI/12. + long(i,j) - PI + eot
         !       solart(i,j) = 12. + dh*12./PI
         !       Nouvelles lignes de calcul:
-        dh = hourgmt * PI/12. + long(i,j) + eot
+        dh = validHour * PI/12. + long(i,j) + eot
         solart(i,j) = dh*12./PI
         IF (solart(i,j).lt.0.)  solart(i,j)=solart(i,j)+24.
         IF (solart(i,j).ge.24.) solart(i,j)=solart(i,j)-24.
@@ -1226,9 +1226,9 @@ contains
 333 format(/,                                                     &
         3x,'-------------------------------------------------',/, &
         3x,'Values selected for command line arguments:',/,/,     &
-        3x,'   level [',i8,']',/,                                 &
-        3x,' hourmod [',i8,']',/,                                 &
-        3x,' hourgmt [',e15.8,']',/,/,                            &
+        3x,'   level   [',i8,']',/,                               &
+        3x,' hourmod   [',i8,']',/,                               &
+        3x,' validHour [',e15.8,']',/,/,                          &
         3x,'-------------------------------------------------',/,/)
 
   end subroutine isba_anal

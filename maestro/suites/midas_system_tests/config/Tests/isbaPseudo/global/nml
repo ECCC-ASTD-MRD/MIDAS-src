@@ -4,5 +4,5 @@
   outputPseudoAnal = 'out_pseudo_anal'
   outputHistory = 'hist'
   etiket = 'G210_0_0N',
-  hourgmt = 6
+  validHour = 6
 /
