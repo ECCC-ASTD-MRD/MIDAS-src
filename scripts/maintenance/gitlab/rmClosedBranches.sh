@@ -5,15 +5,17 @@ QUERY=false
 WARN=true
 REMOTE="origin"
 MIDAS_ID=235
+STATE=closed
 
 ##-- INTERFACE --
 usage() {
   echo "Parse all closed issues on the Gitlab repo and remove related branches"
   echo
-  echo "Usage: $0 [-r -q -f] [-n REMOTE]"
+  echo "Usage: $0 [-r -q -f | -o] [-n REMOTE]"
   echo "  -r              proceed with the removal (otherwise, only proceed as dryrun)"
   echo "  -q              query before every single removal"
   echo "  -f              suppress initial confirmation (USE WITH CARE)"
+  echo "  -o              list open branches (cannot be used with -r)"
   echo "  -n REMOTE       name for the remote repo (default: origin)"
 }
 
@@ -32,7 +34,7 @@ confirm() {
 
 
 ## Parse command line options
-while getopts "hvrqfn:" opt; do
+while getopts "hvrqfon:" opt; do
   case ${opt} in
     r )
       REMOVE=true
@@ -42,6 +44,9 @@ while getopts "hvrqfn:" opt; do
       ;;
     f )
       WARN=false
+      ;;
+    o )
+      STATE=opened
       ;;
     n )
       REMOTE="$OPTARG"
@@ -54,6 +59,11 @@ while getopts "hvrqfn:" opt; do
       ;;
   esac
 done
+
+if [ "${STATE}" == "opened" ] && [ "${REMOVE}" == "true" ]; then
+  echo "Cannot use -o with -r"
+  exit 1
+fi
     
 if $WARN && $REMOVE && ! $QUERY ; then
   if ! confirm "ALL branched associated with closed issues" ; then
@@ -63,7 +73,7 @@ fi
   
 page=1
 while true; do
-  output=$(curl -s "https://gitlab.science.gc.ca/api/v4/projects/${MIDAS_ID}/issues?state=closed&per_page=100&page=$page")
+  output=$(curl -s "https://gitlab.science.gc.ca/api/v4/projects/${MIDAS_ID}/issues?state=${STATE}&per_page=100&page=$page")
 
   if [ "${output}" == "[]" ]; then
     break
