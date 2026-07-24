@@ -97,7 +97,7 @@ program midas_isbaPseudo
   character(len=fileNameLength) :: outputPseudoAnal ! name of the output file containing the new I0 and I1 fields (default: 'out_pseudo_anal')
   character(len=fileNameLength) :: outputHistory ! name of the output history file containing the increments (default: 'hist')
   integer :: hourmod ! value of 'ip2' for input fields (default: 6)
-  integer :: level ! ip1 value of the surface fields (default: 93423264 (hyb=1.0))
+  integer :: level   ! ip1 value of the surface fields (default: 93423264 (hyb=1.0))
   real    :: snowIceThreshold       ! threshold for snow or ice presence (default: 0.5)
   real    :: frozenSoilThreshold    ! threshold for frozen soil (default: 0.5)
   real    :: precipitationTreshold  ! threshold for precipitation preceding or following the analysis time (default: 0.1)

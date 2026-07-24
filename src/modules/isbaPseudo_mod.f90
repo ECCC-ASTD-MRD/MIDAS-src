@@ -54,7 +54,7 @@ contains
     integer,          intent(in) :: hourmod   ! value of 'ip2' for input fields
     real,             intent(in) :: hourgmt   ! Hour of the day of the valid analysis date (default: 0)
     logical,          intent(in) :: rejection ! When '.false.', apply only the first rejection criteria (default: .true.)
-    character(len=*), intent(in) :: etiket   ! etiket of the output field
+    character(len=*), intent(in) :: etiket    ! etiket of the output field
 
     ! Locals:
     integer :: ni, nj ! dimensions of the input and output grids
@@ -119,13 +119,13 @@ contains
     real,    intent(in) :: precipitationTreshold  ! threshold for precipitation preceding or following the analysis time
     real,    intent(in) :: lowLevelWindsThreshold ! threshold for low-level winds
     real,    intent(in) :: daylightTheshold       ! threshold for daylight corrections
-    integer, intent(in) :: level ! ip1 value of the surface fields
+    integer, intent(in) :: level   ! ip1 value of the surface fields
     integer, intent(in) :: hourmod ! value of 'ip2' for input fields
-    integer,          intent(in) :: iunin ! IO unit for the input file
+    integer,          intent(in) :: iunin         ! IO unit for the input file
     character(len=*), intent(in) :: inputFileName ! filename of the input file
-    integer,          intent(in) :: iuninout ! IO unit for the history file
-    character(len=*), intent(in) :: fileName ! filename of the history file
-    character(len=*), intent(in) :: etiketOutput ! etiket of the output field
+    integer,          intent(in) :: iuninout      ! IO unit for the history file
+    character(len=*), intent(in) :: fileName      ! filename of the history file
+    character(len=*), intent(in) :: etiketOutput  ! etiket of the output field
 
     ! Locals:
     logical :: pr18ok, pr06ok
@@ -545,17 +545,17 @@ contains
     integer, intent(in) :: ni ! dimension of the input grid in the i-direction
     integer, intent(in) :: nj ! dimension of the input grid in the j-direction
     integer, intent(in) :: grid(3) ! grid ids of the fields
-    integer, intent(in) :: level ! ip1 value of the surface fields
+    integer, intent(in) :: level   ! ip1 value of the surface fields
     integer, intent(in) :: hourmod ! value of 'ip2' for input fields
-    real, intent(in) ::  hourgmt ! Hour of the day of the valid analysis date
-    logical, intent(in) ::  REJ_TT ! When '.false.', apply only the first rejection criteria
-    integer, intent(in) :: iunin ! IO unit for the input file
-    character(len=*), intent(in) :: inputFileName ! filename of the input file
-    integer, intent(in) :: iunincr ! IO unit for the input increment file
+    real,    intent(in) :: hourgmt ! Hour of the day of the valid analysis date
+    logical, intent(in) :: REJ_TT  ! When '.false.', apply only the first rejection criteria
+    integer, intent(in) :: iunin   ! IO unit for the input file
+    character(len=*), intent(in) :: inputFileName   ! filename of the input file
+    integer,          intent(in) :: iunincr         ! IO unit for the input increment file
     character(len=*), intent(in) :: inputIncrements ! filename of the input increment file
-    integer, intent(in) :: iuninout ! IO unit for the history file
-    character(len=*), intent(in) :: fileName ! filename of the history file
-    character(len=*), intent(in) :: etiketOutput ! etiket of the output field
+    integer,          intent(in) :: iuninout        ! IO unit for the history file
+    character(len=*), intent(in) :: fileName        ! filename of the history file
+    character(len=*), intent(in) :: etiketOutput    ! etiket of the output field
 
     ! Locals:
     integer i,j
@@ -1249,12 +1249,12 @@ contains
     integer, intent(in) :: nj ! dimension of the input grid in the j-direction
     integer, intent(in) :: grid(3) ! grid ids of the fields
     integer, intent(in) :: iunincr ! IO unit for the input increment file
-    character(len=*), intent(in) :: inputIncrements ! filename of the input increment file
-    integer,          intent(in) :: iunout ! IO unit for the output file
+    character(len=*), intent(in) :: inputIncrements  ! filename of the input increment file
+    integer,          intent(in) :: iunout           ! IO unit for the output file
     character(len=*), intent(in) :: outputPseudoAnal ! filename of the output file
-    integer,          intent(in) :: iuninout ! IO unit for the history file
-    character(len=*), intent(in) :: fileName ! filename of the history file
-    character(len=*), intent(in) :: etiketOutput ! etiket of the output field
+    integer,          intent(in) :: iuninout         ! IO unit for the history file
+    character(len=*), intent(in) :: fileName         ! filename of the history file
+    character(len=*), intent(in) :: etiketOutput     ! etiket of the output field
 
     ! Locals:
     integer :: i, j
@@ -1810,8 +1810,7 @@ contains
   !--------------------------------------------------------------------------
   ! writfld (private)
   !--------------------------------------------------------------------------
-  subroutine writfld(iun, nomvar, field, &
-                     date, ni, nj, ip1, ip3,   &
+  subroutine writfld(iun, nomvar, field, date, ni, nj, ip1, ip3, &
                      docvip, grtyp, grid, etiket, fileName)
     !
     !:Purpose: write the field in 'field' with the parameter to 'iun'
@@ -1885,7 +1884,7 @@ contains
       write(*,558)
     end if
 
-    ier = FSTECR(field,worktmp,npak,iun,date,deet,npas,           &
+    ier = FSTECR(field,worktmp,npak,iun,date,deet,npas,        &
                  ni,nj,nk,ip1t,ip2t,ip3t,typvar,nomvar,etiket, &
                  grtyp,ig1,ig2,ig3,ig4,1,.true.)
     if (ier < 0) call rti_abort('isbaPseudo_mod: writfld: Error ' // str(ier) // ' when calling ''fstecr'' for '''// trim(nomvar) //''' in the file ''' // trim(fileName) // '''')
