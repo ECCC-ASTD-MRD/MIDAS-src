@@ -7,6 +7,37 @@ WARN=true
 REMOTE="origin"
 PROJECT_ID=235 # MIDAS
 REVERSE=false
+PER_PAGE=100
+
+##-- FUNCTIONS --
+confirm() {
+    # call with a prompt string or use a default
+    read -r -p "  > Permanently remove ${1:? missing argument}? [y/N] " response
+    case "$response" in
+        [yY][eE][sS]|[yY])
+            true
+            ;;
+        *)
+            false
+            ;;
+    esac
+}
+
+function rmBranch() {
+  __branch=${1:?"Mandatory branch name"}
+  __commit_date=${2:?"Mandatory commit date"}
+
+  echo "  * ${__branch} ($(date -d ${__commit_date} +%Y-%m-%d))"
+  if $REMOVE ; then
+    if $QUERY ; then
+      if ! confirm "${__branch}" </dev/tty ; then
+        break
+      fi
+    fi
+    git push ${REMOTE} --delete ${branch}
+  fi
+}
+
 
 ##-- INTERFACE --
 usage() {
@@ -22,19 +53,6 @@ usage() {
   echo "  -t              reverse date filering criteria"
   echo "  -n REMOTE       name for the remote repo (default: origin)"
   echo "  -i PROJECT_ID   gitlab project id (default: 235 - MIDAS)"
-}
-
-confirm() {
-    # call with a prompt string or use a default
-    read -r -p "  > Permanently remove ${1:? missing argument}? [y/N] " response
-    case "$response" in
-        [yY][eE][sS]|[yY])
-            true
-            ;;
-        *)
-            false
-            ;;
-    esac
 }
 
 
@@ -80,7 +98,6 @@ while getopts "hcoavrqftd:i:n:" opt; do
   esac
 done
 
-
 ## checking inputs
 if [ "${TARGET}" == "opened" ] && [ "${REMOVE}" == "true" ]; then
   echo "Cannot use -o with -r" >&2
@@ -93,10 +110,14 @@ if [[ $__exclusive_count -gt 1 ]]; then
 fi
 
 if [ -n "${DATE}" ]; then
-  echo "Looking for branches active since ${DATE}"
   if ! [[ $DATE =~ ^[0-9]{8}$ ]]; then
     echo "invalide date format: must be YYYYMMDD" >&2
     exit 1
+  fi
+  if $REVERSE; then
+    echo "Looking for unactive branches after ${DATE}"
+  else
+    echo "Looking for unactive branches before ${DATE}"
   fi
 fi
 
@@ -106,11 +127,11 @@ if $WARN && $REMOVE && ! $QUERY ; then
   fi
 fi
 
-## Main
+##-- MAIN --
 if [ "${TARGET}" == "opened" ] || [ "${TARGET}" == "closed" ]; then
   page=1
   while true; do
-    output=$(curl -s "https://gitlab.science.gc.ca/api/v4/projects/${PROJECT_ID}/issues?state=${TARGET}&per_page=100&page=$page")
+    output=$(curl -s "https://gitlab.science.gc.ca/api/v4/projects/${PROJECT_ID}/issues?state=${TARGET}&per_page=${PER_PAGE}&page=$page")
 
     if [ "${output}" == "[]" ]; then
       break
@@ -128,26 +149,18 @@ if [ "${TARGET}" == "opened" ] || [ "${TARGET}" == "closed" ]; then
             commit_date=$(date -d ${gitlab_commit_date} +%s)
             threshold_date=$(date -d ${DATE} +%s)
             if $REVERSE; then
-              if [[ ${commit_date} -gt ${threshold_date} ]] ; then
+              if [[ ${commit_date} -lt ${threshold_date} ]] ; then
                 continue
               fi
             else
-              if [[ ${commit_date} -lt ${threshold_date} ]] ; then
+              if [[ ${commit_date} -gt ${threshold_date} ]] ; then
                 continue
               fi
             fi
           fi # end of if -n DATE
 
           ((count++))
-          echo "  * ${branch} ($(date -d ${gitlab_commit_date} +%Y-%m-%d))"
-          if $REMOVE ; then
-            if $QUERY ; then
-              if ! confirm "${branch}" </dev/tty ; then
-                break
-              fi
-            fi
-            git push ${REMOTE} --delete ${branch}
-          fi # end of if REMOVE
+          rmBranch ${branch} ${gitlab_commit_date}
         done # end of for branch
         if [[ $count -eq 0 ]] ; then
           echo "  No branch respecting criteria"
@@ -155,12 +168,40 @@ if [ "${TARGET}" == "opened" ] || [ "${TARGET}" == "closed" ]; then
       fi # end of if -n branches
     done < <( echo ${output} | jq -r '.[] | "\(.iid) \(.state) \(.title)"' ) # end of while read
 
-    page=$(($page + 1))
+    ((page++))
   done # end of while true
+
 else # else of if TARGET
 
-  if [ -z "${DATE}" ]; then
-    echo "-d must be set."
-    exit 1
-  fi
+  page=1
+  while true; do
+    if [ -n "${DATE}" ]; then
+      if $REVERSE; then
+        output=$(curl -s "https://gitlab.science.gc.ca/api/v4/projects/${PROJECT_ID}/repository/branches?per_page=${PER_PAGE}&page=${page}" | \
+          jq -r --arg threshold "${DATE}" '.[] | select(.commit.committed_date >= $threshold) | "\(.name) \(.commit.committed_date)"')
+      else
+        output=$(curl -s "https://gitlab.science.gc.ca/api/v4/projects/${PROJECT_ID}/repository/branches?per_page=${PER_PAGE}&page=${page}" | \
+          jq -r --arg threshold "${DATE}" '.[] | select(.commit.committed_date < $threshold) | "\(.name) \(.commit.committed_date)"')
+      fi
+    else
+        output=$(curl -s "https://gitlab.science.gc.ca/api/v4/projects/${PROJECT_ID}/repository/branches?per_page=${PER_PAGE}&page=${page}" | \
+          jq -r '.[] | "\(.name) \(.commit.committed_date)"')
+    fi
+
+    if [ -z "${output}" ]; then
+      break
+    fi
+
+    while IFS= read -r line; do
+      branch=${line%% *}
+      commit_date=${line#* }
+      if ! [[ ${branch} =~ ^[0-9]*-.*$ ]]; then # only issue branches
+        continue
+      fi
+      rmBranch ${branch} ${commit_date}
+    done <<< "${output}"
+
+    ((page++))
+  done # end of while true
+
 fi # end of if TARGET
