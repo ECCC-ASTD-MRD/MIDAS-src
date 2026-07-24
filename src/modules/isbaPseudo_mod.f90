@@ -75,13 +75,13 @@ contains
     call copyGridInformation(iunin, inputPseudoAnal, iunout, outputPseudoAnal, etiket, ni, nj, grid)
     call copyGridInformation(iunin, inputPseudoAnal, iunhist, outputHistory, etiket)
 
-    call isba_reject(ni, nj, grid,                                                 &
-                     snowIceThreshold, frozenSoilThreshold, precipitationTreshold, &
-                     lowLevelWindsThreshold, daylightTheshold, level, leadTimeInHours,     &
+    call isba_reject(ni, nj, grid,                                                     &
+                     snowIceThreshold, frozenSoilThreshold, precipitationTreshold,     &
+                     lowLevelWindsThreshold, daylightTheshold, level, leadTimeInHours, &
                      iunin, inputPseudoAnal, iunhist, outputHistory, etiket)
 
     call isba_anal(ni, nj, grid, level, leadTimeInHours, validHour, rejection, &
-                   iunin, inputPseudoAnal, iunincr, inputIncrements,   &
+                   iunin, inputPseudoAnal, iunincr, inputIncrements,           &
                    iunhist, outputHistory, etiket)
 
     call isba_increm(ni, nj, grid, iunincr, inputIncrements,           &
@@ -99,10 +99,10 @@ contains
   !--------------------------------------------------------------------------
   ! isba_reject
   !--------------------------------------------------------------------------
-  subroutine isba_reject(ni, nj, grid,                                                 &
-                         snowIceThreshold, frozenSoilThreshold, precipitationTreshold, &
-                         lowLevelWindsThreshold, daylightTheshold,                     &
-                         level, leadTimeInHours, iunin, inputFileName, iuninout, fileName,     &
+  subroutine isba_reject(ni, nj, grid,                                                     &
+                         snowIceThreshold, frozenSoilThreshold, precipitationTreshold,     &
+                         lowLevelWindsThreshold, daylightTheshold,                         &
+                         level, leadTimeInHours, iunin, inputFileName, iuninout, fileName, &
                          etiketOutput)
     !
     !  :Purpose: Calculate the rejection factor for all points on the
@@ -506,7 +506,7 @@ contains
   ! isba_anal
   !--------------------------------------------------------------------------
   subroutine isba_anal(NI, NJ, grid, level, leadTimeInHours, validHour, rejection, &
-                       iunin, inputFileName, iunincr, inputIncrements,  &
+                       iunin, inputFileName, iunincr, inputIncrements,             &
                        iuninout, fileName, etiketOutput)
 
     !  :Purpose: Calculate the increments to apply to the surface
