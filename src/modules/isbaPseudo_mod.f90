@@ -1764,7 +1764,7 @@ contains
       !     other fields read. Abort if the grid differs.
       !    ------------------------------------------------------------
 
-      ier = CHKGRD(key2, grid, nomvar, iun)
+      ier = CHKGRD(key2, grid, iun)
       if ( ier .lt. 0 ) call rti_abort('isbaPseudo_mod: readfld: check grid failed for ''' // trim(nomvar) // ''' in the file ''' // trim(fileName) // '''')
 
       !    ------------------------------------------------------------
@@ -1904,7 +1904,7 @@ contains
   !--------------------------------------------------------------------------
   ! chkgrd (private)
   !--------------------------------------------------------------------------
-  integer function chkgrd(key, grid, nomvar, iun )
+  integer function chkgrd(key, grid, iun)
     !
     !:Purpose: Test grid compatibility
     !          This function returns 1 if all the grid parameters of
@@ -1916,7 +1916,6 @@ contains
     ! Arguments:
     integer, intent(in) :: key ! key identifying the field in the file
     integer, intent(in) :: grid(3) ! Array of grid identifiers
-    character(len=*)    :: nomvar ! Name of field to check
     integer, intent(in) :: iun ! Unit on which to read field
 
     ! Locals:
@@ -1928,6 +1927,7 @@ contains
     integer :: npas,nbits,datyp,ip1,ip2,ip3
     integer :: ig1,ig2,ig3,ig4,swa,lng,dltf,ubc
     integer :: extra1,extra2,extra3
+    character(len=4)  :: nomvar
     character(len=2)  :: typvar
     character(len=1)  :: grtyp
     character(len=12) :: etiket
