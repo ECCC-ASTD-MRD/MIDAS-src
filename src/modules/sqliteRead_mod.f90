@@ -12,6 +12,7 @@ module sqliteRead_mod
   use obsSpaceData_mod
   use obsUtil_mod
   use utilities_mod
+  use runtimeInfo_mod
   use bufr_mod
   use ramDisk_mod
   use codtyp_mod
@@ -28,7 +29,7 @@ module sqliteRead_mod
   ! Public procedures
   public :: sqlr_insertSqlite, sqlr_updateSqlite, sqlr_readSqlite
   public :: sqlr_cleanSqlite, sqlr_readSqlite_avhrr, sqlr_addCloudParametersandEmissivity
-  public :: sqlr_writePseudoSSTobs, sqlr_writeEmptyPseudoSSTobsFile
+  public :: sqlr_writePseudoOceanIceObs
   public :: sqlr_getColumnValuesDate
 
   contains
@@ -69,7 +70,7 @@ module sqliteRead_mod
 
     call fSQL_open(db, trim(fileName) ,stat)
     if (fSQL_error(stat) /= FSQL_OK) then
-      call utl_abort('sqlr_readSqlite_avhrr: fSQL_open '//fSQL_errmsg(stat))
+      call rti_abort('sqlr_readSqlite_avhrr: fSQL_open '//fSQL_errmsg(stat))
     end if
 
     querySqlite = ' select mean_radiance,stddev_radiance,fractionClearPixels from avhrr where id_obs = ? '
@@ -248,7 +249,7 @@ module sqliteRead_mod
       case('TO')
         vertCoordType = obs_vcoChannel
       case default
-        call utl_abort('sqlr_readSqlite: unknown family '//trim(familyType))
+        call rti_abort('sqlr_readSqlite: unknown family '//trim(familyType))
     end select
 
     ! Set multiplying factor for vertical coordinate
@@ -268,47 +269,47 @@ module sqliteRead_mod
     end select
 
     ! Read appropriate namelist based on obs family
-    call utl_tmg_start(181,'low-level--readNML')
+    call rti_tmg_start(181,'low-level--readNML')
     select case(trim(familyType))
       case('TO')
         read(utl_flnml, nml = NAMSQLtovs, iostat = ierr)
-        if (ierr /= 0) call utl_abort('sqlr_readSqlite: Error reading namelist: NAMSQLtovs')
+        if (ierr /= 0) call rti_abort('sqlr_readSqlite: Error reading namelist: NAMSQLtovs')
         if (mmpi_myid == 0) write(*, nml = NAMSQLtovs)
       case('UA')
         read(utl_flnml, nml = NAMSQLua, iostat = ierr)
-        if (ierr /= 0) call utl_abort('sqlr_readSqlite: Error reading namelist: NAMSQLua')
+        if (ierr /= 0) call rti_abort('sqlr_readSqlite: Error reading namelist: NAMSQLua')
         if (mmpi_myid == 0) write(*, nml = NAMSQLua)
       case ('AI')
         read(utl_flnml, nml = NAMSQLai, iostat = ierr)
-        if (ierr /= 0) call utl_abort('sqlr_readSqlite: Error reading namelist: NAMSQLai')
+        if (ierr /= 0) call rti_abort('sqlr_readSqlite: Error reading namelist: NAMSQLai')
         if (mmpi_myid == 0) write(*, nml = NAMSQLai)
       case ('SW')
         read(utl_flnml, nml = NAMSQLsw, iostat = ierr)
-        if (ierr /= 0) call utl_abort('sqlr_readSqlite: Error reading namelist: NAMSQLsw')
+        if (ierr /= 0) call rti_abort('sqlr_readSqlite: Error reading namelist: NAMSQLsw')
         if (mmpi_myid == 0) write(*, nml = NAMSQLsw)
       case ('PR')
         read(utl_flnml, nml = NAMSQLpr, iostat = ierr)
-        if (ierr /= 0) call utl_abort('sqlr_readSqlite: Error reading namelist: NAMSQLpr')
+        if (ierr /= 0) call rti_abort('sqlr_readSqlite: Error reading namelist: NAMSQLpr')
         if (mmpi_myid == 0) write(*, nml =  NAMSQLpr)
       case ('AL')
         read(utl_flnml, nml = NAMSQLal, iostat = ierr)
-        if (ierr /= 0) call utl_abort('sqlr_readSqlite: Error reading namelist: NAMSQLal')
+        if (ierr /= 0) call rti_abort('sqlr_readSqlite: Error reading namelist: NAMSQLal')
         if (mmpi_myid == 0) write(*, nml =  NAMSQLal)
       case ('RO')
         read(utl_flnml, nml = NAMSQLro, iostat = ierr)
-        if (ierr /= 0) call utl_abort('sqlr_readSqlite: Error reading namelist: NAMSQLro')
+        if (ierr /= 0) call rti_abort('sqlr_readSqlite: Error reading namelist: NAMSQLro')
         if (mmpi_myid == 0) write(*, nml = NAMSQLro)
       case ('SF','GP','HY')
         read(utl_flnml, nml = NAMSQLsfc, iostat = ierr)
-        if (ierr /= 0) call utl_abort('sqlr_readSqlite: Error reading namelist: NAMSQLsfc')
+        if (ierr /= 0) call rti_abort('sqlr_readSqlite: Error reading namelist: NAMSQLsfc')
         if (mmpi_myid == 0) write(*, nml = NAMSQLsfc)
       case ('SC')
         read(utl_flnml, nml = NAMSQLsc, iostat = ierr)
-        if (ierr /= 0) call utl_abort('sqlr_readSqlite: Error reading namelist: NAMSQLsc')
+        if (ierr /= 0) call rti_abort('sqlr_readSqlite: Error reading namelist: NAMSQLsc')
         if (mmpi_myid == 0) write(*, nml = NAMSQLsc)
       case ('OS', 'SH')
         read(utl_flnml, nml = NAMSQLocean, iostat = ierr)
-        if (ierr /= 0) call utl_abort('sqlr_readSqlite: Error reading namelist: NAMSQLocean')
+        if (ierr /= 0) call rti_abort('sqlr_readSqlite: Error reading namelist: NAMSQLocean')
         if (mmpi_myid == 0) write(*, nml = NAMSQLocean)
         do rowIndex = 1, size(codtypInFileList,1)
           if (any(nint(codtypInFileList(rowIndex, 1)) == codtyp_sat(:))) then
@@ -320,19 +321,19 @@ module sqliteRead_mod
         end do
       case ('GL')
         read(utl_flnml, nml = NAMSQLgl, iostat = ierr)
-        if (ierr /= 0) call utl_abort('sqlr_readSqlite: Error reading namelist: NAMSQLgl')
+        if (ierr /= 0) call rti_abort('sqlr_readSqlite: Error reading namelist: NAMSQLgl')
         if (mmpi_myid == 0) write(*, nml =  NAMSQLgl)
       case('RA')
         read(utl_flnml, nml = NAMSQLradar, iostat = ierr)
-        if (ierr /= 0) call utl_abort('sqlr_readSqlite: Error reading namelist: NAMSQLradar')
+        if (ierr /= 0) call rti_abort('sqlr_readSqlite: Error reading namelist: NAMSQLradar')
         if (mmpi_myid == 0) write(*, nml =  NAMSQLradar)
       case default
-        call utl_abort('sqlr_readSqlite: No namelist read for this family: '//trim(familyType))
+        call rti_abort('sqlr_readSqlite: No namelist read for this family: '//trim(familyType))
     end select
-    call utl_tmg_stop(181)
+    call rti_tmg_stop(181)
 
     if ( numberElem /= MPC_missingValue_INT ) then
-      call utl_abort('sqlr_readSqlite: check namelist, numberElem should be removed')
+      call rti_abort('sqlr_readSqlite: check namelist, numberElem should be removed')
     end if
     numberElem = count(transfer(listElem, 'a', len(listElem)) == ',') + 1
 
@@ -391,7 +392,7 @@ module sqliteRead_mod
     ! Open the sqlite file
     call fSQL_open(db, trim(fileName) ,stat)
     if (fSQL_error(stat) /= FSQL_OK) then
-      call utl_abort('sqlr_readSqlite: fSQL_open '//fSQL_errmsg(stat))
+      call rti_abort('sqlr_readSqlite: fSQL_open '//fSQL_errmsg(stat))
     end if
 
     ! Read id_data and id_obs columns in the body table ("status" not set when getting integers)
@@ -409,7 +410,7 @@ module sqliteRead_mod
     call fSQL_finalize(stmt2)
 
     if (numberIDsRows /= numberBodyRows) then
-      call utl_abort('sqlr_readSqlite: number of body keys not equal to number of rows in bodyValues')
+      call rti_abort('sqlr_readSqlite: number of body keys not equal to number of rows in bodyValues')
     end if
 
     headerIndex  = obs_numHeader(obsdat)
@@ -485,7 +486,7 @@ module sqliteRead_mod
         call fSQL_get_row(stmt, finished)
         if (finished) then
           write(*,*) 'sqlr_readSqlite: problem reading header entry. Query:', trim(queryHeader)
-          call utl_abort('Problem with fSQL_get_row()')
+          call rti_abort('Problem with fSQL_get_row()')
         end if
 
         ! The query result is inserted into variables
@@ -849,7 +850,7 @@ module sqliteRead_mod
     ! open the obsDB file
     call fSQL_open( db, trim(fileName), status=stat )
     if ( fSQL_error(stat) /= FSQL_OK ) then
-      call utl_abort( myName//': fSQL_open '//fSQL_errmsg(stat) )
+      call rti_abort( myName//': fSQL_open '//fSQL_errmsg(stat) )
     end if
 
     if ( obs_columnDataType(obsSpaceColIndexSource) == 'real' ) then
@@ -864,7 +865,7 @@ module sqliteRead_mod
     write(*,*) myName//': query = ', trim(query)
     call fSQL_do_many( db, query, stat )
     if ( fSQL_error(stat) /= FSQL_OK ) then
-      call utl_abort( myName//': Problem with fSQL_do_many '//fSQL_errmsg(stat) )
+      call rti_abort( myName//': Problem with fSQL_do_many '//fSQL_errmsg(stat) )
     end if
 
     ! close the sqlite file
@@ -933,19 +934,19 @@ module sqliteRead_mod
     numberUpdateItemsRadar = MPC_missingValue_INT
 
     ! Read the namelist for directives
-    call utl_tmg_start(181,'low-level--readNML')
+    call rti_tmg_start(181,'low-level--readNML')
     read(utl_flnml, nml = namSQLUpdate, iostat = ierr)
-    if (ierr /= 0) call utl_abort('sqlr_updateSqlite: Error reading namelist')
+    if (ierr /= 0) call rti_abort('sqlr_updateSqlite: Error reading namelist')
     if (mmpi_myid == 0) write(*, nml = namSQLUpdate)
-    call utl_tmg_stop(181)
+    call rti_tmg_stop(181)
     if (numberUpdateBodyItems /= MPC_missingValue_INT) then
-      call utl_abort('sqlr_updateSqlite: check namelist section namSQLUpdate, numberUpdateBodyItems should be removed')
+      call rti_abort('sqlr_updateSqlite: check namelist section namSQLUpdate, numberUpdateBodyItems should be removed')
     end if
     if (numberUpdateHeaderItems /= MPC_missingValue_INT) then
-      call utl_abort('sqlr_updateSqlite: check namelist section namSQLUpdate, numberUpdateHeaderItems should be removed')
+      call rti_abort('sqlr_updateSqlite: check namelist section namSQLUpdate, numberUpdateHeaderItems should be removed')
     end if
     if (numberUpdateItemsRadar /= MPC_missingValue_INT) then
-      call utl_abort('sqlr_updateSqlite: check namelist section namSQLUpdate, numberUpdateItemsRadar should be removed')
+      call rti_abort('sqlr_updateSqlite: check namelist section namSQLUpdate, numberUpdateItemsRadar should be removed')
     end if
 
     numberUpdateBodyItems = 0
@@ -989,7 +990,7 @@ module sqliteRead_mod
       write(*,*) 'sqlr_updateSqlite: updating ', itemIndex, item
 
       if (.not. obs_isColumnNameValid(trim(item))) then
-        call utl_abort('sqlr_updateSqlite: updating column is invalid')
+        call rti_abort('sqlr_updateSqlite: updating column is invalid')
       end if
 
       updateBodyList(itemIndex) = obs_columnIndexFromName(item)
@@ -1023,7 +1024,7 @@ module sqliteRead_mod
       case('ETRU')
         columnName = 'truth_based_sim_emiss'
       case DEFAULT
-        call utl_abort('sqlr_updateSqlite: invalid item ' // columnName // ' EXIT sqlr_updateSQL!!!')
+        call rti_abort('sqlr_updateSqlite: invalid item ' // columnName // ' EXIT sqlr_updateSQL!!!')
       end select
 
       ! Check if column exist. If not, add column when corresponding
@@ -1076,7 +1077,7 @@ module sqliteRead_mod
       write(*,*) 'sqlr_updateSqlite: updating ', itemIndex, item
 
       if (.not. obs_isColumnNameValid(item)) then
-        call utl_abort('sqlr_updateSqlite: updating column is invalid')
+        call rti_abort('sqlr_updateSqlite: updating column is invalid')
       end if
 
       updateHeaderList(itemIndex) = obs_columnIndexFromName(item)
@@ -1084,7 +1085,7 @@ module sqliteRead_mod
       case('ELEV')
         columnName = 'surf_elev'
       case DEFAULT
-        call utl_abort('sqlr_updateSqlite: invalid item '// columnName //' EXIT sqlr_updateSQL!!!')
+        call rti_abort('sqlr_updateSqlite: invalid item '// columnName //' EXIT sqlr_updateSQL!!!')
       end select
 
       ! Check if column exist. If not, add column when corresponding
@@ -1364,13 +1365,13 @@ module sqliteRead_mod
     numberInsertItems = MPC_missingValue_INT
     itemInsertList(:) = MPC_missingValue_INT
 
-    call utl_tmg_start(181,'low-level--readNML')
+    call rti_tmg_start(181,'low-level--readNML')
     read(utl_flnml, nml = namSQLInsert, iostat = ierr)
-    if (ierr /= 0) call utl_abort('sqlr_insertSqlite: Error reading namelist')
+    if (ierr /= 0) call rti_abort('sqlr_insertSqlite: Error reading namelist')
     if (mmpi_myid == 0) write(*, nml = namSQLInsert)
-    call utl_tmg_stop(181)
+    call rti_tmg_stop(181)
     if (numberInsertItems /= MPC_missingValue_INT) then
-      call utl_abort('sqlr_insertSqlite: check namSQLInsert namelist section, you need to remove numberInsertItems')
+      call rti_abort('sqlr_insertSqlite: check namSQLInsert namelist section, you need to remove numberInsertItems')
     end if
     numberInsertItems = 0
     do itemIndex = 1, maxNumberInsertItems
@@ -1539,10 +1540,10 @@ module sqliteRead_mod
       end if
     else
       ! read in the namelist namwritediag
-      call utl_tmg_start(181,'low-level--readNML')
+      call rti_tmg_start(181,'low-level--readNML')
       read(utl_flnml,nml=namSqlClean,iostat=ierr)
-      if (ierr /= 0) call utl_abort('sqlr_cleanSqlite: Error reading namelist')
-      call utl_tmg_stop(181)
+      if (ierr /= 0) call rti_abort('sqlr_cleanSqlite: Error reading namelist')
+      call rti_tmg_stop(181)
     end if
     if (mmpi_myid == 0 .and. firstCall) then
       write(*,nml = namSqlClean)
@@ -1607,11 +1608,14 @@ module sqliteRead_mod
   end subroutine sqlr_cleanSqlite
 
   !--------------------------------------------------------------------------
-  ! sqlr_writePseudoSSTobs
+  ! sqlr_writePseudoOceanIceObs
   !--------------------------------------------------------------------------
-  subroutine sqlr_writePseudoSSTobs(obsData, obsFamily, instrumentFileName)
+  subroutine sqlr_writePseudoOceanIceObs(obsData, obsFamily, instrumentFileName)
     !
-    ! :Purpose: To write the obsSpaceData content into SQLite format files
+    ! :Purpose: This subroutine performs two tasks:
+    !           1. creates an empty SQLite file for pseudo SST or SIC observations;
+    !           2. writes the obsSpaceData content into this file, if number of headers 
+    !              in the provided obsDate structure is larger than zero.
     !
     implicit none
 
@@ -1633,7 +1637,7 @@ module sqliteRead_mod
     character(len=256)     :: fileName, fileNameDir
     character(len=4)       :: cmyidx, cmyidy
 
-    write(*,*) 'sqlr_writePseudoSSTobs: starting...'
+    write(*,*) 'sqlr_writePseudoOceanIceObs: starting...'
 
     ! determine initial idData,idObs to ensure unique values across mpi tasks
     call sqlu_getInitialIdObsData(obsData, obsFamily, idObs, idData)
@@ -1649,12 +1653,19 @@ module sqliteRead_mod
       if (headerIndex < 0) exit HEADERCOUNT
       numHeaders = numHeaders + 1
     end do HEADERCOUNT
-    if (numHeaders == 0) return
+
+    if (numHeaders == 0) then
+      write(*,*) 'sqlr_writePseudoOceanIceObs: no observations found, creating empty SQLite file.'
+    end if
+
+    !--------------------------------------
+    ! Create empty SQLite file
+    !--------------------------------------
 
     fileNameDir = trim(ram_getRamDiskDir())
     if (fileNameDir == ' ') then
-      write(*,*) 'sqlr_writePseudoSSTobs: WARNING! The program may be slow creating many sqlite files in the same directory.'
-      write(*,*) 'sqlr_writePseudoSSTobs: WARNING! Please, use the ram disk option prior to MIDAS run!'
+      write(*,*) 'sqlr_writePseudoOceanIceObs: WARNING! The program may be slow creating many sqlite files in the same directory.'
+      write(*,*) 'sqlr_writePseudoOceanIceObs: WARNING! Please, use the ram disk option prior to MIDAS run!'
     end if
 
     if (obs_mpiLocal(obsData)) then
@@ -1666,10 +1677,9 @@ module sqliteRead_mod
       fileName = trim(fileNameDir)//'obs/'//trim(instrumentFileName)
     end if
 
-
-    write(*,*) 'sqlr_writePseudoSSTobs: Creating file: ', trim(fileName)
+    write(*,*) 'sqlr_writePseudoOceanIceObs: Creating file: ', trim(fileName)
     call fSQL_open(db, fileName, stat)
-    if (fSQL_error(stat) /= FSQL_OK) write(*,*) 'sqlr_writePseudoSSTobs: fSQL_open: ', fSQL_errmsg(stat),' filename: '//trim(fileName)
+    if (fSQL_error(stat) /= FSQL_OK) write(*,*) 'sqlr_writePseudoOceanIceObs: fSQL_open: ', fSQL_errmsg(stat),' filename: '//trim(fileName)
 
     ! Create the tables HEADER and DATA
     queryCreate = 'create table header (id_obs integer primary key, id_stn varchar(50), lat real, lon real, &
@@ -1679,189 +1689,124 @@ module sqliteRead_mod
                   &an_error real, fg_error real, obs_error real);'
 
     call fSQL_do_many(db, queryCreate, stat)
-    call sqlu_handleError(stat, 'sqlr_writePseudoSSTobs: fSQL_do_many with query: '//trim(queryCreate))
+    call sqlu_handleError(stat, 'sqlr_writePseudoOceanIceObs: fSQL_do_many with query: '//trim(queryCreate))
 
     queryHeader = ' insert into header (id_obs, id_stn, lat, lon, date, time, codtyp, elev, status) values(?,?,?,?,?,?,?,?,?); '
     queryData = 'insert into data (id_data, id_obs, varno, vcoord, vcoord_type, obsvalue, flag, oma, oma0, ompt, fg_error, &
                 &obs_error) values(?,?,?,?,?,?,?,?,?,?,?,?);'
 
-    write(*,*) 'sqlr_writePseudoSSTobs: Insert query Data   = ', trim(queryData)
-    write(*,*) 'sqlr_writePseudoSSTobs: Insert query Header = ', trim(queryHeader)
+    write(*,*) 'sqlr_writePseudoOceanIceObs: Insert query Data   = ', trim(queryData)
+    write(*,*) 'sqlr_writePseudoOceanIceObs: Insert query Header = ', trim(queryHeader)
 
     call fSQL_begin(db)
     call fSQL_prepare(db, queryData, stmtData, stat)
-    call sqlu_handleError(stat, 'sqlr_writePseudoSSTobs: fSQL_prepare:')
+    call sqlu_handleError(stat, 'sqlr_writePseudoOceanIceObs: fSQL_prepare:')
     call fSQL_prepare(db, queryHeader, stmtHeader, stat)
-    call sqlu_handleError(stat, 'sqlr_writePseudoSSTobs: fSQL_prepare:')
+    call sqlu_handleError(stat, 'sqlr_writePseudoOceanIceObs: fSQL_prepare:')
 
-    numberInsertions = 0
+    !--------------------
+    ! Write observations
+    !--------------------
 
-    call obs_set_current_header_list(obsData, obsFamily)
-    HEADER: do
+    if (numHeaders > 0) then
+    
+      numberInsertions = 0
 
-      headerIndex = obs_getHeaderIndex(obsData)
-      if (headerIndex < 0) exit HEADER
+      call obs_set_current_header_list(obsData, obsFamily)
+      HEADER: do
 
-      codeType  = obs_headElem_i(obsData, OBS_ITY, headerIndex)
-      obsRln    = obs_headElem_i(obsData, OBS_RLN, headerIndex)
-      obsNlv    = obs_headElem_i(obsData, OBS_NLV, headerIndex)
-      idStation = obs_elem_c    (obsData, 'STID' , headerIndex)
-      altitude  = real(obs_headElem_r(obsData, OBS_ALT, headerIndex), 4)
-      lon       = real(obs_headElem_r(obsData, OBS_LON, headerIndex) * MPC_DEGREES_PER_RADIAN_R8, 4)
-      lat       = real(obs_headElem_r(obsData, OBS_LAT, headerIndex) * MPC_DEGREES_PER_RADIAN_R8, 4)
-      if (lon > 180.) lon = lon - 360.
-      date      = obs_headElem_i(obsData, OBS_DAT, headerIndex)
-      time      = obs_headElem_i(obsData, OBS_ETM, headerIndex) * 100
+        headerIndex = obs_getHeaderIndex(obsData)
+        if (headerIndex < 0) exit HEADER
 
-      idObs = idObs + 1
-      call fSQL_bind_param(stmtHeader, param_index = 1, int_var  = idObs)
-      call fSQL_bind_param(stmtHeader, param_index = 2, char_var = idStation)
-      call fSQL_bind_param(stmtHeader, param_index = 3, real_var = lat)
-      call fSQL_bind_param(stmtHeader, param_index = 4, real_var = lon)
-      call fSQL_bind_param(stmtHeader, param_index = 5, int_var  = date)
-      call fSQL_bind_param(stmtHeader, param_index = 6, int_var  = time)
-      call fSQL_bind_param(stmtHeader, param_index = 7, int_var  = codeType)
-      call fSQL_bind_param(stmtHeader, param_index = 8, real_var = altitude)
-      call fSQL_bind_param(stmtHeader, param_index = 9, int_var = obsStatus)
-      call fSQL_exec_stmt (stmtHeader)
+        codeType  = obs_headElem_i(obsData, OBS_ITY, headerIndex)
+        obsRln    = obs_headElem_i(obsData, OBS_RLN, headerIndex)
+        obsNlv    = obs_headElem_i(obsData, OBS_NLV, headerIndex)
+        idStation = obs_elem_c    (obsData, 'STID' , headerIndex)
+        altitude  = real(obs_headElem_r(obsData, OBS_ALT, headerIndex), 4)
+        lon       = real(obs_headElem_r(obsData, OBS_LON, headerIndex) * MPC_DEGREES_PER_RADIAN_R8, 4)
+        lat       = real(obs_headElem_r(obsData, OBS_LAT, headerIndex) * MPC_DEGREES_PER_RADIAN_R8, 4)
+        if (lon > 180.) lon = lon - 360.
+        date      = obs_headElem_i(obsData, OBS_DAT, headerIndex)
+        time      = obs_headElem_i(obsData, OBS_ETM, headerIndex) * 100
 
-      BODY: do bodyIndex = obsRln, obsNlv + obsRln -1
+        idObs = idObs + 1
+        call fSQL_bind_param(stmtHeader, param_index = 1, int_var  = idObs)
+        call fSQL_bind_param(stmtHeader, param_index = 2, char_var = idStation)
+        call fSQL_bind_param(stmtHeader, param_index = 3, real_var = lat)
+        call fSQL_bind_param(stmtHeader, param_index = 4, real_var = lon)
+        call fSQL_bind_param(stmtHeader, param_index = 5, int_var  = date)
+        call fSQL_bind_param(stmtHeader, param_index = 6, int_var  = time)
+        call fSQL_bind_param(stmtHeader, param_index = 7, int_var  = codeType)
+        call fSQL_bind_param(stmtHeader, param_index = 8, real_var = altitude)
+        call fSQL_bind_param(stmtHeader, param_index = 9, int_var = obsStatus)
+        call fSQL_exec_stmt (stmtHeader)
 
-        obsVarno      = obs_bodyElem_i(obsData, OBS_VNM , bodyIndex)
-        obsFlag       = obs_bodyElem_i(obsData, OBS_FLG , bodyIndex)
-        obsValue      = real(obs_bodyElem_r(obsData, OBS_VAR , bodyIndex), 4)
-        OMA           = real(obs_bodyElem_r(obsData, OBS_OMA , bodyIndex), 4)
-        OMP           = real(obs_bodyElem_r(obsData, OBS_OMP , bodyIndex), 4)
-        OER           = real(obs_bodyElem_r(obsData, OBS_OER , bodyIndex), 4)
-        FGE           = real(obs_bodyElem_r(obsData, OBS_HPHT, bodyIndex), 4)
-        PPP           = real(obs_bodyElem_r(obsData, OBS_PPP , bodyIndex), 4)
-        ASS           = obs_bodyElem_i(obsData, OBS_ASS , bodyIndex)
+        BODY: do bodyIndex = obsRln, obsNlv + obsRln -1
 
-        ! insert order: id_obs,varno,vcoord,vcoord_type,obsvalue,flag,oma,oma0,ompt,fg_error,obs_error
-        idData = idData + 1
-        call fSQL_bind_param(stmtData, param_index = 1, int_var  = idData)
-        call fSQL_bind_param(stmtData, param_index = 2, int_var  = idObs)
-        call fSQL_bind_param(stmtData, param_index = 3, int_var  = obsVarno)
-        call fSQL_bind_param(stmtData, param_index = 4, real_var = PPP)
-        call fSQL_bind_param(stmtData, param_index = 5)
-        call fSQL_bind_param(stmtData, param_index = 6, real_var = obsValue)
-        call fSQL_bind_param(stmtData, param_index = 7, int_var  = obsFlag)
-        if (utl_isEqual(real(OMA, pre_obsReal), obs_missingValue_R)) then
-          call fSQL_bind_param(stmtData, param_index = 8)
-          call fSQL_bind_param(stmtData, param_index = 9)
-        else
-          call fSQL_bind_param(stmtData, param_index = 8, real_var = OMA)
-          call fSQL_bind_param(stmtData, param_index = 9, real_var = OMA)
-        end if
-        if (utl_isEqual(real(OMP, pre_obsReal), obs_missingValue_R)) then
-          call fSQL_bind_param(stmtData, param_index = 10)
-        else
-          call fSQL_bind_param(stmtData, param_index = 10, real_var = OMP)
-        end if
-        if (utl_isEqual(real(FGE, pre_obsReal), obs_missingValue_R)) then
-          call fSQL_bind_param(stmtData, param_index = 11)
-        else
-          call fSQL_bind_param(stmtData, param_index = 11, real_var = FGE)
-        end if
-        if (utl_isEqual(real(OER, pre_obsReal), obs_missingValue_R)) then
-          call fSQL_bind_param(stmtData, param_index = 12)
-        else
-          call fSQL_bind_param(stmtData, param_index = 12, real_var = OER)
-        end if
-        call fSQL_exec_stmt (stmtData)
+          obsVarno = obs_bodyElem_i(obsData, OBS_VNM , bodyIndex)
+          obsFlag  = obs_bodyElem_i(obsData, OBS_FLG , bodyIndex)
+          obsValue = real(obs_bodyElem_r(obsData, OBS_VAR , bodyIndex), 4)
+          OMA      = real(obs_bodyElem_r(obsData, OBS_OMA , bodyIndex), 4)
+          OMP      = real(obs_bodyElem_r(obsData, OBS_OMP , bodyIndex), 4)
+          OER      = real(obs_bodyElem_r(obsData, OBS_OER , bodyIndex), 4)
+          FGE      = real(obs_bodyElem_r(obsData, OBS_HPHT, bodyIndex), 4)
+          PPP      = real(obs_bodyElem_r(obsData, OBS_PPP , bodyIndex), 4)
+          ASS      = obs_bodyElem_i(obsData, OBS_ASS, bodyIndex)
 
-        numberInsertions = numberInsertions + 1
+          ! insert order: id_obs,varno,vcoord,vcoord_type,obsvalue,flag,oma,oma0,ompt,fg_error,obs_error
+          idData = idData + 1
+          call fSQL_bind_param(stmtData, param_index = 1, int_var  = idData)
+          call fSQL_bind_param(stmtData, param_index = 2, int_var  = idObs)
+          call fSQL_bind_param(stmtData, param_index = 3, int_var  = obsVarno)
+          call fSQL_bind_param(stmtData, param_index = 4, real_var = PPP)
+          call fSQL_bind_param(stmtData, param_index = 5)
+          call fSQL_bind_param(stmtData, param_index = 6, real_var = obsValue)
+          call fSQL_bind_param(stmtData, param_index = 7, int_var  = obsFlag)
+          if (utl_isEqual(real(OMA, pre_obsReal), obs_missingValue_R)) then
+            call fSQL_bind_param(stmtData, param_index = 8)
+            call fSQL_bind_param(stmtData, param_index = 9)
+          else
+            call fSQL_bind_param(stmtData, param_index = 8, real_var = OMA)
+            call fSQL_bind_param(stmtData, param_index = 9, real_var = OMA)
+          end if
+          if (utl_isEqual(real(OMP, pre_obsReal), obs_missingValue_R)) then
+            call fSQL_bind_param(stmtData, param_index = 10)
+          else
+            call fSQL_bind_param(stmtData, param_index = 10, real_var = OMP)
+          end if
+          if (utl_isEqual(real(FGE, pre_obsReal), obs_missingValue_R)) then
+            call fSQL_bind_param(stmtData, param_index = 11)
+          else
+            call fSQL_bind_param(stmtData, param_index = 11, real_var = FGE)
+          end if
+          if (utl_isEqual(real(OER, pre_obsReal), obs_missingValue_R)) then
+            call fSQL_bind_param(stmtData, param_index = 12)
+          else
+            call fSQL_bind_param(stmtData, param_index = 12, real_var = OER)
+          end if
+          call fSQL_exec_stmt (stmtData)
 
-      end do BODY
+          numberInsertions = numberInsertions + 1
 
-    end do HEADER
+        end do BODY
 
-    call fSQL_finalize(stmtData)
+      end do HEADER
 
-    write(*,*) 'sqlr_writePseudoSSTobs: Observation Family: ', obsFamily, &
-               ', number of insertions: ', numberInsertions
+      call fSQL_finalize(stmtData)
+
+      write(*,*) 'sqlr_writePseudoOceanIceObs: Observation Family: ', obsFamily, &
+                 ', number of insertions: ', numberInsertions
+
+    end if ! write observations
+
+    !--------------------
+    ! Close file (even if empty)
+    !--------------------
 
     call fSQL_commit(db)
     call fSQL_close(db, stat)
 
-  end subroutine sqlr_writePseudoSSTobs
-
-  !--------------------------------------------------------------------------
-  ! sqlr_writeEmptyPseudoSSTobsFile
-  !--------------------------------------------------------------------------
-  subroutine sqlr_writeEmptyPseudoSSTobsFile(obsData, obsFamily, instrumentFileName)
-    !
-    ! :Purpose: to generate an empty SQLite SST pseudo obs file for mpi tasks,
-    !           with no sea-ice on them.
-    !
-    implicit none
-
-    ! Arguments:
-    type(struct_obs) , intent(inout) :: obsData
-    character(len=*) , intent(in)    :: obsFamily
-    character(len=*) , intent(in)    :: instrumentFileName
-
-    ! Locals:
-    type(fSQL_DATABASE)    :: db                        ! type for SQLIte  file handle
-    type(fSQL_STATEMENT)   :: stmtData, stmtHeader      ! type for precompiled SQLite statements
-    type(fSQL_STATUS)      :: stat                      ! type for error status
-    character(len = 512)   :: queryCreate
-    character(len = 512)   :: queryHeader, queryData
-    integer                :: idObs, idData
-    character(len=30)      :: fileNameExtention
-    character(len=256)     :: fileName, fileNameDir
-    character(len=4)       :: cmyidx, cmyidy
-
-    ! determine initial idData,idObs to ensure unique values across mpi tasks
-    call sqlu_getInitialIdObsData(obsData, obsFamily, idObs, idData)
-
-    fileNameDir = trim(ram_getRamDiskDir())
-    if (fileNameDir == ' ') &
-    write(*,*) 'sqlr_writeEmptyPseudoSSTobsFile: WARNING! The program may be slow creating many sqlite files in the same directory.'
-    write(*,*) 'sqlr_writeEmptyPseudoSSTobsFile: WARNING! Please, use the ram disk option prior to MIDAS run!'
-
-    if (obs_mpiLocal(obsData)) then
-      write(cmyidy,'(I4.4)') (mmpi_myidy + 1)
-      write(cmyidx,'(I4.4)') (mmpi_myidx + 1)
-      fileNameExtention  = trim(cmyidx) // '_' // trim(cmyidy)
-    else
-      if (mmpi_myid > 0) return
-      fileNameExtention = ' '
-    end if
-
-    fileName = trim(fileNameDir) // 'obs/' // trim(instrumentFileName) // '_' // trim(fileNameExtention)
-
-    write(*,*) 'sqlr_writeEmptyPseudoSSTobsFile: Creating file: ', trim(fileName)
-    call fSQL_open(db, fileName, stat)
-    if (fSQL_error(stat) /= FSQL_OK) write(*,*) 'sqlr_writeEmptyPseudoSSTobsFile: fSQL_open: ', fSQL_errmsg(stat),' filename: '//trim(fileName)
-
-    ! Create the tables HEADER and DATA
-    queryCreate = 'create table header (id_obs integer primary key, id_stn varchar(50), lat real, lon real, &
-                  &codtyp integer, date integer, time integer, elev real, status integer); &
-                  &create table data (id_data integer primary key, id_obs integer, varno integer, vcoord real, &
-                  &vcoord_type integer, obsvalue real, flag integer, oma real, ompt real, oma0 real, omp real, &
-                  &an_error real, fg_error real, obs_error real);'
-
-    call fSQL_do_many(db, queryCreate, stat)
-    call sqlu_handleError(stat, 'sqlr_writeEmptyPseudoSSTobsFile: fSQL_do_many with query: '//trim(queryCreate))
-
-    queryHeader = ' insert into header (id_obs, id_stn, lat, lon, date, time, codtyp, elev, status) values(?,?,?,?,?,?,?,?,?); '
-    queryData = 'insert into data (id_data, id_obs, varno, vcoord, vcoord_type, obsvalue, flag, oma, oma0, ompt, fg_error, &
-                &obs_error) values(?,?,?,?,?,?,?,?,?,?,?,?);'
-
-    write(*,*) 'sqlr_writeEmptyPseudoSSTobsFile: Insert query Data   = ', trim(queryData)
-    write(*,*) 'sqlr_writeEmptyPseudoSSTobsFile: Insert query Header = ', trim(queryHeader)
-
-    call fSQL_begin(db)
-    call fSQL_prepare(db, queryData, stmtData, stat)
-    call sqlu_handleError(stat, 'sqlr_writeEmptyPseudoSSTobsFile: fSQL_prepare:')
-    call fSQL_prepare(db, queryHeader, stmtHeader, stat)
-    call sqlu_handleError(stat, 'sqlr_writeEmptyPseudoSSTobsFile: fSQL_prepare:')
-
-    call fSQL_commit(db)
-    call fSQL_close(db, stat)
-
-  end subroutine sqlr_writeEmptyPseudoSSTobsFile
+  end subroutine sqlr_writePseudoOceanIceObs
 
   !--------------------------------------------------------------------------
   ! sqlr_getColumnValuesDate
@@ -1889,7 +1834,7 @@ module sqliteRead_mod
     call fSQL_open( db, trim(fileName), status=stat )
     if ( fSQL_error(stat) /= FSQL_OK ) then
       write(*,*) 'sqlr_getColumnValuesDate: fSQL_open: ', fSQL_errmsg(stat)
-      call utl_abort( 'sqlr_getColumnValuesDate: fSQL_open' )
+      call rti_abort( 'sqlr_getColumnValuesDate: fSQL_open' )
     end if
 
     ! Get the date and time
@@ -1904,7 +1849,7 @@ module sqliteRead_mod
                         mode=FSQL_CHAR, status=stat )
     if ( fSQL_error(stat) /= FSQL_OK ) then
       write(*,*) 'sqlr_getColumnValuesDate: fSQL_get_many: ', fSQL_errmsg(stat)
-      call utl_abort('sqlr_getColumnValuesDate: problem with fSQL_get_many')
+      call rti_abort('sqlr_getColumnValuesDate: problem with fSQL_get_many')
     end if
     write(*,*) 'sqlr_getColumnValuesDate: numRows = ', numRows, ', numColumns = ', numColumns
     allocate( columnValuesStr(numRows,2) )

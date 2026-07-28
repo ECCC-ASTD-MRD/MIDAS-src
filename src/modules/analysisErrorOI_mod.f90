@@ -8,6 +8,7 @@ module analysisErrorOI_mod
   !           total number of observations influence the analysis at a given grid point.
   !
   use midasMpi_mod
+  use linearAlgebra_mod
   use columnData_mod
   use gridStateVector_mod
   use gridStateVectorFileIO_mod
@@ -17,6 +18,7 @@ module analysisErrorOI_mod
   use stateToColumn_mod
   use varNamelist_mod
   use utilities_mod
+  use runtimeInfo_mod
   use horizontalCoord_mod
   use verticalCoord_mod
   use obsOperators_mod
@@ -120,10 +122,10 @@ contains
       end if
     else
       ! reading namelist variables
-      call utl_tmg_start(181,'low-level--readNML')
+      call rti_tmg_start(181,'low-level--readNML')
       read(utl_flnml, nml = namaer, iostat = ierr)
-      if (ierr /= 0) call utl_abort('aer_analysisError:: Error reading namelist')
-      call utl_tmg_stop(181)
+      if (ierr /= 0) call rti_abort('aer_analysisError:: Error reading namelist')
+      call rti_tmg_stop(181)
     end if
     write(*, nml = namaer)
 
@@ -131,15 +133,17 @@ contains
     call gsv_varNamesList(analysisVariable)
 
     if (size(analysisVariable) > 1) then
-      call utl_abort('aer_analysisError: Check namelist NAMSTATE. analysisVariable is greater than 1.')
+      call rti_abort('aer_analysisError: Check namelist NAMSTATE. analysisVariable is greater than 1.')
     end if
 
     if (analysisVariable(1) == 'GL') then
-      call msg('aer_analysisError:', ' computing seaice analysis error...')
+      call msg('aer_analysisError:', ' computing seaice concentration analysis error...')
+    else if(analysisVariable(1) == 'GE') then
+      call msg('aer_analysisError:', ' computing seaice thickness analysis error...')
     else if(analysisVariable(1) == 'TM') then
       call msg('aer_analysisError:', ' computing SST analysis error...')
     else
-      call utl_abort('aer_analysisError:: The current code does not work with '&
+      call rti_abort('aer_analysisError:: The current code does not work with '&
                      //trim(analysisVariable(1))//' analysis variable.')
     end if
 
@@ -166,7 +170,7 @@ contains
       call aer_propagateAnalysisError (stateVectorTrlErrorStd, oceanMask, &
                                        analysisVariable(1), &
                                        analysisEtiket, errorGrowth, &
-                                       hco_ptr, vco_ptr)
+                                       maxAnalysisErrorStdDev, hco_ptr, vco_ptr)
 
       ! impose maximum value on trial error standard deviation field
       trlErrorStdDev_ptr(:,:,:,:) = min(trlErrorStdDev_ptr(:,:,:,:), &
@@ -297,7 +301,7 @@ contains
     call gsv_deallocate(stateVectorAnlErrorStd)
     call gsv_deallocate(stateVectorTrlErrorStd)
 
-    if (analysisVariable(1) == 'GL') then
+    if (analysisVariable(1) == 'GL' .or. analysisVariable(1) == 'GE') then
       ! Update the Days Since Last Obs
       call aer_daysSinceLastObs(obsSpaceData, hco_ptr, vco_ptr, &
                                 errStddevFileName_in, anlErrStddevFileName_out, &
@@ -322,7 +326,7 @@ contains
     type(struct_obs),                   intent(in)    :: obsSpaceData     ! observation data structure
     type(struct_gsv),                   intent(in)    :: stateVectorTrlErrorStd ! state containing background error stddev
     integer,                            intent(out)   :: numObs(:,:)      ! number of observations found
-    character(len=*),                   intent(in)    :: variableName     ! 'GL' for seaice or 'TM' for SST
+    character(len=*),                   intent(in)    :: variableName     ! 'GL' or 'GE' for seaice or 'TM' for SST
     real(8)         ,                   intent(in)    :: Lcorr(:,:)       ! horizontal background-error correlation length scale
     type(struct_neighborhood), pointer, intent(inout) :: influentObs(:,:) ! details about observations to use in update
 
@@ -349,7 +353,7 @@ contains
     real(8), allocatable :: obsLon(:), allObsLon(:,:), obsLat(:), allObsLat(:,:)
 
     numStep = stateVectorTrlErrorStd%numStep
-    if (numStep > 1) call utl_abort('aer findObs: Code is not adapted for numStep > 1')
+    if (numStep > 1) call rti_abort('aer findObs: Code is not adapted for numStep > 1')
 
     ! Communicate some quantities to all MPI tasks
 
@@ -444,13 +448,13 @@ contains
               cycle BODY_LOOP
             end if
 
-            if (trim(variableName) == 'GL') then
+            if (trim(variableName) == 'GL' .or. trim(variableName) == 'GE') then
               footprintRadius_r8 = allFootPrintRadius_r8(headerIndex, procIndex)
               influenceRadius_r8 = max(0.0d0, footprintRadius_r8) + maxLcorr
             else if (trim(variableName) == 'TM') then
               influenceRadius_r8 = maxLcorr
             else
-              call utl_abort('findObs: The current code does not work with '&
+              call rti_abort('findObs: The current code does not work with '&
                              //trim(variableName)//' analysis variable.')
             end if
 
@@ -473,7 +477,7 @@ contains
                     numObs(lonIndex, latIndex) = numObs(lonIndex, latIndex) + 1
                     if(associated(influentObs(lonIndex, latIndex)%bodyIndex)) then
                       if(numObs(lonIndex, latIndex) > influentObs(lonIndex, latIndex)%numObs) then
-                        call utl_abort('findObs: Array too small')
+                        call rti_abort('findObs: Array too small')
                       end if
                       influentObs(lonIndex, latIndex)%headerIndex(numObs(lonIndex, latIndex)) = headerIndex
                       influentObs(lonIndex, latIndex)%bodyIndex(numObs(lonIndex, latIndex)) = bodyIndex
@@ -501,7 +505,7 @@ contains
                                      results = searchResults)
 
               if (numLocalGridptsFoundSearch > maxNumLocalGridptsSearch) then
-                call utl_abort('findObs: parameter maxNumLocalGridptsSearch must be increased')
+                call rti_abort('findObs: parameter maxNumLocalGridptsSearch must be increased')
               end if
 
               do resultsIndex = 1, numLocalGridptsFoundSearch
@@ -510,7 +514,7 @@ contains
                 if (gridIndex < 1 .or. &
                      gridIndex > stateVectorTrlErrorStd%hco%ni * stateVectorTrlErrorStd%hco%nj) then
                   write(*,*) 'analysisErrorStdDev: gridIndex = ', gridIndex
-                  call utl_abort('findObs: gridIndex out of bound.')
+                  call rti_abort('findObs: gridIndex out of bound.')
                 end if
 
                 latIndex = (gridIndex - 1) / stateVectorTrlErrorStd%hco%ni + 1
@@ -519,13 +523,13 @@ contains
                      latIndex < 1 .or. latIndex > stateVectorTrlErrorStd%hco%nj) then
                   write(*,*) 'analysisErrorStdDev: lonIndex = ', lonIndex, &
                                                 ', latIndex = ', latIndex
-                  call utl_abort('findObs: lonIndex/latIndex out of bound.')
+                  call rti_abort('findObs: lonIndex/latIndex out of bound.')
                 end if
 
                 numObs(lonIndex, latIndex) = numObs(lonIndex, latIndex) + 1
                 if (associated(influentObs(lonIndex, latIndex)%bodyIndex)) then
                   if (numObs(lonIndex, latIndex) > influentObs(lonIndex, latIndex)%numObs) then
-                    call utl_abort('findObs: Array too small in subroutine findObs')
+                    call rti_abort('findObs: Array too small in subroutine findObs')
                   end if
                   influentObs(lonIndex, latIndex)%headerIndex(numObs(lonIndex, latIndex)) = headerIndex
                   influentObs(lonIndex, latIndex)%bodyIndex(numObs(lonIndex, latIndex)) = bodyIndex
@@ -724,20 +728,22 @@ contains
   ! aer_propagateAnalysisError
   !---------------------------------------------------------
   subroutine aer_propagateAnalysisError(stateVectorErrorStd, oceanMask, variableName, &
-                                        analysisEtiket, errorGrowth, hco_ptr, vco_ptr)
+                                        analysisEtiket, errorGrowth, maxAnalysisErrorStdDev, &
+                                        hco_ptr, vco_ptr)
     !
     !:Purpose: read analysis error standard deviation field and propagate it forward in time
     !
     implicit none
 
     ! Arguments:
-    type(struct_gsv),          intent(inout) :: stateVectorErrorStd ! Input: analysis std error; Output: background std error.
-    type(struct_ocm),          intent(in)    :: oceanMask           ! ocean-land mask (1=water, 0=land)
-    character(len=*),          intent(in)    :: variableName        ! variable name
-    character(len=*),          intent(in)    :: analysisEtiket      ! analysis etiket in the input std file
-    real(8)         ,          intent(in)    :: errorGrowth         ! seaice: fraction of ice per hour, SST: estimated growth
-    type(struct_hco), pointer, intent(in)    :: hco_ptr             ! horizontal coordinates structure, pointer
-    type(struct_vco), pointer, intent(in)    :: vco_ptr             ! vertical coordinates structure, pointer
+    type(struct_gsv),          intent(inout) :: stateVectorErrorStd    ! Input: analysis std error; Output: background std error.
+    type(struct_ocm),          intent(in)    :: oceanMask              ! ocean-land mask (1=water, 0=land)
+    character(len=*),          intent(in)    :: variableName           ! variable name
+    character(len=*),          intent(in)    :: analysisEtiket         ! analysis etiket in the input std file
+    real(8)         ,          intent(in)    :: errorGrowth            ! seaice: fraction of ice per hour, SST: estimated growth
+    real(8)         ,          intent(in)    :: maxAnalysisErrorStdDev ! maximum limit imposed on analysis error stddev
+    type(struct_hco), pointer, intent(in)    :: hco_ptr                ! horizontal coordinates structure, pointer
+    type(struct_vco), pointer, intent(in)    :: vco_ptr                ! vertical coordinates structure, pointer
 
     ! Locals:
     type(struct_gsv) :: stateVectorAnalysis
@@ -808,10 +814,10 @@ contains
     ! Add the standard deviation increment
     do latIndex = 1, hco_ptr%nj
       do lonIndex = 1, hco_ptr%ni
-        if (trim(variableName) == 'GL') then
+        if (trim(variableName) == 'GL' .or. trim(variableName) == 'GE') then
           stateVectorStdError_ptr(lonIndex, latIndex, 1) = &
                      min(stateVectorStdError_ptr(lonIndex, latIndex, 1) + &
-                         errorGrowth * tim_dstepobs, 1.0d0)
+                         errorGrowth * tim_dstepobs, maxAnalysisErrorStdDev)
         else if (trim(variableName) == 'TM') then
           stateVectorStdError_ptr(lonIndex, latIndex, 1) = &
                          stateVectorStdError_ptr(lonIndex, latIndex, 1) + &
@@ -887,7 +893,7 @@ contains
     type(struct_obs)         ,          intent(in)    :: obsSpaceData           ! obsSpaceData structure
     type(struct_gsv)         ,          intent(inout) :: stateVectorAnlErrorStd ! state vector for analysis error std deviation
     type(struct_gsv)         ,          intent(in)    :: stateVectorTrlErrorStd ! state vector for background error std deviation
-    character(len=*)         ,          intent(in)    :: analysisVariable       ! variable name ('GL' or 'TM')
+    character(len=*)         ,          intent(in)    :: analysisVariable       ! variable name ('GL' or 'GE' or 'TM')
     real(8)                  ,          intent(in)    :: maxAnalysisErrorStdDev ! maximum limit imposed on analysis error stddev
     type(struct_neighborhood), pointer, intent(in)    :: influentObs(:,:)       ! details about observations to use in update
     real(8)                  ,          intent(in)    :: Lcorr(:,:)             ! horizontal background-error length scale
@@ -917,7 +923,7 @@ contains
 
     call msg('aer_computeAnlErrorStd:', ' computing analysis error std field initialization...')
 
-    call utl_tmg_start(124,'--AnalErrOI_computeAnlErrStd')
+    call rti_tmg_start(124,'--AnalErrOI_computeAnlErrStd')
 
     ni = stateVectorTrlErrorStd%hco%ni
     nj = stateVectorTrlErrorStd%hco%nj
@@ -943,7 +949,7 @@ contains
     numBodyMax = maxval(allNumBody)
     write(*,*) 'aer_computeAnlErrorStd: numBodyMax = ', numBodyMax
 
-    if (analysisVariable == 'GL') then
+    if (analysisVariable == 'GL' .or. analysisVariable == 'GE') then
       allocate(iceScaling(numBodyMax))
       allocate(allIceScaling(numBodyMax,mmpi_nprocs))
       do bodyIndex = 1, obs_numBody(obsSpaceData)
@@ -1011,7 +1017,7 @@ contains
               bodyIndex   = influentObs(lonIndex, latIndex)%bodyIndex(influentObsIndex)
               procIndex   = influentObs(lonIndex, latIndex)%procIndex(influentObsIndex)
 
-              if (analysisVariable == 'GL') then
+              if (analysisVariable == 'GL' .or. analysisVariable == 'GE') then
                 scaling = allIceScaling(bodyIndex,procIndex)
               else if (analysisVariable == 'TM') then
                 scaling = 1.0d0
@@ -1044,7 +1050,7 @@ contains
 
                   numVariables = numVariables + 1
                   if(numVariables > maxvar) then
-                    call utl_abort('aer_computeAnlErrorStd: Structure state'// &
+                    call rti_abort('aer_computeAnlErrorStd: Structure state'// &
                                    ' too small in subroutine'// &
                                    ' analysis_error_mod. Increase maxvar')
                   end if
@@ -1071,7 +1077,7 @@ contains
             if(.not. found) then
               numVariables = numVariables + 1
               if(numVariables > maxvar) then
-                call utl_abort('aer_computeAnlErrorStd: Structure state too small in'// &
+                call rti_abort('aer_computeAnlErrorStd: Structure state too small in'// &
                      ' subroutine analysis_error_mod'// &
                      ' increase maxvar')
               end if
@@ -1094,7 +1100,7 @@ contains
               bodyIndex   = influentObs(lonIndex, latIndex)%bodyIndex(influentObsIndex)
               procIndex   = influentObs(lonIndex, latIndex)%procIndex(influentObsIndex)
 
-              if (analysisVariable == 'GL') then
+              if (analysisVariable == 'GL' .or. analysisVariable == 'GE') then
                 scaling = allIceScaling(bodyIndex,procIndex)
               else if (analysisVariable == 'TM') then
                 scaling = 1.0d0
@@ -1143,7 +1149,7 @@ contains
                     write(*,*) 'varIndex2 statei statej = ',statei(varIndex2), &
                                                             statej(varIndex2)
                   end do
-                  call utl_abort('aer_computeAnlErrorStd: not found in state vect.')
+                  call rti_abort('aer_computeAnlErrorStd: not found in state vect.')
 
                 end do GRIDPTCYCLE2
               end do VARLEVCYCLE2
@@ -1219,8 +1225,8 @@ contains
             ! Inverse of the covariance matrix of the innovation
 
             innovCovarianceInverse(:,:) = innovCovariance(:,:)
-            call utl_matInverse(innovCovarianceInverse, numInfluentObs, &
-                                printInformation_opt = .false.)
+            call linalg_matInverse(innovCovarianceInverse, numInfluentObs, &
+                                   printInformation_opt = .false.)
 
             ! Kalman gain; this is the row corresponding to the analysis variable
 
@@ -1305,7 +1311,7 @@ contains
       deallocate(anlErrorStdDevMpiGlobal)
     end if
 
-    call utl_tmg_stop(124)
+    call rti_tmg_stop(124)
 
     write(*,*) 'aer_computeAnlErrorStd: finished'
 

@@ -361,15 +361,14 @@ module ObsColumnNames_mod
    integer, parameter, public :: OBS_HDT = OBS_HDD+1  ! time in burp header
    integer, parameter, public :: OBS_TFLG= OBS_HDT+1  ! flag for hi-res time element
    integer, parameter, public :: OBS_LFLG= OBS_TFLG+1 ! flag for hi-res lat element
-   integer, parameter, public :: OBS_ORBI= OBS_LFLG+1! satellite orbit index
-   integer, parameter, public :: OBS_AQF1= OBS_ORBI+1! ATMS Geolocalisation Quality Control Flag
-   integer, parameter, public :: OBS_AQF2= OBS_AQF1+1! ATMS Granule Level Quality Control Flag
-   integer, parameter, public :: OBS_AQF3= OBS_AQF2+1! ATMS Scan Level Quality Control Flag
-   integer, parameter, public :: OBS_TTYP= OBS_AQF3+1! TERRAIN TYP INDICE for TOVS QC
-   integer, parameter, public :: OBS_INFG= OBS_TTYP+1! SATPLOT INFO FLAG for TOVS
-   integer, parameter, public :: OBS_RAIN= OBS_INFG+1! UKMO rain flag for ssmis obs
-   integer, parameter, public :: OBS_CHID= OBS_RAIN+1! id. no. of ice chart
-
+   integer, parameter, public :: OBS_ORBI= OBS_LFLG+1 ! satellite orbit index
+   integer, parameter, public :: OBS_AQF1= OBS_ORBI+1 ! ATMS Geolocalisation Quality Control Flag
+   integer, parameter, public :: OBS_AQF2= OBS_AQF1+1 ! ATMS Granule Level Quality Control Flag
+   integer, parameter, public :: OBS_AQF3= OBS_AQF2+1 ! ATMS Scan Level Quality Control Flag
+   integer, parameter, public :: OBS_TTYP= OBS_AQF3+1 ! TERRAIN TYP INDICE for TOVS QC
+   integer, parameter, public :: OBS_INFG= OBS_TTYP+1 ! SATPLOT INFO FLAG for TOVS
+   integer, parameter, public :: OBS_RAIN= OBS_INFG+1 ! UKMO rain flag for ssmis obs
+   integer, parameter, public :: OBS_CHID= OBS_RAIN+1 ! id. no. of ice chart
 
    ! the last column index for integer header variables defined just above
    integer, parameter :: NHDR_INT_END = OBS_CHID
@@ -577,7 +576,7 @@ module ObsColumnNames_mod
    integer, parameter, public :: OBS_HIND= OBS_ASS+1  ! corresponding header row index
    integer, parameter, public :: OBS_VCO = OBS_HIND+1 ! type of vertical coordinate
    integer, parameter, public :: OBS_LYR = OBS_VCO+1  ! Index of analysis/model level above observ'n
-                                             ! Flag: extrapolation necessary of
+                                                      ! Flag: extrapolation necessary of
    integer, parameter, public :: OBS_XTR = OBS_LYR+1  ! anal variables to obs'n location
    integer, parameter, public :: OBS_QCF2= OBS_XTR+1  ! TOVs Data Level Qc Flag
                                                       ! flag values for btyp=9248 block ele 033081
@@ -591,8 +590,7 @@ module ObsColumnNames_mod
    ! INTEGER-BODY COLUMN NAMES
    !
    character(len=4), target :: ocn_ColumnNameList_IB(NBDY_INT_BEG:NBDY_INT_END) = &
-      (/ 'VNM ','FLG ','ASS ','HIND','VCO ','LYR ','XTR ', 'QCFL', &
-          'CLA '/)
+      (/ 'VNM ','FLG ','ASS ','HIND','VCO ','LYR ','XTR ','QCFL','CLA '/)
 
    !
    ! REAL-BODY COLUMN NUMBERS
@@ -602,7 +600,7 @@ module ObsColumnNames_mod
    !  a column number and a column type (real, int, head, body) can be detected)
    integer, parameter :: NBDY_REAL_BEG   = 501
    integer, parameter, public :: OBS_PPP = NBDY_REAL_BEG ! vertical coordinate
-   integer, parameter, public :: OBS_SEM = OBS_PPP +1 ! surface emissivity
+   integer, parameter, public :: OBS_SEM = OBS_PPP+1  ! surface emissivity
    integer, parameter, public :: OBS_VAR = OBS_SEM +1 ! value of the observation
    integer, parameter, public :: OBS_OMP = OBS_VAR +1 ! obs - H (trial field)
    integer, parameter, public :: OBS_OMA = OBS_OMP +1 ! obs - H (analysis mean)
@@ -621,7 +619,8 @@ module ObsColumnNames_mod
    integer, parameter, public :: OBS_JOBS= OBS_PRM +1 ! contribution to obs cost function
    integer, parameter, public :: OBS_QCV = OBS_JOBS+1 ! weight-reduction factor for var QC
    integer, parameter, public :: OBS_FSO = OBS_QCV+1  ! forecast sensitivity to observations
-   integer, parameter, public :: OBS_CRPS= OBS_FSO+1  ! Continuous Ranked Probability Score
+   integer, parameter, public :: OBS_FSR = OBS_FSO+1  ! forecast sensitivity to observation error variance
+   integer, parameter, public :: OBS_CRPS= OBS_FSR+1  ! Continuous Ranked Probability Score
    integer, parameter, public :: OBS_BCOR= OBS_CRPS+1 ! observation bias correction
    integer, parameter, public :: OBS_OMPE= OBS_BCOR+1 ! error standard deviation of [obs - H (trial field)]
    integer, parameter, public :: OBS_LATD= OBS_OMPE+1 ! obs LATitude  in Data table (radians)
@@ -632,7 +631,7 @@ module ObsColumnNames_mod
    integer, parameter, public :: OBS_EMER= OBS_TRUO+1 ! simulate surface emssivity STDev error
    integer, parameter, public :: OBS_TSEM= OBS_EMER+1 ! true surface emissivity
    integer, parameter, public :: OBS_OERI= OBS_TSEM+1 ! Initial sigma(obs)
-   integer, parameter, public :: OBS_TRAN= OBS_OERI+1 ! Transmisivity
+   integer, parameter, public :: OBS_TRAN= OBS_OERI+1 ! Transmissivity
    integer, parameter, public :: OBS_ETRU= OBS_TRAN+1 ! Truth based on true state and simulated emissivity
    integer, parameter, public :: OBS_OMHX= OBS_ETRU+1 ! obs - H (updated state vector)
    ! the number of real body variables defined just above
@@ -644,9 +643,9 @@ module ObsColumnNames_mod
    !
    character(len=4), target :: ocn_ColumnNameList_RB(NBDY_REAL_BEG:NBDY_REAL_END) = &
       (/ 'PPP ','SEM ','VAR ','OMP ','OMA ','OMAM','OER ','HPHT','HAHT','ZHA ','OMP6',     &
-         'OMA0','SIGI','SIGO','POB ','WORK','PRM ','JOBS','QCV ','FSO ','CRPS','BCOR',     &
-         'OMPE','ROLA','ROLO','VAR2','LOCI','TRUO','EMER','TSEM','OERI','TRAN','ETRU',     &
-         'OMHX' /)
+         'OMA0','SIGI','SIGO','POB ','WORK','PRM ','JOBS','QCV ','FSO ','FSR ','CRPS',     &
+         'BCOR','OMPE','ROLA','ROLO','VAR2','LOCI','TRUO','EMER','TSEM','OERI','TRAN',     &
+         'ETRU','OMHX' /)
 end module ObsColumnNames_mod
 
 
@@ -751,11 +750,10 @@ module ObsDataColumn_mod
    integer, target :: columnIndexFromActiveIndex_RH(NHDR_REAL_SIZE)
 
    integer, public, parameter :: odc_ENKF_bdy_int_column_list(8) = &
-      (/OBS_VNM, OBS_FLG, OBS_ASS, OBS_HIND, OBS_VCO, OBS_LYR, &
-        OBS_QCF2, OBS_CLA /)
+      (/OBS_VNM,  OBS_FLG, OBS_ASS, OBS_HIND, OBS_VCO, OBS_LYR, OBS_QCF2, OBS_CLA /)
    integer, public, parameter :: odc_ENKF_bdy_real_column_list(15) = &
-      (/OBS_PPP, OBS_SEM, OBS_VAR,  OBS_OMP,  OBS_OMA,  OBS_OER,  OBS_HPHT,&
-        OBS_HAHT,OBS_ZHA, OBS_OMP6, OBS_OMA0, OBS_SIGI, OBS_SIGO, OBS_LATD,&
+      (/OBS_PPP,  OBS_SEM,  OBS_VAR,  OBS_OMP,  OBS_OMA,  OBS_OER, OBS_HPHT, &
+        OBS_HAHT, OBS_ZHA,  OBS_OMP6, OBS_OMA0, OBS_SIGI, OBS_SIGO,OBS_LATD, &
         OBS_LOND /)
 
 contains
@@ -1105,8 +1103,8 @@ contains
          bdy_real_column_list= &
             (/OBS_PPP , OBS_SEM , OBS_VAR , OBS_OMP , OBS_OMA , OBS_OER , OBS_HPHT, &
               OBS_ZHA , OBS_POB , OBS_WORK, OBS_PRM , OBS_JOBS, OBS_QCV , OBS_FSO , &
-              OBS_CRPS, OBS_BCOR, OBS_OMPE, OBS_LOND, OBS_LATD, OBS_BTCL, OBS_LOCI, &
-              OBS_OMHX, (0,ii=23,100) /)
+              OBS_FSR , OBS_CRPS, OBS_BCOR, OBS_OMPE, OBS_LOND, OBS_LATD, OBS_BTCL, &
+              OBS_LOCI, OBS_OMHX, (0,ii=24,100) /)
 
          do list_index=1,COLUMN_LIST_SIZE
             column_index = hdr_int_column_list(list_index)
@@ -1471,6 +1469,7 @@ module ObsSpaceData_mod
    use IndexListDepot_mod
    use mathPhysConstants_mod
    use utilities_mod
+   use runtimeInfo_mod
 
    implicit none
    save
@@ -1629,9 +1628,9 @@ module ObsSpaceData_mod
    !    real-body column numbers
    public :: OBS_PPP , OBS_SEM , OBS_VAR , OBS_OMP , OBS_OMA , OBS_OMAM, OBS_OER
    public :: OBS_HPHT, OBS_HAHT, OBS_ZHA , OBS_OMP6, OBS_OMA0, OBS_SIGI, OBS_SIGO
-   public :: OBS_WORK, OBS_PRM , OBS_JOBS, OBS_QCV , OBS_FSO , OBS_CRPS, OBS_BCOR
-   public :: OBS_POB , OBS_OMPE, OBS_LATD, OBS_LOND, OBS_BTCL, OBS_LOCI, OBS_TRUO
-   public :: OBS_EMER, OBS_TSEM, OBS_OERI, OBS_TRAN, OBS_ETRU, OBS_OMHX
+   public :: OBS_WORK, OBS_PRM , OBS_JOBS, OBS_QCV , OBS_FSO , OBS_FSR , OBS_CRPS
+   public :: OBS_BCOR, OBS_POB , OBS_OMPE, OBS_LATD, OBS_LOND, OBS_BTCL, OBS_LOCI
+   public :: OBS_TRUO, OBS_EMER, OBS_TSEM, OBS_OERI, OBS_TRAN, OBS_ETRU, OBS_OMHX
 
    ! OBSERVATION-SPACE FUNDAMENTAL PARAMETERS
    integer, public, parameter :: obs_assimilated    = 1 ! OBS_ASS value for assimilated obs
@@ -1648,7 +1647,7 @@ module ObsSpaceData_mod
    real(8), public, parameter :: obs_pppDiurnalSST    = -100.0d0 ! Diurnal SST corresponding to the NEMO model level 1 (0.5m)
    real(8), public, parameter :: obs_pppFoundationSST = -200.0d0 ! Foundation SST corresponding to the NEMO model level 2 (1.5m)
 
-   
+
    ! The BURP standard is to use 9 characters for the station ID but
    ! SQLite does not have this limitation and some applications need
    ! more characters so we use 12.
@@ -1660,8 +1659,8 @@ module ObsSpaceData_mod
 
    ! It is intended that these null values
    ! be used with scratchRealHeader, etc.
-   real(pre_obsReal), parameter :: NULL_COLUMN_VALUE_R = real(-9.99D9, pre_obsReal)
-   integer          , parameter :: NULL_COLUMN_VALUE_I = -10
+   real(pre_obsReal), parameter :: NULL_COLUMN_VALUE_R = real(MPC_missingValue_R8, pre_obsReal)
+   integer          , parameter :: NULL_COLUMN_VALUE_I = MPC_missingValue_INT
 
    ! This type is the goal of the ObsSpaceData and supporting modules.  An
    ! instance of this derived type contains all information pertaining to a set
@@ -3881,13 +3880,13 @@ contains
          nmxobs=0
          ndatamx=0
 
-         call utl_tmg_start(181,'low-level--readNML')
+         call rti_tmg_start(181,'low-level--readNML')
 
          ! Read the dimensions from a namelist
          read(utl_flnml,nml=namdimo,iostat=ierr)
          if(ierr /= 0) call obs_abort('obs_initialize: Error reading namelist')
          write(*,nml=namdimo)
-         call utl_tmg_stop(181)
+         call rti_tmg_stop(181)
          ! Verify that the namelist contained values
          if(nmxobs <= 0 .or. ndatamx <= 0) then
             write(message,*)'From file, flnml, positive values were not ' &
@@ -4816,7 +4815,7 @@ contains
 
       ! copy the data to temporary arrays: header-level data
       numHeaderPE_mpilocal(:) = 0
-      int_send(:,:,:) = -99999
+      int_send(:,:,:) = MPC_missingValue_INT
       do headerIndex=1,numHeader_in
          target_ip = obs_headElem_i(obsdat_inout,target_ip_index,headerIndex)
          numHeaderPE_mpilocal(1+target_ip) = numHeaderPE_mpilocal(1+target_ip) + 1
@@ -4873,7 +4872,7 @@ contains
       headerIndex_out = 0
       do procIndex = 1, mmpi_nprocs
          do headerIndex=1,numHeader_mpimessage
-            if(int_recv(1,headerIndex,procIndex) /= -99999) then
+            if(int_recv(1,headerIndex,procIndex) /= MPC_missingValue_INT) then
                if(target_ip_index == OBS_IPF) then
                  ! put headers back in original order as in the files
                  headerIndex_out = message_onm(headerIndex,procIndex)
@@ -4942,7 +4941,7 @@ contains
       allocate(primaryKey_recv(numBody_mpimessage,mmpi_nprocs))
 
       numBodyPE_mpilocal(:) = 0
-      primaryKey_send(:,:) = -99999
+      primaryKey_send(:,:) = MPC_missingValue_INT
       do bodyIndex=1,numBody_in
          headerIndex = obs_bodyElem_i(obsdat_inout,OBS_HIND,bodyIndex)
          target_ip = obs_headElem_i(obsdat_inout,target_ip_index,headerIndex)
@@ -4961,7 +4960,7 @@ contains
             bodyIndex = 0
             do headerIndex=1,numHeader_mpimessage
                headerIndex_out = message_onm(headerIndex,procIndex)
-               if(headerIndex_out /= -99999) then
+               if(headerIndex_out /= MPC_missingValue_INT) then
                   bodyIndexBeg = obs_headElem_i(obsdat_tmp,OBS_RLN,headerIndex_out)
                   bodyIndexEnd = obs_headElem_i(obsdat_tmp,OBS_NLV,headerIndex_out) + bodyIndexBeg - 1
                   do bodyIndex_out = bodyIndexBeg, bodyIndexEnd
@@ -4976,7 +4975,7 @@ contains
          bodyIndex_out = 0
          do procIndex = 1, mmpi_nprocs
             do bodyIndex=1,numBody_mpimessage
-               if(primaryKey_recv(bodyIndex,procIndex) /= -99999) then
+               if(primaryKey_recv(bodyIndex,procIndex) /= MPC_missingValue_INT) then
                   bodyIndex_out = bodyIndex_out + 1
                   obsdat_tmp%bodyPrimaryKey(bodyIndex_out)= &
                        primaryKey_recv(bodyIndex,procIndex)
@@ -4999,7 +4998,7 @@ contains
 
          ! copy the data to temporary arrays: body-level data
          numBodyPE_mpilocal(:) = 0
-         real_send_2d(:,:) = -99999.0d0
+         real_send_2d(:,:) = obs_missingValue_R
          do bodyIndex=1,numBody_in
             headerIndex = obs_bodyElem_i(obsdat_inout,OBS_HIND,bodyIndex)
             target_ip = obs_headElem_i(obsdat_inout,target_ip_index,headerIndex)
@@ -5023,7 +5022,7 @@ contains
                bodyIndex = 0
                do headerIndex=1,numHeader_mpimessage
                   headerIndex_out = message_onm(headerIndex,procIndex)
-                  if(headerIndex_out /= -99999) then
+                  if(headerIndex_out /= MPC_missingValue_INT) then
                      bodyIndexBeg = obs_headElem_i(obsdat_tmp,OBS_RLN,headerIndex_out)
                      bodyIndexEnd = obs_headElem_i(obsdat_tmp,OBS_NLV,headerIndex_out) + bodyIndexBeg - 1
                      do bodyIndex_out = bodyIndexBeg, bodyIndexEnd
@@ -5041,7 +5040,7 @@ contains
             bodyIndex_out = 0
             do procIndex = 1, mmpi_nprocs
               do bodyIndex=1,numBody_mpimessage
-                if( .not. utl_isEqual(real_recv_2d(bodyIndex,procIndex),-99999.0d0) ) then
+                if( .not. utl_isEqual(real_recv_2d(bodyIndex,procIndex),obs_missingValue_R) ) then
                   bodyIndex_out = bodyIndex_out + 1
                   obsdat_tmp%realBodies%columns(columnIndex)%value_r(bodyIndex_out)= &
                        real_recv_2d(bodyIndex,procIndex)
@@ -5066,7 +5065,7 @@ contains
 
          ! copy the data to temporary arrays: body-level data
          numBodyPE_mpilocal(:) = 0
-         int_send_2d(:,:) = -99999
+         int_send_2d(:,:) = MPC_missingValue_INT
          do bodyIndex=1,numBody_in
             headerIndex = obs_bodyElem_i(obsdat_inout,OBS_HIND,bodyIndex)
             target_ip = obs_headElem_i(obsdat_inout,target_ip_index,headerIndex)
@@ -5090,7 +5089,7 @@ contains
                bodyIndex = 0
                do headerIndex=1,numHeader_mpimessage
                   headerIndex_out = message_onm(headerIndex,procIndex)
-                  if(headerIndex_out /= -99999) then
+                  if(headerIndex_out /= MPC_missingValue_INT) then
                      bodyIndexBeg = obs_headElem_i(obsdat_tmp,OBS_RLN,headerIndex_out)
                      bodyIndexEnd = obs_headElem_i(obsdat_tmp,OBS_NLV,headerIndex_out) + bodyIndexBeg - 1
                      do bodyIndex_out = bodyIndexBeg, bodyIndexEnd
@@ -5108,7 +5107,7 @@ contains
             bodyIndex_out = 0
             do procIndex = 1, mmpi_nprocs
                do bodyIndex=1,numBody_mpimessage
-                  if(int_recv_2d(bodyIndex,procIndex) /= -99999) then
+                  if(int_recv_2d(bodyIndex,procIndex) /= MPC_missingValue_INT) then
                      bodyIndex_out = bodyIndex_out + 1
                      obsdat_tmp%intBodies%columns(columnIndex)%value_i(bodyIndex_out)= &
                         int_recv_2d(bodyIndex,procIndex)

@@ -18,6 +18,10 @@
 * changes respect the [coding standards](docs/codingStd_top10.md)?
   * [ ] yes
   * [ ] no
+* [documentation headers](docs/documentationStandards.md) for subroutines/modules/programs updated accordingly?
+  * [ ] yes
+  * [ ] no
+  * [ ] does not apply since no Fortran code was changed or no change to the documentation is needed
 * all the programs compile without any warning?
   * [ ] yes
   * [ ] no
@@ -26,7 +30,7 @@
   * [ ] yes
   * [ ] no
   * [ ] does not apply since no Fortran code was changed
-* all the programs run correctly when compiled with debug options enabled (compile with [`midas_build --debug` or set environment variable `MIDAS_COMPILE_ADD_DEBUG_OPTIONS=yes`](https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/blob/main/src/README.md#activate-the-debug-options-for-compilation))?
+* all the programs run correctly when compiled with debug options enabled (compile with [`midas_build --debug`](https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/blob/main/src/README.md#activate-the-debug-options-for-compilation))?
   * [ ] yes
   * [ ] no
   * [ ] does not apply since no Fortran code was changed
@@ -84,7 +88,7 @@ Closes #...
 <!--(choose one of the following labels)-->
 /label ~"Minor Functionality"
 /label ~"Major Functionality"
-/label ~"Technical change" 
+/label ~"Technical change"
 /label ~Optimization
 /label ~Documentation
 /label ~Bug

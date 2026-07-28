@@ -7,6 +7,7 @@ module message_mod
   use midasMpi_mod
   use clibInterfaces_mod
   use utilities_mod
+  use runtimeInfo_mod
   use ramDisk_mod
 
   implicit none
@@ -22,7 +23,7 @@ module message_mod
   integer, public, protected :: msg_NML      = msg_DEFAULT ! verbosity level fixed from namelist
 
   ! Public procedures
-  public :: msg, msg_memUsage, msg_section, msg_setVerbThreshold
+  public :: msg, msg_memUsage, msg_section, msg_setVerbThreshold, msg_getVerbThreshold
 
 
   ! intrinsic type string representations
@@ -37,6 +38,7 @@ module message_mod
     module procedure msg_charArray2str
     module procedure msg_logArray2str
     module procedure msg_intArray2str
+    module procedure msg_int8Array2str
     module procedure msg_real4Array2str
     module procedure msg_real8Array2str
   end interface
@@ -102,7 +104,7 @@ module message_mod
     else if (verbLevel == msg_NEVER) then
       return
 
-    else
+    else ! else du if (verbLevel == msg_ALWAYS)
       call msg_readNml()
       if (verbLevel <= verbosityThreshold) then
         if (mpiAll) then
@@ -111,7 +113,7 @@ module message_mod
           if (mmpi_myid == 0) call msg_write(origin, message, separator_opt=separator_opt)
         end if
       end if
-    end if
+    end if ! fin du if (verbLevel == msg_ALWAYS)
 
   end subroutine msg
 
@@ -130,8 +132,9 @@ module message_mod
     logical, optional, intent(in) :: mpiAll_opt ! choose to prints to all MPI tasks (default), otherwise only task 0
 
     ! Locals:
-    integer            :: pgmUsageMb
-    integer(8)         :: fasttmpUsageMb
+    integer    :: pgmUsageMb
+    integer(8) :: fasttmpUsageMb
+    ! external definitions
     integer, external  :: get_max_rss
 
     pgmUsageMb = get_max_rss()/1024
@@ -240,10 +243,21 @@ module message_mod
     verbosityThreshold = threshold
     if (.not. beSilent) then
       call msg( 'msg_setVerbThreshold', 'WARNING: Setting verbosity threshold to '&
-                //str(verbosityThreshold)//' for DEBUGGING purposes.', verb_opt=msg_ALWAYS)
+                //str(verbosityThreshold)//'.', verb_opt=msg_ALWAYS)
     end if
 
   end subroutine msg_setVerbThreshold
+
+  !--------------------------------------------------------------------------
+  ! msg_getVerbThreshold
+  !--------------------------------------------------------------------------
+  integer function msg_getVerbThreshold()
+    !
+    ! :Purpose: Access function for the private module variable `verbosityThreshold`
+    !
+    call msg_readNML()
+    msg_getVerbThreshold = verbosityThreshold
+  end function msg_getVerbThreshold
 
   !--------------------------------------------------------------------------
   ! msg_readNml (private)
@@ -260,8 +274,9 @@ module message_mod
     implicit none
 
     ! Locals:
-    logical, save :: alreadyRead = .false.
-    integer :: ierr
+    logical, save     :: alreadyRead = .false.
+    integer           :: ierr, status, verbStrLength
+    character(len=1)  :: verbosityStr
 
     ! Namelist variables
     logical :: arrayVertical  ! choose to use array vertical representation by default
@@ -275,18 +290,38 @@ module message_mod
     end if
 
     ! default namelist value
-    verbosity = msg_DEFAULT
+    status = 0
+    call get_environment_variable('MIDAS_VERBOSITY_THRESHOLD', &
+                                  verbosityStr, verbStrLength, status, .true.)
+    if (status == 1) then
+      ! MIDAS_VERBOSITY_THRESHOLD is not in the environment
+      verbosity = msg_DEFAULT
+    else if (status == 0) then
+      ! MIDAS_VERBOSITY_THRESHOLD is defined
+      read(verbosityStr, *) verbosity
+    else if (status > 1) then
+      call rti_abort('msg_readNml: Problem when getting the environment variable MIDAS_VERBOSITY_THRESHOLD')
+    end if
+    if (verbStrLength > 1) then
+      call rti_abort('msg_readNml: MIDAS_VERBOSITY_THRESHOLD is only one positive digit')
+    end if
+
     arrayVertical = .false.
 
-    if ( .not. utl_isNamelistPresent('NAMMSG','./flnml') ) then
+    ! making sure namelist preprocessing completed
+    if (.not. allocated(utl_flnml)) then
+      call utl_readNml(fileMandatory_opt=.false.)
+    end if
+
+    if ( .not. utl_isNamelistPresent('NAMMSG','./flnml',failMode_opt='WARNING') ) then
       call msg( 'msg_readNml', 'NAMMSG is missing in the namelist. The default values will be taken.', &
                 mpiAll_opt=.false., verb_opt=msg_ALWAYS)
     else
-      call utl_tmg_start(181,'low-level--readNML')
+      call rti_tmg_start(181,'low-level--readNML')
       read(utl_flnml, nml=nammsg, iostat=ierr)
-      if (ierr /= 0) call utl_abort('msg_readNml: Error reading namelist NAMMSG')
+      if (ierr /= 0) call rti_abort('msg_readNml: Error reading namelist NAMMSG')
       if (mmpi_myid == 0) write(*,nml=nammsg)
-      call utl_tmg_stop(181)
+      call rti_tmg_stop(181)
     end if
     msg_NML = verbosity
     call msg_setVerbThreshold(msg_NML, beSilent_opt=.true.)
@@ -497,11 +532,11 @@ module message_mod
   end function msg_int2str
 
   !--------------------------------------------------------------------------
-  ! msg_int2str (private)
+  ! msg_int82str (private)
   !--------------------------------------------------------------------------
   function msg_int82str(num) result(string)
     !
-    ! :Purpose: Returns string representation of `integer`
+    ! :Purpose: Returns string representation of `integer(8)`
     !
     implicit none
 
@@ -539,7 +574,7 @@ module message_mod
 
     if (present(digits_opt)) then
       write(digitBuffer, *) digits_opt
-      write(readFmt,*) '(F20.'//trim(adjustl(digitBuffer))//')'
+      write(readFmt,*) '(G20.'//trim(adjustl(digitBuffer))//')'
       write(buffer, readFmt) num
     else
       write(buffer,*) num
@@ -569,7 +604,7 @@ module message_mod
 
     if (present(digits_opt)) then
       write(digitBuffer, *) digits_opt
-      write(readFmt,*) '(F20.'//trim(adjustl(digitBuffer))//')'
+      write(readFmt,*) '(G20.'//trim(adjustl(digitBuffer))//')'
       write(buffer, readFmt) num
     else
       write(buffer,*) num
@@ -706,6 +741,48 @@ module message_mod
     string = string//' /)'
 
   end function msg_intArray2str
+
+  !--------------------------------------------------------------------------
+  ! msg_int8Array2str (private)
+  !--------------------------------------------------------------------------
+  function msg_int8Array2str(array, vertical_opt) result(string)
+    !
+    ! :Purpose: Returns string representation of `integer, dimension(:)`
+    !
+    implicit none
+
+    ! Arguments:
+    integer(8),        intent(in) :: array(:)     ! input array of integer variables
+    logical, optional, intent(in) :: vertical_opt ! choose to represent the array vertically (defaults .false.)
+    ! Result:
+    character(len=:), allocatable :: string       ! resulting string
+
+    ! Locals:
+    integer           :: arrIndex
+    logical           :: vertical
+    character(len=:), allocatable  :: sep
+
+    if (present(vertical_opt)) then
+      vertical = vertical_opt
+    else
+      vertical = msg_arrayVertical
+    end if
+
+    if (vertical) then
+      sep = new_line('')//repeat(' ', msg_indent)
+      string = '(/'//sep
+    else
+      sep = ', '
+      string = '(/ '
+    end if
+
+    do arrIndex = 1, size(array)
+      string = string//msg_int82str(array(arrIndex))
+      if (arrIndex /= size(array)) string = string//sep
+    end do
+    string = string//' /)'
+
+  end function msg_int8Array2str
 
   !--------------------------------------------------------------------------
   ! msg_real4Array2str (private)

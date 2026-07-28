@@ -9,15 +9,18 @@ module burpFiles_mod
   use codePrecision_mod
   use mathPhysConstants_mod
   use utilities_mod
+  use runtimeInfo_mod
   use obsSpaceData_mod
   use burpread_mod
   use bufr_mod
   use utilities_mod
+  use runtimeInfo_mod
   use obsSubSpaceData_mod
   use burp_module
   use obsUtil_mod
   use obsVariableTransforms_mod
   use obsFlags_mod
+  use timeCoord_mod
 
   implicit none
   save
@@ -40,18 +43,20 @@ contains
     character(len=*), intent(in)  :: burpFileName
 
     ! Locals:
-    integer :: ier, inblks, nulburp, fnom, fclos, numblks
+    integer :: ier, inblks, nulburp, numblks
     logical :: isExist_L
     integer :: ktime, kdate, kdate_recv, ktime_recv, ihandl, ilong
     integer :: itime, iflgs, idburp, ilat, ilon, idx, idy
     integer :: ialt, idelay, idate, irs, irunn, inblk, isup, ixaux
     integer :: insup, inxaux
     integer, allocatable :: ibuf(:)
-    integer :: inrecs, mrbhdr, mrfget
-    integer :: istampobs, inewhh, newdate, nresume, ivals
+    integer :: inrecs
+    integer :: istampobs, inewhh, nresume, ivals
     real(8) :: delhh
     character(len=9) :: clstnid
     integer, parameter :: sup(1) = (/0/)
+    ! external definitions
+    integer, external :: mrbhdr, mrfget
 
     !
     !- Get the date from the burp files
@@ -60,8 +65,8 @@ contains
     ier = mrfopc('MSGLVL','FATAL')
 
     ivals = 8
-    kdate = -9999
-    ktime = -9999
+    kdate = MPC_missingValue_INT
+    ktime = MPC_missingValue_INT
     nresume = 0
     nulburp = 0
     inquire(file=trim(burpFileName),exist=isExist_L)
@@ -113,14 +118,14 @@ contains
     kdate = kdate_recv
     ktime = ktime_recv
     if (nresume >= 1 ) then
-      ier = newdate(datestamp,kdate,ktime*10000,3)
+      datestamp = tim_yyyymmddhhToDatestamp(kdate,ktime*10000)
     else
       ! Assumes 6-hour windows with reference times being synoptic times.
       ! Does not require kdate and ktime to be from a resume record.
-      ier = newdate(istampobs,kdate,ktime*10000,3)
+      istampobs = tim_yyyymmddhhToDatestamp(kdate,ktime*10000)
       delhh = 3.0d0
       call incdatr (datestamp, istampobs, delhh)
-      ier = newdate(datestamp,kdate,inewhh,-3)
+      call tim_dateStampToYYYYMMDDHH(datestamp,kdate,inewhh)
       ktime = ktime/100
       if (ktime >= 21 .or. ktime < 3) then
         ktime = 0
@@ -131,7 +136,7 @@ contains
       else
         ktime = 18
       end if
-      ier = newdate(datestamp,kdate,ktime*1000000,3)
+      datestamp = tim_yyyymmddhhToDatestamp(kdate,ktime*1000000)
       ktime = ktime*100
     end if
 
@@ -199,17 +204,17 @@ contains
     ! Initialize obsSpaceData body columns to 'missing'
     do bodyIndex = bodyIndexBegin, bodyIndexEnd
 
-      if ( obs_columnActive_RB(obsdat, OBS_OMA) )  call obs_bodySet_r(obsdat, OBS_OMA , bodyIndex, missingValue )
-      if ( obs_columnActive_RB(obsdat, OBS_OMA0))  call obs_bodySet_r(obsdat, OBS_OMA0, bodyIndex, missingValue )
-      if ( obs_columnActive_RB(obsdat, OBS_OMP) )  call obs_bodySet_r(obsdat, OBS_OMP , bodyIndex, missingValue )
-      if ( obs_columnActive_RB(obsdat, OBS_OMP6))  call obs_bodySet_r(obsdat, OBS_OMP6, bodyIndex, missingValue )
-      if ( obs_columnActive_RB(obsdat, OBS_OER) )  call obs_bodySet_r(obsdat, OBS_OER , bodyIndex, missingValue )
-      if ( obs_columnActive_RB(obsdat, OBS_HPHT))  call obs_bodySet_r(obsdat, OBS_HPHT, bodyIndex, missingValue )
-      if ( obs_columnActive_RB(obsdat, OBS_HAHT))  call obs_bodySet_r(obsdat, OBS_HAHT, bodyIndex, missingValue )
-      if ( obs_columnActive_RB(obsdat, OBS_WORK))  call obs_bodySet_r(obsdat, OBS_WORK, bodyIndex, missingValue )
-      if ( obs_columnActive_RB(obsdat, OBS_SIGI))  call obs_bodySet_r(obsdat, OBS_SIGI, bodyIndex, missingValue )
-      if ( obs_columnActive_RB(obsdat, OBS_SIGO))  call obs_bodySet_r(obsdat, OBS_SIGO, bodyIndex, missingValue )
-      if ( obs_columnActive_RB(obsdat, OBS_ZHA ))  call obs_bodySet_r(obsdat, OBS_ZHA , bodyIndex, missingValue )
+      if (obs_columnActive_RB(obsdat, OBS_OMA) ) call obs_bodySet_r(obsdat, OBS_OMA , bodyIndex, missingValue)
+      if (obs_columnActive_RB(obsdat, OBS_OMA0)) call obs_bodySet_r(obsdat, OBS_OMA0, bodyIndex, missingValue)
+      if (obs_columnActive_RB(obsdat, OBS_OMP) ) call obs_bodySet_r(obsdat, OBS_OMP , bodyIndex, missingValue)
+      if (obs_columnActive_RB(obsdat, OBS_OMP6)) call obs_bodySet_r(obsdat, OBS_OMP6, bodyIndex, missingValue)
+      if (obs_columnActive_RB(obsdat, OBS_OER) ) call obs_bodySet_r(obsdat, OBS_OER , bodyIndex, missingValue)
+      if (obs_columnActive_RB(obsdat, OBS_HPHT)) call obs_bodySet_r(obsdat, OBS_HPHT, bodyIndex, missingValue)
+      if (obs_columnActive_RB(obsdat, OBS_HAHT)) call obs_bodySet_r(obsdat, OBS_HAHT, bodyIndex, missingValue)
+      if (obs_columnActive_RB(obsdat, OBS_WORK)) call obs_bodySet_r(obsdat, OBS_WORK, bodyIndex, missingValue)
+      if (obs_columnActive_RB(obsdat, OBS_SIGI)) call obs_bodySet_r(obsdat, OBS_SIGI, bodyIndex, missingValue)
+      if (obs_columnActive_RB(obsdat, OBS_SIGO)) call obs_bodySet_r(obsdat, OBS_SIGO, bodyIndex, missingValue)
+      if (obs_columnActive_RB(obsdat, OBS_ZHA )) call obs_bodySet_r(obsdat, OBS_ZHA , bodyIndex, missingValue)
       if (obs_columnActive_RB(obsdat, OBS_TRUO)) call obs_bodySet_r(obsdat, OBS_TRUO, bodyIndex, missingValue)
       if (obs_columnActive_RB(obsdat, OBS_EMER)) call obs_bodySet_r(obsdat, OBS_EMER, bodyIndex, missingValue)
       if (obs_columnActive_RB(obsdat, OBS_TSEM)) call obs_bodySet_r(obsdat, OBS_TSEM, bodyIndex, missingValue)
@@ -222,7 +227,7 @@ contains
     ! for all ZTD data (element 15031)
     if ( trim(familyType) == 'GP') then
       write(*,*)' Initializing OBS_OER for GB-GPS ZTD to formal error (ele 15032)'
-      call obsu_setGbgpsError(obsdat, headerIndexBegin, headerIndexEnd )
+      call obsu_setGbgpsError(obsdat, headerIndexBegin, headerIndexEnd)
     end if
 
     numHeader = obs_numHeader(obsdat)
@@ -247,7 +252,7 @@ contains
     ! Locals:
     integer :: headerIndex
 
-    call utl_tmg_start(12,'----UpdateBurpFile')
+    call rti_tmg_start(12,'----UpdateBurpFile')
 
     write(*,*)
     write(*,*) 'brpf_updateFile: Starting'
@@ -267,7 +272,7 @@ contains
     write(*,*) 'brpf_updateFile: Done'
     write(*,*)
 
-    call utl_tmg_stop(12)
+    call rti_tmg_stop(12)
 
   end subroutine brpf_updateFile
 
@@ -447,7 +452,7 @@ contains
 
     ! open the burp file
     call BURP_New(brp, FILENAME=filename, MODE=FILE_ACC_READ, IOSTAT=error)
-    if (error /= 0) call utl_abort('brpf_obsSubRead: Could not find/open BURP file: ' // trim(filename))
+    if (error /= 0) call rti_abort('brpf_obsSubRead: Could not find/open BURP file: ' // trim(filename))
 
     write(*,*) "brpf_obsSubRead: Reading file " // trim(filename)
     write(*,*) "brpf_obsSubRead: Selecting STNID = ",stnid," BUFR = ",varno," block type = ",block_type
@@ -512,12 +517,12 @@ contains
                 varno_ivar=BURP_Get_Element(blk, INDEX=ivar, IOSTAT=error)
                 if (varno_ivar >= 10000.and.varno_ivar < 16000) exit
              end do
-             if (varno_ivar < 10000.or.varno_ivar >= 16000) call utl_abort('brpf_obsSubRead: No valid element found for STNID ' // rep_stnid )
+             if (varno_ivar < 10000.or.varno_ivar >= 16000) call rti_abort('brpf_obsSubRead: No valid element found for STNID ' // rep_stnid )
           end if
 
           ! required block found if code reaches this point, retrieve data and store in burp_out
 
-          if (nval > nlev) call utl_abort('brpf_obsSubRead: number of levels in the report (' // trim(utl_str(nval)) // &
+          if (nval > nlev) call rti_abort('brpf_obsSubRead: number of levels in the report (' // trim(utl_str(nval)) // &
                                          ') exceeds the specified maximum number of levels (' // trim(utl_str(nlev)) // &
                                          ') for STNID ' // rep_stnid )
 
@@ -565,11 +570,11 @@ contains
                 end if
              end do
              if (present(numColumns_opt)) then
-               if (icol /= numColumns_opt) call utl_abort('brpf_obsSubRead: number of columns (' // trim(utl_str(icol)) // &
+               if (icol /= numColumns_opt) call rti_abort('brpf_obsSubRead: number of columns (' // trim(utl_str(icol)) // &
                                          ') is not equal to the required number (' // trim(utl_str(numColumns_opt)) // &
                                          ') for STNID ' // rep_stnid )
              else
-               if (icol > nlev ) call utl_abort('brpf_obsSubRead: number of columns (' // trim(utl_str(icol)) // &
+               if (icol > nlev ) call rti_abort('brpf_obsSubRead: number of columns (' // trim(utl_str(icol)) // &
                                          ') exceeds the maximum number (' // trim(utl_str(nlev)) // &
                                          ') for STNID ' // rep_stnid )
              end if
@@ -655,6 +660,7 @@ contains
     real(4), allocatable :: new_vals(:,:,:)
     logical, allocatable :: modify(:)
 
+    nrep_modified = 0
     ! Check presence of data to update
     if (obsdata%nrep <= 0) then
       nrep_modified = 0
@@ -671,10 +677,10 @@ contains
       dim2=obsdata%dim2
     end if
 
-    if (size(varno) < dim2) call utl_abort('brpf_obsSubUpdate: Number of BUFR elements not sufficient. ' // &
+    if (size(varno) < dim2) call rti_abort('brpf_obsSubUpdate: Number of BUFR elements not sufficient. ' // &
                                            trim(utl_str(size(varno))) // ' vs ' // trim(utl_str(dim2)))
 
-    if (code_len < oss_obsdata_code_len()) call utl_abort('brpf_obsSubUpdate: Length of code string' // &
+    if (code_len < oss_obsdata_code_len()) call rti_abort('brpf_obsSubUpdate: Length of code string' // &
                                                           ' needs to be increased to ' // &
                                                           trim(utl_str(oss_obsdata_code_len())))
 
@@ -685,7 +691,7 @@ contains
 
     ! open the burp file in append mode (to replace or add data in a block)
     call BURP_New(brp, FILENAME=filename, MODE=FILE_ACC_APPEND, IOSTAT=error)
-    if (error /= 0) call utl_abort('brpf_obsSubUpdate: Could not open BURP file: ' // trim(filename))
+    if (error /= 0) call rti_abort('brpf_obsSubUpdate: Could not open BURP file: ' // trim(filename))
 
     ! get number of reports in file
     call BURP_Get_Property(brp, NRPTS=nrep)

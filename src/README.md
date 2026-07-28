@@ -128,6 +128,16 @@ It will
 Please remember to remove listings (`./midasCompilitation.*`) that are in the
 `src` directory.
 
+### Building specific targets
+
+It is also possible to build a single program or a chosen list of them; it suffices
+to provide the list as arguments:
+```sh
+./midas_build var letkf
+```
+Providing no argument defaults to `all`, which compiles and install all programs.
+For more specific compilation tasks, you are refered to
+[advanced use cases section](#using-make-advanced-use-cases).
 
 ### Activate the debug options for compilation
 
@@ -136,7 +146,10 @@ to `yes`, the debug options will be enabled at compilation.
 
 The `midas_build` options `--debug`, `-debug` or `-d` will also enable
 the debug options avoiding to set the environment variable prior to
-compilation.
+compilation.  It will also change the default compiler to be GNU instead of Intel.
+We found that the GNU compiler can detect more warnings and errors and so is
+preferable to debug the code.  However, the GNU compiler __should not__ be used
+for code release as it is not supported.
 
 ## `splitobs` an *external* program
 
@@ -441,14 +454,6 @@ The MIDAS project is not using it because it has several drawbacks:
    so the installed programs are not the ones that are tested.
    Preferring to keep the binaries that have been tested, the
    installed programs will never been used.
-
-### The `prepare_test` target
-
-A special target is available to update the testing environment which
-creates the files
-`maestro/suites/midas_system_tests/resources/resources.def` and
-`maestro/suites/midas_system_tests/abs.dot` that are necessary for the
-testing `maestro` suite.
 
 ### Calling make in parallel
 

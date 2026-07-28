@@ -7,7 +7,9 @@ MODULE localizationSpectral_mod
   !           SPECTRAL ELEMENTS
   !
   use midasMpi_mod
+  use linearAlgebra_mod
   use utilities_mod
+  use runtimeInfo_mod
   use globalSpectralTransform_mod
   use lamSpectralTransform_mod
   use localizationFunction_mod
@@ -93,7 +95,7 @@ CONTAINS
     if (.not. associated(lsp)) then
       allocate(lsp)
     else
-      call utl_abort('lsp_setup: supplied lsp must be null')
+      call rti_abort('lsp_setup: supplied lsp must be null')
     endif
 
     !
@@ -107,7 +109,7 @@ CONTAINS
     else
        write(*,*)
        write(*,*) 'locType = ', trim(locType)
-       call utl_abort('lsp_setup: unknown locType')
+       call rti_abort('lsp_setup: unknown locType')
     end if
 
     !- 2.2 Ensemble members and Levels
@@ -242,13 +244,13 @@ CONTAINS
     allocate(lsp%LhorizSqrt(0:lsp%nTrunc,lsp%nLev),stat=ierr)
     if (ierr.ne.0 ) then
        write(*,*) 'lsp_setup: Problem allocating memory! id=9',ierr
-       call utl_abort('setupLocalizationMatrices')
+       call rti_abort('setupLocalizationMatrices')
     end if
 
     allocate(lsp%LvertSqrt(lsp%nLev,lsp%nLev),stat=ierr)
     if (ierr.ne.0 ) then
        write(*,*) 'bmatrixEnsemble: Problem allocating memory! id=10',ierr
-       call utl_abort('setupLocalizationMatrices')
+       call rti_abort('setupLocalizationMatrices')
     end if
 
     !
@@ -295,7 +297,7 @@ CONTAINS
       end do
 
       !- 3.2 Compute sqrt of the matrix
-      call utl_matSqrt(lsp%LvertSqrt(1,1),lsp%nLev,1.0d0,.false.)
+      call linalg_matSqrt(lsp%LvertSqrt(1,1),lsp%nLev,1.0d0,.false.)
 
     else
       lsp%LvertSqrt(:,:) = 1.d0/sqrt(real(lsp%nLev,8)) ! no vertical localization
@@ -374,7 +376,7 @@ CONTAINS
         end do
         if (zpole.le.0.d0) then
           write(*,*)'POLE VALUE NEGATIVE IN setupGlobalSpectralHLoc levIndex=',levIndex
-          call utl_abort('setupGlobalSpectralHLoc')
+          call rti_abort('setupGlobalSpectralHLoc')
         end if
         do nIndex = 0, lsp%ntrunc
           lsp%LhorizSqrt(nIndex,levIndex) = lsp%LhorizSqrt(nIndex,levIndex)/zpole
@@ -528,7 +530,7 @@ CONTAINS
       do k = 1, lsp%nLev
          if ( gd(lsp%ni/2,lsp%nj/2,k) <= 0.d0 ) then
             write(*,*) 'setupLamSpectralHLoc: Problem in normalization ',gd(lsp%ni/2,lsp%nj/2,k)
-            call utl_abort('setupLamSpectralHLoc')
+            call rti_abort('setupLamSpectralHLoc')
          end if
          if ( mmpi_myid == 0 ) then
            write(*,*) 'setupLamSpectralHLoc: Normalization factor = ', k, gd(lsp%ni/2,lsp%nj/2,k), 1.d0 / gd(lsp%ni/2,lsp%nj/2,k)
@@ -559,7 +561,7 @@ CONTAINS
     implicit none
 
     ! Arguments:
-    type(struct_lsp), pointer, intent(inout) :: lsp
+    type(struct_lsp), pointer, intent(in)    :: lsp
     integer,                   intent(in)    :: stepIndex
     real(8),                   intent(in)    :: controlVector(lsp%cvDim_mpilocal)
     type(struct_ens),          intent(inout) :: ensAmplitude
@@ -581,11 +583,11 @@ CONTAINS
     !- 1.  Horizontal Localization
     !
     if (lsp%global) then
-       call globalSpectralHLoc( lsp,           & ! IN
+       call globalSpectralHLoc( lsp,          & ! IN
                                 sp_hLoc,      & ! OUT
                                 controlVector ) ! IN
     else
-       call lamSpectralHLoc( lsp,           & ! IN
+       call lamSpectralHLoc( lsp,          & ! IN
                              sp_hLoc,      & ! OUT
                              controlVector ) ! IN
     end if
@@ -631,10 +633,10 @@ CONTAINS
           call gst_speree_kij(sp_vhLoc(:,:,levIndex,:),ensAmplitude_oneLev(:,stepIndex,:,:))
        else
           kind = 'SpectralToGridPoint'
-          call lst_VarTransform(lsp%lst,                          & ! IN
+          call lst_VarTransform(lsp%lst,                              & ! IN
                                 sp_vhLoc(:,:,levIndex,:),             & ! IN
                                 ensAmplitude_oneLev(:,stepIndex,:,:), & ! OUT
-                                kind, lsp%nEnsOverDimension)        ! IN
+                                kind, lsp%nEnsOverDimension)            ! IN
        end if
 
     end do ! Loop on levels
@@ -651,9 +653,9 @@ CONTAINS
     implicit none
 
     ! Arguments:
-    type(struct_lsp), pointer, intent(inout) :: lsp
-    real(8),                   intent(in)    :: controlVector(lsp%cvDim_mpilocal)
-    real(8),                   intent(out)   :: sp_all(lsp%nla_mpilocal,lsp%nphase,lsp%nLev,lsp%nEns)
+    type(struct_lsp), pointer, intent(in)  :: lsp
+    real(8),                   intent(in)  :: controlVector(lsp%cvDim_mpilocal)
+    real(8),                   intent(out) :: sp_all(lsp%nla_mpilocal,lsp%nphase,lsp%nLev,lsp%nEns)
 
     ! Locals:
     integer :: levIndex, mIndex, nIndex, ila_mpilocal, ila_mpiglobal, dimIndex, memberIndex
@@ -692,7 +694,7 @@ CONTAINS
 
       if (dimIndex.gt.lsp%cvDim_mpilocal) then
         write(*,*) 'loc globalSpectralHLoc: dimIndex > cvDim_mpilocal! ',dimIndex,memberIndex,lsp%cvDim_mpilocal
-        call utl_abort('globalSpectralHLoc')
+        call rti_abort('globalSpectralHLoc')
       end if
 
     end do
@@ -706,9 +708,9 @@ CONTAINS
     implicit none
 
     ! Arguments:
-    type(struct_lsp), pointer, intent(inout) :: lsp
-    real(8),                   intent(in)    :: controlVector(lsp%cvDim_mpilocal)
-    real(8),                   intent(out)   :: sp_all(lsp%nla_mpilocal,lsp%nphase,lsp%nLev,lsp%nEns)
+    type(struct_lsp), pointer, intent(in)  :: lsp
+    real(8),                   intent(in)  :: controlVector(lsp%cvDim_mpilocal)
+    real(8),                   intent(out) :: sp_all(lsp%nla_mpilocal,lsp%nphase,lsp%nLev,lsp%nEns)
 
     ! Locals:
     integer :: levIndex,jla, dimIndex, memberIndex, p
@@ -735,7 +737,7 @@ CONTAINS
        end do
        if (dimIndex > lsp%cvDim_mpilocal ) then
           write(*,*) 'loc lamSpectralHLoc: dimIndex > cvDim! ',dimIndex,memberIndex,lsp%cvDim_mpilocal
-          call utl_abort('lamSpectralHLoc')
+          call rti_abort('lamSpectralHLoc')
        end if
 
     end do
@@ -749,10 +751,10 @@ CONTAINS
     implicit none
 
     ! Arguments:
-    type(struct_lsp), pointer, intent(inout) :: lsp
-    integer,                   intent(in)    :: stepIndex
-    real(8),                   intent(out)   :: controlVector(lsp%cvDim_mpilocal)
-    type(struct_ens),          intent(in)    :: ensAmplitude
+    type(struct_lsp), pointer, intent(in)  :: lsp
+    integer,                   intent(in)  :: stepIndex
+    real(8),                   intent(out) :: controlVector(lsp%cvDim_mpilocal)
+    type(struct_ens),          intent(in)  :: ensAmplitude
 
     ! Locals:
     integer :: levIndex1,levIndex2,jla,memberIndex,p
@@ -831,9 +833,9 @@ CONTAINS
     implicit none
 
     ! Arguments:
-    type(struct_lsp), pointer, intent(inout) :: lsp
-    real(8),                   intent(out)   :: controlVector(lsp%cvDim_mpilocal)
-    real(8),                   intent(in)    :: sp_all(lsp%nla_mpilocal,lsp%nphase,lsp%nLev,lsp%nEns)
+    type(struct_lsp), pointer, intent(in)  :: lsp
+    real(8),                   intent(out) :: controlVector(lsp%cvDim_mpilocal)
+    real(8),                   intent(in)  :: sp_all(lsp%nla_mpilocal,lsp%nphase,lsp%nLev,lsp%nEns)
 
     ! Locals:
     integer :: levIndex, mIndex, nIndex, ila_mpilocal, ila_mpiglobal, dimIndex, memberIndex
@@ -874,7 +876,7 @@ CONTAINS
 
        if (dimIndex.gt.lsp%cvDim_mpilocal) then
           write(*,*) 'loc globalSpectralHLocAd: dimIndex > cvDim_mpilocal! ',dimIndex,memberIndex,lsp%cvDim_mpilocal
-          call utl_abort('globalSpectralHLocAd')
+          call rti_abort('globalSpectralHLocAd')
        end if
 
     end do
@@ -888,9 +890,9 @@ CONTAINS
     implicit none
 
     ! Arguments:
-    type(struct_lsp), pointer, intent(inout) :: lsp
-    real(8),                   intent(out)   :: controlVector(lsp%cvDim_mpilocal)
-    real(8),                   intent(in)    :: sp_all(lsp%nla_mpilocal,lsp%nphase,lsp%nLev,lsp%nEns)
+    type(struct_lsp), pointer, intent(in)  :: lsp
+    real(8),                   intent(out) :: controlVector(lsp%cvDim_mpilocal)
+    real(8),                   intent(in)  :: sp_all(lsp%nla_mpilocal,lsp%nphase,lsp%nLev,lsp%nEns)
 
     ! Locals:
     integer :: jla, levIndex, dimIndex, memberIndex, p
@@ -918,7 +920,7 @@ CONTAINS
        end do
        if (dimIndex > lsp%cvDim_mpilocal ) then
           write(*,*) 'BEN: lamSpectralHLocAD: dimIndex > cvDim! ',dimIndex, memberIndex, lsp%cvDim_mpilocal
-          call utl_abort('lamSpectralHLocAd')
+          call rti_abort('lamSpectralHLocAd')
        end if
 
     end do
@@ -949,9 +951,9 @@ CONTAINS
     implicit none
 
     ! Arguments:
-    type(struct_lsp), pointer, intent(inout) :: lsp
-    real(8),                   intent(out)   :: cv_mpilocal(lsp%cvDim_mpilocal)
-    real(8),                   intent(in)    :: cv_mpiglobal(:)
+    type(struct_lsp), pointer, intent(in)  :: lsp
+    real(8),                   intent(out) :: cv_mpilocal(lsp%cvDim_mpilocal)
+    real(8),                   intent(in)  :: cv_mpiglobal(:)
 
     ! Locals:
     real(8), allocatable :: cv_allmaxmpilocal(:,:)
@@ -1039,13 +1041,13 @@ CONTAINS
                       write(*,*)
                       write(*,*) 'ERROR: dimIndex_mpilocal > cvDim_allMpiLocal(jproc+1)', dimIndex_mpilocal, cvDim_allMpiLocal(jproc+1)
                       write(*,*) '       proc, levIndex, nIndex, mIndex = ',jproc, levIndex, nIndex, mIndex
-                      call utl_abort('lsp_reduceToMPILocal')
+                      call rti_abort('lsp_reduceToMPILocal')
                     end if
                     if (dimIndex_mpiglobal > lsp%cvDim_mpiglobal) then
                       write(*,*)
                       write(*,*) 'ERROR: dimIndex_mpiglobal > cvDim_mpiglobal', dimIndex_mpiglobal, lsp%cvDim_mpiglobal
                       write(*,*) '       proc, levIndex, nIndex, mIndex = ',jproc, levIndex, nIndex, mIndex
-                      call utl_abort('lsp_reduceToMPILocal')
+                      call rti_abort('lsp_reduceToMPILocal')
                     end if
 
                   end if
@@ -1109,7 +1111,7 @@ CONTAINS
                   ila_mpiglobal = allilaGlobal(ila_mpilocal,jproc+1)
                   if ( ila_mpiglobal <= 0 ) then
                     write(*,*) 'lsp_reduceToMPILocal: invalid ila_mpiglobal index ', ila_mpiglobal
-                    call utl_abort('lsp_reduceToMPILocal')
+                    call rti_abort('lsp_reduceToMPILocal')
                   end if
                   dimIndex_mpiglobal = ( (levIndex-1) * lsp%nEns * lsp%lst%nlaGlobal * lsp%lst%nphase ) + &
                                        ( (memberIndex-1) * lsp%lst%nlaGlobal * lsp%lst%nphase ) + &
@@ -1119,13 +1121,13 @@ CONTAINS
                     write(*,*)
                     write(*,*) 'ERROR: dimIndex_mpilocal > cvDim_allMpiLocal(jproc+1)', dimIndex_mpilocal, cvDim_allMpiLocal(jproc+1)
                     write(*,*) '       proc, memberIndex, levIndex, ila, p = ',jproc,memberIndex,levIndex,ila_mpilocal,p
-                    call utl_abort('lsp_reduceToMPILocal')
+                    call rti_abort('lsp_reduceToMPILocal')
                   end if
                   if (dimIndex_mpiglobal > lsp%cvDim_mpiglobal) then
                     write(*,*)
                     write(*,*) 'ERROR: dimIndex_mpiglobal > cvDim_mpiglobal', dimIndex_mpiglobal, lsp%cvDim_mpiglobal
                     write(*,*) '       proc, memberIndex, levIndex, ila, p = ',jproc,memberIndex,levIndex,ila_mpilocal,p
-                    call utl_abort('lsp_reduceToMPILocal')
+                    call rti_abort('lsp_reduceToMPILocal')
                   end if
 
                   cv_allmaxmpilocal(dimIndex_mpilocal,jproc+1) = cv_mpiglobal(dimIndex_mpiglobal)
@@ -1166,9 +1168,9 @@ CONTAINS
     implicit none
 
     ! Arguments:
-    type(struct_lsp), pointer, intent(inout) :: lsp
-    real(4),                   intent(out)   :: cv_mpilocal(lsp%cvDim_mpilocal)
-    real(4),                   intent(in)    :: cv_mpiglobal(:)
+    type(struct_lsp), pointer, intent(in)  :: lsp
+    real(4),                   intent(out) :: cv_mpilocal(lsp%cvDim_mpilocal)
+    real(4),                   intent(in)  :: cv_mpiglobal(:)
 
     ! Locals:
     real(4), allocatable :: cv_allmaxmpilocal(:,:)
@@ -1256,13 +1258,13 @@ CONTAINS
                       write(*,*)
                       write(*,*) 'ERROR: dimIndex_mpilocal > cvDim_allMpiLocal(jproc+1)', dimIndex_mpilocal, cvDim_allMpiLocal(jproc+1)
                       write(*,*) '       proc, levIndex, nIndex, mIndex = ',jproc, levIndex, nIndex, mIndex
-                      call utl_abort('lsp_reduceToMPILocal')
+                      call rti_abort('lsp_reduceToMPILocal')
                     end if
                     if (dimIndex_mpiglobal > lsp%cvDim_mpiglobal) then
                       write(*,*)
                       write(*,*) 'ERROR: dimIndex_mpiglobal > cvDim_mpiglobal', dimIndex_mpiglobal, lsp%cvDim_mpiglobal
                       write(*,*) '       proc, levIndex, nIndex, mIndex = ',jproc, levIndex, nIndex, mIndex
-                      call utl_abort('lsp_reduceToMPILocal')
+                      call rti_abort('lsp_reduceToMPILocal')
                     end if
 
                   end if
@@ -1326,7 +1328,7 @@ CONTAINS
                   ila_mpiglobal = allilaGlobal(ila_mpilocal,jproc+1)
                   if ( ila_mpiglobal <= 0 ) then
                     write(*,*) 'lsp_reduceToMPILocal: invalid ila_mpiglobal index ', ila_mpiglobal
-                    call utl_abort('lsp_reduceToMPILocal')
+                    call rti_abort('lsp_reduceToMPILocal')
                   end if
                   dimIndex_mpiglobal = ( (levIndex-1) * lsp%nEns * lsp%lst%nlaGlobal * lsp%lst%nphase ) + &
                                        ( (memberIndex-1) * lsp%lst%nlaGlobal * lsp%lst%nphase ) + &
@@ -1336,13 +1338,13 @@ CONTAINS
                     write(*,*)
                     write(*,*) 'ERROR: dimIndex_mpilocal > cvDim_allMpiLocal(jproc+1)', dimIndex_mpilocal, cvDim_allMpiLocal(jproc+1)
                     write(*,*) '       proc, memberIndex, levIndex, ila, p = ',jproc,memberIndex,levIndex,ila_mpilocal,p
-                    call utl_abort('lsp_reduceToMPILocal')
+                    call rti_abort('lsp_reduceToMPILocal')
                   end if
                   if (dimIndex_mpiglobal > lsp%cvDim_mpiglobal) then
                     write(*,*)
                     write(*,*) 'ERROR: dimIndex_mpiglobal > cvDim_mpiglobal', dimIndex_mpiglobal, lsp%cvDim_mpiglobal
                     write(*,*) '       proc, memberIndex, levIndex, ila, p = ',jproc,memberIndex,levIndex,ila_mpilocal,p
-                    call utl_abort('lsp_reduceToMPILocal')
+                    call rti_abort('lsp_reduceToMPILocal')
                   end if
 
                   cv_allmaxmpilocal(dimIndex_mpilocal,jproc+1) = cv_mpiglobal(dimIndex_mpiglobal)
@@ -1383,9 +1385,9 @@ CONTAINS
     implicit none
 
     ! Arguments:
-    type(struct_lsp), pointer, intent(inout) :: lsp
-    real(8),                   intent(in)    :: cv_mpilocal(lsp%cvDim_mpilocal)
-    real(8),                   intent(out)   :: cv_mpiglobal(:)
+    type(struct_lsp), pointer, intent(in)  :: lsp
+    real(8),                   intent(in)  :: cv_mpilocal(lsp%cvDim_mpilocal)
+    real(8),                   intent(out) :: cv_mpiglobal(:)
 
     ! Locals:
     real(8), allocatable :: cv_maxmpilocal(:)
@@ -1499,13 +1501,13 @@ CONTAINS
                         write(*,*)
                         write(*,*) 'ERROR: dimIndex_mpilocal > cvDim_allMpiLocal(jproc+1)', dimIndex_mpilocal, cvDim_allMpiLocal(jproc+1)
                         write(*,*) '       proc, levIndex, nIndex, mIndex = ',jproc, levIndex, nIndex, mIndex
-                        call utl_abort('lsp_expandToMPIGlobal')
+                        call rti_abort('lsp_expandToMPIGlobal')
                      end if
                      if (dimIndex_mpiglobal > lsp%cvDim_mpiglobal) then
                         write(*,*)
                         write(*,*) 'ERROR: dimIndex_mpiglobal > cvDim_mpiglobal', dimIndex_mpiglobal, lsp%cvDim_mpiglobal
                         write(*,*) '       proc, levIndex, nIndex, mIndex = ',jproc, levIndex, nIndex, mIndex
-                        call utl_abort('lsp_expandToMPIGlobal')
+                        call rti_abort('lsp_expandToMPIGlobal')
                      end if
 
                    end if
@@ -1563,7 +1565,7 @@ CONTAINS
                          ila_mpiglobal = allilaGlobal(ila_mpilocal,jproc+1)
                          if ( ila_mpiglobal <= 0 ) then
                             write(*,*) 'lsp_expandToMPIGlobal: invalid ila_mpiglobal index ', ila_mpiglobal
-                            call utl_abort('lsp_expandToMPIGlobal')
+                            call rti_abort('lsp_expandToMPIGlobal')
                          end if
 
                          dimIndex_mpiglobal = ( (levIndex-1) * lsp%nEns * lsp%lst%nlaGlobal * lsp%lst%nphase ) + &
@@ -1574,13 +1576,13 @@ CONTAINS
                             write(*,*)
                             write(*,*) 'ERROR: dimIndex_mpilocal > cvDim_allMpiLocal(jproc+1)', dimIndex_mpilocal, cvDim_allMpiLocal(jproc+1)
                             write(*,*) '       proc, memberIndex, levIndex, ila, p = ',jproc,memberIndex,levIndex,ila_mpilocal,p
-                            call utl_abort('lsp_expandToMPIGlobal')
+                            call rti_abort('lsp_expandToMPIGlobal')
                          end if
                          if (dimIndex_mpiglobal > lsp%cvDim_mpiglobal) then
                             write(*,*)
                             write(*,*) 'ERROR: dimIndex_mpiglobal > cvDim_mpiglobal', dimIndex_mpiglobal, lsp%cvDim_mpiglobal
                             write(*,*) '       proc, memberIndex, levIndex, ila, p = ',jproc,memberIndex,levIndex,ila_mpilocal,p
-                            call utl_abort('lsp_expandToMPIGlobal')
+                            call rti_abort('lsp_expandToMPIGlobal')
                          end if
 
                          cv_mpiglobal(dimIndex_mpiglobal) = cv_allmaxmpilocal(dimIndex_mpilocal,jproc+1)
@@ -1610,9 +1612,9 @@ CONTAINS
     implicit none
 
     ! Arguments:
-    type(struct_lsp), pointer, intent(inout) :: lsp
-    real(4),                   intent(in)    :: cv_mpilocal(lsp%cvDim_mpilocal)
-    real(4),                   intent(out)   :: cv_mpiglobal(:)
+    type(struct_lsp), pointer, intent(in)  :: lsp
+    real(4),                   intent(in)  :: cv_mpilocal(lsp%cvDim_mpilocal)
+    real(4),                   intent(out) :: cv_mpiglobal(:)
 
     ! Locals:
     real(4), allocatable :: cv_maxmpilocal(:)
@@ -1726,13 +1728,13 @@ CONTAINS
                         write(*,*)
                         write(*,*) 'ERROR: dimIndex_mpilocal > cvDim_allMpiLocal(jproc+1)', dimIndex_mpilocal, cvDim_allMpiLocal(jproc+1)
                         write(*,*) '       proc, levIndex, nIndex, mIndex = ',jproc, levIndex, nIndex, mIndex
-                        call utl_abort('lsp_expandToMPIGlobal')
+                        call rti_abort('lsp_expandToMPIGlobal')
                      end if
                      if (dimIndex_mpiglobal > lsp%cvDim_mpiglobal) then
                         write(*,*)
                         write(*,*) 'ERROR: dimIndex_mpiglobal > cvDim_mpiglobal', dimIndex_mpiglobal, lsp%cvDim_mpiglobal
                         write(*,*) '       proc, levIndex, nIndex, mIndex = ',jproc, levIndex, nIndex, mIndex
-                        call utl_abort('lsp_expandToMPIGlobal')
+                        call rti_abort('lsp_expandToMPIGlobal')
                      end if
 
                    end if
@@ -1790,7 +1792,7 @@ CONTAINS
                          ila_mpiglobal = allilaGlobal(ila_mpilocal,jproc+1)
                          if ( ila_mpiglobal <= 0 ) then
                             write(*,*) 'lsp_expandToMPIGlobal: invalid ila_mpiglobal index ', ila_mpiglobal
-                            call utl_abort('lsp_expandToMPIGlobal')
+                            call rti_abort('lsp_expandToMPIGlobal')
                          end if
 
                          dimIndex_mpiglobal = ( (levIndex-1) * lsp%nEns * lsp%lst%nlaGlobal * lsp%lst%nphase ) + &
@@ -1801,13 +1803,13 @@ CONTAINS
                             write(*,*)
                             write(*,*) 'ERROR: dimIndex_mpilocal > cvDim_allMpiLocal(jproc+1)', dimIndex_mpilocal, cvDim_allMpiLocal(jproc+1)
                             write(*,*) '       proc, memberIndex, levIndex, ila, p = ',jproc,memberIndex,levIndex,ila_mpilocal,p
-                            call utl_abort('lsp_expandToMPIGlobal')
+                            call rti_abort('lsp_expandToMPIGlobal')
                          end if
                          if (dimIndex_mpiglobal > lsp%cvDim_mpiglobal) then
                             write(*,*)
                             write(*,*) 'ERROR: dimIndex_mpiglobal > cvDim_mpiglobal', dimIndex_mpiglobal, lsp%cvDim_mpiglobal
                             write(*,*) '       proc, memberIndex, levIndex, ila, p = ',jproc,memberIndex,levIndex,ila_mpilocal,p
-                            call utl_abort('lsp_expandToMPIGlobal')
+                            call rti_abort('lsp_expandToMPIGlobal')
                          end if
 
                          cv_mpiglobal(dimIndex_mpiglobal) = cv_allmaxmpilocal(dimIndex_mpilocal,jproc+1)
@@ -1840,7 +1842,7 @@ CONTAINS
     type(struct_lsp), pointer, intent(in) :: lsp
 
     if ( .not. lsp%initialized) then
-       call utl_abort('lsp_check: structure not initialized')
+       call rti_abort('lsp_check: structure not initialized')
     end if
 
   end subroutine lsp_check

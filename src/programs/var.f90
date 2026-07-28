@@ -247,6 +247,7 @@ program midas_var
   use codePrecision_mod
   use ramDisk_mod
   use utilities_mod
+  use runtimeInfo_mod
   use message_mod
   use mathPhysConstants_mod
   use horizontalCoord_mod
@@ -275,12 +276,14 @@ program midas_var
 
   implicit none
 
-  integer :: istamp, exdb, exfin
   integer :: ierr, dateStampFromObs
   character(len=9)  :: clmsg
   character(len=48) :: obsMpiStrategy, varMode
-  real(8), allocatable :: controlVectorIncr(:)
-  real(8), allocatable :: controlVectorIncrSum(:)
+  real(8), allocatable :: controlVectorIncr(:)            ! current minimization result
+  real(8), allocatable :: controlVectorIncrCHM(:)         ! CHM-only carryover
+  real(8), allocatable :: controlVectorIncrUpdateNoCHM(:) ! increment used for state update for no CHM
+  real(8), allocatable :: controlVectorIncrSum(:)         ! accumulated controlvector increment for computing state increments 
+  real(8), allocatable :: controlVectorJb(:)              ! accumulated control vector used in Jb.
 
   type(struct_obs)       , target :: obsSpaceData
   type(struct_columnData), target :: columnTrlOnAnlIncLev
@@ -300,6 +303,7 @@ program midas_var
 
   integer :: outerLoopIndex, numIterMaxInnerLoopUsed
   integer :: numIterWithoutVarqc, numInnerLoopIterDone
+  integer :: ip3ForWrite
 
   logical :: allocHeightSfc, applyLimitOnHU
   logical :: deallocHessian, isMinimizationFinalCall
@@ -312,13 +316,15 @@ program midas_var
   ! namelist variables
   integer :: numOuterLoopIterations                    ! number of outer loop iterations (default=1)
   integer :: numIterMaxInnerLoop(maxNumOuterLoopIter)  ! number of each inner loop iterations
+  integer :: numHorizWavebandOuterLoop(maxNumOuterLoopIter) ! number of horizontal wavebands to use for each outer loop iterations
   logical :: limitHuInOuterLoop                        ! impose humidity limits on each outer loop iteration
   logical :: computeFinalNlJo                          ! compute final cost function using non-linear H()
   logical :: useTovsUtil                               ! do channel filtering based on UTIL column of the stats_tovs file
+  logical :: writeOuterLoopIncrements                  ! write increments from successive outer loop iterations
+  logical :: excludeBchmFromOuterLoop                  ! exclude O3 from outer-loop high-res state update
   NAMELIST /NAMVAR/ numOuterLoopIterations, numIterMaxInnerLoop, limitHuInOuterLoop
-  NAMELIST /NAMVAR/ computeFinalNlJo, useTovsUtil
-
-  istamp = exdb('VAR','DEBUT','NON')
+  NAMELIST /NAMVAR/ computeFinalNlJo, useTovsUtil, writeOuterLoopIncrements
+  NAMELIST /NAMVAR/ numHorizWavebandOuterLoop, excludeBchmFromOuterLoop
 
   call ver_printNameAndVersion('var','Variational Assimilation')
 
@@ -327,12 +333,12 @@ program midas_var
 
   call tmg_init(mmpi_myid, 'TMG_INFO')
 
-  call utl_tmg_start(0,'Main')
-  call utl_printTime()
+  call rti_tmg_start(0,'Main')
+  call rti_printTime()
 
   if (mmpi_myid == 0) then
     clmsg = 'VAR3D_BEG'
-    call utl_writeStatus(clmsg)
+    call rti_writeStatus(clmsg)
   end if
 
   varMode='analysis'
@@ -353,8 +359,11 @@ program midas_var
   numOuterLoopIterations = 1
   limitHuInOuterLoop = .false.
   numIterMaxInnerLoop(:) = 0
+  numHorizWavebandOuterLoop(:) = MPC_missingValue_INT
   computeFinalNlJo = .false.
   useTovsUtil = .false.
+  writeOuterLoopIncrements = .false.
+  excludeBchmFromOuterLoop = .false.
 
   if ( .not. utl_isNamelistPresent('NAMVAR','./flnml') ) then
     call msg('midas-var','namvar is missing in the namelist. ' // &
@@ -362,20 +371,24 @@ program midas_var
 
   else
     ! read in the namelist NAMVAR
-    call utl_tmg_start(181,'low-level--readNML')
+    call rti_tmg_start(181,'low-level--readNML')
     read(utl_flnml, nml=namvar, iostat=ierr)
-    if( ierr /= 0) call utl_abort('midas-var: Error reading namelist')
-    call utl_tmg_stop(181)
+    if( ierr /= 0) call rti_abort('midas-var: Error reading namelist')
+    call rti_tmg_stop(181)
   end if
   if ( mmpi_myid == 0 ) write(*,nml=namvar)
 
   if ( numOuterLoopIterations > maxNumOuterLoopIter ) then
-    call utl_abort('midas-var: numOuterLoopIterations is greater than max value')
+    call rti_abort('midas-var: numOuterLoopIterations is greater than max value')
   end if
 
   if ( numOuterLoopIterations > 1 .and. &
        .not. all(numIterMaxInnerLoop(1:numOuterLoopIterations) > 0) ) then
-    call utl_abort('midas-var: some numIterMaxInnerLoop(:) in namelist are negative or zero')
+    call rti_abort('midas-var: some numIterMaxInnerLoop(:) in namelist are negative or zero')
+  end if
+
+  if ( any(numHorizWavebandOuterLoop(1:numOuterLoopIterations) == MPC_missingValue_INT) ) then
+    call msg('midas-var','Total number of wavebands will be used as defined in NAMBEN', mpiAll_opt=.false.)
   end if
 
   obsMpiStrategy = 'LIKESPLITFILES'
@@ -389,7 +402,7 @@ program midas_var
     if (dateStampFromObs > 0) then
       call tim_setDatestamp(datestampFromObs)
     else
-      call utl_abort('var_setup: DateStamp was not set')
+      call rti_abort('var_setup: DateStamp was not set')
     end if
   end if
 
@@ -467,17 +480,23 @@ program midas_var
   allocate(controlVectorIncr(cvm_nvadim),stat=ierr)
   if (ierr /= 0) then
     call msg('var','Problem allocating memory for controlVectorIncr'//str(ierr))
-    call utl_abort('aborting in VAR')
+    call rti_abort('aborting in VAR')
   end if
   call utl_reallocate(controlVectorIncrSum,cvm_nvadim)
+  call utl_reallocate(controlVectorJb,cvm_nvadim)
+  call utl_reallocate(controlVectorIncrCHM,cvm_nvadim)
+  call utl_reallocate(controlVectorIncrUpdateNoCHM,cvm_nvadim)
   call msg_memUsage('var')
 
+  controlVectorIncrCHM(:) = 0.0d0
+  controlVectorIncrSum(:) = 0.0d0
+  controlVectorJb(:)      = 0.0d0
   numInnerLoopIterDone = 0
 
   ! Enter outer-loop
   outer_loop: do outerLoopIndex = 1, numOuterLoopIterations
     call msg('var','start of outer-loop index='//str(outerLoopIndex))
-    call utl_printTime()
+    call rti_printTime()
 
     ! Impose limits on ALL cloud variables
     call qlim_rttovLimit(stateVectorUpdateHighRes, applyLimitToHumidity_opt=.false.)
@@ -534,22 +553,52 @@ program midas_var
       call msg_memUsage('var')
     end if
 
+    ! initialize controlvector increment before minimization
+    if ( excludeBchmFromOuterLoop ) then
+      controlVectorIncr(:) = controlVectorIncrCHM(:)
+
+      ! Remove initialized increment to avoid double-counting in Jb calculation
+      controlVectorJb(:) = controlVectorJb(:) - controlVectorIncr(:)      
+    else
+      controlVectorIncr(:) = 0.0d0
+    end if
+
     ! Do minimization of cost function. Use numIterMaxInnerLoop from NAMVAR, instead of
     ! nitermax from NAMMIN, when numOuterLoopIterations > 1
-    controlVectorIncr(:) = 0.0d0
     deallocHessian = ( numOuterLoopIterations == 1 )
     isMinimizationFinalCall = ( outerLoopIndex == numOuterLoopIterations )
-    call utl_printTime()
-    call min_minimize( outerLoopIndex, columnTrlOnAnlIncLev, obsSpaceData, controlVectorIncrSum, &
+    call rti_printTime()
+    call min_minimize( outerLoopIndex, columnTrlOnAnlIncLev, obsSpaceData, controlVectorJb, &
                        controlVectorIncr, numIterMaxInnerLoop(outerLoopIndex), &
                        deallocHessian_opt=deallocHessian, &
                        isMinimizationFinalCall_opt=isMinimizationFinalCall, &
-                       numIterMaxInnerLoopUsed_opt=numIterMaxInnerLoopUsed )
+                       numIterMaxInnerLoopUsed_opt=numIterMaxInnerLoopUsed, &
+                       numHorizWavebandUsed_opt=numHorizWavebandOuterLoop(outerLoopIndex) )
+
+    ! Set accumulated controlvector for next outer-loop Jb
+    controlVectorJb(:) = controlVectorJb(:) + controlVectorIncr(:)
+
+    if ( excludeBchmFromOuterLoop ) then
+      call bmat_extractSubvectors( controlVectorIncr, &
+                                   controlVectorIncrCHM, &
+                                   keepBchemOnly=.true. )
+    end if
     numInnerLoopIterDone = numInnerLoopIterDone + numIterMaxInnerLoopUsed
     call msg_memUsage('var')
 
-    ! Accumulate control vector increments of all the previous iterations
-    controlVectorIncrSum(:) = controlVectorIncrSum(:) + controlVectorIncr(:)
+    ! Set accumulated controlvector for increments
+    if ( excludeBchmFromOuterLoop ) then
+      call bmat_extractSubvectors( controlVectorIncrSum, &
+                                   controlVectorIncrUpdateNoCHM, &
+                                   keepBchemOnly=.false. )
+
+      controlVectorIncrSum(:) = controlVectorIncrUpdateNoCHM(:) + controlVectorIncr(:)
+
+    else
+
+      controlVectorIncrSum(:) = controlVectorIncrSum(:) + controlVectorIncr(:)
+
+    end if
 
     ! Compute satellite bias correction increment and write to file on last outer-loop
     ! iteration
@@ -564,7 +613,19 @@ program midas_var
          dataKind_opt=pre_incrReal, allocHeight_opt=.false., allocPressure_opt=.false.)
 
     ! get final increment with mask if it exists
-    call inc_getIncrement( controlVectorIncr, stateVectorIncr, cvm_nvadim )
+    if ( excludeBchmFromOuterLoop .and. &
+         outerLoopIndex < numOuterLoopIterations ) then
+      call bmat_extractSubvectors( controlVectorIncr, &
+                                   controlVectorIncrUpdateNoCHM, &
+                                   keepBchemOnly=.false. )
+
+      call inc_getIncrement( controlVectorIncrUpdateNoCHM, stateVectorIncr, cvm_nvadim, &
+                             numHorizWavebandUsed_opt=numHorizWavebandOuterLoop(outerLoopIndex) )
+    else
+      call inc_getIncrement( controlVectorIncr, stateVectorIncr, cvm_nvadim, &
+                             numHorizWavebandUsed_opt=numHorizWavebandOuterLoop(outerLoopIndex) )
+    end if
+
     call gio_readMaskFromFile( stateVectorIncr, './analysisgrid' )
     call msg_memUsage('var')
 
@@ -580,20 +641,30 @@ program midas_var
       call qlim_rttovLimit( stateVectorUpdateHighRes )
     end if
 
-    ! prepare to write incremnt when no outer-loop, or sum of increments at last
-    ! outer-loop iteration.
+    ! prepare to write incremnt when no outer-loop, sum of increments at final
+    ! outer-loop iteration, or sum of intermediate increments at each outer-loop iterations.
     if ( numOuterLoopIterations > 1 .and. &
-         outerLoopIndex == numOuterLoopIterations ) then
+        ( outerLoopIndex == numOuterLoopIterations .or. &
+          writeOuterLoopIncrements ) ) then
 
       call gsv_allocate(stateVectorIncrSum, tim_nstepobsinc, hco_anl, vco_anl, &
            datestamp_opt=tim_getDatestamp(), mpi_local_opt=.true., &
            dataKind_opt=pre_incrReal, allocHeight_opt=.false., allocPressure_opt=.false.)
-      call inc_getIncrement( controlVectorIncrSum, stateVectorIncrSum, cvm_nvadim )
+      call inc_getIncrement( controlVectorIncrSum, stateVectorIncrSum, cvm_nvadim, &
+                             numHorizWavebandUsed_opt=numHorizWavebandOuterLoop(outerLoopIndex) )
       call gio_readMaskFromFile( stateVectorIncrSum, './analysisgrid' )
       call msg_memUsage('var')
 
-      call inc_writeIncrement( stateVectorIncrSum, &     ! IN
-                               ip3ForWriteToFile_opt=0 ) ! IN
+      ! Intermediate outer-loop increments
+      if ( outerLoopIndex == numOuterLoopIterations ) then
+        ip3ForWrite = 0
+      else
+        ip3ForWrite = outerLoopIndex
+      end if
+
+      call inc_writeIncrement( stateVectorIncrSum, &               ! IN
+                               ip3ForWriteToFile_opt=ip3ForWrite ) ! IN
+
       call gsv_deallocate( stateVectorIncrSum )
     else if ( numOuterLoopIterations == 1 ) then
       call inc_writeIncrement( stateVectorIncr, &        ! IN
@@ -655,11 +726,15 @@ program midas_var
 
   if (mmpi_myid == 0) then
     clmsg = 'REBM_DONE'
-    call utl_writeStatus(clmsg)
+    call rti_writeStatus(clmsg)
   end if
 
   ! write the Hessian
   call min_writeHessian(controlVectorIncr)
+  deallocate(controlVectorIncrUpdateNoCHM)
+  deallocate(controlVectorIncrCHM)
+  deallocate(controlVectorJb)
+  deallocate(controlVectorIncrSum)
   deallocate(controlVectorIncr)
 
   ! Deallocate memory related to variational bias correction
@@ -682,16 +757,14 @@ program midas_var
   call obs_finalize(obsSpaceData)
 
   ! Job termination
-  istamp = exfin('VAR','FIN','NON')
-
   if (mmpi_myid == 0) then
     clmsg = 'VAR3D_END'
-    call utl_writeStatus(clmsg)
+    call rti_writeStatus(clmsg)
   end if
 
-  call utl_printTime()
+  call rti_printTime()
 
-  call utl_tmg_stop(0)
+  call rti_tmg_stop(0)
 
   call tmg_terminate(mmpi_myid, 'TMG_INFO')
 

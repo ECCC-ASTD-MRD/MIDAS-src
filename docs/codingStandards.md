@@ -84,7 +84,7 @@ mind is provided [here](codingStd_top10.md).
 
 ### Provided Functionalities to Use
 
-- Use [`msg()`](src/modules/message_mod.f90) instead of naked
+- Use `msg()` ([consult full documentation on `message_mod`](/docs/logging.md)) instead of naked
   `write(*,*)` to output information: provide the _origin_ of the message (such
   as the caller subroutine, function or program).
   ```fortran
@@ -95,15 +95,6 @@ mind is provided [here](codingStd_top10.md).
        //',numStepOut='//str(numStepOut), mpiAll_opt=.false.)
   ! prints a short message with some numerical values on MPI tile 0 only
   ```
-  Optionally, a _verbosity level_ that specifies how important is the message
-  can be provided.  The verbosity thresholds are defined as follow:
-
-    * `msg_ALWAYS` : always printed, irrespectively of threshold
-    * 0 : critical, should always be printed
-    * 1 : default priority, printed in operational context
-    * 2 : detailed output, provides extra information
-    * 3 : intended for developers, printed for debugging or specific diagnostcs
-    * `msg_NEVER` : never printed, irrespectively of threshold
 
 ### More detailed rules:
 
@@ -242,6 +233,19 @@ mind is provided [here](codingStd_top10.md).
   of scope, be explicit:
   ```fortran
   logical, save :: thisIsTheFirstCall = .true.
+  ```
+  Here, by local variables, we mean local with respect to a subroutine, function
+  or other logical block, but __not for module local variables__.  For those, it is
+  ok to omit the `save` attribute.
+  ```fortran
+  module someModule
+  logical :: localModuleVariable = .true. ! Ok
+
+  contains
+    subroutine someRoutine
+      logical :: localSubroutineVariable = .false. ! NOT Ok
+    end subroutine someRoutine
+  end module someModule
   ```
 
 - Avoid `common` blocks and `block data` program units. instead, use a

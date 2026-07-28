@@ -5,10 +5,15 @@ module gridStateVectorFileIO_mod
   !:Purpose: The grid-point state vector I/O methods for reading from and writing to
   !          files.
   !
+  use netcdf
+  use rmn_fst98
+  use rmn_fst24
+  use Vgrid_Descriptors
   use midasMpi_mod
   use gridStateVector_mod
   use interpolation_mod
   use utilities_mod
+  use runtimeInfo_mod
   use verticalCoord_mod
   use horizontalCoord_mod
   use oceanMask_mod
@@ -17,10 +22,7 @@ module gridStateVectorFileIO_mod
   use timeCoord_mod
   use mathPhysConstants_mod
   use codePrecision_mod
-  use Vgrid_Descriptors
-  use netcdf
   use message_mod
-  use rmn_fst24
   use clibInterfaces_mod
 
   implicit none
@@ -72,33 +74,10 @@ module gridStateVectorFileIO_mod
     implicit none
 
     ! Locals:
-    integer :: lengthFstOptions, status
-    character(len=256) :: fstOptions
 
     if (initialized) return
 
     call readNml()
-
-    !
-    !- Determine if 'FST_OPTIONS' is alreadu defined
-    !
-    status = 0
-    call get_environment_variable('FST_OPTIONS',fstOptions,lengthFstOptions,status,.true.)
-
-    if (status.gt.1) then
-      write(*,*) 'gio_setup: Problem when getting the environment variable '
-    end if
-    if (status.eq.1) then
-      write(*,*) 'gio_setup: The environment variable FST_OPTIONS  has not been detected!'
-      fstOptions = 'FST_OPTIONS=BACKEND=' // outputFormat
-    else
-      write(*,*)
-      write(*,*) 'gio_setup: The environment variable FST_OPTIONS has correctly been detected with value ''' // trim(fstOptions) // ''''
-      fstOptions = 'FST_OPTIONS=' // trim(fstOptions) // ';BACKEND=' // outputFormat
-    end if
-
-    write(*,*) 'gio_setup: Setting environment variable ''' // trim(fstOptions) // ''''
-    status = clib_putenv(fstOptions)
 
     initialized = .true.
 
@@ -144,7 +123,7 @@ module gridStateVectorFileIO_mod
     write(*,*) 'gio_readFromFile: START reading file: ', trim(fileName)
     write(*,*) 'gio_readFromFile: file format: ', trim(utl_fileType(trim(fileName)))
 
-    call utl_tmg_start(160,'low-level--gio_readFromFile')
+    call rti_tmg_start(160,'low-level--gio_readFromFile')
 
     if (present(stepIndex_opt)) then
       stepIndex = stepIndex_opt
@@ -156,7 +135,7 @@ module gridStateVectorFileIO_mod
     if (stepIndex > stateVector_out%numStep .or. stepIndex < 1) then
       write(*,*) 'stepIndex = ', stepIndex
       write(*,*) 'stateVector_out%numStep = ', stateVector_out%numStep
-      call utl_abort('gio_readFromFile: invalid value for stepIndex')
+      call rti_abort('gio_readFromFile: invalid value for stepIndex')
     end if
 
     if (present(unitConversion_opt)) then
@@ -221,7 +200,7 @@ module gridStateVectorFileIO_mod
         foundVarNameInFile = .true.
     end if
 
-    if (.not. foundVarNameInFile) call utl_abort('gio_readFromFile: NO variables found in the file!!!')
+    if (.not. foundVarNameInFile) call rti_abort('gio_readFromFile: NO variables found in the file!!!')
 
     write(*,*) 'gio_readFromFile: defining hco by varname: ', varName, ' from file: ', trim(fileName)
 
@@ -259,7 +238,7 @@ module gridStateVectorFileIO_mod
 
     end if
 
-    call utl_tmg_stop(160)
+    call rti_tmg_stop(160)
     call msg_memUsage('gio_readFromFile')
     write(*,*) 'gio_readFromFile: END'
 
@@ -622,7 +601,7 @@ module gridStateVectorFileIO_mod
 
     else
 
-      call utl_abort('gio_readFile: unknown file type: '//&
+      call rti_abort('gio_readFile: unknown file type: '//&
                      trim(utl_fileType(trim(fileName))))
 
     end if
@@ -653,7 +632,7 @@ module gridStateVectorFileIO_mod
     real(8), allocatable :: fileField2D(:,:,:,:), netCDFTimes(:)
     real(4), pointer     :: field_r4_ptr(:,:,:,:)
     integer :: dateStamp
-    integer :: imode, ierr, newdate, prntdate, prnttime
+    integer :: prntdate, prnttime
     integer :: numberRecords, timeCounterID, dimTimeCounterID
     character(len = nf90_max_name) :: recordDimName
     integer :: refDateStamp, currentDateStamp
@@ -665,22 +644,21 @@ module gridStateVectorFileIO_mod
     write(*,*) 'gio_readFileNetCDF: Start reading: ', trim(fileName)
 
     if (stateVector%numStep > 1) then
-      call utl_abort('gio_readFileNetCDF: Not compatible with stateVector containing multiple time steps.')
+      call rti_abort('gio_readFileNetCDF: Not compatible with stateVector containing multiple time steps.')
     end if
 
     if (stateVector%mpi_distribution /= 'VarsLevs' .and. &
         stateVector%mpi_local) then
-      call utl_abort('gio_readFileNetCDF: statevector must have ' //   &
+      call rti_abort('gio_readFileNetCDF: statevector must have ' //   &
                      'complete horizontal fields on each mpi task.')
     end if
 
     if (.not. associated(stateVector%dateStampList)) then
-      call utl_abort('gio_readFileNetCDF: dateStampList of statevector is not associated with a target!')
+      call rti_abort('gio_readFileNetCDF: dateStampList of statevector is not associated with a target!')
     else
       dateStamp = stateVector%dateStampList(1)
-      imode = -3 ! stamp to printable
       call msg('gio_readFileNetCDF', 'Current datestamp /date: ')
-      ierr = newdate(dateStamp, prntdate, prnttime, imode)
+      call tim_dateStampToYYYYMMDDHH(dateStamp, prntdate, prnttime)
       write(*,*) dateStamp, prntdate, prnttime / 1000000, 'h'
     end if
 
@@ -715,8 +693,7 @@ module gridStateVectorFileIO_mod
       call utl_checkNetCDFstatus(nf90_get_var(ncid, timeCounterID, netCDFTimes, &
                                               start = (/            1/), &
                                               count = (/numberRecords/)))
-      imode = 3
-      ierr = newdate(refDateStamp, referenceDateNEMO, 0, imode)
+      refDateStamp = tim_yyyymmddhhToDatestamp(date = referenceDateNEMO, time = 0)
       write(*,*) 'gio_readFileNetCDF: reference date/datestamp: ', referenceDateNEMO, refDateStamp
 
       foundRequiredState = .false.
@@ -740,7 +717,7 @@ module gridStateVectorFileIO_mod
           call incdat(currentDateStamp, refDateStamp, int(netCDFTimes(timeIndex) / 3600.))
           write(*,*) timeIndex, currentDateStamp
         end do
-        call utl_abort('gio_readFileNetCDF: no records found in file '//trim(fileName))
+        call rti_abort('gio_readFileNetCDF: no records found in file '//trim(fileName))
       end if
 
       deallocate(netCDFTimes)
@@ -830,8 +807,7 @@ module gridStateVectorFileIO_mod
     integer :: ierr, ip1, ni_file, nj_file, nk_file, varLevIndex, stepIndex
     integer :: ikey, levIndex, nulfile, nulfileToRead, dateStampToRead
     integer :: stepIndexBeg, stepIndexEnd, ni_var, nj_var, nk_var
-    integer :: fnom, fstouv, fclos, fstfrm, fstlir, fstinf
-    integer :: fstprm, EZscintID_var, ezdefset, ezqkdef
+    integer :: EZscintID_var
     integer :: dateo_var, deet_var, npas_var, nbits_var, datyp_var
     integer :: ip1_var, ip2_var, ip3_var, swa_var, lng_var, dltf_var, ubc_var
     integer :: extra1_var, extra2_var, extra3_var
@@ -852,6 +828,8 @@ module gridStateVectorFileIO_mod
     type(struct_vco), pointer :: vco_file
     type(struct_hco), pointer :: hco_file
     logical :: foundVarNameInFile, ignoreDate
+    ! external definitions
+    integer, external :: ezqkdef, ezdefset
 
     write(*,*) 'gio_readFileFst: starting'
     call msg_memUsage('gio_readFileFst')
@@ -860,7 +838,7 @@ module gridStateVectorFileIO_mod
 
     if ( stateVector%mpi_distribution /= 'VarsLevs' .and. &
          stateVector%mpi_local ) then
-      call utl_abort('gio_readFileFst: statevector must have ' //   &
+      call rti_abort('gio_readFileFst: statevector must have ' //   &
                      'complete horizontal fields on each mpi task.')
     end if
 
@@ -879,7 +857,7 @@ module gridStateVectorFileIO_mod
     end if
 
     if (.not. associated(stateVector%dateStampList)) then
-      call utl_abort('gio_readFileFst: dateStampList of statevector is not associated with a target!')
+      call rti_abort('gio_readFileFst: dateStampList of statevector is not associated with a target!')
     else
       dateStampList(:) = stateVector%dateStampList(:)
       if (ignoreDate) then
@@ -896,11 +874,11 @@ module gridStateVectorFileIO_mod
     if (ierr >= 0) then
       ierr  =  fstouv(nulfile,'RND+OLD')
     else
-      call utl_abort('gio_readFileFst: problem opening input file')
+      call rti_abort('gio_readFileFst: problem opening input file')
     end if
 
     if (nulfile == 0) then
-      call utl_abort('gio_readFileFst: unit number for input file not valid')
+      call rti_abort('gio_readFileFst: unit number for input file not valid')
     end if
 
     ! Read surface height and height LS if requested
@@ -926,14 +904,14 @@ module gridStateVectorFileIO_mod
           if (ikey < 0) then
             write(*,*) 'gio_readFileFst: etiket_in = ', etiket_in
             write(*,*) 'gio_readFileFst: typvar_in = ', typvar_in
-            call utl_abort('gio_readFileFst: Problem with reading surface height from file')
+            call rti_abort('gio_readFileFst: Problem with reading surface height from file')
           end if
         end if
 
         if (ni_file /= stateVector%hco%ni .or. nj_file /= stateVector%hco%nj) then
           write(*,*) 'ni, nj in file        = ', ni_file, nj_file
           write(*,*) 'ni, nj in statevector = ', statevector%hco%ni, statevector%hco%nj
-          call utl_abort('gio_readFileFst: Dimensions of surface height not consistent')
+          call rti_abort('gio_readFileFst: Dimensions of surface height not consistent')
         end if
 
         allocate(gd2d_file_r4(ni_file, nj_file))
@@ -944,7 +922,7 @@ module gridStateVectorFileIO_mod
           write(*,*) 'ip1 = ', ip1
           write(*,*) 'etiket_in = ', etiket_in
           write(*,*) 'typvar_var = ', typvar_var
-          call utl_abort('gio_readFileFst: Problem with reading surface height from file')
+          call rti_abort('gio_readFileFst: Problem with reading surface height from file')
         end if
         heightSfc_ptr => gsv_getHeightSfc(statevector)
         heightSfc_ptr = real(gd2d_file_r4(1:statevector%hco%ni, 1:statevector%hco%nj), 8) * &
@@ -964,13 +942,13 @@ module gridStateVectorFileIO_mod
           if (ikey < 0) then
             write(*,*) 'gio_readFileFst: etiket_in = ', etiket_in
             write(*,*) 'gio_readFileFst: typvar_in = ', typvar_in
-            call utl_abort('gio_readFileFst: Problem with reading surface height LS from file')
+            call rti_abort('gio_readFileFst: Problem with reading surface height LS from file')
           end if
 
           if (ni_file /= stateVector%hco%ni .or. nj_file /= stateVector%hco%nj) then
             write(*,*) 'ni, nj in file        = ', ni_file, nj_file
             write(*,*) 'ni, nj in statevector = ', statevector%hco%ni, statevector%hco%nj
-            call utl_abort('gio_readFileFst: Dimensions of surface height LS not consistent')
+            call rti_abort('gio_readFileFst: Dimensions of surface height LS not consistent')
           end if
 
           allocate(gd2d_file_r4(ni_file, nj_file))
@@ -981,7 +959,7 @@ module gridStateVectorFileIO_mod
             write(*,*) 'ip1 = ', ip1
             write(*,*) 'etiket_in = ', etiket_in
             write(*,*) 'typvar_var = ', typvar_var
-            call utl_abort('gio_readFileFst: Problem with reading surface height LS from file')
+            call rti_abort('gio_readFileFst: Problem with reading surface height LS from file')
           end if
           hco_file => gsv_getHco(statevector)
           heightSfcLS_ptr => gsv_getHeightSfcLS(statevector)
@@ -1031,7 +1009,7 @@ module gridStateVectorFileIO_mod
             foundVarNameInFile = .true.
         end if
 
-        if (.not. foundVarNameInFile) call utl_abort('gio_readFileFst: NO variable is in the file')
+        if (.not. foundVarNameInFile) call rti_abort('gio_readFileFst: NO variable is in the file')
 
         call hco_setupFromFile(hco_file, trim(fileName), ' ', 'INPUTFILE', varName_opt = varName)
 
@@ -1090,7 +1068,7 @@ module gridStateVectorFileIO_mod
           case ('LPR')
             varNameToRead = 'PR'
           case default
-            call utl_abort('gio_readFileFst: variable '//trim(varName)//&
+            call rti_abort('gio_readFileFst: variable '//trim(varName)//&
                            ' was not found in '//trim(fileName))
           end select
         end if
@@ -1114,7 +1092,7 @@ module gridStateVectorFileIO_mod
           ip1 = -1
         else
           write(*,*) 'varLevel =', varLevel
-          call utl_abort('gio_readFileFst: unknown varLevel')
+          call rti_abort('gio_readFileFst: unknown varLevel')
         end if
 
         ! Make sure that the input variable has the same grid size than hco_file
@@ -1134,7 +1112,7 @@ module gridStateVectorFileIO_mod
             write(*,*) 'gio_readFileFst: etiket  = ', etiket_in
             write(*,*) 'gio_readFileFst: typvar  = ', typvarToRead
             write(*,*) 'gio_readFileFst: nulfile = ', nulfileToRead
-            call utl_abort('gio_readFileFst: cannot find field '// &
+            call rti_abort('gio_readFileFst: cannot find field '// &
                            trim(varNameToRead)//' in file '//trim(fileName))
           end if
         end if
@@ -1153,7 +1131,7 @@ module gridStateVectorFileIO_mod
 
         ! Check if we found a mask field by mistake - if yes, need to fix the code!
         if (typvar_var == '@@') then
-          call utl_abort('gio_readFileFst: read a mask file by mistake - need to modify file or fix the code')
+          call rti_abort('gio_readFileFst: read a mask file by mistake - need to modify file or fix the code')
         end if
 
         if (ni_var == hco_file%ni .and. nj_var == hco_file%nj) then
@@ -1172,15 +1150,15 @@ module gridStateVectorFileIO_mod
                 write(*,*) 'gio_readFileFst: this variable on same grid as other physics variables'
                 statevector%onPhysicsGrid(vnl_varListIndex(varName)) = .true.
               else
-                call utl_abort('gio_readFileFst: this variable not on same grid as other physics variables')
+                call rti_abort('gio_readFileFst: this variable not on same grid as other physics variables')
               end if
             else
-              call utl_abort('gio_readFileFst: physics grid has not been set up')
+              call rti_abort('gio_readFileFst: physics grid has not been set up')
             end if
           end if
 
           if (statevector%hco%global) then
-            call utl_abort('gio_readFileFst: This is not allowed in global mode!')
+            call rti_abort('gio_readFileFst: This is not allowed in global mode!')
           end if
 
           EZscintID_var  = ezqkdef(ni_var, nj_var, grtyp_var, ig1_var, ig2_var, ig3_var, ig4_var, nulfileToRead) ! IN
@@ -1199,7 +1177,7 @@ module gridStateVectorFileIO_mod
           ! read the corresponding mask if it exists
           if (typvar_var(2:2) == '@') then
             write(*,*) 'gio_readFileFst: read mask that needs interpolation for variable name: ', nomvar_var
-            call utl_abort('gio_readFileFst: not implemented yet')
+            call rti_abort('gio_readFileFst: not implemented yet')
           end if
 
           deallocate(gd2d_var_r4)
@@ -1243,13 +1221,13 @@ module gridStateVectorFileIO_mod
             end if
 
           case default
-            call utl_abort('gio_readFileFst: Oups! This should not happen... Check the code.')
+            call rti_abort('gio_readFileFst: Oups! This should not happen... Check the code.')
           end select
         endif
 
         if (ierr < 0)then
           write(*,*) varNameToRead, ip1, dateStampToRead
-          call utl_abort('gio_readFileFst: Problem with reading file')
+          call rti_abort('gio_readFileFst: Problem with reading file')
         end if
 
         ! When mpi distribution could put UU on a different mpi task than VV
@@ -1386,7 +1364,6 @@ module gridStateVectorFileIO_mod
     logical             :: fileExists, allocHeightSfc
     logical             :: useInputStateVectorTrial
     integer, parameter  :: maxNumTrials = 100
-    integer             :: fnom, fstouv, fclos, fstfrm, fstinf
     integer             :: ierr, ikey, stepIndex, stepIndexToRead, trialIndex, nulTrial
     integer             :: ni_file, nj_file, nk_file, dateStamp, varNameIndex
     integer             :: procToRead, numBatch, batchIndex, stepIndexBeg, stepIndexEnd
@@ -1400,7 +1377,7 @@ module gridStateVectorFileIO_mod
     logical :: allTrialTimeStepsInOneFile ! if .true. all trial field time steps are stored in one file
     character(len=12) :: trialFileName
 
-    call utl_tmg_start(1,'--ReadTrials')
+    call rti_tmg_start(1,'--ReadTrials')
 
     if ( mmpi_myid == 0 ) then
       write(*,*) ''
@@ -1498,7 +1475,7 @@ module gridStateVectorFileIO_mod
           fileName = trim(trialFileName)
         else
           if (trim(utl_fileType(trim(trialFileName))) == 'NetCDF') then
-            call utl_abort('gio_readTrials: All NEMO trial fields must be stored in one netCDF file.')
+            call rti_abort('gio_readTrials: All NEMO trial fields must be stored in one netCDF file.')
           end if
 
           ! identify which trial file corresponds with current datestamp
@@ -1521,7 +1498,7 @@ module gridStateVectorFileIO_mod
 
           if (ikey <= 0 .or. .not.fileExists) then
             write(*,*) 'stepIndexToRead, dateStamp = ', stepIndexToRead, dateStamp
-            call utl_abort('gio_readTrials: trial file not found for this increment timestep')
+            call rti_abort('gio_readTrials: trial file not found for this increment timestep')
           end if
         end if
 
@@ -1557,7 +1534,7 @@ module gridStateVectorFileIO_mod
       else if (stateVectorTrial_ptr%mpi_distribution == 'Tiles') then
         call gsv_transposeStepToTiles(stateVector_1step_r4, stateVectorTrial_ptr, stepIndexBeg)
       else
-        call utl_abort('gio_readTrials: not compatible with mpi_distribution = ' // &
+        call rti_abort('gio_readTrials: not compatible with mpi_distribution = ' // &
                        trim(stateVectorTrial_ptr%mpi_distribution))
       end if
 
@@ -1578,7 +1555,7 @@ module gridStateVectorFileIO_mod
     write(*,*) 'gio_readTrials: Completed'
     write(*,*) ''
 
-    call utl_tmg_stop(1)
+    call rti_tmg_stop(1)
 
   end subroutine gio_readTrials
 
@@ -1615,7 +1592,7 @@ module gridStateVectorFileIO_mod
     ! Locals:
     logical :: iDoWriting, unitConversion, containsFullField, doWriteTicTacToc
     integer :: stepIndex, ierr, levIndex, varLevIndex, packBits2D, packBits3D
-    integer :: yourid, youridy, youridx, threadId, thread, numThreadsForWriting
+    integer :: threadId, thread, numThreadsForWriting
     real(4) :: factor_r4
     character(len=4)          :: varLevel
     character(len=4), pointer :: varNamesToRead(:)
@@ -1632,12 +1609,12 @@ module gridStateVectorFileIO_mod
     logical, allocatable :: interpolationToPhysicsGrid(:)
     character(len=256) :: fileNameTmp
     character(len=:), pointer :: fileNamePtr
-    character(len=4) :: nomvar
+    character(len=4) :: varName
     logical :: success
 
     call msg('gio_writeToFile', 'START')
 
-    call utl_tmg_start(161,'low-level--gio_writeToFile')
+    call rti_tmg_start(161,'low-level--gio_writeToFile')
 
     !
     !- 1.  Since this routine can only work with 'Tiles' distribution when mpi_local = .true.,
@@ -1673,7 +1650,7 @@ module gridStateVectorFileIO_mod
       if ( outputFormat == 'RSF' ) then
         numThreadsForWriting = mmpi_numthread
       else
-        call utl_abort('gio_writeToFile: ''outputFormat'' can only be ''XDF'' or ''RSF'' and not ''' // outputFormat // '''')
+        call rti_abort('gio_writeToFile: ''outputFormat'' can only be ''XDF'' or ''RSF'' and not ''' // outputFormat // '''')
       end if
     end if
 
@@ -1727,10 +1704,10 @@ module gridStateVectorFileIO_mod
       varLevIndexEnd = varLevIndexEnd_opt
     else
       if ( present(varLevIndexBeg_opt) ) then
-        call utl_abort('gio_writeToFile: An argument ''varLevIndexEnd_opt'' must be given when ''varLevIndexBeg_opt_opt'' is given.')
+        call rti_abort('gio_writeToFile: An argument ''varLevIndexEnd_opt'' must be given when ''varLevIndexBeg_opt_opt'' is given.')
       end if
       if ( present(varLevIndexEnd_opt) ) then
-        call utl_abort('gio_writeToFile: An argument ''varLevIndexBeg_opt'' must be given when ''varLevIndexEnd_opt_opt'' is given.')
+        call rti_abort('gio_writeToFile: An argument ''varLevIndexBeg_opt'' must be given when ''varLevIndexEnd_opt_opt'' is given.')
       end if
 
       varLevIndexBeg = 1
@@ -1811,9 +1788,9 @@ module gridStateVectorFileIO_mod
         end if
 
         call msg('gio_writeToFile', 'File name = ' // trim(fileNameTMp))
-        success = fstFiles(thread) % open(trim(fileNameTmp), 'R/W')
+        success = fstFiles(thread) % open(trim(fileNameTmp), 'R/W+' // outputFormat)
         if (.not. success) then
-          call utl_abort('gio_writeToFile: problem opening output file ' // trim(fileNameTmp))
+          call rti_abort('gio_writeToFile: problem opening output file ' // trim(fileNameTmp))
         end if
       end do
 
@@ -1851,38 +1828,19 @@ module gridStateVectorFileIO_mod
         gd_send_r4(1:statevector%lonPerPE, &
                    1:statevector%latPerPE) =  &
              real(heightSfc_ptr(statevector%myLonBeg:statevector%myLonEnd, &
-                                    statevector%myLatBeg:statevector%myLatEnd),4)
-        if ((mmpi_nprocs > 1) .and. statevector%mpi_local) then
-          call mmpi_gather(gd_send_r4, gd_recv_r4)
-        else
-          ! just copy when either nprocs is 1 or data is global
-          gd_recv_r4(:,:,1) = gd_send_r4(:,:)
-        end if
-        if (mmpi_myid == 0 .and. statevector%mpi_local) then
-          !$OMP PARALLEL DO PRIVATE(youridy,youridx,yourid)
-          do youridy = 0, (mmpi_npey-1)
-            do youridx = 0, (mmpi_npex-1)
-              yourid = youridx + youridy*mmpi_npex
-                work2d_r4(statevector%allLonBeg(youridx + 1):statevector%allLonEnd(youridx + 1),  &
-                          statevector%allLatBeg(youridy + 1):statevector%allLatEnd(youridy + 1),0) = &
-                  gd_recv_r4(1:statevector%allLonPerPE(youridx + 1),  &
-                             1:statevector%allLatPerPE(youridy + 1),yourid + 1)
-            end do
-          end do
-          !$OMP END PARALLEL DO
-        else if (.not. statevector%mpi_local) then
-          work2d_r4(:,:,0) = gd_recv_r4(:,:,1)
-        end if
+                                statevector%myLatBeg:statevector%myLatEnd),4)
+
+        call gio_gatherTiles(statevector, gd_send_r4, gd_recv_r4, work2d_r4(:,:,0))
 
         ! now do writing
         if (iDoWriting) then
           fstRecords(0)%ip1 = statevector%vco%ip1_sfc
           fstRecords(0)%pack_bits = packBits2D
-          nomvar = 'GZ'
-          fstRecords(0)%nomvar = nomvar
+          varName = 'GZ'
+          fstRecords(0)%nomvar = varName
 
           !- Scale
-          factor_r4 = utl_unitConvMultFactor_r4(nomvar,'toFSTfile')
+          factor_r4 = utl_unitConvMultFactor_r4(varName,'toFSTfile')
           work2d_r4(:,:,0) = factor_r4 * work2d_r4(:,:,0)
 
           fstRecords(0)%data = c_loc(work2d_r4(:,:,0))
@@ -1890,7 +1848,7 @@ module gridStateVectorFileIO_mod
           !- Writing to file
           success = fstFiles(0) % write(fstRecords(0))
           if (.not. success) then
-            call utl_abort('gio_writeToFile: problem writing ' // nomvar // ' at level ' // &
+            call rti_abort('gio_writeToFile: problem writing ' // varName // ' at level ' // &
                            str(fstRecords(0)%ip1) // ' in output file ' // fstFiles(0)%get_name())
           end if
         end if ! iDoWriting
@@ -1904,37 +1862,18 @@ module gridStateVectorFileIO_mod
                      1:statevector%latPerPE) =  &
                  real(heightSfcLS_ptr(statevector%myLonBeg:statevector%myLonEnd, &
                                       statevector%myLatBeg:statevector%myLatEnd),4)
-          if ((mmpi_nprocs > 1) .and. statevector%mpi_local) then
-            call mmpi_gather(gd_send_r4, gd_recv_r4)
-          else
-            ! just copy when either nprocs is 1 or data is global
-            gd_recv_r4(:,:,1) = gd_send_r4(:,:)
-          end if
-          if (mmpi_myid == 0 .and. statevector%mpi_local) then
-            !$OMP PARALLEL DO PRIVATE(youridy,youridx,yourid)
-            do youridy = 0, (mmpi_npey-1)
-              do youridx = 0, (mmpi_npex-1)
-                yourid = youridx + youridy*mmpi_npex
-                work2d_r4(statevector%allLonBeg(youridx + 1):statevector%allLonEnd(youridx + 1),  &
-                          statevector%allLatBeg(youridy + 1):statevector%allLatEnd(youridy + 1),0) = &
-                     gd_recv_r4(1:statevector%allLonPerPE(youridx + 1),  &
-                                1:statevector%allLatPerPE(youridy + 1),yourid + 1)
-              end do
-            end do
-            !$OMP END PARALLEL DO
-          else if (.not. statevector%mpi_local) then
-            work2d_r4(:,:,0) = gd_recv_r4(:,:,1)
-          end if
+
+          call gio_gatherTiles(stateVector, gd_send_r4, gd_recv_r4, work2d_r4(:,:,0))
 
           ! now do writing
           if (iDoWriting) then
             fstRecords(0)%ip1 = 0
             fstRecords(0)%pack_bits = packBits2D
-            nomvar = 'MELS'
-            fstRecords(0)%nomvar = nomvar
+            varName = 'MELS'
+            fstRecords(0)%nomvar = varName
 
             !- Scale
-            factor_r4 = utl_unitConvMultFactor_r4(nomvar,'toFSTfile')
+            factor_r4 = utl_unitConvMultFactor_r4(varName,'toFSTfile')
             work2d_r4(:,:,0) = factor_r4 * work2d_r4(:,:,0)
 
             fstRecords(0)%data = c_loc(work2d_r4(:,:,0))
@@ -1942,7 +1881,7 @@ module gridStateVectorFileIO_mod
             !- Writing to file
             success = fstFiles(0) % write(fstRecords(0))
             if (.not. success) then
-              call utl_abort('gio_writeToFile: problem writing ' // nomvar // ' at level ' // &
+              call rti_abort('gio_writeToFile: problem writing ' // varName // ' at level ' // &
                               str(fstRecords(0)%ip1) // ' in output file ' // fstFiles(0)%get_name())
             end if
           end if ! iDoWriting
@@ -1952,107 +1891,82 @@ module gridStateVectorFileIO_mod
     end if
 
     do varLevIndex = varLevIndexBeg, varLevIndexEnd
-      nomvar = trim(gsv_getVarNameFromVarLev(statevector,varLevIndex))
+      varName = trim(gsv_getVarNameFromVarLev(statevector,varLevIndex))
 
       levIndex = gsv_getLevFromVarLev(statevector,varLevIndex)
 
       threadId = mod(varLevIndex-varLevIndexBeg, numThreadsForWriting)
       levIndices(threadId) = levIndex
       interpolationToPhysicsGrid(threadId) = interpToPhysicsGrid .and. &
-                                             statevector%onPhysicsGrid(vnl_varListIndex(nomvar))
-
+                                             statevector%onPhysicsGrid(vnl_varListIndex(varName))
       if (statevector%dataKind == 8) then
-        call gsv_getField(statevector,field_r8,nomvar)
+        call gsv_getField(statevector,field_r8, varName)
         gd_send_r4(1:statevector%lonPerPE,   &
                    1:statevector%latPerPE) = &
                    real(field_r8(statevector%myLonBeg:statevector%myLonEnd, &
                         statevector%myLatBeg:statevector%myLatEnd,levIndex,stepIndex),4)
       else
-        call gsv_getField(statevector,field_r4,nomvar)
+        call gsv_getField(statevector,field_r4, varName)
         gd_send_r4(1:statevector%lonPerPE,   &
                    1:statevector%latPerPE) = &
                    field_r4(statevector%myLonBeg:statevector%myLonEnd, &
                             statevector%myLatBeg:statevector%myLatEnd,levIndex,stepIndex)
       end if
-
-      if ((mmpi_nprocs > 1) .and. (statevector%mpi_local)) then
-        call utl_tmg_start(183,'low-level--gio_writeToFile-gather')
-        call mmpi_gather(gd_send_r4, gd_recv_r4)
-        call utl_tmg_stop(183)
-      else
-        ! just copy when either nprocs is 1 or data is global
-        gd_recv_r4(:,:,1) = gd_send_r4(:,:)
-      end if
-
-      if ( mmpi_myid == 0 .and. statevector%mpi_local ) then
-        !$OMP PARALLEL DO PRIVATE(youridy,youridx,yourid)
-        do youridy = 0, (mmpi_npey-1)
-          do youridx = 0, (mmpi_npex-1)
-            yourid = youridx + youridy*mmpi_npex
-            work2d_r4(statevector%allLonBeg(youridx+1):statevector%allLonEnd(youridx+1),  &
-                 statevector%allLatBeg(youridy+1):statevector%allLatEnd(youridy+1),threadID) = &
-                 gd_recv_r4(1:statevector%allLonPerPE(youridx+1),  &
-                 1:statevector%allLatPerPE(youridy+1), yourid+1)
-          end do
-        end do
-        !$OMP END PARALLEL DO
-      else if ( .not. statevector%mpi_local ) then
-        work2d_r4(:,:,threadId) = gd_recv_r4(:,:,1)
-      end if
+      call gio_gatherTiles(stateVector, gd_send_r4, gd_recv_r4, work2d_r4(:,:,threadId))
 
       ! now do writing
       if (iDoWriting) then
 
         ! Set the ip1 value
-        if (vnl_varLevelFromVarname(nomvar) == 'MM') then
+        if (vnl_varLevelFromVarname(varName) == 'MM') then
           fstRecords(threadId)%ip1 = statevector%vco%ip1_M(levIndex)
-        else if (vnl_varLevelFromVarname(nomvar) == 'TH') then
+        else if (vnl_varLevelFromVarname(varName) == 'TH') then
           fstRecords(threadId)%ip1 = statevector%vco%ip1_T(levIndex)
-        else if (vnl_varLevelFromVarname(nomvar) == 'SF') then
+        else if (vnl_varLevelFromVarname(varName) == 'SF') then
           fstRecords(threadId)%ip1 = 0
-        else if (vnl_varLevelFromVarname(nomvar) == 'SFTH') then
+        else if (vnl_varLevelFromVarname(varName) == 'SFTH') then
           fstRecords(threadId)%ip1 = statevector%vco%ip1_T_2m
-        else if (vnl_varLevelFromVarname(nomvar) == 'SFMM') then
+        else if (vnl_varLevelFromVarname(varName) == 'SFMM') then
           fstRecords(threadId)%ip1 = statevector%vco%ip1_M_10m
-        else if (vnl_varLevelFromVarname(nomvar) == 'OT') then
+        else if (vnl_varLevelFromVarname(varName) == 'OT') then
           fstRecords(threadId)%ip1 = vco_ip1_other(levIndex)
-        else if (vnl_varLevelFromVarname(nomvar) == 'DP') then
+        else if (vnl_varLevelFromVarname(varName) == 'DP') then
           fstRecords(threadId)%ip1 = statevector%vco%ip1_depth(levIndex)
-        else if (vnl_varLevelFromVarname(nomvar) == 'SS') then
+        else if (vnl_varLevelFromVarname(varName) == 'SS') then
           fstRecords(threadId)%ip1 = statevector%vco%ip1_seaLevel
         else
-          varLevel = vnl_varLevelFromVarname(nomvar)
+          varLevel = vnl_varLevelFromVarname(varName)
           write(*,*) 'gio_writeToFile: unknown type of vertical level: ', varLevel
-          call utl_abort('gio_writeToFile')
+          call rti_abort('gio_writeToFile')
         end if
 
         ! Set the precision
-        if (vnl_varLevelFromVarname(nomvar) == 'SF' .and. &
-            vnl_varKindFromVarname(trim(nomvar)) == 'MT') then
+        if (vnl_varLevelFromVarname(varName) == 'SF' .and. &
+            vnl_varKindFromVarname(trim(varName)) == 'MT') then
           fstRecords(threadId)%pack_bits = packBits2D
         else
           fstRecords(threadId)%pack_bits = packBits3D
         end if
 
         ! Set the output variable name
-        fstRecords(threadId)%nomvar = nomvar
-        if (trim(nomvar) == 'HU' .and. present(HUcontainsLQ_opt)) then
+        fstRecords(threadId)%nomvar = varName
+        if (trim(varName) == 'HU' .and. present(HUcontainsLQ_opt)) then
           if (HUcontainsLQ_opt) fstRecords(threadId)%nomvar = 'LQ'
         end if
 
-        if (vnl_varKindFromVarname(trim(nomvar)) == 'CH' .and. containsFullField) then
+        if (vnl_varKindFromVarname(trim(varName)) == 'CH' .and. containsFullField) then
           ! Impose lower limits
-          if (gsv_minValVarKindCH(vnl_varListIndex(nomvar)) > 1.01 * mpc_missingValue_r8) &
+          if (gsv_minValVarKindCH(vnl_varListIndex(varName)) > 1.01 * mpc_missingValue_r8) &
                work2d_r4(:,:,threadId) = max(work2d_r4(:,:,threadId), &
-               real(gsv_minValVarKindCH(vnl_varListIndex(trim(nomvar)))))
+               real(gsv_minValVarKindCH(vnl_varListIndex(trim(varName)))))
         end if
 
         ! Set the conversion factor
         if (unitConversion) then
-          if (vnl_varKindFromVarname(trim(nomvar)) == 'CH') then
+          if (vnl_varKindFromVarname(trim(varName)) == 'CH') then
             if (gsv_conversionVarKindCHtoMicrograms) then
-              if (trim(nomvar) == 'TO3' .or. trim(nomvar) == 'O3L') then
-                factor_r4 = utl_unitConvMultFactor_r4(nomvar, 'toFSTfile')
+              if (trim(varName) == 'TO3' .or. trim(varName) == 'O3L') then
+                factor_r4 = utl_unitConvMultFactor_r4(varName, 'toFSTfile')
               else
                 factor_r4 = 1.0 ! no conversion
               end if
@@ -2060,7 +1974,7 @@ module gridStateVectorFileIO_mod
               factor_r4 = 1.0 ! no conversion
             end if
           else
-            factor_r4 = utl_unitConvMultFactor_r4(nomvar, 'toFSTfile')
+            factor_r4 = utl_unitConvMultFactor_r4(varName, 'toFSTfile')
           end if
         else
           factor_r4 = 1.0 ! no conversion
@@ -2072,13 +1986,13 @@ module gridStateVectorFileIO_mod
         work2d_r4(:,:,threadId) = factor_r4 * work2d_r4(:,:,threadId)
 
         !- Convert Kelvin to Celcius only if full field
-        if (containsFullField .and. (trim(nomvar) == 'TT' .or. trim(nomvar) == 'TM')) then
+        if (containsFullField .and. (trim(varName) == 'TT' .or. trim(varName) == 'TM')) then
           where (work2d_r4(:,:,threadId) > 100.0)
             work2d_r4(:,:,threadId) = work2d_r4(:,:,threadId) - mpc_k_c_degree_offset_r4
           end where
         end if
 
-        if ( (threadId == numThreadsForWriting-1) .or. (varLevIndex == varLevIndexEnd) ) then
+        if ((threadId == numThreadsForWriting-1) .or. (varLevIndex == varLevIndexEnd)) then
           !- Writing to file
           ! if 'threadId == numThreadsForWriting-1', we write all threads,
           ! if not then we write only the threads that have been initialized
@@ -2108,7 +2022,7 @@ module gridStateVectorFileIO_mod
         fileNameTmp = trim(fileNamePtr)
         success = fstFiles(thread)%close()
         if (.not. success) then
-          call utl_abort('gio_writeToFile: problem closing output file ' // trim(fileNameTmp))
+          call rti_abort('gio_writeToFile: problem closing output file ' // trim(fileNameTmp))
         end if
 
         ! If 'numThreadsForWriting' is 1 then we directly write to the final output file.
@@ -2133,7 +2047,7 @@ module gridStateVectorFileIO_mod
       call gsv_deallocate(statevector_tiles)
     end if
 
-    call utl_tmg_stop(161)
+    call rti_tmg_stop(161)
     call msg('gio_writeToFile', 'Completed')
 
   end subroutine gio_writeToFile
@@ -2157,7 +2071,7 @@ module gridStateVectorFileIO_mod
     type(fst_file),           intent(inout) :: fstFile     ! object representing the file using the FST24 interface
     type(fst_record),            intent(in) :: fstRecord   ! parameters to be used when writing the field to the file using the FST24 interface
     integer,                     intent(in) :: levIndex    ! index of the level in the structure 'statevector'
-    type(struct_gsv), target, intent(inout) :: statevector ! grid state vector representing the fields to be writtent
+    type(struct_gsv), target, intent(inout) :: statevector ! grid state vector representing the fields to be written
     logical,                     intent(in) :: interpolationToPhysicsGrid ! indicate if we should interpolate to the physics grid before writing
     real(4),          target,    intent(in) :: data(:,:)   ! 2D array which will be written to the file
 
@@ -2166,7 +2080,9 @@ module gridStateVectorFileIO_mod
     real(4), allocatable, target :: work2dFile_r4(:,:)
     integer, allocatable, target :: mask(:,:)
     logical :: success
-    integer :: ierr, ezdefset, maskLevIndex
+    integer :: ierr, maskLevIndex
+    ! external definitions
+    integer, external :: ezdefset
 
     fstRecordTmp = fstRecord
 
@@ -2198,7 +2114,7 @@ module gridStateVectorFileIO_mod
     end if
 
     if (.not. success) then
-      call utl_abort('writeFieldToFile: problem writing ' // fstRecordTmp%nomvar // ' at level ' // str(fstRecordTmp%ip1) // ' in output file ' // fstFile%get_name())
+      call rti_abort('writeFieldToFile: problem writing ' // fstRecordTmp%nomvar // ' at level ' // str(fstRecordTmp%ip1) // ' in output file ' // fstFile%get_name())
     end if
 
     if (statevector%oceanMask%maskPresent) then
@@ -2220,7 +2136,7 @@ module gridStateVectorFileIO_mod
     end if
 
     if (.not. success) then
-      call utl_abort('writeFieldToFile: problem writing ' // fstRecordTmp%nomvar // ' at level ' // str(fstRecordTmp%ip1) // ' in output file ' // fstFile%get_name())
+      call rti_abort('writeFieldToFile: problem writing ' // fstRecordTmp%nomvar // ' at level ' // str(fstRecordTmp%ip1) // ' in output file ' // fstFile%get_name())
     end if
 
   end subroutine writeFieldToFile
@@ -2279,7 +2195,7 @@ module gridStateVectorFileIO_mod
       fstRecord%nk = 1
       success = fstFile % write(fstRecord, rewrite = FST_SKIP)
       if (.not. success) then
-        call utl_abort('writeTicTacToc: problem writing ' // fstRecord%nomvar // ' in output file ' // fstFile%get_name())
+        call rti_abort('writeTicTacToc: problem writing ' // fstRecord%nomvar // ' in output file ' // fstFile%get_name())
       end if
 
       lat_8(:) = statevector%hco%lat(:)*mpc_degrees_per_radian_r8
@@ -2290,7 +2206,7 @@ module gridStateVectorFileIO_mod
       fstRecord%nk = 1
       success = fstFile % write(fstRecord, rewrite = FST_SKIP)
       if (.not. success) then
-        call utl_abort('writeTicTacToc: problem writing ' // fstRecord%nomvar // ' in output file ' // fstFile%get_name())
+        call rti_abort('writeTicTacToc: problem writing ' // fstRecord%nomvar // ' in output file ' // fstFile%get_name())
       end if
 
       ! Also write the tic tac for the physics grid
@@ -2314,7 +2230,7 @@ module gridStateVectorFileIO_mod
         fstRecord%nk = 1
         success = fstFile % write(fstRecord, rewrite = FST_SKIP)
         if (.not. success) then
-          call utl_abort('writeTicTacToc: problem writing ' // fstRecord%nomvar // ' in output file ' // fstFile%get_name())
+          call rti_abort('writeTicTacToc: problem writing ' // fstRecord%nomvar // ' in output file ' // fstFile%get_name())
         end if
 
         lat_8(1:statevector%hco_physics%nj) = statevector%hco_physics%lat(:)*mpc_degrees_per_radian_r8
@@ -2325,7 +2241,7 @@ module gridStateVectorFileIO_mod
         fstRecord%nk = 1
         success = fstFile % write(fstRecord, rewrite = FST_SKIP)
         if (.not. success) then
-          call utl_abort('writeTicTacToc: problem writing ' // fstRecord%nomvar // ' in output file ' // fstFile%get_name())
+          call rti_abort('writeTicTacToc: problem writing ' // fstRecord%nomvar // ' in output file ' // fstFile%get_name())
         end if
       end if
 
@@ -2353,7 +2269,7 @@ module gridStateVectorFileIO_mod
       fstRecord%data = c_loc(statevector%hco%tictacU)
       success = fstFile % write(fstRecord)
       if (.not. success) then
-        call utl_abort('writeTicTacToc: problem writing ' // fstRecord%nomvar // ' in output file ' // fstFile%get_name())
+        call rti_abort('writeTicTacToc: problem writing ' // fstRecord%nomvar // ' in output file ' // fstFile%get_name())
       end if
 
     else if (statevector%hco%grtyp == 'Y') then
@@ -2385,7 +2301,7 @@ module gridStateVectorFileIO_mod
       fstRecord%nk = 1
       success = fstFile % write(fstRecord, rewrite = FST_SKIP)
       if (.not. success) then
-        call utl_abort('writeTicTacToc: problem writing ' // fstRecord%nomvar // ' in output file ' // fstFile%get_name())
+        call rti_abort('writeTicTacToc: problem writing ' // fstRecord%nomvar // ' in output file ' // fstFile%get_name())
       end if
 
       ! TODO: simplify the floating point precision conversions
@@ -2398,7 +2314,7 @@ module gridStateVectorFileIO_mod
       fstRecord%nk = 1
       success = fstFile % write(fstRecord, rewrite = FST_SKIP)
       if (.not. success) then
-        call utl_abort('writeTicTacToc: problem writing ' // fstRecord%nomvar // ' in output file ' // fstFile%get_name())
+        call rti_abort('writeTicTacToc: problem writing ' // fstRecord%nomvar // ' in output file ' // fstFile%get_name())
       end if
 
     end if
@@ -2409,7 +2325,7 @@ module gridStateVectorFileIO_mod
     if (statevector%vco%vgridPresent) then
       status = vgd_write(statevector%vco%vgrid,fstFile%get_unit(),'fst')
       if (status /= VGD_OK) then
-        call utl_abort('writeTicTacToc: ERROR with vgd_write')
+        call rti_abort('writeTicTacToc: ERROR with vgd_write')
       end if
     end if
 
@@ -2440,12 +2356,12 @@ module gridStateVectorFileIO_mod
       ! We cannot concatenate several 'XDF' files, we will create a new file using FST functions
       ! So to avoid reopening and reclosing the same file each iteration, we create a 'fstFile' handle
       ! that will be used later in 'appendMpiDistributedFile_XDF'
-      success = fstFile%open(trim(fileName), options = 'R/W')
+      success = fstFile%open(trim(fileName), options = 'R/W+' // outputFormat)
       if (.not. success) then
-        call utl_abort('gio_collectMpiDistributedFiles: problem opening output file ' // trim(fileName))
+        call rti_abort('gio_collectMpiDistributedFiles: problem opening output file ' // trim(fileName))
       end if
     else if ( outputFormat /= 'RSF' ) then
-      call utl_abort('gio_collectMpiDistributedFiles: ''outputFormat'' can only be ''XDF'' or ''RSF'' and not ''' // outputFormat // '''')
+      call rti_abort('gio_collectMpiDistributedFiles: ''outputFormat'' can only be ''XDF'' or ''RSF'' and not ''' // outputFormat // '''')
     end if
 
     do index = startIndex, endIndex
@@ -2463,7 +2379,7 @@ module gridStateVectorFileIO_mod
     if ( outputFormat == 'XDF' ) then
       success = fstFile%close()
       if (.not. success) then
-        call utl_abort('gio_collectMpiDistributedFiles: problem closing output file ' // trim(fileName))
+        call rti_abort('gio_collectMpiDistributedFiles: problem closing output file ' // trim(fileName))
       end if
     end if
 
@@ -2492,7 +2408,7 @@ module gridStateVectorFileIO_mod
 
     success = fstFileOut%open(trim(inputFileName), options = 'R/O')
     if (.not. success) then
-      call utl_abort('appendMpiDistributedFiles_XDF: problem opening output file ' // trim(inputFileName))
+      call rti_abort('appendMpiDistributedFiles_XDF: problem opening output file ' // trim(inputFileName))
     end if
 
     ! We cannot concatenate several 'XDF' files, we will create a new file using FST functions
@@ -2500,7 +2416,7 @@ module gridStateVectorFileIO_mod
     do while (fstQuery%read_next(fstRecord))
       success = fstFile%write(fstRecord)
       if (.not. success) then
-        call utl_abort('appendMpiDistributedFiles_XDF: problem writing to file ' // trim(inputFileName) &
+        call rti_abort('appendMpiDistributedFiles_XDF: problem writing to file ' // trim(inputFileName) &
                        // ' the record ' // fstRecord%nomvar // ' ' // str(fstRecord%ip1))
       end if
     end do
@@ -2508,7 +2424,7 @@ module gridStateVectorFileIO_mod
 
     success = fstFileOut%close()
     if (.not. success) then
-      call utl_abort('appendMpiDistributedFiles_XDF: problem closing output file ' // trim(inputFileName))
+      call rti_abort('appendMpiDistributedFiles_XDF: problem closing output file ' // trim(inputFileName))
     end if
 
   end subroutine appendMpiDistributedFile_XDF
@@ -2699,15 +2615,15 @@ module gridStateVectorFileIO_mod
         end if
       else
         ! Read namelist NAMSTIO
-        call utl_tmg_start(181,'low-level--readNML')
+        call rti_tmg_start(181,'low-level--readNML')
         read(utl_flnml, nml=namstio, iostat=ierr)
-        if (ierr /= 0) call utl_abort('readNml (gio): Error reading namelist')
-        call utl_tmg_stop(181)
+        if (ierr /= 0) call rti_abort('readNml (gio): Error reading namelist')
+        call rti_tmg_stop(181)
       end if
       if (mmpi_myid == 0) write(*,nml=namstio)
 
       if ( outputFormat /= 'XDF' .and. outputFormat /= 'RSF' ) then
-        call utl_abort('readNml (gio): ''outputFormat'' can only be ''XDF'' or ''RSF'' and not ''' // outputFormat // '''')
+        call rti_abort('readNml (gio): ''outputFormat'' can only be ''XDF'' or ''RSF'' and not ''' // outputFormat // '''')
       end if
 
       firstCall = .false.
@@ -2740,17 +2656,15 @@ module gridStateVectorFileIO_mod
     integer         , optional, intent(in) :: timeCounter_opt       ! time counter for array in netcdf file (default is stepIndex)
     ! Locals:
     logical :: iDoWriting, containsFullField
-    integer :: ierr, ncid, stepIndex, imode, newdate
+    integer :: ncid, stepIndex
     integer :: ni, nj
-    integer :: levIndex, numLev, varLevIndex
-    integer :: yourid, youridy, youridx
+    integer :: levIndex, numLev, varIndex
     integer :: varLevIndexBeg, varLevIndexEnd
     character(len=4), pointer :: varNamesToRead(:)
     character(len=4) :: varName
     real(4), allocatable :: work2d_r4(:,:)
+    real(8), allocatable :: work3d_r8(:,:,:), work2d_r8(:,:)
     real(4), allocatable :: gd_send_r4(:,:), gd_recv_r4(:,:,:)
-    real(8), pointer :: field_r8(:,:,:,:)
-    real(4), pointer :: field_r4(:,:,:,:)
     type(struct_gsv), pointer :: stateVector
     type(struct_gsv), target  :: stateVector_tiles
     integer :: varIndexNEMO
@@ -2762,18 +2676,18 @@ module gridStateVectorFileIO_mod
 
     call msg('gio_writeToFileNetCDF', 'START')
 
-    call utl_tmg_start(182,'low-level--gsv_writeToFileNetCDF')
+    call rti_tmg_start(182,'low-level--gsv_writeToFileNetCDF')
 
     call readNml()
 
+    nullify(varNamesToRead)
+    call gsv_varNamesList(varNamesToRead,stateVector_in)
     !
     !- 1.  Since this routine can only work with 'Tiles' distribution when mpi_local = .true.,
     !      transpose a statevector using 'VarsLevs' distribution
     !
     if (stateVector_in%mpi_distribution == 'VarsLevs' .and. &
         stateVector_in%mpi_local) then
-      nullify(varNamesToRead)
-      call gsv_varNamesList(varNamesToRead,stateVector_in)
       call gsv_allocate(stateVector_tiles, stateVector_in%numStep, statevector_in%hco, &
                         stateVector_in%vco, dataKind_opt = stateVector_in%dataKind,    &
                         mpi_local_opt = .true., mpi_distribution_opt = 'Tiles',        &
@@ -2781,7 +2695,6 @@ module gridStateVectorFileIO_mod
                         varNames_opt = varNamesToRead)
       call gsv_transposeVarsLevsToTiles(stateVector_in, stateVector_tiles)
       stateVector => stateVector_tiles
-      deallocate(varNamesToRead)
     else
       stateVector => stateVector_in
     end if
@@ -2805,11 +2718,11 @@ module gridStateVectorFileIO_mod
       varLevIndexEnd = varLevIndexEnd_opt
     else
       if (present(varLevIndexBeg_opt)) then
-        call utl_abort('gio_writeToFileNetCDF: An argument ''varLevIndexEnd_opt'' must be given'// &
+        call rti_abort('gio_writeToFileNetCDF: An argument ''varLevIndexEnd_opt'' must be given'// &
                        ' when ''varLevIndexBeg_opt_opt'' is given.')
       end if
       if (present(varLevIndexEnd_opt)) then
-        call utl_abort('gio_writeToFileNetCDF: An argument ''varLevIndexBeg_opt'' must be given'// &
+        call rti_abort('gio_writeToFileNetCDF: An argument ''varLevIndexBeg_opt'' must be given'// &
                        ' when ''varLevIndexEnd_opt_opt'' is given.')
       end if
       varLevIndexBeg = 1
@@ -2817,7 +2730,7 @@ module gridStateVectorFileIO_mod
     end if
 
     if (varLevIndexBeg /= 1 .or. varLevIndexEnd /= gsv_getNumVarLev(stateVector)) then
-      call utl_abort('gio_writeToFileNetCDF: Parallel access to netCDF files is not implemented')
+      call rti_abort('gio_writeToFileNetCDF: Parallel access to netCDF files is not implemented')
     end if
 
     ! if step index not specified, choose anltime (usually center of window)
@@ -2842,7 +2755,7 @@ module gridStateVectorFileIO_mod
     if (gsv_varExist(statevector, 'TM')) then
       numLev = gsv_getNumLevFromVarName(stateVector, 'TM')
     else
-      call utl_abort('gio_writeToFileNetCDF: variable TM should be present in the state vector.')
+      call rti_abort('gio_writeToFileNetCDF: variable TM should be present in the state vector.')
     end if
 
     ! only proc 0 does writing or each proc when data is global
@@ -2859,8 +2772,7 @@ module gridStateVectorFileIO_mod
       call msg('gio_writeToFileNetCDF', 'Current datestamp: ' // str(currentDateStamp))
 
       ! - convert valid dateStamp into printable
-      imode = -3
-      ierr = newdate(validDateStamp, printableValidDate, printableValidTime, imode)
+      call tim_dateStampToYYYYMMDDHH(validDateStamp, printableValidDate, printableValidTime)
       netCDFtime = real(printableValidDate, 8)
 
       if (typvar == 'A') then
@@ -2868,7 +2780,7 @@ module gridStateVectorFileIO_mod
       else if (typvar == 'R') then
         localVariableName(:) = NEMOvarNameInc(:)
       else
-        call utl_abort('gio_writeToFileNetCDF: unknown typvar: '//typvar)
+        call rti_abort('gio_writeToFileNetCDF: unknown typvar: '//typvar)
       end if
 
       fileName = trim(fileNameTemplate)//'.nc'
@@ -2897,8 +2809,7 @@ module gridStateVectorFileIO_mod
       call utl_checkNetCDFstatus(nf90_open(trim(fileName), nf90_write, ncid))
 
       ! - convert valid dateStamp into printable
-      imode = -3
-      ierr = newdate(validDateStamp, printableValidDate, printableValidTime, imode)
+      call tim_dateStampToYYYYMMDDHH(validDateStamp, printableValidDate, printableValidTime)
       netCDFtime = real(printableValidDate, 8)
 
       ! put netCDFtime into 'time_counter', varIndexNEMO = 4
@@ -2909,23 +2820,29 @@ module gridStateVectorFileIO_mod
     end if ! iDoWriting
 
     allocate(gd_send_r4(stateVector%lonPerPEmax, stateVector%latPerPEmax))
-    if (mmpi_myid == 0 .or. (.not. stateVector%mpi_local)) then
+    if (iDoWriting) then
+
       allocate(work2d_r4(stateVector%ni, stateVector%nj))
+      allocate(work2d_r8(stateVector%ni, stateVector%nj))
+      allocate(work3d_r8(stateVector%ni, stateVector%nj, numLev))
+
       if (stateVector%mpi_local) then
-        ! Receive tile data from all mpi tasks
-        allocate(gd_recv_r4(stateVector%lonPerPEmax, stateVector%latPerPEmax, mmpi_nprocs))
+        allocate(gd_recv_r4(stateVector%lonPerPEmax, &
+                            stateVector%latPerPEmax, &
+                            mmpi_nprocs))
+
       else
-        ! Already have entire domain on mpi task (lat/lonPerPEmax == nj/ni)
-        allocate(gd_recv_r4(stateVector%lonPerPEmax, stateVector%latPerPEmax, 1))
+        allocate(gd_recv_r4(stateVector%lonPerPEmax, &
+                            stateVector%latPerPEmax, &
+                            1))
       end if
     else
       allocate(gd_recv_r4(1,1,1))
-      allocate(work2d_r4(1,1))
     end if
 
-    do varLevIndex = varLevIndexBeg, varLevIndexEnd
+    do varIndex = 1, size(varNamesToRead)
 
-      varName = trim(gsv_getVarNameFromVarLev(stateVector, varLevIndex))
+      varName = trim(varNamesToRead(varIndex))
 
       select case(trim(varName))
         case('TM')
@@ -2939,88 +2856,70 @@ module gridStateVectorFileIO_mod
         case('SSH')
           varIndexNEMO = 10
         case default
-          call utl_abort('gio_writeToFileNetCDF: requested variable name does not exist '//trim(varName))
+          call rti_abort('gio_writeToFileNetCDF: requested variable name does not exist '//trim(varName))
       end select
-
-      levIndex = gsv_getLevFromVarLev(stateVector, varLevIndex)
-
-      call msg('gio_writeToFileNetCDF', 'Writing: '//trim(varName)//', level: '//&
-               str(levIndex)//', timestep: '//str(timeLevel)//', dateStamp: '//str(currentDateStamp))
-
-      if (stateVector%dataKind == 8) then
-        call gsv_getField(stateVector, field_r8, varName)
-        gd_send_r4(1:stateVector%lonPerPE, &
-                   1:stateVector%latPerPE) =  &
-            real(field_r8(stateVector%myLonBeg : stateVector%myLonEnd, &
-                          stateVector%myLatBeg : stateVector%myLatEnd, levIndex, stepIndex), 4)
-      else
-        call gsv_getField(stateVector, field_r4, varName)
-        gd_send_r4(1:stateVector%lonPerPE,  &
-                   1:stateVector%latPerPE) =  &
-            field_r4(stateVector%myLonBeg : stateVector%myLonEnd, &
-                     stateVector%myLatBeg : stateVector%myLatEnd, levIndex, stepIndex)
-      end if
-
-      if ((mmpi_nprocs > 1) .and. (stateVector%mpi_local)) then
-        call mmpi_gather(gd_send_r4, gd_recv_r4)
-      else
-        ! just copy when either nprocs is 1 or data is global
-        gd_recv_r4(:,:,1) = gd_send_r4(:,:)
-      end if
-
-      if (mmpi_myid == 0 .and. stateVector%mpi_local) then
-        !$OMP PARALLEL DO PRIVATE(youridy,youridx,yourid)
-        do youridy = 0, (mmpi_npey - 1)
-          do youridx = 0, (mmpi_npex - 1)
-            yourid = youridx + youridy * mmpi_npex
-            work2d_r4(stateVector%allLonBeg(youridx + 1) : stateVector%allLonEnd(youridx + 1), &
-                      stateVector%allLatBeg(youridy + 1) : stateVector%allLatEnd(youridy + 1)) = &
-            gd_recv_r4(1 : stateVector%allLonPerPE(youridx + 1),  &
-                       1 : stateVector%allLatPerPE(youridy + 1), yourid + 1)
-          end do
-        end do
-        !$OMP END PARALLEL DO
-      else if (.not. stateVector%mpi_local) then
-        work2d_r4(:,:) = gd_recv_r4(:,:,1)
-      end if
 
       ! now do writing
       if (iDoWriting) then
-
-        !- Convert Kelvin to Celcius only if full field
-        if (containsFullField .and. trim(varName) == 'TT' &
-                              .or.  trim(varName) == 'TM') then
-          where (work2d_r4(:,:) > 100.0)
-            work2d_r4(:,:) = work2d_r4(:,:) - mpc_k_c_degree_offset_r4
-          end where
-        end if
-
+        call msg('gio_writeToFileNetCDF', 'Writing: '//trim(varName)//&
+                 ', timestep: '//str(timeLevel)//', dateStamp: '//str(currentDateStamp))
         ! inquire current varid
         call utl_checkNetCDFstatus(nf90_inq_varid(ncid, localVariableName(varIndexNEMO), &
                                                   NEMOvarid(varIndexNEMO)))
+      end if ! iDoWriting
 
-        !- Writing to file
-        if (NEMOvartype(varIndexNEMO) == '3D') then
-          call utl_checkNetCDFstatus(nf90_put_var(ncid, NEMOvarid(varIndexNEMO), work2d_r4, &
+      if (trim(varName) == 'SSH') then ! 2D variable SSH
+
+        call gio_extractLocalTile(stateVector, varName, 1, stepIndex, gd_send_r4)
+        call gio_gatherTiles(stateVector, gd_send_r4, gd_recv_r4, work2d_r4)
+
+        if (iDoWriting) then
+          !- Writing to file
+          work2d_r8(:,:) = real(work2d_r4(:,:),8)
+          call utl_checkNetCDFstatus(nf90_put_var(ncid, NEMOvarid(varIndexNEMO), work2d_r8, &
                                                   start = (/ 1,  1,  timeLevel/), &
                                                   count = (/ni, nj,         1/)), &
                                      'gio_writeToFileNetCDF', 'nf90_put_var')
-        else if (NEMOvartype(varIndexNEMO) == '4D') then
-          call utl_checkNetCDFstatus(nf90_put_var(ncid, NEMOvarid(varIndexNEMO), work2d_r4, &
-                                                  start = (/ 1,  1, levIndex, timeLevel/), &
-                                                  count = (/ni, nj,        1,        1/)), &
-                                     'gio_writeToFileNetCDF', 'nf90_put_var')
-        else
-          call utl_abort('gio_writeToFileNetCDF: wrong NEMO vartype for variable: '//&
-                          varName//' ('//trim(localVariableName(varIndexNEMO))//')')
         end if
 
-      end if ! iDoWriting
-    end do ! varLevIndex
+      else ! 3D variables
 
-    deallocate(work2d_r4)
+        do levIndex = 1, numLev
+
+          call gio_extractLocalTile(stateVector, varName, levIndex, stepIndex, gd_send_r4)
+          call gio_gatherTiles(stateVector, gd_send_r4, gd_recv_r4, work2d_r4)        
+
+          if (iDoWriting) then
+
+            !- Convert Kelvin to Celcius only if full field
+            if (trim(varName) == 'TM' .or. &
+                (containsFullField .and. trim(varName) == 'TT') ) then
+               where (work2d_r4(:,:) > 100.0)
+                work2d_r4(:,:) = work2d_r4(:,:) - mpc_k_c_degree_offset_r4
+              end where
+            end if
+            work3d_r8(:,:,levIndex) = real(work2d_r4, 8)
+          end if ! iDoWriting
+        end do ! loop on model vertical levels
+
+        if (iDoWriting) then          
+          call utl_checkNetCDFstatus(nf90_put_var(ncid, NEMOvarid(varIndexNEMO), work3d_r8, &
+                                                  start = (/ 1,  1,      1, timeLevel/), &
+                                                  count = (/ni, nj, numLev,        1/)), &
+                                     'gio_writeToFileNetCDF', 'nf90_put_var:')
+        end if ! iDoWriting
+
+      end if ! SSH (2D) or other variables (3D)
+    end do ! variable index
+
+    if (iDoWriting) then
+      deallocate(work2d_r4)
+      deallocate(work2d_r8)
+      deallocate(work3d_r8)
+    end if
     deallocate(gd_send_r4)
     deallocate(gd_recv_r4)
+    deallocate(varNamesToRead)
 
     if (iDoWriting) then
       ! close netCDF file after writing increments
@@ -3035,8 +2934,8 @@ module gridStateVectorFileIO_mod
       call gsv_deallocate(stateVector_tiles)
     end if
 
-    call utl_tmg_stop(182)
-    call msg('gio_writeToFileNetCDF', 'Completed')
+    call rti_tmg_stop(182)
+    call msg('gio_writeToFileNetCDF', 'Completed.')
 
   end subroutine gio_writeToFileNetCDF
 
@@ -3086,7 +2985,7 @@ module gridStateVectorFileIO_mod
     else if (typvar == 'R') then
       localVariableName(:) = NEMOvarNameInc(:)
     else
-      call utl_abort('gio_createOceanIncrementNetCDFfile: unknown typvar: '//typvar)
+      call rti_abort('gio_createOceanIncrementNetCDFfile: unknown typvar: '//typvar)
     end if
 
     ! define the dimensions.
@@ -3133,5 +3032,98 @@ module gridStateVectorFileIO_mod
     call msg('gio_createOceanIncrementNetCDFfile', 'Completed')
 
   end subroutine gio_createOceanNetCDFfile
+
+  !--------------------------------------------------------------------------
+  ! gio_gatherTiles
+  !--------------------------------------------------------------------------
+  subroutine gio_gatherTiles(stateVector, gd_send_r4, gd_recv_r4, work2d_r4)
+    !
+    ! :Purpose: Placeholder to facilitate writing subroutines: 
+    !           it gathers local tiles into a global array
+    implicit none
+
+    ! Arguments:
+    type(struct_gsv), intent(in)    :: stateVector       ! state vector containing domain decomposition information
+    real(4)         , intent(in)    :: gd_send_r4(:,:)   ! local tile
+    real(4)         , intent(inout) :: gd_recv_r4(:,:,:) ! gathered tiles
+    real(4)         , intent(out)   :: work2d_r4(:,:)    ! global array to fill
+
+    ! Locals:
+    integer :: yourid
+    integer :: youridx
+    integer :: youridy
+
+    if ((mmpi_nprocs > 1) .and. stateVector%mpi_local) then        
+      call rti_tmg_start(183,'low-level--gio_writeToFile-gather')
+      call mmpi_gather(gd_send_r4, gd_recv_r4)
+      call rti_tmg_stop(183)
+    else
+      ! just copy when either nprocs is 1 or data is global
+      gd_recv_r4(:,:,1) = gd_send_r4(:,:)
+    end if
+
+    if (mmpi_myid == 0 .and. stateVector%mpi_local) then
+
+      !$OMP PARALLEL DO PRIVATE(youridy,youridx,yourid)
+      do youridy = 0, mmpi_npey - 1
+        do youridx = 0, mmpi_npex - 1
+          yourid = youridx + youridy*mmpi_npex
+          work2d_r4(stateVector%allLonBeg(youridx + 1): &
+                    stateVector%allLonEnd(youridx + 1), &
+                    stateVector%allLatBeg(youridy + 1): &
+                    stateVector%allLatEnd(youridy + 1)) = &
+          gd_recv_r4(1:stateVector%allLonPerPE(youridx + 1), &
+                     1:stateVector%allLatPerPE(youridy + 1), yourid + 1)
+        end do
+      end do
+      !$OMP END PARALLEL DO
+
+    else if (.not. stateVector%mpi_local) then
+      work2d_r4(:,:) = gd_recv_r4(:,:,1)
+    end if
+
+  end subroutine gio_gatherTiles
+
+  !--------------------------------------------------------------------------
+  ! gio_extractLocalTile
+  !--------------------------------------------------------------------------
+  subroutine gio_extractLocalTile(stateVector, varName, levIndex, stepIndex, gd_send_r4)
+    !
+    ! :Purpose: Extract a local tile from a statevector at a specified
+    !           variable, level and time step, converting the data to
+    !           single precision for subsequent gathering and writing to files.
+    ! 
+    implicit none
+
+    ! Arguments:
+    type(struct_gsv), intent(in)  :: stateVector
+    character(len=*), intent(in)  :: varName
+    integer         , intent(in)  :: levIndex
+    integer         , intent(in)  :: stepIndex
+    real(4)         , intent(out) :: gd_send_r4(:,:)
+
+    ! Locals
+    real(8), pointer :: field_r8(:,:,:,:)
+    real(4), pointer :: field_r4(:,:,:,:)
+
+    if (stateVector%dataKind == 8) then
+      call gsv_getField(stateVector, field_r8, trim(varName))
+      gd_send_r4(1:stateVector%lonPerPE, &
+                 1:stateVector%latPerPE ) = &
+        real(field_r8(stateVector%myLonBeg:stateVector%myLonEnd, &
+                      stateVector%myLatBeg:stateVector%myLatEnd, &
+                      levIndex, &
+                      stepIndex), 4)
+    else
+      call gsv_getField(stateVector, field_r4, trim(varName))
+      gd_send_r4(1:stateVector%lonPerPE, &
+                 1:stateVector%latPerPE ) = &
+        field_r4(stateVector%myLonBeg:stateVector%myLonEnd, &
+                 stateVector%myLatBeg:stateVector%myLatEnd, &
+                 levIndex, &
+                 stepIndex)
+    end if
+
+  end subroutine gio_extractLocalTile
 
 end module gridStateVectorFileIO_mod

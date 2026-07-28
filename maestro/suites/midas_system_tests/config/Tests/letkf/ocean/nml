@@ -19,7 +19,7 @@
    mpiDistribution     = 'ROUNDROBIN'
 /
  &namEnsPostProcModule
-   writeNetCDFInc = .true.
+   writeNetCDFInc         = .true.
    writeNetCDFensAnalysis = .true.
 /
  &NAMWRITEDIAG
