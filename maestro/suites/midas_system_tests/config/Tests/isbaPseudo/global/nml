@@ -1,0 +1,8 @@
+ &NAMISBAPSEUDO
+  inputPseudoAnal = 'in_pseudo_anal'
+  inputIncrements = 'i0i1_06'
+  outputPseudoAnal = 'out_pseudo_anal'
+  outputHistory = 'hist'
+  etiket = 'G210_0_0N',
+  validHour = 6
+/

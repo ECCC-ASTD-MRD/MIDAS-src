@@ -12,9 +12,21 @@ tag_list=$(
         grep --extended-regexp '^v_[0-9]+\.[0-9]+\.[0-9]+' |
         ## Sort the list according to the version in the reverse order
         sort --reverse --version-sort
-        ) || exit 1
+    ) || status=1
 
-most_recent_reachable_tag=$(printf "${tag_list}\n" | head --lines=1)
+if [ "${status}" -ne 0 ]; then
+    echo "midas.version-find_most_recent_reachable_tag ${gitobject}: Could not get tag list (command executed from directory '${PWD}')" >&2
+    printf "${tag_list}\n" >&2
+    exit 1
+fi
+
+most_recent_reachable_tag=$(printf "${tag_list}\n" | head --lines=1) || status=1
+if [ "${status}" -ne 0 -a -z "${most_recent_reachable_tag}" ]; then
+    echo "midas.version-find_most_recent_reachable_tag ${gitobject}: Could not get the first element in the tag list (command executed from directory '${PWD}')" >&2
+    printf "${tag_list}\n" >&2
+    exit 1
+fi
+
 if [[ "${most_recent_reachable_tag}" =~ -([ab]|rc)[0-9]+$ ]]; then
     ## If the '{most_recent_reachable_tag}' is matching one of '-a*', '-b*' or '-rc*', then
     ## We check if

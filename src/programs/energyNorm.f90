@@ -136,7 +136,7 @@ program midas_energyNorm
 
   call ver_printNameAndVersion('energyNorm','Compute the energy norm of an atmospheric state')
 
-  ! MPI initilization
+  ! MPI initialization
   call mmpi_initialize
 
   call tmg_init(mmpi_myid, 'TMG_INFO')

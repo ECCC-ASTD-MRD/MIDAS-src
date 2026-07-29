@@ -25,7 +25,7 @@ function __default_compiler {
     if [ "${ORDENV_PLAT}" = rhel-9-graniterapids-64 ]; then
         echo inteloneapi-2025.1.0
     else
-        echo "config.dot.sh: This platform '${ORDENV_PLAT}' is not supported.  Only 'rhel-8-icelake-64' and 'rhel-9-graniterapids-64' are    ." >&2
+        echo "config.dot.sh: This platform '${ORDENV_PLAT}' is not supported.  Only 'rhel-9-graniterapids-64' is." >&2
         exit 1
     fi
 }
@@ -131,7 +131,7 @@ if [ "${__fresh_build_directory}" != true -a "${__fresh_build_directory}" != fal
     __run_cmake=stop
 fi
 
-__supported_compilers="'inteloneapi-2025.1.0', 'gnu-15.2.0'"
+__supported_compilers="'inteloneapi-2025.1.0' and 'gnu-15.2.0'"
 if [ "${__compiler}" = list ]; then
     echo "The compiler supported are ${__supported_compilers}"
     echo "The supported compilers are ${__supported_compilers}."
@@ -220,7 +220,7 @@ if [ "${__run_cmake}" != stop ]; then
         ## 'build_directory_local_to_the_repository', then we keep the build
         ## directory local to the Git repository.
         if [ "${MIDAS_COMPILE_DIR_MAIN}" = build_directory_local_to_the_repository ]; then
-            echo "Creating '${__compiledir_link}' since 'MIDAS_COMPILE_DIR_MAIN' is equal to this special value"
+            echo "Creating '${__compiledir_link}' since 'MIDAS_COMPILE_DIR_MAIN' is equal to this special value: '${MIDAS_COMPILE_DIR_MAIN}'"
             [ ! -d "${__compiledir_link}" ] && mkdir ${__compiledir_link}
             __midas_compile_dir_main=${__compiledir_link}
         else

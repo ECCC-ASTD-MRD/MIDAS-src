@@ -43,6 +43,10 @@ add_executable(genCoeff genCoeff.f90)
 target_link_libraries(genCoeff PRIVATE MPI::MPI_Fortran rmn::rmn-ompi rpncomm::rpncomm vgrid::vgrid midas
 ${SQLITE_Libraries} ${rttov_LIBRARIES} ${HDF5_Libraries} burp::burp random::random)
 
+add_executable(isbaPseudo isbaPseudo.f90)
+target_link_libraries(isbaPseudo PRIVATE MPI::MPI_Fortran rmn::rmn-ompi rpncomm::rpncomm vgrid::vgrid midas
+${SQLITE_Libraries} ${rttov_LIBRARIES} ${HDF5_Libraries} burp::burp random::random tdpack)
+
 add_executable(letkf letkf.f90)
 target_link_libraries(letkf PRIVATE MPI::MPI_Fortran rmn::rmn-ompi rpncomm::rpncomm vgrid::vgrid midas
 ${SQLITE_Libraries} ${rttov_LIBRARIES} ${HDF5_Libraries} burp::burp random::random)
@@ -87,7 +91,7 @@ target_link_libraries(var1D PRIVATE MPI::MPI_Fortran  rmn::rmn-ompi rpncomm::rpn
   ${SQLITE_Libraries} ${rttov_LIBRARIES} ${HDF5_Libraries} burp::burp random::random)
 
 set(PROJECT_PROGRAMS adjointTest analysisErrorOI calcStats createLamTemplateGrids dfs diagBmatrix diagHBHt
-  energyNorm ensembleH ensPostProcess extractBmatrixFor1Dvar genCoeff letkf obsImpact obsSelection oMinusF
+  energyNorm ensembleH ensPostProcess extractBmatrixFor1Dvar genCoeff isbaPseudo letkf obsImpact obsSelection oMinusF
   prepcma pseudoOceanIceObs randomPert sstBias sstTrial var var1D)
 
 if("${CMAKE_Fortran_COMPILER_ID}" STREQUAL "GNU" AND MKL_SUPPORT)
