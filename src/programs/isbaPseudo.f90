@@ -169,6 +169,4 @@ program midas_isbaPseudo
 
   call mmpi_finalize
 
-contains
-
 end program midas_isbaPseudo
