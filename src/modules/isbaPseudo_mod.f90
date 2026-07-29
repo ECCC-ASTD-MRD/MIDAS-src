@@ -84,9 +84,9 @@ contains
                    iunin, inputPseudoAnal, iunincr, inputIncrements,           &
                    iunhist, outputHistory, etiket)
 
-    call isba_increm(ni, nj, grid, iunincr, inputIncrements,           &
-                     iunout, outputPseudoAnal, iunhist, outputHistory, &
-                     etiket)
+    call isba_increments(ni, nj, grid, iunincr, inputIncrements,           &
+                         iunout, outputPseudoAnal, iunhist, outputHistory, &
+                         etiket)
 
     ! close all opened files
     call closeFile(inputPseudoAnal, iunin)
@@ -1234,11 +1234,12 @@ contains
   end subroutine isba_anal
 
   !--------------------------------------------------------------------------
-  ! isba_increm
+  ! isba_increments
   !--------------------------------------------------------------------------
-  subroutine isba_increm(ni, nj, grid, &
-                         iunincr, inputIncrements, iunout, outputPseudoAnal, &
-                         iuninout, fileName, etiketOutput)
+  subroutine isba_increments(ni, nj, grid,                    &
+                             iunincr, inputIncrements,        &
+                             iunout, outputPseudoAnal,        &
+                             iuninout, fileName, etiketOutput)
     !
     !  :Purpose: Apply increments to surface fields.
     !
@@ -1363,11 +1364,11 @@ contains
         i1s(i,j) = i1s(i,j) + w1(i,j)
         if (i1s(i,j).gt.1.0) then
           write(*,*) 'surface', i, j, i1s(i,j), w1(i,j)
-          call rti_abort('isba_increm: Incremented surface soil water content has a value greater than 100%.')
+          call rti_abort('isba_increments: Incremented surface soil water content has a value greater than 100%.')
         end if
         if (i1s(i,j).lt.-1.0e5) then
           write(*,*) 'surface', i, j, i1s(i,j), w1(i,j)
-          call rti_abort('isba_increm: Incremented surface soil water content is below than 0%.')
+          call rti_abort('isba_increments: Incremented surface soil water content is below than 0%.')
         end if
       END DO
     END DO
@@ -1381,11 +1382,11 @@ contains
         i1d(i,j) = i1d(i,j) + w2(i,j)
         if (i1d(i,j).gt.1.0) then
           write(*,*) 'deep', i, j, i1d(i,j), w2(i,j)
-          call rti_abort('isba_increm: Incremented surface soil water content has a value greater than 100%.')
+          call rti_abort('isba_increments: Incremented surface soil water content has a value greater than 100%.')
         end if
         if (i1d(i,j).lt.-1.0e5) then
           write(*,*) 'deep', i, j, i1d(i,j), w2(i,j)
-          call rti_abort('isba_increm: Incremented surface soil water content is below than 0%.')
+          call rti_abort('isba_increments: Incremented surface soil water content is below than 0%.')
         end if
       END DO
     END DO
@@ -1444,7 +1445,7 @@ contains
     deallocate ( i0s, i0d, i1s, i1d )
     deallocate ( t1, t2, w1, w2 )
 
-  end subroutine isba_increm
+  end subroutine isba_increments
 
   !--------------------------------------------------------------------------
   ! openFile (private)

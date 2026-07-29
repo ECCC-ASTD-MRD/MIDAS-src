@@ -52,7 +52,7 @@ program midas_isbaPseudo
   !
   !                - Model error fields and increments are written to history file.
   !
-  !             - Apply increments to surface fields (routine ``isba_increm``)
+  !             - Apply increments to surface fields (routine ``isba_increments``)
   !
   !                - Store the result in the output peusdo-analysis file
   !
