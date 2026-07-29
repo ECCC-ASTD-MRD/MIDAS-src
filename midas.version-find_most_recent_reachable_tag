@@ -5,36 +5,36 @@ set -euo pipefail
 gitobject=${1:-}
 
 status=0
-tag_list=$(
+most_recent_reachable_tag=$(
     ## Get the list of tags which contains the ${gitobject}
     git tag --merged ${gitobject}                          |
-        ## Only keep those match the format 'v_X.X.X*'
+        ## Only keep those matching the format 'v_X.X.X*'
         grep --extended-regexp '^v_[0-9]+\.[0-9]+\.[0-9]+' |
         ## Sort the list according to the version in the reverse order
-        sort --reverse --version-sort
+        sort --reverse --version-sort                      |
+        ## Take only the first one in the list
+        head --lines=1
     ) || status=1
 
-if [ "${status}" -ne 0 ]; then
-    echo "midas.version-find_most_recent_reachable_tag ${gitobject}: Could not get tag list (command executed from directory '${PWD}')" >&2
-    printf "${tag_list}\n" >&2
-    exit 1
-fi
-
-most_recent_reachable_tag=$(printf "${tag_list}\n" | head --lines=1) || status=1
 if [ "${status}" -ne 0 -a -z "${most_recent_reachable_tag}" ]; then
-    echo "midas.version-find_most_recent_reachable_tag ${gitobject}: Could not get the first element in the tag list (command executed from directory '${PWD}')" >&2
+    echo "midas.version-find_most_recent_reachable_tag ${gitobject}: most_recent_reachable_tag=${most_recent_reachable_tag} status=${status} Could not get the first element in the tag list (command executed from directory '${PWD}')" >&2
     printf "${tag_list}\n" >&2
     exit 1
 fi
 
 if [[ "${most_recent_reachable_tag}" =~ -([ab]|rc)[0-9]+$ ]]; then
     ## If the '{most_recent_reachable_tag}' is matching one of '-a*', '-b*' or '-rc*', then
-    ## We check if
+    ## We check if the tag without the extension exits
     tag_without_extension=$(echo "${most_recent_reachable_tag}" | sed 's/-\(a\|b\|rc\)[0-9]\+$//')
-    grep_status=0
-    printf "${tag_list}\n" | grep -sq "^${tag_without_extension}$" || grep_status=1
-    if [[ "${grep_status}" -eq 0 ]]; then
+    status=0
+    git show-ref --exists refs/tags/${tag_without_extension} || status=$?
+    ## If 'status=0', that means the tag does exist and so we select it
+    ## If 'status=2', that means the tag does not exist and so just use
+    ## If 'status=1', that means the command 'git show-ref' did abort in some way
+    if [[ "${status}" -eq 0 ]]; then
         most_recent_reachable_tag=${tag_without_extension}
+    elif [[ "${status}" -ne 2 ]]; then
+        echo "midas.version-find_most_recent_reachable_tag ${gitobject}: The command 'git show-ref --exists refs/tags/${tag_without_extension}' returned status=${status} (command executed from directory '${PWD}')" >&2
     fi
 fi
 
