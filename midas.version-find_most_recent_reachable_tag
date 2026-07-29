@@ -21,7 +21,7 @@ if [ "${status}" -ne 0 ]; then
 fi
 
 most_recent_reachable_tag=$(printf "${tag_list}\n" | head --lines=1) || status=1
-if [ "${status}" -ne 0 ]; then
+if [ "${status}" -ne 0 -a -z "${most_recent_reachable_tag}" ]; then
     echo "midas.version-find_most_recent_reachable_tag ${gitobject}: Could not get the first element in the tag list (command executed from directory '${PWD}')" >&2
     printf "${tag_list}\n" >&2
     exit 1
