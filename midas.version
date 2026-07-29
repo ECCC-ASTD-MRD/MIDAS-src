@@ -66,6 +66,10 @@ fi
 
 status=0
 most_recent_reachable_tag=$(./midas.version-find_most_recent_reachable_tag ${gitobject}) || status=1
+if [ "${status}" -ne 0 ]; then
+    echo "The command './midas.version-find_most_recent_reachable_tag ${gitobject}' aborted in the directory '${PWD}'" >&2
+    exit 1
+fi
 
 if [ "${status}" -eq 0 ]; then
     git describe ${git_describe_options} --match ${most_recent_reachable_tag} ${gitobject} || status=1
@@ -73,6 +77,9 @@ fi
 
 ## If one of the above two command fails, we try on one of the PPPs.
 if [ "${status}" -ne 0 ]; then
+    echo "The command 'git describe ${git_describe_options} --match ${most_recent_reachable_tag} ${gitobject}' aborted in the directory '${PWD}'" >&2
+    exit 1
+
     suite=${MIDAS_REPO_DIR}/maestro/suites/midas_system_tests
     if [ ! -f ${suite}/resources/resources.def ]; then
         ## Run this command as a script since we only need the file
