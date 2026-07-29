@@ -57,11 +57,11 @@ contains
     character(len=*), intent(in) :: etiket ! etiket of the output field
 
     ! Locals:
-    integer :: ni, nj ! dimensions of the input and output grids
-    integer :: iunin ! Input file
+    integer :: ni, nj  ! dimensions of the input and output grids
+    integer :: iunin   ! Input file
     integer :: iunincr ! File containing fields to increment
     integer :: iunhist ! History file
-    integer :: iunout ! Output file for incremented fields
+    integer :: iunout  ! Output file for incremented fields
     integer :: grid(3) ! Grid definition
 
     ! open input files
