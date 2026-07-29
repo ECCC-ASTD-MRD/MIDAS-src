@@ -78,16 +78,20 @@ fi
 ## If one of the above two command fails, we try on one of the PPPs.
 if [ "${status}" -ne 0 ]; then
     suite=${MIDAS_REPO_DIR}/maestro/suites/midas_system_tests
-    if [ -f ${suite}/resources/resources.def ]; then
-        MACHINE_PPP=$(cd ${suite}; getdef --exp ${suite} resources/resources.def FRONTEND)
+    if [ -n "${MIDAS_COMPILE_FRONTEND}" ]; then
+        MACHINE_PPP=${MIDAS_COMPILE_FRONTEND}
     else
-        if [ "${ORDENV_PLAT}" = rhel-9-graniterapids-64 ]; then
-            MACHINE_PPP=ppp8
+        if [ -f ${suite}/resources/resources.def ]; then
+            MACHINE_PPP=$(cd ${suite}; getdef --exp ${suite} resources/resources.def FRONTEND)
         else
-            echo "midas.version: This platform '${ORDENV_PLAT}' is not supported.  Only 'rhel-9-graniterapids-64' is." >&2
-            exit 1
-        fi
-    fi
+            if [ "${ORDENV_PLAT}" = rhel-9-graniterapids-64 ]; then
+                MACHINE_PPP=ppp8
+            else
+                echo "midas.version: This platform '${ORDENV_PLAT}' is not supported.  Only 'rhel-9-graniterapids-64' is." >&2
+                exit 1
+            fi ## End of 'else' associated to 'if [ "${ORDENV_PLAT}" = rhel-9-graniterapids-64 ]'
+        fi ## End of 'else' associated to 'if [ -f ${suite}/resources/resources.def ]'
+    fi ## End of 'else' associated to 'if [ -n "${MIDAS_COMPILE_FRONTEND}" ]'
 
     cat <<EOF | ssh ${MACHINE_PPP} bash || echo unkown version
 
@@ -98,4 +102,4 @@ git describe ${git_describe_options} --match \${most_recent_tag_reachable} ${git
 
 EOF
 
-fi
+fi ## End of 'if [ "${status}" -ne 0 ]'
