@@ -602,8 +602,9 @@ contains
     namePrefix(106) = 'obssst_amsr2'
     namePrefix(107) = 'obssst_viirs'
     namePrefix(108) = 'obssst_pseudo'
-    namePrefix(109) = 'obssst'
+    namePrefix(109) = 'obssst_amsr3'  ! AMSR3 SST
     namePrefix(110) = 'obsgl_rcm'
+    namePrefix(111) = 'obssst_slstr'  ! Sea and Land Surface Temperature Radiometer (SLSTR) SST
 
     familyName(:)   = ''
     familyName( 1)  = 'TO'
@@ -716,6 +717,7 @@ contains
     familyName(108) = 'TM'
     familyName(109) = 'TM'
     familyName(110) = 'GL'
+    familyName(111) = 'TM'
 
     obsDirectory = 'obs'
 
