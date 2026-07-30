@@ -97,7 +97,7 @@ if("${CMAKE_Fortran_COMPILER_ID}" STREQUAL "GNU" AND MKL_SUPPORT)
 endif()
 
 foreach(prog ${PROJECT_PROGRAMS})
-  target_link_directories(${prog} PUBLIC $ENV{rttov_INSTALLDIR}/lib)
+  target_link_directories(${prog} PUBLIC $ENV{MIDAS_RTTOV_INSTALLDIR}/lib)
   if(USE_LOCAL_EXTLIBS)
     target_link_libraries(${prog} PUBLIC perftools f90sqlite)
   endif()
