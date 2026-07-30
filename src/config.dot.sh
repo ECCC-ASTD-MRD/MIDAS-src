@@ -347,13 +347,11 @@ if [ "${__run_cmake}" != stop ]; then
     else
         __rttovdebug__=
     fi
-    export RTTOV_VERSION=1.1.1-14-g58c63e6 ## This variable is used in '../CMakeLists.txt' for the script 'midas-config'
+    export RTTOV_VERSION=1.1.2 ## This variable is used in '../CMakeLists.txt' for the script 'midas-config'
     __rttov_path__=eccc/mrd/rpn/anl/rttov14/${RTTOV_VERSION}/${COMP_ARCH}${__rttovdebug__}
-    __rttov_path__=/home/erv000/SSM/rttov14/${RTTOV_VERSION}/${COMP_ARCH}${__rttovdebug__}
     echo "... loading ${__rttov_path__}"
     . r.load.dot ${__rttov_path__}
     unset __rttov_path__ __rttovdebug__
-    #export rttov_INSTALLDIR=/fs/site7/eccc/aq/air/erv000/midas/rttov/rttov_v14-3/tmp/rttov14/1.1.1-13-g367c10f
 
     # add compiler option to produce reports on code optimization and deactivate cleaning
     if [ "${MIDAS_COMPILE_OPTIMIZE_REPORT:-no}" = yes ]; then
