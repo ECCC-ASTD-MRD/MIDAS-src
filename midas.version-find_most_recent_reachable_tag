@@ -32,7 +32,9 @@ if [[ "${most_recent_reachable_tag}" =~ -([ab]|rc)[0-9]+$ ]]; then
     ## If 'status=2', that means the tag does not exist and so just use
     ## If 'status=1', that means the command 'git show-ref' did abort in some way
     if [[ "${status}" -eq 0 ]]; then
-        most_recent_reachable_tag=${tag_without_extension}
+        if git merge-base --is-ancestor ${tag_without_extension} ${gitobject} 2>/dev/null; then
+            most_recent_reachable_tag=${tag_without_extension}
+        fi
     elif [[ "${status}" -ne 2 ]]; then
         echo "midas.version-find_most_recent_reachable_tag ${gitobject}: The command 'git show-ref --exists refs/tags/${tag_without_extension}' returned status=${status} (command executed from directory '${PWD}')" >&2
     fi
