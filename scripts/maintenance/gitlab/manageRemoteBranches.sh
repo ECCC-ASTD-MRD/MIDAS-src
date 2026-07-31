@@ -61,14 +61,14 @@ usage() {
   echo "Parse, list and process branches on the remote Gitlab repository."
   echo "Only consider branches associated with an issue (i.e. branch name starting with an issue number) and which are neither \"On Hold\" nor \"Already in Release Branch\"."
   echo
-  echo "Usage: $0 [-c | -o] [-r -q -f] [-d YYYYMMDD [-t]] [-v] [-n REMOTE] [-i PROJECT_ID]"
+  echo "Usage: $0 [-c | -o] [-r -q -f] [-d YYYYMMDD [-a]] [-v] [-n REMOTE] [-i PROJECT_ID]"
   echo "  -c              process branches associated with closed issues"
   echo "  -o              process branches associated with open issues"
   echo "  -r              proceed with the removal (otherwise, only proceed as dryrun)"
   echo "  -q              query before every single removal"
   echo "  -f              suppress initial confirmation (USE WITH CARE)"
-  echo "  -d YYYYMMDD     filter branches with respect to last commit date"
-  echo "  -t              reverse date filering criteria"
+  echo "  -d YYYYMMDD     filter branches unactive since given date"
+  echo "  -a              reverse date filering criteria; looking for branch active after given date"
   echo "  -v              print issues as well"
   echo "  -n REMOTE       name for the remote repo (default: origin)"
   echo "  -i PROJECT_ID   gitlab project id (default: 235 - MIDAS)"
@@ -77,7 +77,7 @@ usage() {
 
 ## Parse command line options
 __exclusive_count=0
-while getopts "hcoavrqftvd:i:n:" opt; do
+while getopts "hcoavrqfvd:i:n:" opt; do
   case ${opt} in
     c )
       TARGET=closed
@@ -99,7 +99,7 @@ while getopts "hcoavrqftvd:i:n:" opt; do
     d )
       DATE="$OPTARG"
       ;;
-    t )
+    a )
       REVERSE=true
       ;;
     v )
@@ -137,9 +137,9 @@ if [ -n "${DATE}" ]; then
     exit 1
   fi
   if $REVERSE; then
-    echo "Looking for unactive branches after ${DATE}"
+    echo "Looking for active branches after ${DATE}"
   else
-    echo "Looking for unactive branches before ${DATE}"
+    echo "Looking for unactive branches since ${DATE}"
   fi
 fi
 
@@ -177,15 +177,18 @@ while true; do
       for branch in ${branches}; do
         gitlab_commit_date=$(curl -s https://gitlab.science.gc.ca/api/v4/projects/${PROJECT_ID}/repository/branches/${branch} \
                              | jq -r '.commit.committed_date')
-        if [ -n "${DATE}" ]; then
+        if [[ -n "${DATE}" ]]; then
+          if [[ "${gitlab_commit_date}" == "null" ]]; then
+            continue
+          fi
           commit_date=$(date -d ${gitlab_commit_date} +%s)
           threshold_date=$(date -d ${DATE} +%s)
           if $REVERSE; then
-            if [[ ${commit_date} -lt ${threshold_date} ]] ; then
+            if [[ ${commit_date} -le ${threshold_date} ]] ; then
               continue
             fi
           else
-            if [[ ${commit_date} -gt ${threshold_date} ]] ; then
+            if [[ ${commit_date} -ge ${threshold_date} ]] ; then
               continue
             fi
           fi
