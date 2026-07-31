@@ -12,11 +12,13 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Changed
 
- * Adapted ovt_adjusthumgz to use MPC_MAXIMUM_ES instead of a local variable (#1191 and !1116) 
+ * Adapted `ovt_adjusthumgz` to use `MPC_MAXIMUM_ES_R8` instead of a local variable (#1191 and !1116)
 
 ### Fixed
 
-* (Nothing yet)
+ * Fixed the script 'midas.version-find_most_recent_reachable_tag'
+   which was not finding the correct version identificator once in a
+   while (#1198 and !1117)
 
 ### Removed
 
