@@ -8,6 +8,7 @@ REMOTE="origin"
 PROJECT_ID=235 # MIDAS
 REVERSE=false
 PER_PAGE=100
+VERBOSE=false
 
 ##-- FUNCTIONS --
 confirm() {
@@ -32,24 +33,24 @@ function rmBranch() {
         break
       fi
     fi
-    git push ${REMOTE} --delete ${branch}
+    echo git push ${REMOTE} --delete ${branch} ## DBG
   fi
 }
 
 function printBranch() {
   local __branch=${1:?"Mandatory branch name"}
   local __date=${2:?"Mandatory date token"}
-  local -n __labels=${3} # array reference
 
-  if [ "${__date}" != "-" ]; then
-    echo "  * ${__branch} ${__labels[@]} ($(date -d ${__date} +%Y-%m-%d))"
+  if [[ "${__date}" == "null" ]]; then
+    echo "              ${__branch}"
   else
-    echo "  * ${__branch} ${__labels[@]}"
+    echo "  $(date -d ${__date} +%Y-%m-%d)  ${__branch}"
   fi
 }
 
 function protectedLabels() {
-  local -n __labels=${1:?"Mandatory array reference"}
+  local __labels=${1:?"Mandatory labels"}
+  readarray -t label_array < <(echo "${__labels}")
 
   [[ "${label_array[@]}" =~ "On Hold" ]] || [[ "${label_array[@]}" =~ "Already in Release Branch" ]]
 }
@@ -60,7 +61,7 @@ usage() {
   echo "Parse, list and process branches on the remote Gitlab repository."
   echo "Only consider branches associated with an issue (i.e. branch name starting with an issue number) and which are neither \"On Hold\" nor \"Already in Release Branch\"."
   echo
-  echo "Usage: $0 [-c | -o] [-r -q -f] [-d YYYYMMDD [-t]] [-n REMOTE] [-i PROJECT_ID]"
+  echo "Usage: $0 [-c | -o] [-r -q -f] [-d YYYYMMDD [-t]] [-v] [-n REMOTE] [-i PROJECT_ID]"
   echo "  -c              process branches associated with closed issues"
   echo "  -o              process branches associated with open issues"
   echo "  -r              proceed with the removal (otherwise, only proceed as dryrun)"
@@ -68,6 +69,7 @@ usage() {
   echo "  -f              suppress initial confirmation (USE WITH CARE)"
   echo "  -d YYYYMMDD     filter branches with respect to last commit date"
   echo "  -t              reverse date filering criteria"
+  echo "  -v              print issues as well"
   echo "  -n REMOTE       name for the remote repo (default: origin)"
   echo "  -i PROJECT_ID   gitlab project id (default: 235 - MIDAS)"
 }
@@ -75,7 +77,7 @@ usage() {
 
 ## Parse command line options
 __exclusive_count=0
-while getopts "hcoavrqftd:i:n:" opt; do
+while getopts "hcoavrqftvd:i:n:" opt; do
   case ${opt} in
     c )
       TARGET=closed
@@ -99,6 +101,9 @@ while getopts "hcoavrqftd:i:n:" opt; do
       ;;
     t )
       REVERSE=true
+      ;;
+    v )
+      VERBOSE=true
       ;;
     i )
       PROJECT_ID="$OPTARG"
@@ -145,104 +150,61 @@ if $WARN && $REMOVE && ! $QUERY ; then
 fi
 
 ##-- MAIN --
-if [ "${TARGET}" == "opened" ] || [ "${TARGET}" == "closed" ]; then
-  page=1
-  while true; do
+page=1
+while true; do
+  if [ "${TARGET}" == "opened" ] || [ "${TARGET}" == "closed" ]; then
     output=$(curl -s "https://gitlab.science.gc.ca/api/v4/projects/${PROJECT_ID}/issues?state=${TARGET}&per_page=${PER_PAGE}&page=$page")
+  else
+    output=$(curl -s "https://gitlab.science.gc.ca/api/v4/projects/${PROJECT_ID}/issues?per_page=${PER_PAGE}&page=${page}")
+  fi
 
-    if [ "${output}" == "[]" ]; then
-      break
-    fi
+  if [ "${output}" == "[]" ]; then
+    break
+  fi
 
-    while read id state title labels; do
-      ## searching for remote branch associated with the issue
-      branches=$(git branch -r | sed "s/^ *${REMOTE}\///" | grep "^${id}-")
-      readarray -t label_array < <(echo "${labels}")
-      if [ -n "${branches}" ]; then
-        if [ -n "${labels}" ]; then
-          echo "$id ($state) $title ${label_array[@]}"
+  while IFS=';' read id state title labels; do
+    ## searching for remote branch associated with the issue
+    branches=$(git branch -r | sed "s/^ *${REMOTE}\///" | grep "^${id}-")
+    if [ -n "${branches}" ]; then
+      if ${VERBOSE}; then
+        if [[ "${labels}" =~ "[]" ]]; then
+          echo "== Issue #$id ($state) $title"
         else
-          echo "$id ($state) $title"
+          echo "== Issue #$id ($state) $title ${labels}"
         fi
-        count=0
-        commit_date="-"
-        for branch in ${branches}; do
-          if [ -n "${DATE}" ]; then
-            gitlab_commit_date=$(curl -s https://gitlab.science.gc.ca/api/v4/projects/${PROJECT_ID}/repository/branches/${branch} | jq -r '.commit.committed_date')
-            commit_date=$(date -d ${gitlab_commit_date} +%s)
-            threshold_date=$(date -d ${DATE} +%s)
-            if $REVERSE; then
-              if [[ ${commit_date} -lt ${threshold_date} ]] ; then
-                continue
-              fi
-            else
-              if [[ ${commit_date} -gt ${threshold_date} ]] ; then
-                continue
-              fi
+      fi
+      count=0
+      for branch in ${branches}; do
+        gitlab_commit_date=$(curl -s https://gitlab.science.gc.ca/api/v4/projects/${PROJECT_ID}/repository/branches/${branch} \
+                             | jq -r '.commit.committed_date')
+        if [ -n "${DATE}" ]; then
+          commit_date=$(date -d ${gitlab_commit_date} +%s)
+          threshold_date=$(date -d ${DATE} +%s)
+          if $REVERSE; then
+            if [[ ${commit_date} -lt ${threshold_date} ]] ; then
+              continue
             fi
-          fi # end of if -n DATE
-
-          if protectedLabels "label_array"; then
-            continue
           else
-            printBranch ${branch} ${commit_date} "label_array"
-
-            ((count++))
-            rmBranch ${branch}
+            if [[ ${commit_date} -gt ${threshold_date} ]] ; then
+              continue
+            fi
           fi
-        done # end of for branch
-        if [[ $count -eq 0 ]] ; then
-          echo "  No branch respecting criteria"
-        fi
-      fi # end of if -n branches
-    done < <( echo ${output} | jq -r '.[] | "\(.iid) \(.state) \(.title) \(.labels)"' ) # end of while read
+        fi # end of if -n DATE
 
-    ((page++))
-  done # end of while true
+        if protectedLabels ${labels}; then
+          continue
+        else
+          printBranch "${branch}" "${gitlab_commit_date}"
 
-else # else of if TARGET
-
-  ## TARGET == "any"
-  page=1
-  while true; do
-    if [ -n "${DATE}" ]; then
-      ## list with respect to a DATE criterion
-      if $REVERSE; then
-        output=$(curl -s "https://gitlab.science.gc.ca/api/v4/projects/${PROJECT_ID}/repository/branches?per_page=${PER_PAGE}&page=${page}" | \
-          jq -r --arg threshold "${DATE}" '.[] | select(.commit.committed_date >= $threshold) | "\(.name) \(.commit.committed_date)"')
-      else
-        output=$(curl -s "https://gitlab.science.gc.ca/api/v4/projects/${PROJECT_ID}/repository/branches?per_page=${PER_PAGE}&page=${page}" | \
-          jq -r --arg threshold "${DATE}" '.[] | select(.commit.committed_date < $threshold) | "\(.name) \(.commit.committed_date)"')
+          ((count++))
+          rmBranch ${branch}
+        fi # end of if protectedLabels
+      done # end of for branch
+      if [[ $count -eq 0 ]] && ${VERBOSE}; then
+        echo "  No branch respecting criteria"
       fi
-    else # else of if -n DATE
-        output=$(curl -s "https://gitlab.science.gc.ca/api/v4/projects/${PROJECT_ID}/repository/branches?per_page=${PER_PAGE}&page=${page}" | \
-          jq -r '.[] | "\(.name) \(.commit.committed_date)"')
-    fi
+    fi # end of if -n branches
+  done < <( echo ${output} | jq -r '.[] | "\(.iid);\(.state);\(.title);\(.labels)"' ) # end of while read
 
-    if [ -z "${output}" ]; then
-      break
-    fi
-
-    while IFS= read -r line; do
-      branch=${line%% *}
-      commit_date=${line#* }
-      if [[ ${branch} =~ ^([0-9]*)-.*$ ]]; then # only issue branches
-        issue_number=${BASH_REMATCH[1]}
-        ## get associated issue labels
-        readarray -t label_array < <(curl -s "https://gitlab.science.gc.ca/api/v4/projects/${PROJECT_ID}/issues/${issue_number}" \
-                                      | jq .labels)
-      else
-        continue
-      fi
-      if protectedLabels "label_array"; then
-        continue
-      fi
-
-      printBranch ${branch} ${commit_date} "label_array"
-      rmBranch ${branch} ${commit_date}
-    done <<< "${output}"
-
-    ((page++))
-  done # end of while true
-
-fi # end of if TARGET
+  ((page++))
+done # end of while true
