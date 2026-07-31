@@ -10,6 +10,7 @@ REVERSE=false
 PER_PAGE=100
 VERBOSE=false
 PROTECTED=true
+MAX=0
 
 ##-- FUNCTIONS --
 confirm() {
@@ -41,7 +42,7 @@ function printBranch() {
   local __date=${2:?"Mandatory date token"}
 
   if [[ "${__date}" == "null" ]]; then
-    echo "              ${__branch}"
+    echo "  ????-??-??  ${__branch}"
   else
     echo "  $(date -d ${__date} +%Y-%m-%d)  ${__branch}"
   fi
@@ -75,7 +76,7 @@ usage() {
   echo "Parse, list and process branches on the remote Gitlab repository."
   echo "Only consider branches associated with an issue (i.e. branch name starting with an issue number) and which are neither \"On Hold\" nor \"Already in Release Branch\"."
   echo
-  echo "Usage: $0 [-c | -o] [-r -q -f] [-d YYYYMMDD [-a]] [-v] [-u] [-n REMOTE] [-i PROJECT_ID]"
+  echo "Usage: $0 [-c | -o] [-r -q -f] [-d YYYYMMDD [-a]] [-v] [-u] [-n REMOTE] [-m MAX] [-i PROJECT_ID]"
   echo "  -c              process branches associated with closed issues"
   echo "  -o              process branches associated with open issues"
   echo "  -r              proceed with the removal (otherwise, only proceed as dryrun)"
@@ -86,13 +87,14 @@ usage() {
   echo "  -a              reverse date filering criteria; looking for branch active after given date"
   echo "  -v              print issues as well"
   echo "  -n REMOTE       name for the remote repo (default: origin)"
+  echo "  -m MAX          maximum number of branches processed (default: 0 = all)"
   echo "  -i PROJECT_ID   gitlab project id (default: 235 - MIDAS)"
 }
 
 
 ## Parse command line options
 __exclusive_count=0
-while getopts "hcoavrqfuvd:i:n:" opt; do
+while getopts "hcoavrqfuvd:i:n:m:" opt; do
   case ${opt} in
     c )
       TARGET=closed
@@ -128,6 +130,9 @@ while getopts "hcoavrqfuvd:i:n:" opt; do
       ;;
     n )
       REMOTE="$OPTARG"
+      ;;
+    m )
+      MAX="$OPTARG"
       ;;
     h )
       usage; exit
@@ -175,6 +180,7 @@ fi
 
 ##-- MAIN --
 page=1
+count_all=0
 while true; do
   if [ "${TARGET}" == "opened" ] || [ "${TARGET}" == "closed" ]; then
     output=$(curl -s "https://gitlab.science.gc.ca/api/v4/projects/${PROJECT_ID}/issues?state=${TARGET}&per_page=${PER_PAGE}&page=$page")
@@ -187,6 +193,9 @@ while true; do
   fi
 
   while IFS=';' read id state title labels; do
+    if [[ ${count_all} -gt ${MAX} ]] && [[ ${MAX} != 0 ]]; then
+      break
+    fi
 
     ## not processing issues with protected labels
     if ${PROTECTED}; then
@@ -224,6 +233,7 @@ while true; do
 
       branches_date_array[${branch}]="${gitlab_commit_date}"
       ((count++))
+      ((count_all++))
     done # end of for branch in branches
 
     ## Output and processing
