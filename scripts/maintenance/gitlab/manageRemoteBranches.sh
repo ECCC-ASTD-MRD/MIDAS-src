@@ -9,11 +9,12 @@ PROJECT_ID=235 # MIDAS
 REVERSE=false
 PER_PAGE=100
 VERBOSE=false
+PROTECTED=true
 
 ##-- FUNCTIONS --
 confirm() {
     # call with a prompt string or use a default
-    read -r -p "  > Permanently remove ${1:? missing argument}? [y/N] " response
+    read -r -p "  > ${1:?"Missing argument"}? [y/N] " response
     case "$response" in
         [yY][eE][sS]|[yY])
             true
@@ -28,7 +29,7 @@ function rmBranch() {
   local __branch=${1:?"Mandatory branch name"}
 
   if $QUERY ; then
-    if ! confirm "${__branch}" </dev/tty ; then
+    if ! confirm "Delete ${__branch} from remote" </dev/tty ; then
       break
     fi
   fi
@@ -74,12 +75,13 @@ usage() {
   echo "Parse, list and process branches on the remote Gitlab repository."
   echo "Only consider branches associated with an issue (i.e. branch name starting with an issue number) and which are neither \"On Hold\" nor \"Already in Release Branch\"."
   echo
-  echo "Usage: $0 [-c | -o] [-r -q -f] [-d YYYYMMDD [-a]] [-v] [-n REMOTE] [-i PROJECT_ID]"
+  echo "Usage: $0 [-c | -o] [-r -q -f] [-d YYYYMMDD [-a]] [-v] [-u] [-n REMOTE] [-i PROJECT_ID]"
   echo "  -c              process branches associated with closed issues"
   echo "  -o              process branches associated with open issues"
   echo "  -r              proceed with the removal (otherwise, only proceed as dryrun)"
   echo "  -q              query before every single removal"
   echo "  -f              suppress initial confirmation (USE WITH CARE)"
+  echo "  -u              unprotect labels such (USE WITH CARE)"
   echo "  -d YYYYMMDD     filter branches unactive since given date"
   echo "  -a              reverse date filering criteria; looking for branch active after given date"
   echo "  -v              print issues as well"
@@ -90,7 +92,7 @@ usage() {
 
 ## Parse command line options
 __exclusive_count=0
-while getopts "hcoavrqfvd:i:n:" opt; do
+while getopts "hcoavrqfuvd:i:n:" opt; do
   case ${opt} in
     c )
       TARGET=closed
@@ -117,6 +119,9 @@ while getopts "hcoavrqfvd:i:n:" opt; do
       ;;
     v )
       VERBOSE=true
+      ;;
+    u )
+      PROTECTED=false
       ;;
     i )
       PROJECT_ID="$OPTARG"
@@ -156,8 +161,14 @@ if [ -n "${DATE}" ]; then
   fi
 fi
 
+if $WARN && ! $PROTECTED; then
+  if ! confirm 'Unprotect branches "On Hold" or "Already in Release Branch"' ; then
+    exit
+  fi
+fi
+
 if $WARN && $REMOVE && ! $QUERY ; then
-  if ! confirm "ALL branched associated with ${TARGET} issues" ; then
+  if ! confirm "Permanently remove ALL branches associated with ${TARGET} issues" ; then
     exit
   fi
 fi
@@ -178,8 +189,10 @@ while true; do
   while IFS=';' read id state title labels; do
 
     ## not processing issues with protected labels
-    if protectedLabels "${labels}"; then
-      continue
+    if ${PROTECTED}; then
+      if protectedLabels "${labels}"; then
+        continue
+      fi
     fi
 
     ## searching for remote branches associated with the issue
