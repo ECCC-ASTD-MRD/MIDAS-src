@@ -25,16 +25,14 @@ confirm() {
 }
 
 function rmBranch() {
-  __branch=${1:?"Mandatory branch name"}
+  local __branch=${1:?"Mandatory branch name"}
 
-  if $REMOVE ; then
-    if $QUERY ; then
-      if ! confirm "${__branch}" </dev/tty ; then
-        break
-      fi
+  if $QUERY ; then
+    if ! confirm "${__branch}" </dev/tty ; then
+      break
     fi
-    echo git push ${REMOTE} --delete ${branch} ## DBG
   fi
+  git push ${REMOTE} --delete ${branch}
 }
 
 function printBranch() {
@@ -46,6 +44,21 @@ function printBranch() {
   else
     echo "  $(date -d ${__date} +%Y-%m-%d)  ${__branch}"
   fi
+}
+
+function printIssue() {
+  local __id=${1:?"Mandatory id"}
+  local __title=${2:?"Mandatory title"}
+  local __labels=${3:?"Mandatory labels"}
+  local __state=${4:?"Mandatory state"}
+
+  local __labels_out
+
+  if ! [[ "${__labels}" =~ "[]" ]]; then
+    __labels_out=${__labels}
+  fi
+
+  echo "=== Issue #${__id} (${__state}) ${__title} ${__labels_out}"
 }
 
 function protectedLabels() {
@@ -163,50 +176,56 @@ while true; do
   fi
 
   while IFS=';' read id state title labels; do
-    ## searching for remote branch associated with the issue
+
+    ## not processing issues with protected labels
+    if protectedLabels "${labels}"; then
+      continue
+    fi
+
+    ## searching for remote branches associated with the issue
     branches=$(git branch -r | sed "s/^ *${REMOTE}\///" | grep "^${id}-")
-    if [ -n "${branches}" ]; then
-      if ${VERBOSE}; then
-        if [[ "${labels}" =~ "[]" ]]; then
-          echo "== Issue #$id ($state) $title"
-        else
-          echo "== Issue #$id ($state) $title ${labels}"
+
+    declare -A branches_date_array
+    count=0
+    for branch in ${branches}; do
+      gitlab_commit_date=$(curl -s https://gitlab.science.gc.ca/api/v4/projects/${PROJECT_ID}/repository/branches/${branch} \
+                           | jq -r '.commit.committed_date')
+
+      ## applying commit date filter
+      if [[ -n "${DATE}" ]]; then
+        if [[ "${gitlab_commit_date}" == "null" ]]; then
+          continue
         fi
-      fi
-      count=0
-      for branch in ${branches}; do
-        gitlab_commit_date=$(curl -s https://gitlab.science.gc.ca/api/v4/projects/${PROJECT_ID}/repository/branches/${branch} \
-                             | jq -r '.commit.committed_date')
-        if [[ -n "${DATE}" ]]; then
-          if [[ "${gitlab_commit_date}" == "null" ]]; then
+        commit_date=$(date -d ${gitlab_commit_date} +%s)
+        threshold_date=$(date -d ${DATE} +%s)
+        if $REVERSE; then
+          if [[ ${commit_date} -le ${threshold_date} ]] ; then
             continue
           fi
-          commit_date=$(date -d ${gitlab_commit_date} +%s)
-          threshold_date=$(date -d ${DATE} +%s)
-          if $REVERSE; then
-            if [[ ${commit_date} -le ${threshold_date} ]] ; then
-              continue
-            fi
-          else
-            if [[ ${commit_date} -ge ${threshold_date} ]] ; then
-              continue
-            fi
-          fi
-        fi # end of if -n DATE
-
-        if protectedLabels ${labels}; then
-          continue
         else
-          printBranch "${branch}" "${gitlab_commit_date}"
+          if [[ ${commit_date} -ge ${threshold_date} ]] ; then
+            continue
+          fi
+        fi
+      fi # end of if -n DATE
 
-          ((count++))
-          rmBranch ${branch}
-        fi # end of if protectedLabels
-      done # end of for branch
-      if [[ $count -eq 0 ]] && ${VERBOSE}; then
-        echo "  No branch respecting criteria"
+      branches_date_array[${branch}]="${gitlab_commit_date}"
+      ((count++))
+    done # end of for branch in branches
+
+    ## Output and processing
+    if [[ $count -gt 0 ]]; then
+      if ${VERBOSE}; then
+        printIssue "${id}" "${title}" "${labels}" "${state}"
       fi
-    fi # end of if -n branches
+      for branch in ${!branches_date_array[@]}; do
+        printBranch "${branch}" "${branches_date_array[$branch]}"
+        if $REMOVE ; then
+          rmBranch ${branch}
+        fi
+      done # end of for branch in !branches_date_array
+      unset branches_date_array
+    fi # end of if count > 0
   done < <( echo ${output} | jq -r '.[] | "\(.iid);\(.state);\(.title);\(.labels)"' ) # end of while read
 
   ((page++))
