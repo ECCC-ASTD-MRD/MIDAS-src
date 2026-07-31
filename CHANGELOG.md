@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Changed
 
- * (Nothing yet)
+ * Adapted ovt_adjusthumgz to use MPC_MAXIMUM_ES instead of a local variable (#1191 and !1116) 
 
 ### Fixed
 
