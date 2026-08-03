@@ -110,6 +110,13 @@ module utilities_mod
     module procedure utl_isZero_integer8Array
   end interface utl_isZero
 
+  interface utl_isMissing
+    module procedure utl_isMissing_real4
+    module procedure utl_isMissing_real8
+    module procedure utl_isMissing_integer
+    module procedure utl_isMissing_integer8
+  end interface utl_isMissing
+
   ! For namelist reading
   character(len=:), target, allocatable :: utl_flnml, utl_flnml_static
 
@@ -3085,7 +3092,7 @@ contains
   !--------------------------------------------------------------------------
   function utl_isZero_real4Array(array, rTolerance_opt, aTolerance_opt) result(isZero)
     !
-    ! :Purpose: Checks if all elements of an array of real(4) are zero to machine precision.
+    ! :Purpose: Checks if elements of an array of real(4) are zero to machine precision.
     !           It returns an array of logical values.
     !
     implicit none
@@ -3112,7 +3119,7 @@ contains
   !--------------------------------------------------------------------------
   function utl_isZero_real8Array(array, rTolerance_opt, aTolerance_opt) result(isZero)
     !
-    ! :Purpose: Checks if all elements of an array of real(8) are zero to machine precision.
+    ! :Purpose: Checks if elements of an array of real(8) are zero to machine precision.
     !           It returns an array of logical values.
     !
     implicit none
@@ -3139,7 +3146,7 @@ contains
   !--------------------------------------------------------------------------
   function utl_isZero_integerArray(array) result(isZero)
     !
-    ! :Purpose: Checks if all elements of an integer array are zero.
+    ! :Purpose: Checks if elements of an integer array are zero.
     !           It returns an array of logical values.
     !
     implicit none
@@ -3163,7 +3170,7 @@ contains
   !--------------------------------------------------------------------------
   function utl_isZero_integer8Array(array) result(isZero)
     !
-    ! :Purpose: Checks if all elements of an integer(8) array are zero.
+    ! :Purpose: Checks if elements of an integer(8) array are zero.
     !           It returns an array of logical values.
     !
     implicit none
@@ -3181,4 +3188,76 @@ contains
     end do
 
   end function utl_isZero_integer8Array
+
+  !--------------------------------------------------------------------------
+  ! utl_isMissing_real4
+  !--------------------------------------------------------------------------
+  function utl_isMissing_real4(scalar) result(isMissing)
+    !
+    ! :Purpose: Check if the value correspond to the parameter indicating a missing value
+    !
+    implicit none
+
+    ! Arguments:
+    real(4), intent(in) :: scalar ! value to be checked if it is considered a missing value
+    ! Result:
+    logical :: isMissing
+
+    isMissing = scalar == MPC_missingValue_R4
+
+  end function utl_isMissing_real4
+
+  !--------------------------------------------------------------------------
+  ! utl_isMissing_real8
+  !--------------------------------------------------------------------------
+  function utl_isMissing_real8(scalar) result(isMissing)
+    !
+    ! :Purpose: Check if the value correspond to the parameter indicating a missing value
+    !
+    implicit none
+
+    ! Arguments:
+    real(8), intent(in) :: scalar ! value to be checked if it is considered a missing value
+    ! Result:
+    logical :: isMissing
+
+    isMissing = scalar == MPC_missingValue_R8
+
+  end function utl_isMissing_real8
+
+  !--------------------------------------------------------------------------
+  ! utl_isMissing_integer
+  !--------------------------------------------------------------------------
+  function utl_isMissing_integer(scalar) result(isMissing)
+    !
+    ! :Purpose: Check if the value correspond to the parameter indicating a missing value
+    !
+    implicit none
+
+    ! Arguments:
+    integer, intent(in) :: scalar ! value to be checked if it is considered a missing value
+    ! Result:
+    logical :: isMissing
+
+    isMissing = scalar == MPC_missingValue_INT
+
+  end function utl_isMissing_integer
+
+  !--------------------------------------------------------------------------
+  ! utl_isMissing_integer8
+  !--------------------------------------------------------------------------
+  function utl_isMissing_integer8(scalar) result(isMissing)
+    !
+    ! :Purpose: Check if the value correspond to the parameter indicating a missing value
+    !
+    implicit none
+
+    ! Arguments:
+    integer(8), intent(in) :: scalar ! value to be checked if it is considered a missing value
+    ! Result:
+    logical :: isMissing
+
+    isMissing = scalar == MPC_missingValue_INT8
+
+  end function utl_isMissing_integer8
 end module utilities_mod
