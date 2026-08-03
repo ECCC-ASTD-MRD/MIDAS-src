@@ -25,7 +25,7 @@ module utilities_mod
   public :: utl_get_stringId, utl_get_Id
   public :: utl_reAllocate
   public :: utl_heapsort1d, utl_heapsort2d
-  public :: utl_isEqual
+  public :: utl_isEqual, utl_isZero
   public :: utl_combineString, utl_splitString, utl_removeEmptyStrings
   public :: utl_stringArrayToIntegerArray, utl_parseColumns
   public :: utl_removeCharFromString
@@ -98,6 +98,13 @@ module utilities_mod
     module procedure utl_isEqual_real4ArraysScalar
     module procedure utl_isEqual_real8ArraysScalar
   end interface utl_isEqual
+
+  interface utl_isZero
+    module procedure utl_isZero_real4
+    module procedure utl_isZero_real8
+    module procedure utl_isZero_integer
+    module procedure utl_isZero_integer8
+  end interface utl_isZero
 
   ! For namelist reading
   character(len=:), target, allocatable :: utl_flnml, utl_flnml_static
@@ -2993,5 +3000,79 @@ contains
 
   end function utl_isEqual_real8ArraysScalar
 
+  !--------------------------------------------------------------------------
+  ! utl_isZero_real4
+  !--------------------------------------------------------------------------
+  function utl_isZero_real4(scalar, rTolerance_opt, aTolerance_opt) result(isZero)
+    !
+    ! :Purpose: Checks if a real(4) value is zero according to the machine precision.
+    !
+    implicit none
 
+    ! Arguments:
+    real(4), intent(in)           :: scalar         ! real(4) value to compare with machine precision
+    real(4), intent(in), optional :: rTolerance_opt ! Relative tolerance, default to `100 * epsilon(firstValue)
+    real(4), intent(in), optional :: aTolerance_opt ! Absolute tolerance, defaults to `epsilon(firstValue)`
+    ! Result:
+    logical :: isZero
+
+    isZero = utl_isEqual_real4(scalar, 0.0, rTolerance_opt, aTolerance_opt)
+
+  end function utl_isZero_real4
+
+  !--------------------------------------------------------------------------
+  ! utl_isZero_real8
+  !--------------------------------------------------------------------------
+  function utl_isZero_real8(scalar, rTolerance_opt, aTolerance_opt) result(isZero)
+    !
+    ! :Purpose: Checks if a real(8) value is zero according to the machine precision.
+    !
+    implicit none
+
+    ! Arguments:
+    real(8), intent(in)           :: scalar         ! real(8) value to compare with machine precision
+    real(8), intent(in), optional :: rTolerance_opt ! Relative tolerance, default to `100 * epsilon(firstValue)
+    real(8), intent(in), optional :: aTolerance_opt ! Absolute tolerance, defaults to `epsilon(firstValue)`
+    ! Result:
+    logical :: isZero
+
+    isZero = utl_isEqual_real8(scalar, 0.0D0, rTolerance_opt, aTolerance_opt)
+
+  end function utl_isZero_real8
+
+  !--------------------------------------------------------------------------
+  ! utl_isZero_integer
+  !--------------------------------------------------------------------------
+  function utl_isZero_integer(scalar) result(isZero)
+    !
+    ! :Purpose: Checks if a integer value is zero.
+    !
+    implicit none
+
+    ! Arguments:
+    integer, intent(in) :: scalar
+    ! Result:
+    logical :: isZero
+
+    isZero = scalar == 0
+
+  end function utl_isZero_integer
+
+  !--------------------------------------------------------------------------
+  ! utl_isZero_integer8
+  !--------------------------------------------------------------------------
+  function utl_isZero_integer8(scalar) result(isZero)
+    !
+    ! :Purpose: Checks if a integer(8) value is zero.
+    !
+    implicit none
+
+    ! Arguments:
+    integer(8), intent(in) :: scalar
+    ! Result:
+    logical :: isZero
+
+    isZero = scalar == 0_8
+
+  end function utl_isZero_integer8
 end module utilities_mod
