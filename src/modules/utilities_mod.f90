@@ -2776,49 +2776,84 @@ contains
   !--------------------------------------------------------------------------
   ! utl_isEqual_real4
   !--------------------------------------------------------------------------
-  function utl_isEqual_real4(firstValue, secondValue) result(areTheyEqual)
+  function utl_isEqual_real4(firstValue, secondValue, rTolerance_opt, aTolerance_opt) &
+    result(areTheyEqual)
     !
     ! :Purpose: Checks if two real(4) values are equal according to the machine precision
     !           All arguments are in single precision floating point numbers, real(4).
+    !           Note: `utl_isEqual` uses a comparison criterion taking into account
+    !           the relative difference of two numbers; this becomes relevant for
+    !           numbers very small compared to unity.
     !
     implicit none
 
     ! Arguments:
-    real(4), intent(in) :: firstValue  ! First  real(4) value to compare with the second value
-    real(4), intent(in) :: secondValue ! Second real(4) value to compare with the first value
+    real(4), intent(in)           :: firstValue     ! First  real(4) value to compare with the second value
+    real(4), intent(in)           :: secondValue    ! Second real(4) value to compare with the first value
+    real(4), intent(in), optional :: rTolerance_opt ! Relative tolerance, default to `100 * epsilon(firstValue)
+    real(4), intent(in), optional :: aTolerance_opt ! Absolute tolerance, defaults to `epsilon(firstValue)`
     ! Result:
     logical :: areTheyEqual
 
-    ! tiny(X) returns the smallest positive (non zero) number in the model of the type of X.
-    areTheyEqual = abs(firstValue-secondValue) < tiny(firstValue)
+    ! Locals
+    real(4) :: rTolerance
+    real(4) :: aTolerance
+
+    rTolerance = merge(rTolerance_opt, &
+                       100.0 * epsilon(firstValue), &
+                       present(rTolerance_opt))
+    aTolerance = merge(aTolerance_opt, &
+                       epsilon(firstValue), &
+                       present(aTolerance_opt))
+
+    areTheyEqual = abs(firstValue - secondValue) &
+          <= (aTolerance + rTolerance * max(abs(firstValue), abs(secondValue)))
 
   end function utl_isEqual_real4
 
   !--------------------------------------------------------------------------
   ! utl_isEqual_real8
   !--------------------------------------------------------------------------
-  function utl_isEqual_real8(firstValue, secondValue) result(areTheyEqual)
+  function utl_isEqual_real8(firstValue, secondValue, rTolerance_opt, aTolerance_opt) &
+    result(areTheyEqual)
     !
     ! :Purpose: Checks if two real(8) values are equal according to the machine precision
-    !           All arguments are double precision floating point numbers, real(8).
+    !           All arguments are in single precision floating point numbers, real(8).
+    !           Note: `utl_isEqual` uses a comparison criterion taking into account
+    !           the relative difference of two numbers; this becomes relevant for
+    !           numbers very small compared to unity.
     !
     implicit none
 
     ! Arguments:
-    real(8), intent(in) :: firstValue  ! First  real(8) value to compare with the second value
-    real(8), intent(in) :: secondValue ! Second real(8) value to compare with the first value
+    real(8), intent(in)           :: firstValue     ! First  real(8) value to compare with the second value
+    real(8), intent(in)           :: secondValue    ! Second real(8) value to compare with the first value
+    real(8), intent(in), optional :: rTolerance_opt ! Relative tolerance, default to `100 * epsilon(firstValue)
+    real(8), intent(in), optional :: aTolerance_opt ! Absolute tolerance, defaults to `epsilon(firstValue)`
     ! Result:
     logical :: areTheyEqual
 
-    ! tiny(X) returns the smallest positive (non zero) number in the model of the type of X.
-    areTheyEqual = abs(firstValue-secondValue) < tiny(firstValue)
+    ! Locals
+    real(8) :: rTolerance
+    real(8) :: aTolerance
+
+    rTolerance = merge(rTolerance_opt, &
+                       100.0 * epsilon(firstValue), &
+                       present(rTolerance_opt))
+    aTolerance = merge(aTolerance_opt, &
+                       epsilon(firstValue), &
+                       present(aTolerance_opt))
+
+    areTheyEqual = abs(firstValue - secondValue) &
+          <= (aTolerance + rTolerance * max(abs(firstValue), abs(secondValue)))
 
   end function utl_isEqual_real8
 
   !--------------------------------------------------------------------------
   ! utl_isEqual_real4Arrays
   !--------------------------------------------------------------------------
-  function utl_isEqual_real4Arrays(firstArray, secondArray) result(areTheyEqual)
+  function utl_isEqual_real4Arrays(firstArray, secondArray, rTolerance_opt, aTolerance_opt) &
+    result(areTheyEqual)
     !
     ! :Purpose: Checks if two arrays of real(4) values are pair-wise
     !           equal according to the machine precision.
@@ -2830,8 +2865,10 @@ contains
     implicit none
 
     ! Arguments:
-    real(4), intent(in) :: firstArray(:)  ! First  array of real(4) values to compare with the second value
-    real(4), intent(in) :: secondArray(:) ! Second array of real(4) values to compare with the first value
+    real(4), intent(in)           :: firstArray(:)  ! First  array of real(4) values to compare with the second value
+    real(4), intent(in)           :: secondArray(:) ! Second array of real(4) values to compare with the first value
+    real(4), intent(in), optional :: rTolerance_opt ! Relative tolerance, default to `100 * epsilon(firstValue)
+    real(4), intent(in), optional :: aTolerance_opt ! Absolute tolerance, defaults to `epsilon(firstValue)`
     ! Result:
     logical :: areTheyEqual(size(firstArray)) ! Array of logical values
 
@@ -2845,7 +2882,8 @@ contains
     end if
 
     do arrayIndex = 1, size(firstArray)
-      areTheyEqual(arrayIndex) = utl_isEqual(firstArray(arrayIndex), secondArray(arrayIndex))
+      areTheyEqual(arrayIndex) = utl_isEqual(firstArray(arrayIndex), secondArray(arrayIndex), &
+                                             rTolerance_opt, aTolerance_opt)
     end do
 
     ! If we didn't catch any different value in the array, then the
@@ -2857,7 +2895,8 @@ contains
   !--------------------------------------------------------------------------
   ! utl_isEqual_real8Arrays
   !--------------------------------------------------------------------------
-  function utl_isEqual_real8Arrays(firstArray, secondArray) result(areTheyEqual)
+  function utl_isEqual_real8Arrays(firstArray, secondArray, rTolerance_opt, aTolerance_opt) &
+    result(areTheyEqual)
     !
     ! :Purpose: Checks if two arrays of real(8) values are pair-wise
     !           equal according to the machine precision.
@@ -2869,8 +2908,10 @@ contains
     implicit none
 
     ! Arguments:
-    real(8), intent(in) :: firstArray(:)  ! First  array of real(8) values to compare with the second value
-    real(8), intent(in) :: secondArray(:) ! Second array of real(8) values to compare with the first value
+    real(8), intent(in)           :: firstArray(:)  ! First  array of real(8) values to compare with the second value
+    real(8), intent(in)           :: secondArray(:) ! Second array of real(8) values to compare with the first value
+    real(8), intent(in), optional :: rTolerance_opt ! Relative tolerance, default to `100 * epsilon(firstValue)
+    real(8), intent(in), optional :: aTolerance_opt ! Absolute tolerance, defaults to `epsilon(firstValue)`
     ! Result:
     logical :: areTheyEqual(size(firstArray))
 
@@ -2884,7 +2925,8 @@ contains
     end if
 
     do arrayIndex = 1, size(firstArray)
-      areTheyEqual(arrayIndex) = utl_isEqual(firstArray(arrayIndex), secondArray(arrayIndex))
+      areTheyEqual(arrayIndex) = utl_isEqual(firstArray(arrayIndex), secondArray(arrayIndex), &
+                                             rTolerance_opt, aTolerance_opt)
     end do
 
   end function utl_isEqual_real8Arrays
@@ -2892,7 +2934,8 @@ contains
   !--------------------------------------------------------------------------
   ! utl_isEqual_real4ArraysScalar
   !--------------------------------------------------------------------------
-  function utl_isEqual_real4ArraysScalar(array, scalar) result(areTheyEqual)
+  function utl_isEqual_real4ArraysScalar(array, scalar, rTolerance_opt, aTolerance_opt) &
+    result(areTheyEqual)
     !
     ! :Purpose: Checks if values of an array of real(4) are equal to a scalar
     !           equal according to the machine precision.
@@ -2902,8 +2945,10 @@ contains
     implicit none
 
     ! Arguments:
-    real(4), intent(in) :: array(:) ! Array of real(4) values to compare with the second value
-    real(4), intent(in) :: scalar   ! A real(4)' scalar to compare with the values in the array
+    real(4), intent(in)           :: array(:) ! Array of real(4) values to compare with the second value
+    real(4), intent(in)           :: scalar   ! A real(4)' scalar to compare with the values in the array
+    real(4), intent(in), optional :: rTolerance_opt ! Relative tolerance, default to `100 * epsilon(firstValue)
+    real(4), intent(in), optional :: aTolerance_opt ! Absolute tolerance, defaults to `epsilon(firstValue)`
     ! Result:
     logical :: areTheyEqual(size(array))
 
@@ -2911,7 +2956,8 @@ contains
     integer :: arrayIndex
 
     do arrayIndex = 1, size(array)
-      areTheyEqual(arrayIndex) = utl_isEqual(array(arrayIndex), scalar)
+      areTheyEqual(arrayIndex) = utl_isEqual(array(arrayIndex), scalar, &
+                                             rTolerance_opt, aTolerance_opt)
     end do
 
   end function utl_isEqual_real4ArraysScalar
@@ -2919,7 +2965,8 @@ contains
   !--------------------------------------------------------------------------
   ! utl_isEqual_real8ArraysScalar
   !--------------------------------------------------------------------------
-  function utl_isEqual_real8ArraysScalar(array, scalar) result(areTheyEqual)
+  function utl_isEqual_real8ArraysScalar(array, scalar, rTolerance_opt, aTolerance_opt) &
+    result(areTheyEqual)
     !
     ! :Purpose: Checks if values of an array of real(8) are equal to a scalar
     !           equal according to the machine precision.
@@ -2929,8 +2976,10 @@ contains
     implicit none
 
     ! Arguments:
-    real(8), intent(in) :: array(:) ! Array of real(8) values to compare with the second value
-    real(8), intent(in) :: scalar   ! A real(8)' scalar to compare with the values in the array
+    real(8), intent(in)           :: array(:) ! Array of real(8) values to compare with the second value
+    real(8), intent(in)           :: scalar   ! A real(8)' scalar to compare with the values in the array
+    real(8), intent(in), optional :: rTolerance_opt ! Relative tolerance, default to `100 * epsilon(firstValue)
+    real(8), intent(in), optional :: aTolerance_opt ! Absolute tolerance, defaults to `epsilon(firstValue)`
     ! Result:
     logical :: areTheyEqual(size(array))
 
@@ -2938,9 +2987,11 @@ contains
     integer :: arrayIndex
 
     do arrayIndex = 1, size(array)
-      areTheyEqual(arrayIndex) = utl_isEqual(array(arrayIndex), scalar)
+      areTheyEqual(arrayIndex) = utl_isEqual(array(arrayIndex), scalar, &
+                                             rTolerance_opt, aTolerance_opt)
     end do
 
   end function utl_isEqual_real8ArraysScalar
+
 
 end module utilities_mod
