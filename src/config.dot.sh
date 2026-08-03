@@ -142,11 +142,6 @@ elif [ "${__compiler}" != gnu-15.2.0 -a "${__compiler}" != inteloneapi-2025.1.0 
     __run_cmake=stop
 fi
 
-if [[ "${MIDAS_COMPILE_ADD_DEBUG_OPTIONS}" = yes ]]; then
-    echo "config.dot.sh: The debug mode with RTTOV14 is not yes supported.  Use at your own risks!" >&2
-fi
-
-
 if [[ "${__compiler}" = gnu-15.2.0 && ! -r /home/sidr000/modules ]]; then
     echo "You do not have access to the compiler ${__compiler}" >&2
     echo "Please request access at https://gitlab.science.gc.ca/RPN-SI/Support/-/issues" >&2
@@ -352,7 +347,7 @@ if [ "${__run_cmake}" != stop ]; then
     else
         __rttovdebug__=
     fi
-    export RTTOV_VERSION=1.1.1 ## This variable is used in '../CMakeLists.txt' for the script 'midas-config'
+    export RTTOV_VERSION=1.1.2 ## This variable is used in '../CMakeLists.txt' for the script 'midas-config'
     __rttov_path__=eccc/mrd/rpn/anl/rttov14/${RTTOV_VERSION}/${COMP_ARCH}${__rttovdebug__}
     echo "... loading ${__rttov_path__}"
     . r.load.dot ${__rttov_path__}
