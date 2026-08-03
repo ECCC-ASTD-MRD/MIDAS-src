@@ -591,6 +591,7 @@ contains
     namePrefix(108)= 'obssst_pseudo'
     namePrefix(109)= 'obssst'
     namePrefix(110)= 'obsgl_rcm'
+    namePrefix(111)= 'obsgl_amsr3'
 
     familyName(:)   = ''
     familyName( 1)  = 'UA'
@@ -703,6 +704,7 @@ contains
     familyName(108) = 'TM'
     familyName(109) = 'TM'
     familyName(110) = 'GL'
+    familyName(111) = 'GL'
 
     obsDirectory = 'obs'
 
