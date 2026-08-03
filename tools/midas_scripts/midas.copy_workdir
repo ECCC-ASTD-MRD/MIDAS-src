@@ -69,8 +69,12 @@ fi
 [[ ! -f ${inputdir}/ptopo_nml ]] && die "The file 'ptopo_nml' should exist in input workding directory '${inputdir}'."
 if [[ ! -d ${inputdir}/obsfiles_split ]]; then
     [[   -z "${splitobs}" ]] && die "You must provide a path to 'midas.splitobs.Abs' if the observations are not already split."
-    [[ ! -f "${splitobs}" ]] && die "The path to 'midas.splitobs.Abs' must exists.  The path '${splitobs}' does not exist."
-    [[ ! -x "${splitobs}" ]] && die "The path to 'midas.splitobs.Abs' must my be an executable.  The path '${splitobs}' is not."
+    if [[ "${splitobs}" =~ / ]]; then
+        [[ ! -f "${splitobs}" ]] && die "The path to 'midas.splitobs.Abs' must exists.  The path '${splitobs}' does not exist."
+        [[ ! -x "${splitobs}" ]] && die "The path to 'midas.splitobs.Abs' must my be an executable.  The path '${splitobs}' is not."
+    else
+        which ${splitobs} > /dev/null 2>&1 || die "Cannot find '${splitobs}' in the path"
+    fi
 fi
 
 # get 'npex' and 'npey' values from 'ptopo_nml' namelist
