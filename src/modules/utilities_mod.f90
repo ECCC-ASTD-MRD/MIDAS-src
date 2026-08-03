@@ -104,6 +104,10 @@ module utilities_mod
     module procedure utl_isZero_real8
     module procedure utl_isZero_integer
     module procedure utl_isZero_integer8
+    module procedure utl_isZero_real4Array
+    module procedure utl_isZero_real8Array
+    module procedure utl_isZero_integerArray
+    module procedure utl_isZero_integer8Array
   end interface utl_isZero
 
   ! For namelist reading
@@ -3075,4 +3079,106 @@ contains
     isZero = scalar == 0_8
 
   end function utl_isZero_integer8
+
+  !--------------------------------------------------------------------------
+  ! utl_isZero_real4Array
+  !--------------------------------------------------------------------------
+  function utl_isZero_real4Array(array, rTolerance_opt, aTolerance_opt) result(isZero)
+    !
+    ! :Purpose: Checks if all elements of an array of real(4) are zero to machine precision.
+    !           It returns an array of logical values.
+    !
+    implicit none
+
+    ! Arguments:
+    real(4), intent(in)           :: array(:)       ! Array of real(4) values
+    real(4), intent(in), optional :: rTolerance_opt ! Relative tolerance, default to `100 * epsilon(firstValue)
+    real(4), intent(in), optional :: aTolerance_opt ! Absolute tolerance, defaults to `epsilon(firstValue)`
+    ! Result:
+    logical :: isZero(size(array))
+
+    ! Locals:
+    integer :: arrayIndex
+
+    do arrayIndex = 1, size(array)
+      isZero(arrayIndex) = utl_isZero_real4(array(arrayIndex), &
+                                            rTolerance_opt, aTolerance_opt)
+    end do
+
+  end function utl_isZero_real4Array
+
+  !--------------------------------------------------------------------------
+  ! utl_isZero_real8Array
+  !--------------------------------------------------------------------------
+  function utl_isZero_real8Array(array, rTolerance_opt, aTolerance_opt) result(isZero)
+    !
+    ! :Purpose: Checks if all elements of an array of real(8) are zero to machine precision.
+    !           It returns an array of logical values.
+    !
+    implicit none
+
+    ! Arguments:
+    real(8), intent(in)           :: array(:)       ! Array of real(8) values
+    real(8), intent(in), optional :: rTolerance_opt ! Relative tolerance, default to `100 * epsilon(firstValue)
+    real(8), intent(in), optional :: aTolerance_opt ! Absolute tolerance, defaults to `epsilon(firstValue)`
+    ! Result:
+    logical :: isZero(size(array))
+
+    ! Locals:
+    integer :: arrayIndex
+
+    do arrayIndex = 1, size(array)
+      isZero(arrayIndex) = utl_isZero_real8(array(arrayIndex), &
+                                            rTolerance_opt, aTolerance_opt)
+    end do
+
+  end function utl_isZero_real8Array
+
+  !--------------------------------------------------------------------------
+  ! utl_isZero_integerArray
+  !--------------------------------------------------------------------------
+  function utl_isZero_integerArray(array) result(isZero)
+    !
+    ! :Purpose: Checks if all elements of an integer array are zero.
+    !           It returns an array of logical values.
+    !
+    implicit none
+
+    ! Arguments:
+    integer, intent(in) :: array(:) ! Array of integer values
+    ! Result:
+    logical :: isZero(size(array))
+
+    ! Locals:
+    integer :: arrayIndex
+
+    do arrayIndex = 1, size(array)
+      isZero(arrayIndex) = utl_isZero_integer(array(arrayIndex))
+    end do
+
+  end function utl_isZero_integerArray
+
+  !--------------------------------------------------------------------------
+  ! utl_isZero_integer8Array
+  !--------------------------------------------------------------------------
+  function utl_isZero_integer8Array(array) result(isZero)
+    !
+    ! :Purpose: Checks if all elements of an integer(8) array are zero.
+    !           It returns an array of logical values.
+    !
+    implicit none
+
+    ! Arguments:
+    integer(8), intent(in) :: array(:) ! Array of integer(8) values
+    ! Result:
+    logical :: isZero(size(array))
+
+    ! Locals:
+    integer :: arrayIndex
+
+    do arrayIndex = 1, size(array)
+      isZero(arrayIndex) = utl_isZero_integer8(array(arrayIndex))
+    end do
+
+  end function utl_isZero_integer8Array
 end module utilities_mod
