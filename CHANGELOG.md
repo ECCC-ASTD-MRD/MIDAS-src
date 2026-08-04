@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Fixed
 
+ * Avoid a division by zero in routine `ssbg_bgCheckSSMIS` (#1201 and !1118)
  * Fixed the script 'midas.version-find_most_recent_reachable_tag'
    which was not finding the correct version identificator once in a
    while (#1198 and !1117)
