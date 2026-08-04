@@ -74,7 +74,7 @@ else
                     echo "Do you want to erase everything and reinstall the suite? (Y,y,yes,YES,...)"
 	            read REPONSE_YES_OR_NO
 	            if [[ "${REPONSE_YES_OR_NO}" = [yY] ]] || [[ "${REPONSE_YES_OR_NO}" = [yY][eE][sS] || \
-		        "${REPONSE_YES_OR_NO}" = [oO] ]] || [[ "${REPONSE_YES_OR_NO}" = [oO][uU][iI] ]]; then
+		          "${REPONSE_YES_OR_NO}" = [oO] ]] || [[ "${REPONSE_YES_OR_NO}" = [oO][uU][iI] ]]; then
                         echo "The suite will be reinstalled"
                         break
                     else
@@ -96,7 +96,7 @@ else
 	        echo "Do you want to override this suite?"
 	        read REPONSE_YES_OR_NO
 	        if [[ "${REPONSE_YES_OR_NO}" = [yY] ]] || [[ "${REPONSE_YES_OR_NO}" = [yY][eE][sS] || \
-		    "${REPONSE_YES_OR_NO}" = [oO] ]] || [[ "${REPONSE_YES_OR_NO}" = [oO][uU][iI] ]]; then
+		      "${REPONSE_YES_OR_NO}" = [oO] ]] || [[ "${REPONSE_YES_OR_NO}" = [oO][uU][iI] ]]; then
 		    rm ~/.suites/${REPONSE}
 		    break
 	        else
@@ -110,7 +110,7 @@ else
 	    echo "Do you want to use that suite? (Y,y,yes,YES,...)"
 	    read REPONSE_YES_OR_NO
 	    if [[ "${REPONSE_YES_OR_NO}" = [yY] ]] || [[ "${REPONSE_YES_OR_NO}" = [yY][eE][sS] || \
-                "${REPONSE_YES_OR_NO}" = [oO] ]] || [[ "${REPONSE_YES_OR_NO}" = [oO][uU][iI] ]]; then
+                  "${REPONSE_YES_OR_NO}" = [oO] ]] || [[ "${REPONSE_YES_OR_NO}" = [oO][uU][iI] ]]; then
 	        echo "Then do:"
 	        echo "   cd ~/.suites/${REPONSE}"
 	        echo "   xflow"
@@ -125,7 +125,7 @@ else
 	    echo "The suite '~/.suites/${REPONSE}' will be created.  Please confirm (Y,y,yes,YES,...)"
 	    read REPONSE_YES_OR_NO
 	    if [[ "${REPONSE_YES_OR_NO}" = [yY] ]] || [[ "${REPONSE_YES_OR_NO}" = [yY][eE][sS] || \
-                "${REPONSE_YES_OR_NO}" = [oO] ]] || [[ "${REPONSE_YES_OR_NO}" = [oO][uU][iI] ]]; then
+                  "${REPONSE_YES_OR_NO}" = [oO] ]] || [[ "${REPONSE_YES_OR_NO}" = [oO][uU][iI] ]]; then
 	        break
 	    else
 	        echo
