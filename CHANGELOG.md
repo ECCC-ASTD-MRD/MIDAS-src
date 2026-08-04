@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Added
 
- * (Nothing yet)
+ * Addition of AMSR3 for the sea ice concentration analysis (#1200 and !1119)
 
 ### Changed
 
