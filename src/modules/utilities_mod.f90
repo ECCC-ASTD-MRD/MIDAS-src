@@ -25,7 +25,7 @@ module utilities_mod
   public :: utl_get_stringId, utl_get_Id
   public :: utl_reAllocate
   public :: utl_heapsort1d, utl_heapsort2d
-  public :: utl_isEqual, utl_isZero
+  public :: utl_isEqual, utl_isMissing, utl_isZero
   public :: utl_combineString, utl_splitString, utl_removeEmptyStrings
   public :: utl_stringArrayToIntegerArray, utl_parseColumns
   public :: utl_removeCharFromString
@@ -115,6 +115,10 @@ module utilities_mod
     module procedure utl_isMissing_real8
     module procedure utl_isMissing_integer
     module procedure utl_isMissing_integer8
+    module procedure utl_isMissing_real4Array
+    module procedure utl_isMissing_real8Array
+    module procedure utl_isMissing_integerArray
+    module procedure utl_isMissing_integer8Array
   end interface utl_isMissing
 
   ! For namelist reading
@@ -3260,4 +3264,100 @@ contains
     isMissing = scalar == MPC_missingValue_INT8
 
   end function utl_isMissing_integer8
+
+  !--------------------------------------------------------------------------
+  ! utl_isMissing_real4Array
+  !--------------------------------------------------------------------------
+  function utl_isMissing_real4Array(array) result(isMissing)
+    !
+    ! :Purpose: Checks if elements of a real(4) array are missing values.
+    !           It returns an array of logical values.
+    !
+    implicit none
+
+    ! Arguments:
+    real(4), intent(in) :: array(:) ! Array of real(4) values
+    ! Result:
+    logical :: isMissing(size(array))
+
+    ! Locals:
+    integer :: arrayIndex
+
+    do arrayIndex = 1, size(array)
+      isMissing(arrayIndex) = utl_isMissing_real4(array(arrayIndex))
+    end do
+
+  end function utl_isMissing_real4Array
+
+  !--------------------------------------------------------------------------
+  ! utl_isMissing_real8Array
+  !--------------------------------------------------------------------------
+  function utl_isMissing_real8Array(array) result(isMissing)
+    !
+    ! :Purpose: Checks if elements of a real(8) array are missing values.
+    !           It returns an array of logical values.
+    !
+    implicit none
+
+    ! Arguments:
+    real(8), intent(in) :: array(:) ! Array of real(8) values
+    ! Result:
+    logical :: isMissing(size(array))
+
+    ! Locals:
+    integer :: arrayIndex
+
+    do arrayIndex = 1, size(array)
+      isMissing(arrayIndex) = utl_isMissing_real8(array(arrayIndex))
+    end do
+
+  end function utl_isMissing_real8Array
+
+  !--------------------------------------------------------------------------
+  ! utl_isMissing_integerArray
+  !--------------------------------------------------------------------------
+  function utl_isMissing_integerArray(array) result(isMissing)
+    !
+    ! :Purpose: Checks if elements of an integer array are missing values.
+    !           It returns an array of logical values.
+    !
+    implicit none
+
+    ! Arguments:
+    integer, intent(in) :: array(:) ! Array of integer values
+    ! Result:
+    logical :: isMissing(size(array))
+
+    ! Locals:
+    integer :: arrayIndex
+
+    do arrayIndex = 1, size(array)
+      isMissing(arrayIndex) = utl_isMissing_integer(array(arrayIndex))
+    end do
+
+  end function utl_isMissing_integerArray
+
+  !--------------------------------------------------------------------------
+  ! utl_isMissing_integer8Array
+  !--------------------------------------------------------------------------
+  function utl_isMissing_integer8Array(array) result(isMissing)
+    !
+    ! :Purpose: Checks if elements of an integer(8) array are missing values.
+    !           It returns an array of logical values.
+    !
+    implicit none
+
+    ! Arguments:
+    integer(8), intent(in) :: array(:) ! Array of integer(8) values
+    ! Result:
+    logical :: isMissing(size(array))
+
+    ! Locals:
+    integer :: arrayIndex
+
+    do arrayIndex = 1, size(array)
+      isMissing(arrayIndex) = utl_isMissing_integer8(array(arrayIndex))
+    end do
+
+  end function utl_isMissing_integer8Array
 end module utilities_mod
