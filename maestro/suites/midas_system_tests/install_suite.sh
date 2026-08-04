@@ -156,7 +156,9 @@ if [ ! -f ${MIDAS_SUITE_LAUNCH_DIRECTORY}/abs.dot ]; then
         ## be generated.
         status=0
         cmake_listing=${TMPDIR}/cmake_install_suite_absdot.listing
-        ${__toplevel}/src/config.dot.sh --build-id resources --fresh --no-cd-build --no-show-instructions > ${cmake_listing} 2>&1 || status=1
+        ${__toplevel}/src/config.dot.sh --build-id resources                         \
+                                        --fresh --no-cd-build --no-show-instructions \
+                                        > ${cmake_listing} 2>&1 || status=1
         if [[ "${status}" -ne 0 ]]; then
             echo "install_suite.sh: There was an error while updating the 'abs.dot' file (see the listing ${cmake_listing})" >&2
             exit 1
