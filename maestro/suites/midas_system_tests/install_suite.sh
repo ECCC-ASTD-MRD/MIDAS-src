@@ -25,34 +25,6 @@ run_cmake() {
     fi
 } ## End of function 'run_cmake'
 
-# If it does not yet exist, set the 'resources/resources.def file',
-# which depends on '${TRUE_HOST}'
-if [ ! -f ${MIDAS_SUITE_LAUNCH_DIRECTORY}/resources/resources.def ]; then
-    run_cmake ${TMPDIR}/cmake_install_suite_resources.listing
-fi
-
-## Initialize the hosts list for the test suite
-. ${MIDAS_SUITE_LAUNCH_DIRECTORY}/set_machine_list.dot
-
-which maestro 1>/dev/null 2>&1 || {
-    SEQ_MAESTRO_SHORTCUT=${SEQ_MAESTRO_SHORTCUT:-". ssmuse-sh -d eccc/cmo/isst/maestro/20250808"}
-    ${SEQ_MAESTRO_SHORTCUT}
-}
-
-__rmnlib_version__=20260401-beta
-if [[ "${ORDENV_PLAT}" = rhel-8-icelake-64 ]]; then
-    __cmdiutils_version__=2.9
-elif [[ "${ORDENV_PLAT}" = rhel-9-graniterapids-64 ]]; then
-    __cmdiutils_version__=2.12
-else
-    echo "The platform '${ORDENV_PLAT}' is not supported.  Only 'rhel-8-icelake-64' and 'rhel-9-graniterapids-64' are!" >&2
-    exit 1
-fi
-which r.date      1>/dev/null 2>&1 || . r.load.dot    eccc/mrd/rpn/utils/${__rmnlib_version__}
-which clone_suite 1>/dev/null 2>&1 || . ssmuse-sh -d eccc/cmd/cmdi/utils/${__cmdiutils_version__}
-
-unset __rmnlib_version__ __cmdiutils_version__
-
 DEFAULT_SUITE_NAME=midas-$(git rev-parse --abbrev-ref HEAD | cut -d- -f1)
 
 if [ $# -ne 0 ]; then
@@ -160,6 +132,7 @@ if [ ! -f ${MIDAS_SUITE_LAUNCH_DIRECTORY}/abs.dot ]; then
     if [ -n "${MIDAS_ABS}" ]; then
         sed "s|@CMAKE_CURRENT_SOURCE_DIR@|${__toplevel}|;s|@CMAKE_INSTALL_PREFIX@|${MIDAS_ABS}|" ${MIDAS_SUITE_LAUNCH_DIRECTORY}/abs.dot.in > ${MIDAS_SUITE_LAUNCH_DIRECTORY}/abs.dot
     else
+        echo "Running CMake to know the install directory of the programs and generate the file '${MIDAS_SUITE_LAUNCH_DIRECTORY}/abs.dot'"
         run_cmake ${TMPDIR}/cmake_install_suite_absdot.listing
     fi ## End of 'else' associated to 'if [ -n "${MIDAS_ABS}" ]'
 fi ## End of 'if [ ! -f ${MIDAS_SUITE_LAUNCH_DIRECTORY}/abs.dot ]'
@@ -179,6 +152,35 @@ ln -s $PWD ~/.suites/${MIDAS_TESTS_SUITE}
 if [ -n "${MIDAS_MAKE_LINKS_MACHINE_LIST}" ]; then
     export MAKE_LINKS_MACHINE_LIST=${MIDAS_MAKE_LINKS_MACHINE_LIST}
 fi
+
+# If it does not yet exist, set the 'resources/resources.def file',
+# which depends on '${TRUE_HOST}'
+if [ ! -f ${MIDAS_SUITE_LAUNCH_DIRECTORY}/resources/resources.def ]; then
+    echo "Running CMake to generate the file '${MIDAS_SUITE_LAUNCH_DIRECTORY}/resources/resources.def'"
+    run_cmake ${TMPDIR}/cmake_install_suite_resources.listing
+fi
+
+## Initialize the hosts list for the test suite
+. ${MIDAS_SUITE_LAUNCH_DIRECTORY}/set_machine_list.dot
+
+which maestro 1>/dev/null 2>&1 || {
+    SEQ_MAESTRO_SHORTCUT=${SEQ_MAESTRO_SHORTCUT:-". ssmuse-sh -d eccc/cmo/isst/maestro/20250808"}
+    ${SEQ_MAESTRO_SHORTCUT}
+}
+
+__rmnlib_version__=20260401-beta
+if [[ "${ORDENV_PLAT}" = rhel-8-icelake-64 ]]; then
+    __cmdiutils_version__=2.9
+elif [[ "${ORDENV_PLAT}" = rhel-9-graniterapids-64 ]]; then
+    __cmdiutils_version__=2.12
+else
+    echo "The platform '${ORDENV_PLAT}' is not supported.  Only 'rhel-8-icelake-64' and 'rhel-9-graniterapids-64' are!" >&2
+    exit 1
+fi
+which r.date     1>/dev/null 2>&1 || . r.load.dot    eccc/mrd/rpn/utils/${__rmnlib_version__}
+which make_links 1>/dev/null 2>&1 || . ssmuse-sh -d eccc/cmd/cmdi/utils/${__cmdiutils_version__}
+
+unset __rmnlib_version__ __cmdiutils_version__
 
 export MAKE_LINKS_START_DATE=$(date +%Y%m%d000000)
 make_links ${MIDAS_TESTS_SUITE}
