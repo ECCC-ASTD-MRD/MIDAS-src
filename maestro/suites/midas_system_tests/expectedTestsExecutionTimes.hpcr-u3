@@ -34,6 +34,8 @@ Test Name, Mean, Stddev, Stddev/Mean, Min, Max, Number of cases
 /Tests/extractBmatrixFor1Dvar/globalBnmcLand 	145.715 15.1471 0.103951 117 250 1830
 /Tests/genCoeff/1day   107.783 45.3982 0.4212 85 374 1217
 /Tests/genCoeff/7days  554.491 21.2526 0.038328 519 668 456
+/Tests/isbaPseudo/global       10 10 1 4 4 1
+/Tests/isbaPseudo/lam          10 10 1 2 2 1
 /Tests/letkf/gem-h/24mem-gemh 	314.492 34.2724 0.108977 283 536 775
 /Tests/letkf/gem-h/24mem-gemp 	303.927 35.5999 0.117133 271 558 793
 /Tests/letkf/glb_10km 	627.874 161.334 0.256953 490 1570 294
