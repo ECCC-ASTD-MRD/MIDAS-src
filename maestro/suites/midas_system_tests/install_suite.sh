@@ -148,19 +148,23 @@ if [[ ${MIDAS_TESTS_SUITE} = */* ]]; then
 fi
 
 if [ ! -f ${MIDAS_SUITE_LAUNCH_DIRECTORY}/abs.dot ]; then
-    ## Run this command as a script since we only need the file
-    ## 'maestro/suites/midas_system_tests/abs.dot' to
-    ## be generated.
-    status=0
-    cmake_listing=${TMPDIR}/cmake_install_suite_absdot.listing
-    ${__toplevel}/src/config.dot.sh --build-id resources --fresh --no-cd-build --no-show-instructions > ${cmake_listing} 2>&1 || status=1
-    if [[ "${status}" -ne 0 ]]; then
-        echo "install_suite.sh: There was an error while updating the 'abs.dot' file (see the listing ${cmake_listing})" >&2
-        exit 1
+    if [ -n "${MIDAS_ABS}" ]; then
+        sed "s|@CMAKE_CURRENT_SOURCE_DIR@|${__toplevel}|;s|@CMAKE_INSTALL_PREFIX@|${MIDAS_ABS}|" ${MIDAS_SUITE_LAUNCH_DIRECTORY}/abs.dot.in > ${MIDAS_SUITE_LAUNCH_DIRECTORY}/abs.dot
     else
-        rm ${cmake_listing}
-    fi
-fi
+        ## Run this command as a script since we only need the file
+        ## 'maestro/suites/midas_system_tests/abs.dot' to
+        ## be generated.
+        status=0
+        cmake_listing=${TMPDIR}/cmake_install_suite_absdot.listing
+        ${__toplevel}/src/config.dot.sh --build-id resources --fresh --no-cd-build --no-show-instructions > ${cmake_listing} 2>&1 || status=1
+        if [[ "${status}" -ne 0 ]]; then
+            echo "install_suite.sh: There was an error while updating the 'abs.dot' file (see the listing ${cmake_listing})" >&2
+            exit 1
+        else
+            rm ${cmake_listing}
+        fi
+    fi ## End of 'else' associated to 'if [ -n "${MIDAS_ABS}" ]'
+fi ## End of 'if [ ! -f ${MIDAS_SUITE_LAUNCH_DIRECTORY}/abs.dot ]'
 
 if [ -n "${MIDAS_ABS}" ]; then
     . ./abs.dot

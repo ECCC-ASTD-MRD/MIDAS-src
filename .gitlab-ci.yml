@@ -25,7 +25,6 @@ midas_build:
     - MIDAS_COMPILE_DIR_MAIN=${MIDAS_ABS}/${version} MIDAS_ABS_LEAFDIR=./ ./midas_build
   artifacts:
     paths:
-      - maestro/suites/midas_system_tests/abs.dot
       - maestro/suites/midas_system_tests/resources/resources.def
     expire_in: 1 week
   only:
