@@ -30,7 +30,6 @@ midas_build:
   only:
     - main
     - v_4.1
-    - 1202-the-ci-job-midas_tests-should-find-the-path-to-programs-even-if-it-does-not-run-in-the-same
     - tags
   tags:
     - ${RUNNER_TAG}
@@ -47,7 +46,6 @@ createLamTemplateGrids_tests:
    only:
      - main
      - v_4.1
-     - 1202-the-ci-job-midas_tests-should-find-the-path-to-programs-even-if-it-does-not-run-in-the-same
      - tags
    tags:
      - ${RUNNER_TAG}
@@ -64,7 +62,6 @@ monitor_tests:
    only:
      - main
      - v_4.1
-     - 1202-the-ci-job-midas_tests-should-find-the-path-to-programs-even-if-it-does-not-run-in-the-same
      - tags
    tags:
      - ${RUNNER_TAG}
@@ -133,7 +130,6 @@ midas_tests:
    only:
      - main
      - v_4.1
-     - 1202-the-ci-job-midas_tests-should-find-the-path-to-programs-even-if-it-does-not-run-in-the-same
      - tags
    tags:
      - ${RUNNER_TAG}
@@ -149,7 +145,6 @@ findTrials_tests:
    only:
      - main
      - v_4.1
-     - 1202-the-ci-job-midas_tests-should-find-the-path-to-programs-even-if-it-does-not-run-in-the-same
      - tags
    tags:
      - ${RUNNER_TAG}
@@ -165,7 +160,6 @@ topoFinder_tests:
    only:
      - main
      - v_4.1
-     - 1202-the-ci-job-midas_tests-should-find-the-path-to-programs-even-if-it-does-not-run-in-the-same
      - tags
    tags:
      - ${RUNNER_TAG}
@@ -181,7 +175,6 @@ isFileInList_tests:
    only:
      - main
      - v_4.1
-     - 1202-the-ci-job-midas_tests-should-find-the-path-to-programs-even-if-it-does-not-run-in-the-same
      - tags
    tags:
      - ${RUNNER_TAG}
@@ -202,7 +195,6 @@ timingTool_tests:
     only:
       - main
       - v_4.1
-      - 1202-the-ci-job-midas_tests-should-find-the-path-to-programs-even-if-it-does-not-run-in-the-same
       - tags
     tags:
       - ${RUNNER_TAG}
@@ -219,7 +211,6 @@ clean_midas_abs:
    only:
      - main
      - v_4.1
-     - 1202-the-ci-job-midas_tests-should-find-the-path-to-programs-even-if-it-does-not-run-in-the-same
      - tags
    tags:
      - ${RUNNER_TAG}
@@ -240,7 +231,6 @@ doc_sphinx:
    only:
      - main
      - v_4.1
-     - 1202-the-ci-job-midas_tests-should-find-the-path-to-programs-even-if-it-does-not-run-in-the-same
      - tags
    tags:
      - ${RUNNER_TAG}
