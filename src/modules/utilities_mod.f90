@@ -620,20 +620,20 @@ contains
                ink,inbits,idatyp2, kip1s(jlev),iip2, iip3, &
                cltypvar,clnomvar,cletiket,clgrtyp2, iig12, iig22,iig32 &
                ,iig42,iswa,ilng,idltf,iubc,iextra1, iextra2, iextra3)
-          llflag = (llflag.and.(idateo.eq.idateo2.or.idateo.eq.MPC_missingValue_INT))
-          llflag = (llflag.and.(ideet.eq.ideet2.or.ideet.eq.MPC_missingValue_INT))
-          llflag = (llflag.and.(inpas.eq.inpas2.or.inpas.eq.MPC_missingValue_INT))
+          llflag = (llflag .and. (idateo .eq. idateo2 .or. utl_isMissing(idateo)))
+          llflag = (llflag .and. (ideet .eq. ideet2 .or. utl_isMissing(ideet)))
+          llflag = (llflag .and. (inpas .eq. inpas2 .or. utl_isMissing(inpas)))
           !          llflag = (llflag.and.(cdetiket.eq.cletiket.or.cdetiket.eq.
           !     &         '-9999999'))
-          llflag = (llflag.and.(clgrtyp.eq.clgrtyp2.or.clgrtyp.eq.'-'))
-          llflag = (llflag.and.(kip2.eq.iip2.or.kip2.eq.MPC_missingValue_INT))
-          llflag = (llflag.and.(kip3.eq.iip3.or.kip3.eq.MPC_missingValue_INT))
-          llflag = (llflag.and.(cdtypvar.eq.cltypvar.or.cdtypvar.eq.'-'))
-          llflag = (llflag.and.(idatyp.eq.idatyp2.or.idatyp.eq.MPC_missingValue_INT))
-          llflag = (llflag.and.(iig1.eq.iig12.or.iig1.eq.MPC_missingValue_INT))
-          llflag = (llflag.and.(iig2.eq.iig22.or.iig2.eq.MPC_missingValue_INT))
-          llflag = (llflag.and.(iig3.eq.iig32.or.iig3.eq.MPC_missingValue_INT))
-          llflag = (llflag.and.(iig4.eq.iig42.or.iig4.eq.MPC_missingValue_INT))
+          llflag = (llflag .and. (clgrtyp .eq. clgrtyp2 .or. clgrtyp .eq. '-'))
+          llflag = (llflag .and. (kip2 .eq. iip2 .or. utl_isMissing(kip2)))
+          llflag = (llflag .and. (kip3 .eq. iip3 .or. utl_isMissing(kip3)))
+          llflag = (llflag .and. (cdtypvar .eq. cltypvar .or. cdtypvar .eq. '-'))
+          llflag = (llflag .and. (idatyp .eq. idatyp2 .or. utl_isMissing(idatyp)))
+          llflag = (llflag .and. (iig1 .eq. iig12 .or. utl_isMissing(iig1)))
+          llflag = (llflag .and. (iig2 .eq. iig22 .or. utl_isMissing(iig2)))
+          llflag = (llflag .and. (iig3 .eq. iig32 .or. utl_isMissing(iig3)))
+          llflag = (llflag .and. (iig4 .eq. iig42 .or. utl_isMissing(iig4)))
           if (llflag) then
              idateo = idateo2
              ideet = ideet2

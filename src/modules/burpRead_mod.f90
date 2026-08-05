@@ -20,6 +20,7 @@ module burpRead_mod
   use kdTree2_mod
   use codtyp_mod
   use timeCoord_mod
+  use utilities_mod
 
   implicit none
   save
@@ -853,7 +854,7 @@ contains
 
                  IFLAG =  BURP_Get_Tblval(Block_MAR_SFC_CP,NELE_IND = IND_ele_mar,NVAL_IND = 1, NT_IND = k)
                  OBSVA =  BURP_Get_Rval  (Block_OBS_SFC_CP,NELE_IND = IND_ele    ,NVAL_IND = 1, NT_IND = k)
-                 if (utl_isEqual(OBSVA, MPC_missingValue_R4) .and. iele /= ILEMU  .and. iele /= ILEMV ) cycle
+                 if (utl_isMissing(OBSVA) .and. iele /= ILEMU  .and. iele /= ILEMV ) cycle
 
                  if (OBSN > obs_numHeader(obsdat) ) then
                    write(*,*)  ' debordement  surface OBS_START=',OBS_START
@@ -1294,8 +1295,8 @@ contains
                   OBSVA =  BURP_Get_Rval  (Block_OBS_MUL_CP,NELE_IND = IND_ele    ,NVAL_IND = J, NT_IND = k)
                   !if( idtyp == 168 ) print * , ' bobossmi avant vcoord obsva    stnid =',  VCOORD,OBSVA,stnid
 
-                  if (utl_isEqual(VCOORD, MPC_missingValue_R4) ) CYCLE ELEMS
-                  if (utl_isEqual(OBSVA, MPC_missingValue_R4) .and. iele /= ILEMU  .and. iele /= ILEMV ) CYCLE ELEMS
+                  if (utl_isMissing(VCOORD) ) CYCLE ELEMS
+                  if (utl_isMissing(OBSVA) .and. iele /= ILEMU  .and. iele /= ILEMV ) CYCLE ELEMS
 
                   if (OBSN > obs_numHeader(obsdat)) write(*,*) ' debordement  altitude OBSN=',OBSN
                   if (OBSN > obs_numHeader(obsdat))  cycle
@@ -1353,7 +1354,7 @@ contains
                   KOBSN= KOBSN + 1
                   IND_ELE_stat  = BURP_Find_Element(BLOCK_OMA, ELEMENT=iele)
                   if (IND_ELE_stat==-1)call handle_error(IND_ELE_stat, "brpr_updateBurp: element not found in BLOCK_OMA")
-                  if  ( .not. utl_isEqual(OMA, MPC_missingValue_R4) ) then
+                  if  ( .not. utl_isMissing(OMA) ) then
                     OMA=OMA*convfact
                   end if
 
@@ -1377,7 +1378,7 @@ contains
                   SUM=SUM +1
                   IND_ELE_stat  = BURP_Find_Element(BLOCK_OMP, ELEMENT=iele)
                   if (IND_ELE_stat==-1)call handle_error(IND_ELE_stat, "element not found in BLOCK_OMP")
-                  if  ( .not. utl_isEqual(OMP, MPC_missingValue_R4) ) then
+                  if  ( .not. utl_isMissing(OMP) ) then
                     OMP=OMP*convfact
                   end if
                   call BURP_Set_Rval(  Block_OMP,  NELE_IND =IND_ele_stat ,NVAL_IND =j , NT_IND  = k , RVAL = OMP)
@@ -1795,7 +1796,7 @@ contains
         bItemList(:) = '***'
         copyOERblockFromInputFile = .true. ! legacy mode
         READ(utl_flnml,NML=NAMBURP_UPDATE)
-        if (BN_ITEMS /= MPC_missingValue_INT) then
+        if (.not. utl_isMissing(BN_ITEMS)) then
           call rti_abort('brpacma_nml: check namburp_update namelist section, you should remove BN_ITEMS')
         end if
         BN_ITEMS = 0
@@ -1823,12 +1824,12 @@ contains
       ! Locals:
       integer :: listIndex
 
-      if (numberElements /= MPC_missingValue_INT) then
+      if (.not. utl_isMissing(numberElements)) then
         call rti_abort('brpacma_nml: check '//trim(nml_section)//' namelist section, you should remove '//trim(variable))
       end if
       numberElements = 0
       do listIndex = 1, size(list)
-        if (list(listIndex) == MPC_missingValue_INT) exit
+        if ( utl_isMissing(list(listIndex)) ) exit
         numberElements = numberElements + 1
       end do
 
@@ -2807,7 +2808,7 @@ contains
                               &   NT_IND   = k, &
                               &   IOSTAT   = error)
                   call handle_error(error, "brpr_readBurp: BURP_Get_rval info_elepos")
-                  if  (utl_isEqual(RINFO(kl,k), MPC_missingValue_R4))  THEN
+                  if  (utl_isMissing(RINFO(kl,k)))  THEN
                     infot= BURP_Get_tblval(Block_in, &
                             &   NELE_IND = info_elepos, &
                             &   NVAL_IND = 1, &
@@ -3461,8 +3462,8 @@ contains
 
     L_EMISS = present( SURF_EMIS_opt )
     L_BCOR  = present( BiasCorrection_opt )
-    L_dataQcFlag2 = any(dataQcFlagLEV(:) /= MPC_missingValue_INT)
-    L_dataCloudFrac = any(dataCloudFracLEV(:) /= MPC_missingValue_INT)
+    L_dataQcFlag2 = .not. all( utl_isMissing(dataQcFlagLEV))
+    L_dataCloudFrac = .not. all(utl_isMissing(dataCloudFracLEV))
 
     NONELEV  =-1
     MISG=MPC_missingValue_R4
@@ -3522,7 +3523,7 @@ contains
            IF (NVAL == 1) THEN
               VCO=obs_vcoChemSfc ! Initializes as surface point measurement
               DO il = 1, NELE
-                 if ( .not. utl_isEqual(obsvalue(il,1), MPC_missingValue_R4) ) then
+                 if ( .not. utl_isMissing(obsvalue(il,1)) ) then
                     if (liste_ele(il) == 15198.OR.liste_ele(il) == 15009.OR. &
                         liste_ele(il) == 15020.OR.liste_ele(il) == 15021.OR. &
                         liste_ele(il) == 15024.OR.liste_ele(il) == 15200.OR. &
@@ -3563,8 +3564,8 @@ contains
         end if
         IFLAG = INT(qCflag(il,j))
 
-        if ( .not. utl_isEqual(obsv, real(MPC_missingValue_R4, pre_obsReal)) .and. &
-             .not. utl_isEqual(VCOORD, MPC_missingValue_R4) ) then
+        if ( .not. utl_isMissing(obsv) .and. &
+             .not. utl_isMissing(VCOORD) ) then
           count = count  + 1
           NLV= NLV +1
           IFLAG = IBCLR(IFLAG,12)
@@ -3596,7 +3597,7 @@ contains
              call obs_bodySet_i(obsdat,OBS_CLA,count,cloudFrac)
           end if
 
-          if ( .not. utl_isEqual(REMIS, real(MPC_missingValue_R8, pre_obsReal)) .and. FAMTYP == 'TO') THEN
+          if ( .not. utl_isMissing(REMIS) .and. FAMTYP == 'TO') THEN
             call obs_bodySet_r(obsdat,OBS_SEM,count,REMIS)
           else
             if ( FAMTYP == 'TO') then
@@ -3809,56 +3810,56 @@ contains
       SELECT CASE( liste_info(il) )
         CASE( 1007)
           RID_SAT=INFOV
-          IF (utl_isEqual(RID_SAT, MPC_missingValue_R4) ) THEN
+          IF (utl_isMissing(RID_SAT) ) THEN
             ID_SAT=0
           ELSE
             ID_SAT=NINT(RID_SAT)
           END IF
         CASE( 1033)
           RORIGIN_CENTRE=INFOV
-          IF (utl_isEqual(RORIGIN_CENTRE, MPC_missingValue_R4) ) THEN
+          IF (utl_isMissing(RORIGIN_CENTRE) ) THEN
             ORIGIN_CENTRE=0
           ELSE
             ORIGIN_CENTRE=NINT(RORIGIN_CENTRE)
           END IF
         CASE( 2048)
           RSENSOR = INFOV
-          if (utl_isEqual(RSENSOR, MPC_missingValue_R4) ) THEN
+          if (utl_isMissing(RSENSOR) ) THEN
             SENSOR = MPC_missingValue_INT
           ELSE
             SENSOR = NINT(RSENSOR)
           END IF
         CASE( 5040)
           RORBIT = INFOV
-          if (utl_isEqual(RORBIT, MPC_missingValue_R4) ) THEN
+          if (utl_isMissing(RORBIT) ) THEN
             ORBIT = MPC_missingValue_INT
           ELSE
             ORBIT = NINT(RORBIT)
           END IF
         CASE( 33078)
           RQCFLAG1 = INFOV
-          if (utl_isEqual(RQCFLAG1, MPC_missingValue_R4) ) THEN
+          if (utl_isMissing(RQCFLAG1) ) THEN
             QCFLAG1 = MPC_missingValue_INT
           ELSE
             QCFLAG1 = NINT(RQCFLAG1)
           END IF
         CASE( 33079)
           RQCFLAG2 = INFOV
-          if (utl_isEqual(RQCFLAG2, MPC_missingValue_R4) ) THEN
+          if (utl_isMissing(RQCFLAG2) ) THEN
             QCFLAG2 = MPC_missingValue_INT
           ELSE
             QCFLAG2 = NINT(RQCFLAG2)
           END IF
         CASE( 020029)
           RRAINFLAG = INFOV
-          if (utl_isEqual(RRAINFLAG, MPC_missingValue_R4) ) THEN
+          if (utl_isMissing(RRAINFLAG) ) THEN
             RAINFLAG = MPC_missingValue_INT
           ELSE
             RAINFLAG = NINT(RRAINFLAG)
           END IF
         CASE( 33080)
           RQCFLAG3 = INFOV
-          if (utl_isEqual(RQCFLAG3, MPC_missingValue_R4) ) THEN
+          if (utl_isMissing(RQCFLAG3) ) THEN
             QCFLAG3 = MPC_missingValue_INT
           ELSE
             QCFLAG3 = NINT(RQCFLAG3)
@@ -3866,40 +3867,40 @@ contains
 
         CASE( 2019)
           RINSTRUMENT = INFOV
-          if (utl_isEqual(RINSTRUMENT, MPC_missingValue_R4) ) THEN
+          if (utl_isMissing(RINSTRUMENT) ) THEN
             INSTRUMENT = 0
           ELSE
             INSTRUMENT = NINT(RINSTRUMENT)
           END IF
         CASE( 5043, 5045) !5045 for CriS, 5043 for the other instruments.
           RFOV = INFOV
-          if (utl_isEqual(RFOV, MPC_missingValue_R4) ) THEN
+          if (utl_isMissing(RFOV) ) THEN
             IFOV = 0
           ELSE
             IFOV = NINT(RFOV)
           END IF
         CASE( 7024)
           RZENITH = INFOV
-          if (utl_isEqual(RZENITH, real(MPC_missingValue_R8, pre_obsReal))) THEN
+          if (utl_isMissing(RZENITH)) THEN
             RZENITH = 90.
           END IF
         CASE( 7025)
           RSOLAR_ZENITH = INFOV
         CASE( 5021)
           RAZIMUTH=INFOV
-          if (utl_isEqual(RAZIMUTH, real(MPC_missingValue_R4, pre_obsReal)) ) THEN
+          if (utl_isMissing(RAZIMUTH) ) THEN
             RAZIMUTH = 0.
           END IF
         CASE( 33060)
           RIGQISFLAGQUAL=INFOV
-          if (utl_isEqual(RIGQISFLAGQUAL, MPC_missingValue_R4) )  then
+          if (utl_isMissing(RIGQISFLAGQUAL) )  then
             IGQISFLAGQUAL=0
           ELSE
             IGQISFLAGQUAL=NINT ( RIGQISFLAGQUAL )
           END IF
         CASE( 33062)
           RIGQISQUALINDEXLOC=INFOV
-          if (utl_isEqual(RIGQISQUALINDEXLOC, MPC_missingValue_R4) )  then
+          if (utl_isMissing(RIGQISQUALINDEXLOC) )  then
             IGQISQUALINDEXLOC=0
           ELSE
             IGQISQUALINDEXLOC=NINT ( RIGQISQUALINDEXLOC )
@@ -3908,19 +3909,19 @@ contains
           RSOLAR_AZIMUTH=INFOV
         CASE( 8012)
           RLAND_SEA=INFOV
-          if (utl_isEqual(RLAND_SEA, MPC_missingValue_R4) ) THEN
+          if (utl_isMissing(RLAND_SEA) ) THEN
             LAND_SEA=99
           ELSE
             LAND_SEA=NINT ( RLAND_SEA )
           END IF
         CASE( 13095)
           RIWV=INFOV
-          if (utl_isEqual(RIWV, MPC_missingValue_R4) ) THEN
+          if (utl_isMissing(RIWV) ) THEN
             RIWV=0.
           END IF
         CASE( 13039)
           RTERRAIN_TYPE=INFOV
-          if (utl_isEqual(RTERRAIN_TYPE, MPC_missingValue_R4) ) THEN
+          if (utl_isMissing(RTERRAIN_TYPE) ) THEN
             TERRAIN_TYPE=-1
           ELSE
             TERRAIN_TYPE=NINT ( RTERRAIN_TYPE )
@@ -3933,7 +3934,7 @@ contains
           RGEOID=INFOV
         CASE( 33039)
           RRO_QCFLAG=INFOV
-          if (utl_isEqual(RRO_QCFLAG, MPC_missingValue_R4) ) THEN
+          if (utl_isMissing(RRO_QCFLAG) ) THEN
             IRO_QCFLAG=MPC_missingValue_INT
           ELSE
             IRO_QCFLAG=NINT ( RRO_QCFLAG )
@@ -3941,7 +3942,7 @@ contains
         CASE( 08046)
           IF (trim(FAMTYP) == 'CH') THEN
              RCONSTITUENT=INFOV
-             IF (utl_isEqual(RCONSTITUENT, MPC_missingValue_R4)) THEN
+             IF (utl_isMissing(RCONSTITUENT)) THEN
                 call rti_abort('writeInfo: Missing 08046 element for the CH family.')
              ELSE
                 CONSTITUENT_TYPE=NINT(RCONSTITUENT)
@@ -3963,8 +3964,8 @@ contains
     !-------------------SPECIAL CASES--------------
 
     ! INSTRUMENT
-    IF ( SENSOR == MPC_missingValue_INT) then
-      IF ( INSTRUMENT == MPC_missingValue_INT) then
+    IF (utl_isMissing(SENSOR)) then
+      IF (utl_isMissing(INSTRUMENT)) then
         INSTRUMENT=0
       END IF
     ELSE
@@ -4703,12 +4704,12 @@ contains
                   ! siObs
                   val_r4 = real(obs_headElem_r(obsSpaceData, OBS_SIO, idata2),4)
                   call Insert_into_burp_r4(val_r4, ind13208, 1, tIndex, &
-                                           valueIsMissing=(utl_isEqual(val_r4, mpc_missingValue_r4)))
+                                           valueIsMissing=(utl_isMissing(val_r4)))
                   ! siFG
                   if (tvs_isInstrumAllskyHuAssim(tvs_getInstrumentId(codtyp_get_name(idatyp)))) then
                     val_r4 = real(obs_headElem_r(obsSpaceData, OBS_SIB, idata2),4)
                     call Insert_into_burp_r4(val_r4, indSiFG, 1, tIndex, &
-                                             valueIsMissing=(utl_isEqual(val_r4, mpc_missingValue_r4)))
+                                             valueIsMissing=(utl_isMissing(val_r4)))
                   end if
 
                   val = obs_headElem_i(obsSpaceData, OBS_STYP, idata2)
@@ -4786,12 +4787,12 @@ contains
                   ! siObs
                   val_r4 = real(obs_headElem_r(obsSpaceData, OBS_SIO, idata2),4)
                   call Insert_into_burp_r4(val_r4, ind13208, 1, tIndex, &
-                                           valueIsMissing=(utl_isEqual(val_r4, mpc_missingValue_r4)))
+                                           valueIsMissing=(utl_isMissing(val_r4)))
                   ! siFG
                   if (tvs_isInstrumAllskyHuAssim(tvs_getInstrumentId(codtyp_get_name(idatyp)))) then
                     val_r4 = real(obs_headElem_r(obsSpaceData, OBS_SIB, idata2),4)
                     call Insert_into_burp_r4(val_r4, indSiFG, 1, tIndex, &
-                                             valueIsMissing=(utl_isEqual(val_r4, mpc_missingValue_r4)))
+                                             valueIsMissing=(utl_isMissing(val_r4)))
                   end if
 
                   val = obs_headElem_i(obsSpaceData, OBS_STYP, idata2)
@@ -4949,12 +4950,12 @@ contains
                   ! siObs
                   val_r4 = real(obs_headElem_r(obsSpaceData, OBS_SIO, idata2),4)
                   call Insert_into_burp_r4(val_r4, ind13208, 1, tIndex, &
-                                           valueIsMissing=(utl_isEqual(val_r4, mpc_missingValue_r4)))
+                                           valueIsMissing=(utl_isMissing(val_r4)))
                   ! siFG
                   if (tvs_isInstrumAllskyHuAssim(tvs_getInstrumentId(codtyp_get_name(idatyp)))) then
                     val_r4 = real(obs_headElem_r(obsSpaceData, OBS_SIB, idata2),4)
                     call Insert_into_burp_r4(val_r4, indSiFG, 1, tIndex, &
-                                             valueIsMissing=(utl_isEqual(val_r4, mpc_missingValue_r4)))
+                                             valueIsMissing=(utl_isMissing(val_r4)))
                   end if
 
                   val_r4 = real(obs_headElem_r(obsSpaceData, OBS_IWV, idata2),4)
@@ -5104,12 +5105,12 @@ contains
                   ! siObs
                   val_r4 = real(obs_headElem_r(obsSpaceData, OBS_SIO, idata2),4)
                   call Insert_into_burp_r4(val_r4, ind13208, 1, tIndex, &
-                                           valueIsMissing=(utl_isEqual(val_r4, mpc_missingValue_r4)))
+                                           valueIsMissing=(utl_isMissing(val_r4)))
                   ! siFG
                   if (tvs_isInstrumAllskyHuAssim(tvs_getInstrumentId(codtyp_get_name(idatyp)))) then
                     val_r4 = real(obs_headElem_r(obsSpaceData, OBS_SIB, idata2),4)
                     call Insert_into_burp_r4(val_r4, indSiFG, 1, tIndex, &
-                                             valueIsMissing=(utl_isEqual(val_r4, mpc_missingValue_r4)))
+                                             valueIsMissing=(utl_isMissing(val_r4)))
                   end if
 
                   val = obs_headElem_i(obsSpaceData, OBS_STYP, idata2)

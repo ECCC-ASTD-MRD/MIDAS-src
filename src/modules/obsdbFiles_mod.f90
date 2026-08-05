@@ -116,7 +116,7 @@ contains
       read(nulfile, nml=namobsdb, iostat=ierr)
       if ( ierr /= 0 ) call rti_abort('readNml (odbf): Error reading namelist')
       ierr = fclos(nulfile)
-      if (numElemIdList /= MPC_missingValue_INT) then
+      if (.not. utl_isMissing(numElemIdList)) then
         call rti_abort('readNml (odbf): check namobsdb namelist section: numElemIdList should be removed')
       end if
       numElemIdList = 0
@@ -454,7 +454,7 @@ contains
     call mmpi_allReduce(validDate, validDateRecv, mmpi_max)
     call mmpi_allReduce(validTime, validTimeRecv, mmpi_max)
 
-    if (validDateRecv == MPC_missingValue_INT .or. validTimeRecv == MPC_missingValue_INT) then
+    if (utl_isMissing(validDateRecv) .or. utl_isMissing(validTimeRecv)) then
       call rti_abort('odbf_getDateStamp: Error in getting valid date and time!')
     end if
 
@@ -1266,7 +1266,7 @@ contains
         end if
 
         ! check if obs value is null/missing
-        if ( utl_isEqual(bodyValues(bodyTableIndex,bodyColumnIndexObsValueList(obsValueIndex)), MPC_missingValue_R8) ) then
+        if ( utl_isMissing(bodyValues(bodyTableIndex,bodyColumnIndexObsValueList(obsValueIndex))) ) then
           cycle obsValueIndex_loop
         end if
 
@@ -1446,9 +1446,9 @@ contains
 
         if ( instrument == 420 ) obsSat  = 784
         if ( codeType == 202 .and. instrument == 620 ) instrument = 2046
-        if ( sensor == MPC_missingValue_INT ) then
+        if ( utl_isMissing(sensor) ) then
           sensor = 0
-          if (instrument == MPC_missingValue_INT ) instrument = 0
+          if (utl_isMissing(instrument) ) instrument = 0
         else
           instrument = obsu_cvt_obs_instrum(sensor)
         end if
@@ -1461,7 +1461,7 @@ contains
         if (obs_columnActive_RB(obsdat, OBS_SEM)) then
           do bodyIndex = bodyIndexStart, bodyIndexEnd
             surfEmiss = obs_bodyElem_r(obsdat, OBS_SEM, bodyIndex)
-            if ( .not. utl_isEqual(surfEmiss, MPC_missingValue_R8) ) then
+            if ( .not. utl_isMissing(surfEmiss) ) then
               surfEmiss = surfEmiss * 0.01D0
             end if
             call obs_bodySet_r(obsdat, OBS_SEM, bodyIndex, surfEmiss)
@@ -1695,7 +1695,7 @@ contains
       read(utl_flnml, nml=namObsDbMIDASHeaderUpdate, iostat=ierr)
       if ( ierr /= 0 ) call rti_abort('odbf_insertInMidasHeaderTable: Error reading namelist')
       call rti_tmg_stop(181)
-      if ( numberUpdateItems /= MPC_missingValue_INT) then
+      if ( .not.utl_isMissing(numberUpdateItems)) then
         call rti_abort('odbf_insertInMidasHeaderTable: check namObsDbMIDASHeaderUpdate namelist section: numberUpdateItems should be removed')
       end if
       numberUpdateItems = 0
@@ -1832,7 +1832,7 @@ contains
           end if
         else
           updateValue_i = obs_headElem_i(obsdat, obsSpaceColIndexSource, headIndex)
-          if ( updateValue_i == mpc_missingValue_int ) then
+          if ( utl_isMissing(updateValue_i) ) then
             call fSQL_bind_param(stmt, PARAM_INDEX=columnParamIndex)  ! sql null values
           else
             call fSQL_bind_param(stmt, PARAM_INDEX=columnParamIndex, INT_VAR=updateValue_i)
@@ -1922,7 +1922,7 @@ contains
       read(utl_flnml, nml=namObsDbMIDASBodyUpdate, iostat=ierr)
       if ( ierr /= 0 ) call rti_abort('odbf_insertInMidasBodyTable: Error reading namelist')
       call rti_tmg_stop(181)
-      if (numberUpdateItems /=  MPC_missingValue_INT) then
+      if (.not.utl_isMissing(numberUpdateItems)) then
         call rti_abort('odbf_insertInMidasBodyTable: check namObsDbMIDASBodyUpdate namelist section: numberUpdateItems should be removed')
       end if
       numberUpdateItems = 0
@@ -2108,7 +2108,7 @@ contains
             end if
           else
             updateValue_i = obs_bodyElem_i(obsdat, obsSpaceColIndexSource, bodyIndex)
-            if ( updateValue_i == mpc_missingValue_int ) then
+            if ( utl_isMissing(updateValue_i) ) then
               call fSQL_bind_param(stmt, PARAM_INDEX=columnParamIndex)  ! sql null values
             else
               call fSQL_bind_param(stmt, PARAM_INDEX=columnParamIndex, INT_VAR=updateValue_i)

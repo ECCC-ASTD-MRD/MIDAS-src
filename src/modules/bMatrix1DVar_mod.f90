@@ -29,6 +29,7 @@ module bMatrix1DVar_mod
   use calcHeightAndPressure_mod
   use surfaceEmissivity_mod
   use linearAlgebra_mod
+  use utilities_mod
 
   implicit none
   save
@@ -158,7 +159,7 @@ contains
     if ( ierr /= 0 ) call rti_abort( 'bmat1D_bsetup: Error reading namelist' )
     if ( mmpi_myid == 0 ) write( *, nml = nambmat1D )
     call rti_tmg_stop(181)
-    if (numIncludeAnlVar /= MPC_missingValue_INT) then
+    if ( .not. utl_isMissing(numIncludeAnlVar) ) then
       call rti_abort('bmat1D_bsetup: check NAMBMAT1D namelist section: numIncludeAnlVar should be removed')
     end if
     numIncludeAnlVar = 0
@@ -170,7 +171,7 @@ contains
     allocate(bmat1D_includeAnlVar(bmat1D_numIncludeAnlVar))
     bmat1D_includeAnlVar(1:bmat1D_numIncludeAnlVar) = includeAnlVar(1:numIncludeAnlVar)
 
-    if (numExcludeVarScaling /= MPC_missingValue_INT) then
+    if ( .not. utl_isMissing(numExcludeVarScaling) ) then
       call rti_abort('bmat1D_bsetup: check NAMBMAT1D namelist section: numExcludeVarScaling should be removed')
     end if
     numExcludeVarScaling = 0
@@ -979,7 +980,7 @@ contains
       landSea = obs_headElem_i(obsSpaceData, OBS_STYP, headerIndex)
 
       ! Only include B-Matrix with specfied land sea mask
-      if (landSeaMask /= MPC_missingValue_INT) then
+      if ( .not. utl_isMissing(landSeaMask) ) then
         if (landSea /= landSeaMask) cycle COLUMN1
       end if
 
@@ -1012,7 +1013,7 @@ contains
         landSea = obs_headElem_i(obsSpaceData, OBS_STYP, headerIndex)
 
         ! Only include B-Matrix with specfied land sea mask
-        if (landSeaMask /= MPC_missingValue_INT) then
+        if ( .not. utl_isMissing(landSeaMask) ) then
           if (landSea /= landSeaMask) cycle COLUMN2
         end if
 
@@ -1050,7 +1051,7 @@ contains
         longitude = MPC_missingValue_R8
       end if
       if (mmpi_myId == 0) then
-        if (.not. utl_isEqual(latitude, MPC_missingValue_R8) .and. .not. utl_isEqual(longitude, MPC_missingValue_R8)) then
+        if (.not. utl_isMissing(latitude) .and. .not. utl_isMissing(longitude)) then
           outBmatrix(dumpedIndex, :, :) = bEns(columnIndex, :, :)
           outLats(dumpedIndex) = latitude
           outLons(dumpedIndex) = longitude
@@ -1059,7 +1060,7 @@ contains
           tag = 3 * taskIndex
           call mmpi_recv(latitude,  tag  , taskIndex)
           call mmpi_recv(longitude, tag+1, taskIndex)
-          if (.not. utl_isEqual(latitude, MPC_missingValue_R8) .and. .not. utl_isEqual(longitude, MPC_missingValue_R8)) then
+          if (.not. utl_isMissing(latitude) .and. .not. utl_isMissing(longitude)) then
             call mmpi_recv(tempoBmatrix(:,:), tag+2, taskIndex)
             globalDumpedIndex = dumpedIndex + obsOffset(taskIndex)
             outBmatrix(globalDumpedIndex, :, :) = tempoBmatrix(:, :)
@@ -1133,7 +1134,7 @@ contains
     bMatSqrtSeaTmp(:,:,:) = bMatSqrtSea(:,:,:)
 
     ! Inflate Emissivity Error if specified
-    if (.not. utl_isEqual(inflateEmissErr, MPC_missingValue_R8) .and. col_varExist(column, 'EMMW')) then
+    if (.not. utl_isMissing(inflateEmissErr) .and. col_varExist(column, 'EMMW')) then
 
       ! Get number of levels in the surface emssivity analysis variable
       nlevEmiss = col_getNumLev(column, 'OT', varname_opt = 'EMMW')
@@ -1283,7 +1284,7 @@ contains
     bMatSqrtEnsTmp(:,:,:) = bMatSqrtEns(:,:,:)
 
     ! Inflate emissivity error if specified
-    if (.not. utl_isEqual(inflateEmissErr, MPC_missingValue_R8) .and. col_varExist(column, 'EMMW')) then
+    if (.not. utl_isMissing(inflateEmissErr) .and. col_varExist(column, 'EMMW')) then
 
       ! Get number of levels in the surface emssivity analysis variable
       nlevEmiss = col_getNumLev(column, 'OT', varname_opt = 'EMMW')

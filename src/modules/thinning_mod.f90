@@ -1133,7 +1133,7 @@ contains
       end do
 
       ! Remove observation if not in codtyp list
-      if (obsCodtypIndex(obsIndex) == MPC_missingValue_INT) then
+      if (utl_isMissing(obsCodtypIndex(obsIndex))) then
         valid(obsIndex) = .false.
         numRemovedCodtyp = numRemovedCodtyp + 1
         cycle HEADER1
@@ -1827,7 +1827,7 @@ contains
       obsHeadDate(stationIndex)   = obs_headElem_i(obsdat,obs_hdd,headerIndex)
       obsHeadTime(stationIndex)   = obs_headElem_i(obsdat,obs_hdt,headerIndex)
       obsLaunchTime(stationIndex) = obs_headElem_i(obsdat,obs_lch,headerIndex)
-      if (obsLaunchTime(stationIndex) == mpc_missingValue_int) then
+      if (utl_isMissing(obsLaunchTime(stationIndex))) then
         obsLaunchTime(stationIndex) = obsHeadTime(stationIndex)
       end if
       obsType(stationIndex)      = obs_headElem_i(obsdat,obs_rtp,headerIndex)
@@ -1881,12 +1881,12 @@ contains
       call rti_tmg_start(181,'low-level--readNML')
       read(utl_flnml, nml=namgem, iostat=ierr)
       if (ierr /= 0) call rti_abort('thn_radiosonde: Error reading namgem namelist')
-      if (numlev /= MPC_missingValue_INT) then
+      if (.not.utl_isMissing(numlev)) then
         call rti_abort('thn_radiosonde: check NAMGEM namelist section: numlev should be removed')
       end if
       numlev = 0
       do levIndex = 1, maxNumLev
-        if ( utl_isEqual(vlev(levIndex),MPC_missingValue_R4) ) exit
+        if ( utl_isMissing(vlev(levIndex)) ) exit
         numlev = numlev + 1
       end do
       if (mmpi_myid == 0) write(*,nml=namgem)
@@ -2490,8 +2490,8 @@ contains
       if ( minDeltaP1 < 1.0 .and. minDeltaP2 < 1.0 ) then
         do varIndex = 2, 4, 2
 
-          if ( .not. (utl_isEqual(obsValues(varIndex,levStnIndex1),MPC_missingValue_R4) .or. &
-                      utl_isEqual(obsValues(varIndex,levStnIndex2),MPC_missingValue_R4)) ) then
+          if ( .not. ( utl_isMissing(obsValues(varIndex,levStnIndex1))  .or. &
+                       utl_isMissing(obsValues(varIndex,levStnIndex2)) )) then
             valSum = valSum + abs(obsValues(varIndex,levStnIndex1) - &
                                   obsValues(varIndex,levStnIndex2))
             numSum = numSum + 1
@@ -2610,7 +2610,7 @@ contains
             presLowerTacBufr(varIndex,raobFormatIndex) = 1000.0
             do levStnIndex = obsLevOffset(thisStationIndex)+1, &
                              obsLevOffset(thisStationIndex+1)
-              condition = .not. utl_isEqual(oMinusB(varIndex,levStnIndex),MPC_missingValue_R4) .and. &
+              condition = .not. utl_isMissing(oMinusB(varIndex,levStnIndex)) .and. &
                           .not. flg_flagIsOn('OR',obsFlags(varIndex,levStnIndex), &
                                              fullSetOfRejectFlags)
               if ( condition ) then
@@ -2626,7 +2626,7 @@ contains
 
               do levStnIndex2 = levStnIndex+1, obsLevOffset(thisStationIndex+1)
 
-                condition = .not. utl_isEqual(oMinusB(varIndex,levStnIndex2),MPC_missingValue_R4) .and. &
+                condition = .not. utl_isMissing(oMinusB(varIndex,levStnIndex2)) .and. &
                             .not. flg_flagIsOn('OR',obsFlags(varIndex,levStnIndex2), &
                                                fullSetOfRejectFlags)
                 if ( condition ) then
@@ -2668,7 +2668,7 @@ contains
             do levStnIndex = obsLevOffset(thisStationIndex)+1, &
                              obsLevOffset(thisStationIndex+1)
 
-              condition = .not. utl_isEqual(oMinusB(varIndex,levStnIndex),MPC_missingValue_R4) .and. &
+              condition = .not. utl_isMissing(oMinusB(varIndex,levStnIndex)) .and. &
                           .not. flg_flagIsOn('OR',obsFlags(varIndex,levStnIndex), &
                                              fullSetOfRejectFlags)
               if ( condition ) then
@@ -2686,7 +2686,7 @@ contains
 
               do levStnIndex2 = levStnIndex+1, obsLevOffset(thisStationIndex+1)
 
-                condition = .not. utl_isEqual(oMinusB(varIndex,levStnIndex2),MPC_missingValue_R4) .and. &
+                condition = .not. utl_isMissing(oMinusB(varIndex,levStnIndex2)) .and. &
                             .not. flg_flagIsOn('OR',obsFlags(varIndex,levStnIndex2), &
                                                fullSetOfRejectFlags)
                 if ( condition ) then
@@ -4830,7 +4830,7 @@ contains
       if (ierr /= 0) call rti_abort('thn_aircraftByBoxes: Error reading namgem namelist')
       if (mmpi_myid == 0) write(*,nml=namgem)
       call rti_tmg_stop(181)
-      if (numlev /= MPC_missingValue_INT) then
+      if (.not.utl_isMissing(numlev)) then
         call rti_abort('thn_aircraftByBoxes: check NAMGEM namelist section: numlev should be removed')
       end if
       numlev = 0
@@ -9171,7 +9171,7 @@ contains
 
     OBS_LOOP: do obsIndex = 1, numHeaderMpi
 
-      if ( timePenaltyMpi(obsIndex) == MPC_missingValue_INT ) cycle OBS_LOOP
+      if ( utl_isMissing(timePenaltyMpi(obsIndex)) ) cycle OBS_LOOP
 
       obsIndexSorted = obsIndexesSorted(obsIndex)
 

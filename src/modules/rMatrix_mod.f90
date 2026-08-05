@@ -569,25 +569,25 @@ contains
       sensorIndex = tvs_lsensor(headerIndex)
 
       ! Exclude observations with land sea mask
-      if (rmat_estLandSeaExcl /= mpc_missingvalue_int .and. &
+      if (.not. utl_isMissing(rmat_estLandSeaExcl) .and. &
           obs_headElem_i(obsSpaceData, OBS_STYP, headerIndex) == rmat_estLandSeaExcl) then
         cycle HEADER1
       end if
 
       ! Exclude observations with elevation greater than rmat_estElevMax
-      if (.not. utl_isEqual(rmat_estElevMax, mpc_missingvalue_r8) .and. &
+      if (.not. utl_isMissing(rmat_estElevMax) .and. &
           obs_headElem_r(obsspacedata, OBS_ELEV, headerIndex) > rmat_estElevMax) then
         cycle HEADER1
       end if
 
       ! Max latitude criteria
-      if (.not. utl_isEqual(rmat_estLatMax, mpc_missingvalue_r8) .and. &
+      if (.not. utl_isMissing(rmat_estLatMax) .and. &
           obs_headElem_r(obsspacedata, OBS_LAT, headerIndex) * MPC_DEGREES_PER_RADIAN_R8 > rmat_estLatMax) then
         cycle HEADER1
       end if
 
       ! Min latitude criteria
-      if (.not. utl_isEqual(rmat_estLatMin, mpc_missingvalue_r8) .and. &
+      if (.not. utl_isMissing(rmat_estLatMin) .and. &
           obs_headElem_r(obsspacedata, OBS_LAT, headerIndex) * MPC_DEGREES_PER_RADIAN_R8 < rmat_estLatMin) then
         cycle HEADER1
       end if

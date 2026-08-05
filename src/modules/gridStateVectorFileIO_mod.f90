@@ -1721,25 +1721,25 @@ module gridStateVectorFileIO_mod
     end if
 
     ! initialization of parameters for writing to file
-    if (statevector%dateOriginList(stepIndex) /= mpc_missingValue_int) then
+    if (.not. utl_isMissing(statevector%dateOriginList(stepIndex))) then
       fstRecords(:)%dateo = statevector%dateOriginList(stepIndex)
     else
       fstRecords(:)%dateo  = statevector%dateStampList(stepIndex)
     end if
 
-    if (statevector%deet /= mpc_missingValue_int) then
+    if (.not. utl_isMissing(statevector%deet)) then
       fstRecords(:)%deet = statevector%deet
     else
       fstRecords(:)%deet = 0
     end if
 
-    if (statevector%npasList(stepIndex) /= mpc_missingValue_int) then
+    if (.not. utl_isMissing(statevector%npasList(stepIndex))) then
       fstRecords(:)%npas = statevector%npasList(stepIndex)
     else
       fstRecords(:)%npas = 0
     end if
 
-    if (statevector%ip2List(stepIndex) /= mpc_missingValue_int) then
+    if (.not. utl_isMissing(statevector%ip2List(stepIndex))) then
       fstRecords(:)%ip2 = statevector%ip2List(stepIndex)
     else
       fstRecords(:)%ip2 = 0

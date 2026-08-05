@@ -283,7 +283,7 @@ program midas_dfs
 
   ! Longitudes in ObsSpaceData are positives
   do obsIndex = 1, nObsMax
-    if ( utl_isEqual(lonList(obsindex),MPC_missingValue_R8) ) cycle
+    if ( utl_isMissing(lonList(obsindex)) ) cycle
     if (lonList(obsIndex) < 0. ) lonList(obsIndex) = lonList(obsIndex) + 360.d0
   end do
 
@@ -291,7 +291,7 @@ program midas_dfs
 
   nLevelsDfs = 0
   do levelIndex = 1, tvs_maxNumberOfChannels
-    if (vCoordList(levelIndex) == MPC_missingValue_INT) exit
+    if (utl_isMissing(vCoordList(levelIndex))) exit
     nLevelsDfs = nLevelsDfs + 1
   end do
 
@@ -301,11 +301,11 @@ program midas_dfs
     call rti_abort('midas-dfs: DFS-based channel selection does not make sense for families other than TO !')
   end if
 
-  selectSpecificObservationsFromList = .not. all( utl_isEqual(latList(:),   MPC_missingValue_R8) .and. &
-                                                  utl_isEqual(lonList(:),   MPC_missingValue_R8) .and. &
-                                                  utl_isEqual(satZenList(:),MPC_missingValue_R8) .and. &
-                                                              dayList(:) == MPC_missingValue_INT .and. &
-                                                             timeList(:) == MPC_missingValue_INT)
+  selectSpecificObservationsFromList = .not. all( utl_isMissing(latList(:))    .and. &
+                                                  utl_isMissing(lonList(:))    .and. &
+                                                  utl_isMissing(satZenList(:)) .and. &
+                                                  utl_isMissing(dayList(:))    .and. &
+                                                  utl_isMissing(timeList(:)) )
   call dfs_setup('VAR') ! obsColumnMode
 
   ! Reading trials
@@ -669,7 +669,7 @@ contains
             call obs_bodySet_r(obsSpaceData, OBS_WORK, bodyIndex2, 0.d0)
           end do
           headerIndex = headerIndexList(obsIndex)
-          if (headerIndex /= MPC_missingValue_INT) then
+          if (.not.utl_isMissing(headerIndex)) then
             bodyIndex1 = bodyIndexList(obsIndex,channelIndex1)
             call obs_bodySet_r(obsSpaceData, OBS_WORK, bodyIndex1, 1.d0)
           end if
@@ -677,7 +677,7 @@ contains
 
           do channelIndex2 = 1, maxCountChannelMpi
             bodyIndex2 = bodyIndexList(obsIndex,channelIndex2)
-            if (bodyIndex2 /= MPC_missingValue_INT) then !useless ?
+            if (.not.utl_isMissing(bodyIndex2)) then !useless ?
               HBHtMatrix(channelIndex1,channelIndex2) = obs_bodyElem_r(obsSpaceData, OBS_WORK, bodyIndex2)
             end if
           end do
@@ -687,7 +687,7 @@ contains
 
         headerObs = ''
         dfs = 0.d0
-        if (headerIndex /= MPC_missingValue_INT) then
+        if (.not.utl_isMissing(headerIndex)) then
           dfsCount = dfsCount + 1
           call createHeaderString(obsSpaceData, headerIndex, familyType, headerObs)
 
@@ -795,7 +795,7 @@ contains
       mpiTaskLoop:do procIndex = 1, mmpi_nprocs
         observationLoop2:do obsIndex = 1, maxCountObsMpi
           headerIndex = headerIndexListMpi(obsIndex,procIndex)
-          if (headerIndex == MPC_missingValue_INT) cycle
+          if (utl_isMissing(headerIndex)) cycle
           taskIndex = procIndex - 1
           channelLoop2:do channelIndex1 = 1, maxCountChannelMpi
             bodyIndex1 = bodyIndexListMpi(obsIndex,channelIndex1,procIndex)
@@ -809,7 +809,7 @@ contains
 
             do channelIndex2 = 1, maxCountChannelMpi
               bodyIndex2 = bodyIndexListMpi(obsIndex,channelIndex2,procIndex)
-              if (mmpi_myId == taskIndex .and. bodyIndex2 /= MPC_missingValue_INT) then
+              if (mmpi_myId == taskIndex .and. .not.utl_isMissing(bodyIndex2)) then
                 HBHtMatrix(channelIndex1,channelIndex2) = obs_bodyElem_r(obsSpaceData, OBS_WORK, bodyIndex2)
               end if
             end do
@@ -1190,35 +1190,35 @@ contains
           definedConditions = 0
           satisfiedConditions = 0
 
-          if (.not. utl_isEqual(latitudes(obsindex),MPC_missingValue_R8) ) then
+          if (.not. utl_isMissing(latList(obsindex)) ) then
             definedConditions =  definedConditions + 1
 
             if (abs(latitudes(obsIndex)-latitude(1)) < epsilon) &
                 satisfiedConditions = satisfiedConditions + 1
           end if
 
-          if (.not. utl_isEqual(longitudes(obsindex),MPC_missingValue_R8) ) then
+          if (.not. utl_isMissing(lonList(obsindex)) ) then
             definedConditions =  definedConditions + 1
 
             if (abs(longitudes(obsIndex)-longitude(1)) < epsilon) &
                 satisfiedConditions = satisfiedConditions + 1
           end if
 
-          if (.not. utl_isEqual(satZens(obsindex),MPC_missingValue_R8) ) then
+          if (.not. utl_isMissing(satZenList(obsindex)) ) then
             definedConditions =  definedConditions + 1
 
             if (abs(satZens(obsIndex)-satelliteZenithAngle) < epsilon) &
                 satisfiedConditions = satisfiedConditions + 1
           end if
 
-          if (dates(obsindex) /= MPC_missingValue_INT) then
+          if (.not.utl_isMissing(dayList(obsindex))) then
             definedConditions =  definedConditions + 1
 
             if (dates(obsIndex) == date) &
                 satisfiedConditions = satisfiedConditions + 1
           end if
 
-          if (times(obsindex) /= MPC_missingValue_INT) then
+          if (.not.utl_isMissing(timeList(obsindex))) then
              definedConditions =  definedConditions + 1
              if (times(obsIndex) == hour) &
                   satisfiedConditions = satisfiedConditions + 1

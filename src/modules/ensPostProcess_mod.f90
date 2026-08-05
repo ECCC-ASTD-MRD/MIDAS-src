@@ -240,7 +240,7 @@ contains
     call rti_tmg_stop(181)
 
     !- Set numBits2D if it does not appear in the namelist
-    if (numBits2D == MPC_missingValue_INT) then
+    if (utl_isMissing(numBits2D)) then
       numBits2D = numBits
     end if
 
@@ -454,7 +454,7 @@ contains
       !- Apply random additive inflation, if requested
       if (alphaRandomPert > 0.0D0) then
         ! If namelist value is MPC_missingValue_INT, set random seed using the date (as in standard EnKF)
-        if (randomSeed == MPC_missingValue_INT) then
+        if (utl_isMissing(randomSeed)) then
           dateStamp = tim_getDateStamp()
           call tim_dateStampToYYYYMMDDHH(dateStamp, datePrint, timePrint)
           timePrint = timePrint/1000000
@@ -496,7 +496,7 @@ contains
         ! Apply random additive inflation to sub-sampled ensemble, if requested
         if (alphaRandomPertSubSample > 0.0D0) then
           ! If namelist value is MPC_missingValue_INT, set random seed using the date (as in standard EnKF)
-          if (randomSeed == MPC_missingValue_INT) then
+          if (utl_isMissing(randomSeed)) then
             dateStamp = tim_getDateStamp()
             call tim_dateStampToYYYYMMDDHH(dateStamp, datePrint, timePrint)
             timePrint = timePrint/1000000

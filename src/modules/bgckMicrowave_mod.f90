@@ -1257,7 +1257,7 @@ contains
     bodyIndexBeg = obs_headElem_i(obsSpaceData, OBS_RLN, headerIndex)
     bodyIndexEnd = bodyIndexBeg + obs_headElem_i(obsSpaceData, OBS_NLV, headerIndex) - 1
 
-    if ( .not. utl_isEqual(scatIndexOverWaterObs, MPC_missingValue_R8) ) then
+    if ( .not. utl_isMissing(scatIndexOverWaterObs) ) then
       if (landQualifierIndice  == 1 .and. terrainTypeIndice /= 0 .and. &
           scatIndexOverWaterObs > ZSEUILSCAT) then
         BODY: do bodyIndex = bodyIndexBeg, bodyIndexEnd
@@ -1340,7 +1340,7 @@ contains
 
     if (landQualifierIndice == 1) then
       if (mwbg_modelInterpSeaIce > 0.01d0) then ! sea ice
-        if (.not. utl_isEqual(scatIndexOverWaterObs, MPC_missingValue_R8) .and. scatIndexOverWaterObs > ZSEUILSCATICE) then
+        if (.not. utl_isMissing(scatIndexOverWaterObs) .and. scatIndexOverWaterObs > ZSEUILSCATICE) then
           FULLREJCT = .TRUE.
         end if
       else                                    ! sea
@@ -1350,12 +1350,12 @@ contains
           scatwObsFGaveraged = 0.5d0 * (scatIndexOverWaterObs + scatIndexOverWaterFG)
           scatwUsedForQC = scatwObsFGaveraged
           scatwUsedForQcThresh = mwbg_maxSiOverWaterThreshold
-          cldPredMissing = (utl_isEqual(scatIndexOverWaterObs, MPC_missingValue_R8) .or. &
-                            utl_isEqual(scatIndexOverWaterFG, MPC_missingValue_R8))
+          cldPredMissing = (utl_isMissing(scatIndexOverWaterObs) .or. &
+                            utl_isMissing(scatIndexOverWaterFG))
         else
           scatwUsedForQC = scatIndexOverWaterObs
           scatwUsedForQcThresh = ZSEUILSCATW
-          cldPredMissing = (utl_isEqual(scatIndexOverWaterObs, MPC_missingValue_R8))
+          cldPredMissing = (utl_isMissing(scatIndexOverWaterObs))
         end if
 
         if (cldPredMissing .and. mwbg_rejectWhenSiMissing) then
@@ -1426,8 +1426,8 @@ contains
 
     if (tvs_mwAllskyAssim .and. landQualifierIndice == 1) then
       scatwObsFGaveraged = 0.5d0 * (scatIndexOverWaterObs + scatIndexOverWaterFG)
-      cldPredMissing = (utl_isEqual(scatIndexOverWaterObs, MPC_missingValue_R8) .or. &
-                        utl_isEqual(scatIndexOverWaterFG, MPC_missingValue_R8))
+      cldPredMissing = (utl_isMissing(scatIndexOverWaterObs) .or. &
+                        utl_isMissing(scatIndexOverWaterFG))
 
       ! In all-sky mode, reject observations over sea if:
       !   - scatwObsFGaveraged can not be computed.
@@ -1522,7 +1522,7 @@ contains
 
       if (.not. utl_isEqual(ompTb, mwbg_realMissing) .and. &
           ABS(ompTb) >= XCHECKVAL .and. &
-          .not. utl_isEqual(sigmaObsErrUsed, MPC_missingValue_R8)) then
+          .not. utl_isMissing(sigmaObsErrUsed)) then
         mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
         call flg_setFlag(obsSpaceData, bodyIndex, [flg_09rejBgck,flg_16rejOmP])
         rejectionCodArray(testIndex,obsChanNum,sensorIndex) = &
@@ -1628,8 +1628,8 @@ contains
         errThresh1 = oer_errThreshAllsky(obsChanNum,sensorIndex,1)
         errThresh2 = oer_errThreshAllsky(obsChanNum,sensorIndex,2)
         scatwObsFGaveraged = 0.5 * (scatIndexOverWaterObs + scatIndexOverWaterFG)
-        if (utl_isEqual(scatIndexOverWaterObs, MPC_missingValue_R8) .or. &
-            utl_isEqual(scatIndexOverWaterFG, MPC_missingValue_R8)) then
+        if (utl_isMissing(scatIndexOverWaterObs) .or. &
+            utl_isMissing(scatIndexOverWaterFG)) then
           sigmaObsErrUsed = MPC_missingValue_R8
         else
           sigmaObsErrUsed = calcStateDepObsErr(siThresh1, siThresh2, errThresh1, errThresh2, &
@@ -1643,7 +1643,7 @@ contains
       XCHECKVAL = mwbg_rogueFactor(obsChanNum) * sigmaObsErrUsed
       if (.not. utl_isEqual(ompTb, mwbg_realMissing) .and. &
           abs(ompTb) >= XCHECKVAL .and. &
-          .not. utl_isEqual(sigmaObsErrUsed, MPC_missingValue_R8)) then
+          .not. utl_isMissing(sigmaObsErrUsed)) then
         mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
         call flg_setFlag(obsSpaceData, bodyIndex, [flg_09rejBgck,flg_16rejOmP])
         rejectionCodArray(testIndex,obsChanNum,sensorIndex) = &
@@ -3181,8 +3181,8 @@ contains
         ! all-sky HU
         else if (chanIsAllskyHu) then
           scatwObsFGaveraged = 0.5 * (scatIndexOverWaterObs + scatIndexOverWaterFG)
-          if (utl_isEqual(scatIndexOverWaterObs, MPC_missingValue_R8) .or. &
-              utl_isEqual(scatIndexOverWaterFG, MPC_missingValue_R8)) then
+          if (utl_isMissing(scatIndexOverWaterObs) .or. &
+              utl_isMissing(scatIndexOverWaterFG)) then
             sigmaObsErrUsed = MPC_missingValue_R8
           else
             sigmaObsErrUsed = calcStateDepObsErr(cldPredThresh1, cldPredThresh2, errThresh1, errThresh2, &
@@ -3199,7 +3199,7 @@ contains
       ompTb = obs_bodyElem_r(obsSpaceData, OBS_OMP, bodyIndex)
 
       if (.not. utl_isEqual(ompTb, mwbg_realMissing) .and. ABS(ompTb) >= XCHECKVAL .and. &
-          .not. utl_isEqual(sigmaObsErrUsed, MPC_missingValue_R8)) then
+          .not. utl_isMissing(sigmaObsErrUsed)) then
         mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
         call flg_setFlag(obsSpaceData, bodyIndex, [flg_09rejBgck,flg_16rejOmP])
         rejectionCodArray(testIndex,obsChanNum,sensorIndex) =  &
@@ -3357,8 +3357,8 @@ contains
         errThresh2 = oer_errThreshAllsky(obsChanNum,sensorIndex,2)
 
         scatwObsFGaveraged = 0.5 * (scatIndexOverWaterObs + scatIndexOverWaterFG)
-        if (utl_isEqual(scatIndexOverWaterObs, MPC_missingValue_R8) .or. &
-            utl_isEqual(scatIndexOverWaterFG, MPC_missingValue_R8)) then
+        if (utl_isMissing(scatIndexOverWaterObs) .or. &
+            utl_isMissing(scatIndexOverWaterFG)) then
           sigmaObsErrUsed = MPC_missingValue_R8
         else
           sigmaObsErrUsed = calcStateDepObsErr(cldPredThresh1, cldPredThresh2, errThresh1, errThresh2, &
@@ -3374,7 +3374,7 @@ contains
       ompTb = obs_bodyElem_r(obsSpaceData, OBS_OMP, bodyIndex)
 
       if (.not. utl_isEqual(ompTb, mwbg_realMissing) .and. ABS(ompTb) >= XCHECKVAL .and. &
-          .not. utl_isEqual(sigmaObsErrUsed, MPC_missingValue_R8)) then
+          .not. utl_isMissing(sigmaObsErrUsed)) then
         mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
         call flg_setFlag(obsSpaceData, bodyIndex, [flg_09rejBgck,flg_16rejOmP])
 
@@ -6069,7 +6069,7 @@ contains
           lflagchn(16:22) = .true.
         end if
 
-        if (instrumentIsAllskyHu .and. utl_isEqual(scatIndexOverWaterObs, MPC_missingValue_R8)) then
+        if (instrumentIsAllskyHu .and. utl_isMissing(scatIndexOverWaterObs)) then
           lflagchn(17:22) = .true.
         end if
 
@@ -6133,8 +6133,8 @@ contains
       end if
       if (instrumentIsAllskyHu .and. waterobs .and. channelIndex /= 0 .and. &
           (obsTooCloudy .or. &
-           utl_isEqual(scatIndexOverWaterObs, MPC_missingValue_R8) .or. &
-           utl_isEqual(scatIndexOverWaterFG, MPC_missingValue_R8))) then
+           utl_isMissing(scatIndexOverWaterObs) .or. &
+           utl_isMissing(scatIndexOverWaterFG))) then
         call flg_setFlag(obsSpaceData, bodyIndex, flg_23cloudyObs)
       end if
 
@@ -6361,8 +6361,8 @@ contains
       channelIndex = utl_findloc(mwbg_chanIgnoreInAllskyHuGenCoeff(:),obsChanNum)
       if (instrumentIsAllskyHu .and. waterobs .and. channelIndex /= 0 .and. &
           (scatwObsFGaveraged > mwbg_cloudySiThresholdBcorr .or. &
-           utl_isEqual(scatIndexOverWaterObs, MPC_missingValue_R8) .or. &
-           utl_isEqual(scatIndexOverWaterFG, MPC_missingValue_R8))) then
+           utl_isMissing(scatIndexOverWaterObs) .or. &
+           utl_isMissing(scatIndexOverWaterFG))) then
         call flg_setFlag(obsSpaceData, bodyIndex, flg_23cloudyObs)
       end if
 

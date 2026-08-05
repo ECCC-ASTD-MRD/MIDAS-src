@@ -343,7 +343,7 @@ CONTAINS
         call rti_abort('ben_setup: the background check mode is not compatible with multiple instance')
       end if
 
-      if ( utl_isEqual(huMinValue,MPC_missingValue_R8) .and. &
+      if ( utl_isMissing(huMinValue) .and. &
            gsv_varExist(varName='HU') .and. &
            (ctrlVarHumidity == 'LQ') ) then
         call rti_abort('ben_setup: the value of huMinValue must be specified in namelist NAMBEN')
@@ -475,7 +475,7 @@ CONTAINS
       call tim_getstamplist(bEns(instanceIndex)%dateStampList,bEns(instanceIndex)%numStep-1,tim_getDatestamp())
       bEns(instanceIndex)%dateStampList(bEns(instanceIndex)%numStep) = dateStampFSO
     else
-      if (bEns(instanceIndex)%ensDateOfValidity == MPC_missingValue_INT) then
+      if (utl_isMissing(bEns(instanceIndex)%ensDateOfValidity)) then
         call tim_getstamplist(bEns(instanceIndex)%dateStampList,bEns(instanceIndex)%numStep,tim_getDatestamp())
       else
         if (bEns(instanceIndex)%numStep == 1) then
@@ -1408,7 +1408,7 @@ CONTAINS
          bEns(instanceIndex)%ensContainsFullField ) then
       call gvt_transform(bEns(instanceIndex)%ensPerts(1,1),'HUtoLQ',huMinValue_opt=bEns(instanceIndex)%huMinValue)
     else if ( bEns(instanceIndex)%ctrlVarHumidity == 'HU' .and. ens_varExist(bEns(instanceIndex)%ensPerts(1,1),'HU') .and. &
-         bEns(instanceIndex)%ensContainsFullField .and. .not. utl_isEqual(bEns(instanceIndex)%huMinValue, MPC_missingValue_R8) ) then
+         bEns(instanceIndex)%ensContainsFullField .and. .not. utl_isMissing(bEns(instanceIndex)%huMinValue) ) then
       call qlim_setMin(bEns(instanceIndex)%ensPerts(1,1), bEns(instanceIndex)%huMinValue)
     else if ( trim(bEns(instanceIndex)%transformVarKindCH) /= '' ) then
       do varIndex = 1, bEns(instanceIndex)%numIncludeAnlVar
@@ -1849,7 +1849,7 @@ CONTAINS
     end if
 
     if (present(numHorizWavebandUsed_opt) .and. bEns(instanceIndex)%nHorizWaveBand > 1) then
-      if (numHorizWavebandUsed_opt == MPC_missingValue_INT) then
+      if (utl_isMissing(numHorizWavebandUsed_opt)) then
         numHorizWavebandUsed = bEns(instanceIndex)%nHorizWaveBand
       else
         if (numHorizWavebandUsed_opt >= 1 .and. &
@@ -1998,7 +1998,7 @@ CONTAINS
     end if
 
     if (present(numHorizWavebandUsed_opt) .and. bEns(instanceIndex)%nHorizWaveBand > 1 ) then
-      if (numHorizWavebandUsed_opt == MPC_missingValue_INT) then
+      if (utl_isMissing(numHorizWavebandUsed_opt)) then
         numHorizWavebandUsed = bEns(instanceIndex)%nHorizWaveBand
       else
         if (numHorizWavebandUsed_opt >= 1 .and. &

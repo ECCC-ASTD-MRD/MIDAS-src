@@ -910,7 +910,7 @@ contains
     call rti_tmg_stop(181)
 
     !  1.3 Transfer namelist variables to module variables
-    if (nsensors /= MPC_missingValue_INT) then
+    if ( .not. utl_isMissing(nsensors)) then
       call rti_abort('tvs_setup: check namelist section NAMTOV; nsensors should be removed as it is' // &
           ' now computed by Midas from cinstrumentid and csatid arrays')
     end if
@@ -4580,7 +4580,7 @@ contains
 
         sigmaObs = obs_bodyElem_r(obsSpaceData,OBS_OER,bodyIndex)
 
-        if ( utl_isEqual(sigmaObs, MPC_missingValue_R8) ) cycle body
+        if ( utl_isMissing(sigmaObs) ) cycle body
 
         count = count + 1
         inobsch(channelNumber,sensorIndex) = inobsch(channelNumber,sensorIndex) + 1

@@ -668,7 +668,7 @@ module obsDiagFiles_mod
               end if
 
               ! Write value into db file if not missing
-              if (dbDataInt == MPC_missingValue_INT) then
+              if (utl_isMissing(dbDataInt)) then
                 call fSQL_bind_param(stmt, param_index = itemIndex + 2)
               else
                 call fSQL_bind_param(stmt, param_index = itemIndex + 2, int_var = dbDataInt*scaleFactorInt)

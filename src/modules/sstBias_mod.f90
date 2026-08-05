@@ -498,8 +498,8 @@ module sstBias_mod
                 localLatIndex = gridPointIndexes(2, searchResults(localIndex)%idx)
                 difference = satelliteGrid(localLonIndex, localLatIndex) - &
                              insituGrid(localLonIndex, localLatIndex)
-                if (.not. utl_isEqual(insituGrid   (localLonIndex, localLatIndex), MPC_missingValue_R8) .and. &
-                    .not. utl_isEqual(satelliteGrid(localLonIndex, localLatIndex), MPC_missingValue_R8) .and. &
+                if (.not. utl_isMissing(insituGrid   (localLonIndex, localLatIndex)) .and. &
+                    .not. utl_isMissing(satelliteGrid(localLonIndex, localLatIndex)) .and. &
                     abs(difference) < maxBias) then
                   distance = sqrt(searchResults(localIndex)%dis)
                   lengthscale = 1000.d0 * searchRadius_ptr(lonIndex, latIndex, 1)
@@ -650,7 +650,7 @@ module sstBias_mod
     if (mmpi_myid == 0) write(*, nml = namSSTbiasEstimate )
     call rti_tmg_stop(181)
 
-    if (numberSensors /= MPC_missingValue_INT) then
+    if (.not.utl_isMissing(numberSensors)) then
       call rti_abort('readNml (sstb): check namSSTbiasEstimate namelist section: numberSensors should be removed')
     end if
 

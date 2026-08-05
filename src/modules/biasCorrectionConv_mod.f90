@@ -153,7 +153,7 @@ CONTAINS
         read(utl_flnml, nml=namsondetypes, iostat=ierr)
         if ( ierr /= 0 )  call rti_abort('bcc_readConfig: Error reading namelist section NAMSONDETYPES')
         call rti_tmg_stop(181)
-        if (nlNbSondes /= MPC_missingValue_INT) then
+        if (.not. utl_isMissing(nlNbSondes)) then
           call rti_abort('bcc_readConfig: check namsondetypes namelist section, you should remove nlNbSondes')
         end if
         nlNbSondes = 0
@@ -202,7 +202,7 @@ CONTAINS
     else if ( utl_isEqual(timeOfDayX, 1.0d0) ) then
       uaCorrection = corrDay
     else
-      if ( .not. (utl_isEqual(corrNight, MPC_missingValue_R8) .or. utl_isEqual(corrDay, MPC_missingValue_R8) ) ) then
+      if ( .not. (utl_isMissing(corrNight) .or. utl_isMissing(corrDay) ) ) then
         uaCorrection = timeOfDayX*corrDay + (1.0d0-timeOfDayX)*corrNight
       end if
     end if
@@ -354,14 +354,14 @@ CONTAINS
         corrDay   = corrProfileStnDay(levelIndex)
         sourceCorr = "stn"
         corr = bcc_UACorrection(timeOfDayX,corrNight,corrDay)
-        if ( utl_isEqual(corr, MPC_missingValue_R8) ) then
+        if ( utl_isMissing(corr) ) then
           sourceCorr = "none"
           if ( profileExistsStype ) then
             corrNight = corrProfileStypeNight(levelIndex)
             corrDay   = corrProfileStypeDay(levelIndex)
             sourceCorr = "stype"
             corr = bcc_UACorrection(timeOfDayX,corrNight,corrDay)
-            if ( utl_isEqual(corr, MPC_missingValue_R8) ) sourceCorr = "none"
+            if ( utl_isMissing(corr) ) sourceCorr = "none"
           end if
         end if
       else
@@ -370,7 +370,7 @@ CONTAINS
           corrDay   = corrProfileStypeDay(levelIndex)
           sourceCorr = "stype"
           corr = bcc_UACorrection(timeOfDayX,corrNight,corrDay)
-          if ( utl_isEqual(corr, MPC_missingValue_R8) ) sourceCorr = "none"
+          if ( utl_isMissing(corr) ) sourceCorr = "none"
         end if
       end if
       doInterp = .false.
@@ -402,16 +402,16 @@ CONTAINS
           corrBelow = corrBelowDay
           corrAbove = corrAboveDay
         else
-          if ( .not. (utl_isEqual(corrBelowNight, MPC_missingValue_R8) .or. utl_isEqual(corrBelowDay, MPC_missingValue_R8)) ) then
+          if ( .not. (utl_isMissing(corrBelowNight) .or. utl_isMissing(corrBelowDay)) ) then
             corrBelow = timeOfDayX*corrBelowDay + (1.0d0-timeOfDayX)*corrBelowNight
           end if
-          if ( .not. (utl_isEqual(corrAboveNight, MPC_missingValue_R8) .or. utl_isEqual(corrAboveDay, MPC_missingValue_R8)) ) then
+          if ( .not. (utl_isMissing(corrAboveNight) .or. utl_isMissing(corrAboveDay)) ) then
             corrAbove = timeOfDayX*corrAboveDay + (1.0d0-timeOfDayX)*corrAboveNight
           end if
         end if
       end if
 
-      if ( utl_isEqual(corrAbove, MPC_missingValue_R8) .or. utl_isEqual(corrBelow, MPC_missingValue_R8) ) then
+      if ( utl_isMissing(corrAbove) .or. utl_isMissing(corrBelow) ) then
         if ( profileExistsStype ) then
           do level = 1, nMandLevs-1
             if ( obsPressure <= mandLevs(level) .and. obsPressure > mandLevs(level+1) ) then
@@ -432,10 +432,10 @@ CONTAINS
             corrBelow = corrBelowDay
             corrAbove = corrAboveDay
           else
-            if ( .not. (utl_isEqual(corrBelowNight, MPC_missingValue_R8) .or. utl_isEqual(corrBelowDay, MPC_missingValue_R8)) ) then
+            if ( .not. (utl_isMissing(corrBelowNight) .or. utl_isMissing(corrBelowDay)) ) then
               corrBelow = timeOfDayX*corrBelowDay + (1.0d0-timeOfDayX)*corrBelowNight
             end if
-            if ( .not. (utl_isEqual(corrAboveNight, MPC_missingValue_R8) .or. utl_isEqual(corrAboveDay, MPC_missingValue_R8)) ) then
+            if ( .not. (utl_isMissing(corrAboveNight) .or. utl_isMissing(corrAboveDay)) ) then
               corrAbove = timeOfDayX*corrAboveDay + (1.0d0-timeOfDayX)*corrAboveNight
             end if
           end if
@@ -444,11 +444,11 @@ CONTAINS
       deltaPressure = log10(pressureBelow)-log10(pressureAbove)
       weight1 = (log10(pressureBelow) - log10(obsPressure)) / deltaPressure
       weight2 = (log10(obsPressure) - log10(pressureAbove)) / deltaPressure
-      if ( .not. (utl_isEqual(corrAbove, MPC_missingValue_R8) .or. utl_isEqual(corrBelow, MPC_missingValue_R8)) ) then
+      if ( .not. (utl_isMissing(corrAbove) .or. utl_isMissing(corrBelow)) ) then
         corr = weight1*corrAbove + weight2*corrBelow
-      else if ( .not. utl_isEqual(corrAbove, MPC_missingValue_R8) .and. utl_isEqual(max(weight1,weight2), weight1) ) then
+      else if ( .not. utl_isMissing(corrAbove) .and. utl_isEqual(max(weight1,weight2), weight1) ) then
         corr = corrAbove
-      else if ( .not. utl_isEqual(corrBelow, MPC_missingValue_R8) .and. utl_isEqual(max(weight1,weight2), weight2) ) then
+      else if ( .not. utl_isMissing(corrBelow) .and. utl_isEqual(max(weight1,weight2), weight2) ) then
         corr = corrBelow
       else
         corr = MPC_missingValue_R8
@@ -829,10 +829,10 @@ CONTAINS
           oldCorr = obs_bodyElem_r(obsSpaceData, OBS_BCOR, bodyIndex )
           corr = MPC_missingValue_R8
 
-          if ( .not. utl_isEqual(tt, MPC_missingValue_R8) ) then
+          if ( .not. utl_isMissing(tt) ) then
 
             if (flg_flagIsOn(obsSpaceData, bodyIndex, flg_06biasCorr) &
-                .and. .not. utl_isEqual(oldCorr, MPC_missingValue_R8)) then
+                .and. .not. utl_isMissing(oldCorr)) then
               if ( btest(headerFlag, 15) ) then
                 tt = tt - oldCorr
               else
@@ -882,7 +882,7 @@ CONTAINS
               end select
 
               if ( levelIndex /= 0 ) then
-                if ( .not. utl_isEqual(AIttCorrections(1,phaseIndex,levelIndex), MPC_missingValue_R8) ) then
+                if ( .not. utl_isMissing(AIttCorrections(1,phaseIndex,levelIndex)) ) then
                   corr = AIttCorrections(1,phaseIndex,levelIndex)
                 end if
                 countBulkCorrections = countBulkCorrections + 1
@@ -914,7 +914,7 @@ CONTAINS
                 if ( phase == phaseAscent  ) phaseIndex = phaseAscentIndex
                 if ( phase == phaseDescent ) phaseIndex = phaseDescentIndex
                 if ( levelIndex /= 0 .and. phaseIndex /= 0 ) then
-                  if ( .not. utl_isEqual(AIttCorrections(stationNumber,phaseIndex,levelIndex), MPC_missingValue_R8) ) then
+                  if ( .not. utl_isMissing(AIttCorrections(stationNumber,phaseIndex,levelIndex)) ) then
                     corr = AIttCorrections(stationNumber,phaseIndex,levelIndex)
                     countTailCorrections = countTailCorrections + 1
                     countBulkCorrections = countBulkCorrections - 1
@@ -1061,11 +1061,11 @@ CONTAINS
 
           corr = MPC_missingValue_R8
 
-          if ( .not. utl_isEqual(ztd, MPC_missingValue_R8) ) then
+          if ( .not. utl_isMissing(ztd) ) then
 
             ! Remove any previous bias correction
             if ( flg_flagIsOn(obsSpaceData, bodyIndex, flg_06biasCorr) &
-                 .and. .not. utl_isEqual(oldCorr, MPC_missingValue_R8) ) then
+                 .and. .not. utl_isMissing(oldCorr) ) then
               ztd = ztd - oldCorr
               call flg_setFlag(obsSpaceData, bodyIndex, flg_06biasCorr)
             end if
@@ -1088,7 +1088,7 @@ CONTAINS
               end if
 
               ! Apply the bias correction and set the "bias corrected" bit in ZTD data flag ON
-              if ( .not. utl_isEqual(corr, MPC_missingValue_R8) ) then
+              if ( .not. utl_isMissing(corr) ) then
                 ztd = ztd + corr
                 nbCorrected = nbCorrected + 1
                 call flg_setFlag(obsSpaceData, bodyIndex, flg_06biasCorr)
@@ -1208,15 +1208,15 @@ CONTAINS
           if ( utl_isEqual(ttBiasDay,   uaMissingValue) ) ttBiasDay   = MPC_missingValue_R8
           if ( utl_isEqual(tdBiasNight, uaMissingValue) ) tdBiasNight = MPC_missingValue_R8
           if ( utl_isEqual(tdBiasDay,   uaMissingValue) ) tdBiasDay   = MPC_missingValue_R8
-          if ( .not. utl_isEqual(ttBiasNight, MPC_missingValue_R8) ) ttCorrections(sondeTypeIndex,latBand,groupIndex,levelIndex)   = -1.0d0*ttBiasNight
-          if ( .not. utl_isEqual(ttBiasDay,   MPC_missingValue_R8) ) ttCorrections(sondeTypeIndex,latBand,groupIndex+1,levelIndex) = -1.0d0*ttBiasDay
-          if ( .not. utl_isEqual(tdBiasNight, MPC_missingValue_R8) ) tdCorrections(sondeTypeIndex,latBand,groupIndex,levelIndex)   = -1.0d0*tdBiasNight
-          if ( .not. utl_isEqual(tdBiasDay,   MPC_missingValue_R8) ) tdCorrections(sondeTypeIndex,latBand,groupIndex+1,levelIndex) = -1.0d0*tdBiasDay
+          if ( .not. utl_isMissing(ttBiasNight) ) ttCorrections(sondeTypeIndex,latBand,groupIndex,levelIndex)   = -1.0d0*ttBiasNight
+          if ( .not. utl_isMissing(ttBiasDay) ) ttCorrections(sondeTypeIndex,latBand,groupIndex+1,levelIndex) = -1.0d0*ttBiasDay
+          if ( .not. utl_isMissing(tdBiasNight) ) tdCorrections(sondeTypeIndex,latBand,groupIndex,levelIndex)   = -1.0d0*tdBiasNight
+          if ( .not. utl_isMissing(tdBiasDay) ) tdCorrections(sondeTypeIndex,latBand,groupIndex+1,levelIndex) = -1.0d0*tdBiasDay
         end do
-        if (  .not. utl_isEqual(ttCorrections(sondeTypeIndex,latBand,groupIndex,Index500mb)  , MPC_missingValue_R8) ) then
+        if (  .not. utl_isMissing(ttCorrections(sondeTypeIndex,latBand,groupIndex,Index500mb)) ) then
           biasCorrPresentStype(sondeTypeIndex,latBand,groupIndex)   = .true.
         end if
-        if (  .not. utl_isEqual(ttCorrections(sondeTypeIndex,latBand,groupIndex+1,Index500mb), MPC_missingValue_R8) ) then
+        if (  .not. utl_isMissing(ttCorrections(sondeTypeIndex,latBand,groupIndex+1,Index500mb)) ) then
           biasCorrPresentStype(sondeTypeIndex,latBand,groupIndex+1) = .true.
         end if
       end do
@@ -1325,10 +1325,10 @@ CONTAINS
           if ( utl_isEqual(ttBiasDay,   uaMissingValue) ) ttBiasDay   = MPC_missingValue_R8
           if ( utl_isEqual(tdBiasNight, uaMissingValue) ) tdBiasNight = MPC_missingValue_R8
           if ( utl_isEqual(tdBiasDay,   uaMissingValue) ) tdBiasDay   = MPC_missingValue_R8
-          if ( .not. utl_isEqual(ttBiasNight, MPC_missingValue_R8) ) ttCorrectionsStn(stationIndex,typeIndex,groupIndex,levelIndex)   = -1.0d0*ttBiasNight
-          if ( .not. utl_isEqual(ttBiasDay,   MPC_missingValue_R8) ) ttCorrectionsStn(stationIndex,typeIndex,groupIndex+1,levelIndex) = -1.0d0*ttBiasDay
-          if ( .not. utl_isEqual(tdBiasNight, MPC_missingValue_R8) ) tdCorrectionsStn(stationIndex,typeIndex,groupIndex,levelIndex)   = -1.0d0*tdBiasNight
-          if ( .not. utl_isEqual(tdBiasDay,   MPC_missingValue_R8) ) tdCorrectionsStn(stationIndex,typeIndex,groupIndex+1,levelIndex) = -1.0d0*tdBiasDay
+          if ( .not. utl_isMissing(ttBiasNight) ) ttCorrectionsStn(stationIndex,typeIndex,groupIndex,levelIndex)   = -1.0d0*ttBiasNight
+          if ( .not. utl_isMissing(ttBiasDay) ) ttCorrectionsStn(stationIndex,typeIndex,groupIndex+1,levelIndex) = -1.0d0*ttBiasDay
+          if ( .not. utl_isMissing(tdBiasNight) ) tdCorrectionsStn(stationIndex,typeIndex,groupIndex,levelIndex)   = -1.0d0*tdBiasNight
+          if ( .not. utl_isMissing(tdBiasDay) ) tdCorrectionsStn(stationIndex,typeIndex,groupIndex+1,levelIndex) = -1.0d0*tdBiasDay
         end do
       end do
 
@@ -1464,7 +1464,7 @@ CONTAINS
           write(*,*) 'stnid, sondeTypeCode, date, time, lat'
           write(*,*) stnid, sondeTypeCode, date, time, lat*MPC_DEGREES_PER_RADIAN_R8
         end if
-        if ( sondeTypeCode == MPC_missingValue_INT ) then
+        if ( utl_isMissing(sondeTypeCode) ) then
           sondeTypeCode = 0
           countMissingStype = countMissingStype + 1
           write (*,'(a60)') "bcc_applyUABcor: Missing sonde type at stn "//stnid
@@ -1544,9 +1544,9 @@ CONTAINS
         oldCorr     = obs_bodyElem_r(obsSpaceData, OBS_BCOR, bodyIndex )
         corr        = MPC_missingValue_R8
         if ( debug .and. utl_isEqual(pressure, 500.0d0) ) write(*,*) 'TTin',ttBodyIndex,pressure,tt
-        if ( .not. utl_isEqual(tt, MPC_missingValue_R8) ) then
+        if ( .not. utl_isMissing(tt) ) then
           if ( flg_flagIsOn(obsSpaceData, bodyIndex, flg_06biasCorr) &
-               .and. .not. utl_isEqual(oldCorr, MPC_missingValue_R8) ) then
+               .and. .not. utl_isMissing(oldCorr) ) then
             tt = tt - oldCorr
             call flg_setFlag(obsSpaceData, bodyIndex, flg_06biasCorr)
           end if
@@ -1569,7 +1569,7 @@ CONTAINS
               end if
               if ( debug .and. utl_isEqual(pressure, 500.0d0) ) write(*,*) 'corrTT, source, groupIndex = ',corr, sourceCorr, groupIndex
             end if
-            if ( .not. utl_isEqual(corr, MPC_missingValue_R8) ) then
+            if ( .not. utl_isMissing(corr) ) then
               tt = tt + corr
               call flg_setFlag(obsSpaceData, bodyIndex, flg_06biasCorr)
               countTTCorrections = countTTCorrections + 1
@@ -1596,9 +1596,9 @@ CONTAINS
         oldCorr     = obs_bodyElem_r(obsSpaceData, OBS_BCOR, bodyIndex )
         corr        = MPC_missingValue_R8
         if ( debug .and. utl_isEqual(pressure, 500.0d0) ) write(*,*) 'ESin',esBodyIndex,pressure,es
-        if ( .not. utl_isEqual(es, MPC_missingValue_R8) ) then
+        if ( .not. utl_isMissing(es) ) then
           if ( flg_flagIsOn(obsSpaceData, bodyIndex, flg_06biasCorr) &
-               .and. .not. utl_isEqual(oldCorr, MPC_missingValue_R8) ) then
+               .and. .not. utl_isMissing(oldCorr) ) then
             es = es - oldCorr
             call flg_setFlag(obsSpaceData, bodyIndex, flg_06biasCorr)
           end if
@@ -1610,7 +1610,7 @@ CONTAINS
               call bcc_GetUACorrection('TD',stnIndex,sondeTypeIndex,sondeType,groupIndex,timeOfDayX,latBand,pressure,corr,sourceCorr)
               if ( debug .and. utl_isEqual(pressure, 500.0d0) ) write(*,*) 'corrTD, source, groupIndex = ',corr, sourceCorr, groupIndex
             end if
-            if ( .not. utl_isEqual(corr, MPC_missingValue_R8) ) then
+            if ( .not. utl_isMissing(corr) ) then
               td = (ttOriginal - es) + corr
               es = tt - td
               if ( es < 0.0 ) es =  0.0d0

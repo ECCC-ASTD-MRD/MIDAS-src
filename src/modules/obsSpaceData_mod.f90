@@ -4873,7 +4873,7 @@ contains
       headerIndex_out = 0
       do procIndex = 1, mmpi_nprocs
          do headerIndex=1,numHeader_mpimessage
-            if(int_recv(1,headerIndex,procIndex) /= MPC_missingValue_INT) then
+            if(.not.utl_isMissing(int_recv(1,headerIndex,procIndex))) then
                if(target_ip_index == OBS_IPF) then
                  ! put headers back in original order as in the files
                  headerIndex_out = message_onm(headerIndex,procIndex)
@@ -4961,7 +4961,7 @@ contains
             bodyIndex = 0
             do headerIndex=1,numHeader_mpimessage
                headerIndex_out = message_onm(headerIndex,procIndex)
-               if(headerIndex_out /= MPC_missingValue_INT) then
+               if(.not.utl_isMissing(headerIndex_out)) then
                   bodyIndexBeg = obs_headElem_i(obsdat_tmp,OBS_RLN,headerIndex_out)
                   bodyIndexEnd = obs_headElem_i(obsdat_tmp,OBS_NLV,headerIndex_out) + bodyIndexBeg - 1
                   do bodyIndex_out = bodyIndexBeg, bodyIndexEnd
@@ -4976,7 +4976,7 @@ contains
          bodyIndex_out = 0
          do procIndex = 1, mmpi_nprocs
             do bodyIndex=1,numBody_mpimessage
-               if(primaryKey_recv(bodyIndex,procIndex) /= MPC_missingValue_INT) then
+               if(.not.utl_isMissing(primaryKey_recv(bodyIndex,procIndex))) then
                   bodyIndex_out = bodyIndex_out + 1
                   obsdat_tmp%bodyPrimaryKey(bodyIndex_out)= &
                        primaryKey_recv(bodyIndex,procIndex)
@@ -5023,7 +5023,7 @@ contains
                bodyIndex = 0
                do headerIndex=1,numHeader_mpimessage
                   headerIndex_out = message_onm(headerIndex,procIndex)
-                  if(headerIndex_out /= MPC_missingValue_INT) then
+                  if(.not.utl_isMissing(headerIndex_out)) then
                      bodyIndexBeg = obs_headElem_i(obsdat_tmp,OBS_RLN,headerIndex_out)
                      bodyIndexEnd = obs_headElem_i(obsdat_tmp,OBS_NLV,headerIndex_out) + bodyIndexBeg - 1
                      do bodyIndex_out = bodyIndexBeg, bodyIndexEnd
@@ -5090,7 +5090,7 @@ contains
                bodyIndex = 0
                do headerIndex=1,numHeader_mpimessage
                   headerIndex_out = message_onm(headerIndex,procIndex)
-                  if(headerIndex_out /= MPC_missingValue_INT) then
+                  if(.not.utl_isMissing(headerIndex_out)) then
                      bodyIndexBeg = obs_headElem_i(obsdat_tmp,OBS_RLN,headerIndex_out)
                      bodyIndexEnd = obs_headElem_i(obsdat_tmp,OBS_NLV,headerIndex_out) + bodyIndexBeg - 1
                      do bodyIndex_out = bodyIndexBeg, bodyIndexEnd
@@ -5108,7 +5108,7 @@ contains
             bodyIndex_out = 0
             do procIndex = 1, mmpi_nprocs
                do bodyIndex=1,numBody_mpimessage
-                  if(int_recv_2d(bodyIndex,procIndex) /= MPC_missingValue_INT) then
+                  if(.not.utl_isMissing(int_recv_2d(bodyIndex,procIndex))) then
                      bodyIndex_out = bodyIndex_out + 1
                      obsdat_tmp%intBodies%columns(columnIndex)%value_i(bodyIndex_out)= &
                         int_recv_2d(bodyIndex,procIndex)

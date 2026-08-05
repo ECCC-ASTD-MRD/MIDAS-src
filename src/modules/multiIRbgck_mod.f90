@@ -149,7 +149,7 @@ contains
       read(utl_flnml, nml=NAMBGCKIR, iostat=ierr)
       if (ierr /= 0) call rti_abort('irbg_init: Error reading namelist')
       if (mmpi_myid == 0) write(*, nml=NAMBGCKIR)
-      if (ninst /= MPC_missingValue_INT) then
+      if (.not. utl_isMissing(ninst)) then
         call rti_abort('irbg_init: check NAMBGCKIR namelist section: ninst should be removed')
       end if
       ninst = 0
