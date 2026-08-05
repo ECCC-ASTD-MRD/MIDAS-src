@@ -102,12 +102,8 @@ module utilities_mod
   interface utl_isZero
     module procedure utl_isZero_real4
     module procedure utl_isZero_real8
-    module procedure utl_isZero_integer
-    module procedure utl_isZero_integer8
     module procedure utl_isZero_real4Array
     module procedure utl_isZero_real8Array
-    module procedure utl_isZero_integerArray
-    module procedure utl_isZero_integer8Array
   end interface utl_isZero
 
   interface utl_isMissing
@@ -3056,42 +3052,6 @@ contains
   end function utl_isZero_real8
 
   !--------------------------------------------------------------------------
-  ! utl_isZero_integer
-  !--------------------------------------------------------------------------
-  function utl_isZero_integer(scalar) result(isZero)
-    !
-    ! :Purpose: Checks if a integer value is zero.
-    !
-    implicit none
-
-    ! Arguments:
-    integer, intent(in) :: scalar
-    ! Result:
-    logical :: isZero
-
-    isZero = scalar == 0
-
-  end function utl_isZero_integer
-
-  !--------------------------------------------------------------------------
-  ! utl_isZero_integer8
-  !--------------------------------------------------------------------------
-  function utl_isZero_integer8(scalar) result(isZero)
-    !
-    ! :Purpose: Checks if a integer(8) value is zero.
-    !
-    implicit none
-
-    ! Arguments:
-    integer(8), intent(in) :: scalar
-    ! Result:
-    logical :: isZero
-
-    isZero = scalar == 0_8
-
-  end function utl_isZero_integer8
-
-  !--------------------------------------------------------------------------
   ! utl_isZero_real4Array
   !--------------------------------------------------------------------------
   function utl_isZero_real4Array(array, rTolerance_opt, aTolerance_opt) result(isZero)
@@ -3144,54 +3104,6 @@ contains
     end do
 
   end function utl_isZero_real8Array
-
-  !--------------------------------------------------------------------------
-  ! utl_isZero_integerArray
-  !--------------------------------------------------------------------------
-  function utl_isZero_integerArray(array) result(isZero)
-    !
-    ! :Purpose: Checks if elements of an integer array are zero.
-    !           It returns an array of logical values.
-    !
-    implicit none
-
-    ! Arguments:
-    integer, intent(in) :: array(:) ! Array of integer values
-    ! Result:
-    logical :: isZero(size(array))
-
-    ! Locals:
-    integer :: arrayIndex
-
-    do arrayIndex = 1, size(array)
-      isZero(arrayIndex) = utl_isZero_integer(array(arrayIndex))
-    end do
-
-  end function utl_isZero_integerArray
-
-  !--------------------------------------------------------------------------
-  ! utl_isZero_integer8Array
-  !--------------------------------------------------------------------------
-  function utl_isZero_integer8Array(array) result(isZero)
-    !
-    ! :Purpose: Checks if elements of an integer(8) array are zero.
-    !           It returns an array of logical values.
-    !
-    implicit none
-
-    ! Arguments:
-    integer(8), intent(in) :: array(:) ! Array of integer(8) values
-    ! Result:
-    logical :: isZero(size(array))
-
-    ! Locals:
-    integer :: arrayIndex
-
-    do arrayIndex = 1, size(array)
-      isZero(arrayIndex) = utl_isZero_integer8(array(arrayIndex))
-    end do
-
-  end function utl_isZero_integer8Array
 
   !--------------------------------------------------------------------------
   ! utl_isMissing_real4
