@@ -2817,12 +2817,11 @@ contains
     real(4) :: rTolerance
     real(4) :: aTolerance
 
-    rTolerance = merge(rTolerance_opt, &
-                       100.0 * epsilon(firstValue), &
-                       present(rTolerance_opt))
-    aTolerance = merge(aTolerance_opt, &
-                       epsilon(firstValue), &
-                       present(aTolerance_opt))
+    rTolerance = 100.0 * epsilon(firstValue)
+    if (present(rTolerance_opt)) rTolerance=rTolerance_opt
+
+    aTolerance = epsilon(firstValue)
+    if (present(aTolerance_opt)) aTolerance=aTolerance_opt
 
     areTheyEqual = abs(firstValue - secondValue) &
           <= (aTolerance + rTolerance * max(abs(firstValue), abs(secondValue)))
@@ -2855,12 +2854,11 @@ contains
     real(8) :: rTolerance
     real(8) :: aTolerance
 
-    rTolerance = merge(rTolerance_opt, &
-                       100.0 * epsilon(firstValue), &
-                       present(rTolerance_opt))
-    aTolerance = merge(aTolerance_opt, &
-                       epsilon(firstValue), &
-                       present(aTolerance_opt))
+    rTolerance = 100.0 * epsilon(firstValue)
+    if (present(rTolerance_opt)) rTolerance=rTolerance_opt
+
+    aTolerance = epsilon(firstValue)
+    if (present(aTolerance_opt)) aTolerance=aTolerance_opt
 
     areTheyEqual = abs(firstValue - secondValue) &
           <= (aTolerance + rTolerance * max(abs(firstValue), abs(secondValue)))
