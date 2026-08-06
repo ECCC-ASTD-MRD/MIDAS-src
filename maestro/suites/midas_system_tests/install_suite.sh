@@ -37,83 +37,83 @@ else
         echo "It will be installed under ${HOME}/.suites"
         read REPONSE
         if [ -z "${REPONSE}" ]; then
-	    echo "Nothing was entered... so we use the default '${DEFAULT_SUITE_NAME}'."
-	    REPONSE=${DEFAULT_SUITE_NAME}
+            echo "Nothing was entered... so we use the default '${DEFAULT_SUITE_NAME}'."
+            REPONSE=${DEFAULT_SUITE_NAME}
         fi
         if [ -a ~/.suites/${REPONSE} ]; then
 
-	    trpwd=$(true_path ${MIDAS_SUITE_LAUNCH_DIRECTORY})
-	    trsuite=$(true_path ~/.suites/${REPONSE})
-	    if [ "${trpwd}" = "${trsuite}" ]; then
-	        echo ' '
-	        echo "The suite '~/.suites/${REPONSE}' is already existing."
-	        echo "Do you want to use that suite? (Y,y,yes,YES,...)"
-	        read REPONSE_YES_OR_NO
-	        if [[ "${REPONSE_YES_OR_NO}" = [yY] ]] || [[ "${REPONSE_YES_OR_NO}" = [yY][eE][sS] || \
-		      "${REPONSE_YES_OR_NO}" = [oO] ]] || [[ "${REPONSE_YES_OR_NO}" = [oO][uU][iI] ]]; then
+            trpwd=$(true_path ${MIDAS_SUITE_LAUNCH_DIRECTORY})
+            trsuite=$(true_path ~/.suites/${REPONSE})
+            if [ "${trpwd}" = "${trsuite}" ]; then
+                echo ' '
+                echo "The suite '~/.suites/${REPONSE}' is already existing."
+                echo "Do you want to use that suite? (Y,y,yes,YES,...)"
+                read REPONSE_YES_OR_NO
+                if [[ "${REPONSE_YES_OR_NO}" = [yY] ]] || [[ "${REPONSE_YES_OR_NO}" = [yY][eE][sS] || \
+                      "${REPONSE_YES_OR_NO}" = [oO] ]] || [[ "${REPONSE_YES_OR_NO}" = [oO][uU][iI] ]]; then
 
                     echo "Do you want to erase everything and reinstall the suite? (Y,y,yes,YES,...)"
-	            read REPONSE_YES_OR_NO
-	            if [[ "${REPONSE_YES_OR_NO}" = [yY] ]] || [[ "${REPONSE_YES_OR_NO}" = [yY][eE][sS] || \
-		          "${REPONSE_YES_OR_NO}" = [oO] ]] || [[ "${REPONSE_YES_OR_NO}" = [oO][uU][iI] ]]; then
+                    read REPONSE_YES_OR_NO
+                    if [[ "${REPONSE_YES_OR_NO}" = [yY] ]] || [[ "${REPONSE_YES_OR_NO}" = [yY][eE][sS] || \
+                          "${REPONSE_YES_OR_NO}" = [oO] ]] || [[ "${REPONSE_YES_OR_NO}" = [oO][uU][iI] ]]; then
                         echo "The suite will be reinstalled"
                         break
                     else
-		        echo "Then do:"
-		        echo "   xflow -exp ~/.suites/${REPONSE}"
-		        exit
+                        echo "Then do:"
+                        echo "   xflow -exp ~/.suites/${REPONSE}"
+                        exit
                     fi
-	        else
-		    echo "Then use another name..."
-		    echo
-		    REPONSE=
-		    continue
-	        fi
-	    else
-	        echo ' '
-	        echo "The suite '~/.suites/${REPONSE}' already exists but does not point to this directory"
-	        echo "   MIDAS_SUITE_LAUNCH_DIRECTORY=${MIDAS_SUITE_LAUNCH_DIRECTORY}"
-	        echo "   ~/.suites/${REPONSE} -> ${trsuite}"
-	        echo "Do you want to override this suite?"
-	        read REPONSE_YES_OR_NO
-	        if [[ "${REPONSE_YES_OR_NO}" = [yY] ]] || [[ "${REPONSE_YES_OR_NO}" = [yY][eE][sS] || \
-		      "${REPONSE_YES_OR_NO}" = [oO] ]] || [[ "${REPONSE_YES_OR_NO}" = [oO][uU][iI] ]]; then
-		    rm ~/.suites/${REPONSE}
-		    break
-	        else
-		    echo "Then use another name..."
-		    echo
-		    REPONSE=
-		    continue
-	        fi
-	    fi
+                else
+                    echo "Then use another name..."
+                    echo
+                    REPONSE=
+                    continue
+                fi
+            else
+                echo ' '
+                echo "The suite '~/.suites/${REPONSE}' already exists but does not point to this directory"
+                echo "   MIDAS_SUITE_LAUNCH_DIRECTORY=${MIDAS_SUITE_LAUNCH_DIRECTORY}"
+                echo "   ~/.suites/${REPONSE} -> ${trsuite}"
+                echo "Do you want to override this suite?"
+                read REPONSE_YES_OR_NO
+                if [[ "${REPONSE_YES_OR_NO}" = [yY] ]] || [[ "${REPONSE_YES_OR_NO}" = [yY][eE][sS] || \
+                      "${REPONSE_YES_OR_NO}" = [oO] ]] || [[ "${REPONSE_YES_OR_NO}" = [oO][uU][iI] ]]; then
+                    rm ~/.suites/${REPONSE}
+                    break
+                else
+                    echo "Then use another name..."
+                    echo
+                    REPONSE=
+                    continue
+                fi
+            fi
 
-	    echo "Do you want to use that suite? (Y,y,yes,YES,...)"
-	    read REPONSE_YES_OR_NO
-	    if [[ "${REPONSE_YES_OR_NO}" = [yY] ]] || [[ "${REPONSE_YES_OR_NO}" = [yY][eE][sS] || \
+            echo "Do you want to use that suite? (Y,y,yes,YES,...)"
+            read REPONSE_YES_OR_NO
+            if [[ "${REPONSE_YES_OR_NO}" = [yY] ]] || [[ "${REPONSE_YES_OR_NO}" = [yY][eE][sS] || \
                   "${REPONSE_YES_OR_NO}" = [oO] ]] || [[ "${REPONSE_YES_OR_NO}" = [oO][uU][iI] ]]; then
-	        echo "Then do:"
-	        echo "   cd ~/.suites/${REPONSE}"
-	        echo "   xflow"
-	        exit
-	    else
-	        echo "Then use another name..."
-	        echo
-	        REPONSE=
-	        continue
-	    fi
+                echo "Then do:"
+                echo "   cd ~/.suites/${REPONSE}"
+                echo "   xflow"
+                exit
+            else
+                echo "Then use another name..."
+                echo
+                REPONSE=
+                continue
+            fi
         else
-	    echo "The suite '~/.suites/${REPONSE}' will be created.  Please confirm (Y,y,yes,YES,...)"
-	    read REPONSE_YES_OR_NO
-	    if [[ "${REPONSE_YES_OR_NO}" = [yY] ]] || [[ "${REPONSE_YES_OR_NO}" = [yY][eE][sS] || \
+            echo "The suite '~/.suites/${REPONSE}' will be created.  Please confirm (Y,y,yes,YES,...)"
+            read REPONSE_YES_OR_NO
+            if [[ "${REPONSE_YES_OR_NO}" = [yY] ]] || [[ "${REPONSE_YES_OR_NO}" = [yY][eE][sS] || \
                   "${REPONSE_YES_OR_NO}" = [oO] ]] || [[ "${REPONSE_YES_OR_NO}" = [oO][uU][iI] ]]; then
-	        break
-	    else
-	        echo
-	        REPONSE=
-	        REPONSE_YES_OR_NO=
-	        continue
-	    fi
+                break
+            else
+                echo
+                REPONSE=
+                REPONSE_YES_OR_NO=
+                continue
+            fi
         fi
     done
 
