@@ -1633,7 +1633,7 @@ contains
               case DEFAULT
                 call utl_abort('oer_fillObsErrors: UNKNOWN station id: '//cstnid)
               end select
-            else if (cstnid == 'GCOM-W1') then
+            else if (cstnid == 'GCOM-W1' .or. cstnid == 'SAT-0142' .or. cstnid == 'GOSAT-GW') then
               call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, xstd_sic(3))
             else if (cstnid(1:6) == 'METOP-') then
               if (ityp == BUFR_ICEP) then
