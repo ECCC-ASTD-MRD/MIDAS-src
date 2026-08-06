@@ -267,6 +267,8 @@ if [ -n "${UnitTest_run_pgm_args}" ]; then
     run_pgm_args="--args ${UnitTest_run_pgm_args}"
 fi
 
+list_of_files_to_keep=
+
 status=0
 if [[ "${SEQ_NODE}" =~ ^/Tests/surfaceoa ]]; then
 
@@ -285,12 +287,15 @@ if [[ "${SEQ_NODE}" =~ ^/Tests/surfaceoa ]]; then
             ;;
         oaprgg)
             if [[ "${SEQ_NODE}" =~ ^/Tests/surfaceoa/[^/]+/sfc ]]; then
-                args="-IMTRIL trial_zap -AMTRIL stdtril -IMCOV scrcov -NHR 6 -OFGRID wrkgridef -QAPPLIC PN -FILTRE NON -QAPPLIC PN -CLIP OUI -TARGET GLOBAL -LATTAR 540"
+                args="-IMTRIL trial_zap -AMTRIL stdtril -IMCOV scrcov -NHR 6 -OFGRID wrkgridef -QAPPLIC PN -FILTRE NON \
+                      -QAPPLIC PN -CLIP OUI -TARGET GLOBAL -LATTAR 540"
+                list_of_files_to_keep=stdtril
             elif [[ "${SEQ_NODE}" =~ ^/Tests/surfaceoa/[^/]+/land/ts4snow ]]; then
                 args="-IMTRIL forecast -AMTRIL stdtril -IMCOV scrcov -NHR 6 -OFGRID wrkgridef -QAPPLIC TS -FILTRE NON"
             elif [[ "${SEQ_NODE}" =~ ^/Tests/surfaceoa/[^/]+/land/snow ]]; then
                 args="-IMTRIL lat_lon_sd -AMTRIL stdtril -IMCOV scrcov -OFGRID wrkgridef \
                       -NHR 6 -FILTRE NON -QAPPLIC SD -CLIP NON -TARGET GLOBAL -LATTAR 540"
+                list_of_files_to_keep=stdtril
             else
                 echo "This node '${SEQ_NODE}' for the program '${programName}' is not supported!"
                 exit 1
@@ -302,16 +307,19 @@ if [[ "${SEQ_NODE}" =~ ^/Tests/surfaceoa ]]; then
                        -PRCOV NON -OSCOV tmpcov -OSDER fylder -OWOBRS obrs \
                        -LFCST 6 -ETIKST S079A21N -IFGRID wrkgridef         \
                        -AMTRL stdtril_topomod -DATE 490767200 -NUMREP 15000 -MAXPLAC 15000"
+                list_of_files_to_keep=stdtril_topomod
              elif [[ "${SEQ_NODE}" =~ ^/Tests/surfaceoa/[^/]+/land/ts4snow ]]; then
                 args="-I dir_fyl -L -LD scrap -ISDER screened \
                       -IMCOV scrcov -AMTRL stdtril -IFGRID wrkgridef \
                       -PRCOV NON -OSCOV tmpcov -OSDER fylder \
                       -OWOBRS obrs -DATE NON -NUMREP 18000 \
                       -MAXPLAC 20000 -LFCST 6 -ETIKST S079A21N"
+                list_of_files_to_keep=stdtril
             elif [[ "${SEQ_NODE}" =~ ^/Tests/surfaceoa/[^/]+/land/snow ]]; then
                 args="-I dir_fyl -L -LD scrap -ISDER tmpderi -IMCOV scrcov                    \
                       -AMTRL stdtril -IFGRID wrkgridef -PRCOV NON -OSCOV tmpcov -OSDER fylder \
                       -OWOBRS obrs -DATE NON -NUMREP 9000 -MAXPLAC 10000 -LFCST 6 -ETIKST S079A21N"
+                list_of_files_to_keep=stdtril
             else
                 echo "This node '${SEQ_NODE}' for the program '${programName}' is not supported!"
                 exit 1
@@ -326,6 +334,7 @@ if [[ "${SEQ_NODE}" =~ ^/Tests/surfaceoa ]]; then
                 echo "This node '${SEQ_NODE}' for the program '${programName}' is not supported!"
                 exit 1
             fi
+            list_of_files_to_keep=obrs
             ;;
         oarej)
             if [[ "${SEQ_NODE}" =~ ^/Tests/surfaceoa/[^/]+/sfc ]]; then
@@ -349,7 +358,7 @@ if [[ "${SEQ_NODE}" =~ ^/Tests/surfaceoa ]]; then
                 imtopo="-IMTOPO climato"
             elif [[ "${SEQ_NODE}" =~ ^/Tests/surfaceoa/[^/]+/land/snow ]]; then
                 schrad=500
-                imtopo="-IMTOPO climato"
+                imtopo="-IMFAC errfld -IMTOPO clim_1080x540"
             else
                 echo "This node '${SEQ_NODE}' for the program '${programName}' is not supported!"
                 exit 1
@@ -370,10 +379,11 @@ if [[ "${SEQ_NODE}" =~ ^/Tests/surfaceoa ]]; then
              ;;
         oapszz)
             args="-IFRESI tmp5 -IMTRIL stdtril -IWOBRS obrs -IFERAN xyxyxy \
-                   -OMANAL anal -OMRESI residuals -AJURAD NON -FILTRE NON -CETKANL G2REL100"
+                  -OMANAL anal -OMRESI residuals -AJURAD NON -FILTRE NON -CETKANL G2REL100"
             ;;
         tdeep)
             args="-IMTS anlsfc -AMOAS asfcoas -ETIK G2REL100"
+            list_of_files_to_keep=asfcoas
             ;;
         tscreen)
             args="-ixsm1 derisfc -oxder screened -oxrej rejects -imclim climato -deltaz 400"
@@ -383,6 +393,7 @@ if [[ "${SEQ_NODE}" =~ ^/Tests/surfaceoa ]]; then
                   -oxder tmpderi -oxrej rejects -OMTRIL lat_lon_sd -amcd density_of_snow      \
                   -imclim clim_1080x540 -imlrme climato_me -limit 1200 -impcpn just_pr -nhr 6 \
                   -imnoob no_obs_anal -omnoob no_obs_update -date 490767200 -noobsetik G2REL100"
+            list_of_files_to_keep="density_of_snow lat_lon_sd"
             ;;
         snoage)
             args="-image field_xa -omage age_updated -imsno6 snow_depth \
@@ -394,7 +405,16 @@ if [[ "${SEQ_NODE}" =~ ^/Tests/surfaceoa ]]; then
             ;;
     esac
 
+    for file in ${list_of_files_to_keep}; do
+        ## Transform the link into a real file so it can be modified in-place by the program
+        realfile=$(realpath ${file})
+        rm ${file}
+        cp ${realfile} ${file}
+    done
+
+    ls -l
     ./pgm ${args} 1> listing 2>&1 || status=1
+    ls -l
 else
     ./launch_program.sh ${vtune_args} --npex ${SEQ_NPEX} --npey ${SEQ_NPEY} ${run_pgm_args} ./pgm 1> listing 2>&1 || status=1
 fi
@@ -446,6 +466,13 @@ else
                 continue
             fi
         fi
+
+        if [[ -n "${list_of_files_to_keep}" ]]; then
+            if ./isFileInList.sh ${bfile} in ${list_of_files_to_keep}; then
+                continue
+            fi
+        fi
+
         rm -r ${bfile}
     done
 

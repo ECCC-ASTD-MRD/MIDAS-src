@@ -969,8 +969,8 @@
            <SUBMITS sub_name="UnitTest"/>
            <MODULE  name="UnitTest"/>
          </FAMILY>
-         <SUBMITS sub_name="/oapsgg"/>
-         <FAMILY  name="/oapsgg">
+         <SUBMITS sub_name="oapsgg"/>
+         <FAMILY  name="oapsgg">
            <SUBMITS sub_name="UnitTest"/>
            <MODULE  name="UnitTest"/>
          </FAMILY>
