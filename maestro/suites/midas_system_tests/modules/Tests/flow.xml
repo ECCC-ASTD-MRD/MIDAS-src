@@ -982,6 +982,145 @@
        </FAMILY> <!-- surfaceoa/global/land/snow -->
      </FAMILY> <!-- surfaceoa/global/land -->
    </FAMILY> <!-- surfaceoa/global -->
+
+   <SUBMITS sub_name="lam"/>
+   <FAMILY  name="lam">
+     <SUBMITS sub_name="sfc"/>
+     <FAMILY  name="sfc">
+       <SUBMITS sub_name="sfcsta"/>
+       <FAMILY  name="sfcsta">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY>
+       <SUBMITS sub_name="oaprgg"/>
+       <FAMILY  name="oaprgg">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY>
+       <SUBMITS sub_name="oafyl"/>
+       <FAMILY  name="oafyl">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY>
+       <SUBMITS sub_name="oachk"/>
+       <FAMILY  name="oachk">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY>
+       <SUBMITS sub_name="oarej"/>
+       <FAMILY  name="oarej">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY>
+       <SUBMITS sub_name="oahor"/>
+       <FAMILY  name="oahor">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY>
+       <SUBMITS sub_name="oapszz"/>
+       <FAMILY  name="oapszz">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY>
+     </FAMILY> <!-- surfaceoa/lam/sfc -->
+
+     <SUBMITS sub_name="land"/>
+     <FAMILY  name="land">
+       <SUBMITS sub_name="ts4snow"/>
+       <FAMILY  name="ts4snow">
+         <SUBMITS sub_name="sfcsta"/>
+         <FAMILY  name="sfcsta">
+           <SUBMITS sub_name="UnitTest"/>
+           <MODULE  name="UnitTest"/>
+         </FAMILY>
+         <SUBMITS sub_name="oaprgg"/>
+         <FAMILY  name="oaprgg">
+           <SUBMITS sub_name="UnitTest"/>
+           <MODULE  name="UnitTest"/>
+         </FAMILY>
+         <SUBMITS sub_name="tscreen"/>
+         <FAMILY  name="tscreen">
+           <SUBMITS sub_name="UnitTest"/>
+           <MODULE  name="UnitTest"/>
+         </FAMILY>
+         <SUBMITS sub_name="oafyl"/>
+         <FAMILY  name="oafyl">
+           <SUBMITS sub_name="UnitTest"/>
+           <MODULE  name="UnitTest"/>
+         </FAMILY>
+         <SUBMITS sub_name="oachk"/>
+         <FAMILY  name="oachk">
+           <SUBMITS sub_name="UnitTest"/>
+           <MODULE  name="UnitTest"/>
+         </FAMILY>
+         <SUBMITS sub_name="oarej"/>
+         <FAMILY  name="oarej">
+           <SUBMITS sub_name="UnitTest"/>
+           <MODULE  name="UnitTest"/>
+         </FAMILY>
+         <SUBMITS sub_name="oahor"/>
+         <FAMILY  name="oahor">
+           <SUBMITS sub_name="UnitTest"/>
+           <MODULE  name="UnitTest"/>
+         </FAMILY>
+         <SUBMITS sub_name="oapszz"/>
+         <FAMILY  name="oapszz">
+           <SUBMITS sub_name="UnitTest"/>
+           <MODULE  name="UnitTest"/>
+         </FAMILY>
+       </FAMILY> <!-- ts4snow -->
+
+       <SUBMITS sub_name="snow"/>
+       <FAMILY  name="snow">
+         <SUBMITS sub_name="sno1gs"/>
+         <FAMILY  name="sno1gs">
+           <SUBMITS sub_name="UnitTest"/>
+           <MODULE  name="UnitTest"/>
+         </FAMILY>
+         <SUBMITS sub_name="sfcsta"/>
+         <FAMILY  name="sfcsta">
+           <SUBMITS sub_name="UnitTest"/>
+           <MODULE  name="UnitTest"/>
+         </FAMILY>
+         <SUBMITS sub_name="oaprgg"/>
+         <FAMILY  name="oaprgg">
+           <SUBMITS sub_name="UnitTest"/>
+           <MODULE  name="UnitTest"/>
+         </FAMILY>
+         <SUBMITS sub_name="oafyl"/>
+         <FAMILY  name="oafyl">
+           <SUBMITS sub_name="UnitTest"/>
+           <MODULE  name="UnitTest"/>
+         </FAMILY>
+         <SUBMITS sub_name="oachk"/>
+         <FAMILY  name="oachk">
+           <SUBMITS sub_name="UnitTest"/>
+           <MODULE  name="UnitTest"/>
+         </FAMILY>
+         <SUBMITS sub_name="oarej"/>
+         <FAMILY  name="oarej">
+           <SUBMITS sub_name="UnitTest"/>
+           <MODULE  name="UnitTest"/>
+         </FAMILY>
+         <SUBMITS sub_name="oahor"/>
+         <FAMILY  name="oahor">
+           <SUBMITS sub_name="UnitTest"/>
+           <MODULE  name="UnitTest"/>
+         </FAMILY>
+         <SUBMITS sub_name="oapszz"/>
+         <FAMILY  name="oapszz">
+           <SUBMITS sub_name="UnitTest"/>
+           <MODULE  name="UnitTest"/>
+         </FAMILY>
+         <SUBMITS sub_name="snoage"/>
+         <FAMILY  name="snoage">
+           <SUBMITS sub_name="UnitTest"/>
+           <MODULE  name="UnitTest"/>
+         </FAMILY>
+       </FAMILY> <!-- surfaceoa/lam/land/snow -->
+     </FAMILY> <!-- surfaceoa/lam/land -->
+   </FAMILY> <!-- surfaceoa/lam -->
+
  </FAMILY> <!-- surfaceoa -->
 
 </MODULE>

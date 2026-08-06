@@ -286,15 +286,22 @@ if [[ "${SEQ_NODE}" =~ ^/Tests/surfaceoa ]]; then
             args="-IMCOV acovanl -omcov scrcov -APPLIC ${applic}"
             ;;
         oaprgg)
-            if [[ "${SEQ_NODE}" =~ ^/Tests/surfaceoa/[^/]+/sfc ]]; then
+            if [[ "${SEQ_NODE}" =~ ^/Tests/surfaceoa/lam/sfc ]]; then
+                args="-IMTRIL trial_zap -AMTRIL stdtril -IMCOV scrcov -NHR 6 -OFGRID wrkgridef -QAPPLIC PN -FILTRE NON"
+                list_of_files_to_keep=stdtril
+            elif [[ "${SEQ_NODE}" =~ ^/Tests/surfaceoa/[^/]+/sfc ]]; then
                 args="-IMTRIL trial_zap -AMTRIL stdtril -IMCOV scrcov -NHR 6 -OFGRID wrkgridef -QAPPLIC PN -FILTRE NON \
                       -QAPPLIC PN -CLIP OUI -TARGET GLOBAL -LATTAR 540"
                 list_of_files_to_keep=stdtril
             elif [[ "${SEQ_NODE}" =~ ^/Tests/surfaceoa/[^/]+/land/ts4snow ]]; then
                 args="-IMTRIL forecast -AMTRIL stdtril -IMCOV scrcov -NHR 6 -OFGRID wrkgridef -QAPPLIC TS -FILTRE NON"
-            elif [[ "${SEQ_NODE}" =~ ^/Tests/surfaceoa/[^/]+/land/snow ]]; then
+            elif [[ "${SEQ_NODE}" =~ ^/Tests/surfaceoa/global/land/snow ]]; then
                 args="-IMTRIL lat_lon_sd -AMTRIL stdtril -IMCOV scrcov -OFGRID wrkgridef \
                       -NHR 6 -FILTRE NON -QAPPLIC SD -CLIP NON -TARGET GLOBAL -LATTAR 540"
+                list_of_files_to_keep=stdtril
+            elif [[ "${SEQ_NODE}" =~ ^/Tests/surfaceoa/lam/land/snow ]]; then
+                args="-IMTRIL lat_lon_sd -AMTRIL stdtril -IMCOV scrcov -OFGRID wrkgridef \
+                      -NHR 6 -FILTRE NON -QAPPLIC SD -CLIP NON"
                 list_of_files_to_keep=stdtril
             else
                 echo "This node '${SEQ_NODE}' for the program '${programName}' is not supported!"
@@ -302,11 +309,17 @@ if [[ "${SEQ_NODE}" =~ ^/Tests/surfaceoa ]]; then
             fi
             ;;
         oafyl)
-            if [[ "${SEQ_NODE}" =~ ^/Tests/surfaceoa/[^/]+/sfc ]]; then
+            if [[ "${SEQ_NODE}" =~ ^/Tests/surfaceoa/global/sfc ]]; then
                 args="-I dir_fyl -L -LD scrap -ISDER derisfc -IMCOV scrcov \
                        -PRCOV NON -OSCOV tmpcov -OSDER fylder -OWOBRS obrs \
                        -LFCST 6 -ETIKST S079A21N -IFGRID wrkgridef         \
                        -AMTRL stdtril_topomod -DATE 490767200 -NUMREP 15000 -MAXPLAC 15000"
+                list_of_files_to_keep=stdtril_topomod
+            elif [[ "${SEQ_NODE}" =~ ^/Tests/surfaceoa/lam/sfc ]]; then
+                args="-I dir_fyl -L -LD scrap -ISDER derisfc -IMCOV scrcov \
+                       -PRCOV NON -OSCOV tmpcov -OSDER fylder -OWOBRS obrs \
+                       -LFCST 6 -ETIKST S079A21N -IFGRID wrkgridef         \
+                       -AMTRL stdtril_topomod -DATE 457913600 -NUMREP 15000 -MAXPLAC 15000"
                 list_of_files_to_keep=stdtril_topomod
              elif [[ "${SEQ_NODE}" =~ ^/Tests/surfaceoa/[^/]+/land/ts4snow ]]; then
                 args="-I dir_fyl -L -LD scrap -ISDER screened \
@@ -356,9 +369,12 @@ if [[ "${SEQ_NODE}" =~ ^/Tests/surfaceoa ]]; then
             elif [[ "${SEQ_NODE}" =~ ^/Tests/surfaceoa/[^/]+/land/ts4snow ]]; then
                 schrad=1400
                 imtopo="-IMTOPO climato"
-            elif [[ "${SEQ_NODE}" =~ ^/Tests/surfaceoa/[^/]+/land/snow ]]; then
+            elif [[ "${SEQ_NODE}" =~ ^/Tests/surfaceoa/global/land/snow ]]; then
                 schrad=500
                 imtopo="-IMFAC errfld -IMTOPO clim_1080x540"
+            elif [[ "${SEQ_NODE}" =~ ^/Tests/surfaceoa/lam/land/snow ]]; then
+                schrad=500
+                imtopo="-IMFAC errfld -IMTOPO climato_me"
             else
                 echo "This node '${SEQ_NODE}' for the program '${programName}' is not supported!"
                 exit 1
@@ -378,8 +394,20 @@ if [[ "${SEQ_NODE}" =~ ^/Tests/surfaceoa ]]; then
              fi
              ;;
         oapszz)
-            args="-IFRESI tmp5 -IMTRIL stdtril -IWOBRS obrs -IFERAN xyxyxy \
-                  -OMANAL anal -OMRESI residuals -AJURAD NON -FILTRE NON -CETKANL G2REL100"
+            if [[ "${SEQ_NODE}" =~ ^/Tests/surfaceoa/lam/sfc ]]; then
+                args="-IFRESI tmp5 -IMTRIL stdtril -IWOBRS obrs -OMANAL humanal -OMRESI humresi \
+                      -CETKANL ENVAR10E -AJURAD NON -FILTRE NON -IFERAN xyxyxy"
+            elif [[ "${SEQ_NODE}" =~ ^/Tests/surfaceoa/lam/land/snow ]]; then
+                args="-IFRESI tmp5 -IMTRIL stdtril -IWOBRS obrs                  \
+                      -OMANAL anal -OMERRA analerr -OMRESI residuals -FILTRE NON \
+                      -CETKANL ENVAR10E -AJURAD NON -IFERAN xyxyxy"
+            elif [[ "${SEQ_NODE}" =~ ^/Tests/surfaceoa/lam/land/ts4snow ]]; then
+                args="-IFRESI tmp5 -IMTRIL stdtril -IWOBRS obrs -IFERAN xyxyxy \
+                      -OMANAL anal -OMRESI residuals -AJURAD NON -FILTRE NON -CETKANL ENVAR10E"
+            else
+                args="-IFRESI tmp5 -IMTRIL stdtril -IWOBRS obrs -IFERAN xyxyxy \
+                      -OMANAL anal -OMRESI residuals -AJURAD NON -FILTRE NON -CETKANL G2REL100"
+            fi
             ;;
         tdeep)
             args="-IMTS anlsfc -AMOAS asfcoas -ETIK G2REL100"
@@ -389,15 +417,35 @@ if [[ "${SEQ_NODE}" =~ ^/Tests/surfaceoa ]]; then
             args="-ixsm1 derisfc -oxder screened -oxrej rejects -imclim climato -deltaz 400"
             ;;
         sno1gs)
+            if [[ "${SEQ_NODE}" =~ ^/Tests/surfaceoa/global/land/snow ]]; then
+                sno1gs_date=490767200
+                sno1gs_noobsetik=G2REL100
+                sno1gs_clim=clim_1080x540
+            elif [[ "${SEQ_NODE}" =~ ^/Tests/surfaceoa/lam/land/snow ]]; then
+                sno1gs_date=457913600
+                sno1gs_noobsetik=ENVAR10E
+                sno1gs_clim=climato_me
+            else
+                 echo "This node '${SEQ_NODE}' for the program '${programName}' is not supported!"
+                 exit 1
+            fi
             args="-IMOAS snow_depth -imtsfc sfcts_on_model_grid -ixsm1 derisfc                \
                   -oxder tmpderi -oxrej rejects -OMTRIL lat_lon_sd -amcd density_of_snow      \
-                  -imclim clim_1080x540 -imlrme climato_me -limit 1200 -impcpn just_pr -nhr 6 \
-                  -imnoob no_obs_anal -omnoob no_obs_update -date 490767200 -noobsetik G2REL100"
+                  -imclim ${sno1gs_clim} -imlrme climato_me -limit 1200 -impcpn just_pr -nhr 6 \
+                  -imnoob no_obs_anal -omnoob no_obs_update -date ${sno1gs_date} -noobsetik ${sno1gs_noobsetik}"
             list_of_files_to_keep="density_of_snow lat_lon_sd"
             ;;
         snoage)
+            if [[ "${SEQ_NODE}" =~ ^/Tests/surfaceoa/global/land/snow ]]; then
+                snoage_etik=G2REL100
+            elif [[ "${SEQ_NODE}" =~ ^/Tests/surfaceoa/lam/land/snow ]]; then
+                snoage_etik=ENVAR10E
+            else
+                 echo "This node '${SEQ_NODE}' for the program '${programName}' is not supported!"
+                 exit 1
+            fi
             args="-image field_xa -omage age_updated -imsno6 snow_depth \
-                  -imsno0 anal -etiksrt G2REL100"
+                  -imsno0 anal -etiksrt ${snoage_etik}"
             ;;
         *)
             echo "This program '${programName}' is not supported!"
