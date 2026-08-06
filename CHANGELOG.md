@@ -38,6 +38,12 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
  * (Nothing yet)
 
+## [3.10.5]
+
+### Added
+
+ * Addition of AMSR3 for the sea ice concentration analysis (#1200 and !1119)
+
 ## [3.10.4]
 
 ### Fixed
@@ -1283,7 +1289,8 @@ network.
 Some other `v_2.2.*` subsequent versions have been published but we
 are not documenting them here.
 
-[Unreleased]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.10.4...HEAD
+[Unreleased]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.10.5...HEAD
+[3.10.5]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.10.4...v_3.10.5
 [3.10.4]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.10.3...v_3.10.4
 [3.10.3]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.10.2...v_3.10.3
 [3.10.2]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.10.1...v_3.10.2
