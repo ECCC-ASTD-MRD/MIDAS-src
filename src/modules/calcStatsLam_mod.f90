@@ -826,7 +826,7 @@ contains
           SumWeight(totwvnb) = SumWeight(totwvnb)*nEns
         end if
 
-        if ( .not. utl_isEqual(SumWeight(totwvnb),0.d0) ) then
+        if ( .not. utl_isZero(SumWeight(totwvnb)) ) then
           SpVertCorrel(:,:,totwvnb) = SpVertCorrel(:,:,totwvnb) / SumWeight(totwvnb)
         else
           SpVertCorrel(:,:,totwvnb) = 0.d0
@@ -948,7 +948,7 @@ contains
       do totwvnb = 0, nTrunc
         sum = sum + real(totwvnb,8) * PowerSpectrum(k,totwvnb)
       end do
-      if ( .not. utl_isEqual(sum,0.0d0) ) then
+      if ( .not. utl_isZero(sum) ) then
         do totwvnb = 0, nTrunc
           NormPowerSpectrum(k,totwvnb) = PowerSpectrum(k,totwvnb) / sum
         end do
