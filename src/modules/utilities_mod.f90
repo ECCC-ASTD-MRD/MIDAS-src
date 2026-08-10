@@ -3117,7 +3117,7 @@ contains
     ! Result:
     logical :: isMissing
 
-    isMissing = scalar == MPC_missingValue_R4
+    isMissing = utl_isEqual(scalar, MPC_missingValue_R4)
 
   end function utl_isMissing_real4
 
@@ -3135,7 +3135,7 @@ contains
     ! Result:
     logical :: isMissing
 
-    isMissing = scalar == MPC_missingValue_R8
+    isMissing = utl_isEqual(scalar, MPC_missingValue_R8)
 
   end function utl_isMissing_real8
 
