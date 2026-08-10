@@ -1,100 +1,93 @@
-!**PROGRAM SFCSTA - MODIFIES THE STATISTICS FILE FOR USE BY THE SURFACE
-!                     ANALYSES
-!
-      PROGRAM SFCSTA
-!
-      IMPLICIT NONE
-!
-!AUTHOR:  B. BRASNETT  JANUARY 1992
-!
-!PURPOSE:  VARIOUS FORECAST ERROR VARIANCES AND CORRELATION
-!          FUNCTION WIDTHS ARE ESTABLISHED SPECIFICALLY FOR THE
-!          APPROPRIATE ANALYSIS
-!
-!REVISION 001 - B. BRASNETT  APR 93
-!               COPY INPUT FILE TO OUTPUT FILE
-!               STATISTICS FOR SURFACE DEWPOINT DEPRESSION ANAL ADDED
-!REVISION 002 - B. BRASNETT  MAY 94
-!               NEW BACKGROUND VARIANCE AND FUNCTION WIDTH FOR SST
-!               ANALYSIS
-!
-!USAGE    -
-            CHARACTER *200 LIST(4), DEF1(4), DEF2(4)
-            DATA LIST /'L'     , 'IMCOV.' , 'OMCOV.', 'APPLIC'/
-            DATA DEF1 /'$OUT'  ,'tape72' ,'tape73', 'NON' /
-            DATA DEF2 /'$OUT'  ,'tape72' ,'tape73', 'NON' /
-!
-!ARGUMENTS-
-!           L       - SORTIE SUR IMPRIMANTE                 (OUTPUT)
-!           IMCOV   - STATISTICS FILE                       (STD)
-!           OMCOV   - MODIFIED STATISTICS FILE              (STD)
-!           APPLIC  - APPLICATION PN- PNM,TSFC,ES
-!                                 TM- SEA-SURFACE TEMPERATURE
-!                                 SD- SNOW DEPTH
-!                                 HR- RELATIVE HUMIDITY
-!
-!
-      include "oalib.cdk90"
-!
-!IMPLICITS:
-      INTEGER MAXRECS
-      PARAMETER(MAXRECS=2000)
-!
-!MODULES
-      INTEGER EXDB,EXFIN,FNOM,FSTINF,FSTLIR,FSTOUV,FSTPRM,FSTFRM
-      INTEGER FSTECR,FSTSUI
-      EXTERNAL ABORT,CCARD,EXDB,EXFIN,FSTFRM,FSTSUI
-      EXTERNAL FSTINF,HPALLOC,FSTOUV,FSTPRM,FSTLIR,FNOM,FSTECR
-!*
-!----------------------------------------------------------------------
-!
-!
-      INTEGER :: SAVREC(MAXRECS)
-      INTEGER :: IVALID,IP3,LEVX,ITIME,IUCOV,JUNK
-      INTEGER :: IER,IP2,NIX,IREC,ISTAT,OREC
-      INTEGER :: IG1,IG2,IG3,IG4
-      INTEGER :: NI,NJ,NK,NKX,NJX,ICOUNT
-      INTEGER :: DATYP,EXT1,EXT2,EXT3,NBITS,SWA,UBC
-      INTEGER :: NPAS,NPOSIT,WRKDIM
-      INTEGER :: I,SPAK,SDATE,SDEET,SPAS,SG1,SG2,SG3,SG4
-      INTEGER :: SNI,SNJ,SNK,SP1,SP2,SP3,LNG,DLTF,IUOUT,IERR
-      REAL    :: VARBAK, FSTECR_WORK_ARRAY
-      LOGICAL :: QPN,QTM,QSD,QUV,REWRIT,QFIRST,QPR,QBIAS,QHR,QTD,QSSS
-      CHARACTER(len=12) :: CETIK,CSETIK
-      CHARACTER(len=8)  :: CSTATUS
-      CHARACTER(len=1)  :: CGRTYP,CTYPV,CSTYP,CSGR
-      CHARACTER(len=4)  :: CNOMX,CSNOM
-      REAL, ALLOCATABLE :: XBUF(:)
-!
-      DATA SPAK /-32/
-      DATA IUCOV,IUOUT / 72, 73 /
-      DATA REWRIT / .TRUE. /
+
+module sfcoa_mod
+  !
+  ! MODULE sfcoa_mod (prefix='sfcoa' category='1. High-level functionality')
+  !
+  !:Purpose: Perform the IO surface analysis
+  !
+  use rmn_fst98
+  use runtimeInfo_mod
+
+  implicit none
+
+  save
+  private
+
+  ! Public routines
+  public :: sfcoa_sfcsta
+
+contains
+
+  !--------------------------------------------------------------------------
+  ! sfcoa_sfcsta
+  !--------------------------------------------------------------------------
+  subroutine sfcoa_sfcsta(analysisCovariance, screenCovariance, nomvar)
+    !
+    !AUTHOR:  B. BRASNETT  JANUARY 1992
+    !
+    !PURPOSE:  VARIOUS FORECAST ERROR VARIANCES AND CORRELATION
+    !          FUNCTION WIDTHS ARE ESTABLISHED SPECIFICALLY FOR THE
+    !          APPROPRIATE ANALYSIS
+    !
+    !REVISION 001 - B. BRASNETT  APR 93
+    !               COPY INPUT FILE TO OUTPUT FILE
+    !               STATISTICS FOR SURFACE DEWPOINT DEPRESSION ANAL ADDED
+    !REVISION 002 - B. BRASNETT  MAY 94
+    !               NEW BACKGROUND VARIANCE AND FUNCTION WIDTH FOR SST
+    !               ANALYSIS
+    !
+    implicit none
+
+    ! Arguments:
+    CHARACTER(len=*) :: analysisCovariance
+    CHARACTER(len=*) :: screenCovariance
+    CHARACTER(len=*) :: nomvar
+
+    ! Constants
+    integer, parameter :: MAXRECS = 2000
+    integer, parameter :: SPAK = -32
+    logical, parameter :: REWRIT = .true.
+
+    ! Locals:
+    INTEGER :: SAVREC(MAXRECS)
+    INTEGER :: IVALID,IP3,LEVX,ITIME,IUCOV
+    INTEGER :: IER,IP2,NIX,IREC,ISTAT,OREC
+    INTEGER :: IG1,IG2,IG3,IG4
+    INTEGER :: NI,NJ,NK,NKX,NJX,ICOUNT
+    INTEGER :: DATYP,EXT1,EXT2,EXT3,NBITS,SWA,UBC
+    INTEGER :: NPAS
+    INTEGER :: I,SDATE,SDEET,SPAS,SG1,SG2,SG3,SG4
+    INTEGER :: SNI,SNJ,SNK,SP1,SP2,SP3,LNG,DLTF,IUOUT
+    REAL    :: VARBAK, FSTECR_WORK_ARRAY
+    LOGICAL :: QPN,QTM,QSD,QUV,QFIRST,QPR,QBIAS,QHR,QTD,QSSS
+    CHARACTER(len=12) :: CETIK,CSETIK
+    CHARACTER(len=1)  :: CGRTYP,CTYPV,CSTYP,CSGR
+    CHARACTER(len=4)  :: CNOMX,CSNOM
+    REAL, ALLOCATABLE :: XBUF(:)
+
     !
     !
     !___GATHER PARAMETERS AND OPEN FILES
     !
-    CSTATUS = 'OK'
     ISTAT   = 1
-    NPOSIT = -1
-    CALL CCARD(LIST,DEF1,DEF2,4,NPOSIT)
-    IER = FNOM(6,DEF2(1),'SEQ',0)
-    IER = FNOM(IUCOV,DEF2(2),'RND',0)
-    IER = FNOM(IUOUT,DEF2(3),'RND',0)
+    IUCOV = 0
+    IER = FNOM(IUCOV,analysisCovariance,'STD+RND+OLD+R/O',0)
+    IUOUT = 0
+    IER = FNOM(IUOUT,screenCovariance,'STD+RND',0)
     !
-    JUNK = EXDB('sfc.sfcsta',VERSION,'NON')
     IER = FSTOUV(IUCOV,'RND')
-    WRITE(6,605) IER,DEF2(2)
     IER = FSTOUV(IUOUT,'RND')
-    WRITE(6,605) IER,DEF2(3)
     !
     !_____COPY ALL RECORDS TO THE OUTPUT FILE
     !
     ICOUNT = 0
     IREC = FSTINF(IUCOV,NI,NJ,NK,-1,' ',-1,-1,-1,' ',' ')
     IF (IREC .LT. 0) THEN
-      WRITE(6,*)' CANNOT FIND ANY RECORDS ON INPUT FILE.'
-      CSTATUS = 'ABORT'
-      GO TO 500
+      IER = FSTFRM(IUCOV)
+      IER = FSTFRM(IUOUT)
+      IER = FCLOS(IUCOV)
+      IER = FCLOS(IUOUT)
+      call rti_abort('sfcoa_sfcsta: CANNOT FIND ANY RECORDS ON INPUT FILE: ' // trim(analysisCovariance))
     ENDIF
 
 10  CONTINUE
@@ -127,38 +120,39 @@
     QTD = .FALSE.
     QHR = .FALSE.
     QSSS = .FALSE.
-    IF (DEF2(4) .EQ. 'PN') THEN
+    IF (nomvar .EQ. 'PN') THEN
       QPN = .TRUE.
     ELSE
-      IF (DEF2(4) .EQ. 'TM') THEN
+      IF (nomvar .EQ. 'TM') THEN
         QTM = .TRUE.
       ELSE
-        IF (DEF2(4) .EQ. 'SD') THEN
+        IF (nomvar .EQ. 'SD') THEN
           QSD = .TRUE.
         ELSE
-          IF (DEF2(4) .EQ. 'UV') THEN
+          IF (nomvar .EQ. 'UV') THEN
             QUV = .TRUE.
           ELSE
-            IF (DEF2(4) .EQ. 'PR') THEN
+            IF (nomvar .EQ. 'PR') THEN
               QPR = .TRUE.
             ELSE
-              IF (DEF2(4) .EQ. 'BIAS') THEN
+              IF (nomvar .EQ. 'BIAS') THEN
                 QBIAS = .TRUE.
               ELSE
-                IF (DEF2(4) .EQ. 'HR') THEN
+                IF (nomvar .EQ. 'HR') THEN
                   QHR = .TRUE.
                 ELSE
-                  IF (DEF2(4) .EQ. 'TD') THEN
+                  IF (nomvar .EQ. 'TD') THEN
                     QTD = .TRUE.
                   ELSE
-                    IF (DEF2(4) .EQ. 'SSSA') THEN
+                    IF (nomvar .EQ. 'SSSA') THEN
                       QSSS = .TRUE.
                     ELSE
-                      WRITE(6,600) DEF2(4)
-600                   FORMAT(' QAPPLIC:',A8,' MUST BE UV, PN, TM, PR',                &
-                           ', BIAS, TD, SD, HR OR SSSA')
-                      CSTATUS = 'ABORT'
-                      GO TO 500
+                      IER = FSTFRM(IUCOV)
+                      IER = FSTFRM(IUOUT)
+                      IER = FCLOS(IUCOV)
+                      IER = FCLOS(IUOUT)
+
+                      call rti_abort('sfcoa_sfcsta: QAPPLIC' // trim(nomvar) // ' MUST BE UV, PN, TM, PR, BIAS, TD, SD, HR OR SSSA')
                     ENDIF
                   ENDIF
                 ENDIF
@@ -173,9 +167,11 @@
     !
     IREC = FSTINF(IUOUT,NI,NJ,NK,-1,' ',-1,-1,-1,'K','LV')
     IF (IREC .LT. 0) THEN
-      WRITE(6,*)' CANNOT FIND RECORD OF TYPE K WITH NAME LV.'
-      CSTATUS = 'ABORT'
-      GO TO 500
+      IER = FSTFRM(IUCOV)
+      IER = FSTFRM(IUOUT)
+      IER = FCLOS(IUCOV)
+      IER = FCLOS(IUOUT)
+      call rti_abort('sfcoa_sfcsta: CANNOT FIND RECORD OF TYPE K WITH NAME LV IN FILE: ' // trim(screenCovariance))
     ENDIF
     !
     IER = FSTPRM(IREC,ITIME,IVALID,NPAS,NIX,NJX,NKX,NBITS,DATYP,LEVX,                 &
@@ -192,7 +188,7 @@
     IF (QUV .OR. QPN) THEN
       IREC = FSTLIR(XBUF,IUOUT,NI,NJ,NK,-1,CSETIK,SP1,SP2,                          &
            SP3,'P','GZ')
-      WRITE(6,610)DEF2(4)(1:2)
+      WRITE(6,610)nomvar(1:2)
 610   FORMAT(' FOR ',A2,'. SETTING THE FORECAST ERROR VARIANCE TO',                 &
            ' 5.0.')
       DO I=1,NJ
@@ -206,7 +202,7 @@
       !
       IREC = FSTLIR(XBUF,IUOUT,NI,NJ,NK,-1,CSETIK,SP1,SP2,                          &
            SP3,'P','ES')
-      WRITE(6,615)DEF2(4)(1:2)
+      WRITE(6,615)nomvar(1:2)
 615   FORMAT(' FOR ',A2,'. SETTING THE FORECAST ERROR VARIANCE TO',                 &
            ' 8.5.')
       DO I=1,NJ
@@ -223,7 +219,7 @@
       !
       IREC = FSTLIR(XBUF,IUOUT,NI,NJ,NK,-1,CSETIK,SP1,SP2,                          &
            SP3,'P','ES')
-      WRITE(6,616)DEF2(4)(1:2)
+      WRITE(6,616)nomvar(1:2)
 616   FORMAT(' FOR ',A2,'. SETTING THE FORECAST ERROR VARIANCE TO',                 &
            ' 0.01')
       DO I=1,NJ
@@ -241,7 +237,7 @@
       IREC = FSTLIR(XBUF,IUOUT,NI,NJ,NK,-1,CSETIK,SP1,SP2,                          &
            SP3,'P','ES')
       VARBAK = 6.0
-      WRITE(6,617)DEF2(4)(1:2),VARBAK
+      WRITE(6,617)nomvar(1:2),VARBAK
 617   FORMAT(' FOR ',A2,'. SETTING THE FORECAST ERROR VARIANCE TO',                 &
            F5.2,'K2')
       DO I=1,NJ
@@ -286,7 +282,7 @@
       IREC = FSTLIR(XBUF,IUOUT,NI,NJ,NK,-1,CETIK,-1,-1,-1,                          &
            'P','ES')
       VARBAK = 10.0
-      WRITE(6,620)DEF2(4),VARBAK
+      WRITE(6,620)nomvar,VARBAK
 620   FORMAT(' SETTING FORECAST ERROR VARIANCE FOR ',A8,' TO',F5.2)
       DO I=1,NJ
         IF (QUV) XBUF((I-1)*NI + 1) = 5.0
@@ -299,7 +295,7 @@
 
     IF (QTM) THEN
       VARBAK = 1.00
-      WRITE(6,620)DEF2(4),VARBAK
+      WRITE(6,620)nomvar,VARBAK
       IREC = FSTLIR(XBUF,IUOUT,NI,NJ,NK,-1,CETIK,-1,-1,-1,                          &
            'P','TT')
       DO I=1,NJ
@@ -312,7 +308,7 @@
 
     IF (QSSS) THEN
       VARBAK = 1.00
-      WRITE(6,620)DEF2(4),VARBAK
+      WRITE(6,620)nomvar,VARBAK
       IREC = FSTLIR(XBUF,IUOUT,NI,NJ,NK,-1,CETIK,-1,-1,-1,                          &
            'P','TT')
       DO I=1,NJ
@@ -325,7 +321,7 @@
 
     IF (QBIAS) THEN
       VARBAK = 0.04
-      WRITE(6,620)DEF2(4),VARBAK
+      WRITE(6,620)nomvar,VARBAK
       IREC = FSTLIR(XBUF,IUOUT,NI,NJ,NK,-1,CETIK,-1,-1,-1,                          &
            'P','TT')
       DO I=1,NJ
@@ -337,7 +333,7 @@
     ENDIF
     IF (QPR) THEN
       VARBAK = 0.20
-      WRITE(6,620)DEF2(4),VARBAK
+      WRITE(6,620)nomvar,VARBAK
       IREC = FSTLIR(XBUF,IUOUT,NI,NJ,NK,-1,CETIK,-1,-1,-1,                          &
            'P','ES')
       DO I=1,NJ
@@ -362,7 +358,7 @@
            SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
       IREC = FSTLIR(XBUF,IUOUT,NI,NJ,NK,-1,CSETIK,-1,-1,-1,'H',                       &
            'ES')
-      WRITE(6,630)DEF2(4)
+      WRITE(6,630)nomvar
 630   FORMAT(' SETTING THE CORRELATION FUNCTION WIDTHS FOR ',A8)
       DO I=1,NJ
         IF (QUV) XBUF((I-1)*NI + 1) = 0.0053
@@ -630,18 +626,15 @@
       deallocate(XBUF)
     ENDIF
 
-    !
-    !
-500 CONTINUE
+    !___END OF JOB, CLOSE ALL FILES
     IER = FSTFRM(IUCOV)
     IER = FSTFRM(IUOUT)
-    !
-    !___END OF JOB, CLOSE ALL FILES
-    !
-    JUNK = EXFIN('SFCSTA',CSTATUS,'SURF-OA')
-    IF (CSTATUS .NE. 'OK') CALL ABORT
-    !
+    IER = FCLOS(IUCOV)
+    IER = FCLOS(IUOUT)
+
 605 FORMAT(' A TOTAL OF',I4,' RECORDS HAVE BEEN FOUND ON FILE ',/,A)
     STOP
 
-  end PROGRAM SFCSTA
+  end subroutine sfcoa_sfcsta
+
+end module sfcoa_mod

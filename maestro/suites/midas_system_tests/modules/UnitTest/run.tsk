@@ -270,21 +270,10 @@ fi
 list_of_files_to_keep=
 
 status=0
-if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa ]]; then
+if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa && ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/.*/sfcsta ]]; then
 
     programName=$(basename $(echo ${SEQ_NODE} | sed 's|/UnitTest/run$||'))
     case "${programName}" in
-        sfcsta)
-            if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/[^/]+/sfc || "${SEQ_NODE}" =~ ^/Tests/sfcoa/[^/]+/land/ts4snow ]]; then
-                applic=PN
-            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/[^/]+/land/snow ]]; then
-                applic=SD
-            else
-                echo "This node '${SEQ_NODE}' for the program '${programName}' is not supported!"
-                exit 1
-            fi
-            args="-IMCOV acovanl -omcov scrcov -APPLIC ${applic}"
-            ;;
         oaprgg)
             if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/lam/sfc ]]; then
                 args="-IMTRIL trial_zap -AMTRIL stdtril -IMCOV scrcov -NHR 6 -OFGRID wrkgridef -QAPPLIC PN -FILTRE NON"
@@ -464,7 +453,7 @@ if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa ]]; then
     ./pgm ${args} 1> listing 2>&1 || status=1
     ls -l
 else
-    ./launch_program.sh ${vtune_args} --npex ${SEQ_NPEX} --npey ${SEQ_NPEY} ${run_pgm_args} ./pgm 1> listing 2>&1 || status=1
+    ./launch_program.sh ${vtune_args} --npex ${SEQ_NPEX:-1} --npey ${SEQ_NPEY:-1} ${run_pgm_args} ./pgm 1> listing 2>&1 || status=1
 fi
 
 listingSize=$(stat --format="%s" listing)

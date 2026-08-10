@@ -1,8 +1,6 @@
 #project(surfaceoa LANGUAGES Fortran)
 
-set(PROJECT_PROGRAMS sfcsta oaprgg oafyl oachk oarej oahor oapsgg tdeep tscreen oapszz sno1gs snoage)
-
-add_executable(sfcsta sfcsta.f90)
+set(PROJECT_PROGRAMS oaprgg oafyl oachk oarej oahor oapsgg tdeep tscreen oapszz sno1gs snoage)
 
 add_executable(oaprgg oaprgg.f90 gglalo.f90 grgg.f90 hapnm.f90 pcalc.f90 pqrint.f90 prepngg.f90
   preungg.f90 rdcdgg.f90 rrlalo.f90 prepnrg.f90 preunrg.f90 wrtlalo.f90 prehrrg.f90 blalo.f90
