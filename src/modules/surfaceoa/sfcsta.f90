@@ -64,7 +64,7 @@
       CHARACTER *8 CSTATUS
       CHARACTER *1 CGRTYP,CTYPV,CSTYP,CSGR
       CHARACTER *4 CNOMX,CSNOM
-      REAL, ALLOCATABLE :: XBUF(:),YBUF(:)
+      REAL, ALLOCATABLE :: XBUF(:)
 !
       DATA SPAK /-32/
       DATA IUCOV,IUOUT / 72, 73 /
@@ -186,7 +186,6 @@
     !
     IREC = FSTINF(IUOUT,NI,NJ,NK,-1,CETIK,-1,-1,-1,'P','GZ')
     allocate(XBUF(NI*NJ*NK))
-    allocate(YBUF(NI*NJ*NK))
     IER = FSTPRM(IREC,SDATE,SDEET,SPAS,SNI,SNJ,SNK,NBITS,DATYP,SP1,                 &
          SP2,SP3,CSTYP,CSNOM,CSETIK,CSGR,SG1,SG2,SG3,SG4,                   &
          SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
@@ -199,7 +198,7 @@
       DO I=1,NJ
         XBUF((I-1)*NI + 1) = 5.0
       end DO
-      OREC = FSTECR(XBUF,YBUF,SPAK,IUOUT,                                           &
+      OREC = FSTECR(XBUF,FSTECR_WORK_ARRAY,SPAK,IUOUT,                                           &
            SDATE,SDEET,SPAS,NI,NJ,NK,SP1,SP2,SP3,CSTYP,                    &
            CSNOM,CSETIK,CSGR,SG1,SG2,SG3,SG4,DATYP,REWRIT)
       !
@@ -213,7 +212,7 @@
       DO I=1,NJ
         XBUF((I-1)*NI + 1) = 8.5
       end DO
-      OREC = FSTECR(XBUF,YBUF,SPAK,IUOUT,                                           &
+      OREC = FSTECR(XBUF,FSTECR_WORK_ARRAY,SPAK,IUOUT,                                           &
            SDATE,SDEET,SPAS,NI,NJ,NK,SP1,SP2,SP3,CSTYP,                    &
            'ES',CSETIK,CSGR,SG1,SG2,SG3,SG4,DATYP,REWRIT)
     ENDIF
@@ -230,7 +229,7 @@
       DO I=1,NJ
         XBUF((I-1)*NI + 1) = 0.01
       end DO
-      OREC = FSTECR(XBUF,YBUF,SPAK,IUOUT,                                           &
+      OREC = FSTECR(XBUF,FSTECR_WORK_ARRAY,SPAK,IUOUT,                                           &
            SDATE,SDEET,SPAS,NI,NJ,NK,SP1,SP2,SP3,CSTYP,                    &
            'ES',CSETIK,CSGR,SG1,SG2,SG3,SG4,DATYP,REWRIT)
     ENDIF
@@ -257,7 +256,7 @@
       XBUF(10*NI + 1) = 9.0
       !_________75S TO 90S
       XBUF(11*NI + 1) = 9.0
-      OREC = FSTECR(XBUF,YBUF,SPAK,IUOUT,                                           &
+      OREC = FSTECR(XBUF,FSTECR_WORK_ARRAY,SPAK,IUOUT,                                           &
            SDATE,SDEET,SPAS,NI,NJ,NK,SP1,SP2,SP3,CSTYP,                    &
            'ES',CSETIK,CSGR,SG1,SG2,SG3,SG4,DATYP,REWRIT)
       IREC = FSTLIR(XBUF,IUOUT,NI,NJ,NK,-1,CETIK,-1,-1,-1,'P','TT')
@@ -278,7 +277,7 @@
       XBUF(10*NI + 1) = 9.0
       !_________75S TO 90S
       XBUF(11*NI + 1) = 9.0
-      OREC = FSTECR(XBUF,YBUF,SPAK,IUOUT,                                           &
+      OREC = FSTECR(XBUF,FSTECR_WORK_ARRAY,SPAK,IUOUT,                                           &
            SDATE,SDEET,SPAS,NI,NJ,NK,SP1,SP2,SP3,'P',                      &
            'TT',CSETIK,CSGR,SG1,SG2,SG3,SG4,DATYP,REWRIT)
     ENDIF
@@ -293,7 +292,7 @@
         IF (QUV) XBUF((I-1)*NI + 1) = 5.0
         IF (QSD) XBUF((I-1)*NI + 1) = VARBAK
       end DO
-      OREC = FSTECR(XBUF,YBUF,SPAK,IUOUT,                                           &
+      OREC = FSTECR(XBUF,FSTECR_WORK_ARRAY,SPAK,IUOUT,                                           &
            SDATE,SDEET,SPAS,NI,NJ,NK,SP1,SP2,SP3,'P',                      &
            'ES',CSETIK,CSGR,SG1,SG2,SG3,SG4,DATYP,REWRIT)
     ENDIF
@@ -306,7 +305,7 @@
       DO I=1,NJ
         XBUF((I-1)*NI + 1) = VARBAK
       end DO
-      OREC = FSTECR(XBUF,YBUF,SPAK,IUOUT,                                           &
+      OREC = FSTECR(XBUF,FSTECR_WORK_ARRAY,SPAK,IUOUT,                                           &
            SDATE,SDEET,SPAS,NI,NJ,NK,SP1,SP2,SP3,'P',                      &
            'TT',CSETIK,CSGR,SG1,SG2,SG3,SG4,DATYP,REWRIT)
     ENDIF
@@ -319,7 +318,7 @@
       DO I=1,NJ
         XBUF((I-1)*NI + 1) = VARBAK
       end DO
-      OREC = FSTECR(XBUF,YBUF,SPAK,IUOUT,                                           &
+      OREC = FSTECR(XBUF,FSTECR_WORK_ARRAY,SPAK,IUOUT,                                           &
            SDATE,SDEET,SPAS,NI,NJ,NK,SP1,SP2,SP3,'P',                      &
            'TT',CSETIK,CSGR,SG1,SG2,SG3,SG4,DATYP,REWRIT)
     ENDIF
@@ -332,7 +331,7 @@
       DO I=1,NJ
         XBUF((I-1)*NI + 1) = VARBAK
       end DO
-      OREC = FSTECR(XBUF,YBUF,SPAK,IUOUT,                                           &
+      OREC = FSTECR(XBUF,FSTECR_WORK_ARRAY,SPAK,IUOUT,                                           &
            SDATE,SDEET,SPAS,NI,NJ,NK,SP1,SP2,SP3,'P',                      &
            'TT',CSETIK,CSGR,SG1,SG2,SG3,SG4,DATYP,REWRIT)
     ENDIF
@@ -347,19 +346,17 @@
         !
         XBUF((I-1)*NI + 1) = VARBAK
       end DO
-      OREC = FSTECR(XBUF,YBUF,SPAK,IUOUT,                                           &
+      OREC = FSTECR(XBUF,FSTECR_WORK_ARRAY,SPAK,IUOUT,                                           &
            SDATE,SDEET,SPAS,NI,NJ,NK,SP1,SP2,SP3,'P',                      &
            'ES',CSETIK,CSGR,SG1,SG2,SG3,SG4,DATYP,REWRIT)
     ENDIF
     deallocate(XBUF)
-    deallocate(YBUF)
     !
     !_____NOW SET THE SURFACE ANALYSIS FUNCTION WIDTHS
     !
     IF (QUV .OR. QSD) THEN
       IREC = FSTINF(IUOUT,NI,NJ,NK,-1,' ',-1,-1,-1,'H','ES')
       allocate(XBUF(NI*NJ*NK))
-      allocate(YBUF(NI*NJ*NK))
       IER = FSTPRM(IREC,SDATE,SDEET,SPAS,SNI,SNJ,SNK,NBITS,DATYP,SP1,                 &
            SP2,SP3,CSTYP,CSNOM,CSETIK,CSGR,SG1,SG2,SG3,SG4,                   &
            SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
@@ -373,18 +370,16 @@
         !          IF (QSD) XBUF((I-1)*NI + 1) = 0.014
         IF (QSD) XBUF((I-1)*NI + 1) = 0.018
       end DO
-      OREC = FSTECR(XBUF,YBUF,SPAK,IUOUT,                                             &
+      OREC = FSTECR(XBUF,FSTECR_WORK_ARRAY,SPAK,IUOUT,                                             &
            SDATE,SDEET,SPAS,SNI,SNJ,SNK,SP1,SP2,SP3,'H',                     &
            'ES',CSETIK,CSGR,SG1,SG2,SG3,SG4,DATYP,REWRIT)
       deallocate(XBUF)
-      deallocate(YBUF)
     ENDIF
 
     IF (QPR) THEN
       IREC = FSTINF(IUOUT,NI,NJ,NK,-1,' ',-1,-1,-1,'H','ES')
 
       allocate(XBUF(NI*NJ*NK))
-      allocate(YBUF(NI*NJ*NK))
 
       IER = FSTPRM(IREC,SDATE,SDEET,SPAS,SNI,SNJ,SNK,NBITS,DATYP,                     &
            SP1,SP2,SP3,CSTYP,CSNOM,CSETIK,CSGR,SG1,SG2,SG3,                   &
@@ -399,19 +394,17 @@
         XBUF((I-1)*NI + 1) = 0.016
       end DO
       !
-      OREC = FSTECR(XBUF,YBUF,SPAK,IUOUT,                                             &
+      OREC = FSTECR(XBUF,FSTECR_WORK_ARRAY,SPAK,IUOUT,                                             &
            SDATE,SDEET,SPAS,SNI,SNJ,SNK,SP1,SP2,SP3,'H',                     &
            'ES',CSETIK,CSGR,SG1,SG2,SG3,SG4,DATYP,REWRIT)
 
       deallocate(XBUF)
-      deallocate(YBUF)
     ENDIF
 
     IF (QPN) THEN
       IREC = FSTINF(IUOUT,NI,NJ,NK,-1,' ',-1,-1,-1,'H','UU')
 
       allocate(XBUF(NI*NJ*NK*4))
-      allocate(YBUF(NI*NJ*NK))
 
       IER = FSTPRM(IREC,SDATE,SDEET,SPAS,SNI,SNJ,SNK,NBITS,DATYP,                     &
            SP1,SP2,SP3,CSTYP,CSNOM,CSETIK,CSGR,SG1,SG2,SG3,                   &
@@ -448,35 +441,33 @@
         ENDIF
       end DO
 
-      IER = FSTECR(XBUF,YBUF,SPAK,IUOUT,                                              &
+      IER = FSTECR(XBUF,FSTECR_WORK_ARRAY,SPAK,IUOUT,                                              &
            SDATE,SDEET,SPAS,SNI,SNJ,SNK,SP1,SP2,SP3,'H',                      &
            'UU',CSETIK,CSGR,SG1,SG2,SG3,SG4,DATYP,REWRIT)
-      IER = FSTECR(XBUF(NI*NJ*NK + 1),YBUF,SPAK,                                      &
+      IER = FSTECR(XBUF(NI*NJ*NK + 1),FSTECR_WORK_ARRAY,SPAK,                                      &
            IUOUT,SDATE,SDEET,SPAS,SNI,SNJ,SNK,SP1,SP2,SP3,'H',                &
            'GZ',CSETIK,CSGR,SG1,SG2,SG3,SG4,DATYP,REWRIT)
-      IER = FSTECR(XBUF(2*NI*NJ*NK + 1),YBUF,                                         &
+      IER = FSTECR(XBUF(2*NI*NJ*NK + 1),FSTECR_WORK_ARRAY,                                         &
            SPAK,IUOUT,SDATE,SDEET,SPAS,SNI,SNJ,SNK,SP1,SP2,                   &
            SP3,'H','TT',CSETIK,CSGR,SG1,SG2,SG3,SG4,DATYP,                    &
            REWRIT)
-      IER = FSTECR(XBUF(3*NI*NJ*NK + 1),YBUF,                                         &
+      IER = FSTECR(XBUF(3*NI*NJ*NK + 1),FSTECR_WORK_ARRAY,                                         &
            SPAK,IUOUT,SDATE,SDEET,SPAS,SNI,SNJ,SNK,SP1,SP2,                   &
            SP3,'H','ES',CSETIK,CSGR,SG1,SG2,SG3,SG4,DATYP,                    &
            REWRIT)
 
       deallocate(XBUF)
-      deallocate(YBUF)
     ENDIF
 
     IF (QHR .OR. QTD) THEN
       IREC = FSTINF(IUOUT,NI,NJ,NK,-1,' ',-1,-1,-1,'H','ES')
 
       allocate(XBUF(NI*NJ*NK*4))
-      allocate(YBUF(NI*NJ*NK))
 
       IER = FSTPRM(IREC,SDATE,SDEET,SPAS,SNI,SNJ,SNK,NBITS,DATYP,                     &
            SP1,SP2,SP3,CSTYP,CSNOM,CSETIK,CSGR,SG1,SG2,SG3,                   &
            SG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
-      IREC = FSTLIR(XBUF(1),IUOUT,NI,NJ,NK,-1,CSETIK,                                 &
+      IREC = FSTLIR(XBUF,IUOUT,NI,NJ,NK,-1,CSETIK,                                 &
            -1,-1,-1,'H','TT')
       !_______75N TO 90N
       XBUF(1) = 0.017
@@ -504,7 +495,7 @@
       XBUF(10*NI + 1) = 0.0105
       !_______75S TO 90S
       XBUF(11*NI + 1) = 0.0105
-      IER = FSTECR(XBUF(1),YBUF,SPAK,IUOUT,SDATE,SDEET,SPAS,SNI,                      &
+      IER = FSTECR(XBUF,FSTECR_WORK_ARRAY,SPAK,IUOUT,SDATE,SDEET,SPAS,SNI,                      &
            SNJ,SNK,SP1,SP2,SP3,'H','TT',CSETIK,CSGR,SG1,                      &
            SG2,SG3,SG4,DATYP,REWRIT)
       IREC = FSTLIR(XBUF(1),IUOUT,NI,NJ,NK,-1,CSETIK,                                 &
@@ -535,20 +526,18 @@
       XBUF(10*NI + 1) = 0.013
       !_______75S TO 90S
       XBUF(11*NI + 1) = 0.011
-      IER = FSTECR(XBUF(1),YBUF,                                                      &
+      IER = FSTECR(XBUF,FSTECR_WORK_ARRAY,                                                      &
            SPAK,IUOUT,SDATE,SDEET,SPAS,SNI,SNJ,SNK,SP1,SP2,                   &
            SP3,'H','ES',CSETIK,CSGR,SG1,SG2,SG3,SG4,DATYP,                    &
            REWRIT)
 
       deallocate(XBUF)
-      deallocate(YBUF)
     ENDIF
 
     IF (QTM) THEN
       IREC = FSTINF(IUOUT,NI,NJ,NK,-1,' ',-1,-1,-1,'H','TT')
 
       allocate(XBUF(NI*NJ*NK))
-      allocate(YBUF(NI*NJ*NK))
 
       IER = FSTPRM(IREC,SDATE,SDEET,SPAS,SNI,SNJ,SNK,NBITS,DATYP,                     &
            SP1,SP2,SP3,CSTYP,CSNOM,CSETIK,CSGR,SG1,SG2,SG3,                   &
@@ -577,19 +566,17 @@
       !
       xbuf(5*NI + 1) = 0.034
       xbuf(6*NI + 1) = 0.034
-      IER = FSTECR(XBUF,YBUF,SPAK,IUOUT,                                              &
+      IER = FSTECR(XBUF,FSTECR_WORK_ARRAY,SPAK,IUOUT,                                              &
            SDATE,SDEET,SPAS,SNI,SNJ,SNK,SP1,SP2,SP3,'H',                      &
            'TT',CSETIK,CSGR,SG1,SG2,SG3,SG4,DATYP,REWRIT)
 
       deallocate(XBUF)
-      deallocate(YBUF)
     ENDIF
 
     IF (QSSS) THEN
       IREC = FSTINF(IUOUT,NI,NJ,NK,-1,' ',-1,-1,-1,'H','TT')
 
       allocate(XBUF(NI*NJ*NK))
-      allocate(YBUF(NI*NJ*NK))
 
       IER = FSTPRM(IREC,SDATE,SDEET,SPAS,SNI,SNJ,SNK,NBITS,DATYP,                     &
            SP1,SP2,SP3,CSTYP,CSNOM,CSETIK,CSGR,SG1,SG2,SG3,                   &
@@ -598,20 +585,17 @@
       DO I=1,NJ
         XBUF((I-1)*NI + 1) = 0.030
       end DO
-      IER = FSTECR(XBUF,YBUF,SPAK,IUOUT,                                              &
+      IER = FSTECR(XBUF,FSTECR_WORK_ARRAY,SPAK,IUOUT,                                              &
            SDATE,SDEET,SPAS,SNI,SNJ,SNK,SP1,SP2,SP3,'H',                      &
            'TT',CSETIK,CSGR,SG1,SG2,SG3,SG4,DATYP,REWRIT)
 
       deallocate(XBUF)
-      deallocate(YBUF)
     ENDIF
-
 
     IF (QBIAS) THEN
       IREC = FSTINF(IUOUT,NI,NJ,NK,-1,' ',-1,-1,-1,'H','TT')
 
       allocate(XBUF(NI*NJ*NK))
-      allocate(YBUF(NI*NJ*NK))
 
       IER = FSTPRM(IREC,SDATE,SDEET,SPAS,SNI,SNJ,SNK,NBITS,DATYP,                     &
            SP1,SP2,SP3,CSTYP,CSNOM,CSETIK,CSGR,SG1,SG2,SG3,                   &
@@ -639,12 +623,11 @@
       xbuf( 9*NI + 1) = 0.00340
       !        xbuf(1*NI + 1)  = 0.00113
       !        xbuf(1)         = 0.00113
-      IER = FSTECR(XBUF,YBUF,SPAK,IUOUT,                                              &
+      IER = FSTECR(XBUF,FSTECR_WORK_ARRAY,SPAK,IUOUT,                                              &
            SDATE,SDEET,SPAS,SNI,SNJ,SNK,SP1,SP2,SP3,'H',                      &
            'TT',CSETIK,CSGR,SG1,SG2,SG3,SG4,DATYP,REWRIT)
 
       deallocate(XBUF)
-      deallocate(YBUF)
     ENDIF
 
     !
