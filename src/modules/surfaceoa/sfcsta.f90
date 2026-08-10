@@ -58,15 +58,13 @@
       INTEGER NPAS,NPOSIT,WRKDIM
       INTEGER I,SPAK,SDATE,SDEET,SPAS,SG1,SG2,SG3,SG4
       INTEGER SNI,SNJ,SNK,SP1,SP2,SP3,LNG,DLTF,IUOUT,IERR
-      REAL    VARBAK
-      REAL    XBUF(1),YBUF(1)
-      POINTER (IPXBUF,XBUF)
-      POINTER (IPYBUF,YBUF)
+      REAL    VARBAK, FSTECR_WORK_ARRAY
       LOGICAL QPN,QTM,QSD,QUV,REWRIT,QFIRST,QPR,QBIAS,QHR,QTD,QSSS
       CHARACTER *12 CETIK,CSETIK
       CHARACTER *8 CSTATUS
       CHARACTER *1 CGRTYP,CTYPV,CSTYP,CSGR
       CHARACTER *4 CNOMX,CSNOM
+      REAL, ALLOCATABLE :: XBUF(:),YBUF(:)
 !
       DATA SPAK /-32/
       DATA IUCOV,IUOUT / 72, 73 /
@@ -110,14 +108,13 @@
       IER = FSTPRM(SAVREC(I),SDATE,SDEET,SPAS,SNI,SNJ,SNK,NBITS,DATYP,                &
            SP1,SP2,SP3,CSTYP,CSNOM,CSETIK,CSGR,SG1,SG2,SG3,                   &
            SG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
-      CALL HPALLOC(IPXBUF,SNI*SNJ*SNK,IERR,1)
-      WRKDIM = 120+SNI*SNJ*SNK*IABS(SPAK)
-      CALL HPALLOC(IPYBUF,WRKDIM,IERR,1)
+      allocate(XBUF(SNI*SNJ*SNK))
       IER = FSTLIR(XBUF,IUCOV,SNI,SNJ,SNK,-1,CSETIK,SP1,SP2,SP3,                      &
            CSTYP,CSNOM)
-      OREC = FSTECR(XBUF,YBUF,SPAK,IUOUT,                                             &
+      OREC = FSTECR(XBUF,FSTECR_WORK_ARRAY,SPAK,IUOUT,                                &
            SDATE,SDEET,SPAS,SNI,SNJ,SNK,SP1,SP2,SP3,CSTYP,                   &
            CSNOM,CSETIK,CSGR,SG1,SG2,SG3,SG4,DATYP,QFIRST)
+      deallocate(XBUF)
     end DO
 
     !
@@ -188,8 +185,8 @@
     !___SET THE FORECAST ERRORS FOR THE SURFACE ANALYSES
     !
     IREC = FSTINF(IUOUT,NI,NJ,NK,-1,CETIK,-1,-1,-1,'P','GZ')
-    CALL HPALLOC(IPXBUF,NI*NJ*NK,IERR,1)
-    CALL HPALLOC(IPYBUF,NI*NJ*NK,IERR,1)
+    allocate(XBUF(NI*NJ*NK))
+    allocate(YBUF(NI*NJ*NK))
     IER = FSTPRM(IREC,SDATE,SDEET,SPAS,SNI,SNJ,SNK,NBITS,DATYP,SP1,                 &
          SP2,SP3,CSTYP,CSNOM,CSETIK,CSGR,SG1,SG2,SG3,SG4,                   &
          SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
@@ -354,15 +351,15 @@
            SDATE,SDEET,SPAS,NI,NJ,NK,SP1,SP2,SP3,'P',                      &
            'ES',CSETIK,CSGR,SG1,SG2,SG3,SG4,DATYP,REWRIT)
     ENDIF
-    CALL HPDEALLC(IPXBUF,IERR,1)
-    CALL HPDEALLC(IPYBUF,IERR,1)
+    deallocate(XBUF)
+    deallocate(YBUF)
     !
     !_____NOW SET THE SURFACE ANALYSIS FUNCTION WIDTHS
     !
     IF (QUV .OR. QSD) THEN
       IREC = FSTINF(IUOUT,NI,NJ,NK,-1,' ',-1,-1,-1,'H','ES')
-      CALL HPALLOC(IPXBUF,NI*NJ*NK,IERR,1)
-      CALL HPALLOC(IPYBUF,NI*NJ*NK,IERR,1)
+      allocate(XBUF(NI*NJ*NK))
+      allocate(YBUF(NI*NJ*NK))
       IER = FSTPRM(IREC,SDATE,SDEET,SPAS,SNI,SNJ,SNK,NBITS,DATYP,SP1,                 &
            SP2,SP3,CSTYP,CSNOM,CSETIK,CSGR,SG1,SG2,SG3,SG4,                   &
            SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
@@ -379,11 +376,16 @@
       OREC = FSTECR(XBUF,YBUF,SPAK,IUOUT,                                             &
            SDATE,SDEET,SPAS,SNI,SNJ,SNK,SP1,SP2,SP3,'H',                     &
            'ES',CSETIK,CSGR,SG1,SG2,SG3,SG4,DATYP,REWRIT)
+      deallocate(XBUF)
+      deallocate(YBUF)
     ENDIF
+
     IF (QPR) THEN
       IREC = FSTINF(IUOUT,NI,NJ,NK,-1,' ',-1,-1,-1,'H','ES')
-      CALL HPALLOC(IPXBUF,NI*NJ*NK,IERR,1)
-      CALL HPALLOC(IPYBUF,NI*NJ*NK,IERR,1)
+
+      allocate(XBUF(NI*NJ*NK))
+      allocate(YBUF(NI*NJ*NK))
+
       IER = FSTPRM(IREC,SDATE,SDEET,SPAS,SNI,SNJ,SNK,NBITS,DATYP,                     &
            SP1,SP2,SP3,CSTYP,CSNOM,CSETIK,CSGR,SG1,SG2,SG3,                   &
            SG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
@@ -400,12 +402,17 @@
       OREC = FSTECR(XBUF,YBUF,SPAK,IUOUT,                                             &
            SDATE,SDEET,SPAS,SNI,SNJ,SNK,SP1,SP2,SP3,'H',                     &
            'ES',CSETIK,CSGR,SG1,SG2,SG3,SG4,DATYP,REWRIT)
+
+      deallocate(XBUF)
+      deallocate(YBUF)
     ENDIF
 
     IF (QPN) THEN
       IREC = FSTINF(IUOUT,NI,NJ,NK,-1,' ',-1,-1,-1,'H','UU')
-      CALL HPALLOC(IPXBUF,NI*NJ*NK*4,IERR,1)
-      CALL HPALLOC(IPYBUF,NI*NJ*NK,IERR,1)
+
+      allocate(XBUF(NI*NJ*NK*4))
+      allocate(YBUF(NI*NJ*NK))
+
       IER = FSTPRM(IREC,SDATE,SDEET,SPAS,SNI,SNJ,SNK,NBITS,DATYP,                     &
            SP1,SP2,SP3,CSTYP,CSNOM,CSETIK,CSGR,SG1,SG2,SG3,                   &
            SG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
@@ -455,12 +462,17 @@
            SPAK,IUOUT,SDATE,SDEET,SPAS,SNI,SNJ,SNK,SP1,SP2,                   &
            SP3,'H','ES',CSETIK,CSGR,SG1,SG2,SG3,SG4,DATYP,                    &
            REWRIT)
+
+      deallocate(XBUF)
+      deallocate(YBUF)
     ENDIF
 
     IF (QHR .OR. QTD) THEN
       IREC = FSTINF(IUOUT,NI,NJ,NK,-1,' ',-1,-1,-1,'H','ES')
-      CALL HPALLOC(IPXBUF,NI*NJ*NK*4,IERR,1)
-      CALL HPALLOC(IPYBUF,NI*NJ*NK,IERR,1)
+
+      allocate(XBUF(NI*NJ*NK*4))
+      allocate(YBUF(NI*NJ*NK))
+
       IER = FSTPRM(IREC,SDATE,SDEET,SPAS,SNI,SNJ,SNK,NBITS,DATYP,                     &
            SP1,SP2,SP3,CSTYP,CSNOM,CSETIK,CSGR,SG1,SG2,SG3,                   &
            SG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
@@ -527,12 +539,17 @@
            SPAK,IUOUT,SDATE,SDEET,SPAS,SNI,SNJ,SNK,SP1,SP2,                   &
            SP3,'H','ES',CSETIK,CSGR,SG1,SG2,SG3,SG4,DATYP,                    &
            REWRIT)
+
+      deallocate(XBUF)
+      deallocate(YBUF)
     ENDIF
 
     IF (QTM) THEN
       IREC = FSTINF(IUOUT,NI,NJ,NK,-1,' ',-1,-1,-1,'H','TT')
-      CALL HPALLOC(IPXBUF,NI*NJ*NK,IERR,1)
-      CALL HPALLOC(IPYBUF,NI*NJ*NK,IERR,1)
+
+      allocate(XBUF(NI*NJ*NK))
+      allocate(YBUF(NI*NJ*NK))
+
       IER = FSTPRM(IREC,SDATE,SDEET,SPAS,SNI,SNJ,SNK,NBITS,DATYP,                     &
            SP1,SP2,SP3,CSTYP,CSNOM,CSETIK,CSGR,SG1,SG2,SG3,                   &
            SG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
@@ -563,12 +580,17 @@
       IER = FSTECR(XBUF,YBUF,SPAK,IUOUT,                                              &
            SDATE,SDEET,SPAS,SNI,SNJ,SNK,SP1,SP2,SP3,'H',                      &
            'TT',CSETIK,CSGR,SG1,SG2,SG3,SG4,DATYP,REWRIT)
+
+      deallocate(XBUF)
+      deallocate(YBUF)
     ENDIF
 
     IF (QSSS) THEN
       IREC = FSTINF(IUOUT,NI,NJ,NK,-1,' ',-1,-1,-1,'H','TT')
-      CALL HPALLOC(IPXBUF,NI*NJ*NK,IERR,1)
-      CALL HPALLOC(IPYBUF,NI*NJ*NK,IERR,1)
+
+      allocate(XBUF(NI*NJ*NK))
+      allocate(YBUF(NI*NJ*NK))
+
       IER = FSTPRM(IREC,SDATE,SDEET,SPAS,SNI,SNJ,SNK,NBITS,DATYP,                     &
            SP1,SP2,SP3,CSTYP,CSNOM,CSETIK,CSGR,SG1,SG2,SG3,                   &
            SG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
@@ -579,13 +601,18 @@
       IER = FSTECR(XBUF,YBUF,SPAK,IUOUT,                                              &
            SDATE,SDEET,SPAS,SNI,SNJ,SNK,SP1,SP2,SP3,'H',                      &
            'TT',CSETIK,CSGR,SG1,SG2,SG3,SG4,DATYP,REWRIT)
+
+      deallocate(XBUF)
+      deallocate(YBUF)
     ENDIF
 
 
     IF (QBIAS) THEN
       IREC = FSTINF(IUOUT,NI,NJ,NK,-1,' ',-1,-1,-1,'H','TT')
-      CALL HPALLOC(IPXBUF,NI*NJ*NK,IERR,1)
-      CALL HPALLOC(IPYBUF,NI*NJ*NK,IERR,1)
+
+      allocate(XBUF(NI*NJ*NK))
+      allocate(YBUF(NI*NJ*NK))
+
       IER = FSTPRM(IREC,SDATE,SDEET,SPAS,SNI,SNJ,SNK,NBITS,DATYP,                     &
            SP1,SP2,SP3,CSTYP,CSNOM,CSETIK,CSGR,SG1,SG2,SG3,                   &
            SG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
@@ -615,10 +642,11 @@
       IER = FSTECR(XBUF,YBUF,SPAK,IUOUT,                                              &
            SDATE,SDEET,SPAS,SNI,SNJ,SNK,SP1,SP2,SP3,'H',                      &
            'TT',CSETIK,CSGR,SG1,SG2,SG3,SG4,DATYP,REWRIT)
+
+      deallocate(XBUF)
+      deallocate(YBUF)
     ENDIF
 
-    CALL HPDEALLC(IPXBUF,IERR,1)
-    CALL HPDEALLC(IPYBUF,IERR,1)
     !
     !
 500 CONTINUE
