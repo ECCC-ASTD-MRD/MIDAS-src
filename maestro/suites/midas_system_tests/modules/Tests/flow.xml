@@ -20,7 +20,7 @@
   <SUBMITS sub_name="dfs"/>
   <SUBMITS sub_name="energyNorm"/>
   <SUBMITS sub_name="isbaPseudo"/>
-  <SUBMITS sub_name="surfaceoa"/>
+  <SUBMITS sub_name="sfcoa"/>
 
   <FAMILY  name="var">
     <SUBMITS sub_name="EnVar"/>
@@ -839,7 +839,7 @@
    </FAMILY>
  </FAMILY>
 
- <FAMILY  name="surfaceoa">
+ <FAMILY  name="sfcoa">
    <SUBMITS sub_name="global"/>
    <FAMILY  name="global">
      <SUBMITS sub_name="sfc"/>
@@ -884,7 +884,7 @@
          <SUBMITS sub_name="UnitTest"/>
          <MODULE  name="UnitTest"/>
        </FAMILY>
-     </FAMILY> <!-- surfaceoa/global/sfc -->
+     </FAMILY> <!-- sfcoa/global/sfc -->
 
      <SUBMITS sub_name="land"/>
      <FAMILY  name="land">
@@ -979,9 +979,9 @@
            <SUBMITS sub_name="UnitTest"/>
            <MODULE  name="UnitTest"/>
          </FAMILY>
-       </FAMILY> <!-- surfaceoa/global/land/snow -->
-     </FAMILY> <!-- surfaceoa/global/land -->
-   </FAMILY> <!-- surfaceoa/global -->
+       </FAMILY> <!-- sfcoa/global/land/snow -->
+     </FAMILY> <!-- sfcoa/global/land -->
+   </FAMILY> <!-- sfcoa/global -->
 
    <SUBMITS sub_name="lam"/>
    <FAMILY  name="lam">
@@ -1022,7 +1022,7 @@
          <SUBMITS sub_name="UnitTest"/>
          <MODULE  name="UnitTest"/>
        </FAMILY>
-     </FAMILY> <!-- surfaceoa/lam/sfc -->
+     </FAMILY> <!-- sfcoa/lam/sfc -->
 
      <SUBMITS sub_name="land"/>
      <FAMILY  name="land">
@@ -1117,10 +1117,10 @@
            <SUBMITS sub_name="UnitTest"/>
            <MODULE  name="UnitTest"/>
          </FAMILY>
-       </FAMILY> <!-- surfaceoa/lam/land/snow -->
-     </FAMILY> <!-- surfaceoa/lam/land -->
-   </FAMILY> <!-- surfaceoa/lam -->
+       </FAMILY> <!-- sfcoa/lam/land/snow -->
+     </FAMILY> <!-- sfcoa/lam/land -->
+   </FAMILY> <!-- sfcoa/lam -->
 
- </FAMILY> <!-- surfaceoa -->
+ </FAMILY> <!-- sfcoa -->
 
 </MODULE>
