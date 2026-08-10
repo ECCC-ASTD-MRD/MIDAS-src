@@ -64,8 +64,8 @@ foreach(prog ${PROJECT_PROGRAMS})
       TARGET ${prog}
       POST_BUILD
 
-      COMMAND ${CMAKE_COMMAND} -E echo Move '${prog}' to ${CMAKE_INSTALL_PREFIX}/midas-${prog}${AddToProgName}-`${CMAKE_SOURCE_DIR}/midas.version`.Abs
-      COMMAND mv ${prog} ${CMAKE_INSTALL_PREFIX}/midas-${prog}${AddToProgName}-`${CMAKE_SOURCE_DIR}/midas.version`.Abs
+      COMMAND ${CMAKE_COMMAND} -E echo Move '${prog}' to ${CMAKE_INSTALL_PREFIX}/midas-sfcoa.${prog}${AddToProgName}-`${CMAKE_SOURCE_DIR}/midas.version`.Abs
+      COMMAND mv ${prog} ${CMAKE_INSTALL_PREFIX}/midas-sfcoa.${prog}${AddToProgName}-`${CMAKE_SOURCE_DIR}/midas.version`.Abs
 
       WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
   )
