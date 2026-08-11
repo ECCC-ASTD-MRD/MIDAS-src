@@ -129,9 +129,9 @@
           ! Ensure TOT equals number of gridpoints (NI*NJ) — was missing
           TOT = NI * NJ
 !
-          DO 30 I=1, TOT
-              WRK2(I) = ANAL(I)
- 30       CONTINUE
+          DO I=1, TOT
+            WRK2(I) = ANAL(I)
+          end DO
           deallocate(WRK1)
           deallocate(LA)
           deallocate(LO)
@@ -202,9 +202,9 @@
                 allocate(NEWTP(NTOT))
                 IER = FSTLIR(OLDTP,IUOAS,NI,NJ,NK,ADATE,CETIKA,IP1,                     &
                              IP2,IP3,'A','TP')
-                DO 50 I=1,NTOT
+                DO I=1,NTOT
                   NEWTP(I) = (1. - WEIGHT)*OLDTP(I) + WEIGHT*ANAL(I)
- 50             CONTINUE
+                end DO
 !
 !_______________ERASE (OLD) TP ANALYSIS HAVING THE SAME IP1,IP2, AND IP3
 !               ATTRIBUTES BUT NOT NECESSARILY THE SAME ETIKET OR
@@ -260,9 +260,9 @@
           ENDIF
           MM = J
 !
-          DO 70 I=1, NTOT
-              WRK2(I) = ANAL(I)
- 70       CONTINUE
+          DO I=1, NTOT
+            WRK2(I) = ANAL(I)
+          end DO
           deallocate(WRK1)
 !
 !_________NOW LOOK FOR THE LATEST DEEP SOIL TEMPERATURE ANALYSIS
@@ -323,9 +323,9 @@
                 allocate(OLDTP(NTOT))
                 IER = FSTLIR(OLDTP,IUOAS,NIA,NJA,NKA,ADATE,CETIKA,IP1,                  &
                              IP2,IP3,'A','TP')
-                DO 90 I=1,NTOT
+                DO I=1,NTOT
                   NEWTP(I) = (1. - WEIGHT)*OLDTP(I) + WEIGHT*ANAL(I)
- 90             CONTINUE
+                end DO
                 deallocate(OLDTP)
 !
 !_______________ERASE (OLD) TP ANALYSIS HAVING THE SAME IP1,IP2, AND IP3
