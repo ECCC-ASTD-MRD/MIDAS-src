@@ -99,32 +99,32 @@
         IER = MRBHDR(BURPREC,TEMPS,GFLGS,STNID,IDTYP,LATI,LONG,DX,                      &
                      DY,ELEVATN,DRCV,YMD,OARS,RUNN,NBLK,SUP,NSUP,XAUX,                  &
                      NXAUX)
-        DO 15 II=1, NBLAK
+        DO II=1, NBLAK
           IF (STNID .EQ. BLAK(II)) QBLACK = .TRUE.
- 15     CONTINUE
-        DO 16 II=1, NQC
+        end DO
+        DO II=1, NQC
           IF (STNID .EQ. QCLIST(II)) QQC = .TRUE.
- 16     CONTINUE
+        end DO
         IF (.NOT. (STNID(1:2) .EQ. '>>')) THEN
           INDP12 = -1
           INDP24 = -1
           INDSNO = -1
-          DO 40 II=1,NBLK
+          DO II=1,NBLK
             CURBLK = II - 1
             CODDBLK = MRBLOC(BURPREC,-1,-1,-1,CURBLK)
             IER = MRBPRM(BURPREC,CODDBLK,NELEM,NVALX,NTX,BFAM,BDESC,                    &
                          BTYP,NBIT,BIT0,DATYP)
             IER = MRBTYP(LNAT,LTYP,LSTYP,BTYP)
-            DO 20 I = 1,MXELM
+            DO I = 1,MXELM
               LISTELE(I) = -1
- 20         CONTINUE
+            end DO
 !
 !_________EXTRACT OBSERVATIONAL DATA
 !
             IER = MRBXTR(BURPREC,CODDBLK,LSELM,TBVALD(1,1,1))
             IER = MRBCVT(LSELM,TBVALD,BDATA,NELEM,NVALX,NTX,0)
             IER = MRBDCL(LSELM,LISTELE,NELEM)
-            DO 30 I=1,NELEM
+            DO I=1,NELEM
               IF (LISTELE(I) .EQ. DESCSNO) THEN
                 INDSNO = I
                 IOB = NINT(BDATA(INDSNO)*100.)
@@ -136,8 +136,8 @@
                 P24 = NINT(BDATA(INDP24))
               ENDIF
               IF (LISTELE(I) .EQ. DESCMK) MBLKNO = CODDBLK
- 30         CONTINUE
- 40       CONTINUE
+            end DO
+          end DO
 !
           NSTN = NSTN + 1
 !
@@ -157,7 +157,7 @@
           ! IF (.NOT. (INDSNO .EQ. -1) ) THEN
           ! Ou plus simplement
           ! IF (INDSNO .NE. -1) THEN
-          
+
           !IF (.NOT. (INDSNO .EQ. -1 .OR. ( abs(float(IMKS)-XMSDATA) <= epsilon(XMSDATA) ) ) ) THEN
           IF (INDSNO .NE. -1) THEN
             COUNT = COUNT + 1
@@ -199,7 +199,7 @@
               IER = MRBPRM(BURPREC,MBLKNO,NELEM,NVALX,NTX,BFAM,BDESC,                   &
                            BTYP,NBIT,BIT0,DATYP)
               IER = MRBXTR(BURPREC,MBLKNO,LSELM,MARKER)
- 
+
 !             RECORD MARKERS
               IF (QBLACK) THEN
                  MARKER(INDSNO) = IBSET(MARKER(INDSNO),8)
@@ -236,7 +236,7 @@
                     ', SNO < 1cm, OBS=',I4,'CM',', LAST=',F6.1,'CM')
                NUMLAST = NUMLAST + 1
               ENDIF
-                        
+
             ELSE
               SNOW = AMAX1(SOG(NSTN),0.0)
               SNODIF = FLOAT(IOB) - NOST(NSTN)

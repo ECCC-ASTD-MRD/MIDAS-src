@@ -41,7 +41,7 @@
       INCREMENT = FLOAT(INTERVAL)/24.
       ITOT = NI*NJ
 !
-      DO 20 K=1,ITOT
+      DO K=1,ITOT
         IF (.NOT. (OLD(K) .LE. 0. .AND. TSFC1(K) .GT. 0. .AND.                          &
                                         TSFC2(K) .GT. 0.)) THEN
 !
@@ -68,7 +68,7 @@
           IF (TSFC1(K) .LE. 0.0) THEN
             NEW(K) = NEW(K) + 0.5*SIXTH*1000.*AMAX1(0.0,PCPN(K))
           ENDIF
-          DO 10 TIME=1, INTERVAL-1
+          DO TIME=1, INTERVAL-1
             TS = ((TSFC2(K)-TSFC1(K))*FLOAT(TIME)*SIXTH + TSFC1(K))
             IF (TS .GT. 0.0) NEW(K) = AMAX1(0.0, NEW(K) - GAMMA*TS)
 !
@@ -79,7 +79,7 @@
             IF (TS .LE. 0.0) THEN
               NEW(K) = NEW(K) + SIXTH*1000.*AMAX1(0.0,PCPN(K))
             ENDIF
- 10       CONTINUE
+          end DO
           NEW(K) = AMAX1(0.0,NEW(K) - 0.5*GAMMA*TS2)
           IF (NEW(K) .GT. 0.)                                                           &
               DENSITY = AMIN1(RHOMAX,DENSITY + 0.5*DGAIN*TS2)
@@ -134,7 +134,7 @@
           NEWP(K) = RHOMIN
         ENDIF
         NEW(K) = AMIN1(NEW(K), FLOAT(ILIMIT))
- 20   CONTINUE
+      end DO
 !
       RETURN
       END

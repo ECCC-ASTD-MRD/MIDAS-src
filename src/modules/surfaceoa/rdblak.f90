@@ -60,30 +60,30 @@
                      DY,ELEVATN,DRCV,YMD,OARS,RUNN,NBLK,SUP,NSUP,XAUX,                  &
                      NXAUX)
         IF (.NOT. (STNID(1:2) .EQ. '>>')) THEN
-          DO 40 II=1,NBLK
+          DO II=1,NBLK
             CURBLK = II - 1
             CODDBLK = MRBLOC(BURPREC,-1,-1,-1,CURBLK)
             IER = MRBPRM(BURPREC,CODDBLK,NELEM,NVALX,NTX,BFAM,BDESC,                    &
                          BTYP,NBIT,BIT0,DATYP)
             IER = MRBTYP(LNAT,LTYP,LSTYP,BTYP)
-            DO 20 I = 1,MXELM
+            DO I = 1,MXELM
               LISTELE(I) = -1
- 20         CONTINUE
+            end DO
 !
 !_________EXTRACT FLAG FOR SNOW
 !
             IER = MRBXTR(BURPREC,CODDBLK,LSELM,TBVALD(1,1,1))
             IER = MRBCVT(LSELM,TBVALD,BDATA,NELEM,NVALX,NTX,0)
             IER = MRBDCL(LSELM,LISTELE,NELEM)
-            DO 30 I=1,NELEM
+            DO I=1,NELEM
               IF (LISTELE(I) .EQ. DESCMK) THEN
                 IF (BTEST(TBVALD(I,1,1),8)) THEN
                   LL = LL + 1
                   BLAK(LL) = STNID
                 ENDIF
               ENDIF
- 30         CONTINUE
- 40       CONTINUE
+            end DO
+          end DO
         ENDIF
         GO TO 10
       ENDIF

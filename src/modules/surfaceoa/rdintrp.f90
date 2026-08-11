@@ -95,11 +95,11 @@
       CALL HPALLOC(IPOTH,NIX*NJX,IERR,1)
       IER = FSTLIR(OTH,IUCLIM,NIC,NJC,NKC,-1,' ',-1,-1,-1,CTYPCL,'ME')
       IFACTR = 0
-      DO 10 I=1,ITOT
+      DO I=1,ITOT
         IF (CGTPCL .EQ. 'G')IFACTR = ITOT - (2*((I-1)/NIX) + 1)*NIX
         M = I + G2CL*IFACTR
         MEFLD(I) = OTH(M)
- 10   CONTINUE
+      end DO
 !
 !_____UPDATE G2CL TO REFLECT SOUTH TO NORTH ORIENTATION
 !
@@ -156,9 +156,9 @@
       IER =FSTLIR(FLD,IUTSFC,NIT,NJT,NKT,ISTAMP,' ',-1,-1,-1,CTYPV,                     &
                   CNOMTS)
       IF (NIT .EQ. NIX .AND. NJT .EQ. NJX) THEN
-        DO 16 I=1, ITOT
+        DO I=1, ITOT
           TS1(I) = FLD(I)
- 16     CONTINUE
+        end DO
       ELSE
         WRITE(6,600)NIX,NJX
  600    FORMAT('INTERPOLATING THE TS FIELD TO',I5,' x',I5,' GRID.')
@@ -172,9 +172,9 @@
       IER =FSTLIR(FLD,IUTSFC,NIT,NJT,NKT,STAMP2,' ',-1,-1,-1,CTYPV,                     &
                   CNOMTS)
       IF (NIT .EQ. NIX .AND. NJT .EQ. NJX) THEN
-        DO 17 I=1, ITOT
+        DO I=1, ITOT
           TS2(I) = FLD(I)
- 17     CONTINUE
+        end DO
       ELSE
         GDTS = EZQKDEF(NIT,NJT,CGTP,TG1,TG2,TG3,TG4,IUTSFC)
         IER = EZDEFSET(GDHI,GDTS)
@@ -183,9 +183,9 @@
       IER =FSTLIR(FLD,IUTSFC,NIT,NJT,NKT,STAMP3,' ',-1,-1,-1,CTYPV,                     &
                   CNOMTS)
       IF (NIT .EQ. NIX .AND. NJT .EQ. NJX) THEN
-        DO 18 I=1, ITOT
+        DO I=1, ITOT
           TS3(I) = FLD(I)
- 18     CONTINUE
+        end DO
       ELSE
         GDTS = EZQKDEF(NIT,NJT,CGTP,TG1,TG2,TG3,TG4,IUTSFC)
         IER = EZDEFSET(GDHI,GDTS)
@@ -194,15 +194,15 @@
       IER =FSTLIR(FLD,IUTSFC,NIT,NJT,NKT,STAMP4,' ',-1,-1,-1,CTYPV,                     &
                   CNOMTS)
       IF (NIT .EQ. NIX .AND. NJT .EQ. NJX) THEN
-        DO 19 I=1, ITOT
+        DO I=1, ITOT
           TS4(I) = FLD(I)
- 19     CONTINUE
+        end DO
       ELSE
         GDTS = EZQKDEF(NIT,NJT,CGTP,TG1,TG2,TG3,TG4,IUTSFC)
         IER = EZDEFSET(GDHI,GDTS)
         IER = EZSINT(TS4,FLD)
       ENDIF
-      DO 20 I=1,ITOT
+      DO I=1,ITOT
 !
 !_______MEFLD contains the topography on the SNOW ANALYSIS grid, and hi contains
 !       the topography on the TS analysis grid interpolated to the snow
@@ -213,7 +213,7 @@
         TS2(I) = TS2(I) - DT
         TS3(I) = TS3(I) - DT
         TS4(I) = TS4(I) - DT
- 20   CONTINUE
+      end DO
       CALL HPDEALLC(IPHI,IERR,1)
 !
 !_____LOOK FOR VEGETATION FIELD
@@ -242,11 +242,11 @@
       CALL HPALLOC(IPFLD,ITOT,IERR,1)
       IER = FSTLIR(FLD,IUCLIM,NIC,NJC,NKC,-1,' ',-1,-1,-1,'C','VG')
       IFACTR = 0
-      DO 30 I=1,ITOT
+      DO I=1,ITOT
         IF (CGTPCL .EQ. 'G')IFACTR = ITOT - (2*((I-1)/NIX) + 1)*NIX
         M = I + G2CL*IFACTR
         VEG(I) = FLD(M)
- 30   CONTINUE
+      end DO
       CALL HPDEALLC(IPFLD,IERR,1)
 !
 !_____READ 6HR PRECIPITATION ANALYSIS
@@ -262,9 +262,9 @@
         WRITE (6,645) RDATPCP,IUPCPN
  645    FORMAT(' NO PCPN FIELD VALID AT ',I10,                                          &
                ' AND WITH CORRECT DIMENSIONS FOUND ON UNIT',I3)
-        DO 35 L=1, ITOT
+        DO L=1, ITOT
           PCPN(L) = 0.
- 35     CONTINUE
+        end DO
       ELSE
         IER = FSTPRM(IREC,ITIME,IVALID,NPAS,NIT,NJT,NKT,NBITS,DATYP,                    &
                      LEVEL,IP2,IP3,CTYPV,CNOMTS,CETIKTS,CGTP,TG1,                       &
@@ -278,9 +278,9 @@
           IER = EZSETOPT('INTERP_DEGREE','LINEAR')
           IER = EZSINT(PCPN,FLD)
         ELSE
-          DO 40 L=1, ITOT
+          DO L=1, ITOT
             PCPN(L) = FLD(L)
- 40       CONTINUE
+          end DO
         ENDIF
         CALL HPDEALLC(IPFLD,IERR,1)
       ENDIF

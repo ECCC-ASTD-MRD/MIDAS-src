@@ -27,28 +27,28 @@
 !
 !************************************************************************
       DGRW = IG3*0.01
-      DO 10 I=1,NX
+      DO I=1,NX
         X(I) = X(I)*1000.0
- 10   CONTINUE
-      DO 20 J=1,NY
+      end DO
+      DO J=1,NY
         Y(J) = Y(J)*1000.0
- 20   CONTINUE
+      end DO
 !
 !_____CALL ROUTINE TO CONVERT FROM X-Y TO LAT-LONG
 !
-      DO 40 J=1,NY
-        DO 30 I=1,NX
+      DO J=1,NY
+        DO I=1,NX
           CALL LLFXY(LAT(I,J),LONG(I,J),X(I),Y(J),1.,DGRW,1)
- 30     CONTINUE
- 40   CONTINUE
+        end DO
+      end DO
 !
 !_____NORMALIZE THE LONGITUDES SO THAT THEY ARE BETWEEN 0 AND 360
 !
-      DO 60 J=1,NY
-        DO 50 I=1,NX
+      DO J=1,NY
+        DO I=1,NX
           LONG(I,J) = AMOD(LONG(I,J)+360.0,360.0)
- 50     CONTINUE
- 60   CONTINUE
+        end DO
+      end DO
 !
       RETURN
       END
