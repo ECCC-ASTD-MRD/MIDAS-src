@@ -89,14 +89,6 @@ program midas_sfcoa
 
   integer, parameter :: fileNameLength = 256
 
-  integer :: ierr ! variable to store the output status when reading the namelist
-
-  ! Namelist variables
-  character(len=fileNameLength) :: analysisCovariance ! name of the input file (default: 'in_pseudo_anal')
-  character(len=fileNameLength) :: screenCovariance ! name of the previous increments (default: 'i0i1_06')
-  character(len=4) :: nomvar ! name of the output file containing the new I0 and I1 fields (default: 'out_pseudo_anal')
-  namelist /namSFCsta/ analysisCovariance, screenCovariance, nomvar
-
   call ver_printNameAndVersion('sfcoa','Surface objective analysis using the OI method')
 
   ! MPI initialization
@@ -114,6 +106,29 @@ program midas_sfcoa
   ! Read the namelists
   call utl_readNml()
 
+  if (utl_isNamelistPresent('namSFCsta', './flnml')) then
+    call sfcsta
+  end if
+
+  call rti_printTime()
+  call rti_tmg_stop(0)
+
+  call tmg_terminate(mmpi_myid, 'TMG_INFO')
+
+  call mmpi_finalize
+
+contains
+
+  subroutine sfcsta
+
+  integer :: ierr ! variable to store the output status when reading the namelist
+
+  ! Namelist variables
+  character(len=fileNameLength) :: analysisCovariance ! input statistics file
+  character(len=fileNameLength) :: screenCovariance ! output statistics file
+  character(len=4) :: nomvar ! variable to process ('PN', 'TM', 'SD' or 'HR')
+  namelist /namSFCsta/ analysisCovariance, screenCovariance, nomvar
+
   !- Read the namelist for sfcoa program (if it exists)
   ! set default values for the namelist variables
   analysisCovariance = 'acovanl'
@@ -126,19 +141,11 @@ program midas_sfcoa
     if (mmpi_myid == 0) write(*,nml = namSFCsta)
     call rti_tmg_stop(181)
   else
-    write(*,*)
-    write(*,*) 'midas-sfcoa: Namelist block namSFCsta is missing in the namelist.'
-    write(*,*) '                    The default value will be taken.'
-    if (mmpi_myid == 0) write(*, nml = namSFCsta)
+    call rti_abort('midas-sfcoa: Namelist namSFCsta not present in file ''flnml''')
   end if
 
   call sfcoa_sfcsta(analysisCovariance, screenCovariance, nomvar)
 
-  call rti_printTime()
-  call rti_tmg_stop(0)
-
-  call tmg_terminate(mmpi_myid, 'TMG_INFO')
-
-  call mmpi_finalize
+  end subroutine sfcsta
 
 end program midas_sfcoa

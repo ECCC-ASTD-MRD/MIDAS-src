@@ -39,9 +39,9 @@ contains
     implicit none
 
     ! Arguments:
-    CHARACTER(len=*) :: analysisCovariance
-    CHARACTER(len=*) :: screenCovariance
-    CHARACTER(len=*) :: nomvar
+    CHARACTER(len=*), intent(in) :: analysisCovariance ! input statistics file
+    CHARACTER(len=*), intent(in) :: screenCovariance ! output statistics file
+    CHARACTER(len=*), intent(in) :: nomvar ! variable to process ('PN', 'TM', 'SD' or 'HR')
 
     ! Constants
     integer, parameter :: MAXRECS = 2000
