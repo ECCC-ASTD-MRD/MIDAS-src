@@ -25,13 +25,13 @@
       READ(CETIKET,'(A4,A4,A4)') ETIKET(1),ETIKET(2),ETIKET(3)
       READ(CGRTMIN,'(A1)') GRTMIN
 !
-      DO 10 IT=1,NITANL
+      DO IT=1,NITANL
         READ(CITANL(IT),'(A4)') ITANL(IT)
-   10 CONTINUE
+      end DO
 !
-      DO 20 IT=1,NITRES
+      DO IT=1,NITRES
         READ(CITRES(IT),'(A4)') ITRES(IT)
-   20 CONTINUE
+      end DO
 !
       CALL WRITDA(IUOR,LABEL,1,1)
       CALL CHECDA(IUOR)

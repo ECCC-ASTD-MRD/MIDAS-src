@@ -126,7 +126,7 @@
 !
 !_____COMPACTER LES DONNEES
 !
-      
+
       LV1 = LEV1
       LV2 = LEV2
       IF (LV1 .EQ. 0) LV1 = LEV2
@@ -136,7 +136,7 @@
         RETURN
       ENDIF
 !
-      DO 10 L=LV1,LV2
+      DO L=LV1,LV2
         IW1 = NINT(MAX(0.,min(maxval, ADATA(L,ITEMZ) * 100. + 500000.)))
         IW2 = NINT(MAX(0.,min(maxval, OBSERR(L,ITEMU) * 100.)))
         IW3 = NINT(MAX(0.,min(maxval, ADATA(L,ITEMU) *100. + 500000.)))
@@ -164,6 +164,6 @@
         BOBS(10,L-LV1+1) = IW1
         BOBS(11,L-LV1+1) = IW2
         BOBS(12,L-LV1+1) = IW3
-   10   CONTINUE
+      end DO
       RETURN
       END

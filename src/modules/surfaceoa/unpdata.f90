@@ -130,7 +130,7 @@
         RETURN
       ENDIF
 !
-      DO 20 L=LV1,LV2
+      DO L=LV1,LV2
         IW1 = BOBS(1,L-LV1+1)
         ADATA(L,ITEMZ) = (IW1 - 500000.) * 0.01
         IW1 = BOBS(2,L-LV1+1)
@@ -158,7 +158,7 @@
         BFLAGS(2,L) = IW1
         IW1 = BOBS(12,L-LV1+1)
         ADATA(L,ITEMH) = (IW1 - 500000.) * 0.01
-   20   CONTINUE
+      end DO
 !
       RETURN
       END

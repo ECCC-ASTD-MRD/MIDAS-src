@@ -186,11 +186,11 @@
 !_____FILL LVBRP WITH THE LEVELS PRESENT IN THE BURP RECORD
 !
       IF (IDAPP .NE. -1) THEN
-        DO 10 N=1, NVALDA
+        DO N=1, NVALDA
           LVBRP(N) = NINT(DONIALT(IDAPP,N)*CONPP)
- 10     CONTINUE
+        end DO
       ENDIF
-      DO 15 N = 1,NELMA
+      DO N = 1,NELMA
         IF(ELMALT(N).EQ.ELEMENT(ELMGZ)+MARCON ) IMAGZ = N
         IF(ELMALT(N).EQ.ELEMENT(ELMTT)+MARCON ) IMATT = N
         IF(ELMALT(N).EQ.ELEMENT(ELMES)+MARCON ) IMAES = N
@@ -209,7 +209,7 @@
         IF(ELMALT(N).EQ.ELEMENT(ELMANO)+MARCON) IMANO = N
         IF(ELMALT(N).EQ.ELEMENT(ELMTD)+MARCON ) IMSTD = N
         IF(ELMALT(N).EQ.DESCSSS       +MARCON ) IMSSS = N
-   15 CONTINUE
+      end DO
       IF(IMAGZ.NE.-1 ) QGZ   = .TRUE.
       IF(IMATT.NE.-1 ) QTT   = .TRUE.
       IF(IMAES.NE.-1 ) QES   = .TRUE.
@@ -244,7 +244,7 @@
         SLON  = -DLON
       ENDIF
       LL = 0
-      DO 30 LEV=LL1,LL2
+      DO LEV=LL1,LL2
         QLEVMSG=.FALSE.
         IDTYP = IBITS(BFLAGS(1,LEV),0,6)
         XFLAGV=IAND(IBITS(BFLAGS(2,LEV),7*MAX0(0,(ITEMV-2)),7),BOMITED)
@@ -271,12 +271,12 @@
                LL = LL + 1
               ENDIF
           ENDIF
-          GO TO 30
+          cycle
         ELSE
           LL = LL + 1
         ENDIF
 !
-      DO 20 IT=2,ITEMS
+      DO IT=2,ITEMS
         XFLAG = IAND(IBITS(BFLAGS(2,LEV),7*MAX0(0,(IT-2)),7),BREJITM)
         QREJITM=BREJITM .EQ. XFLAG
         XFLAG = IAND(IBITS(BFLAGS(2,LEV),7*MAX0(0,(IT-2)),7),BVREACC)
@@ -432,9 +432,9 @@
             ENDIF
           ENDIF
         ENDIF
- 20   CONTINUE
+      end DO
       NEXTRA = 0
-      DO 25 IT=1,ITEMS
+      DO IT=1,ITEMS
 !
 !_______convert knots (units of the oi) to m/s using scaleuv
 !
@@ -561,8 +561,8 @@
             DSIGOBS(NEXTRA) = XMSDATA
           ENDIF
         ENDIF
- 25   CONTINUE
- 30   CONTINUE
+      end DO
+    end DO
 !
   603 FORMAT(I6,4X,A8,2X,A8,A3,F6.2,1X,F6.2,3X,I4,2X,A3,2X,I4,                          &
         '/',I3,1X,I4,'/',I3,1X,I4,'/',I3,7(3X,L1))

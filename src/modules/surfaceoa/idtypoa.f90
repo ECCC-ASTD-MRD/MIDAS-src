@@ -48,12 +48,12 @@
       IDTYP = 0
       INDEX = -1
 !
-      DO 10 I = 1,MXIDBRP
+      DO I = 1,MXIDBRP
         IF(IWRD .EQ. IDBURP(I)) THEN
           INDEX = I
           GO TO 20
         ENDIF
-   10 CONTINUE
+      end DO
 !
    20 IDTYP = IDOA(INDEX)
 !

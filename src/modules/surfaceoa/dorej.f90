@@ -124,7 +124,7 @@
 !
       ICOUNT = 0
       BUFIN(1) = LNMX
-      DO 100 NREC = 1,NBENR
+      DO NREC = 1,NBENR
 !
         HANDLE = MRFLOC(IDER,HANDLE,'*********',                                        &
                         -1,-1,-1,-1,-1,SUP,NSUP)
@@ -140,7 +140,7 @@
         IF (STNID(1:2) .EQ.'^^' .or. stnid(1:2) .eq. '>>' .OR.                          &
             BTEST(GFLGS,MGDOM) .OR. BTEST(GFLGS,MGEVAL)) THEN
           IER = MRFPUT(IUOUT,0,BUFIN)
-          GO TO 100
+          cycle
         ENDIF
 !
 !
@@ -173,16 +173,17 @@
 !
 !_________INITIALIZE ARRAYS TO ZERO
 !
-          DO 20 N = 1,MXELM
+          DO N = 1,MXELM
             ELMALT(N) = -1
-   20     CONTINUE
+          end DO
 !
-          DO 60 IT=1,ITEMS
-          DO 60 LEV = 1,MAXLEV
-            OBS(LEV,IT) = 0.
-            RES(LEV,IT)= 0.
-            CHK(LEV,IT)=0.
-   60     CONTINUE
+          DO IT=1,ITEMS
+            DO LEV = 1,MAXLEV
+              OBS(LEV,IT) = 0.
+              RES(LEV,IT)= 0.
+              CHK(LEV,IT)=0.
+            end DO
+          end DO
 !
           CALL GETCOO(BCOORD,NREPTOT,ISTN,LL1,LL2,                                      &
                       DLAT,DLON,INITPT)
@@ -208,7 +209,7 @@
           ENDIF
 !
           IDOBRS   = IBITS(BRES(10,INITPT),0,6)
-          IF( IDTYP .NE. IDOBRS ) GO TO 100
+          IF( IDTYP .NE. IDOBRS ) cycle
 !
           SLAT   = FLOAT(LATI)/100.0-90.
           SLON   = FLOAT(LONG)/100.0
@@ -265,7 +266,7 @@
             WRITE(6,799) STNID,BKNO,NELMA,NVALDA,BTYPMO
  799        FORMAT(' FOR ',A9,', BLKNO=',I2,', NELEM=',I3,                              &
                    ', NLEV=',I2,', BTYPMO=',I7)
-            GO TO 100
+            cycle
           ENDIF
         ENDIF
         IER  = MRBPRM(BUFIN,BKNO,NELMA,NVALDA,NTDA,BFAM,BDESC,                          &
@@ -283,10 +284,10 @@
         ENDIF
 !
         NVALX = MAX(NELDA,NELMA)
-        DO 80 N = 1,NVALX*NVALDA*NTDA
+        DO N = 1,NVALX*NVALDA*NTDA
           DONIALT(N) = XMSDATA
           MARIALT(N) = 0
-   80   CONTINUE
+        end DO
 !
         IER  = MRBXTR(BUFIN,BKNO,LSELM,MARIALT)
         IER  = MRBDCL(LSELM,ELMALT,NELMA)
@@ -301,9 +302,9 @@
 !_________CALCULER L'INDEX DE LA PRESSION
 !
           IDAPP = -1
-          DO 90 N=1,NELDA
+          DO N=1,NELDA
             IF(ELDALT(N).EQ.ELEMENT(ELMPP)) IDAPP = N
-  90      CONTINUE
+          end DO
 !
         ENDIF
 !
@@ -335,7 +336,7 @@
               WRITE(6,*)' DOREJ -OFFLVL PAS DE BLOC MARQUEUR ',                         &
                         'ENTREE AO-IDTYP-LATI-LONG-STNID ',                             &
                         IDTYP,LATI,LONG,STNID
-              GO TO 100
+              cycle
             ENDIF
           ENDIF
           IER  = MRBPRM(BUFIN,BKNO,NELMW,NVALW,NTW,BFAM,BDESC,                          &
@@ -405,7 +406,7 @@
           WRITE(6,610)
           NPAG=0
         ENDIF
-  100 CONTINUE
+      end DO
 !
   600 FORMAT ('1DATA REJECTED AND REACCEPTED BY OA FOR ',5A4,                           &
               ' WITH DATA CUTOFF TIME OF +',I5,3X,'HOURS',                              &

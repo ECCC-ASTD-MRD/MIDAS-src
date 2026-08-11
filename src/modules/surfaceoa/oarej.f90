@@ -206,14 +206,14 @@
 !
 !_____INITIALISER LSTTYP A ZERO
 !
-      DO 30 I=1,MAXIDTP
-        DO 20 IT=1,ITEMS
-          DO 10 LEV=1,MAXLEV
+      DO I=1,MAXIDTP
+        DO IT=1,ITEMS
+          DO LEV=1,MAXLEV
             LSTTYP(I,IT,LEV) = 0
-   10     CONTINUE
-   20   CONTINUE
-   30 CONTINUE
-!
+          end DO
+        end DO
+      end DO
+
       IF (NREPTOT.EQ.0) THEN
         CSTATUS = 'ANORMAL'
         WRITE(6,620)
@@ -297,23 +297,23 @@
       WRITE(6,633)
       WRITE(6,650)
 !
-      DO 140 LEV=1,NLRES
+      DO LEV=1,NLRES
         WRITE(6,660)
 !
-        DO 120 IT =2,ITEMS
+        DO IT =2,ITEMS
           ITOT(IT) = 0
-          DO 110 I=1,MAXIDTP
+          DO I=1,MAXIDTP
             ITOT(IT) = ITOT(IT) + LSTTYP(I,IT,LEV)
-  110     CONTINUE
+          end DO
           WRITE(6,640) LVRES(LEV),LSTITM(IT)(1:2),(LSTTYP(I,IT,LEV),                    &
                        I=1,24)
-  120   CONTINUE
+        end DO
         WRITE(6,670)
-        DO 130 IT=2,ITEMS
+        DO IT=2,ITEMS
           WRITE(6,640)LVRES(LEV),LSTITM(IT)(1:2),(LSTTYP(I,IT,LEV),                     &
                       I=25,MAXIDTP),ITOT(IT)
-  130   CONTINUE
-  140 CONTINUE
+        end DO
+      end DO
   550 CONTINUE
       CALL CLOSDA(IOER)
       IER = MRFCLS(IDER)
