@@ -480,10 +480,10 @@
       IF (CDEF2(17) .EQ. 'OUI') QBND = .TRUE.
       IF (CDEF2(20) .EQ. 'OUI') QTDSFC = .TRUE.
 !
-      DO 10 IT=1,ITEMS
+      DO IT=1,ITEMS
         READ(CITANL(IT),'(A2)') ITANL(IT)
         READ(CITRES(IT),'(A2)') ITRES(IT)
-   10 CONTINUE
+      end DO
 !
 !_____LIRE LES DIRECTIVES POUR READLX
 !
@@ -508,30 +508,30 @@
       NITRES = ITEMS
       IF (IDRES .NE. 0) THEN
         NITRES = IDRES
-        DO 30 I=1,IDRES
+        resLoop: DO I=1,IDRES
           WRITE(CITRES(I),'(A4)') ITRES(I)
-          DO 20 IT=1,ITEMS+13
-            IF (CITRES(I) .EQ. CITCHK(IT)) GO TO 30
-   20     CONTINUE
+          DO IT=1,ITEMS+13
+            IF (CITRES(I) .EQ. CITCHK(IT)) cycle resLoop
+          end DO
           CSTATUS = 'ABORT'
           WRITE(6,*) 'OAFYL-MAUVAIS ITEMS (ITRES) LUT PAR READLX-',                     &
                      'AVORTER'
           GO TO 500
-   30   CONTINUE
+        end DO resLoop
       ENDIF
 !
       IF (IDANL .NE. 0) THEN
         NITANL = IDANL
-        DO 50 I=1,IDANL
+        anlLoop: DO I=1,IDANL
             WRITE(CITANL(I),'(A4)') ITANL(I)
-            DO 40 IT=1,ITEMS+13
-            IF (CITANL(I) .EQ. CITCHK(IT)) GO TO 50
-   40     CONTINUE
+            DO IT=1,ITEMS+13
+            IF (CITANL(I) .EQ. CITCHK(IT)) cycle anlLoop
+          end DO
           CSTATUS = 'ABORT'
           WRITE(6,*) 'OAFYL-MAUVAIS ITEMS (ITANL) LUT PAR READLX-',                     &
                      'AVORTER'
           GO TO 500
-   50   CONTINUE
+        end DO anlLoop
       ENDIF
 !
       CSTATUS = 'OK'
@@ -814,13 +814,13 @@
 !     GET CETIKET FROM TRIAL FIELD FILE
 !
       NUM = 0
-      DO 90 IT=1,ITEMS
+      DO IT=1,ITEMS
         IF(CITRES(IT) .NE. 'YY') THEN
           NUM = FSTINF(IUTRL,NITRL,NJTRL,NK,-1,' ',-1,LFCST,-1,' ',                     &
                        CITRES(IT))
           WRITE(6,*)' OAFYL-IT-LFCST-NUM ',IT,LFCST,NUM
         ENDIF
-  90  CONTINUE
+      end DO
 !
       IF(NUM.LT.0) THEN
         WRITE(6,*)' OAFYL-ITEM NOT FOUND IN TRIAL FIELD FILE'
@@ -850,37 +850,37 @@
         GO TO 500
       ENDIF
       IF (NLANL .EQ. 0) THEN
-        DO 100 I=1,NLSTA
+        DO I=1,NLSTA
           LVANL(I) = LVSTA(I)
-  100   CONTINUE
+        end DO
         NLANL = NLSTA
       ELSE
-        DO 120 LV=1,NLANL
-          DO 110 I=1,NLSTA
-            IF (LVANL(LV) .EQ. LVSTA(I)) GO TO 120
-  110     CONTINUE
+        lvLoopAnl: DO LV=1,NLANL
+          DO I=1,NLSTA
+            IF (LVANL(LV) .EQ. LVSTA(I)) cycle lvLoopAnl
+          end DO
           CSTATUS = 'ABORT'
           WRITE(6,*) 'OAFYL-MAUVAIS NIVEAUX (LVANL) LUT PAR READLX ',                   &
                      '-AVORTER'
           GO TO 500
-  120   CONTINUE
+        end DO lvLoopAnl
       ENDIF
 !
       IF (NLRES .EQ. 0) THEN
-        DO 130 I=1,NLSTA
+        DO I=1,NLSTA
           LVRES(I) = LVSTA(I)
-  130   CONTINUE
+        end DO
         NLRES = NLSTA
       ELSE
-        DO 150 LV=1,NLRES
-          DO 140 I=1,NLSTA
-            IF (LVRES(LV) .EQ. LVSTA(I)) GO TO 150
-  140     CONTINUE
+        lvLoopRes: DO LV=1,NLRES
+          DO I=1,NLSTA
+            IF (LVRES(LV) .EQ. LVSTA(I)) cycle lvLoopRes
+          end DO
           CSTATUS = 'ABORT'
           WRITE(6,*) 'OAFYL-MAUVAIS NIVEAUX (LVRES) LUT PAR READLX ',                   &
                      '-AVORTER'
           GO TO 500
-  150   CONTINUE
+        end DO lvLoopRes
       ENDIF
 !
       IF( NLANL .GT. MAXLEV )THEN
@@ -1127,9 +1127,9 @@
 !
 !_____CALCULER LE NIVEAU SUPERIEUR DE L HUMIDITE
 !
-      DO 175 LV = 1,NLRES
+      DO LV = 1,NLRES
         IF(LVRES(LV).GE.LIMLVHU) NLEVHU = LV
-  175 CONTINUE
+      end DO
 !
 !
       WRITE(6,*)' **********************************************'
@@ -1164,9 +1164,9 @@
       ENDIF
 !
       allocate(IRES(NWBOBS))
-      DO 180 I=1, NWBOBS
+      DO I=1, NWBOBS
         IRES(I) = IOBS(I)
- 180  CONTINUE
+      end DO
 !
       WRITE(6,*)' **********************************************'
       WRITE(6,*)' *                                            *'
@@ -1357,9 +1357,9 @@
 !
 !_____INITIALIZE IOBS TO ZERO
 !
-      DO 190 I=1,NWBOBS
+      DO I=1,NWBOBS
         IOBS(I) = 0
-  190 CONTINUE
+      end DO
 !
 !_____RESERVE SECTORS FOR OACHK
 !
@@ -1396,7 +1396,7 @@
 !
 !_____BOUCLE SUR LE NOMBRE DE FACTEURS (2)
 !
-      DO 220 N=1,2
+      factorLoop: DO N=1,2
         J = 1 + (N-1) * NREPTOT
         IF (QOASFC .AND. QOBRGN) THEN
           CALL FACREG(EMOD(J),BCOORD,NREPTOT,CNMEMOD(N),IUTRL)
@@ -1406,7 +1406,7 @@
           IF (IREC .LT. 0) THEN     ! FACTEUR ABSENT
             WRITE(6,630) CNMEMOD(N)
             WRITE(6,640) CNMEMOD(N)
-            GO TO 220
+            cycle factorLoop
           ENDIF
 !
           IER = FSTPRM(IREC,IDATX,IDEETX,NPASX,NIX,NJX,NKX,NBITX,DTYP,                  &
@@ -1417,7 +1417,7 @@
               .OR. IG3MIN.NE.IG3X .OR. IG4MIN.NE.IG4X) THEN
             WRITE(6,650) CGRTYPX,CNMEMOD(N),CGRTMIN,IG1X,IG1MIN
             WRITE(6,640) CNMEMOD(N)
-            GO TO 220
+            cycle factorLoop
           ELSE     ! COMPATIBLE
             WRITE(6,660) CNMEMOD(N)
             allocate(FACP(NIX*NJX*NKX))
@@ -1429,12 +1429,12 @@
                          N1MIN,N2MIN,ISTAT)
             IF (ISTAT .EQ. 0) THEN
                CSTATUS = 'ABORT'
-               GO TO 220
+               cycle factorLoop
             ENDIF
             deallocate(FACP)
           ENDIF
         ENDIF
-  220 CONTINUE
+      end DO factorLoop
 !
 !_____ECRIRE LE FACTEUR D AMPLIFICATION SUR LE FICHIER
 !
