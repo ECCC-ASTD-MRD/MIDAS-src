@@ -16,13 +16,13 @@
       P2 = ALOG(FLOAT(LEVMB(1)))
       P3 = ALOG(FLOAT(LEVMB(3)))
       ZX = 0
-      DO 3 J=1, NLATG
-        DO 1 I=1, ILG
+      DO J=1, NLATG
+        DO I=1, ILG
           Z1 = FLD(I, J, 2)
           Z2 = FLD(I, J, 1)
           Z3 = FLD(I, J, 3)
           FLD(I, J, 1) = EXP(PCALC(ZX, Z1, Z2, Z3, P1, P2, P3))
-  1     CONTINUE
-  3   CONTINUE
+        end DO
+      end DO
       RETURN
       END

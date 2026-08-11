@@ -1,0 +1,8 @@
+#!/bin/bash
+
+set -euo pipefail
+
+inputFile=${1:?"hpalloc2allocate: needs an input file to modify in-place"}
+
+sed -i 's/CALL HPALLOC(IP\([A-Za-z0-9]\+\),\([^,]\+\),[^)]\+)/allocate(\1(\2))/' ${inputFile}
+sed -i 's/CALL HPDEALLC(IP\([A-Za-z0-9]\+\),[^)]\+)/deallocate(\1)/' ${inputFile}

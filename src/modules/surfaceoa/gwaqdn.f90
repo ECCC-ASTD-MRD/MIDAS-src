@@ -55,79 +55,82 @@
       ILP=1
       IF(KHEM.NE.0) ILP=LA+1
 !
-      DO 2 K=1,NKNIV
-      DO 2 I = 1,LA
-        Q(I,K) = (0.0,0.0)
-        D(I,K) = (0.0,0.0)
-  2   CONTINUE
+      DO K=1,NKNIV
+        DO I = 1,LA
+          Q(I,K) = (0.0,0.0)
+          D(I,K) = (0.0,0.0)
+        end DO
+      end DO
 !
 !     * THE NORTHERN HEMISPHERE IS DONE FIRST, FOLLOWED BY THE
 !     * SOUTHERN HEMISPHERE. EITHER CAN BE OMITTED IF NOT NEEDED.
 !     * NH=1 FOR NORTHERN HEMISPHERE, NH=2 FOR SOUTHERN HEMISPHERE.
 !
-      DO 100 NH=1,2
-      IF(NH.EQ.1.AND.KHEM.EQ.2)  GO TO 100
-      IF(NH.EQ.2.AND.KHEM.EQ.1)  GO TO 100
+      DO NH=1,2
+        IF(NH.EQ.1.AND.KHEM.EQ.2) cycle
+        IF(NH.EQ.2.AND.KHEM.EQ.1) cycle
 !
 !     * LATITUDE LOOP IN ONE HEMISPHERE.
 !     *  IH  COUNTS FROM THE POLE TO THE EQUATOR.
 !
-      DO 50 IH=1,ILATH
+        DO IH=1,ILATH
 !
 !     *  IHGG  COUNTS FROM BOTTOM TO TOP OF GAUSSIAN GRID.
 !
-                                 IHGG=IH
-      IF(NH.EQ.1.AND.KHEM.EQ.1)  IHGG=ILATH+1-IH
-      IF(NH.EQ.1.AND.KHEM.EQ.0)  IHGG=ILATH+1-IH+ILATH
+          IHGG=IH
+          IF(NH.EQ.1.AND.KHEM.EQ.1)  IHGG=ILATH+1-IH
+          IF(NH.EQ.1.AND.KHEM.EQ.0)  IHGG=ILATH+1-IH+ILATH
 !
-      IF(NH.EQ.1)  SINLAT= COA(IH)
-      IF(NH.EQ.2)  SINLAT=-COA(IH)
+          IF(NH.EQ.1)  SINLAT= COA(IH)
+          IF(NH.EQ.2)  SINLAT=-COA(IH)
 !
-      WEIGHT=WOCS(IH)
+          WEIGHT=WOCS(IH)
 !
 !     * IF GRIDS ARE HEMISPHERIC, DOUBLE ALL COEFF IN Q AND D.
 !
-      IF(KHEM .NE. 0 ) WEIGHT = 2.0  * WEIGHT
+          IF(KHEM .NE. 0 ) WEIGHT = 2.0  * WEIGHT
 !
-      CON=SIA(IH)*CONV
+          CON=SIA(IH)*CONV
 !
 !     * COMPUTE ALP,DALP AND REORDER ROWS IF GRIDS ARE HEMISPHERIC.
 !
-      CALL ALPNM2(ALP,LALP,LM,SINLAT,EPSI,KHEM)
-      CALL ALPDR2(DALP,ALP,LALP,LM,SINLAT,EPSI,KHEM)
-      IF(KHEM.NE.0)  CALL ALPAS2( ALP,LA,LRD,LRQ,LM,WRKL)
-      IF(KHEM.NE.0)  CALL ALPAS2(DALP,LA,LRD,LRQ,LM,WRKL)
+          CALL ALPNM2(ALP,LALP,LM,SINLAT,EPSI,KHEM)
+          CALL ALPDR2(DALP,ALP,LALP,LM,SINLAT,EPSI,KHEM)
+          IF(KHEM.NE.0)  CALL ALPAS2( ALP,LA,LRD,LRQ,LM,WRKL)
+          IF(KHEM.NE.0)  CALL ALPAS2(DALP,LA,LRD,LRQ,LM,WRKL)
 !
 !     * TERMS DEPENDING ON U.
 !
-      DO 30 K=1,NKNIV
+          DO K=1,NKNIV
+            !
+            !
+            DO I=1,ILG
+              UGG(I,IHGG,K)=UGG(I,IHGG,K)*CON
+            end DO
+            !
+            CALL MOVLEV (UGG(1,IHGG,K),WRKC,ILG)
+            CALL FFT91A (WRKC,WRKS,1,ILG,-1)
+            CALL FASP2(Q(1,K),LRQ,LM,WRKC,DALP(ILP),LALP, WEIGHT)
+            CALL EWFDR2(WRKA,WRKB     ,WRKC,ILGH,1,LM,1., 0)
+            CALL FASP2(D(1,K),LRD,LM,WRKA,ALP,LALP, WEIGHT)
+            !
+            !     * TERMS DEPENDING ON V.
+            !
+            DO I=1,ILG
+              VGG(I,IHGG,K)=VGG(I,IHGG,K)*CON
+            end DO
+            !
+            CALL MOVLEV (VGG(1,IHGG,K),WRKC,ILG)
+            CALL FFT91A (WRKC,WRKS,1,ILG,-1)
+            CALL FASP2(D(1,K),LRD,LM,WRKC,DALP,LALP,-WEIGHT)
+            CALL EWFDR2(WRKA,WRKB     ,WRKC,ILGH,1,LM,1., 0)
+            CALL FASP2(Q(1,K),LRQ,LM,WRKA,ALP(ILP),LALP, WEIGHT)
+            !
+          end DO
+          !
+        end DO
 !
-!
-      DO 10 I=1,ILG
-   10 UGG(I,IHGG,K)=UGG(I,IHGG,K)*CON
-!
-      CALL MOVLEV (UGG(1,IHGG,K),WRKC,ILG)
-      CALL FFT91A (WRKC,WRKS,1,ILG,-1)
-      CALL FASP2(Q(1,K),LRQ,LM,WRKC,DALP(ILP),LALP, WEIGHT)
-      CALL EWFDR2(WRKA,WRKB     ,WRKC,ILGH,1,LM,1., 0)
-      CALL FASP2(D(1,K),LRD,LM,WRKA,ALP,LALP, WEIGHT)
-!
-!     * TERMS DEPENDING ON V.
-!
-      DO 20 I=1,ILG
-   20 VGG(I,IHGG,K)=VGG(I,IHGG,K)*CON
-!
-      CALL MOVLEV (VGG(1,IHGG,K),WRKC,ILG)
-      CALL FFT91A (WRKC,WRKS,1,ILG,-1)
-      CALL FASP2(D(1,K),LRD,LM,WRKC,DALP,LALP,-WEIGHT)
-      CALL EWFDR2(WRKA,WRKB     ,WRKC,ILGH,1,LM,1., 0)
-      CALL FASP2(Q(1,K),LRQ,LM,WRKA,ALP(ILP),LALP, WEIGHT)
-!
-   30 CONTINUE
-!
-   50 CONTINUE
-!
-  100 CONTINUE
+      end DO
 !
 !
       RETURN

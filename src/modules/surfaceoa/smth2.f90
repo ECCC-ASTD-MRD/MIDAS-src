@@ -31,17 +31,17 @@
       MRA = 0
       LMA = LM
       IF (LRA(LM).EQ.0) LMA = LM - 1
-      DO 100 M=1,LMA
-      JRA = LRA(M)
-      DO 50 N=1,JRA
-      MN = N + MRA
-      NS = (M-1) + (N-1)
-      IF (KHEM.NE.0) NS = NS + N
-      FNS1 = FLOAT(NS*(NS+1))
-      SC(MN) = SC(MN)*EXP(-CONST*FNS1**IEX)
-   50 CONTINUE
-      MRA = MRA + JRA
-  100 CONTINUE
+      DO M=1,LMA
+        JRA = LRA(M)
+        DO N=1,JRA
+          MN = N + MRA
+          NS = (M-1) + (N-1)
+          IF (KHEM.NE.0) NS = NS + N
+          FNS1 = FLOAT(NS*(NS+1))
+          SC(MN) = SC(MN)*EXP(-CONST*FNS1**IEX)
+        end DO
+        MRA = MRA + JRA
+      end DO
 !
       RETURN
   150 CONTINUE
@@ -49,17 +49,17 @@
 !   SYMMETRIC CASE
 !
       MRS = 0
-      DO 250 M=1,LM
-      JRS = LRS(M)
-      DO 200 N=1,JRS
-      MN = N + MRS
-      NS = (M-1) + (N-1)
-      IF (KHEM.NE.0) NS = NS + N-1
-      FNS1 = FLOAT(NS*(NS+1))
-      SC(MN) = SC(MN)*EXP(-CONST*FNS1**IEX)
-  200 CONTINUE
+      DO M=1,LM
+        JRS = LRS(M)
+        DO N=1,JRS
+          MN = N + MRS
+          NS = (M-1) + (N-1)
+          IF (KHEM.NE.0) NS = NS + N-1
+          FNS1 = FLOAT(NS*(NS+1))
+          SC(MN) = SC(MN)*EXP(-CONST*FNS1**IEX)
+        end DO
       MRS = MRS + JRS
-  250 CONTINUE
+    end DO
 !
       RETURN
   600 FORMAT (' FILTER RATIO OUT OF RANGE 0.0000001 TO 1.0, NO FILTERING                &

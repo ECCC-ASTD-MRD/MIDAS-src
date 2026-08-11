@@ -1,4 +1,4 @@
- 
+
 !**S/P GRGG - CALCULE LA LATITUDE ET LA LONGITUDE D'UNE
 !             GRILLE GAUSSIENNE.
       SUBROUTINE GRGG(XLAT,XLON,NI,NJ,ROOTS,MODE)
@@ -35,12 +35,12 @@
 !
 !------------------------------------------------------------------------
 !
- 
+
       INTEGER GLOBAL,NORTH,SOUTH,NORD,SUD
       PARAMETER(GLOBAL=0,NORTH=1,NORD=1,SOUTH=2,SUD=2)
 !
 ! RDTODG = 180/PIE, DGTORD = PIE/180
- 
+
       DATA PIE   /3.1415926535898/
       DATA RDTODG /57.295779513082/
       DATA DGTORD /1.7453292519943E-2/
@@ -50,12 +50,12 @@
          NPOLY = NJ*2
       ENDIF
       CALL DGAUSS(NPOLY,ROOTS,MODE)
-      DO 23002 J=1,NJ
-         XLA = 90. - RDTODG * ACOS(ROOTS(NJ+1-J))
-         DO 23004 I=1,NI
-            XLAT(I,J) = XLA
-            XLON(I,J) = (I-1) * DLON
-23004    CONTINUE
-23002 CONTINUE
+      DO J=1,NJ
+        XLA = 90. - RDTODG * ACOS(ROOTS(NJ+1-J))
+        DO I=1,NI
+          XLAT(I,J) = XLA
+          XLON(I,J) = (I-1) * DLON
+        end DO
+      end DO
       RETURN
       END

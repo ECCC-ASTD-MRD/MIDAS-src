@@ -115,22 +115,22 @@
                      IG3,IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
         IER = FSTLIR(YY,IUIN,NI,NJ,NK,-1,' ',-1,-1,-1,' ','^^')
         DGRW = IG3*0.01
-        DO 30 I=1, IX
+        DO I=1, IX
           XX(I) = XX(I)*1000.0
- 30     CONTINUE
-        DO 40 J=1,IY
+        end DO
+        DO J=1,IY
           YY(J) = YY(J)*1000.0
- 40     CONTINUE
-        DO 60 J=1,IY
-          DO 50 I=1,IX
+        end DO
+        DO J=1,IY
+          DO I=1,IX
             CALL LLFXY(FLD(I,J),FLD2(I,J),XX(I), YY(J),1.0,DGRW,1)
- 50       CONTINUE
- 60     CONTINUE
-        DO 80 J=1,IY
-          DO 70 I=1,IX
+          end DO
+        end DO
+        DO J=1,IY
+          DO I=1,IX
             FLD2(I,J) = AMOD(FLD2(I,J) + 360.0,360.0)
- 70       CONTINUE
- 80     CONTINUE
+          end DO
+        end DO
         IER = FSTECR(FLD,WRK,NPACK,IUOUT,ITIME,IVALID,NPAS,IX,IY,NK,0,0,                &
                      0,'S','LA','REGIONAL','Z',IGX1,IGX2,IGX3,IGX4,1,                   &
                      .TRUE.)

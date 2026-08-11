@@ -16,25 +16,27 @@
       IF(NHEM.EQ.0) RETURN
       IF(KSM.EQ.0) RETURN
 !
-      DO 40 J=1,ILATH
-      JT=J
-      JF=NLATG+1-J
-      IF(NHEM.EQ.2) JT=JF
-      IF(NHEM.EQ.2) JF=J
+      DO J=1,ILATH
+        JT=J
+        JF=NLATG+1-J
+        IF(NHEM.EQ.2) JT=JF
+        IF(NHEM.EQ.2) JF=J
 !
 ! OTHER HEMISPHERE SYMMETRIC.
 !
-      IF(KSM.NE.+1) GO TO 25
-      DO 20 I=1,NLONG
-   20 GLL(I,JT)=GLL(I,JF)
+        IF(KSM.NE.+1) GO TO 25
+        DO I=1,NLONG
+          GLL(I,JT)=GLL(I,JF)
+        end DO
 !
 ! OTHER HEMISPHERE ANTISYMMETRIC.
 !
-   25 IF(KSM.NE.-1) GO TO 40
-      DO 30 I=1,NLONG
-   30 GLL(I,JT)=EQVAL-(GLL(I,JF)-EQVAL)
+25      IF(KSM.NE.-1) cycle
+        DO I=1,NLONG
+          GLL(I,JT)=EQVAL-(GLL(I,JF)-EQVAL)
+        end DO
 !
-   40 CONTINUE
+      end DO
 !
       RETURN
       END

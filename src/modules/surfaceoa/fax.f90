@@ -47,15 +47,15 @@
       NFAX=IFAX(1)
 !     SORT FACTORS INTO ASCENDING ORDER
       IF (NFAX.EQ.1) GO TO 110
-      DO 100 II=2,NFAX
-      ISTOP=NFAX+2-II
-      DO 90 I=2,ISTOP
-      IF (IFAX(I+1).GE.IFAX(I)) GO TO 90
-      ITEM=IFAX(I)
-      IFAX(I)=IFAX(I+1)
-      IFAX(I+1)=ITEM
-   90 CONTINUE
-  100 CONTINUE
+      DO II=2,NFAX
+        ISTOP=NFAX+2-II
+        DO I=2,ISTOP
+          IF (IFAX(I+1).GE.IFAX(I)) cycle
+          ITEM=IFAX(I)
+          IFAX(I)=IFAX(I+1)
+          IFAX(I+1)=ITEM
+        end DO
+      end DO
   110 CONTINUE
       RETURN
       END

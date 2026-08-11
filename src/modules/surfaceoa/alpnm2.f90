@@ -32,7 +32,7 @@
 !_____LOOP 30 COVERS LONGITUDINAL WAVE NUMBERS 0 TO LM-1.
 !
       MR = 0
-      DO 30 M=1,LM
+      DO M=1,LM
 !
 !_______COMPUTE THE FIRST TWO ELEMEMTS OF THE ROW.
 !
@@ -42,20 +42,20 @@
 !_______NOW COMPUTE ELEMENTS 2 TO LR
 !
         LR = LALP(M)*MULT
-        IF(LR.EQ.1)  GO TO 30
+        IF(LR.EQ.1) cycle
         ALPILM=0.
-        DO 20 N=2,LR
+        DO N=2,LR
           MN = MR+N
           ALP(MN)=(SINLAT*ALP(MN-1)-EPSI(MN-1)*ALPILM)/EPSI(MN)
           ALPILM=ALP(MN-1)
-   20   CONTINUE
+        end DO
 !
         A=A+2.
         B=B+2.
         PROD=PROD*COS2*A/B
 !
         MR = MR + LR
-   30 CONTINUE
+      end DO
 !
       RETURN
       END

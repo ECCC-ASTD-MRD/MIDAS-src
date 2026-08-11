@@ -135,30 +135,32 @@
         WRITE(IUGRID)CGRTTAR
         WRITE(IUGRID)NJMIN
 !
-        DO 10 J=1,NJMIN
+        DO J=1,NJMIN
           NITRAV(J) = NIMIN
-   10   CONTINUE
+        end DO
         WRITE(IUGRID) NITRAV
         DIM = NIMIN*NJMIN
         WRITE(IUGRID) DIM
 !
 !_______NOW WRITE THE LATITUDES AND LONGITUDES OF THE WORKING GRID
 !
-        DO 11 J=1,NJMIN
-          DO 11 I=1,NIMIN
+        DO J=1,NJMIN
+          DO I=1,NIMIN
             VECDEX = (J-1)*NIMIN + I
             IN2 =  1 + (VECDEX - 1)/ILG
             IN1 = VECDEX - (IN2 -1)*ILG
             FSTWRK(IN1,IN2) = FLD(I,J,1)
- 11     CONTINUE
+          end DO
+        end DO
         WRITE(IUGRID)FSTWRK
-        DO 12 J=1,NJMIN
-          DO 12 I=1,NIMIN
+        DO J=1,NJMIN
+          DO I=1,NIMIN
             VECDEX = (J-1)*NIMIN + I
             IN2 =  1 + (VECDEX - 1)/ILG
             IN1 = VECDEX - (IN2 -1)*ILG
             FSTWRK(IN1,IN2) = FLD(I,J,2)
- 12     CONTINUE
+          end DO
+        end DO
         WRITE(IUGRID)FSTWRK
       ELSE IF (CLIP .EQ. 'OUI') THEN
         QTABLE = .TRUE.
@@ -168,13 +170,13 @@
         WRITE(IUGRID)NJMIN
         WRITE(IUGRID) NITRAV
         WRITE(IUGRID) RDCDIM
-        DO 14 J=1,RDCDIM
+        DO J=1,RDCDIM
           FSTWRK(J,1) = FLD(J,1,1)
- 14     CONTINUE
+        end DO
         WRITE(IUGRID)FSTWRK
-        DO 16 J=1,RDCDIM
+        DO J=1,RDCDIM
           FSTWRK(J,1) = FLD(J,1,2)
- 16     CONTINUE
+        end DO
         WRITE(IUGRID)FSTWRK
       ELSE
         WRITE(6,*)' BLALO- CLE *CLIP* NON VALIDE ',CLIP

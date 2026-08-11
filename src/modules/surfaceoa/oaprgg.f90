@@ -314,19 +314,19 @@
 !
 !_____REGARDE SI CE SONT DES ANALYSES
 !
-      DO 20 IT = 1,ITEMS
+      DO IT = 1,ITEMS
         IREC = FSTINF (IUTRL,NIX,NJX,NKX,-1,' ',-1,                                     &
                        0,-1,CTYPV,CNOMVAR(IT))
         IF (IREC.GE.0) GO TO 40
-   20 CONTINUE
+      end DO
 !
 !_____REGARDE SI CE SONT DES PREVISIONS
 !
-      DO 30 IT = 1,ITEMS
+      DO IT = 1,ITEMS
         IREC = FSTINF (IUTRL,NIX,NJX,NKX,-1,' ',-1,                                     &
                        NHR,-1,CTYPVTR,CNOMVAR(IT))
         IF (IREC.GE.0) GO TO 40
-   30 CONTINUE
+      end DO
 !
 !_____FICHIER VIDE, ON TERMINE
 !
@@ -607,7 +607,7 @@
        CASNZ= FSTINF(IUTRL,NX,NY,NK,-1,' ',-1,-1,-1,' ','^^').GE.0                      &
         .OR.   FSTINF(IUTRL,NX,NY,NK,-1,' ',-1,-1,-1,' ','>>').GE.0
         IREC = FSTINF(IUTRL,NX,NY,NK,-1,' ',-1,-1,-1,' ','LA')
-       CASU = FSTINF(IUTRL,NX,NY,NK,-1,' ',-1,-1,-1,' ','^>') .GE.0                       
+       CASU = FSTINF(IUTRL,NX,NY,NK,-1,' ',-1,-1,-1,' ','^>') .GE.0
 !
         IF(CASNZ) THEN
           IREC = FSTINF(IUTRL,NX,NY,NK,-1,' ',-1,-1,-1,' ','>>')

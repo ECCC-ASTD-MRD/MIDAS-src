@@ -83,7 +83,7 @@
 !
 !_____LOOP OVER LATITUDE CIRCLES
 !
-      DO 30 L=1, NJ
+      DO L=1, NJ
         RAD = ACOS(ROOTS(NJ+1 - L))
         LAT = 90. - RAD*180./PIE
         SINLAT = SIN(PIE/2. - RAD)
@@ -91,19 +91,19 @@
         IF(ABS(LAT) .GE. STARTLT) THEN
           CALL ALPNM2(BUFR(IALP), BUFI, LM, SINLAT, BUFR(1), KHEM)
           QFOUND = .FALSE.
-          DO 10 I=1, IR
+          DO I=1, IR
             IF (.NOT. QFOUND) THEN
             M = IR - I + 1
             NMMP1 = I
             K = 0
-            DO 5 LL=1,M
+            DO LL=1,M
               K = K + BUFI(LL)
-  5         CONTINUE
+            end DO
             IF (KHEM .EQ. 0) K = K + NMMP1
             IF (KHEM .NE. 0) K = K*2 + NMMP1
             IF (ABS(BUFR(IALP + K - 1)) .GT. TOLRNC) QFOUND = .TRUE.
             ENDIF
- 10       CONTINUE
+          end DO
         ELSE
           M = IR
         ENDIF
@@ -124,12 +124,12 @@
 !
         NITRAV(L) = PTSKEPT + COUNTP
         DLON = 360./NITRAV(L)
-        DO 20 I=1, NITRAV(L)
+        DO I=1, NITRAV(L)
           XLAT(INDEX + I) = LAT
           XLON(INDEX + I) = (I - 1)*DLON
- 20     CONTINUE
+        end DO
         INDEX = INDEX + NITRAV(L)
- 30   CONTINUE
+      end DO
       IF (QTABLE) THEN
         WRITE(6,650)
   650   FORMAT(98X,'====')

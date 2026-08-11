@@ -124,21 +124,15 @@
         WRITE(IUGRID)CGRTTAR
         WRITE(IUGRID)NJMIN
 !
-        DO 10 J=1,NJMIN
+        DO J=1,NJMIN
           NITRAV(J) = NIMIN
-   10   CONTINUE
+        end DO
         WRITE(IUGRID) NITRAV
         DIM = NIMIN*NJMIN
         WRITE(IUGRID) DIM
-        DO 11 J=1,NJMIN
-          DO 11 I=1,NIMIN
-            FSTWRK(I,J) = FLD(I,J,1)
- 11     CONTINUE
+        FSTWRK(1:NIMIN,1:NJMIN) = FLD(1:NIMIN,1:NJMIN,1)
         WRITE(IUGRID)FSTWRK
-        DO 12 J=1,NJMIN
-          DO 12 I=1,NIMIN
-            FSTWRK(I,J) = FLD(I,J,2)
- 12     CONTINUE
+        FSTWRK(1:NIMIN,1:NJMIN) = FLD(1:NIMIN,1:NJMIN,2)
         WRITE(IUGRID)FSTWRK
       ELSE IF (CLIP .EQ. 'OUI') THEN
         QTABLE = .TRUE.
@@ -154,13 +148,13 @@
           WRITE(IUGRID)NJMIN
           WRITE(IUGRID) NITRAV
           WRITE(IUGRID) RDCDIM
-          DO 14 J=1,RDCDIM
+          DO J=1,RDCDIM
             FSTWRK(J,1) = FLD(J,1,1)
- 14       CONTINUE
+          end DO
           WRITE(IUGRID)FSTWRK
-          DO 16 J=1,RDCDIM
+          DO J=1,RDCDIM
             FSTWRK(J,1) = FLD(J,1,2)
- 16       CONTINUE
+          end DO
           WRITE(IUGRID)FSTWRK
         ENDIF
       ELSE

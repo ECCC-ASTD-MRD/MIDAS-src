@@ -33,10 +33,10 @@
       IF (MOD(NFAX,2).EQ.1) GOTO 40
 !
       I=1
-      DO 10 J=1,N
-      WORK(J)=A(I)
-      I=I+INC
-   10 CONTINUE
+      DO J=1,N
+        WORK(J)=A(I)
+        I=I+INC
+      end DO
 !
       IGO=60
       GO TO 40
@@ -55,22 +55,22 @@
       JA=3
       JB=N-1
 !DIR$ IVDEP
-      DO 30 K=3,NH,2
-      WORK(JA)=(A(IA)+A(IB))-                                                           &
-          (TRIGS(N+K+1)*(A(IA)-A(IB))+TRIGS(N+K)*(A(IA+INC)+A(IB+INC)))
-      WORK(JB)=(A(IA)+A(IB))+                                                           &
-          (TRIGS(N+K+1)*(A(IA)-A(IB))+TRIGS(N+K)*(A(IA+INC)+A(IB+INC)))
-      WORK(JA+1)=                                                                       &
-          (TRIGS(N+K)*(A(IA)-A(IB))-TRIGS(N+K+1)*(A(IA+INC)+A(IB+INC)))                 &
-          +(A(IA+INC)-A(IB+INC))
-      WORK(JB+1)=                                                                       &
-          (TRIGS(N+K)*(A(IA)-A(IB))-TRIGS(N+K+1)*(A(IA+INC)+A(IB+INC)))                 &
-          -(A(IA+INC)-A(IB+INC))
-      IA=IA+INK
-      IB=IB-INK
-      JA=JA+2
-      JB=JB-2
-   30 CONTINUE
+      DO K=3,NH,2
+        WORK(JA)=(A(IA)+A(IB))-                                                           &
+             (TRIGS(N+K+1)*(A(IA)-A(IB))+TRIGS(N+K)*(A(IA+INC)+A(IB+INC)))
+        WORK(JB)=(A(IA)+A(IB))+                                                           &
+             (TRIGS(N+K+1)*(A(IA)-A(IB))+TRIGS(N+K)*(A(IA+INC)+A(IB+INC)))
+        WORK(JA+1)=                                                                       &
+             (TRIGS(N+K)*(A(IA)-A(IB))-TRIGS(N+K+1)*(A(IA+INC)+A(IB+INC)))                 &
+             +(A(IA+INC)-A(IB+INC))
+        WORK(JB+1)=                                                                       &
+             (TRIGS(N+K)*(A(IA)-A(IB))-TRIGS(N+K+1)*(A(IA+INC)+A(IB+INC)))                 &
+             -(A(IA+INC)-A(IB+INC))
+        IA=IA+INK
+        IB=IB-INK
+        JA=JA+2
+        JB=JB-2
+      end DO
 !         WAVENUMBER N/4 (IF IT EXISTS)
       IF (IA.NE.IB) GO TO 40
       WORK(JA)=2.0*A(IA)
@@ -83,24 +83,24 @@
    40 CONTINUE
       IA=1
       LA=1
-      DO 80 K=1,NFAX
-      IF (IGO.EQ.60) GO TO 60
-   50 CONTINUE
-      IF (K.LE.NPASSB) CALL VPASSB(A(IA),A(IA+INC),WORK(1),WORK(2),                     &
-          TRIGS,INK,2,NH,IFAX(K+1),LA)
-      IF (K.GT.NPASSB) CALL VPASSA(A(IA),A(IA+INC),WORK(1),WORK(2),                     &
-          TRIGS,INK,2,NH,IFAX(K+1),LA)
-      IGO=60
-      GO TO 70
-   60 CONTINUE
-      IF (K.LE.NPASSB) CALL VPASSB(WORK(1),WORK(2),A(IA),A(IA+INC),                     &
-          TRIGS,2,INK,NH,IFAX(K+1),LA)
-      IF (K.GT.NPASSB) CALL VPASSA(WORK(1),WORK(2),A(IA),A(IA+INC),                     &
-          TRIGS,2,INK,NH,IFAX(K+1),LA)
-      IGO=50
-   70 CONTINUE
-      LA=LA*IFAX(K+1)
-   80 CONTINUE
+      DO K=1,NFAX
+        IF (IGO.EQ.60) GO TO 60
+50      CONTINUE
+        IF (K.LE.NPASSB) CALL VPASSB(A(IA),A(IA+INC),WORK(1),WORK(2),                     &
+             TRIGS,INK,2,NH,IFAX(K+1),LA)
+        IF (K.GT.NPASSB) CALL VPASSA(A(IA),A(IA+INC),WORK(1),WORK(2),                     &
+             TRIGS,INK,2,NH,IFAX(K+1),LA)
+        IGO=60
+        GO TO 70
+60      CONTINUE
+        IF (K.LE.NPASSB) CALL VPASSB(WORK(1),WORK(2),A(IA),A(IA+INC),                     &
+             TRIGS,2,INK,NH,IFAX(K+1),LA)
+        IF (K.GT.NPASSB) CALL VPASSA(WORK(1),WORK(2),A(IA),A(IA+INC),                     &
+             TRIGS,2,INK,NH,IFAX(K+1),LA)
+        IGO=50
+70      CONTINUE
+        LA=LA*IFAX(K+1)
+      end DO
 !
       IF (ISIGN.EQ.-1) GO TO 120
 !
@@ -108,10 +108,10 @@
       IF (MOD(NFAX,2).EQ.1) GO TO 110
 !
       J=1
-      DO 90 I=1,N
-      A(J)=WORK(I)
-      J=J+INC
-   90 CONTINUE
+      DO I=1,N
+        A(J)=WORK(I)
+        J=J+INC
+      end DO
 !
 !     FILL IN ZEROS AT END
   110 CONTINUE
@@ -139,26 +139,26 @@
       JA=JA+INK
       JB=JB-INK
 !DIR$ IVDEP
-      DO 130 K=3,NH,2
-      A(JA)=SCALE*((WORK(IA)+WORK(IB))+(TRIGS(N+K)*(WORK(IA+1)+                         &
-          WORK(IB+1))+TRIGS(N+K+1)*(WORK(IA)-WORK(IB))))
-      A(JB)=SCALE*((WORK(IA)+WORK(IB))-(TRIGS(N+K)*(WORK(IA+1)+                         &
-          WORK(IB+1))+TRIGS(N+K+1)*(WORK(IA)-WORK(IB))))
-      A(JA+INC)=SCALE*((TRIGS(N+K)*(WORK(IA)-WORK(IB))-TRIGS(N+K+1)*                    &
-          (WORK(IA+1)+WORK(IB+1)))+(WORK(IB+1)-WORK(IA+1)))
-      A(JB+INC)=SCALE*((TRIGS(N+K)*(WORK(IA)-WORK(IB))-TRIGS(N+K+1)*                    &
-          (WORK(IA+1)+WORK(IB+1)))-(WORK(IB+1)-WORK(IA+1)))
-      IA=IA+2
-      IB=IB-2
-      JA=JA+INK
-      JB=JB-INK
-  130 CONTINUE
+      DO K=3,NH,2
+        A(JA)=SCALE*((WORK(IA)+WORK(IB))+(TRIGS(N+K)*(WORK(IA+1)+                         &
+             WORK(IB+1))+TRIGS(N+K+1)*(WORK(IA)-WORK(IB))))
+        A(JB)=SCALE*((WORK(IA)+WORK(IB))-(TRIGS(N+K)*(WORK(IA+1)+                         &
+             WORK(IB+1))+TRIGS(N+K+1)*(WORK(IA)-WORK(IB))))
+        A(JA+INC)=SCALE*((TRIGS(N+K)*(WORK(IA)-WORK(IB))-TRIGS(N+K+1)*                    &
+             (WORK(IA+1)+WORK(IB+1)))+(WORK(IB+1)-WORK(IA+1)))
+        A(JB+INC)=SCALE*((TRIGS(N+K)*(WORK(IA)-WORK(IB))-TRIGS(N+K+1)*                    &
+             (WORK(IA+1)+WORK(IB+1)))-(WORK(IB+1)-WORK(IA+1)))
+        IA=IA+2
+        IB=IB-2
+        JA=JA+INK
+        JB=JB-INK
+      end DO
 !         WAVENUMBER N/4 (IF IT EXISTS)
       IF (IA.NE.IB) GO TO 140
       SCALE=2.0*SCALE
       A(JA)=SCALE*WORK(IA)
       A(JA+INC)=-SCALE*WORK(IA+1)
 !
-  140 CONTINUE
+140   CONTINUE
       RETURN
       END

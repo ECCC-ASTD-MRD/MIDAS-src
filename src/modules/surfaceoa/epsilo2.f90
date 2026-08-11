@@ -13,19 +13,20 @@
       MULT = 1
       IF(KHEM.NE.0) MULT=2
       MR = 0
-      DO 20 M=1,LM
-      MS=M-1
-      N1=1
-      IF(MS.EQ.0) N1=2
-      LR = LALP(M)*MULT
-      DO 30 N=N1,LR
-      MN = MR+N
-      NS=MS+N-1
-      FNUM=FLOAT(NS**2 - MS**2)
-      FDEN=FLOAT(4*NS**2 - 1)
-   30 EPSI(MN) = SQRT(FNUM/FDEN)
-      MR = MR+LR
-   20 CONTINUE
+      DO M=1,LM
+        MS=M-1
+        N1=1
+        IF(MS.EQ.0) N1=2
+        LR = LALP(M)*MULT
+        DO N=N1,LR
+          MN = MR+N
+          NS=MS+N-1
+          FNUM=FLOAT(NS**2 - MS**2)
+          FDEN=FLOAT(4*NS**2 - 1)
+          EPSI(MN) = SQRT(FNUM/FDEN)
+        end DO
+        MR = MR+LR
+      end DO
       EPSI(1) = 0.
 !
       RETURN

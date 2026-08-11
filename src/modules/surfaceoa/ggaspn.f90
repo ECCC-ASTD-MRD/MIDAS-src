@@ -48,50 +48,51 @@
       MAXF=LM-1
       ILP=1
       IF(KSM.LT.0)  ILP=LA+1
-      DO 10 K=1,NKNIV
-      DO 10 I=1,LA
-      P(I,K)=(0.0,0.0)
-   10 CONTINUE
+      DO K=1,NKNIV
+        DO I=1,LA
+          P(I,K)=(0.0,0.0)
+        end DO
+      end DO
 !
-       IF(KHEM.EQ.0) THEN
-          W2=1.0
-       ELSE
-          W2=2.0
-       ENDIF
+      IF(KHEM.EQ.0) THEN
+        W2=1.0
+      ELSE
+        W2=2.0
+      ENDIF
 !     * THE NORTHERN HEMISPHERE IS DONE FIRST, FOLLOWED BY THE
 !     * SOUTHERN HEMISPHERE. EITHER CAN BE OMITTED IF NOT NEEDED.
 !     * NH=1 FOR NORTHERN HEMISPHERE, NH=2 FOR SOUTHERN HEMISPHERE.
 !
-      DO 100 NH=1,2
-      IF(NH.EQ.1.AND.KHEM.EQ.2)  GO TO 100
-      IF(NH.EQ.2.AND.KHEM.EQ.1)  GO TO 100
+      DO NH=1,2
+        IF(NH.EQ.1.AND.KHEM.EQ.2) cycle
+        IF(NH.EQ.2.AND.KHEM.EQ.1) cycle
 !
 !     * LATITUDE LOOP IN ONE HEMISPHERE.
 !     *  IH  COUNTS FROM THE POLE TO THE EQUATOR.
 !
-      DO 50 IH=1,ILATH
+        DO IH=1,ILATH
 !
 !     *  IHGG  COUNTS FROM BOTTOM TO TOP OF GAUSSIAN GRID.
 !
-                                 IHGG=IH
-      IF(NH.EQ.1.AND.KHEM.EQ.1)  IHGG=ILATH+1-IH
-      IF(NH.EQ.1.AND.KHEM.EQ.0)  IHGG=ILATH+1-IH+ILATH
+          IHGG=IH
+          IF(NH.EQ.1.AND.KHEM.EQ.1)  IHGG=ILATH+1-IH
+          IF(NH.EQ.1.AND.KHEM.EQ.0)  IHGG=ILATH+1-IH+ILATH
 !
-      IF(NH.EQ.1)  SINLAT= COA(IH)
-      IF(NH.EQ.2)  SINLAT=-COA(IH)
+          IF(NH.EQ.1)  SINLAT= COA(IH)
+          IF(NH.EQ.2)  SINLAT=-COA(IH)
 !
-      CALL ALPNM2(ALP,LALP,LM,SINLAT,EPSI,KSM)
-      IF(KHEM.NE.0)  CALL ALPAS2( ALP, LA, LALP, LR, LM, WRKL )
+          CALL ALPNM2(ALP,LALP,LM,SINLAT,EPSI,KSM)
+          IF(KHEM.NE.0)  CALL ALPAS2( ALP, LA, LALP, LR, LM, WRKL )
 !
-      DO 40 K=1,NKNIV
-      CALL MOVLEV (GG(1,IHGG,K),WRKA,ILG)
-      CALL FFT91A (WRKA,WRKS,1,ILG,-1)
-      CALL FASP2(P(1,K),LR,LM,WRKA,ALP(ILP),LALP,W2*W(IH))
-   40 CONTINUE
+          DO K=1,NKNIV
+            CALL MOVLEV (GG(1,IHGG,K),WRKA,ILG)
+            CALL FFT91A (WRKA,WRKS,1,ILG,-1)
+            CALL FASP2(P(1,K),LR,LM,WRKA,ALP(ILP),LALP,W2*W(IH))
+          end DO
 !
-   50 CONTINUE
+        end DO
 !
-  100 CONTINUE
+      end DO
 !
       RETURN
       END

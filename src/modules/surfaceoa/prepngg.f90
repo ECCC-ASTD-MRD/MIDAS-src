@@ -117,7 +117,7 @@
 !_____FINISHED WITH THE PROCESSING OF THE WINDS.  NEXT TRANSFORM WINDS
 !     TO A GLOBAL FIELD AND OUTPUT TO THE FILE.
 !
-      DO 10 IT=1,2
+      DO IT=1,2
         IF(KHEM .EQ. 1) THEN
           CALL HAGG(FLD(1,1,IT), FLD(1,1,IT), ILG, NLAT, NLATG,                         &
                     KHEM)
@@ -127,14 +127,14 @@
                      ITIME,IVALID,NPAS,ILG,NLATG,1,LEVMB(1),                            &
                      IHOUR,0,CTYPVAR,CNOMVAR(IT),CETIK,CGRTYP,                          &
                      0,0,0,0,1,.TRUE.)
-  10  CONTINUE
+      end DO
 !
 !_____NOW TEST TO DETERMINE IF THERE IS A PN FIELD AVAILABLE. IF THERE
 !     IS, USE IT. IF NOT, ESTIMATE THE PN FIELD USING HEIGHT FIELDS.
 !
       IREC = FSTINF(IUANL,ILG,NLAT,NKX,-1,' ',0,NHR,-1,CTYPV,'PN')
       IF (IREC .LT. 0) THEN
-        DO 50 LEV=1,3
+        DO LEV=1,3
           IREC = FSTINF(IUANL,ILG,NLAT,NKX,-1,' ',LEVMB(LEV),                           &
                       NHR,-1,CTYPV,CNOMVAR(ITEMZ))
           IF (IREC .LT. 0) THEN
@@ -150,7 +150,7 @@
                        EXT1,EXT2,EXT3)
           IRR = FSTLIR(FLD(1,1,LEV),IUANL,ILG,NLAT,NKX,-1,CETIKET,                      &
                        LEVMB(LEV),IHOUR,-1,CTYPVAR,CNOMVAR(ITEMZ))
-  50    CONTINUE
+        end DO
 !
 !_______SUBROUTINE HAPNM DOES THE CONVERSION FROM THE HEIGHT FIELDS
 !       AT THE 3 LOWEST LEVELS TO THE M. S. L. PRESSURE FIELDS.
@@ -241,12 +241,12 @@
                    IGX2,IGX3,IGX4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
       IRR = FSTLIR(FLD(1,1,1),IUANL,ILG,NLAT,NKX,-1,CETIKET,LEVX,IHOUR,                 &
                    -1,CTYPVAR,'ES')
-      DO 60 I=1,ILG
-        DO 55 J=1,NLAT
+      DO I=1,ILG
+        DO J=1,NLAT
           FLD(I,J,1) = MAX(0.0, FLD(I,J,1))
           FLD(I,J,1) = MIN(30.0, FLD(I,J,1))
- 55     CONTINUE
- 60   CONTINUE
+        end DO
+      end DO
       IF (QFILT) THEN
         FACT = 1.0E-8
         IEX  = 2

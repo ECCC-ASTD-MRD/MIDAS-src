@@ -80,7 +80,7 @@
 !
 !_____LOOP OVER LATITUDE CIRCLES
 !
-      DO 30 L=1, NJ
+      DO L=1, NJ
 !
 !_______compute latitudes in double precision to minimize differences
 !       between hemispheric and global modes
@@ -92,21 +92,21 @@
         IF(ABS(LAT) .GE. STARTLT) THEN
           CALL ASLPNM2(BUFR(IALP), BUFI, LM, SINLAT, BUFR(1), zero)
           QFOUND = .FALSE.
-          DO 10 I=1, IR
+          DO I=1, IR
             IF (.NOT. QFOUND) THEN
             M = IR - I + 1
             NMMP1 = I
             K = 0
-            DO 5 LL=1,M
+            DO LL=1,M
               K = K + BUFI(LL)
-  5         CONTINUE
+            end DO
             K = K + NMMP1
 !            if (lat .gt. 76. .and. lat .lt. 77.)
 !     1          write(6,774)k,bufr(ialp+k-1),l
 ! 774            format('bufr(',i6,')=',e13.6,', l=',i6)
             IF (ABS(BUFR(IALP + K - 1)) .GT. TOLRNC) QFOUND = .TRUE.
             ENDIF
- 10       CONTINUE
+          end DO
         ELSE
           M = IR
         ENDIF
@@ -131,12 +131,12 @@
 !
         NITRAV(L) = PTSKEPT + COUNTP
         DLON = deg360/NITRAV(L)
-        DO 20 I=1, NITRAV(L)
+        DO I=1, NITRAV(L)
           XLAT(INDEX + I) = LAT
           XLON(INDEX + I) = (I - 1)*DLON
- 20     CONTINUE
+        end DO
         INDEX = INDEX + NITRAV(L)
- 30   CONTINUE
+      end DO
       IF (QTABLE) THEN
         WRITE(6,650)
   650   FORMAT(98X,'====')

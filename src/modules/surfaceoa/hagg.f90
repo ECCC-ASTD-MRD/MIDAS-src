@@ -16,14 +16,15 @@
       JMAX=ILATH
       IF(NHEM.EQ.0) JMAX=ILATH*2
 !
-      DO 30 J=1,JMAX
-      JT=J
-      IF(NHEM.EQ.1) JT=ILATH+J
+      DO J=1,JMAX
+        JT=J
+        IF(NHEM.EQ.1) JT=ILATH+J
 !
-      DO 20 N=1,NLONG
-   20 GG(N,JT)=GGH(N,J)
+        DO N=1,NLONG
+          GG(N,JT)=GGH(N,J)
+        end DO
 !
-   30 CONTINUE
+      end DO
 !
       RETURN
       END

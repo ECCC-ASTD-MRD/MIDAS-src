@@ -159,14 +159,14 @@
             KSYM2 = 0
           ENDIF
 !
-          DO 100 K=1,NKNIV
+          DO K=1,NKNIV
             CALL SMTH2(COEF1(1+(K-1)*LA*2),LRS,LRA,                                     &
                        LM,KHEM,KSYM1,IEX(K),FACT(K),FACMID)
             WRITE(6,*)' GGFILN-K-NKNIV-IT-IEX-FACT-FACMID ',K,NKNIV,IT,                 &
                         IEX(K),FACT(K),FACMID
             CALL SMTH2(COEF2(1+(K-1)*LA*2),LRS,LRA,                                     &
                        LM,KHEM,KSYM2,IEX(K),FACT(K),FACMID)
-  100     CONTINUE
+          end DO
 !
         ENDIF
 !
@@ -193,12 +193,12 @@
 !
         IF(QFILT)  THEN
 !
-          DO 110 K=1,NKNIV
+          DO K=1,NKNIV
             CALL SMTH2(COEF1(1+(K-1)*LA*2),LRS,LRA,LM,                                  &
                        KHEM,KSYM,IEX(K),FACT(K),FACMID)
             WRITE(6,*)' GGFILN-K-NKNIV-IT-IEX-FACT-FACMID ',K,NKNIV,IT,                 &
                         IEX(K),FACT(K),FACMID
-  110     CONTINUE
+          end DO
 !
         ENDIF
 !
