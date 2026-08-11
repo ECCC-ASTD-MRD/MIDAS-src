@@ -38,7 +38,7 @@
       NLO = 0
       NHI = 0
 !
-      DO 10 I=1,NA
+      DO I=1,NA
 !
         FMIN = AMIN1(FMIN,R(I))
         FMAX = AMAX1(FMAX,R(I))
@@ -53,7 +53,7 @@
           NHI  = NHI + 1
         ENDIF
 !
-   10 CONTINUE
+      end DO
 !
       WRITE (6,*)' BOUNDS MIN-MAX-BNDL-BNDU-NLO-NHI ',FMIN,FMAX,                        &
                    BNDL,BNDU,NLO,NHI

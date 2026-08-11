@@ -193,16 +193,16 @@
         ENDIF
         IF (QFILT) WRITE(6,606) (CITFIL(I),I=1,NITF)
         NITMS = 0
-        DO 40 N=1,NITF
-          DO 30 K=1,ITEMS
+        DO N=1,NITF
+          DO K=1,ITEMS
             IF(CITFIL(N) .EQ. CITANL(K)) THEN
               ITFLG(K) = .TRUE.
               NITMS = NITMS + 1
-              GO TO 40
+              cycle
             ENDIF
-   30     CONTINUE
+          end DO
           WRITE(6,600) CITFIL(N)
-   40   CONTINUE
+        end DO
 !
 !_____LIRE LA LISTE DES NIVEAUX A FILTRER
 !
@@ -214,16 +214,16 @@
           GO TO 400
         ENDIF
         NLV = 0
-        DO 60 N=1,NLVF
-          DO 50 K=1,NLANL
+        DO N=1,NLVF
+          DO K=1,NLANL
             IF(LVFIL(N) .EQ. LVANL(K)) THEN
               LVFLG(K) = .TRUE.
               NLV = NLV + 1
-              GO TO 60
+              cycle
             ENDIF
-   50     CONTINUE
+          end DO
           WRITE(6,601) LVFIL(N)
-   60   CONTINUE
+        end DO
 !
 !_____LIRE LA LISTE DES COORDONNEES DE LA FENETRE A FILTRER
 !
@@ -239,10 +239,10 @@
 !
         READ(5,*,END=70,ERR=400) CF
    70   NC = 0
-        DO 80 I=1,50
+        DO I=1,50
            IF (CF(I) .EQ. 999.) GO TO 90
            NC = NC + 1
-   80   CONTINUE
+         end DO
    90   CONTINUE
         IF (QFILT) WRITE(6,608) (CF(I),I=1,NC)
       ENDIF
@@ -327,8 +327,8 @@
       REWIND IRESI
       READ(IRESI,IOSTAT=IREC)CNOMV,IP1
       REWIND IRESI
-      DO 110 N=1,NLANL
-        DO 100 IT=1,ITEMS
+      DO N=1,NLANL
+        DO IT=1,ITEMS
           IF (CITANL(IT) .NE. 'YY') THEN
             READ(IRESI,IOSTAT=IREC)CNOMV,IP1
             CALL READFT(FLD,DIM,IRESI,ISTAT)
@@ -357,8 +357,8 @@
                            CETIK,CGRTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
             ENDIF
           ENDIF
-  100   CONTINUE
-  110 CONTINUE
+        end DO
+      end DO
       CALL HPDEALLC(IPLAT,IERR,1)
 !
 ! ADDITION DES RESIDUS AUX CHAMPS D'ESSAI
@@ -382,8 +382,8 @@
       REWIND IERRI
       READ(IERRI,IOSTAT=IREC)CNOMV,IP1
       REWIND IERRI
-      DO 130 N=1,NLANL
-        DO 120 IT=1,ITEMS
+      DO N=1,NLANL
+        DO IT=1,ITEMS
           IF (CITANL(IT) .NE. 'YY') THEN
             READ(IERRI,IOSTAT=IREC)CNOMV,IP1
             CALL READFT(ERIN,DIM,IERRI,ISTAT)
@@ -408,8 +408,8 @@
                            CETIK,CGRTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
             ENDIF
           ENDIF
-  120   CONTINUE
-  130 CONTINUE
+        end DO
+      end DO
       CALL HPDEALLC(IPTRL,IERR,1)
       CALL HPDEALLC(IPFLD,IERR,1)
       CALL HPDEALLC(IPERIN,IERR,1)

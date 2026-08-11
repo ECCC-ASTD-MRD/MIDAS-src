@@ -62,8 +62,8 @@
       CHARACTER *1 CGRTYP,CTYPVAR
       DATA  NPACK /-16/
 !
-      DO 100 K=1,NLANL
-        DO 60 IT=1,ITEMS
+      DO K=1,NLANL
+        DO IT=1,ITEMS
 !
           IF (CITANL(IT) .NE. 'YY') THEN
             IREC1 = FSTINF(ITRLI,NIT,NJT,NKT,-1,' ',LVANL(K),-1,-1,                     &
@@ -110,35 +110,39 @@
 !
 !_________ADDITION DES RESIDUS AUX CHAMPS D'ESSAIS
 !
-            DO 30 I=1,NI
-              DO 30 J=1,NJ
+            DO I=1,NI
+              DO J=1,NJ
                 FLD1(I,J) = FLD1(I,J) + FLD2(I,J)
- 30         CONTINUE
+              end DO
+            end DO
 !
 !_________ENSURE THAT THERE ARE NO NEGATIVE DEWPOINT DEPRESSIONS
 !         OR SNOW DEPTHS
 !
             IF (CITANL(IT) .EQ. 'ES') THEN
-              DO 40 I=1,NI
-                DO 40 J=1,NJ
+              DO I=1,NI
+                DO J=1,NJ
                   FLD1(I,J) = AMAX1(FLD1(I,J),0.0)
- 40           CONTINUE
+                end DO
+              end DO
             ENDIF
             IF (CITANL(IT) .EQ. 'SD') THEN
-              DO 50 I=1,NI
-                DO 50 J=1,NJ
+              DO I=1,NI
+                DO J=1,NJ
                   FLD1(I,J) = AMAX1(FLD1(I,J),0.0)
- 50           CONTINUE
+                end DO
+              end DO
               NPACK = -32
             ENDIF
 !
 !___________ENSURE THAT THERE ARE NO SUPERSATURATED RELATIVE HUMIDITIES
 !
             IF (CITANL(IT) .EQ. 'HR') THEN
-              DO 55 I=1,NI
-                DO 55 J=1,NJ
+              DO I=1,NI
+                DO J=1,NJ
                   FLD1(I,J) = AMIN1(FLD1(I,J),1.0)
- 55           CONTINUE
+                end DO
+              end DO
             ENDIF
 !
 !_________ECRITURE DES ANALYSES
@@ -154,8 +158,8 @@
 !            ENDIF
           ENDIF
 !
-   60   CONTINUE
-  100 CONTINUE
+        end DO
+      end DO
 !
       RETURN
       END

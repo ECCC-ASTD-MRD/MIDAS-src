@@ -58,32 +58,34 @@
 !
 !_____BOUCLE DES PASSES DE LISSAGE
 !
-      DO 70 L=1,NC
+      DO L=1,NC
 !
 !_______OPERATOR TO F ALONG THE X-AXIS
 !
-         DO 30 K=1,NK
-         DO 30 J=1,NJ
-            DO 10 I=IG,ID
+         DO K=1,NK
+           DO J=1,NJ
+             DO I=IG,ID
                W(I) = F(I-1,J,K) -2.0*F(I,J,K) + F(I+1,J,K)
-   10       CONTINUE
-            DO 20 I=IG,ID
+             end DO
+             DO I=IG,ID
                F(I,J,K) = F(I,J,K) + CF(L)*W(I)
-   20       CONTINUE
-   30    CONTINUE
+             end DO
+           end DO
+         end DO
 !
 !________OPERATOR TO F ALONG THE Y-AXIS
 !
-         DO 60 K=1,NK
-         DO 60 I=1,NI
-            DO 40 J=JB,JH
+         DO K=1,NK
+           DO I=1,NI
+             DO J=JB,JH
                W(J) = F(I,J-1,K) -2.0*F(I,J,K) + F(I,J+1,K)
-   40       CONTINUE
-            DO 50 J=JB,JH
+             end DO
+             DO J=JB,JH
                F(I,J,K) = F(I,J,K) + CF(L)*W(J)
-   50       CONTINUE
-   60    CONTINUE
-   70  CONTINUE
+             end DO
+           end DO
+         end DO
+       end DO
 !
       RETURN
       END
