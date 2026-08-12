@@ -489,13 +489,15 @@ contains
     character(len=fileTypeLen)        :: obsFileType
     character(len=ram_fullPathLength) :: fileNamefull
     logical :: fileExists
-    integer :: fileIndex
+    integer :: fileIndex, ierr
+    namelist /namObsNameFamily/ namePrefix, familyName
 
     write(myIdyStr,'(I4.4)') (mmpi_myidy + 1)
     write(myIdxStr,'(I4.4)') (mmpi_myidx + 1)
     obsf_myIdExt  = trim(myIdxStr) // '_' // trim(myIdyStr)
 
     namePrefix(:)=''
+    ! Default values
     ! file names only for burp
     namePrefix( 1)  = 'brptov'
     namePrefix( 2)  = 'obstov'
@@ -764,6 +766,15 @@ contains
     familyName(130) = 'GL'
     familyName(131) = 'GL'
     familyName(132) = 'GL'
+
+    call rti_tmg_start(181,'low-level--readNML')
+    read(utl_flnml, nml=namObsNameFamily, iostat=ierr)
+    if (ierr /= 0 .and. mmpi_myid == 0) then
+      write(*,*) 'obsf_setupFileNames: Namelist block namObsNameFamily is missing in the namelist.'
+      write(*,*) '                     The default values will be taken.'
+    end if
+    call rti_tmg_stop(181)
+    if (mmpi_myid == 0) write(*, nml = namObsNameFamily)
 
     obsDirectory = 'obs'
 
