@@ -566,9 +566,10 @@ contains
           pressure(levelIndex)= col_getPressure(columnTrlOnTrlLev, levelIndex+1, headerIndex, 'MM') * MPC_MBAR_PER_PA_R8
         end do
         !to be consistent with the new vertical discretization introduced in RTTOV14 we need temperature on momentum levels => interpolation
+        tt(nlv_T - 1) = tt_TH(nlv_T)
         do levelIndex = 1, nlv_T - 1
           do levelIndex2 = 1,  nlv_T - 1
-            if (pressure(levelIndex) > pressure_TH(levelIndex2) .and. pressure(levelIndex) < pressure_TH(levelIndex2+1) ) then
+            if (pressure(levelIndex) > pressure_TH(levelIndex2) .and. pressure(levelIndex) <= pressure_TH(levelIndex2+1) ) then
               weight = log(pressure(levelIndex)/pressure_TH(levelIndex2)) / log(pressure_TH(levelIndex2+1)/pressure_TH(levelIndex2))
               tt(levelIndex) = weight * tt_TH(levelIndex2 + 1)+ (1.d0 -weight) * tt_TH(levelIndex2)
             end if
