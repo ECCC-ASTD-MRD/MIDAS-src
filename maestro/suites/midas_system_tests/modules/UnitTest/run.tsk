@@ -270,25 +270,25 @@ fi
 list_of_files_to_keep=
 
 status=0
-if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa && ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/.*/sfcsta ]]; then
+if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa && ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/sfcsta ]]; then
 
-    programName=$(basename $(echo ${SEQ_NODE} | sed 's|/UnitTest/run$||'))
+    programName=$(echo ${SEQ_NODE%%/UnitTest/[^/]*} | cut -d/ -f4)
     case "${programName}" in
         oaprgg)
-            if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/lam/sfc ]]; then
+            if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/lam/sfc ]]; then
                 args="-IMTRIL trial_zap -AMTRIL stdtril -IMCOV scrcov -NHR 6 -OFGRID wrkgridef -QAPPLIC PN -FILTRE NON"
                 list_of_files_to_keep=stdtril
-            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/[^/]+/sfc ]]; then
+            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/[^/]+/sfc ]]; then
                 args="-IMTRIL trial_zap -AMTRIL stdtril -IMCOV scrcov -NHR 6 -OFGRID wrkgridef -QAPPLIC PN -FILTRE NON \
                       -QAPPLIC PN -CLIP OUI -TARGET GLOBAL -LATTAR 540"
                 list_of_files_to_keep=stdtril
-            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/[^/]+/land/ts4snow ]]; then
+            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/[^/]+/ts4snow ]]; then
                 args="-IMTRIL forecast -AMTRIL stdtril -IMCOV scrcov -NHR 6 -OFGRID wrkgridef -QAPPLIC TS -FILTRE NON"
-            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/global/land/snow ]]; then
+            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/global/snow ]]; then
                 args="-IMTRIL lat_lon_sd -AMTRIL stdtril -IMCOV scrcov -OFGRID wrkgridef \
                       -NHR 6 -FILTRE NON -QAPPLIC SD -CLIP NON -TARGET GLOBAL -LATTAR 540"
                 list_of_files_to_keep=stdtril
-            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/lam/land/snow ]]; then
+            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/lam/snow ]]; then
                 args="-IMTRIL lat_lon_sd -AMTRIL stdtril -IMCOV scrcov -OFGRID wrkgridef \
                       -NHR 6 -FILTRE NON -QAPPLIC SD -CLIP NON"
                 list_of_files_to_keep=stdtril
@@ -298,26 +298,26 @@ if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa && ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/.*/sfcs
             fi
             ;;
         oafyl)
-            if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/global/sfc ]]; then
+            if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/global/sfc ]]; then
                 args="-I dir_fyl -L -LD scrap -ISDER derisfc -IMCOV scrcov \
                        -PRCOV NON -OSCOV tmpcov -OSDER fylder -OWOBRS obrs \
                        -LFCST 6 -ETIKST S079A21N -IFGRID wrkgridef         \
                        -AMTRL stdtril_topomod -DATE 490767200 -NUMREP 15000 -MAXPLAC 15000"
                 list_of_files_to_keep=stdtril_topomod
-            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/lam/sfc ]]; then
+            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/lam/sfc ]]; then
                 args="-I dir_fyl -L -LD scrap -ISDER derisfc -IMCOV scrcov \
                        -PRCOV NON -OSCOV tmpcov -OSDER fylder -OWOBRS obrs \
                        -LFCST 6 -ETIKST S079A21N -IFGRID wrkgridef         \
                        -AMTRL stdtril_topomod -DATE 457913600 -NUMREP 15000 -MAXPLAC 15000"
                 list_of_files_to_keep=stdtril_topomod
-             elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/[^/]+/land/ts4snow ]]; then
+             elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/[^/]+/ts4snow ]]; then
                 args="-I dir_fyl -L -LD scrap -ISDER screened \
                       -IMCOV scrcov -AMTRL stdtril -IFGRID wrkgridef \
                       -PRCOV NON -OSCOV tmpcov -OSDER fylder \
                       -OWOBRS obrs -DATE NON -NUMREP 18000 \
                       -MAXPLAC 20000 -LFCST 6 -ETIKST S079A21N"
                 list_of_files_to_keep=stdtril
-            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/[^/]+/land/snow ]]; then
+            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/[^/]+/snow ]]; then
                 args="-I dir_fyl -L -LD scrap -ISDER tmpderi -IMCOV scrcov                    \
                       -AMTRL stdtril -IFGRID wrkgridef -PRCOV NON -OSCOV tmpcov -OSDER fylder \
                       -OWOBRS obrs -DATE NON -NUMREP 9000 -MAXPLAC 10000 -LFCST 6 -ETIKST S079A21N"
@@ -328,9 +328,9 @@ if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa && ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/.*/sfcs
             fi
            ;;
         oachk)
-            if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/[^/]+/sfc ]]; then
+            if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/[^/]+/sfc ]]; then
                 args="-L -LD scrap  -AWRES obrs -ISCOV tmpcov -DATE NON -CPU 1"
-            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/[^/]+/land/ts4snow || "${SEQ_NODE}" =~ ^/Tests/sfcoa/[^/]+/land/snow ]]; then
+            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/[^/]+/ts4snow || "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/[^/]+/snow ]]; then
                 args="-L -LD scrap  -AWRES obrs -ISCOV tmpcov -DATE NON -CPU 1 -VCORR YES"
             else
                 echo "This node '${SEQ_NODE}' for the program '${programName}' is not supported!"
@@ -339,11 +339,11 @@ if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa && ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/.*/sfcs
             list_of_files_to_keep=obrs
             ;;
         oarej)
-            if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/[^/]+/sfc ]]; then
+            if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/[^/]+/sfc ]]; then
                 oareg_args="-ISDER derfyl -OSDER postsfc"
-            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/[^/]+/land/ts4snow ]]; then
+            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/[^/]+/ts4snow ]]; then
                 oareg_args="-ISDER rejderi -OSDER wrk_post"
-            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/[^/]+/land/snow ]]; then
+            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/[^/]+/snow ]]; then
                 oareg_args="-ISDER derfyl -OSDER post"
             else
                 echo "This node '${SEQ_NODE}' for the program '${programName}' is not supported!"
@@ -352,16 +352,16 @@ if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa && ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/.*/sfcs
             args="-L -IWOBRS obrs ${oareg_args} -DATE NON"
             ;;
         oahor)
-            if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/[^/]+/sfc ]]; then
+            if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/[^/]+/sfc ]]; then
                 schrad=1500
                 imtopo=""
-            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/[^/]+/land/ts4snow ]]; then
+            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/[^/]+/ts4snow ]]; then
                 schrad=1400
                 imtopo="-IMTOPO climato"
-            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/global/land/snow ]]; then
+            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/global/snow ]]; then
                 schrad=500
                 imtopo="-IMFAC errfld -IMTOPO clim_1080x540"
-            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/lam/land/snow ]]; then
+            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/lam/snow ]]; then
                 schrad=500
                 imtopo="-IMFAC errfld -IMTOPO climato_me"
             else
@@ -371,10 +371,10 @@ if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa && ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/.*/sfcs
             args="-ISCOV tmpcov -IWRES obrs -OFRESI tmp5 -DATE NON -CPU 1 -AFERAN xyxyxy -SCHRAD ${schrad} ${imtopo}"
             ;;
         oapsgg)
-             if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/[^/]+/sfc ]]; then
+             if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/[^/]+/sfc ]]; then
                  args="-IFRES tmp5 -IMTRL stdtril -IWOBRS obrs -OMANL humanal -OMARES humresi \
                        -CETKANL G2REL100 -DATE NON -IFGRID wrkgridef -IFERAN xyxyxy"
-             elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/[^/]+/land/snow ]]; then
+             elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/[^/]+/snow ]]; then
                  args="-IFRES tmp5 -IMTRL stdtril -IWOBRS obrs -OMANL anal -IFGRID wrkgridef
                        -OMERRA analerr -OMARES residuals -CETKANL G2REL100 -DATE NON -IFERAN xyxyxy"
              else
@@ -383,14 +383,14 @@ if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa && ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/.*/sfcs
              fi
              ;;
         oapszz)
-            if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/lam/sfc ]]; then
+            if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/lam/sfc ]]; then
                 args="-IFRESI tmp5 -IMTRIL stdtril -IWOBRS obrs -OMANAL humanal -OMRESI humresi \
                       -CETKANL ENVAR10E -AJURAD NON -FILTRE NON -IFERAN xyxyxy"
-            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/lam/land/snow ]]; then
+            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/lam/snow ]]; then
                 args="-IFRESI tmp5 -IMTRIL stdtril -IWOBRS obrs                  \
                       -OMANAL anal -OMERRA analerr -OMRESI residuals -FILTRE NON \
                       -CETKANL ENVAR10E -AJURAD NON -IFERAN xyxyxy"
-            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/lam/land/ts4snow ]]; then
+            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/lam/ts4snow ]]; then
                 args="-IFRESI tmp5 -IMTRIL stdtril -IWOBRS obrs -IFERAN xyxyxy \
                       -OMANAL anal -OMRESI residuals -AJURAD NON -FILTRE NON -CETKANL ENVAR10E"
             else
@@ -406,11 +406,11 @@ if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa && ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/.*/sfcs
             args="-ixsm1 derisfc -oxder screened -oxrej rejects -imclim climato -deltaz 400"
             ;;
         sno1gs)
-            if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/global/land/snow ]]; then
+            if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/global/snow ]]; then
                 sno1gs_date=490767200
                 sno1gs_noobsetik=G2REL100
                 sno1gs_clim=clim_1080x540
-            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/lam/land/snow ]]; then
+            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/lam/snow ]]; then
                 sno1gs_date=457913600
                 sno1gs_noobsetik=ENVAR10E
                 sno1gs_clim=climato_me
@@ -425,9 +425,9 @@ if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa && ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/.*/sfcs
             list_of_files_to_keep="density_of_snow lat_lon_sd"
             ;;
         snoage)
-            if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/global/land/snow ]]; then
+            if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/global/snow ]]; then
                 snoage_etik=G2REL100
-            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/lam/land/snow ]]; then
+            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/lam/snow ]]; then
                 snoage_etik=ENVAR10E
             else
                  echo "This node '${SEQ_NODE}' for the program '${programName}' is not supported!"
