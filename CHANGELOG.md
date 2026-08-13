@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
  * Implementation of the distance-dependent thinning for all radiances (#1085 and !1126)
  * Added the program `midas-isbaPseudo` (#1184 and !1106)
+ * Allow obs prefix and family to be defined through a namelist variable (#1197 and !1125)
 
 ### Changed
 

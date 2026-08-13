@@ -36,7 +36,7 @@ module obsFiles_mod
   private
 
   ! Private module parameters
-  integer, parameter :: maxNumObsfiles = 140
+  integer, parameter :: maxNumObsfiles = 150
   integer, parameter :: maxLengthFilename = 1060
   integer, parameter :: fileTypeLen = 20
   integer, parameter :: familyTypeLen = 2
@@ -479,6 +479,21 @@ contains
   ! obsf_setupFileNames
   !--------------------------------------------------------------------------
   subroutine obsf_setupFileNames()
+    !
+    ! :Purpose: Associate observation prefix containing type and platform to a
+    !           its observation family.
+    !
+    !           Prefix and family can be overwrote or added through the namelist
+    !           section `namObsFiles` following this format:
+    !           ```
+    !            &namObsFiles
+    !           !#                        prefix               family    comment
+    !           arrayPrefixFamily(15)  = 'brpcsr2',            'TO'    ! replacelement
+    !           arrayPrefixFamily(131) = 'newobs',             'XX'    ! addition
+    !           arrayPrefixFamily(132) = 'newobsplat',         'XX'    ! addition
+    !           /
+    !           ```
+    !
     implicit none
 
     ! Locals:
