@@ -1,0 +1,63 @@
+ &namObsSelection
+   doBgck     = .false.
+   doBiasCorr = .false.
+   doThinning = .true.
+/
+&NAMDIMO
+  NMXOBS=15000,  
+  NDATAMX=9000000,
+/
+ &THIN_HYPER
+   removeUnCorrected = .true.
+   thinningTechnique = 'distance-dependent'
+   minDist = 120.D0
+/
+ &NAMTIME
+   DSTEPOBS = 0.25d0
+/
+ &NAMFILT
+ NLIST(1)=12062,
+ NLIST(2)=12063,
+ NLIST(3)=12163,
+ NLISTFLG(1)=4,
+ NLISTFLG(2)=5,
+ NLISTFLG(3)=9,
+ NLISTFLG(4)=12,
+ NLISTFLG(5)=-5,
+ list_topoFilt(1) = 'SF'
+ list_topoFilt(2) = 'UA'
+ list_topoFilt(3) = 'AI'
+ list_topoFilt(4) = 'SW'
+ list_topoFilt(5) = 'PR'
+ list_topoFilt(6) = 'TO'
+ RLIMLVHU   = 70.D0
+/
+ &NAMRMAT
+/
+ &NAMTOV   
+   CSATID(1)        = 'METOP-2',
+   CINSTRUMENTID(1) = 'IASI',
+   CSATID(2)        = 'METOP-1',
+   CINSTRUMENTID(2) = 'IASI',
+   CSATID(3)        = 'METOP-3',
+   CINSTRUMENTID(3) = 'IASI',
+   LDBGTOV    = .FALSE.,
+   CRTMODL    = 'RTTOV',
+   regLimitExtrap=.false.
+   userDefinedDoAzimuthCorrection = .true.
+/
+ &NAMCODTYP
+/
+ &NAMBURP_FILTER_SFC
+  BLISTELEMENTS_SFC=10004,12004,10051,12203,11011,11012,13220,15031,15032,15035
+/
+ &NAMBURP_FILTER_CONV
+  BLISTELEMENTS=12001,11001,11002,12192,10194,15036,11011,11012,13210,13220
+/
+ &NAMBURP_FILTER_TOVS
+  BLISTELEMENTS=12163
+/
+ &NAMBURP_UPDATE
+  TYPE_RESUME='BGCKALT'
+/
+
