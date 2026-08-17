@@ -7813,6 +7813,7 @@ contains
 
           obsLat2 = obsLatMpi( headerIndexSelected(headerIndex2) )
           obsLon2 = obsLonMpi( headerIndexSelected(headerIndex2) )
+          distance = phf_calcDistance(obsLat2, obsLon2, obsLat1, obsLon1) ! [m]
 
           if ( distance < mindist*1000.0D0 ) then
             ! Skip this obs
