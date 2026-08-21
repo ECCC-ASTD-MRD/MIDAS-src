@@ -4,8 +4,9 @@
    doThinning = .true.
 /
 &NAMDIMO
-  NMXOBS=15000,  
-  NDATAMX=9000000,
+  NMXOBS=75500,  
+  NDATAMX=4500000,
+
 /
  &THIN_HYPER
    removeUnCorrected = .true.
