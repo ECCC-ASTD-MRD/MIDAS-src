@@ -1,6 +1,6 @@
 #project(surfaceoa LANGUAGES Fortran)
 
-set(PROJECT_PROGRAMS oaprgg oafyl oachk oarej oahor oapsgg oapszz sno1gs snoage)
+set(PROJECT_PROGRAMS oaprgg oafyl oachk oarej oahor oapsgg oapszz sno1gs)
 
 add_executable(oaprgg oaprgg.f90 gglalo.f90 grgg.f90 hapnm.f90 pcalc.f90 pqrint.f90 prepngg.f90
   preungg.f90 rdcdgg.f90 rrlalo.f90 prepnrg.f90 preunrg.f90 wrtlalo.f90 prehrrg.f90 blalo.f90
@@ -32,8 +32,6 @@ add_executable(oapsgg oapsgg.f90 cmpltar.f90 dogggg.f90 ggggn.f90 mesahu.f90 mfo
 add_executable(oapszz oapszz.f90 sfanzz.f90 filtres.f90 ajusrad.f90 readlbl.f90 writlbl.f90 readft.f90 bounds.f90 sendmsg.f90 dflerms.f90)
 
 add_executable(sno1gs sno1gs.f90 melt.f90 reglalo.f90 qcsno.f90 rdintrp.f90 rdblak.f90 rdqc.f90)
-
-add_executable(snoage snoage.f90)
 
 string(REPLACE " -stand f18" "" CMAKE_Fortran_FLAGS "${CMAKE_Fortran_FLAGS}")
 string(REPLACE "-warn all" "" CMAKE_Fortran_FLAGS "${CMAKE_Fortran_FLAGS}")

@@ -74,6 +74,7 @@ program midas_sfcoa
   ! ``sfcoa``                ``namSFCsta``          Input and output file names
   !                          ``namSFCtdeep``
   !                          ``namSFCtopoFilter``
+  !                          ``namSFCsnowage``
   !
   !                                                 Some parameters for the pseudo-analysis procedure.
   !                                                 The defaults are the values used in assimilation systems
@@ -115,6 +116,8 @@ program midas_sfcoa
     call tdeep
   else if (utl_isNamelistPresent('namSFCtopoFilter', './flnml')) then
     call topographyFilter
+  else if (utl_isNamelistPresent('namSFCsnowage', './flnml')) then
+    call snowage
   else
     call rti_abort('midas-sfcoa: Did not find any known namelist in flnml')
   end if
@@ -220,5 +223,38 @@ contains
     call sfcoa_topographyFilter(derisfc, filteredObs, rejects, climato, deltaZ, qdribu)
 
   end subroutine topographyFilter
+
+  subroutine snowage
+
+    integer :: ierr ! variable to store the output status when reading the namelist
+
+    ! Namelist variables
+    character(len=fileNameLength) :: inputSnowAge ! PREVIOUS AGE OF SURFACE LAYER OF SNOW
+    character(len=fileNameLength) :: outputSnowAge ! UPDATED AGE OF SURFACE LAYER OF SNOW
+    character(len=fileNameLength) :: previousSnowAnalysis ! PREVIOUS SNOW DEPTH ANALYSIS
+    character(len=fileNameLength) :: currentSnowAnalysis ! CURRENT SNOW DEPTH ANALYSIS
+    character(len=12) :: etiket ! Etiket used to write the field in the file 'outputSnowAge'
+    namelist /namSFCsnowage/ inputSnowAge, outputSnowAge, previousSnowAnalysis, currentSnowAnalysis, etiket
+
+    !- Read the namelist for sfcoa program (if it exists)
+    ! set default values for the namelist variables
+    inputSnowAge = 'field_xa'
+    outputSnowAge = 'age_updated'
+    previousSnowAnalysis = 'snow_depth'
+    currentSnowAnalysis = 'anal'
+    etiket = 'XXXXXX'
+    if (utl_isNamelistPresent('namSFCsnowage', './flnml')) then
+      call rti_tmg_start(181,'low-level--readNML')
+      read(utl_flnml, nml = namSFCsnowage, iostat = ierr)
+      if (ierr /= 0) call rti_abort('midas-sfcoa: Error reading namelist namSFCsnowage')
+      if (mmpi_myid == 0) write(*,nml = namSFCsnowage)
+      call rti_tmg_stop(181)
+    else
+      call rti_abort('midas-sfcoa: Namelist namSFCsnowage not present in file ''flnml''')
+    end if
+
+    call sfcoa_snowage(inputSnowAge, outputSnowAge, previousSnowAnalysis, currentSnowAnalysis, etiket)
+
+  end subroutine snowage
 
 end program midas_sfcoa

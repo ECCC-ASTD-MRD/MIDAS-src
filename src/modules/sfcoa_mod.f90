@@ -18,6 +18,7 @@ module sfcoa_mod
   public :: sfcoa_sfcsta
   public :: sfcoa_deepsoiltemperature
   public :: sfcoa_topographyFilter
+  public :: sfcoa_snowage
 
 contains
 
@@ -1398,5 +1399,208 @@ contains
     IER = MRFCLS(IUSMIN)
 
   end SUBROUTINE QCTS
+
+  !--------------------------------------------------------------------------
+  ! sfcoa_snowage
+  !--------------------------------------------------------------------------
+  subroutine sfcoa_snowage(inputSnowAge, outputSnowAge, previousSnowAnalysis, currentSnowAnalysis, cetiket)
+    !
+    !AUTHOR   - B. BRASNETT -  FEB. 98
+    !
+    !REVISED:   B. BRASNETT -  JULY 1998 YEAR 2000 COMPATIBILITY
+    !
+    !PURPOSE - TO KEEP TRACK OF THE AGE OF THE SURFACE LAYER OF SNOW
+    !
+    !
+
+    implicit none
+
+    ! Arguments:
+    character(len=*), intent(in) :: inputSnowAge ! PREVIOUS AGE OF SURFACE LAYER OF SNOW
+    character(len=*), intent(in) :: outputSnowAge ! UPDATED AGE OF SURFACE LAYER OF SNOW
+    character(len=*), intent(in) :: previousSnowAnalysis ! PREVIOUS SNOW DEPTH ANALYSIS
+    character(len=*), intent(in) :: currentSnowAnalysis ! CURRENT SNOW DEPTH ANALYSIS
+    character(len=*), intent(in) :: cetiket ! Etiket used to write the field in the file 'deepSoilTemperature'
+
+    ! Constants
+    real(4), parameter :: MININC = 1.0
+    integer, parameter :: NPACK = -16
+
+    ! Locals:
+    INTEGER IREC,NI,NJ,NK,IDATE,DEET,NPAS,NBITS,DATYP,IP1,IP2,IP3,IG1
+    INTEGER IG2,IG3,IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3,DIM,I
+    INTEGER IER,NHRS,PDATE,NIA,NJA,NKA,ADATE
+    INTEGER IUIN,IUOUT,IUSNO6,IUSNO0
+    INTEGER RDATANL,RDATAGE,RTIMANL,RTIMAGE
+    CHARACTER(len=1)  :: CTYP,CGTP
+    CHARACTER(len=4)  :: CNAME
+    CHARACTER(len=12) :: CETIK
+    REAL    DIFF
+    REAL(8) :: XNHRS
+    REAL(4), allocatable :: IN(:), OUT(:), SD0(:), SD6(:)
+
+    IUIN = 0
+    IER = FNOM(IUIN,inputSnowAge,'RND',0)
+    IUOUT = 0
+    IER = FNOM(IUOUT,outputSnowAge,'RND',0)
+    IUSNO6 = 0
+    IER = FNOM(IUSNO6,previousSnowAnalysis,'RND',0)
+    IUSNO0 = 0
+    IER = FNOM(IUSNO0,currentSnowAnalysis,'RND',0)
+    !
+    !
+    !_____OPEN STANDARD FILES
+    !
+    IER = FSTOUV(IUIN,'RND')
+    call msg('sfcoa_snowage', 'A TOTAL OF' // str(ier) // ' RECORDS HAVE BEEN FOUND ON FILE ' // trim(inputSnowAge))
+    IER = FSTOUV(IUOUT,'RND')
+    call msg('sfcoa_snowage', 'A TOTAL OF' // str(ier) // ' RECORDS HAVE BEEN FOUND ON FILE ' // trim(outputSnowAge))
+    IER = FSTOUV(IUSNO6,'RND')
+    call msg('sfcoa_snowage', 'A TOTAL OF' // str(ier) // ' RECORDS HAVE BEEN FOUND ON FILE ' // trim(previousSnowAnalysis))
+    IER = FSTOUV(IUSNO0,'RND')
+    call msg('sfcoa_snowage', 'A TOTAL OF' // str(ier) // ' RECORDS HAVE BEEN FOUND ON FILE ' // trim(currentSnowAnalysis))
+    !
+    !_____READ AGE FIELD
+    !
+    WRITE(6,600) MININC
+600 FORMAT(' UPDATE AGE OF SURFACE SNOW.  AGE OF SURFACE SNOW IS',                    &
+         ' SET TO ZERO IF SNOW DEPTH HAS INCREASED BY MORE THAN',                   &
+         F6.2,' CM.')
+    IREC = FSTINF(IUIN,NI,NJ,NK,-1,' ',-1,-1,-1,'A','XA')
+    IF (IREC .LT. 0) THEN
+      IER = FSTFRM (IUIN)
+      IER = FSTFRM (IUOUT)
+      IER = FSTFRM (IUSNO6)
+      IER = FSTFRM (IUSNO0)
+      call rti_abort('sfcoa_snowage: SNOW AGE FIELD NOT FOUND IN ' // trim(inputSnowAge))
+    ELSE
+      IER = FSTPRM(IREC,ADATE,DEET,NPAS,NI,NJ,NK,NBITS,DATYP,IP1,IP2,                 &
+           IP3,CTYP,CNAME,CETIK,CGTP,IG1,IG2,IG3,IG4,SWA,LNG,                 &
+           DLTF,UBC,EXT1,EXT2,EXT3)
+      DIM = NI*NJ
+      allocate(IN(DIM))
+      allocate(OUT(DIM))
+      IER = FSTLIR(IN,IUIN,NI,NJ,NK,-1,' ',-1,-1,-1,CTYP,CNAME)
+      !
+      !_______READ CURRENT SNOW ANALYSIS
+      !
+      IREC = FSTINF(IUSNO0,NIA,NJA,NKA,-1,' ',-1,-1,-1,'A','SD')
+      IF (IREC .LT. 0) THEN
+        call msg('sfcoa_snowage', 'SNOW ANAL NOT FOUND ON FILE ' // trim(currentSnowAnalysis) // ' FIELD XA WRITTEN UNCHANGED.')
+
+        DO I=1,DIM
+          OUT(I) = IN(I)
+        end DO
+        IER = FSTECR(OUT,IN,NPACK,IUOUT,IDATE,DEET,NPAS,                              &
+             NI,NJ,NK,IP1,IP2,IP3,CTYP,CNAME,CETIKET,CGTP,IG1,                &
+             IG2,IG3,IG4,DATYP,.TRUE.)
+      ELSE
+        IER = FSTPRM(IREC,IDATE,DEET,NPAS,NIA,NJA,NKA,NBITS,DATYP,IP1,                &
+             IP2,IP3,CTYP,CNAME,CETIK,CGTP,IG1,IG2,IG3,IG4,                   &
+             SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+        IF (.NOT. (NIA .EQ. NI .AND. NJA .EQ. NJ)) THEN
+          deallocate(IN)
+          deallocate(OUT)
+          IER = FSTFRM (IUIN)
+          IER = FSTFRM (IUOUT)
+          IER = FSTFRM (IUSNO6)
+          IER = FSTFRM (IUSNO0)
+          call rti_abort('sfcoa_snowage: DIMENSIONS OF SNOW ANAL IN FILE ' // trim(currentSnowAnalysis) // ' do not match input')
+        ENDIF
+        !
+        !_________VERIFY THAT SNOW ANALYSIS IS MORE RECENT THAT SNOW AGE FIELD
+        !
+        CALL DIFDATR(IDATE,ADATE,XNHRS)
+        NHRS = NINT(XNHRS)
+        IF (NHRS .LE. 0) THEN
+          CALL NEWDATE(IDATE,RDATANL,RTIMANL,-3)
+          CALL NEWDATE(ADATE,RDATAGE,RTIMAGE,-3)
+          RDATANL = RDATANL*100 + RTIMANL/1000000
+          RDATAGE = RDATAGE*100 + RTIMAGE/1000000
+          WRITE(6,650)RDATANL,RDATAGE
+650       FORMAT(' FIELD APPEARS TO HAVE BEEN ADDED ONCE ALREADY.',                   &
+               /,' SNOW ANAL DATE=',I10,', SNOW AGE DATE=',I10)
+          DO I=1,DIM
+            OUT(I) = IN(I)
+          end DO
+          IER = FSTECR(OUT,IN,NPACK,IUOUT,ADATE,DEET,NPAS,NI,                         &
+               NJ,NK,IP1,IP2,IP3,'A','XA',CETIKET,CGTP,IG1,                   &
+               IG2,IG3,IG4,DATYP,.TRUE.)
+        ELSE
+          DIM = NIA*NJA
+          allocate(SD0(DIM))
+          IER = FSTLIR(SD0,IUSNO0,NIA,NJA,NKA,-1,' ',IP1,IP2,-1,CTYP,                 &
+               CNAME)
+          !
+          !_________READ PREVIOUS SNOW ANALYSIS
+          !
+          IREC = FSTINF(IUSNO6,NIA,NJA,NKA,-1,' ',-1,-1,-1,'A','SD')
+          IF (IREC .LT. 0) THEN
+            call msg('sfcoa_snowage', 'SNOW ANAL NOT FOUND ON FILE ' // trim(previousSnowAnalysis) // ' FIELD XA WRITTEN UNCHANGED.')
+            DO I=1,DIM
+              OUT(I) = IN(I)
+            end DO
+            IER = FSTECR(OUT,IN,NPACK,IUOUT,ADATE,DEET,NPAS,NI,                       &
+                 NJ,NK,IP1,IP2,IP3,'A','XA',CETIKET,CGTP,IG1,                 &
+                 IG2,IG3,IG4,DATYP,.TRUE.)
+          ELSE
+            IER = FSTPRM(IREC,PDATE,DEET,NPAS,NIA,NJA,NKA,NBITS,DATYP,                &
+                 IP1,IP2,IP3,CTYP,CNAME,CETIK,CGTP,IG1,IG2,                   &
+                 IG3,IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+            IF (.NOT. (NIA .EQ. NI .AND. NJA .EQ. NJ)) THEN
+              deallocate(IN)
+              deallocate(OUT)
+              deallocate(SD0)
+              IER = FSTFRM (IUIN)
+              IER = FSTFRM (IUOUT)
+              IER = FSTFRM (IUSNO6)
+              IER = FSTFRM (IUSNO0)
+              call rti_abort('sfcoa_snowage: DIMENSIONS OF SNOW ANAL IN FILE ' // trim(previousSnowAnalysis) // ' do not match input')
+            ENDIF
+            DIM = NIA*NJA
+            allocate(SD6(DIM))
+            IER = FSTLIR(SD6,IUSNO6,NI,NJ,NK,-1,' ',IP1,IP2,-1,CTYP,                  &
+                 CNAME)
+            CALL DIFDATR(IDATE,PDATE,XNHRS)
+            NHRS = NINT(XNHRS)
+            WRITE(6,660) NHRS
+660         FORMAT(' THE DATE OF THE CURRENT SNOW ANALYSIS DIFFERS ',                 &
+                 'FROM THE DATE OF THE PREVIOUS ONE BY',I4,                         &
+                 ' HOURS.')
+            !
+            DO I=1,DIM
+              IF (SD0(I) .LE. 0.) THEN
+                OUT(I) = 0.0
+              ELSE
+                DIFF = SD0(I) - SD6(I)
+                IF (DIFF .GT. MININC) THEN
+                  OUT(I) = 0.0
+                ELSE
+                  OUT(I) = MIN(IN(I) + real(NHRS),2000.)
+                ENDIF
+              ENDIF
+            end DO
+            IER = FSTECR(OUT,IN,NPACK,IUOUT,IDATE,DEET,NPAS,                          &
+                 NI,NJ,NK,IP1,IP2,IP3,'A','XA',CETIKET,CGTP,                  &
+                 IG1,IG2,IG3,IG4,DATYP,.TRUE.)
+          ENDIF
+        ENDIF
+      ENDIF
+    ENDIF
+    !
+    !___CLOSE ALL STANDARD FILES
+    !
+
+    deallocate(IN)
+    deallocate(OUT)
+    deallocate(SD0)
+    deallocate(SD6)
+    IER = FSTFRM (IUIN)
+    IER = FSTFRM (IUOUT)
+    IER = FSTFRM (IUSNO6)
+    IER = FSTFRM (IUSNO0)
+630 FORMAT(' A TOTAL OF',I4,' RECORDS HAVE BEEN FOUND ON FILE ',A80)
+
+  end subroutine sfcoa_snowage
 
 end module sfcoa_mod

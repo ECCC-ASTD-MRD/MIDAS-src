@@ -279,10 +279,11 @@ fi
 list_of_files_to_keep=
 
 status=0
-if [[   "${SEQ_NODE}" =~ ^/Tests/sfcoa        && \
-      ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/sfcsta && \
-      ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/tdeep  && \
-      ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/tscreen ]]; then
+if [[   "${SEQ_NODE}" =~ ^/Tests/sfcoa         && \
+      ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/sfcsta  && \
+      ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/tdeep   && \
+      ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/tscreen && \
+      ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/snoage ]]; then
 
     programName=$(echo ${SEQ_NODE%%/UnitTest/[^/]*} | cut -d/ -f4)
     case "${programName}" in
@@ -429,18 +430,6 @@ if [[   "${SEQ_NODE}" =~ ^/Tests/sfcoa        && \
                   -imnoob no_obs_anal -omnoob no_obs_update -date ${sno1gs_date} -noobsetik ${sno1gs_noobsetik}"
             list_of_files_to_keep="density_of_snow lat_lon_sd"
             ;;
-        snoage)
-            if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/global/snow ]]; then
-                snoage_etik=G2REL100
-            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/lam/snow ]]; then
-                snoage_etik=ENVAR10E
-            else
-                 echo "This node '${SEQ_NODE}' for the program '${programName}' is not supported!"
-                 exit 1
-            fi
-            args="-image field_xa -omage age_updated -imsno6 snow_depth \
-                  -imsno0 anal -etiksrt ${snoage_etik}"
-            ;;
         *)
             echo "This program '${programName}' is not supported!"
             exit 1
@@ -454,9 +443,7 @@ if [[   "${SEQ_NODE}" =~ ^/Tests/sfcoa        && \
         cp ${realfile} ${file}
     done
 
-    ls -l
     ./pgm ${args} 1> listing 2>&1 || status=1
-    ls -l
 else
     ./launch_program.sh ${vtune_args} --npex ${SEQ_NPEX:-1} --npey ${SEQ_NPEY:-1} ${run_pgm_args} ./pgm 1> listing 2>&1 || status=1
 fi
