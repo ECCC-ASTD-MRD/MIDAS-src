@@ -80,8 +80,10 @@ program midas_sfcoa
   !                          ``namSFCoaprgg``
   !                          ``namSFCoafyl``
   !                          ``namSFCoachk``
+  !                          ``namSFCoarej``
   !
   !                                                 Some parameters for the pseudo-analysis procedure.
+  !                          ``namSFCoarej``
   !                                                 The defaults are the values used in assimilation systems
   !                                                 since ages.
   !========================= ====================== =============================================================
@@ -135,6 +137,8 @@ program midas_sfcoa
     call oafyl
   else if (utl_isNamelistPresent('namSFCoachk', './flnml')) then
     call oachk
+  else if (utl_isNamelistPresent('namSFCoarej', './flnml')) then
+    call oarej
   else
     call rti_abort('midas-sfcoa: Did not find any known namelist in flnml')
   end if
@@ -149,7 +153,9 @@ program midas_sfcoa
 contains
 
   subroutine sfcsta
+    implicit none
 
+    !Locals:
     integer :: ierr ! variable to store the output status when reading the namelist
 
     ! Namelist variables
@@ -178,7 +184,9 @@ contains
   end subroutine sfcsta
 
   subroutine tdeep
+    implicit none
 
+    !Locals:
     integer :: ierr ! variable to store the output status when reading the namelist
 
     ! Namelist variables
@@ -207,7 +215,9 @@ contains
   end subroutine tdeep
 
   subroutine topographyFilter
+    implicit none
 
+    !Locals:
     integer :: ierr ! variable to store the output status when reading the namelist
 
     ! Namelist variables
@@ -242,7 +252,9 @@ contains
   end subroutine topographyFilter
 
   subroutine snowage
+    implicit none
 
+    !Locals:
     integer :: ierr ! variable to store the output status when reading the namelist
 
     ! Namelist variables
@@ -275,7 +287,9 @@ contains
   end subroutine snowage
 
   subroutine snow1gs
+    implicit none
 
+    !Locals:
     integer :: ierr ! variable to store the output status when reading the namelist
 
     ! Namelist variables
@@ -336,7 +350,9 @@ contains
   end subroutine snow1gs
 
   subroutine oapszz
+    implicit none
 
+    !Locals:
     integer :: ierr ! variable to store the output status when reading the namelist
 
     ! Namelist variables
@@ -385,7 +401,9 @@ contains
   end subroutine oapszz
 
   subroutine oaprgg
+    implicit none
 
+    !Locals:
     integer :: ierr ! variable to store the output status when reading the namelist
 
     ! Namelist variables
@@ -431,7 +449,9 @@ contains
   end subroutine oaprgg
 
   subroutine oafyl
+    implicit none
 
+    !Locals:
     integer :: ierr ! variable to store the output status when reading the namelist
 
     ! Namelist variables
@@ -488,7 +508,9 @@ contains
   end subroutine oafyl
 
   subroutine oachk
+    implicit none
 
+    !Locals:
     integer :: ierr ! variable to store the output status when reading the namelist
 
     ! Namelist variables
@@ -516,5 +538,40 @@ contains
     call sfcoa_oachk(covarianceStatistics, obrs, verticalCorrelations)
 
   end subroutine oachk
+
+  subroutine oarej
+    implicit none
+
+    !Locals:
+    integer :: ierr ! variable to store the output status when reading the namelist
+
+    ! Namelist variables
+    character(len=fileNameLength) :: derisfc ! Input derisfc file
+    character(len=fileNameLength) :: obrs    ! RESIDUAL FILE
+    character(len=fileNameLength) :: postsfc ! Output postsfc file
+    logical :: qcobs ! WRITE EXTRA BLOCKS OF STATISTICS TO POST FILE FOR QUALITY CONTROL PURPOSES
+
+    namelist /namSFCoarej/ derisfc, obrs, postsfc, qcobs
+
+    !- Read the namelist for sfcoa program (if it exists)
+    ! set default values for the namelist variables
+    derisfc = 'derfyl' ! -ISDER
+    obrs = 'obrs' ! -IWOBRS
+    postsfc = 'postsfc' ! -OSDER
+    qcobs = .false.
+
+    if (utl_isNamelistPresent('namSFCoarej', './flnml')) then
+      call rti_tmg_start(181,'low-level--readNML')
+      read(utl_flnml, nml = namSFCoarej, iostat = ierr)
+      if (ierr /= 0) call rti_abort('midas-sfcoa: Error reading namelist namSFCoarej')
+      if (mmpi_myid == 0) write(*,nml = namSFCoarej)
+      call rti_tmg_stop(181)
+    else
+      call rti_abort('midas-sfcoa: Namelist namSFCoarej not present in file ''flnml''')
+    end if
+
+    call sfcoa_oarej(derisfc, obrs, postsfc, qcobs)
+
+  end subroutine oarej
 
 end program midas_sfcoa
