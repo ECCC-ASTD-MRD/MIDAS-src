@@ -75,6 +75,7 @@ program midas_sfcoa
   !                          ``namSFCtdeep``
   !                          ``namSFCtopoFilter``
   !                          ``namSFCsnowage``
+  !                          ``namSFCsnow1gs``
   !
   !                                                 Some parameters for the pseudo-analysis procedure.
   !                                                 The defaults are the values used in assimilation systems
@@ -87,6 +88,7 @@ program midas_sfcoa
   use runtimeInfo_mod
   use utilities_mod
   use message_mod
+  use timeCoord_mod
   use sfcoa_mod
 
   implicit none
@@ -118,6 +120,8 @@ program midas_sfcoa
     call topographyFilter
   else if (utl_isNamelistPresent('namSFCsnowage', './flnml')) then
     call snowage
+  else if (utl_isNamelistPresent('namSFCsnow1gs', './flnml')) then
+    call snow1gs
   else
     call rti_abort('midas-sfcoa: Did not find any known namelist in flnml')
   end if
@@ -256,5 +260,66 @@ contains
     call sfcoa_snowage(inputSnowAge, outputSnowAge, previousSnowAnalysis, currentSnowAnalysis, etiket)
 
   end subroutine snowage
+
+  subroutine snow1gs
+
+    integer :: ierr ! variable to store the output status when reading the namelist
+
+    ! Namelist variables
+    character(len=fileNameLength) :: snowDepthAnal ! PREVIOUS SNOW ANALYSIS TO WHICH MELT ALGORITHM WILL BE APPLIED
+    character(len=fileNameLength) :: tsAnal ! SURFACE TEMPERATURE FIELDS NEEDED BY ALGORITHM
+    character(len=fileNameLength) :: derisfc ! INPUT DERIVATE FOR THE CURRENT TIME
+    character(len=fileNameLength) :: obsSfcOut ! OUTPUT DERIVATE (ONLY OBSERVATIONS WHICH PASS THE QC)
+    character(len=fileNameLength) :: rejects ! OUTPUT DERIVATE (ONLY OBSERVATIONS WHICH FAIL THE QC)
+    character(len=fileNameLength) :: snowDepthTrial !TRIAL FIELD FOR CURRENT ANALYSIS (BASED ON PREVIOUS ANALYSIS, PRECIPITATION AND TEMPERATURE)
+    character(len=fileNameLength) :: snowDensity ! MEAN DENSITY OF THE SNOW
+    character(len=fileNameLength) :: climato ! TOPOGRAPHY AND VEGETATION ON A GLOBAL GAUSSIAN GRID
+    character(len=fileNameLength) :: topography ! TOPOGRAPHY (ME) AT THE RESOLUTION OF THE TS ANALYSES NEEDED TO ADJUST TS FOR ELEVATION DIFFERENCES
+    character(len=fileNameLength) :: precipitation ! 6HR PRECIPITATION ANALYSIS NEEDED BY ALGORITHM
+    character(len=fileNameLength) :: noObsAnalysis ! ANALYSIS AND DENSITY WITH NO OBSERVATIONS
+    character(len=fileNameLength) :: noObsAnalysisUpdated ! UPDATED ANALYSIS AND DENSITY WITH NO OBSERVATIONS
+    character(len=12) :: noObsEtiket ! ETIKET FOR THE SNOW DEPTH FIELD COMPUTED WITH NO OBSERVATIONS
+    integer :: trialLeadTime ! NUMBER OF HOURS BETWEEN SUCCESSIVE UPDATES OF SNOW ANAL
+    integer :: snowDepthLimit ! UPPER LIMIT OF SNOW DEPTH
+    namelist /namSFCsnow1gs/ snowDepthAnal, tsAnal, derisfc, obsSfcOut, rejects, snowDepthTrial, snowDensity, &
+                             climato, topography, precipitation, noObsAnalysis, noObsAnalysisUpdated,         &
+                             noObsEtiket, trialLeadTime, snowDepthLimit
+
+    !- Read the namelist for sfcoa program (if it exists)
+    ! set default values for the namelist variables
+    snowDepthAnal = 'snow_depth'
+    tsAnal = 'sfcts_on_model_grid'
+    derisfc = 'derisfc'
+    obsSfcOut = 'tmpderi'
+    rejects = 'rejects'
+    snowDepthTrial = 'lat_lon_sd'
+    snowDensity = 'density_of_snow'
+    climato = 'climato'
+    topography = 'climato_me'
+    precipitation = 'just_pr'
+    noObsAnalysis = 'no_obs_anal'
+    noObsAnalysisUpdated = 'no_obs_update'
+    noObsEtiket = 'XXXXXX'
+    trialLeadTime = 6
+    snowDepthLimit = 1200
+
+    if (utl_isNamelistPresent('namSFCsnow1gs', './flnml')) then
+      call rti_tmg_start(181,'low-level--readNML')
+      read(utl_flnml, nml = namSFCsnow1gs, iostat = ierr)
+      if (ierr /= 0) call rti_abort('midas-sfcoa: Error reading namelist namSFCsnow1gs')
+      if (mmpi_myid == 0) write(*,nml = namSFCsnow1gs)
+      call rti_tmg_stop(181)
+    else
+      call rti_abort('midas-sfcoa: Namelist namSFCsnow1gs not present in file ''flnml''')
+    end if
+
+    ! Set dateStamp from environment variable
+    call tim_setup()
+
+    call sfcoa_snow1gs(snowDepthAnal, tsAnal, derisfc, obsSfcOut, rejects, snowDepthTrial, snowDensity,     &
+                       climato,topography, precipitation, noObsAnalysis, noObsAnalysisUpdated, noObsEtiket, &
+                       trialLeadTime, snowDepthLimit)
+
+  end subroutine snow1gs
 
 end program midas_sfcoa

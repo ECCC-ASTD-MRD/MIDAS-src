@@ -283,7 +283,8 @@ if [[   "${SEQ_NODE}" =~ ^/Tests/sfcoa         && \
       ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/sfcsta  && \
       ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/tdeep   && \
       ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/tscreen && \
-      ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/snoage ]]; then
+      ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/snoage  && \
+      ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/sno1gs  ]]; then
 
     programName=$(echo ${SEQ_NODE%%/UnitTest/[^/]*} | cut -d/ -f4)
     case "${programName}" in
@@ -410,25 +411,6 @@ if [[   "${SEQ_NODE}" =~ ^/Tests/sfcoa         && \
                 args="-IFRESI tmp5 -IMTRIL stdtril -IWOBRS obrs -IFERAN xyxyxy \
                       -OMANAL anal -OMRESI residuals -AJURAD NON -FILTRE NON -CETKANL G2REL100"
             fi
-            ;;
-        sno1gs)
-            if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/global/snow ]]; then
-                sno1gs_date=490767200
-                sno1gs_noobsetik=G2REL100
-                sno1gs_clim=clim_1080x540
-            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/lam/snow ]]; then
-                sno1gs_date=457913600
-                sno1gs_noobsetik=ENVAR10E
-                sno1gs_clim=climato_me
-            else
-                 echo "This node '${SEQ_NODE}' for the program '${programName}' is not supported!"
-                 exit 1
-            fi
-            args="-IMOAS snow_depth -imtsfc sfcts_on_model_grid -ixsm1 derisfc                \
-                  -oxder tmpderi -oxrej rejects -OMTRIL lat_lon_sd -amcd density_of_snow      \
-                  -imclim ${sno1gs_clim} -imlrme climato_me -limit 1200 -impcpn just_pr -nhr 6 \
-                  -imnoob no_obs_anal -omnoob no_obs_update -date ${sno1gs_date} -noobsetik ${sno1gs_noobsetik}"
-            list_of_files_to_keep="density_of_snow lat_lon_sd"
             ;;
         *)
             echo "This program '${programName}' is not supported!"

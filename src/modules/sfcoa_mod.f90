@@ -8,6 +8,7 @@ module sfcoa_mod
   use rmn_fst98
   use runtimeInfo_mod
   use message_mod
+  use timeCoord_mod
 
   implicit none
 
@@ -19,6 +20,7 @@ module sfcoa_mod
   public :: sfcoa_deepsoiltemperature
   public :: sfcoa_topographyFilter
   public :: sfcoa_snowage
+  public :: sfcoa_snow1gs
 
 contains
 
@@ -769,7 +771,7 @@ contains
                  CETIKA,CGTPA,IG1A,IG2A,IG3A,IG4A,SWA,LNG,                    &
                  DLTF,UBC,EXT1,EXT2,EXT3)
             CALL DIFDATR(ADATE,DATEMP,XNHRS)
-            NHRS = NINT(XNHRS)
+            NHRS = INT(XNHRS)
             IF (NHRS .LT. 0) THEN
               IREC = IRECTMP
               ADATE = DATEMP
@@ -793,7 +795,7 @@ contains
             !             IF IT HAS, DO NOT ADD IT.
             !
             CALL DIFDATR(IDATE,ADATE,XNHRS)
-            NHRS = NINT(XNHRS)
+            NHRS = INT(XNHRS)
             WRITE(6,640) NHRS
 640         FORMAT(' THE DATE OF THE MOST RECENT TS ANALYSIS ',                       &
                  'DIFFERS FROM THE DATE OF',/,' THE MOST RECENT ',                  &
@@ -899,7 +901,7 @@ contains
                  CETIKA,CGTPA,IG1A,IG2A,IG3A,IG4A,SWA,LNG,                    &
                  DLTF,UBC,EXT1,EXT2,EXT3)
             CALL DIFDATR(ADATE,DATEMP,XNHRS)
-            NHRS = NINT(XNHRS)
+            NHRS = INT(XNHRS)
             IF (NHRS .LT. 0) THEN
               IREC = IRECTMP
               ADATE = DATEMP
@@ -922,7 +924,7 @@ contains
             !             IF IT HAS, DO NOT ADD IT.
             !
             CALL DIFDATR(IDATE,ADATE,XNHRS)
-            NHRS = NINT(XNHRS)
+            NHRS = INT(XNHRS)
             WRITE(6,640) NHRS
             IF (NHRS .LE. 0) THEN
               CALL NEWDATE(IDATE,RDATTS,RTIMTS,-3)
@@ -1319,7 +1321,7 @@ contains
           DO I=1,NELEM
             IF (LISTELE(I) .EQ. DESCTS) THEN
               INDTS = I
-              IMKS = NINT(BDATA(INDTS))
+              IMKS = INT(BDATA(INDTS))
             ENDIF
             IF (LISTELE(I) .EQ. DESCMK) MBLKNO = CODDBLK
           end DO
@@ -1331,24 +1333,24 @@ contains
         !         TEMPERATURE EXCEPT DRIFTERS ON ICE PACK OF ARCTIC OCEAN
         !
         ! Note from Andre Plante dec 2014
-        ! nint(xmsdata) produces a floating invalid on intel compiler which is ok
-        ! since the missing value is 1.0e+30. One cannot take the nint of this number.
+        ! int(xmsdata) produces a floating invalid on intel compiler which is ok
+        ! since the missing value is 1.0e+30. One cannot take the int of this number.
         ! The intent of the programer here was to check if IMKS is not equals to XMSDATA
         ! To do this we float IMKS and test if the absolute difference with XMSDATA is
         ! grather the smallest value of the type of XMSDATA (function  epsilon(XMSDATA))
         ! Origibal code:
-        ! IF ( INDTS .NE. -1 .AND. IMKS .NE. NINT(XMSDATA) .AND.                       &
+        ! IF ( INDTS .NE. -1 .AND. IMKS .NE. INT(XMSDATA) .AND.                       &
         !
         ! Encode mieux
-        ! IMKS .NE. NINT(XMSDATA) est toujours vrai car un entier de peut pas egale 1 e+30
+        ! IMKS .NE. INT(XMSDATA) est toujours vrai car un entier de peut pas egale 1 e+30
         ! Donc
         ! IF ( INDTS .NE. -1 .AND. .true. .AND.                       &
         ! Plus simplement
         ! IF ( INDTS .NE. -1 .AND.                       &
 
-        !           IF ( INDTS .NE. -1 .AND. ( abs(float(IMKS) - XMSDATA) > epsilon(XMSDATA) ) .AND.                       &
+        !           IF ( INDTS .NE. -1 .AND. ( abs(real(IMKS) - XMSDATA) > epsilon(XMSDATA) ) .AND.                       &
         IF ( INDTS .NE. -1 .AND.                      &
-             IDTYP .NE. 13 .AND. IDTYP .NE. 147 .AND.                                &
+             IDTYP .NE. 13 .AND. IDTYP .NE. 147 .AND. &
              ELEV(NSTN) .GT. -99900.) THEN
           QWRITE = .FALSE.
           IF (IDTYP .EQ. 18) THEN
@@ -1356,7 +1358,7 @@ contains
           ELSE
             QWRITE = .TRUE.
           ENDIF
-          !          IF (.NOT. (INDTS .EQ. -1 .OR. IMKS .EQ. NINT(XMSDATA) .OR.
+          !          IF (.NOT. (INDTS .EQ. -1 .OR. IMKS .EQ. INT(XMSDATA) .OR.
           !     1       IDTYP .EQ. 13 .OR. IDTYP .EQ. 18 .OR. IDTYP .EQ. 147)) THEN
           !
           !     1       IDTYP .EQ. 13 .OR. IDTYP .EQ. 147 .OR.
@@ -1511,7 +1513,7 @@ contains
         !_________VERIFY THAT SNOW ANALYSIS IS MORE RECENT THAT SNOW AGE FIELD
         !
         CALL DIFDATR(IDATE,ADATE,XNHRS)
-        NHRS = NINT(XNHRS)
+        NHRS = INT(XNHRS)
         IF (NHRS .LE. 0) THEN
           CALL NEWDATE(IDATE,RDATANL,RTIMANL,-3)
           CALL NEWDATE(ADATE,RDATAGE,RTIMAGE,-3)
@@ -1562,7 +1564,7 @@ contains
             IER = FSTLIR(SD6,IUSNO6,NI,NJ,NK,-1,' ',IP1,IP2,-1,CTYP,                  &
                  CNAME)
             CALL DIFDATR(IDATE,PDATE,XNHRS)
-            NHRS = NINT(XNHRS)
+            NHRS = INT(XNHRS)
             WRITE(6,660) NHRS
 660         FORMAT(' THE DATE OF THE CURRENT SNOW ANALYSIS DIFFERS ',                 &
                  'FROM THE DATE OF THE PREVIOUS ONE BY',I4,                         &
@@ -1602,5 +1604,1581 @@ contains
 630 FORMAT(' A TOTAL OF',I4,' RECORDS HAVE BEEN FOUND ON FILE ',A80)
 
   end subroutine sfcoa_snowage
+
+  !--------------------------------------------------------------------------
+  ! sfcoa_snow1gs
+  !--------------------------------------------------------------------------
+  subroutine sfcoa_snow1gs(snowDepthAnal, tsAnal, derisfc, obsSfcOut, rejects, snowDepthTrial, snowDensity, &
+                           climato, topography, precipitation, noObsAnalysis, noObsAnalysisUpdated,         &
+                           cetikno, nhr, snowDepthLimit)
+    !
+    !AUTHOR   - B. BRASNETT -  JAN. 91
+    !
+    !REVISED - DECEMBER 93 - REGIONAL SNOW ANALYSIS
+    !          OCTOBER  95 - ADD SOME SIMPLE QUALITY CONTROL OF OBSERVATIONS
+    !          DECEMBER 97 - COMPLETE REMAKE OF THE TRIAL FIELD COMPUTATION
+    !                        ADDITION OF NO-OBSERVATIONS ANALYSIS FOR Q.C.
+    !          JULY 1998   - YEAR 2000 COMPATIBILITY
+    !          NOV 1998    - REMOVAL OF MASKING OF SNOWFALL OVER WATER
+    !          SEPT 2001   - ADD A BLACKLIST OF STATIONS TO BE REJECTED
+    !                        BLACKLIST WILL BE CONTROLLED BY A&P
+    !          FEB 2004    - BLACKLISTING DONE BEFORE DERIVATE BY PROGRAM WRITTEN
+    !                        BY J. GARCIA
+    !          NOV 2005    - ADD CAPABILITY TO SPECIFY THE ETTIQUETTE FOR THE
+    !                        NO OBS SNOW DEPTH FIELD
+    !          MAY 2010    - EXECUTION LINE CONTROL OF UPPER LIMIT OF SNOW
+    !                        DEPTH
+    !          MAY 2012    - CHANGE SD AND DN 'NO OBS' TO SDNO AND DNNO
+    !                        (REQUESTED BY ERVIG LAPALME)
+    !          NOV 2022    - READ A BLACKLIST OF QUALITY CONTROLLED STATIONS
+    !                        (BERNARD BILODEAU)
+    !
+    !PURPOSE - DOES QUALITY CONTROL ON SNOW OBSERVATIONS FROM INPUT DERIVATE
+    !        - REPLACES SOME GRID POINT VALUES OF A SNOW ANALYSIS
+    !          WITH SMALLER VALUES TO SIMULATE SNOW MELTING, AND LARGER
+    !          VALUES TO SIMULATE SNOW ACCUMLATION
+
+    implicit none
+
+    ! Arguments:
+    character(len=*), intent(in) :: snowDepthAnal ! PREVIOUS SNOW ANALYSIS TO WHICH MELT ALGORITHM WILL BE APPLIED
+    character(len=*), intent(in) :: tsAnal ! SURFACE TEMPERATURE FIELDS NEEDED BY ALGORITHM
+    character(len=*), intent(in) :: derisfc ! INPUT DERIVATE FOR THE CURRENT TIME
+    character(len=*), intent(in) :: obsSfcOut ! OUTPUT DERIVATE (ONLY OBSERVATIONS WHICH PASS THE QC)
+    character(len=*), intent(in) :: rejects ! OUTPUT DERIVATE (ONLY OBSERVATIONS WHICH FAIL THE QC)
+    character(len=*), intent(in) :: snowDepthTrial !TRIAL FIELD FOR CURRENT ANALYSIS (BASED ON PREVIOUS ANALYSIS, PRECIPITATION AND TEMPERATURE)
+    character(len=*), intent(in) :: snowDensity ! MEAN DENSITY OF THE SNOW
+    character(len=*), intent(in) :: climato ! TOPOGRAPHY AND VEGETATION ON A GLOBAL GAUSSIAN GRID
+    character(len=*), intent(in) :: topography ! TOPOGRAPHY (ME) AT THE RESOLUTION OF THE TS ANALYSES NEEDED TO ADJUST TS FOR ELEVATION DIFFERENCES
+    character(len=*), intent(in) :: precipitation ! 6HR PRECIPITATION ANALYSIS NEEDED BY ALGORITHM
+    character(len=*), intent(in) :: noObsAnalysis ! ANALYSIS AND DENSITY WITH NO OBSERVATIONS
+    character(len=*), intent(in) :: noObsAnalysisUpdated ! UPDATED ANALYSIS AND DENSITY WITH NO OBSERVATIONS
+    character(len=*), intent(in) :: cetikno ! ETIKET FOR THE SNOW DEPTH FIELD COMPUTED WITH NO OBSERVATIONS
+    integer,          intent(in) :: nhr ! NUMBER OF HOURS BETWEEN SUCCESSIVE UPDATES OF SNOW ANAL
+    integer,          intent(in) :: snowDepthLimit ! UPPER LIMIT OF SNOW DEPTH
+
+    ! Constants
+    integer, parameter :: LNMX = 5000
+    integer, parameter :: INTERVAL = 6
+    integer, parameter :: NPACK = -32
+    integer, parameter :: DATYPR = 1
+    real(4), parameter :: LAPSE = 0.006 ! UNITS OF LAPSE RATE: K/M
+
+    ! Externals:
+    integer, external :: MRFPUT,MRFOPC,MRFLOC,MRFGET,MRBHDR,MRFOPN,MRFCLS,NUMBLKS
+    integer, external :: EZQKDEF,EZSETOPT,GDLLSVAL
+
+    ! Locals:
+    INTEGER BURPREC(LNMX),BUFOUT(LNMX)
+    INTEGER IUOAS,IUFIXD,IUCD,IUTSFC,IUSM1,IUSMOUT,IUREJ,IUPCPN
+    INTEGER IUMELO,IUCLIM,IUNOIN,IUNOUT,IER,NI,NJ,NK
+    INTEGER ITIME,IVALID,NPAS,NIX,NJX,NKX
+    INTEGER STAMP2
+    INTEGER STAMP3,STAMP4,IG1,IG2,IG3,IG4,IP2,IP3,NIT,NJT,NKT
+    INTEGER NBITS,I,TOTOUT
+    INTEGER KSYM,TG1,TG2,TG3,TG4,L,ITOTA,SDOASTMP
+    INTEGER IREC2,IREC3,IREC4,LEVEL,SVALID
+    INTEGER STIME,DATYP,EXT1,EXT2,EXT3,SWA,UBC,LNG,DLTF,IREC
+    INTEGER TEMPS,GFLGS,RUNN,NBLK,SUP,XAUX,NXAUX,NSUP,NSTNS,HANDLE
+    INTEGER IDTYP,LATI,LONG,DX,DY,ELEVATN,DRCV,OARS,YMD,ITOTCD
+    INTEGER MONTH,DATE,TIME,NUMBLAK,NUMQC
+    INTEGER RDATTRL,RTIMTRL,RDATFLD,RTIMFLD,GDTAR
+    REAL(8) :: XNHR
+    CHARACTER(len=9)  :: STNID
+    CHARACTER(len=12) :: CETIKTS,CETIKSD
+    CHARACTER(len=8)  :: CSTATUS
+    CHARACTER(len=4)  :: CNOMTS,CNOMX
+    CHARACTER(len=1)  :: CTYPV,CGTP,CGRTYP
+    REAL(4), allocatable :: LAST(:),WORK(:),TS1(:),TS2(:),TS3(:),TS4(:),PCPN(:),VEG(:)
+    REAL(4), allocatable :: ELEV(:),CD(:),SOG(:)
+    REAL(4), allocatable :: ST1(:),ST2(:),ST3(:),ST4(:),MEFLD(:),NEWP(:)
+    REAL(4), allocatable :: OLDNO(:),NEWNO(:),NOST(:),SLAT(:),SLON(:),CDNO(:),NNOP(:)
+    CHARACTER(len=9), allocatable :: BLAK(:), QCLIST(:)
+
+    KSYM = 1
+    !
+    IUOAS = 0
+    IER = FNOM(IUOAS,snowDepthAnal,'RND',0)
+    IUFIXD = 0
+    IER = FNOM(IUFIXD,snowDepthTrial,'RND',0)
+    IUCD = 0
+    IER = FNOM(IUCD,snowDensity,'RND',0)
+    IUTSFC = 0
+    IER = FNOM(IUTSFC,tsAnal,'RND',0)
+    IUPCPN = 0
+    IER = FNOM(IUPCPN,precipitation,'RND',0)
+    IUSM1 = 0
+    IER = FNOM(IUSM1,derisfc,'RND',0)
+    IUSMOUT = 0
+    IER = FNOM(IUSMOUT,obsSfcOut,'RND',0)
+    IUREJ = 0
+    IER = FNOM(IUREJ,rejects,'RND',0)
+    IUCLIM = 0
+    IER = FNOM(IUCLIM,climato,'RND+OLD+R/O',0)
+    IUNOIN = 0
+    IER = FNOM(IUNOIN,noObsAnalysis,'RND',0)
+    IUNOUT = 0
+    IER = FNOM(IUNOUT,noObsAnalysisUpdated,'RND',0)
+    IUMELO = 0
+    IER = FNOM(IUMELO,topography,'RND',0)
+
+    WRITE(*,*) "datestamp: ", tim_getDatestamp()
+
+    !
+    call tim_dateStampToYYYYMMDDHH(tim_getDatestamp(), date, time)
+    MONTH = (DATE - (DATE/10000)*10000)/100
+    CSTATUS='OK'
+    !
+    !_____OUVERTURE DES FICHIERS
+    !
+    IER = FSTOUV(IUOAS,'RND')
+    WRITE(6,630) IER,snowDepthAnal
+    IER = FSTOUV(IUFIXD,'RND')
+    WRITE(6,630) IER,snowDepthTrial
+    IER = FSTOUV(IUCD,'RND')
+    WRITE(6,630) IER,snowDensity
+    IER = FSTOUV(IUTSFC,'RND')
+    WRITE(6,630) IER,tsAnal
+    IER = FSTOUV(IUPCPN,'RND')
+    WRITE(6,630) IER,precipitation
+    IER = FSTOUV(IUCLIM,'RND')
+    WRITE(6,630) IER,climato
+    IER = FSTOUV(IUNOIN,'RND')
+    WRITE(6,630) IER,noObsAnalysis
+    IER = FSTOUV(IUNOUT,'RND')
+    WRITE(6,630) IER,noObsAnalysisUpdated
+    IER = FSTOUV(IUMELO,'RND')
+    WRITE(6,630) IER,topography
+
+    !
+    !_____OPEN THE INPUT DERIVATE
+    !
+    IER = NUMBLKS(IUSM1)
+    IF (IER .EQ. 0 ) THEN
+      WRITE(6,640)
+640   FORMAT(' NO RECORDS FOUND ON DERIVATE FILE #1.')
+      CSTATUS = 'NODATA'
+      TOTOUT = 0
+    ELSE
+      !
+      !_______OPEN THE DERIVATE IF IT HAS NON-ZERO LENGTH
+      !       THEN ALLOCATE SPACE TO STORE A LIST OF IDENTIFIERS OF
+      !       BLACKLISTED STATIONS DETERMINED FROM FLAGS ON THE DERIVATE
+      !
+      TOTOUT = MRFOPN(IUSM1, 'READ')
+      WRITE(6,635)TOTOUT,derisfc
+635   FORMAT(' THERE ARE',I5,', RECORDS ON ',A98)
+      allocate(BLAK(3*TOTOUT))
+      CALL RDBLAK(TOTOUT,BLAK,IUSM1,LNMX,BURPREC,NUMBLAK)
+    ENDIF
+
+    !       ALLOCATE SPACE TO STORE A LIST OF IDENTIFIERS OF
+    !       QUALITY-CONTROLLED STATIONS DETERMINED FROM FLAGS ON THE DERIVATE
+    !
+    allocate(QCLIST(3*TOTOUT))
+    CALL RDQC(QCLIST,TOTOUT,IUSM1,LNMX,BURPREC,NUMQC)
+    !
+    !_____NOW READ THE LATS AND LONGS OF ALL OBSERVATIONS IN THE DERIVATE FILE
+    !
+    IF (TOTOUT .NE. 0) THEN
+      allocate(SLAT(TOTOUT))
+      allocate(SLON(TOTOUT))
+      allocate(SOG(TOTOUT))
+      BURPREC(1) = LNMX
+      NSUP   = 0
+      IER = MRFOPC('MSGLVL','WARNING')
+      HANDLE = 0
+      NSTNS = 0
+30    HANDLE = MRFLOC(IUSM1,HANDLE,'*********',-1,-1,-1,-1,-1,-1,                     &
+           NSUP)
+      IF (HANDLE .GE. 0) THEN
+        IER = MRFGET(HANDLE,BURPREC(1))
+        IER = MRBHDR(BURPREC(1),TEMPS,GFLGS,STNID,IDTYP,LATI,LONG,DX,                 &
+             DY,ELEVATN,DRCV,YMD,OARS,RUNN,NBLK,SUP,NSUP,XAUX,                &
+             NXAUX)
+        IF (STNID(1:2) .NE. '>>') THEN
+          NSTNS = NSTNS + 1
+          SLAT(NSTNS) = 0.01*real(LATI - 9000)
+          SLON(NSTNS) = 0.01*real(LONG)
+        ENDIF
+        GO TO 30
+      ENDIF
+      TOTOUT = NSTNS
+    ENDIF
+    !
+    !_____LOOK FOR TRIAL FIELD (PREVIOUS ANALYSIS) WHICH WILL BE MODIFIED
+    !     GRID MUST BE GAUSSIAN.  START WITH COMPUTATION OF DATE-TIME STAMP
+    !
+    XNHR = -1*NHR
+    CALL INCDATR(SDOASTMP,tim_getDatestamp(),XNHR)
+    !
+    IREC = FSTINF(IUOAS,NI,NJ,NK,SDOASTMP,' ',-1,-1,-1,'A','SD')
+    IF (IREC.LT.0) THEN
+      !
+      !_______RECORD NOT PRESENT. TERMINATING
+      !
+      IREC = FSTINF(IUOAS,NI,NJ,NK,-1,' ',-1,-1,-1,'A','SD')
+      IF (IREC .LT. 0) THEN
+        WRITE(6,605) snowDepthAnal
+605     FORMAT('NO SD RECORD OF TYPE A FOUND ON ',A70)
+      ELSE
+        IER = FSTPRM(IREC,STIME,SVALID,NPAS,NIX,NJX,NKX,NBITS,DATYP,                  &
+             LEVEL,IP2,IP3,CTYPV,CNOMX,CETIKSD,CGRTYP,IG1,IG2,                &
+             IG3,IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+        CALL NEWDATE(STIME,RDATFLD,RTIMFLD,-3)
+        CALL NEWDATE(SDOASTMP,RDATTRL,RTIMTRL,-3)
+        RDATTRL = RDATTRL*100 + RTIMTRL/1000000
+        RDATFLD = RDATFLD*100 + RTIMFLD/1000000
+        WRITE (6,610) snowDepthAnal,RDATTRL,RDATFLD
+      ENDIF
+      CSTATUS = 'ABORT'
+      GO TO 100
+    ENDIF
+    IER = FSTPRM(IREC,STIME,SVALID,NPAS,NIX,NJX,NKX,NBITS,DATYP,   &
+                 LEVEL,IP2,IP3,CTYPV,CNOMX,CETIKSD,CGRTYP,IG1,IG2, &
+                 IG3,IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+    !
+    !_____ALLOCATE MEMORY AND READ PREVIOUS ANALYSIS
+    !
+    ITOTA = NIX*NJX
+    allocate(LAST(ITOTA))
+    allocate(CD(ITOTA))
+    allocate(OLDNO(ITOTA))
+    allocate(CDNO(ITOTA))
+    IER = MRFOPC('MSGLVL','INFORMATIF')
+    IER = FSTLIR(LAST,IUOAS,NIX,NJX,NKX,SDOASTMP,' ',-1,-1,-1,'A','SD')
+    IF (TOTOUT .GT. 0) THEN
+      GDTAR = EZQKDEF(NIX,NJX,CGRTYP,IG1,IG2,IG3,IG4,IUOAS)
+      IER = EZSETOPT('INTERP_DEGREE','LINEAR')
+      IER = GDLLSVAL(GDTAR,SOG,LAST,SLAT,SLON,TOTOUT)
+    ENDIF
+    !
+    !_____LOOK FOR MEAN DENSITY OF THE SNOW
+    !
+    IREC = FSTINF(IUCD,NI,NJ,NK,SDOASTMP,' ',-1,-1,-1,'A','DN')
+    IF (IREC.LT.0) THEN
+      !
+      !_____EMPTY FILE. GENERATE A NEW FIELD
+      !
+      CALL NEWDATE(SDOASTMP,DATE,TIME,-3)
+      TIME = TIME/1000000
+      WRITE (6,620) DATE,TIME,IUCD
+620   FORMAT(' NO FIELD OF SNOW DENSITY WITH DATE',I9,I2.2,' FOUND ON UNIT',I3,'. GENERATING NEW FIELD')
+      DO I=1, ITOTA
+        CD(I) = -1.0
+      end DO
+    ELSE
+      IER = FSTPRM(IREC,ITIME,IVALID,NPAS,NIT,NJT,NKT,NBITS,DATYP,  &
+                   LEVEL,IP2,IP3,CTYPV,CNOMTS,CETIKTS,CGTP,TG1,TG2, &
+                   TG3,TG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+      ITOTCD = NIT*NJT
+      IF (ITOTA .NE. ITOTCD) THEN
+        WRITE(6,625) NIT,NJT,NIX,NJX
+625     FORMAT(' PROBLEM WITH SNOW DENSITY FIELD. DIMENSIONS ARE', &
+             I5,1X,I4,' AND EXPECTED DIMENSIONS ARE',I5,1X,I4)
+        CSTATUS = 'ABORT'
+        GO TO 100
+      ELSE
+        IER = FSTLIR(CD,IUCD,NIX,NJX,NKX,SDOASTMP,' ',-1,-1,-1,'A','DN')
+      ENDIF
+    ENDIF
+    !
+    !_____LOOK FOR ANALYSIS WITH NO OBSERVATIONS
+    !
+    IREC = FSTINF(IUNOIN,NI,NJ,NK,SDOASTMP,' ',-1,-1,-1,'A','SDNO')
+    IF (IREC.LT.0) THEN
+      !
+      !_______EMPTY FILE OR RECORD NOT FOUND
+      !
+      WRITE(6,644) noObsAnalysis
+644   FORMAT(///' ABORTING. NO RECORD WITH NAME SDNO ON FILE ',A80)
+      CSTATUS = 'ABORT'
+      GO TO 100
+    ELSE
+      IER = FSTPRM(IREC,ITIME,IVALID,NPAS,NIT,NJT,NKT,NBITS,DATYP,  &
+                   LEVEL,IP2,IP3,CTYPV,CNOMTS,CETIKTS,CGTP,TG1,TG2, &
+                   TG3,TG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+      ITOTCD = NIT*NJT
+      IF (ITOTA .NE. ITOTCD) THEN
+        WRITE(6,665) NIT,NJT,NIX,NJX
+665     FORMAT(' PROBLEM WITH ANALYSIS (NO OBS). DIMENSIONS ARE',   &
+             I5,1X,I4,' AND EXPECTED DIMENSIONS ARE',I5,1X,I4)
+        CSTATUS = 'ABORT'
+        GO TO 100
+      ELSE
+        IER = FSTLIR(OLDNO,IUNOIN,NIX,NJX,NKX,SDOASTMP,CETIKNO,-1,-1,-1,'A','SDNO')
+      ENDIF
+    ENDIF
+    !
+    !_____LOOK FOR NO OBS VERSION OF THE MEAN DENSITY OF THE SNOW
+    !
+    IREC = FSTINF(IUNOIN,NI,NJ,NK,SDOASTMP,' ',-1,-1,-1,'A','DNNO')
+    IF (IREC.LT.0) THEN
+      !
+      !_____EMPTY FILE. COPY FROM DENSITY FOR ANALYSIS WITH OBSERVATIONS
+      !
+      WRITE(6,645) noObsAnalysis
+645   FORMAT(///' ABORTING. NO RECORD WITH NAME DNNO ON FILE ',A80)
+      CSTATUS = 'ABORT'
+      GO TO 100
+    ELSE
+      IER = FSTPRM(IREC,ITIME,IVALID,NPAS,NIT,NJT,NKT,NBITS,DATYP,                    &
+           LEVEL,IP2,IP3,CTYPV,CNOMTS,CETIKTS,CGTP,TG1,TG2,                   &
+           TG3,TG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+      ITOTCD = NIT*NJT
+      IF (ITOTA .NE. ITOTCD) THEN
+        WRITE(6,625) NIT,NJT,NIX,NJX
+        CSTATUS = 'ABORT'
+        GO TO 100
+      ELSE
+        IER = FSTLIR(CDNO,IUNOIN,NIX,NJX,NKX,SDOASTMP,' ',-1,-1,                  &
+             -1,'A','DNNO')
+      ENDIF
+    ENDIF
+    !
+    !_____LOOK FOR SURFACE TEMPERATURE FIELDS TO EMPLOY IN ALGORITHM
+    !
+    CALL INCDATR(STAMP2,tim_getDatestamp(),DBLE(-6))
+    CALL INCDATR(STAMP3,tim_getDatestamp(),DBLE(-12))
+    CALL INCDATR(STAMP4,tim_getDatestamp(),DBLE(-18))
+    IREC2 = FSTINF(IUTSFC,NI,NJ,NK,STAMP2,' ',-1,-1,-1,'A','TS')
+    IREC3 = FSTINF(IUTSFC,NI,NJ,NK,STAMP3,' ',-1,-1,-1,'A','TS')
+    IREC4 = FSTINF(IUTSFC,NI,NJ,NK,STAMP4,' ',-1,-1,-1,'A','TS')
+    IREC  = FSTINF(IUTSFC,NI,NJ,NK,tim_getDatestamp(),' ',-1,-1,-1,'A','TS')
+    IF (IREC  .LT. 0 .AND. IREC2 .LT. 0 .AND. IREC3 .LT. 0 .AND.                      &
+         IREC4 .LT. 0) THEN
+      IREC2 = FSTINF(IUTSFC,NI,NJ,NK,STAMP2,' ',-1,-1,-1,' ','TT')
+      IREC3 = FSTINF(IUTSFC,NI,NJ,NK,STAMP3,' ',-1,-1,-1,' ','TT')
+      IREC4 = FSTINF(IUTSFC,NI,NJ,NK,STAMP4,' ',-1,-1,-1,' ','TT')
+      IREC  = FSTINF(IUTSFC,NI,NJ,NK,tim_getDatestamp(),' ',-1,-1,-1,' ','TT')
+    ENDIF
+    IF (IREC  .LT. 0 .OR. IREC2 .LT. 0 .OR. IREC3 .LT. 0 .OR.                         &
+         IREC4 .LT. 0) THEN
+      !
+      !_______TEMPERATURE FIELDS NOT ALL AVAILABLE
+      !       COPY ANALYSIS TO TRIAL FIELD WITHOUT MODIFICATION
+      !       COPY OLD DENSITY TO NEW DENSITY WITHOUT MODIFICATION
+      !       COPY OLD NO-OBS ANAL TO NEW NO-OBS ANAL WITHOUT MODIFICATION
+      !
+      CALL NEWDATE(STAMP2,RDATFLD,RTIMFLD,-3)
+      STAMP2 = RDATFLD*100 + RTIMFLD/1000000
+      CALL NEWDATE(STAMP3,RDATFLD,RTIMFLD,-3)
+      STAMP3 = RDATFLD*100 + RTIMFLD/1000000
+      CALL NEWDATE(STAMP4,RDATFLD,RTIMFLD,-3)
+      STAMP4 = RDATFLD*100 + RTIMFLD/1000000
+      CALL NEWDATE(tim_getDatestamp(),RDATFLD,RTIMFLD,-3)
+      RDATFLD = RDATFLD*100 + RTIMFLD/1000000
+      WRITE (6,690) RDATFLD,STAMP2,STAMP3,STAMP4
+      allocate(WORK(ITOTA))
+      allocate(NEWNO(ITOTA))
+      allocate(NEWP(ITOTA))
+      allocate(NNOP(ITOTA))
+      DO I=1,ITOTA
+        WORK(I) = LAST(I)
+        NEWP(I) = CD(I)
+        NEWNO(I) = OLDNO(I)
+        NNOP(I) = CDNO(I)
+      end DO
+      !
+      !_______OPEN OUTPUT DERIVATE FILE TO WRITE OBSERVATIONS WITHOUT QC
+      !
+      IER = MRFOPC('MSGLVL','ERROR')
+      IER = MRFOPN(IUSMOUT,'CREATE')
+      HANDLE = 0
+80    HANDLE = MRFLOC(IUSM1,HANDLE,'*********',-1,-1,-1,-1,-1,-1,                     &
+           NSUP)
+      IF (HANDLE .GE. 0) THEN
+        IER = MRFGET(HANDLE,BURPREC)
+        IER = MRFPUT(IUSMOUT,0,BURPREC)
+        GO TO 80
+      ENDIF
+      IER = MRFCLS(IUSMOUT)
+    ELSE
+      allocate(MEFLD(ITOTA))
+      allocate(PCPN(ITOTA))
+      allocate(VEG(ITOTA))
+      allocate(TS1(ITOTA))
+      allocate(TS2(ITOTA))
+      allocate(TS3(ITOTA))
+      allocate(TS4(ITOTA))
+      CALL RDINTRP(NIX,NJX,ITOTA,TS1,TS2,TS3,TS4,MEFLD,VEG,PCPN,     &
+                   IUCLIM,IUMELO,IUPCPN,IUTSFC,CGRTYP,tim_getDatestamp(), &
+                   CSTATUS)
+      IF (CSTATUS .EQ. 'ABORT') GO TO 100
+      !
+      !_______INTERPOLATE THE ANALYSED TEMPERATURES AND TOPOGRAPHY TO THE
+      !       STATIONS (IF ANY)
+      !
+      IF (TOTOUT .GT. 0) THEN
+        allocate(ST1(TOTOUT))
+        allocate(ST2(TOTOUT))
+        allocate(ST3(TOTOUT))
+        allocate(ST4(TOTOUT))
+        allocate(ELEV(TOTOUT))
+        GDTAR = EZQKDEF(NIX,NJX,CGRTYP,IG1,IG2,IG3,IG4,IUOAS)
+        IER = EZSETOPT('INTERP_DEGREE','LINEAR')
+        IER = GDLLSVAL(GDTAR,ST1,TS1,SLAT,SLON,TOTOUT)
+        IER = GDLLSVAL(GDTAR,ST2,TS2,SLAT,SLON,TOTOUT)
+        IER = GDLLSVAL(GDTAR,ST3,TS3,SLAT,SLON,TOTOUT)
+        IER = GDLLSVAL(GDTAR,ST4,TS4,SLAT,SLON,TOTOUT)
+        IER = GDLLSVAL(GDTAR,ELEV,MEFLD,SLAT,SLON,TOTOUT)
+        deallocate(TS3)
+        deallocate(TS4)
+        deallocate(MEFLD)
+      ENDIF
+      !
+      !_______CALL THE SUBROUTINE MELT TO SIMULATE SLIGHT MELTING OF THE SNOW.
+      !
+      allocate(WORK(ITOTA))
+      allocate(NEWP(ITOTA))
+      CALL MELT(LAST,WORK,NIX,NJX,TS1,TS2,PCPN,NHR,CD,NEWP,VEG,SNOWDEPTHLIMIT)
+      allocate(NEWNO(ITOTA))
+      allocate(NNOP(ITOTA))
+      CALL MELT(OLDNO,NEWNO,NIX,NJX,TS1,TS2,PCPN,NHR,CDNO,NNOP,VEG,SNOWDEPTHLIMIT)
+      deallocate(TS1)
+      deallocate(TS2)
+      deallocate(PCPN)
+      IF (TOTOUT .GT. 0) THEN
+        allocate(NOST(TOTOUT))
+        GDTAR = EZQKDEF(NIX,NJX,CGRTYP,IG1,IG2,IG3,IG4,IUOAS)
+        IER = EZSETOPT('INTERP_DEGREE','LINEAR')
+        IER = GDLLSVAL(GDTAR,NOST,NEWNO,SLAT,SLON,TOTOUT)
+      ENDIF
+      IER = MRFOPC('MSGLVL','ERROR')
+      CALL QCSNO(ST1,ST2,ST3,ST4,SOG,TOTOUT,IUSM1,IUSMOUT,BURPREC,    &
+                 LNMX,BUFOUT,IUREJ,ELEV,NOST,BLAK,TOTOUT,QCLIST,NUMQC)
+      IF (TOTOUT .GT. 0) THEN
+        deallocate(ST1)
+        deallocate(ST2)
+        deallocate(ST3)
+        deallocate(ST4)
+        deallocate(SOG)
+      ENDIF
+    ENDIF
+    !
+    !_____ROUND VALUES LESS THAN .1 TO ZERO AND ELIMINATE NEGATIVE VALUES
+    !
+    DO L=1, ITOTA
+      IF (ABS(WORK(L)) .LT. 0.1) WORK(L) = 0.0
+      IF (ABS(NEWNO(L)) .LT. 0.1) NEWNO(L) = 0.0
+    end DO
+    NPAS = 0
+    ier = fstopc('MSGLVL','INFORM',0)
+    IER =  FSTECR(WORK,LAST,NPACK,IUFIXD,STIME,SVALID,              &
+                  NPAS,NIX,NJX,NKX,0,0,0,'A',CNOMX,                &
+                  CETIKSD,CGRTYP,IG1,IG2,IG3,IG4,DATYPR,.true.)
+    IER =  FSTECR(NEWP,CD,NPACK,IUCD,tim_getDatestamp(),SVALID,NPAS,NIX,NJX,     &
+                  NKX,0,0,0,'A','DN',CETIKSD,CGRTYP,IG1,IG2,IG3,IG4,DATYPR,.true.)
+    IER =  FSTECR(NEWNO,OLDNO,NPACK,IUNOUT,tim_getDatestamp(),SVALID,            &
+                  NPAS,NIX,NJX,NKX,0,0,0,'A','SDNO',CETIKNO,CGRTYP,IG1,IG2,IG3,IG4,DATYPR,.true.)
+    IER =  FSTECR(NNOP,CDNO,NPACK,IUNOUT,tim_getDatestamp(),SVALID,NPAS,NIX,NJX, &
+                  NKX,0,0,0,'A','DNNO',CETIKNO,CGRTYP,IG1,IG2,IG3,IG4,DATYPR,.true.)
+100 CONTINUE
+    !
+    !___CLOSE ALL STANDARD FILES
+    !
+    IER = FSTFRM (IUOAS)
+    IER = FSTFRM (IUFIXD)
+    IER = FSTFRM (IUCD)
+    IER = FSTFRM (IUTSFC)
+    IER = FSTFRM (IUCLIM)
+    IER = FSTFRM (IUPCPN)
+    IER = FSTFRM (IUNOIN)
+    IER = FSTFRM (IUNOUT)
+    !
+    IF (CSTATUS .NE. 'OK' .AND. CSTATUS .NE. 'NODATA') CALL ABORT
+    STOP
+610 FORMAT('DATE-TIME MISMATCH ON FILE ',A80,/,                                       &
+         'SEARCHING FOR TIME STAMP ',I10,', FOUND TIME STAMP ',I10,                       &
+         '.  PROGRAM ABORTING')
+615 FORMAT(' NO VEGETATION FIELD VG FOUND ON CLIMATE FILE (UNIT',                     &
+         ' NUMBER',I3,'.  PROGRAM ABORTING.')
+613 FORMAT(' WARNING - GRID TYPE UNKNOWN.')
+630 FORMAT(' A TOTAL OF',I4,' RECORDS HAVE BEEN FOUND ON FILE ',A48)
+670 FORMAT(' RECORD ',A4,' NOT FOUND ON FILE NUMBER',I4)
+680 FORMAT(' DIMENSION OF RECORD ',A4,' INCONSISTENT WITH DIMENSION',                 &
+         ' OF SD FIELD.')
+690 FORMAT(' NOT ALL TS ANALYSES AVAILABLE. SEARCHED FOR FOLLOWING',                  &
+         ' DATE-TIME STAMPS:', 4(' ',I10,','),/,                                    &
+         ' NEITHER MELT ALGORITHM NOR QUALITY CONTROL APPLIED.')
+
+
+  end subroutine sfcoa_snow1gs
+
+  !--------------------------------------------------------------------------
+  ! rdblak (private)
+  !--------------------------------------------------------------------------
+  subroutine rdblak(ICOUNT,BLAK,IUSMIN,LNMX,BURPREC,NUMBLAK)
+!
+! S/R RDBLAK: CREATE A BLACKLIST FROM READING THE BLACKLIST FLAGS ON THE
+!             DERIVATE FILE.
+!
+! AUTHOR: B. BRASNETT, SEPT. 2001
+!REVISED: B. BRASNETT, FEB.  2004 ADD CODE TO READ BLACKLISTED STATIONS
+!                                 FROM DERIVATE FILE
+
+    implicit none
+
+    ! Argumnets:
+    INTEGER, intent(in) :: IUSMIN ! UNIT NUMBER OF BLACKLIST FILE
+    INTEGER, intent(in) :: ICOUNT ! NUMBER OF STATIONS ON EITHER THE DERIVATE FILE
+    CHARACTER(len=9), intent(out) :: BLAK(ICOUNT) ! ARRAY CONTAINING STATION IDS
+    INTEGER, intent(in) :: LNMX ! DIMENSION OF BURPREC
+    INTEGER, intent(out) :: BURPREC(LNMX) ! WORK ARRAY
+    INTEGER, intent(out) :: NUMBLAK ! NUMBER OF STATIONS FOUND TO BE BLACKLISTED
+
+    ! Constants:
+    INTEGER, parameter :: MXELM = 32
+    INTEGER, parameter :: MXVAL = 43
+    INTEGER, parameter :: MXBLKS = 8
+    INTEGER, parameter :: DESCMK = 213013
+
+    ! Externals:
+    integer, external :: MRFOPC,MRFLOC,MRFGET,MRBHDR,MRFDEL,MRBLOC,MRBPRM,MRFCLS
+    integer, external :: MRBXTR,MRBCVT,MRBDCL,MRBTYP,MRFPUT,MRBREP,MRBUPD,MRFOPN,MRFGOR
+
+    ! Locals:
+    REAL    XMSDATA
+    INTEGER NSUP,IER,HANDLE,TEMPS,GFLGS,IDTYP,LATI,LONG,DX,DY
+    INTEGER ELEVATN,DRCV,YMD,OARS,RUNN,NBLK,SUP,XAUX,NXAUX,II,LL,CURBLK
+    INTEGER CODDBLK,NELEM,NVALX,NTX,BFAM,BDESC,BTYP,NBIT,BIT0
+    INTEGER DATYP,LNAT,LTYP,LSTYP,I
+    INTEGER TBVALD(MXELM,MXVAL,MXBLKS),LSELM(MXELM),LISTELE(MXELM)
+    REAL    BDATA(MXELM)
+    CHARACTER(len=9) :: STNID
+
+!
+    BURPREC(1) = LNMX
+    NSUP   = 0
+    NXAUX  = 0
+    LL = 0
+    IER = MRFOPC('MSGLVL','ERROR')
+    HANDLE = 0
+    XMSDATA = 0.
+    IER     = MRFGOR('MISSING',XMSDATA)
+10  HANDLE = MRFLOC(IUSMIN,HANDLE,'*********',-1,-1,-1,-1,-1,-1,NSUP)
+    IF (HANDLE .GE. 0) THEN
+      IER = MRFGET(HANDLE,BURPREC)
+      IER = MRBHDR(BURPREC,TEMPS,GFLGS,STNID,IDTYP,LATI,LONG,DX,                      &
+                   DY,ELEVATN,DRCV,YMD,OARS,RUNN,NBLK,SUP,NSUP,XAUX,                  &
+                   NXAUX)
+      IF (.NOT. (STNID(1:2) .EQ. '>>')) THEN
+        DO II=1,NBLK
+          CURBLK = II - 1
+          CODDBLK = MRBLOC(BURPREC,-1,-1,-1,CURBLK)
+          IER = MRBPRM(BURPREC,CODDBLK,NELEM,NVALX,NTX,BFAM,BDESC,                    &
+                       BTYP,NBIT,BIT0,DATYP)
+          IER = MRBTYP(LNAT,LTYP,LSTYP,BTYP)
+          DO I = 1,MXELM
+            LISTELE(I) = -1
+          end DO
+!
+!_________EXTRACT FLAG FOR SNOW
+!
+          IER = MRBXTR(BURPREC,CODDBLK,LSELM,TBVALD(1,1,1))
+          IER = MRBCVT(LSELM,TBVALD,BDATA,NELEM,NVALX,NTX,0)
+          IER = MRBDCL(LSELM,LISTELE,NELEM)
+          DO I=1,NELEM
+            IF (LISTELE(I) .EQ. DESCMK) THEN
+              IF (BTEST(TBVALD(I,1,1),8)) THEN
+                LL = LL + 1
+                BLAK(LL) = STNID
+              ENDIF
+            ENDIF
+          end DO
+        end DO
+      ENDIF
+      GO TO 10
+    ENDIF
+
+    NUMBLAK = LL
+
+  end subroutine rdblak
+
+  !--------------------------------------------------------------------------
+  ! melt (private)
+  !--------------------------------------------------------------------------
+  subroutine MELT(OLD,NEW,NI,NJ,TSFC1,TSFC2,PCPN,INTERVAL,CD,NEWP,VEG,snowDepthLimit)
+    !
+    !AUTHOR  - B. BRASNETT  FEBRUARY 1997
+    !
+    !PURPOSE - EMPIRICAL ALGORITHM TO MELT SNOW ACCORDING TO THE
+    !          SURFACE TEMPERATURE AND INCREASE SNOW DEPTH ACCORDING
+    !          TO THE PRECIPITATION THAT HAS FALLEN SINCE THE LAST
+    !          ANALYSIS TIME
+    !
+
+    implicit none
+
+    ! Arguments:
+    integer, intent(in) :: NI, NJ ! DIMENSIONS OF THE SNOW DEPTH FIELDS
+    real(4), intent(in) :: OLD(NI*NJ) ! ORIGINAL SNOW DEPTH FIELD
+    real(4), intent(out) :: NEW(NI*NJ) ! MODIFIED SNOW DEPTH FIELD
+    real(4), intent(in) :: TSFC1(NI*NJ) ! SURFACE TEMPERATURE FIELDS (NORMALLY THE TEMPERATURE FROM THE START OF THE 6HR INTERVAL)
+    real(4), intent(in) :: TSFC2(NI*NJ) ! SURFACE TEMPERATURE FIELDS (NORMALLY THE TEMPERATURE FROM THE END OF THE 6HR INTERVAL)
+    real(4), intent(in) :: PCPN(NI*NJ) ! PRECIPITATION ANALYSIS
+    integer, intent(in) :: interval ! TIME DIFFERENCE IN HOURS BETWEEN CURRENT TIME AND TIME OF MOST RECENT ANALYSIS
+    real(4), intent(in) :: CD(NI*NJ) ! INITIAL MEAN DENSITY OF SNOW PACK IN KG/M3
+    real(4), intent(out) :: NEWP(NI*NJ) ! FINAL MEAN DENSITY OF SNOW PACK IN KG/M3
+    real(4), intent(in) :: VEG(NI*NJ) ! VEGETATION TYPE (CODE FROM 0-22)
+    integer, intent(in) :: snowDepthLimit !  LIMIT ON SNOW DEPTH (FROM EXECUTION LINE)
+
+    ! Constants:
+    !     UNITS: RHOMIN, RHOMAX, RHOMETA, RHOBOR: KG/M3
+    real(4), parameter :: RHOMIN = 100.
+    real(4), parameter :: RHOMETA = 300.
+    real(4), parameter :: RHOMAX = 700.
+    real(4), parameter :: RHOBOR = 210.
+    !     UNITS: DGAIN KG/(M3-HR-K). GAMMA MM/(HR-K). TAU 1/H
+    real(4), parameter :: DGAIN = 0.5
+    real(4), parameter :: GAMMA = 0.15
+    real(4), parameter :: TAU = 0.01
+
+    ! Locals:
+    INTEGER K,TIME,IVEG
+    REAL    TS1,TS2
+    REAL    H2O,DENSITY,NEWDENS,TS,FRESH
+    real(4) :: SIXTH, INCREMENT
+    integer :: ITOT
+
+    SIXTH = 1./real(INTERVAL)
+    INCREMENT = real(INTERVAL)/24.
+    ITOT = NI*NJ
+
+    !
+    DO K=1,ITOT
+      IF (.NOT. (OLD(K) .LE. 0. .AND. TSFC1(K) .GT. 0. .AND.                          &
+           TSFC2(K) .GT. 0.)) THEN
+        !
+        !_______CONVERT SNOW VOLUME TO WATER EQUIVALENT (MM)
+        !
+        DENSITY = CD(K)
+        DENSITY = MAX(RHOMIN,MIN(RHOMAX,DENSITY))
+        H2O = OLD(K)*DENSITY*0.01
+        !
+        !_______FOR EACH TIMESTEP, APPLY MELTING ALGORITHM FIRST, THEN
+        !       DENSIFICATION DUE TO MELTING, THEN ADD SNOWFALL ACCUMULATION
+        !       ADJUST DENSITY FOR NEW SNOW AFTER THE FINAL TIMESTEP
+        !
+        TS1 = MAX(0.0,TSFC1(K))
+        TS2 = MAX(0.0,TSFC2(K))
+        NEW(K) = H2O
+        NEW(K) = MAX(0.0,NEW(K) - 0.5*GAMMA*TS1)
+        IF (NEW(K) .GT. 0.)                                                           &
+             DENSITY = MIN(RHOMAX,DENSITY + 0.5*DGAIN*TS1)
+        !
+        !_______PRECIPITATION HAS UNITS OF METRES
+        !       CONVERT METRES TO MILLIMETERS (I.E. KG/M2) BEFORE USING THE PCPN
+        !
+        IF (TSFC1(K) .LE. 0.0) THEN
+          NEW(K) = NEW(K) + 0.5*SIXTH*1000.*MAX(0.0,PCPN(K))
+        ENDIF
+        DO TIME=1, INTERVAL-1
+          TS = ((TSFC2(K)-TSFC1(K))*real(TIME)*SIXTH + TSFC1(K))
+          IF (TS .GT. 0.0) NEW(K) = MAX(0.0, NEW(K) - GAMMA*TS)
+          !
+          !_________DENSIFICATION DUE TO MELT-FREEZE METAMORPHISM
+          !
+          IF (TS .GT. 0.0 .AND. NEW(K) .GT. 0.)                                       &
+               DENSITY = MIN(RHOMAX,DENSITY+DGAIN*TS)
+          IF (TS .LE. 0.0) THEN
+            NEW(K) = NEW(K) + SIXTH*1000.*MAX(0.0,PCPN(K))
+          ENDIF
+        end DO
+        NEW(K) = MAX(0.0,NEW(K) - 0.5*GAMMA*TS2)
+        IF (NEW(K) .GT. 0.)                                                           &
+             DENSITY = MIN(RHOMAX,DENSITY + 0.5*DGAIN*TS2)
+        IF (TSFC2(K) .LE. 0.0) THEN
+          NEW(K) = NEW(K) + 0.5*SIXTH*1000.*MAX(0.0,PCPN(K))
+        ENDIF
+        !
+        !_______UPDATE THE DENSITY TO ACCOUNT FOR AGING OF THE SNOWPACK. APPLY
+        !       ONLY FOR DENSITIES BELOW RHOMETA (THE MAXIMUM
+        !       DENSITY POSSIBLE WITHOUT MELT-FREEZE METAMORPHISM)
+        !
+        IF (OLD(K) .GT. 0.) THEN
+          IVEG = INT(VEG(K))
+          IF (IVEG .EQ. 4 .OR. IVEG .EQ. 6) THEN
+            IF ( DENSITY .LT. RHOBOR) THEN
+              DENSITY = (DENSITY - RHOBOR)*                                           &
+                   EXP(-1.*TAU*real(INTERVAL)) + RHOBOR
+            ENDIF
+          ELSE
+            IF ( DENSITY .LT. RHOMETA) THEN
+              DENSITY = (DENSITY - RHOMETA)*                                          &
+                   EXP(-1.*TAU*real(INTERVAL)) + RHOMETA
+            ENDIF
+          ENDIF
+        ENDIF
+        !
+        !_______WEIGHTED AVERAGE OF DENSITIES TO ACCOUNT FOR NEW SNOW
+        !       IF THERE HAS BEEN BOTH SNOWFALL AND MELTING OVER THE PERIOD
+        !       THE FRESH SNOW IS ASSUMED TO MELT BEFORE THE PREVIOUS SNOWPACK
+        !
+        FRESH = MAX(0.0,NEW(K) - H2O)
+        IF (NEW(K) .GT. 0.) THEN
+          NEWDENS = (RHOMIN*FRESH + DENSITY*(NEW(K) - FRESH))                         &
+               /NEW(K)
+        ELSE
+          NEWDENS = DENSITY
+        ENDIF
+        NEWDENS = MAX(RHOMIN,MIN(RHOMAX,NEWDENS))
+        !
+        !_______CONVERT FROM WATER EQUIVALENT TO DEPTH
+        !
+        NEW(K) = 100.0*NEW(K)/NEWDENS
+        NEWP(K) = NEWDENS
+        !          IF (K .EQ. 450507 .OR. K .EQ. 583000 .OR. K .EQ. 546368)
+        !     1       WRITE(6,790)K,OLD(K),K,NEW(K),TSFC1(K),TSFC2(K),PCPN(K),
+        !     2                   DENSITY,NEWP(K)
+790     FORMAT(' OLD(',I6,')=',F9.5,', NEW(',I6,')=',F9.5,', TS1=',                   &
+             F9.5,', TS2=',F9.5,', PCPN=',F9.5,                                     &
+             ', DENSITY=',F9.5,', NEWDEN=',F9.5)
+      ELSE
+        NEW(K) = 0.0
+        NEWP(K) = RHOMIN
+      ENDIF
+      NEW(K) = MIN(NEW(K), real(SNOWDEPTHLIMIT))
+    end DO
+
+  END subroutine MELT
+
+  !--------------------------------------------------------------------------
+  ! reglalo (private)
+  !--------------------------------------------------------------------------
+  subroutine reglalo(X,Y,NX,NY,IG3,LAT,LONG)
+    !
+    !AUTHOR: B. BRASNETT  JULY 1992
+    !
+    !PURPOSE - GIVEN THE VECTOR OF X COORDINATES AND THE
+    !          VECTOR OF Y COORDINATES OF A POLAR-STEREOGRAPHIC
+    !          GRID, IT CALCULATES THE LATITUDES AND LONGITUDES
+    !          OF EVERY POINT ON THE GRID
+    !
+
+    implicit none
+
+    ! Arguments:
+    integer, intent(in) :: NX ! LENGTH OF VECTOR X
+    integer, intent(in) :: NY ! LENGTH OF VECTOR Y
+    integer, intent(in) :: IG3 ! THE STANDARD FILES IG3 KEY, WHICH, BY CONVENTION,
+                               ! CONTAINS THE ANGLE BETWEEN THE GREENWICH MERIDIAN
+                               ! AND THE X-AXIS
+    real(4), intent(inout) :: X(NX) ! X COORDINATES OF P.S. GRID
+    real(4), intent(inout) :: Y(NY) ! Y COORDINATES OF P.S. GRID
+    real(4), intent(out) :: LAT(NX,NY) ! ARRAY OF LATITUDES
+    real(4), intent(out) :: LONG(NX,NY) ! ARRAY OF LONGITUDES
+
+    ! Externals:
+    external :: LLFXY
+
+    ! Locals:
+    integer :: DGRW, i, j
+
+    DGRW = IG3*0.01
+    DO I=1,NX
+      X(I) = X(I)*1000.0
+    end DO
+    DO J=1,NY
+      Y(J) = Y(J)*1000.0
+    end DO
+!
+!_____CALL ROUTINE TO CONVERT FROM X-Y TO LAT-LONG
+!
+    DO J=1,NY
+      DO I=1,NX
+        CALL LLFXY(LAT(I,J),LONG(I,J),X(I),Y(J),1.,DGRW,1)
+      end DO
+    end DO
+!
+!_____NORMALIZE THE LONGITUDES SO THAT THEY ARE BETWEEN 0 AND 360
+!
+    DO J=1,NY
+      DO I=1,NX
+        LONG(I,J) = MOD(LONG(I,J)+360.0,360.0)
+      end DO
+    end DO
+
+  end subroutine reglalo
+
+  !--------------------------------------------------------------------------
+  ! qcsno (private)
+  !--------------------------------------------------------------------------
+  subroutine qcsno(ST1,ST2,ST3,ST4,SOG,NUM,IUSMIN,IUSMOUT,BURPREC,  &
+                   LNMX,BUFOUT,IUREJ,ELEV,NOST,BLAK,NBLAK,QCLIST,NQC)
+    !
+    !AUTHOR: B. BRASNETT  OCT. 1995
+    !
+    !REVISION: D. CHARPENTIER OCT. 2022
+    !          REJECT CANADIAN AUTOMATIC STATIONS (CODTYP=144)
+    !          WHEN TRIAL FIELD (INSTEAD OF SDNO) IS LESS THAN 1 CM
+    !          B. BILODEAU NOV. 2022
+    !          REJECT STATIONS FROM QUALITY CONTROLLED LIST
+    !
+    !PURPOSE:  CHECKS CONSISTENCY OF SNOW REPORTS WHEN THERE WAS
+    !          NO SNOW PRESENT PREVIOUSLY.  REPORTS WHICH ARE FOUND
+    !          TO BE INCONSISTENT WITH OTHER INFORMATION ARE REMOVED
+    !          FROM THE FILE.  ALSO REMOVES OBSERVATIONS WHICH ARE NOT
+    !          WITHIN SOME THRESHOLD OF THE MEAN TOPOGRAPHY
+    !
+
+    ! Arguments:
+    integer, intent(in) :: NUM ! NUMBER OF STATIONS ON BURP FILE
+    real(4), intent(in) :: ST1(NUM) ! ANALYZED SURFACE TEMPERATURES 6 hours ago INTERPOLATED TO THE STATIONS
+    real(4), intent(in) :: ST2(NUM) ! ANALYZED SURFACE TEMPERATURES 12 hours ago INTERPOLATED TO THE STATIONS
+    real(4), intent(in) :: ST3(NUM) ! ANALYZED SURFACE TEMPERATURES 18 hours ago INTERPOLATED TO THE STATIONS
+    real(4), intent(in) :: ST4(NUM) ! ANALYZED SURFACE TEMPERATURES 24 hours ago INTERPOLATED TO THE STATIONS
+    real(4), intent(in) :: SOG(NUM) ! SNOW ON THE GROUND FROM THE MOST RECENT SNOW ANALYSIS (12H OLD) INTERPOLATED TO STATIONS
+    integer, intent(in) :: IUSMIN ! UNIT NUMBER OF INPUT BURP FILE
+    integer, intent(in) :: IUSMOUT ! UNIT NUMBER OF OUTPUT BURP FILE
+    integer, intent(in) :: LNMX ! LENGTH OF BURPREC
+    integer, intent(in) :: BURPREC(LNMX) ! WORK ARRAY
+    integer, intent(out) :: BUFOUT(LNMX) ! WORK ARRAY
+    integer, intent(in) :: IUREJ ! UNIT NUMBER OF REJECT FILE
+    real(4), intent(in) :: ELEV(NUM) ! TOPOGRAPHY FIELD INTERPOLATED TO EACH STATION
+    real(4), intent(in) :: NOST(NUM) ! ANALYSIS WITH NO STATION DATA USED (VALID AT THE TIME OF THE CURRENT OBSERVATIONS)
+    integer, intent(in) :: NBLAK ! LENGTH OF BLAK
+    character(len=9), intent(in) :: BLAK(NBLAK)  ! blacklisted stations
+    integer, intent(in) :: NQC ! LENGTH OF QCLIST
+    character(len=9), intent(in) :: QCLIST(NQC)  ! stations rejected by QC
+
+    ! Constants:
+    integer, parameter :: MXELM = 32
+    integer, parameter :: MXVAL = 43
+    integer, parameter :: MXBLKS = 8
+    integer, parameter :: DESCSNO = 13013
+    integer, parameter :: DESCP12 = 13022
+    integer, parameter :: DESCP24 = 13023
+    integer, parameter :: DESCMK = 213013
+    integer, parameter :: BTYPDVU = 128
+    integer, parameter :: BTYPMVU = 6272
+    real(4), parameter :: TSLIM = 3.0
+    real(4), parameter :: DELTAZ = 400.0
+    real(4), parameter :: LWRLIM = -40.0
+
+    ! Externals:
+    integer, external :: MRFOPC,MRFLOC,MRFGET,MRBHDR,MRFDEL,MRBLOC,MRBPRM,MRFCLS
+    integer, external :: MRBXTR,MRBCVT,MRBDCL,MRBTYP,MRFPUT,MRBREP,MRBUPD,MRFOPN
+    integer, external :: MRFGOR,MRBINI,MRBADD
+
+    ! Locals:
+    REAL    SNOW,DBELEV,DIFF,XMSDATA,SNODIF
+    INTEGER NSTN,NSUP,IER,HANDLE,TEMPS,GFLGS,IDTYP,LATI,LONG,DX,DY
+    INTEGER ELEVATN,DRCV,YMD,OARS,RUNN,NBLK,SUP,XAUX,NXAUX,II,CURBLK
+    INTEGER CODDBLK,NELEM,NVALX,NTX,BFAM,BDESC,BTYP,NBIT,BIT0,COUNT
+    INTEGER DATYP,LNAT,LTYP,LSTYP,INDSNO,I,IOB,UNREP,NREJ
+    INTEGER INDP12,INDP24,P24,MBLKNO,IMKS
+    INTEGER NSMALL,DBLKNO,NUMMODEL,NUMLAST,NUMBLAK,NUMQUALCTRL,BKNOUT
+    INTEGER TBVALD(MXELM,MXVAL,MXBLKS),LSELM(MXELM),LISTELE(MXELM)
+    INTEGER MARKER(MXELM)
+    REAL    BDATA(MXELM)
+    LOGICAL QNOPCPN,QBLACK,QQC
+    CHARACTER(len=9) :: STNID
+
+    !
+    !_____OPEN THE OUTPUT DERIVATE FILE
+    !
+    IER = MRFOPN(IUSMOUT,'CREATE')
+    !
+    !_____OPEN THE REJECT FILE
+    !
+    IER = MRFOPN(IUREJ, 'CREATE')
+    !
+    BUFOUT(1) = LNMX
+    COUNT = 0
+    UNREP = 0
+    NREJ = 0
+    NSMALL = 0
+    NUMMODEL = 0
+    NUMLAST = 0
+    NUMBLAK = 0
+    NUMQUALCTRL = 0
+    NSTN = 0
+    NSUP   = 0
+    NXAUX  = 0
+    IER = MRFOPC('MSGLVL','WARNING')
+    HANDLE = 0
+    XMSDATA = 0.
+    IER     = MRFGOR('MISSING',XMSDATA)
+10  HANDLE = MRFLOC(IUSMIN,HANDLE,'*********',-1,-1,-1,-1,-1,-1,NSUP)
+    QBLACK = .FALSE.
+    QQC    = .FALSE.
+    IF (HANDLE .GE. 0) THEN
+      IER = MRFGET(HANDLE,BURPREC)
+      IER = MRBHDR(BURPREC,TEMPS,GFLGS,STNID,IDTYP,LATI,LONG,DX,                      &
+           DY,ELEVATN,DRCV,YMD,OARS,RUNN,NBLK,SUP,NSUP,XAUX,                  &
+           NXAUX)
+      DO II=1, NBLAK
+        IF (STNID .EQ. BLAK(II)) QBLACK = .TRUE.
+      end DO
+      DO II=1, NQC
+        IF (STNID .EQ. QCLIST(II)) QQC = .TRUE.
+      end DO
+      IF (.NOT. (STNID(1:2) .EQ. '>>')) THEN
+        INDP12 = -1
+        INDP24 = -1
+        INDSNO = -1
+        DO II=1,NBLK
+          CURBLK = II - 1
+          CODDBLK = MRBLOC(BURPREC,-1,-1,-1,CURBLK)
+          IER = MRBPRM(BURPREC,CODDBLK,NELEM,NVALX,NTX,BFAM,BDESC,                    &
+               BTYP,NBIT,BIT0,DATYP)
+          IER = MRBTYP(LNAT,LTYP,LSTYP,BTYP)
+          DO I = 1,MXELM
+            LISTELE(I) = -1
+          end DO
+          !
+          !_________EXTRACT OBSERVATIONAL DATA
+          !
+          IER = MRBXTR(BURPREC,CODDBLK,LSELM,TBVALD(1,1,1))
+          IER = MRBCVT(LSELM,TBVALD,BDATA,NELEM,NVALX,NTX,0)
+          IER = MRBDCL(LSELM,LISTELE,NELEM)
+          DO I=1,NELEM
+            IF (LISTELE(I) .EQ. DESCSNO) THEN
+              INDSNO = I
+              IOB = INT(BDATA(INDSNO)*100.)
+              IMKS = INT(BDATA(INDSNO))
+              DBLKNO = CODDBLK
+            ENDIF
+            IF (LISTELE(I) .EQ. DESCP24) THEN
+              INDP24 = I
+              P24 = INT(BDATA(INDP24))
+            ENDIF
+            IF (LISTELE(I) .EQ. DESCMK) MBLKNO = CODDBLK
+          end DO
+        end DO
+        !
+        NSTN = NSTN + 1
+        !
+        !_________CHECK TO SEE IF A SNOW REPORT HAS BEEN FOUND
+        !
+        ! Note from Andre Plante dec 2014
+        ! int(xmsdata) produces a floating invalid on intel compiler which is ok
+        ! since the missing value is 1.0e+30. One cannot take the int of this number.
+        ! The intent of the programer here was to check if IMKS equals XMSDATA
+        ! To do this we float IMKS and test if the absolute difference with XMSDATA is
+        ! less or equal the smallest value of the type of XMSDATA (function  epsilon(XMSDATA))
+        ! Original code:
+        ! IF (.NOT. (INDSNO .EQ. -1 .OR. IMKS .EQ. INT(XMSDATA))) THEN
+        !
+        ! Mieux encore, IMKS .EQ. INT(XMSDATA) est toujours false car un entier ne peut jamais etre egale a 1.E+30
+        ! Donc la condition devient
+        ! IF (.NOT. (INDSNO .EQ. -1) ) THEN
+        ! Ou plus simplement
+        ! IF (INDSNO .NE. -1) THEN
+
+        !IF (.NOT. (INDSNO .EQ. -1 .OR. ( abs(real(IMKS)-XMSDATA) <= epsilon(XMSDATA) ) ) ) THEN
+        IF (INDSNO .NE. -1) THEN
+          COUNT = COUNT + 1
+          SNOW = MAX(SOG(NSTN),0.0)
+          !           IF (QBLACK .OR. (NOST(NSTN) .LT. 1.                                         &
+          !                     .AND. (IDTYP .EQ. 146 .OR. IDTYP .EQ. 144))) THEN
+          IF (QBLACK                                       .OR.                       &
+               (QQC.AND.IDTYP.EQ.144)                        .OR.                       &
+               (NOST(NSTN) .LT. 1. .AND. (IDTYP .EQ. 146))   .OR.                       &
+               (SNOW .LT. 1. .AND. (IDTYP .EQ. 144)))        THEN
+
+            !
+            !_____________WRITE THE RECORD TO THE REJECTS FILE
+            !
+            !             HEADER MARKERS
+            IF (QQC.AND.IDTYP.NE.144) THEN
+              !                CLEAR HEADER FLAG FOR QUALITY-CONTROLLED STATIONS OUTSIDE OF CANADA,
+              !                WHICH ARE NOT REJECTED
+              GFLGS = IBCLR(GFLGS,4)
+            ENDIF
+            IF (QBLACK) THEN
+              GFLGS = IBSET(GFLGS,7)
+            ELSE IF (QQC.AND.IDTYP.EQ.144) THEN
+              GFLGS = IBSET(GFLGS,4)
+            ELSE IF (NOST(NSTN) .LT. 1. .AND. (IDTYP .EQ. 146)) THEN
+              GFLGS = IBSET(GFLGS,6)
+            ELSE IF (SNOW .LT. 1. .AND. (IDTYP .EQ. 144)) THEN
+              GFLGS = IBSET(GFLGS,6)
+            ENDIF
+            GFLGS = IBSET(GFLGS,12)
+            IER = MRBINI(IUREJ,BUFOUT,TEMPS,GFLGS,STNID,IDTYP,                        &
+                 LATI,LONG,DX,DY,ELEVATN,DRCV,YMD,OARS,                       &
+                 RUNN,SUP,NSUP,XAUX,NXAUX)
+            IER = MRBPRM(BURPREC,DBLKNO,NELEM,NVALX,NTX,BFAM,BDESC,                   &
+                 BTYP,NBIT,BIT0,DATYP)
+            IER = MRBXTR(BURPREC,DBLKNO,LSELM,TBVALD(1,1,1))
+            IER = MRBADD(BUFOUT,BKNOUT,NELEM,NVALX,NTX,BFAM,                          &
+                 BDESC,BTYPDVU,NBIT,BIT0,DATYP,LSELM,TBVALD)
+            IER = MRBPRM(BURPREC,MBLKNO,NELEM,NVALX,NTX,BFAM,BDESC,                   &
+                 BTYP,NBIT,BIT0,DATYP)
+            IER = MRBXTR(BURPREC,MBLKNO,LSELM,MARKER)
+
+            !             RECORD MARKERS
+            IF (QBLACK) THEN
+              MARKER(INDSNO) = IBSET(MARKER(INDSNO),8)
+            ELSE IF (QQC.AND.IDTYP.EQ.144) THEN
+              MARKER(INDSNO) = IBSET(MARKER(INDSNO),21)
+            ELSE IF (NOST(NSTN) .LT. 1. .AND. (IDTYP .EQ. 146)) THEN
+              MARKER(INDSNO) = IBSET(MARKER(INDSNO),9)
+            ELSE IF (SNOW .LT. 1. .AND. (IDTYP .EQ. 144)) THEN
+              MARKER(INDSNO) = IBSET(MARKER(INDSNO),9)
+            ENDIF
+
+            NBIT = 13
+            IER = MRBADD(BUFOUT,BKNOUT,NELEM,NVALX,NTX,BFAM,BDESC,                    &
+                 BTYPMVU,NBIT,BIT0,DATYP,LSELM,MARKER)
+            IER = MRFPUT(IUREJ,0,BUFOUT)
+            !             WRITE(6,620)STNID
+            !620          FORMAT('REJECT STATION ',A9,'BECAUSE IT IS ON BLACKLIST')
+            IF (QBLACK) THEN
+              WRITE(6,620)STNID(1:5)
+620           FORMAT('REJECT ',A5,' BECAUSE IT IS ON BLACKLIST')
+              NUMBLAK = NUMBLAK + 1
+            ELSE IF (QQC.AND.IDTYP.EQ.144) THEN
+              WRITE(6,624)STNID(1:5)
+624           FORMAT('REJECT ',A5,' BECAUSE IT IS ON QUALITY CONTROL LIST')
+              NUMQUALCTRL = NUMQUALCTRL + 1
+            ELSE IF (NOST(NSTN) .LT. 1. .AND. (IDTYP .EQ. 146)) THEN
+              WRITE(6,621)STNID(1:5),IOB,NOST(NSTN)
+621           FORMAT('REJECT ',A5,                                                     &
+                   ', SDNO < 1cm, OBS=',I4,'CM',', MODEL=',F6.1,'CM')
+              NUMMODEL = NUMMODEL + 1
+            ELSE IF (SNOW .LT. 1. .AND. (IDTYP .EQ. 144)) THEN
+              WRITE(6,622)STNID(1:5),IOB,SNOW
+622           FORMAT('REJECT ',A5,                                                     &
+                   ', SNO < 1cm, OBS=',I4,'CM',', LAST=',F6.1,'CM')
+              NUMLAST = NUMLAST + 1
+            ENDIF
+
+          ELSE
+            SNOW = MAX(SOG(NSTN),0.0)
+            SNODIF = real(IOB) - NOST(NSTN)
+            DBELEV = real(ELEVATN - 400)
+            DIFF = DBELEV - ELEV(NSTN)
+            IF (IDTYP .NE. 150 .AND. IDTYP .NE. 152) THEN
+              IF (ABS(DIFF) .GT. DELTAZ) THEN
+                GFLGS = IBSET(GFLGS,7)
+                GFLGS = IBSET(GFLGS,12)
+                IF (QQC.AND.IDTYP.NE.144) THEN
+                  GFLGS = IBCLR(GFLGS,4)
+                ENDIF
+                IER = MRBUPD(IUSMIN,BURPREC,TEMPS,GFLGS,STNID,IDTYP,                  &
+                     LATI,LONG,DX,DY,ELEVATN,DRCV,YMD,OARS,                   &
+                     RUNN,SUP,NSUP,XAUX,NXAUX)
+                IER = MRBXTR(BURPREC,MBLKNO,LSELM,MARKER)
+                MARKER(INDSNO) = IBSET(MARKER(INDSNO),8)
+                IER = MRBREP(BURPREC,MBLKNO,MARKER)
+                IER = MRFPUT(IUREJ,0,BURPREC)
+                UNREP = UNREP + 1
+              ELSEIF (SNOW .LT. 0.01 .AND. IOB .GE. 1) THEN
+                QNOPCPN = .FALSE.
+                IF (.NOT.(INDP24 .EQ. -1 .OR. IDTYP .EQ. 144 .OR.                     &
+                     IDTYP .EQ. 146)) THEN
+                  IF (P24 .EQ. 0)QNOPCPN = .TRUE.
+                ENDIF
+                IF (ST1(NSTN) .GT. TSLIM .AND.                                        &
+                     ST2(NSTN) .GT. TSLIM .AND.                                        &
+                     ST3(NSTN) .GT. TSLIM .AND.                                        &
+                     ST4(NSTN) .GT. TSLIM) THEN
+                  IF (INDP24 .EQ. -1) THEN
+                    WRITE(6,610)STNID(1:5),SNOW,IOB,                                  &
+                         ST1(NSTN),ST2(NSTN),ST3(NSTN),ST4(NSTN)
+610                 FORMAT('REJECT ',A5,', LAST=',                                    &
+                         F6.1,'CM',', OBS=',I4,'CM',',  6H TEMPERATURES:',          &
+                         4(F6.1,'C'))
+                  ELSE
+                    WRITE(6,630)STNID(1:5),SNOW,IOB,                                  &
+                         ST1(NSTN),ST2(NSTN),ST3(NSTN),ST4(NSTN),P24
+630                 FORMAT('REJECT ',A5,', LAST=',                                    &
+                         F6.1,'CM',', OBS=',I4,'CM',',  6H TEMPERATURES:',          &
+                         4(F6.1,'C'),', 24H PCPN:',I4)
+                  ENDIF
+                  !
+                  !___________________TEMPERATURE CHECK FAILED: WRITE THE RECORD TO THE
+                  !                   REJECTS FILE
+                  !
+                  GFLGS = IBSET(GFLGS,6)
+                  GFLGS = IBSET(GFLGS,12)
+                  IF (QQC.AND.IDTYP.NE.144) THEN
+                    GFLGS = IBCLR(GFLGS,4)
+                  ENDIF
+                  IER = MRBINI(IUREJ,BUFOUT,TEMPS,GFLGS,STNID,IDTYP,                  &
+                       LATI,LONG,DX,DY,ELEVATN,DRCV,YMD,OARS,                 &
+                       RUNN,SUP,NSUP,XAUX,NXAUX)
+                  IER = MRBPRM(BURPREC,DBLKNO,NELEM,NVALX,NTX,BFAM,                   &
+                       BDESC,BTYP,NBIT,BIT0,DATYP)
+                  IER = MRBXTR(BURPREC,DBLKNO,LSELM,TBVALD(1,1,1))
+                  IER = MRBADD(BUFOUT,BKNOUT,NELEM,NVALX,NTX,BFAM,                    &
+                       BDESC,BTYPDVU,NBIT,BIT0,DATYP,LSELM,                   &
+                       TBVALD)
+                  IER = MRBPRM(BURPREC,MBLKNO,NELEM,NVALX,NTX,BFAM,                   &
+                       BDESC,BTYP,NBIT,BIT0,DATYP)
+                  IER = MRBXTR(BURPREC,MBLKNO,LSELM,MARKER)
+                  MARKER(INDSNO) = IBSET(MARKER(INDSNO),9)
+                  NBIT = 13
+                  IER = MRBADD(BUFOUT,BKNOUT,NELEM,NVALX,NTX,BFAM,                    &
+                       BDESC,BTYPMVU,NBIT,BIT0,DATYP,LSELM,                   &
+                       MARKER)
+                  IER = MRFPUT(IUREJ,0,BUFOUT)
+                  NREJ = NREJ + 1
+                ELSEIF (QNOPCPN) THEN
+                  WRITE(6,650)STNID(1:5),SNOW,IOB,P24,                                &
+                       ST1(NSTN),ST2(NSTN),ST3(NSTN),ST4(NSTN)
+650               FORMAT('REJECT ',A5,', LAST=',F6.1,'CM',                            &
+                       ', OBS=',I4,'CM',',  24H PRECIPITATION:',                    &
+                       I2,', 6H TEMPS:',4(F6.1,'C'))
+                  !
+                  !___________________WRITE THE RECORD TO THE REJECTS FILE
+                  !
+                  GFLGS = IBSET(GFLGS,6)
+                  GFLGS = IBSET(GFLGS,12)
+                  IF (QQC.AND.IDTYP.NE.144) THEN
+                    GFLGS = IBCLR(GFLGS,4)
+                  ENDIF
+                  IER = MRBUPD(IUSMIN,BURPREC,TEMPS,GFLGS,STNID,IDTYP,                &
+                       LATI,LONG,DX,DY,ELEVATN,DRCV,YMD,OARS,                 &
+                       RUNN,SUP,NSUP,XAUX,NXAUX)
+                  IER = MRBXTR(BURPREC,MBLKNO,LSELM,MARKER)
+                  MARKER(INDSNO) = IBSET(MARKER(INDSNO),9)
+                  IER = MRBREP(BURPREC,MBLKNO,MARKER)
+                  IER = MRFPUT(IUREJ,0,BURPREC)
+                  NREJ = NREJ + 1
+                ELSE
+                  IER = MRFPUT(IUSMOUT,0,BURPREC)
+                ENDIF
+              ELSEIF (SNODIF .LT. LWRLIM) THEN
+                WRITE(6,670)STNID(1:5),SNODIF,SNOW,IOB,NOST(NSTN)
+670             FORMAT('REJECT ',A5,', SNODIF=',F6.1,', LAST=',F6.1,                  &
+                     'CM',', OBS=',I4,'CM',', MODEL=',                              &
+                     F6.1,'CM')
+                !
+                !_________________WRITE THE RECORD TO THE REJECTS FILE
+                !
+                GFLGS = IBSET(GFLGS,6)
+                GFLGS = IBSET(GFLGS,12)
+                IF (QQC.AND.IDTYP.NE.144) THEN
+                  GFLGS = IBCLR(GFLGS,4)
+                ENDIF
+                IER = MRBUPD(IUSMIN,BURPREC,TEMPS,GFLGS,STNID,IDTYP,                  &
+                     LATI,LONG,DX,DY,ELEVATN,DRCV,YMD,OARS,                   &
+                     RUNN,SUP,NSUP,XAUX,NXAUX)
+                IER = MRBXTR(BURPREC,MBLKNO,LSELM,MARKER)
+                MARKER(INDSNO) = IBSET(MARKER(INDSNO),9)
+                IER = MRBREP(BURPREC,MBLKNO,MARKER)
+                IER = MRFPUT(IUREJ,0,BURPREC)
+                NSMALL = NSMALL + 1
+              ELSE
+                IER = MRFPUT(IUSMOUT,0,BURPREC)
+              ENDIF
+            ELSE
+              !
+              !_______________WRITE BOGUS TO OUTPUT FILE WITH ZERO ELEVATION DIFFERENCE
+              !
+              ELEVATN = 400 + INT(ELEV(NSTN))
+              IER = MRBUPD(IUSMIN,BURPREC,TEMPS,GFLGS,STNID,IDTYP,                    &
+                   LATI,LONG,DX,DY,ELEVATN,DRCV,YMD,OARS,RUNN,                &
+                   SUP,NSUP,XAUX,NXAUX)
+              IER = MRFPUT(IUSMOUT,0,BURPREC)
+            ENDIF
+          ENDIF
+        ENDIF
+      ELSE
+        IER = MRFPUT(IUSMOUT,0,BURPREC)
+      ENDIF
+      GO TO 10
+    ENDIF
+    WRITE(6,600)COUNT
+600 FORMAT(I4,' STATIONS REPORTING SNOW WERE FOUND, OF WHICH')
+    WRITE(6,660)NUMMODEL,NUMLAST,NUMBLAK,NUMQUALCTRL,NREJ,UNREP,NSMALL
+660 FORMAT(I4,' STATIONS WERE REJECTED WHERE SNOMODEL INF 1 CM, '/                   &
+         I4,' STATIONS WERE REJECTED WHERE SNOLAST INF 1 CM, '/                    &
+         I4,' STATIONS WERE FOUND ON THE BLACKLIST, '/                              &
+         I4,' STATIONS WERE FOUND ON THE QUALITY CONTROL LIST, '/                   &
+         I4,' STATIONS WERE REJECTED WHERE NO SNOW',                                &
+         ' WAS PRESENT IN PREVIOUS ANALYSIS WITH TEMPERATURE CHECK,'/            &
+         I4,' STATIONS WERE REJECTED DUE TO UNREPRESENTATIVE ',                     &
+         ' STATION ELEVATION AND'/                                               &
+         I4,' STATIONS WERE REJECTED',                                              &
+         ' BECAUSE OF REPORTED SNOW AMOUNTS BIASED LOW : OBS-MODEL.')
+    !
+    !_____CLOSE REJECT FILE
+    !
+    IER = MRFCLS(IUREJ)
+    IER = MRFCLS(IUSMOUT)
+    IER = MRFCLS(IUSMIN)
+
+  END subroutine qcsno
+
+  !--------------------------------------------------------------------------
+  ! rdintrp (private)
+  !--------------------------------------------------------------------------
+  subroutine rdintrp(NIX,NJX,ITOT,TS1,TS2,TS3,TS4,MEFLD,VEG,PCPN, &
+                     IUCLIM,IUMELO,IUPCPN,IUTSFC,CGRTYP,ISTAMP,   &
+                     CSTATUS)
+    !
+    !AUTHOR   - B. BRASNETT -  DECEMBER 1997
+    !
+    !REVISED: B. BRASNETT - NOVEMBER 1998
+    !         REMOVAL OF MASKING OF SNOWFALL OVER WATER
+    !
+    !PURPOSE - READS SEVERAL FIELDS NEEDED FOR THE SNOWMELT AND SNOW
+    !          ACCUMULATION ALGORITHMS, AND INTERPOLATES THEM TO THE
+    !          TARGET GRID.  ADJUSTS TEMPERATURE ANALYSES FOR DIFFERENCES
+    !          IN ELEVATION BETWEEN THE TOPOGRAPHY FOR THE TS ANALYSES
+    !          AND THE TOPOGRAPHY FOR THE SNOW ANALYSIS
+    !
+
+    ! Arguments:
+    integer, intent(in) :: NIX ! DIMENSIONS OF THE ANALYSIS GRID in the x-dimention (TARGET GRID)
+    integer, intent(in) :: NJX ! DIMENSIONS OF THE ANALYSIS GRID in the y-dimention (TARGET GRID)
+    integer, intent(in) :: ITOT ! TOTAL POINTS IN ANALYSIS GRID (NIX*NJX)
+    integer, intent(in) :: IUCLIM ! UNIT NUMBER FOR TOPOGRAPHY (MEFLD) AND VEGETATION
+    integer, intent(in) :: IUMELO ! UNIT NUMBER FOR TOPOGRAPHY FIELD ON THE TS ANALYSIS GRID (NEEDED FOR ADJUSTMENT FOR ELEVATION DIFFERENCE)
+    integer, intent(in) :: IUPCPN ! UNIT NUMBER FOR PRECIPITATION FORECAST
+    integer, intent(in) :: IUTSFC ! UNIT NUMBER OF TS ANALYSES
+    integer, intent(in) :: ISTAMP ! CURRENT DATE-TIME STAMP
+    real(4), intent(out) :: TS1(ITOT) ! SURFACE TEMPERATURE ANALYSES  6 HOURS AGO TO BE READ AND ADJUSTED FOR ELEVATION DIFFERENCES
+    real(4), intent(out) :: TS2(ITOT) ! SURFACE TEMPERATURE ANALYSES 12 HOURS AGO TO BE READ AND ADJUSTED FOR ELEVATION DIFFERENCES
+    real(4), intent(out) :: TS3(ITOT) ! SURFACE TEMPERATURE ANALYSES 18 HOURS AGO TO BE READ AND ADJUSTED FOR ELEVATION DIFFERENCES
+    real(4), intent(out) :: TS4(ITOT) ! SURFACE TEMPERATURE ANALYSES 24 HOURS AGO TO BE READ AND ADJUSTED FOR ELEVATION DIFFERENCES
+    real(4), intent(out) :: MEFLD(ITOT) ! TOPOGRAPHY (METERS) ON THE ANALYSIS GRID
+    real(4), intent(out) :: VEG(ITOT) ! VEGETATION (CODED) ON THE ANALYSIS GRID
+    real(4), intent(out) :: PCPN(ITOT) ! 6 HOUR PRECIPITATION FORECASTS ON THE ANALYSIS GRID
+    CHARACTER(len=1), intent(in)  :: CGRTYP ! GRID TYPE OF THE ANALYSIS GRID
+    CHARACTER(len=1), intent(out) ::  CSTATUS ! CURRENT DATE-TIME STAMP
+
+    ! Constants:
+    !         UNITS OF LAPSE RATE: K/M
+    real(4), parameter :: LAPSE = 0.006
+
+    ! Externals:
+    integer, external :: EZQKDEF,EZDEFSET,EZSINT,EZSETOPT
+
+    ! Locals:
+    INTEGER IREC,IER
+    INTEGER ITIME,IVALID,NPAS
+    INTEGER CVALID,CTIME,G1CL,G2CL,G3CL,G4CL,STAMP2,STAMP3
+    INTEGER STAMP4,IP2,IP3,NIT,NJT,NKT,NIC,NJC,NKC,NBITS,I
+    INTEGER TG1,TG2,TG3,TG4,L,NIL,NJL,NI,NJ,NK,TSPTS
+    INTEGER LEVEL,NKL,GDLO,GDHI,GDTS,GDPR
+    INTEGER DATYP,EXT1,EXT2,EXT3,SWA,UBC,LNG,DLTF
+    INTEGER G1LO,G2LO,G3LO,G4LO,IFACTR,M,ITOTL,RDATPCP,RTIMPCP
+    REAL    DT
+    CHARACTER(len=12) :: CETIKTS,CETIKCL,CETIKLO
+    CHARACTER(len=4) :: CNOMTS,CNOMC
+    CHARACTER(len=1) :: CTYPV,CGTP,CTYPCL,CGTPCL,CGTPLO
+    REAL, allocatable :: FLD(:),OTH(:),MELO(:),HI(:)
+
+    !
+    !_____LOOK FOR TOPOGRAPHY FIELD AND VERIFY THAT GRID IS ACCEPTABLE
+    !
+    IREC = FSTINF(IUCLIM,NI,NJ,NK,-1,' ',-1,-1,-1,' ','ME')
+    IF (IREC .LT. 0) THEN
+      WRITE(6,610) IUCLIM
+      CSTATUS = 'ABORT'
+      RETURN
+    ENDIF
+    IER = FSTPRM(IREC,CTIME,CVALID,NPAS,NIC,NJC,NKC,NBITS,DATYP,                      &
+         LEVEL,IP2,IP3,CTYPCL,CNOMC,CETIKCL,CGTPCL,G1CL,                      &
+         G2CL,G3CL,G4CL,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+    IF (CGTPCL .NE. CGRTYP) THEN
+      WRITE(6,650) CNOMC,CTYPCL,CGTPCL,CETIKCL
+      CSTATUS = 'ABORT'
+      RETURN
+    ELSE IF (NIC .NE. NIX .OR. NJC .NE. NJX) THEN
+      WRITE(6,660) CNOMC,CTYPCL,CETIKCL,NIC,NIX
+      CSTATUS = 'ABORT'
+      RETURN
+    ENDIF
+    !
+    !_____ALLOCATE MEMORY, READ FIELD AND CHANGE ORIENTATION TO BE
+    !     CONSISTENT WITH ANALYSIS (SOUTH TO NORTH) IF REQUIRED
+    !
+    allocate(OTH(NIX*NJX))
+    IER = FSTLIR(OTH,IUCLIM,NIC,NJC,NKC,-1,' ',-1,-1,-1,CTYPCL,'ME')
+    IFACTR = 0
+    DO I=1,ITOT
+      IF (CGTPCL .EQ. 'G')IFACTR = ITOT - (2*((I-1)/NIX) + 1)*NIX
+      M = I + G2CL*IFACTR
+      MEFLD(I) = OTH(M)
+    end DO
+    !
+    !_____UPDATE G2CL TO REFLECT SOUTH TO NORTH ORIENTATION
+    !
+    IF (CGTPCL .EQ. 'G') G2CL = 0
+    deallocate(OTH)
+    !
+    !_____LOOK FOR TOPOGRAPHY FIELD THAT GOES WITH THE TS ANALYSES
+    !
+    IREC = FSTINF(IUMELO,NI,NJ,NK,-1,' ',-1,-1,-1,' ','ME')
+    IF (IREC .LT. 0) THEN
+      WRITE(6,610) IUMELO
+      CSTATUS = 'ABORT'
+      RETURN
+    ENDIF
+    IER = FSTPRM(IREC,CTIME,CVALID,NPAS,NIL,NJL,NKL,NBITS,DATYP,                      &
+         LEVEL,IP2,IP3,CTYPCL,CNOMC,CETIKLO,CGTPLO,G1LO,                      &
+         G2LO,G3LO,G4LO,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+    IF (CGTPCL .NE. CGRTYP) THEN
+      WRITE(6,650) CNOMC,CTYPCL,CGTPLO,CETIKCL
+      CSTATUS = 'ABORT'
+      RETURN
+    ENDIF
+    !
+    !_____ALLOCATE MEMORY AND READ FIELD
+    !
+    ITOTL = NIL*NJL
+    allocate(MELO(ITOTL))
+    IER = FSTLIR(MELO,IUMELO,NIL,NJL,NKL,-1,' ',-1,-1,-1,CTYPCL,'ME')
+    !
+    !_____INTERPOLATE TOPO ON THE TS ANALYSIS GRID TO SNOW ANALYSIS GRID
+    !
+    allocate(HI(ITOT))
+    GDHI = EZQKDEF(NIC,NJC,CGTPCL,G1CL,G2CL,G3CL,G4CL,IUCLIM)
+    GDLO = EZQKDEF(NIL,NJL,CGTPLO,G1LO,G2LO,G3LO,G4LO,IUMELO)
+    IER = EZDEFSET(GDHI,GDLO)
+    IER = EZSETOPT('INTERP_DEGREE','LINEAR')
+    IER = EZSINT(HI,MELO)
+    deallocate(MELO)
+    !
+    !_____READ AND INTERPOLATE (IF NECESSARY) THE SURFACE TEMPERATURES
+    !
+    IREC  = FSTINF(IUTSFC,NI,NJ,NK,ISTAMP,' ',-1,-1,-1,'A','TS')
+    IF (IREC  .LT. 0 ) THEN
+      IREC  = FSTINF(IUTSFC,NI,NJ,NK,ISTAMP,' ',-1,-1,-1,' ','TT')
+    ENDIF
+    IER = FSTPRM(IREC,ITIME,IVALID,NPAS,NIT,NJT,NKT,NBITS,DATYP,                      &
+         LEVEL,IP2,IP3,CTYPV,CNOMTS,CETIKTS,CGTP,TG1,TG2,                     &
+         TG3,TG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+    TSPTS = NIT*NJT
+    allocate(FLD(TSPTS))
+    !
+    !_____READ TS ANALYSES FOR THE 18 HOUR PERIOD PRECEDING THIS ANALYSIS
+    !
+    IER =FSTLIR(FLD,IUTSFC,NIT,NJT,NKT,ISTAMP,' ',-1,-1,-1,CTYPV,                     &
+         CNOMTS)
+    IF (NIT .EQ. NIX .AND. NJT .EQ. NJX) THEN
+      DO I=1, ITOT
+        TS1(I) = FLD(I)
+      end DO
+    ELSE
+      WRITE(6,600)NIX,NJX
+600   FORMAT('INTERPOLATING THE TS FIELD TO',I5,' x',I5,' GRID.')
+      GDTS = EZQKDEF(NIT,NJT,CGTP,TG1,TG2,TG3,TG4,IUTSFC)
+      IER = EZDEFSET(GDHI,GDTS)
+      IER = EZSINT(TS1,FLD)
+    ENDIF
+    CALL INCDATR(STAMP2,ISTAMP,DBLE(-6))
+    CALL INCDATR(STAMP3,ISTAMP,DBLE(-12))
+    CALL INCDATR(STAMP4,ISTAMP,DBLE(-18))
+    IER =FSTLIR(FLD,IUTSFC,NIT,NJT,NKT,STAMP2,' ',-1,-1,-1,CTYPV,                     &
+         CNOMTS)
+    IF (NIT .EQ. NIX .AND. NJT .EQ. NJX) THEN
+      DO I=1, ITOT
+        TS2(I) = FLD(I)
+      end DO
+    ELSE
+      GDTS = EZQKDEF(NIT,NJT,CGTP,TG1,TG2,TG3,TG4,IUTSFC)
+      IER = EZDEFSET(GDHI,GDTS)
+      IER = EZSINT(TS2,FLD)
+    ENDIF
+    IER =FSTLIR(FLD,IUTSFC,NIT,NJT,NKT,STAMP3,' ',-1,-1,-1,CTYPV,                     &
+         CNOMTS)
+    IF (NIT .EQ. NIX .AND. NJT .EQ. NJX) THEN
+      DO I=1, ITOT
+        TS3(I) = FLD(I)
+      end DO
+    ELSE
+      GDTS = EZQKDEF(NIT,NJT,CGTP,TG1,TG2,TG3,TG4,IUTSFC)
+      IER = EZDEFSET(GDHI,GDTS)
+      IER = EZSINT(TS3,FLD)
+    ENDIF
+    IER =FSTLIR(FLD,IUTSFC,NIT,NJT,NKT,STAMP4,' ',-1,-1,-1,CTYPV,                     &
+         CNOMTS)
+    IF (NIT .EQ. NIX .AND. NJT .EQ. NJX) THEN
+      DO I=1, ITOT
+        TS4(I) = FLD(I)
+      end DO
+    ELSE
+      GDTS = EZQKDEF(NIT,NJT,CGTP,TG1,TG2,TG3,TG4,IUTSFC)
+      IER = EZDEFSET(GDHI,GDTS)
+      IER = EZSINT(TS4,FLD)
+    ENDIF
+    deallocate(FLD)
+    DO I=1,ITOT
+      !
+      !_______MEFLD contains the topography on the SNOW ANALYSIS grid, and hi contains
+      !       the topography on the TS analysis grid interpolated to the snow
+      !       analysis grid
+      !
+      DT = (MEFLD(I) - HI(I))*LAPSE
+      TS1(I) = TS1(I) - DT
+      TS2(I) = TS2(I) - DT
+      TS3(I) = TS3(I) - DT
+      TS4(I) = TS4(I) - DT
+    end DO
+    deallocate(HI)
+    !
+    !_____LOOK FOR VEGETATION FIELD
+    !
+    IREC = FSTINF(IUCLIM,NI,NJ,NK,-1,' ',-1,-1,-1,'C','VG')
+    IF (IREC .LT. 0) THEN
+      WRITE(6,615) IUCLIM
+      CSTATUS = 'ABORT'
+      RETURN
+    ENDIF
+    IER = FSTPRM(IREC,CTIME,CVALID,NPAS,NIC,NJC,NKC,NBITS,DATYP,                      &
+         LEVEL,IP2,IP3,CTYPCL,CNOMC,CETIKCL,CGTPCL,G1CL,                      &
+         G2CL,G3CL,G4CL,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+    IF (CGTPCL .NE. CGRTYP) THEN
+      WRITE(6,650) CNOMC,CTYPCL,CGTPCL,CETIKCL
+      CSTATUS = 'ABORT'
+      RETURN
+    ELSE IF (NIC .NE. NIX .OR. NJC .NE. NJX) THEN
+      WRITE(6,660) CNOMC,CTYPCL,CETIKCL,NIC,NIX
+      CSTATUS = 'ABORT'
+      RETURN
+    ENDIF
+    !
+    !_____ALLOCATE MEMORY, READ FIELD AND CHANGE ORIENTATION IF REQUIRED
+    !
+    allocate(FLD(ITOT))
+    IER = FSTLIR(FLD,IUCLIM,NIC,NJC,NKC,-1,' ',-1,-1,-1,'C','VG')
+    IFACTR = 0
+    DO I=1,ITOT
+      IF (CGTPCL .EQ. 'G')IFACTR = ITOT - (2*((I-1)/NIX) + 1)*NIX
+      M = I + G2CL*IFACTR
+      VEG(I) = FLD(M)
+    end DO
+    deallocate(FLD)
+    !
+    !_____READ 6HR PRECIPITATION ANALYSIS
+    !
+    IREC  = FSTINF(IUPCPN,NI,NJ,NK,ISTAMP,' ',-1,-1,-1,' ','PR')
+    IF (IREC.LT.0) THEN
+      IER = FSTVOI(IUPCPN,'RND')
+      !
+      !_______FILE EMPTY...SET 6HR PRECIPITATION TO ZERO
+      !
+      CALL NEWDATE(ISTAMP,RDATPCP,RTIMPCP,-3)
+      RDATPCP = RDATPCP*100 + RTIMPCP/1000000
+      WRITE (6,645) RDATPCP,IUPCPN
+645   FORMAT(' NO PCPN FIELD VALID AT ',I10,                                          &
+           ' AND WITH CORRECT DIMENSIONS FOUND ON UNIT',I3)
+      DO L=1, ITOT
+        PCPN(L) = 0.
+      end DO
+    ELSE
+      IER = FSTPRM(IREC,ITIME,IVALID,NPAS,NIT,NJT,NKT,NBITS,DATYP,                    &
+           LEVEL,IP2,IP3,CTYPV,CNOMTS,CETIKTS,CGTP,TG1,                       &
+           TG2,TG3,TG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+      allocate(FLD(NIT*NJT))
+      IER = FSTLIR(FLD,IUPCPN,NI,NJ,NK,ISTAMP,' ',-1,-1,-1,' ',                       &
+           'PR')
+      IF (.NOT. (NIT .EQ. NIX .AND. NJT .EQ. NJX)) THEN
+        GDPR= EZQKDEF(NIT,NJT,CGTP,TG1,TG2,TG3,TG4,IUPCPN)
+        IER = EZDEFSET(GDHI,GDPR)
+        IER = EZSETOPT('INTERP_DEGREE','LINEAR')
+        IER = EZSINT(PCPN,FLD)
+      ELSE
+        DO L=1, ITOT
+          PCPN(L) = FLD(L)
+        end DO
+      ENDIF
+      deallocate(FLD)
+    ENDIF
+
+610 FORMAT(' NO FIELDS FOUND OF CORRECT TYPE AND/OR VALID ',                          &
+         'TIME ON UNIT NUMBER ',I2,'.  PROGRAM ABORTING.')
+615 FORMAT(' NO VEGETATION FIELD VG FOUND ON CLIMATE FILE (UNIT',                     &
+         ' NUMBER',I3,'.  PROGRAM ABORTING.')
+650 FORMAT(' GRID TYPE NOT CORRECT FOR FIELD ',A4,', TYPE=',A1,                       &
+         ', GRID TYPE=',A1,' AND ETIQUETTE=',A12)
+660 FORMAT(' DIMENSION OF GRID FOR FIELD ',A4,', TYPE=',A1,                           &
+         ', AND ETIQUETTE=',A12,' NOT CONSISTENT.',/,' NI IS',I6,                   &
+         ' AND SHOULD BE',I6)
+
+  end subroutine rdintrp
+
+  !--------------------------------------------------------------------------
+  ! rdqc (private)
+  !--------------------------------------------------------------------------
+  subroutine rdqc(QCLIST,ICOUNT,IUSMIN,LNMX,BURPREC,NUMQC)
+    !
+    ! S/R RDQC: CREATE A QUALITY-CONTROL LIST FROM READING THE FLAGS ON THE
+    !             DERIVATE FILE.
+    !
+    ! AUTHOR: B. BILODEAU, NOV. 2022 - FROM RDBLAK
+    !
+
+    ! Arguments:
+    integer, intent(in) :: ICOUNT ! NUMBER OF STATIONS ON THE DERIVATE FILE
+    character(len=9), intent(out) :: QCLIST(ICOUNT) ! ARRAY CONTAINING STATION IDS
+    integer, intent(in) :: IUSMIN ! DERIVATE FILE UNIT NUMBER
+    integer, intent(in) :: LNMX ! LENGTH OF BURPREC
+    integer, intent(out) :: BURPREC(LNMX) ! WORK ARRAY
+    integer, intent(out) :: NUMQC ! NUMBER OF STATIONS FOUND TO BE QUALITY-CONTROLLED
+
+    ! Constants:
+    integer, parameter :: MXELM = 32
+    integer, parameter :: MXVAL = 43
+    integer, parameter :: MXBLKS = 8
+    integer, parameter :: DESCMK = 213013
+
+    ! Externals:
+    integer, external :: MRFOPC,MRFLOC,MRFGET,MRBHDR,MRFDEL,MRBLOC,MRBPRM
+    integer, external :: MRBXTR,MRBCVT,MRBDCL,MRBTYP,MRFPUT,MRBREP,MRFOPN,MRFGOR
+
+    ! Locals:
+    CHARACTER(len=9)  :: STNID
+    INTEGER NSUP,IER,HANDLE,TEMPS,GFLGS,IDTYP,LATI,LONG,DX,DY
+    INTEGER ELEVATN,DRCV,YMD,OARS,RUNN,NBLK,SUP,XAUX,NXAUX,II,CURBLK
+    INTEGER CODDBLK,NELEM,NVALX,NTX,BFAM,BDESC,BTYP,NBIT,BIT0
+    INTEGER DATYP,LNAT,LTYP,LSTYP,I,LL
+    INTEGER TBVALD(MXELM,MXVAL,MXBLKS),LSELM(MXELM),LISTELE(MXELM)
+    REAL    XMSDATA,BDATA(MXELM)
+
+    BURPREC(1) = LNMX
+    NSUP   = 0
+    NXAUX  = 0
+    LL = 0
+    IER = MRFOPC('MSGLVL','ERROR')
+    HANDLE = 0
+    XMSDATA = 0.
+    IER     = MRFGOR('MISSING',XMSDATA)
+10  HANDLE = MRFLOC(IUSMIN,HANDLE,'*********',-1,-1,-1,-1,-1,-1,NSUP)
+    IF (HANDLE .GE. 0) THEN
+      IER = MRFGET(HANDLE,BURPREC)
+      IER = MRBHDR(BURPREC,TEMPS,GFLGS,STNID,IDTYP,LATI,LONG,DX,                      &
+           DY,ELEVATN,DRCV,YMD,OARS,RUNN,NBLK,SUP,NSUP,XAUX,                  &
+           NXAUX)
+      IF (.NOT. (STNID(1:2) .EQ. '>>')) THEN
+        DO II=1,NBLK
+          CURBLK = II - 1
+          CODDBLK = MRBLOC(BURPREC,-1,-1,-1,CURBLK)
+          IER = MRBPRM(BURPREC,CODDBLK,NELEM,NVALX,NTX,BFAM,BDESC,                    &
+               BTYP,NBIT,BIT0,DATYP)
+          IER = MRBTYP(LNAT,LTYP,LSTYP,BTYP)
+          DO I = 1,MXELM
+            LISTELE(I) = -1
+          end DO
+          !
+          !_________EXTRACT FLAG FOR SNOW
+          !
+          IER = MRBXTR(BURPREC,CODDBLK,LSELM,TBVALD(1,1,1))
+          IER = MRBCVT(LSELM,TBVALD,BDATA,NELEM,NVALX,NTX,0)
+          IER = MRBDCL(LSELM,LISTELE,NELEM)
+          DO I=1,NELEM
+            IF (LISTELE(I) .EQ. DESCMK) THEN
+              IF (BTEST(TBVALD(I,1,1),21)) THEN
+                LL = LL + 1
+                QCLIST(LL) = STNID
+              ENDIF
+            ENDIF
+          end DO
+        end DO
+      ENDIF
+      GO TO 10
+    ENDIF
+    !
+    NUMQC = LL
+
+  end subroutine rdqc
 
 end module sfcoa_mod
