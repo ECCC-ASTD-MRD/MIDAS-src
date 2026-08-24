@@ -279,7 +279,9 @@ fi
 list_of_files_to_keep=
 
 status=0
-if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa && ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/sfcsta ]]; then
+if [[   "${SEQ_NODE}" =~ ^/Tests/sfcoa        && \
+      ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/sfcsta && \
+      ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/tdeep ]]; then
 
     programName=$(echo ${SEQ_NODE%%/UnitTest/[^/]*} | cut -d/ -f4)
     case "${programName}" in
@@ -406,10 +408,6 @@ if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa && ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/sfcsta 
                 args="-IFRESI tmp5 -IMTRIL stdtril -IWOBRS obrs -IFERAN xyxyxy \
                       -OMANAL anal -OMRESI residuals -AJURAD NON -FILTRE NON -CETKANL G2REL100"
             fi
-            ;;
-        tdeep)
-            args="-IMTS anlsfc -AMOAS asfcoas -ETIK G2REL100"
-            list_of_files_to_keep=asfcoas
             ;;
         tscreen)
             args="-ixsm1 derisfc -oxder screened -oxrej rejects -imclim climato -deltaz 400"

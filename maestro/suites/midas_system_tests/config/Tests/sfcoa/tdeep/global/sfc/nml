@@ -1,1 +1,5 @@
-This is an temporary empty file to make happy the 'UnitTest' maestro module
+ &namSFCtdeep
+ tsAnal = 'anlsfc'
+ deepSoilTemperature = 'asfcoas'
+ etiket = 'G2REL100'
+/

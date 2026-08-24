@@ -71,7 +71,9 @@ program midas_sfcoa
   !========================= ====================== =============================================================
   ! Module                   Namelist               Description of what is controlled
   !========================= ====================== =============================================================
-  ! ``sfcoa``           ``namSFCsta``      Input and output file names
+  ! ``sfcoa``                ``namSFCsta``          Input and output file names
+  !                          ``namSFCtdeep``
+  !
   !                                                 Some parameters for the pseudo-analysis procedure.
   !                                                 The defaults are the values used in assimilation systems
   !                                                 since ages.
@@ -108,6 +110,10 @@ program midas_sfcoa
 
   if (utl_isNamelistPresent('namSFCsta', './flnml')) then
     call sfcsta
+  else if (utl_isNamelistPresent('namSFCtdeep', './flnml')) then
+    call tdeep
+  else
+    call rti_abort('midas-sfcoa: Did not find any known namelist in flnml')
   end if
 
   call rti_printTime()
@@ -147,5 +153,34 @@ contains
   call sfcoa_sfcsta(analysisCovariance, screenCovariance, nomvar)
 
   end subroutine sfcsta
+
+  subroutine tdeep
+
+  integer :: ierr ! variable to store the output status when reading the namelist
+
+  ! Namelist variables
+  character(len=fileNameLength) :: tsAnal ! file containing the latest TS analysis
+  character(len=fileNameLength) :: deepSoilTemperature ! file containing the deep soil temperature analyses (will be updated)
+  character(len=12) :: etiket ! Etiket used to write the field in the file 'deepSoilTemperature'
+  namelist /namSFCtdeep/ tsAnal, deepSoilTemperature, etiket
+
+  !- Read the namelist for sfcoa program (if it exists)
+  ! set default values for the namelist variables
+  tsAnal = 'anlsfc'
+  deepSoilTemperature = 'asfcoas'
+  etiket = 'XXXXXX'
+  if (utl_isNamelistPresent('namSFCtdeep', './flnml')) then
+    call rti_tmg_start(181,'low-level--readNML')
+    read(utl_flnml, nml = namSFCtdeep, iostat = ierr)
+    if (ierr /= 0) call rti_abort('midas-sfcoa: Error reading namelist namSFCtdeep')
+    if (mmpi_myid == 0) write(*,nml = namSFCtdeep)
+    call rti_tmg_stop(181)
+  else
+    call rti_abort('midas-sfcoa: Namelist namSFCtdeep not present in file ''flnml''')
+  end if
+
+  call sfcoa_deepSoilTemperature(tsAnal, deepSoilTemperature, etiket)
+
+  end subroutine tdeep
 
 end program midas_sfcoa

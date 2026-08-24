@@ -7,6 +7,7 @@ module sfcoa_mod
   !
   use rmn_fst98
   use runtimeInfo_mod
+  use message_mod
 
   implicit none
 
@@ -15,6 +16,7 @@ module sfcoa_mod
 
   ! Public routines
   public :: sfcoa_sfcsta
+  public :: sfcoa_deepsoiltemperature
 
 contains
 
@@ -636,5 +638,419 @@ contains
     STOP
 
   end subroutine sfcoa_sfcsta
+
+  !--------------------------------------------------------------------------
+  ! sfcoa_deepsoiltemperature
+  !--------------------------------------------------------------------------
+  subroutine sfcoa_deepsoiltemperature(tsAnal, deepSoilTemperature, cetiket)
+    !
+    !AUTHOR   - B. BRASNETT -  JULY 92
+    !
+    !REVISED:   B. BRASNETT - JUNE 1998  YEAR 2000 COMPATIBILITY
+    !
+    !PURPOSE  - COMPUTES THE DEEP SOIL TEMPERATURE USING THE
+    !           FORMULA: NEW TP = 0.80*OLD TP + 0.20* CURRENT TS
+    !
+    implicit none
+
+    ! Arguments:
+    CHARACTER(len=*), intent(in) :: tsAnal ! file containing the latest TS analysis
+    CHARACTER(len=*), intent(in) :: deepSoilTemperature ! file containing the deep soil temperature analyses (will be updated)
+    CHARACTER(len=*), intent(in) :: cetiket ! Etiket used to write the field in the file 'deepSoilTemperature'
+
+    ! Constants
+    integer, parameter :: DATYPR = 1
+    integer, parameter :: NPACK = -16
+    real(4), parameter :: WEIGHT = 0.20
+
+    ! Locals:
+    INTEGER HOUR,YEAR,J,K
+    INTEGER IUOAS,IUTS
+    INTEGER IER,IP1,IP2,IP3,IREC,NIA,NJA,NKA,NTOT
+    INTEGER NI,NJ,NK,NPAS,DEET,IDATE,NBITS,DATYP,IG1,IG2,IG3,IG4
+    INTEGER SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3
+    INTEGER NHRS,I,ADATE,ADEET,ANPAS,ANBITS,ADATYP,IG1A,IG2A,IG3A,IG4A
+    INTEGER IRECTMP,DATEMP,IP3TS,KHEM,VDIR,NLAT,NLATH,NLONG
+    INTEGER TOT,IG3TS,IG4TS,NIO,NJO,NKO,LL,MM
+    INTEGER RDATTS,RTIMTS,RDATTP,RTIMTP
+    INTEGER PDATE(14)
+    REAL(8) :: XNHRS
+    REAL, allocatable :: LA(:),LO(:),WRK1(:),WRK2(:),ANAL(:)
+    REAL, allocatable :: NEWTP(:),OLDTP(:)
+    CHARACTER(len=12) :: CETIK, CETIKA
+    CHARACTER(len=1)  :: CTYP,CGTP,CTYPA,CGTPA,CTSGTYP
+    CHARACTER(len=4)  :: CNAME,CSEARCH
+
+    IUTS = 0
+    IER = FNOM(IUTS,tsAnal,'RND',0)
+    IUOAS = 0
+    IER = FNOM(IUOAS,deepSoilTemperature,'RND',0)
+    !
+    !_____OPEN STANDARD FILES
+    !
+    IER = FSTOUV(IUTS,'RND')
+    IER = FSTOUV(IUOAS,'RND')
+    !
+    !_____FIND THE MOST RECENT SURFACE TEMPERATURE ANALYSIS
+    !
+    IREC = FSTINF(IUTS,NI,NJ,NK,-1,' ',-1,-1,-1,'A','TS')
+    IF (IREC .LT. 0) THEN
+      IER = FSTFRM (IUOAS)
+      IER = FSTFRM (IUTS)
+      call rti_abort(' TS FIELD NOT FOUND IN FILE ' // trim(tsAnal))
+    ELSE
+      IER = FSTPRM(IREC,IDATE,DEET,NPAS,NI,NJ,NK,NBITS,DATYP,IP1,IP2,                 &
+           IP3,CTYP,CNAME,CETIK,CGTP,IG1,IG2,IG3,IG4,SWA,LNG,                 &
+           DLTF,UBC,EXT1,EXT2,EXT3)
+      IP3TS = IP3
+      !
+      !_______NOW WRITE AN INFORMATIVE MESSAGE AND READ THE SURFACE TEMPERATURE
+      !       ANALYSIS
+      !
+      CALL NEWDATE(IDATE,RDATTS,RTIMTS,-3)
+      YEAR = RDATTS/10000
+      HOUR = RTIMTS/10000
+      PDATE(14) = IDATE
+      CALL DATMGP(PDATE)
+      WRITE(6,620)PDATE(7),PDATE(8),PDATE(9),YEAR,HOUR
+620   FORMAT('-CALCULATING DEEP SOIL TEMPERATURE FOR',3A4,', ',I4,', ',I4.4,'GMT.')
+      allocate(ANAL(NI*NJ))
+      allocate(WRK1(NI*NJ))
+      allocate(WRK2(NI*NJ))
+      IER = FSTLIR(ANAL,IUTS,NI,NJ,NK,IDATE,CETIK,IP1,IP2,IP3,CTYP,CNAME)
+      IF (CGTP .EQ. 'G') THEN
+        !
+        !_________GET THE LATITUDES AND LONGITUDES OF THE SURFACE TEMP'S GLOBAL
+        !         GAUSSIAN GRID
+        !
+        KHEM = IG1
+        VDIR = IG2
+        NLAT = NJ
+        NLATH = NJ/2
+        NLONG = NI
+        CTSGTYP = CGTP
+        IG3TS = IG3
+        IG4TS = IG4
+        allocate(LA(NI*NJ))
+        allocate(LO(NI*NJ))
+        CALL GRGG(LA,LO,NI,NLAT,WRK1,KHEM)
+        ! Ensure TOT equals number of gridpoints (NI*NJ) — was missing
+        TOT = NI * NJ
+        !
+        DO I=1, TOT
+          WRK2(I) = ANAL(I)
+        end DO
+        deallocate(WRK1)
+        deallocate(LA)
+        deallocate(LO)
+        !
+        !_________NOW LOOK FOR THE LATEST DEEP SOIL TEMPERATURE ANALYSIS
+        !
+        IREC = FSTINF(IUOAS,NIA,NJA,NKA,-1,' ',-1,-1,-1,'A','TP')
+        IF (IREC .LT. 0) THEN
+          WRITE(6,630) tsAnal
+630       FORMAT(' TP FIELD NOT FOUND IN FILE ',A78)
+          WRITE(6,695)
+          IER = FSTECR(ANAL,WRK2,NPACK,IUOAS,IDATE,DEET,NPAS,NI,                      &
+               NJ,NK,IP1,IP2,IP3TS,'A','TP',CETIKET,CGTP,                     &
+               IG1,IG2,IG3,IG4,DATYPR,.TRUE.)
+        ELSE
+          IER = FSTPRM(IREC,ADATE,ADEET,ANPAS,NIA,NJA,NKA,ANBITS,                     &
+               ADATYP,IP1,IP2,IP3,CTYPA,CNAME,CETIKA,CGTPA,                     &
+               IG1A,IG2A,IG3A,IG4A,SWA,LNG,DLTF,UBC,EXT1,                     &
+               EXT2,EXT3)
+40        CONTINUE
+          IRECTMP = FSTSUI(IUOAS,NIA,NJA,NKA)
+          IF (IRECTMP .GE. 0) THEN
+            IER = FSTPRM(IRECTMP,DATEMP,ADEET,ANPAS,NIA,NJA,NKA,                      &
+                 ANBITS,ADATYP,IP1,IP2,IP3,CTYPA,CNAME,                       &
+                 CETIKA,CGTPA,IG1A,IG2A,IG3A,IG4A,SWA,LNG,                    &
+                 DLTF,UBC,EXT1,EXT2,EXT3)
+            CALL DIFDATR(ADATE,DATEMP,XNHRS)
+            NHRS = NINT(XNHRS)
+            IF (NHRS .LT. 0) THEN
+              IREC = IRECTMP
+              ADATE = DATEMP
+            ENDIF
+            GO TO 40
+          ENDIF
+          IER = FSTPRM(IREC,ADATE,ADEET,ANPAS,NIA,NJA,NKA,ANBITS,                     &
+               ADATYP,IP1,IP2,IP3,CTYPA,CNAME,CETIKA,CGTPA,                   &
+               IG1A,IG2A,IG3A,IG4A,SWA,LNG,DLTF,UBC,EXT1,                     &
+               EXT2,EXT3)
+          !
+          !___________CHECK TO SEE IF GRIDS MATCH
+          !
+          IF (CGTPA .EQ. CTSGTYP .AND. IG1A .EQ. KHEM  .AND.                          &
+               IG2A .EQ. VDIR    .AND. IG3A .EQ. IG3TS .AND.                          &
+               IG4A .EQ. IG4TS   .AND.  NIA .EQ. NLONG .AND.                          &
+               NJA .EQ. NLAT)       THEN
+            !
+            !_____________CHECK TO SEE IF THIS SURFACE TEMPERATURE FIELD HAS ALREADY
+            !             BEEN ADDED TO THE DEEP SOIL TEMPERATURE FIELD.
+            !             IF IT HAS, DO NOT ADD IT.
+            !
+            CALL DIFDATR(IDATE,ADATE,XNHRS)
+            NHRS = NINT(XNHRS)
+            WRITE(6,640) NHRS
+640         FORMAT(' THE DATE OF THE MOST RECENT TS ANALYSIS ',                       &
+                 'DIFFERS FROM THE DATE OF',/,' THE MOST RECENT ',                  &
+                 'TP ANALYSIS BY',I3,' HOURS.')
+            IF (NHRS .LE. 0) THEN
+              CALL NEWDATE(IDATE,RDATTS,RTIMTS,-3)
+              CALL NEWDATE(ADATE,RDATTP,RTIMTP,-3)
+              RDATTS = RDATTS*100 + RTIMTS/1000000
+              RDATTP = RDATTP*100 + RTIMTP/1000000
+              WRITE(6,650)RDATTS,RDATTP
+650           FORMAT(' FIELD APPEARS TO HAVE BEEN ADDED ONCE ',                       &
+                   'ALREADY.'/,' TS DATE=',I10,', TP DATE=',I10)
+            ELSE
+              NTOT = NI*NJ*NK
+              allocate(OLDTP(NTOT))
+              allocate(NEWTP(NTOT))
+              IER = FSTLIR(OLDTP,IUOAS,NI,NJ,NK,ADATE,CETIKA,IP1,                     &
+                   IP2,IP3,'A','TP')
+              DO I=1,NTOT
+                NEWTP(I) = (1. - WEIGHT)*OLDTP(I) + WEIGHT*ANAL(I)
+              end DO
+              !
+              !_______________ERASE (OLD) TP ANALYSIS HAVING THE SAME IP1,IP2, AND IP3
+              !               ATTRIBUTES BUT NOT NECESSARILY THE SAME ETIKET OR
+              !               RESOLUTION
+              !
+              IREC = FSTINF(IUOAS,NIO,NJO,NKO,-1,' ',IP1,IP2,IP3TS,                   &
+                   'A','TP')
+              IF (IREC .GE. 0) IER = FSTEFF(IREC)
+              IER = FSTECR(NEWTP,WRK2,NPACK,IUOAS,IDATE,DEET,NPAS,NI,                 &
+                   NJ,NK,IP1,IP2,IP3TS,'A','TP',CETIKET,CGTP,                 &
+                   IG1,IG2,IG3,IG4,DATYPR,.TRUE.)
+              deallocate(OLDTP)
+              deallocate(NEWTP)
+            ENDIF
+          ELSE
+            WRITE(6,660)CGTPA,IG1A,IG2A,IG3A,IG4A,NIA,NJA,NKA
+660         FORMAT(' TP NOT ON THE SAME GRID AS TS. ABORTING.',/,                     &
+                 ' CGTPTP=',A1,', IG1TP=',I5,', IG2TP=',I5,                         &
+                 ', IG3TP=',I5,', IG4TP=',I5,', NITP=',I4,                          &
+                 ', NJTP=',I4,', NKTP=',I4)
+            IER = FSTFRM (IUOAS)
+            IER = FSTFRM (IUTS)
+            call rti_abort('sfcoa_deepsoiltemperature: abort!')
+          ENDIF
+        ENDIF
+      ELSEIF (CGTP .EQ. 'Z') THEN
+        NTOT = NI*NJ
+        !
+        !_________REGIONAL MODE
+        !
+        CSEARCH = '>>'
+        IREC = FSTINF(IUOAS,I,J,K,-1,' ',-1,-1,-1,' ',CSEARCH)
+        IF (IREC .LT. 0) THEN
+          IER = FSTFRM (IUOAS)
+          IER = FSTFRM (IUTS)
+          call rti_abort('sfcoa_deepsoiltemperature: RECORD ' // trim(CSEARCH) // ' NOT FOUND ON FILE NUMBER ' // str(IUOAS))
+        ENDIF
+        IF (I .NE. NI) THEN
+          IER = FSTFRM (IUOAS)
+          IER = FSTFRM (IUTS)
+          call rti_abort('sfcoa_deepsoiltemperature: DIMENSION OF RECORD ' // trim(CSEARCH) // ' INCONSISTENT WITH DIMENSION OF TS FIELD.')
+        ENDIF
+        LL = I
+        CSEARCH = '^^'
+        IREC = FSTINF(IUOAS,I,J,K,-1,' ',-1,-1,-1,' ',CSEARCH)
+        IF (IREC .LT. 0) THEN
+          IER = FSTFRM (IUOAS)
+          IER = FSTFRM (IUTS)
+          call rti_abort('sfcoa_deepsoiltemperature: RECORD ' // trim(CSEARCH) // ' NOT FOUND ON FILE NUMBER ' // str(IUOAS))
+        ENDIF
+        IF (J .NE. NJ) THEN
+          IER = FSTFRM (IUOAS)
+          IER = FSTFRM (IUTS)
+          call rti_abort('sfcoa_deepsoiltemperature: DIMENSION OF RECORD ' // trim(CSEARCH) // ' INCONSISTENT WITH DIMENSION OF TS FIELD.')
+        ENDIF
+        MM = J
+        !
+        DO I=1, NTOT
+          WRK2(I) = ANAL(I)
+        end DO
+        deallocate(WRK1)
+        !
+        !_________NOW LOOK FOR THE LATEST DEEP SOIL TEMPERATURE ANALYSIS
+        !
+        IREC = FSTINF(IUOAS,NIA,NJA,NKA,-1,' ',-1,-1,-1,'A','TP')
+        IF (IREC .LT. 0) THEN
+          WRITE(6,630) tsAnal
+          WRITE(6,695)
+          IER = FSTECR(ANAL,WRK2,NPACK,IUOAS,IDATE,DEET,NPAS,NI,                      &
+               NJ,NK,IP1,IP2,IP3TS,'A','TP',CETIKET,CGTP,                     &
+               IG1,IG2,IG3,IG4,DATYPR,.TRUE.)
+        ELSE
+          IER = FSTPRM(IREC,ADATE,ADEET,ANPAS,NIA,NJA,NKA,ANBITS,                     &
+               ADATYP,IP1,IP2,IP3,CTYPA,CNAME,CETIKA,CGTPA,                     &
+               IG1A,IG2A,IG3A,IG4A,SWA,LNG,DLTF,UBC,EXT1,                     &
+               EXT2,EXT3)
+80        CONTINUE
+          IRECTMP = FSTSUI(IUOAS,NIA,NJA,NKA)
+          IF (IRECTMP .GE. 0) THEN
+            IER = FSTPRM(IRECTMP,DATEMP,ADEET,ANPAS,NIA,NJA,NKA,                      &
+                 ANBITS,ADATYP,IP1,IP2,IP3,CTYPA,CNAME,                       &
+                 CETIKA,CGTPA,IG1A,IG2A,IG3A,IG4A,SWA,LNG,                    &
+                 DLTF,UBC,EXT1,EXT2,EXT3)
+            CALL DIFDATR(ADATE,DATEMP,XNHRS)
+            NHRS = NINT(XNHRS)
+            IF (NHRS .LT. 0) THEN
+              IREC = IRECTMP
+              ADATE = DATEMP
+            ENDIF
+            GO TO 80
+          ENDIF
+          IER = FSTPRM(IREC,ADATE,ADEET,ANPAS,NIA,NJA,NKA,ANBITS,                     &
+               ADATYP,IP1,IP2,IP3,CTYPA,CNAME,CETIKA,CGTPA,                   &
+               IG1A,IG2A,IG3A,IG4A,SWA,LNG,DLTF,UBC,EXT1,                     &
+               EXT2,EXT3)
+          !
+          !___________CHECK TO SEE IF GRIDS MATCH
+          !
+          IF (CGTPA .EQ. CGTP .AND. IG1A .EQ. IG1 .AND. IG2A .EQ. IG2                 &
+               .AND. IG3A .EQ. IG3 .AND. IG4A .EQ. IG4                 &
+               .AND. NIA .EQ. NI .AND. NJA .EQ. NJ) THEN
+            !
+            !_____________CHECK TO SEE IF THIS SURFACE TEMPERATURE FIELD HAS ALREADY
+            !             BEEN ADDED TO THE DEEP SOIL TEMPERATURE FIELD.
+            !             IF IT HAS, DO NOT ADD IT.
+            !
+            CALL DIFDATR(IDATE,ADATE,XNHRS)
+            NHRS = NINT(XNHRS)
+            WRITE(6,640) NHRS
+            IF (NHRS .LE. 0) THEN
+              CALL NEWDATE(IDATE,RDATTS,RTIMTS,-3)
+              CALL NEWDATE(ADATE,RDATTP,RTIMTP,-3)
+              RDATTS = RDATTS*100 + RTIMTS/1000000
+              RDATTP = RDATTP*100 + RTIMTP/1000000
+              WRITE(6,650)RDATTS,RDATTP
+            ELSE
+              allocate(NEWTP(NTOT))
+              allocate(OLDTP(NTOT))
+              IER = FSTLIR(OLDTP,IUOAS,NIA,NJA,NKA,ADATE,CETIKA,IP1,                  &
+                   IP2,IP3,'A','TP')
+              DO I=1,NTOT
+                NEWTP(I) = (1. - WEIGHT)*OLDTP(I) + WEIGHT*ANAL(I)
+              end DO
+              deallocate(OLDTP)
+              !
+              !_______________ERASE (OLD) TP ANALYSIS HAVING THE SAME IP1,IP2, AND IP3
+              !               ATTRIBUTES BUT NOT NECESSARILY THE SAME ETIKET OR
+              !               RESOLUTION
+              !
+              IREC = FSTINF(IUOAS,NIO,NJO,NKO,-1,' ',IP1,IP2,IP3TS,                   &
+                   'A','TP')
+              IF (IREC .GE. 0) IER = FSTEFF(IREC)
+              IER = FSTECR(NEWTP,WRK2,NPACK,IUOAS,IDATE,DEET,NPAS,NI,                 &
+                   NJ,NK,IP1,IP2,IP3TS,'A','TP',CETIKET,CGTP,                 &
+                   IG1,IG2,IG3,IG4,DATYPR,.TRUE.)
+              deallocate(NEWTP)
+            ENDIF
+          ELSE
+            WRITE(6,660)CGTPA,IG1A,IG2A,IG3A,IG4A,NIA,NJA,NKA
+            IER = FSTFRM (IUOAS)
+            IER = FSTFRM (IUTS)
+            call rti_abort('sfcoa_deepsoiltemperature: abort!')
+          ENDIF
+        ENDIF
+      ENDIF
+      deallocate(ANAL)
+      deallocate(WRK2)
+    ENDIF
+
+    !
+    !___CLOSE ALL STANDARD FILES
+    !
+    IER = FSTFRM (IUOAS)
+    IER = FSTFRM (IUTS)
+
+600 FORMAT(' A TOTAL OF',I4,' RECORDS HAVE BEEN FOUND ON FILE ',A78)
+670 FORMAT(' RECORD ',A4,' NOT FOUND ON FILE NUMBER',I4)
+680 FORMAT(' DIMENSION OF RECORD ',A4,' INCONSISTENT WITH DIMENSION',                 &
+         ' OF TS FIELD.')
+695 FORMAT(' WRITING THE CURRENT SURFACE TEMPERATURE ANALYSIS AS THE',                &
+         ' NEW DEEP SOIL TEMPERATURE ANALYSIS')
+
+  end subroutine sfcoa_deepsoiltemperature
+
+!--------------------------------------------------------------------------
+! grgg (private)
+!--------------------------------------------------------------------------
+      SUBROUTINE GRGG(XLAT,XLON,NI,NJ,ROOTS,MODE)
+!
+!AUTEUR   - M. VALIN  -  JAN 82
+!
+!REVISION 001  C. THIBEAULT  -  MARS 83   CONVERSION AU CODE CRAY
+!
+!OBJET(GRGG)
+!         - CALCULE LA LATITUDE ET LA LONGITUDE DE CHACUN
+!           DES POINTS D'UNE GRILLE GAUSSIENNE.
+!
+!
+!APPEL    - CALL GRGG(XLAT,XLON,NI,NJ,ROOTS,MODE)
+!
+!ARGUMENTS
+!   OUT   - XLAT  - CHAMP DE LATITUDES (NI,NJ). (NIVEAU 1 OU 2)
+!   OUT   - XLON  - CHAMP DE LONGITUDES (NI,NJ). (NIVEAU 1 OU 2)
+!   IN    - NI    - NOMBRE DE POINTS PAR CERCLE DE LATITUDE.
+!   IN    - NJ    - NOMBRE DE CERCLES DE LONGITUDE.
+!   OUT   - ROOTS - TABLE SERVANT A CALCULER LES RACINES DES
+!                   POLYNOMES DE LEGENDRE SERVANT A DEFINIR
+!                   LA LATITUDE DES NOEUDS DE LA GRILLE GAUSSIENNE.
+!   IN    - MODE  - SORTE DE GRILLE UTILISEE
+!                   = 0, GLOBALE
+!                   = 1, NORD
+!                   = 2, SUD
+!
+!------------------------------------------------------------------------
+
+    implicit none
+
+    ! Arguments:
+    integer, intent(in)  :: ni
+    integer, intent(in)  :: nj
+    REAL(4), intent(out) :: XLAT(NI,NJ)
+    REAL(4), intent(out) :: XLON(NI,NJ)
+    REAL(4), intent(out) :: ROOTS(NJ)
+    integer, intent(in)  :: mode
+
+    ! Constants
+    INTEGER, parameter :: GLOBAL = 0
+    INTEGER, parameter :: NORTH  = 1
+    INTEGER, parameter :: NORD   = 1
+    INTEGER, parameter :: SOUTH  = 2
+    INTEGER, parameter :: SUD    = 2
+!
+! RDTODG = 180/PIE, DGTORD = PIE/180
+
+    real(4), parameter :: PIE = 3.1415926535898
+    real(4), parameter :: RDTODG = 57.295779513082
+    real(4), parameter :: DGTORD = 1.7453292519943E-2
+
+    ! Locals:
+    integer :: npoly, i, j
+    real(4) :: dlon, xla
+
+    DLON = 360. / NI
+    NPOLY = NJ
+    IF (MODE.NE. GLOBAL) THEN
+      NPOLY = NJ*2
+    ENDIF
+    CALL DGAUSS(NPOLY,ROOTS,MODE)
+    DO J=1,NJ
+      XLA = 90. - RDTODG * ACOS(ROOTS(NJ+1-J))
+      DO I=1,NI
+        XLAT(I,J) = XLA
+        XLON(I,J) = (I-1) * DLON
+      end DO
+    endDO
+
+  end SUBROUTINE GRGG
+
+
 
 end module sfcoa_mod
