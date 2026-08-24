@@ -281,7 +281,8 @@ list_of_files_to_keep=
 status=0
 if [[   "${SEQ_NODE}" =~ ^/Tests/sfcoa        && \
       ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/sfcsta && \
-      ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/tdeep ]]; then
+      ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/tdeep  && \
+      ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/tscreen ]]; then
 
     programName=$(echo ${SEQ_NODE%%/UnitTest/[^/]*} | cut -d/ -f4)
     case "${programName}" in
@@ -408,9 +409,6 @@ if [[   "${SEQ_NODE}" =~ ^/Tests/sfcoa        && \
                 args="-IFRESI tmp5 -IMTRIL stdtril -IWOBRS obrs -IFERAN xyxyxy \
                       -OMANAL anal -OMRESI residuals -AJURAD NON -FILTRE NON -CETKANL G2REL100"
             fi
-            ;;
-        tscreen)
-            args="-ixsm1 derisfc -oxder screened -oxrej rejects -imclim climato -deltaz 400"
             ;;
         sno1gs)
             if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/global/snow ]]; then

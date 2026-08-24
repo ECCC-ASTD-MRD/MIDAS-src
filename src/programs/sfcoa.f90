@@ -73,6 +73,7 @@ program midas_sfcoa
   !========================= ====================== =============================================================
   ! ``sfcoa``                ``namSFCsta``          Input and output file names
   !                          ``namSFCtdeep``
+  !                          ``namSFCtopoFilter``
   !
   !                                                 Some parameters for the pseudo-analysis procedure.
   !                                                 The defaults are the values used in assimilation systems
@@ -112,6 +113,8 @@ program midas_sfcoa
     call sfcsta
   else if (utl_isNamelistPresent('namSFCtdeep', './flnml')) then
     call tdeep
+  else if (utl_isNamelistPresent('namSFCtopoFilter', './flnml')) then
+    call topographyFilter
   else
     call rti_abort('midas-sfcoa: Did not find any known namelist in flnml')
   end if
@@ -182,5 +185,40 @@ contains
   call sfcoa_deepSoilTemperature(tsAnal, deepSoilTemperature, etiket)
 
   end subroutine tdeep
+
+  subroutine topographyFilter
+
+  integer :: ierr ! variable to store the output status when reading the namelist
+
+  ! Namelist variables
+  character(len=fileNameLength) :: derisfc ! input observations
+  character(len=fileNameLength) :: filteredObs ! observations accepted by the topography filter
+  character(len=fileNameLength) :: rejects ! observations rejected by the topography filter
+  character(len=fileNameLength) :: climato ! topography and land-sea mask on a global gaussian grid
+  real(4) :: deltaZ ! allowed diffrence in elevation between the station and the topography in meters
+  logical :: qdribu ! include drifters in the arctic ocean
+  namelist /namSFCtopoFilter/ derisfc, filteredObs, rejects, climato, deltaZ, qdribu
+
+  !- Read the namelist for sfcoa program (if it exists)
+  ! set default values for the namelist variables
+  derisfc = 'derisfc'
+  filteredObs = 'screened'
+  rejects = 'rejects'
+  climato = 'climato'
+  deltaZ = 400
+  qdribu = .false.
+  if (utl_isNamelistPresent('namSFCtopoFilter', './flnml')) then
+    call rti_tmg_start(181,'low-level--readNML')
+    read(utl_flnml, nml = namSFCtopoFilter, iostat = ierr)
+    if (ierr /= 0) call rti_abort('midas-sfcoa: Error reading namelist namSFCtopoFilter')
+    if (mmpi_myid == 0) write(*,nml = namSFCtopoFilter)
+    call rti_tmg_stop(181)
+  else
+    call rti_abort('midas-sfcoa: Namelist namSFCtopoFilter not present in file ''flnml''')
+  end if
+
+  call sfcoa_topographyFilter(derisfc, filteredObs, rejects, climato, deltaZ, qdribu)
+
+end subroutine topographyFilter
 
 end program midas_sfcoa

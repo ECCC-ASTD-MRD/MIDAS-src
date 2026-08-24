@@ -1,1 +1,7 @@
-This is an temporary empty file to make happy the 'UnitTest' maestro module
+ &namSFCTopoFilter
+  derisfc = 'derisfc'
+  filteredObs = 'screened'
+  rejects = 'rejects'
+  climato = 'climato'
+  deltaZ = 400.0
+/

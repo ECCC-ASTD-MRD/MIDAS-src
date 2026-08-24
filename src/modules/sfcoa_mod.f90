@@ -17,6 +17,7 @@ module sfcoa_mod
   ! Public routines
   public :: sfcoa_sfcsta
   public :: sfcoa_deepsoiltemperature
+  public :: sfcoa_topographyFilter
 
 contains
 
@@ -1051,6 +1052,351 @@ contains
 
   end SUBROUTINE GRGG
 
+  !--------------------------------------------------------------------------
+  ! sfcoa_topographyFilter
+  !--------------------------------------------------------------------------
+  subroutine sfcoa_topographyFilter(derisfc, filteredObs, rejects, climato, deltaZ, qdribu)
+    !
+    !AUTHOR   - B. BRASNETT -  MAY 1997
+    !
+    !PURPOSE - ELIMINATES TEMPERATURE REPORTS FROM STATIONS THAT ARE MORE
+    !          THAN 400M FROM THE GRIDDED TOPOGRAPHY
+    !
 
+    implicit none
+
+    ! Arguments:
+    character(len=*), intent(in) :: derisfc ! input observations
+    character(len=*), intent(in) :: filteredObs ! observations accepted by the topography filter
+    character(len=*), intent(in) :: rejects ! observations rejected by the topography filter
+    character(len=*), intent(in) :: climato ! topography and land-sea mask on a global gaussian grid
+    real(4),          intent(in) :: deltaZ  ! allowed diffrence in elevation between the station and the topography in meters
+    logical,          intent(in) :: qdribu  ! include drifters in the arctic ocean
+
+    ! Constants
+    integer, parameter :: LNMX  = 10000
+    integer, parameter :: NPACK = -16
+    integer, parameter :: DATYPR = 1
+
+    ! Locals:
+    INTEGER BURPREC(LNMX)
+    INTEGER IUSM1,IUSMOUT,IUREJ
+    INTEGER IUCLIM,IER,NI,NJ,NK,IREC
+    INTEGER NPAS,LEVEL
+    INTEGER CVALID,CTIME,G1CL,G2CL,G3CL,G4CL
+    INTEGER IP2,IP3,NIC,NJC,NKC
+    INTEGER NBITS,TOTOUT,ITOTC
+    INTEGER KSYM
+    INTEGER DATYP,EXT1,EXT2,EXT3,SWA,UBC,LNG,DLTF
+    INTEGER TEMPS,GFLGS,RUNN,NBLK,SUP,XAUX,NXAUX,NSUP,NSTNS,HANDLE
+    INTEGER IDTYP,LATI,LONG,DX,DY,ELEVATN,DRCV,OARS,YMD,GDGEM
+    LOGICAL QREG
+    CHARACTER(len=9) :: STNID
+    CHARACTER(len=12) :: CETIKCL
+    CHARACTER(len=8) :: CSTATUS
+    CHARACTER(len=4) :: CNOMC
+    CHARACTER(len=1) :: CTYPCL,CGTPCL
+    REAL, allocatable :: ELEV(:),LAT(:),LON(:),MEFLD(:)
+
+    ! Externals:
+    integer, external :: EZQKDEF,GDLLSVAL,EZSETVAL,EZSETOPT
+    integer, external :: MRFOPC,MRFLOC,MRFGET,MRBHDR,MRFOPN,MRFCLS,NUMBLKS
+
+    KSYM = 1
+    QREG = .FALSE.
+    CSTATUS='OK'
+
+    IUSM1 = 0
+    IER = FNOM(IUSM1,derisfc,'RND',0)
+    IUSMOUT = 0
+    IER = FNOM(IUSMOUT,filteredObs,'RND',0)
+    IUREJ = 0
+    IER = FNOM(IUREJ,rejects,'RND',0)
+    IUCLIM = 0
+    IER = FNOM(IUCLIM,climato,'RND+OLD+R/O',0)
+
+    IF (QDRIBU) WRITE(6,600)
+600 FORMAT('INCLUDING TEMPERATURES FROM DRIFTERS IN THE ARCTIC OCEAN')
+
+    !
+    !_____OUVERTURE DES FICHIERS
+    !
+    IER = FSTOUV(IUCLIM,'RND')
+    WRITE(6,630) IER,climato
+    !
+    !_____OPEN THE INPUT DERIVATE
+    !
+    IER = NUMBLKS(IUSM1)
+    IF (IER .EQ. 0 ) THEN
+      WRITE(6,640)
+640   FORMAT(' NO RECORDS FOUND ON DERIVATE FILE #1.')
+      CSTATUS = 'NODATA'
+      TOTOUT = 0
+    ELSE
+      TOTOUT = MRFOPN(IUSM1, 'READ')
+      WRITE(6,635)TOTOUT,derisfc
+635   FORMAT(' THERE ARE',I6,' RECORDS ON ',A98)
+    ENDIF
+    !
+    !_____NOW READ THE LATS AND LONGS OF ALL OBSERVATIONS IN THE DERIVATE FILE
+    !
+    IF (TOTOUT .NE. 0) THEN
+      allocate(LAT(TOTOUT))
+      allocate(LON(TOTOUT))
+      allocate(ELEV(TOTOUT))
+      BURPREC(1) = LNMX
+      NSUP   = 0
+      NXAUX  = 0
+      IER = MRFOPC('MSGLVL','WARNING')
+      HANDLE = 0
+      NSTNS = 0
+10    HANDLE = MRFLOC(IUSM1,HANDLE,'*********',-1,-1,-1,-1,-1,-1,NSUP)
+      IF (HANDLE .GE. 0) THEN
+        IER = MRFGET(HANDLE,BURPREC(1))
+        IER = MRBHDR(BURPREC(1),TEMPS,GFLGS,STNID,IDTYP,LATI,LONG,DX,  &
+                     DY,ELEVATN,DRCV,YMD,OARS,RUNN,NBLK,SUP,NSUP,XAUX, &
+                     NXAUX)
+        IF (STNID(1:2) .NE. '>>') THEN
+          NSTNS = NSTNS + 1
+          LAT(NSTNS) = 0.01*real(LATI - 9000)
+          LON(NSTNS) = 0.01*real(LONG)
+        ENDIF
+        GO TO 10
+      ENDIF
+      TOTOUT = NSTNS
+    ENDIF
+    IF (TOTOUT .NE. 0) THEN
+      !
+      !_______LOOK FOR TOPOGRAPHY FIELD AND VERIFY THAT GRID IS ACCEPTABLE
+      !
+      IREC = FSTINF(IUCLIM,NI,NJ,NK,-1,' ',-1,-1,-1,' ','ME')
+      IF (IREC .LT. 0) THEN
+        IER = FSTFRM (IUCLIM)
+        call rti_abort('sfcoa_topographyFilter: WARNING, NO FIELDS FOUND OF CORRECT TYPE AND/OR VALID in ' // trim(climato))
+      ENDIF
+      IER = FSTPRM(IREC,CTIME,CVALID,NPAS,NIC,NJC,NKC,NBITS,DATYP, &
+                   LEVEL,IP2,IP3,CTYPCL,CNOMC,CETIKCL,CGTPCL,G1CL, &
+                   G2CL,G3CL,G4CL,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+      !
+      !_______ALLOCATE MEMORY AND READ FIELD
+      !
+      ITOTC = NIC*NJC
+      allocate(MEFLD(ITOTC))
+      IER = FSTOPC('MSGLVL','INFORM',0)
+      IER = FSTLIR(MEFLD,IUCLIM,NIC,NJC,NKC,-1,' ',-1,-1,-1,CTYPCL,'ME')
+      !
+      !_______INTERPOLATE THE TOPOGRAPHY TO THE STATIONS (IF ANY)
+      !
+      !_______DEFINE INPUT GRID
+      !
+      GDGEM = EZQKDEF(NIC,NJC,CGTPCL,G1CL,G2CL,G3CL,G4CL,IUCLIM)
+      !
+      !_______FOR GRIDS THAT DO NOT COVER A GLOBAL DOMAIN (GEMLAM)
+      !       SCREEN OUT OBSERVATIONS THAT FALL OUTSIDE THE GRID
+      !
+      IER = EZSETVAL('EXTRAP_VALUE',-99999.)
+      IER = EZSETOPT ('EXTRAP_DEGREE','VALUE')
+      IER = GDLLSVAL(GDGEM,ELEV,MEFLD,LAT,LON,NSTNS)
+      IF (CGTPCL .EQ. 'Z') QREG = .TRUE.
+      deallocate(MEFLD)
+      deallocate(LAT)
+      deallocate(LON)
+      CALL QCTS(TOTOUT,IUSM1,IUSMOUT,BURPREC,LNMX,IUREJ,ELEV,DELTAZ,QDRIBU)
+      deallocate(ELEV)
+    ENDIF
+
+    !
+    !___CLOSE ALL STANDARD FILES
+    !
+    IER = FSTFRM (IUCLIM)
+    !
+630 FORMAT(' A TOTAL OF',I4,' RECORDS HAVE BEEN FOUND ON FILE ',A48)
+
+  end subroutine sfcoa_topographyFilter
+
+  SUBROUTINE QCTS(NUM,IUSMIN,IUSMOUT,BURPREC,LNMX,IUREJ,ELEV,DELTAZ,QDRIBU)
+!
+!AUTHOR: B. BRASNETT  MAY 1997
+!
+!PURPOSE:  CHECKS ELEVATION OF STATIONS REPORTING TEMPERATURE
+!          AND REJECTS THOSE STATIONS MORE THAN 400M FROM THE
+!          MEAN TOPOGRAPHY (ARRAY ELEV)
+!
+!ARGUMENTS:
+!  I   NUM         - NUMBER OF STATIONS ON BURP FILE
+!  I   IUSMIN      - UNIT NUMBER OF INPUT BURP FILE
+!  I   IUSMOUT     - UNIT NUMBER OF OUTPUT BURP FILE
+!  I   BURPREC     - WORK ARRAY
+!  I   LNMX        - LENGTH OF BURPREC
+!  I   IUREJ       - UNIT NUMBER OF REJECT FILE
+!  I   ELEV        - TOPOGRAPHY FIELD INTERPOLATED TO EACH STATION
+!  I   DELTAZ      - ALLOWED DIFFERENCE BETWEEN STATION ELEVATION AND
+!                    TOPOGRAPHY
+!  I   QDRIBU      - INCLUDE TEMPERATURES FROM ARCTIC OCEAN DRIFTERS
+!                    WHEN .TRUE.
+!
+
+    implicit none
+
+    ! Arguments:
+    INTEGER, intent(in) :: NUM ! NUMBER OF STATIONS ON BURP FILE
+    INTEGER, intent(in) :: IUSMIN ! UNIT NUMBER OF INPUT BURP FILE
+    INTEGER, intent(in) :: IUSMOUT ! UNIT NUMBER OF OUTPUT BURP FILE
+    INTEGER, intent(in) :: LNMX ! LENGTH OF BURPREC
+    INTEGER, intent(in) :: IUREJ ! UNIT NUMBER OF REJECT FILE
+    INTEGER, intent(in) :: BURPREC(LNMX) ! WORK ARRAY
+    REAL   , intent(in) :: DELTAZ ! ALLOWED DIFFERENCE BETWEEN STATION ELEVATION AND TOPOGRAPHY
+    REAL   , intent(in) :: ELEV(NUM) ! TOPOGRAPHY FIELD INTERPOLATED TO EACH STATION
+    LOGICAL, intent(in) :: QDRIBU ! INCLUDE TEMPERATURES FROM ARCTIC OCEAN DRIFTERS WHEN .TRUE.
+
+    ! Constants
+    INTEGER, parameter :: MXELM = 32
+    INTEGER, parameter :: MXVAL = 43
+    INTEGER, parameter :: MXBLKS = 8
+    INTEGER, parameter :: DESCTS = 12004
+    INTEGER, parameter :: DESCMK = 212004
+
+    ! Locals:
+    REAL    DBELEV,DIFF,XMSDATA
+    INTEGER NSTN,NSUP,IER,HANDLE,TEMPS,GFLGS,IDTYP,LATI,LONG,DX,DY
+    INTEGER ELEVATN,DRCV,YMD,OARS,RUNN,NBLK,SUP,XAUX,NXAUX,II,CURBLK
+    INTEGER CODDBLK,NELEM,NVALX,NTX,BFAM,BDESC,BTYP,NBIT,BIT0,COUNT
+    INTEGER DATYP,LNAT,LTYP,LSTYP,INDTS,I,UNREP
+    INTEGER MBLKNO,IMKS
+    INTEGER TBVALD(MXELM,MXVAL,MXBLKS),LSELM(MXELM),LISTELE(MXELM)
+    INTEGER MARKER(MXELM*MXVAL*MXBLKS)
+    REAL    BDATA(MXELM*MXVAL*MXBLKS)
+    CHARACTER(len=9) :: STNID
+    LOGICAL QWRITE
+
+    ! Externals:
+    integer, external :: EZQKDEF,GDLLSVAL,EZSETVAL,EZSETOPT
+    integer, external :: MRFOPC,MRFLOC,MRFGET,MRBHDR,MRFDEL,MRBLOC,MRBPRM,MRFCLS
+    integer, external :: MRBXTR,MRBCVT,MRBDCL,MRBTYP,MRFPUT,MRBREP,MRBUPD,MRFOPN,MRFGOR
+
+    !
+    !_____OPEN THE OUTPUT DERIVATE FILE
+    !
+    IER = MRFOPN(IUSMOUT,'CREATE')
+    !
+    !_____OPEN THE REJECT FILE
+    !
+    IER = MRFOPN(IUREJ, 'CREATE')
+    !
+    COUNT = 0
+    UNREP = 0
+    NSTN = 0
+    NSUP   = 0
+    NXAUX  = 0
+    IER = MRFOPC('MSGLVL','WARNING')
+    HANDLE = 0
+    XMSDATA = 0.
+    IER     = MRFGOR('MISSING',XMSDATA)
+10  HANDLE = MRFLOC(IUSMIN,HANDLE,'*********',-1,-1,-1,-1,-1,-1,NSUP)
+    IF (HANDLE .GE. 0) THEN
+      IER = MRFGET(HANDLE,BURPREC)
+      IER = MRBHDR(BURPREC,TEMPS,GFLGS,STNID,IDTYP,LATI,LONG,DX,                      &
+           DY,ELEVATN,DRCV,YMD,OARS,RUNN,NBLK,SUP,NSUP,XAUX,                  &
+           NXAUX)
+      IF (STNID(1:2) .NE. '>>') THEN
+        INDTS = -1
+        DO II=1,NBLK
+          CURBLK = II - 1
+          CODDBLK = MRBLOC(BURPREC,-1,-1,-1,CURBLK)
+          IER = MRBPRM(BURPREC,CODDBLK,NELEM,NVALX,NTX,BFAM,BDESC,                    &
+               BTYP,NBIT,BIT0,DATYP)
+          IER = MRBTYP(LNAT,LTYP,LSTYP,BTYP)
+          DO I = 1,MXELM
+            LISTELE(I) = -1
+          end DO
+          !
+          !_________EXTRACT OBSERVATIONAL DATA
+          !
+          IER = MRBXTR(BURPREC,CODDBLK,LSELM,TBVALD(1,1,1))
+          IER = MRBCVT(LSELM,TBVALD,BDATA,NELEM,NVALX,NTX,0)
+          IER = MRBDCL(LSELM,LISTELE,NELEM)
+          DO I=1,NELEM
+            IF (LISTELE(I) .EQ. DESCTS) THEN
+              INDTS = I
+              IMKS = NINT(BDATA(INDTS))
+            ENDIF
+            IF (LISTELE(I) .EQ. DESCMK) MBLKNO = CODDBLK
+          end DO
+        end DO
+        !
+        NSTN = NSTN + 1
+        !
+        !_________SCREEN OUT MARITIME STATIONS AND STATIONS NOT REPORTING
+        !         TEMPERATURE EXCEPT DRIFTERS ON ICE PACK OF ARCTIC OCEAN
+        !
+        ! Note from Andre Plante dec 2014
+        ! nint(xmsdata) produces a floating invalid on intel compiler which is ok
+        ! since the missing value is 1.0e+30. One cannot take the nint of this number.
+        ! The intent of the programer here was to check if IMKS is not equals to XMSDATA
+        ! To do this we float IMKS and test if the absolute difference with XMSDATA is
+        ! grather the smallest value of the type of XMSDATA (function  epsilon(XMSDATA))
+        ! Origibal code:
+        ! IF ( INDTS .NE. -1 .AND. IMKS .NE. NINT(XMSDATA) .AND.                       &
+        !
+        ! Encode mieux
+        ! IMKS .NE. NINT(XMSDATA) est toujours vrai car un entier de peut pas egale 1 e+30
+        ! Donc
+        ! IF ( INDTS .NE. -1 .AND. .true. .AND.                       &
+        ! Plus simplement
+        ! IF ( INDTS .NE. -1 .AND.                       &
+
+        !           IF ( INDTS .NE. -1 .AND. ( abs(float(IMKS) - XMSDATA) > epsilon(XMSDATA) ) .AND.                       &
+        IF ( INDTS .NE. -1 .AND.                      &
+             IDTYP .NE. 13 .AND. IDTYP .NE. 147 .AND.                                &
+             ELEV(NSTN) .GT. -99900.) THEN
+          QWRITE = .FALSE.
+          IF (IDTYP .EQ. 18) THEN
+            IF (QDRIBU .AND. LATI .GT. 15000) QWRITE = .TRUE.
+          ELSE
+            QWRITE = .TRUE.
+          ENDIF
+          !          IF (.NOT. (INDTS .EQ. -1 .OR. IMKS .EQ. NINT(XMSDATA) .OR.
+          !     1       IDTYP .EQ. 13 .OR. IDTYP .EQ. 18 .OR. IDTYP .EQ. 147)) THEN
+          !
+          !     1       IDTYP .EQ. 13 .OR. IDTYP .EQ. 147 .OR.
+          !     2      (IDTYP .EQ. 18 .AND. LATI .LT. 15000))) THEN
+          IF (QWRITE) THEN
+            COUNT = COUNT + 1
+            DBELEV = real(ELEVATN - 400)
+            DIFF = DBELEV - ELEV(NSTN)
+            IF (ABS(DIFF) .GT. DELTAZ) THEN
+              GFLGS = IBSET(GFLGS,7)
+              GFLGS = IBSET(GFLGS,12)
+              IER = MRBUPD(IUSMIN,BURPREC,TEMPS,GFLGS,STNID,IDTYP,                    &
+                   LATI,LONG,DX,DY,ELEVATN,DRCV,YMD,OARS,RUNN,                &
+                   SUP,NSUP,XAUX,NXAUX)
+              IER = MRBXTR(BURPREC,MBLKNO,LSELM,MARKER)
+              MARKER(INDTS) = IBSET(MARKER(INDTS),8)
+              IER = MRBREP(BURPREC,MBLKNO,MARKER)
+              IER = MRFPUT(IUREJ,0,BURPREC)
+              UNREP = UNREP + 1
+            ELSE
+              IER = MRFPUT(IUSMOUT,0,BURPREC)
+            ENDIF
+          ENDIF
+        ENDIF
+      ELSE
+        IER = MRFPUT(IUSMOUT,0,BURPREC)
+      ENDIF
+      GO TO 10
+    ENDIF
+    WRITE(6,600)COUNT
+600 FORMAT(I10,' STATIONS REPORTING TEMPERATURE WERE FOUND, OF WHICH')
+    WRITE(6,660)UNREP
+660 FORMAT(I4,' STATIONS WERE BLACKLISTED DUE TO UNREPRESENTATIVE ',                  &
+         'STATION ELEVATION.')
+    !
+    !_____CLOSE REJECT FILE
+    !
+    IER = MRFCLS(IUREJ)
+    IER = MRFCLS(IUSMOUT)
+    IER = MRFCLS(IUSMIN)
+
+  end SUBROUTINE QCTS
 
 end module sfcoa_mod
