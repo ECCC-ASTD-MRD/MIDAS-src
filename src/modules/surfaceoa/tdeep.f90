@@ -48,21 +48,13 @@
       REAL    WEIGHT
       REAL *8 XNHRS
       REAL    CF(4)
-      REAL    LA(1),LO(1),WRK1(1),WRK2(1),ANAL(1),SNO(1)
-      REAL    NEWTP(1),OLDTP(1)
+      REAL, allocatable :: LA(:),LO(:),WRK1(:),WRK2(:),ANAL(:),SNO(:)
+      REAL, allocatable :: NEWTP(:),OLDTP(:)
       CHARACTER *12 CETIK,CETIKA,CETIKET
       CHARACTER *8 CSTATUS
       CHARACTER *10 CHARDAT
       CHARACTER *1 CTYP,CGTP,CTYPA,CGTPA,CTSGTYP
       CHARACTER *4 CNAME,CSEARCH
-      POINTER (IPLA,LA)
-      POINTER (IPLO,LO)
-      POINTER (IPWRK1,WRK1)
-      POINTER (IPWRK2,WRK2)
-      POINTER (IPANAL,ANAL)
-      POINTER (IPSNO,SNO)
-      POINTER (IPNEWT,NEWTP)
-      POINTER (IPOLDT,OLDTP)
       DATA CF /0.25, -0.25, 0.25, -0.25/
       DATA I0, J0, DATYPR, NPACK, KSYM, WEIGHT /1, 1, 1, -16, 0, 0.20/
       DATA IUOAS,IUTS / 70, 71/
@@ -113,9 +105,9 @@
         WRITE(6,620)PDATE(7),PDATE(8),PDATE(9),YEAR,HOUR
  620    FORMAT('-CALCULATING DEEP SOIL TEMPERATURE FOR',3A4,                            &
                ', ',I4,', ',I4.4,'GMT.')
-        CALL HPALLOC(IPANAL,NI*NJ,IERR,1)
-        CALL HPALLOC(IPWRK1,NI*NJ,IERR,1)
-        CALL HPALLOC(IPWRK2,NI*NJ,IERR,1)
+        allocate(ANAL(NI*NJ))
+        allocate(WRK1(NI*NJ))
+        allocate(WRK2(NI*NJ))
         IER = FSTLIR(ANAL,IUTS,NI,NJ,NK,IDATE,CETIK,IP1,IP2,IP3,CTYP,                   &
                      CNAME)
         IF (CGTP .EQ. 'G') THEN
@@ -131,18 +123,18 @@
           CTSGTYP = CGTP
           IG3TS = IG3
           IG4TS = IG4
-          CALL HPALLOC(IPLA,NI*NJ,IERR,1)
-          CALL HPALLOC(IPLO,NI*NJ,IERR,1)
+          allocate(LA(NI*NJ))
+          allocate(LO(NI*NJ))
           CALL GRGG(LA,LO,NI,NLAT,WRK1,KHEM)
           ! Ensure TOT equals number of gridpoints (NI*NJ) — was missing
-          TOT = NI * NJ          
+          TOT = NI * NJ
 !
           DO 30 I=1, TOT
               WRK2(I) = ANAL(I)
  30       CONTINUE
-          CALL HPDEALLC(IPWRK1,IERR,1)
-          CALL HPDEALLC(IPLA,IERR,1)
-          CALL HPDEALLC(IPLO,IERR,1)
+          deallocate(WRK1)
+          deallocate(LA)
+          deallocate(LO)
 !
 !_________NOW LOOK FOR THE LATEST DEEP SOIL TEMPERATURE ANALYSIS
 !
@@ -206,8 +198,8 @@
                         'ALREADY.'/,' TS DATE=',I10,', TP DATE=',I10)
               ELSE
                 NTOT = NI*NJ*NK
-                CALL HPALLOC(IPOLDT,NTOT,IERR,1)
-                CALL HPALLOC(IPNEWT,NTOT,IERR,1)
+                allocate(OLDTP(NTOT))
+                allocate(NEWTP(NTOT))
                 IER = FSTLIR(OLDTP,IUOAS,NI,NJ,NK,ADATE,CETIKA,IP1,                     &
                              IP2,IP3,'A','TP')
                 DO 50 I=1,NTOT
@@ -224,8 +216,8 @@
                 IER = FSTECR(NEWTP,WRK2,NPACK,IUOAS,IDATE,DEET,NPAS,NI,                 &
                              NJ,NK,IP1,IP2,IP3TS,'A','TP',CETIKET,CGTP,                 &
                              IG1,IG2,IG3,IG4,DATYPR,.TRUE.)
-                CALL HPDEALLC(IPOLDT,IERR,1)
-                CALL HPDEALLC(IPNEWT,IERR,1)
+                deallocate(OLDTP)
+                deallocate(NEWTP)
               ENDIF
             ELSE
               WRITE(6,660)CGTPA,IG1A,IG2A,IG3A,IG4A,NIA,NJA,NKA
@@ -271,7 +263,7 @@
           DO 70 I=1, NTOT
               WRK2(I) = ANAL(I)
  70       CONTINUE
-          CALL HPDEALLC(IPWRK1,IERR,1)
+          deallocate(WRK1)
 !
 !_________NOW LOOK FOR THE LATEST DEEP SOIL TEMPERATURE ANALYSIS
 !
@@ -327,14 +319,14 @@
                 RDATTP = RDATTP*100 + RTIMTP/1000000
                 WRITE(6,650)RDATTS,RDATTP
               ELSE
-                CALL HPALLOC(IPNEWT,NTOT,IERR,1)
-                CALL HPALLOC(IPOLDT,NTOT,IERR,1)
+                allocate(NEWTP(NTOT))
+                allocate(OLDTP(NTOT))
                 IER = FSTLIR(OLDTP,IUOAS,NIA,NJA,NKA,ADATE,CETIKA,IP1,                  &
                              IP2,IP3,'A','TP')
                 DO 90 I=1,NTOT
                   NEWTP(I) = (1. - WEIGHT)*OLDTP(I) + WEIGHT*ANAL(I)
  90             CONTINUE
-                CALL HPDEALLC(IPOLDT,IERR,1)
+                deallocate(OLDTP)
 !
 !_______________ERASE (OLD) TP ANALYSIS HAVING THE SAME IP1,IP2, AND IP3
 !               ATTRIBUTES BUT NOT NECESSARILY THE SAME ETIKET OR
@@ -346,7 +338,7 @@
                 IER = FSTECR(NEWTP,WRK2,NPACK,IUOAS,IDATE,DEET,NPAS,NI,                 &
                              NJ,NK,IP1,IP2,IP3TS,'A','TP',CETIKET,CGTP,                 &
                              IG1,IG2,IG3,IG4,DATYPR,.TRUE.)
-                CALL HPDEALLC(IPNEWT,IERR,1)
+                deallocate(NEWTP)
               ENDIF
             ELSE
               WRITE(6,660)CGTPA,IG1A,IG2A,IG3A,IG4A,NIA,NJA,NKA
@@ -354,8 +346,8 @@
             ENDIF
           ENDIF
         ENDIF
-        CALL HPDEALLC(IPANAL,IERR,1)
-        CALL HPDEALLC(IPWRK2,IERR,1)
+        deallocate(ANAL)
+        deallocate(WRK2)
       ENDIF
 !
 !___CLOSE ALL STANDARD FILES
