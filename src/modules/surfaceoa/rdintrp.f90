@@ -60,11 +60,7 @@
       CHARACTER *12 CETIKTS,CETIKCL,CETIK,CETIKLO
       CHARACTER *4 CNOMTS,CNOMC
       CHARACTER *1 CTYPV,CGTP,CTYPCL,CGTPCL,CGTPLO
-      REAL    FLD(*),OTH(*),MELO(*),HI(*)
-      POINTER (IPFLD,FLD)
-      POINTER (IPMELO,MELO)
-      POINTER (IPOTH,OTH)
-      POINTER (IPHI,HI)
+      REAL, allocatable :: FLD(:),OTH(:),MELO(:),HI(:)
 !         UNITS OF LAPSE RATE: K/M
       DATA   LAPSE / 0.006/
 !
@@ -92,7 +88,7 @@
 !_____ALLOCATE MEMORY, READ FIELD AND CHANGE ORIENTATION TO BE
 !     CONSISTENT WITH ANALYSIS (SOUTH TO NORTH) IF REQUIRED
 !
-      CALL HPALLOC(IPOTH,NIX*NJX,IERR,1)
+      allocate(OTH(NIX*NJX))
       IER = FSTLIR(OTH,IUCLIM,NIC,NJC,NKC,-1,' ',-1,-1,-1,CTYPCL,'ME')
       IFACTR = 0
       DO I=1,ITOT
@@ -104,7 +100,7 @@
 !_____UPDATE G2CL TO REFLECT SOUTH TO NORTH ORIENTATION
 !
       IF (CGTPCL .EQ. 'G') G2CL = 0
-      CALL HPDEALLC(IPOTH,IERR,1)
+      deallocate(OTH)
 !
 !_____LOOK FOR TOPOGRAPHY FIELD THAT GOES WITH THE TS ANALYSES
 !
@@ -126,18 +122,18 @@
 !_____ALLOCATE MEMORY AND READ FIELD
 !
       ITOTL = NIL*NJL
-      CALL HPALLOC(IPMELO,ITOTL,IERR,1)
+      allocate(MELO(ITOTL))
       IER = FSTLIR(MELO,IUMELO,NIL,NJL,NKL,-1,' ',-1,-1,-1,CTYPCL,'ME')
 !
 !_____INTERPOLATE TOPO ON THE TS ANALYSIS GRID TO SNOW ANALYSIS GRID
 !
-      CALL HPALLOC(IPHI,ITOT,IERR,1)
+      allocate(HI(ITOT))
       GDHI = EZQKDEF(NIC,NJC,CGTPCL,G1CL,G2CL,G3CL,G4CL,IUCLIM)
       GDLO = EZQKDEF(NIL,NJL,CGTPLO,G1LO,G2LO,G3LO,G4LO,IUMELO)
       IER = EZDEFSET(GDHI,GDLO)
       IER = EZSETOPT('INTERP_DEGREE','LINEAR')
       IER = EZSINT(HI,MELO)
-      CALL HPDEALLC(IPMELO,IERR,1)
+      deallocate(MELO)
 !
 !_____READ AND INTERPOLATE (IF NECESSARY) THE SURFACE TEMPERATURES
 !
@@ -149,7 +145,7 @@
                    LEVEL,IP2,IP3,CTYPV,CNOMTS,CETIKTS,CGTP,TG1,TG2,                     &
                    TG3,TG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
       TSPTS = NIT*NJT
-      CALL HPALLOC(IPFLD,TSPTS,IERR,1)
+      allocate(FLD(TSPTS))
 !
 !_____READ TS ANALYSES FOR THE 18 HOUR PERIOD PRECEDING THIS ANALYSIS
 !
@@ -202,6 +198,7 @@
         IER = EZDEFSET(GDHI,GDTS)
         IER = EZSINT(TS4,FLD)
       ENDIF
+      deallocate(FLD)
       DO I=1,ITOT
 !
 !_______MEFLD contains the topography on the SNOW ANALYSIS grid, and hi contains
@@ -214,7 +211,7 @@
         TS3(I) = TS3(I) - DT
         TS4(I) = TS4(I) - DT
       end DO
-      CALL HPDEALLC(IPHI,IERR,1)
+      deallocate(HI)
 !
 !_____LOOK FOR VEGETATION FIELD
 !
@@ -239,7 +236,7 @@
 !
 !_____ALLOCATE MEMORY, READ FIELD AND CHANGE ORIENTATION IF REQUIRED
 !
-      CALL HPALLOC(IPFLD,ITOT,IERR,1)
+      allocate(FLD(ITOT))
       IER = FSTLIR(FLD,IUCLIM,NIC,NJC,NKC,-1,' ',-1,-1,-1,'C','VG')
       IFACTR = 0
       DO I=1,ITOT
@@ -247,7 +244,7 @@
         M = I + G2CL*IFACTR
         VEG(I) = FLD(M)
       end DO
-      CALL HPDEALLC(IPFLD,IERR,1)
+      deallocate(FLD)
 !
 !_____READ 6HR PRECIPITATION ANALYSIS
 !
@@ -269,7 +266,7 @@
         IER = FSTPRM(IREC,ITIME,IVALID,NPAS,NIT,NJT,NKT,NBITS,DATYP,                    &
                      LEVEL,IP2,IP3,CTYPV,CNOMTS,CETIKTS,CGTP,TG1,                       &
                      TG2,TG3,TG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
-        CALL HPALLOC(IPFLD,NIT*NJT,IERR,1)
+        allocate(FLD(NIT*NJT))
         IER = FSTLIR(FLD,IUPCPN,NI,NJ,NK,ISTAMP,' ',-1,-1,-1,' ',                       &
                      'PR')
         IF (.NOT. (NIT .EQ. NIX .AND. NJT .EQ. NJX)) THEN
@@ -282,7 +279,7 @@
             PCPN(L) = FLD(L)
           end DO
         ENDIF
-        CALL HPDEALLC(IPFLD,IERR,1)
+        deallocate(FLD)
       ENDIF
 !
       RETURN

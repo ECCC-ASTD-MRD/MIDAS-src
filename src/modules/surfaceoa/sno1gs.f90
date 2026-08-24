@@ -107,40 +107,11 @@
       CHARACTER *8 CSTATUS
       CHARACTER *4 CNOMTS,CNOMX,CSEARCH,CNOM
       CHARACTER *1 CTYPV,CGTP,CGRTYP,CTYPCL,CGTPCL,CTYP,CGR,CGTPLO
-      REAL    LAST(*),WORK(*),TS1(*),TS2(*),TS3(*),TS4(*),PCPN(*),VEG(*)
-      REAL    ELEV(*),CD(*),XX(*),YY(*),SOG(*)
-      REAL    ST1(*),ST2(*),ST3(*),ST4(*),MEFLD(*),NEWP(*)
-      REAL    OLDNO(*),NEWNO(*),NOST(*),SLAT(*),SLON(*),CDNO(*),NNOP(*)
-      INTEGER BLAK(*)
-      INTEGER QCLIST(*)
-      POINTER (IPLAST,LAST)
-      POINTER (IPWORK,WORK)
-      POINTER (IPTS1,TS1)
-      POINTER (IPTS2,TS2)
-      POINTER (IPTS3,TS3)
-      POINTER (IPTS4,TS4)
-      POINTER (IPXX,XX)
-      POINTER (IPYY,YY)
-      POINTER (IPSOG,SOG)
-      POINTER (IPST1,ST1)
-      POINTER (IPST2,ST2)
-      POINTER (IPST3,ST3)
-      POINTER (IPST4,ST4)
-      POINTER (IPPCP,PCPN)
-      POINTER (IPELE,ELEV)
-      POINTER (IPME,MEFLD)
-      POINTER (IPCD,CD)
-      POINTER (IPVEG,VEG)
-      POINTER (IPNEWP,NEWP)
-      POINTER (IPOLDNO,OLDNO)
-      POINTER (IPNEWNO,NEWNO)
-      POINTER (IPNOST,NOST)
-      POINTER (IPSLAT,SLAT)
-      POINTER (IPSLON,SLON)
-      POINTER (IPCDNO,CDNO)
-      POINTER (IPNNOP,NNOP)
-      POINTER (IPBLAK,BLAK)
-      POINTER (IPQCLIST,QCLIST)
+      REAL(4), allocatable :: LAST(:),WORK(:),TS1(:),TS2(:),TS3(:),TS4(:),PCPN(:),VEG(:)
+      REAL(4), allocatable :: ELEV(:),CD(:),XX(:),YY(:),SOG(:)
+      REAL(4), allocatable :: ST1(:),ST2(:),ST3(:),ST4(:),MEFLD(:),NEWP(:)
+      REAL(4), allocatable :: OLDNO(:),NEWNO(:),NOST(:),SLAT(:),SLON(:),CDNO(:),NNOP(:)
+      INTEGER, allocatable :: BLAK(:), QCLIST(:)
       DATA ZERO /0/
 !         UNITS OF LAPSE RATE: K/M
       DATA NPACK, DATYPR, LAPSE /-32, 1, 0.006/
@@ -225,7 +196,7 @@
  650  FORMAT(' A TOTAL OF',I5,' STATIONS HAVE BEEN FOUND ON THE BLACK',                 &
              ' LIST',/,1X,A98)
       IF (ICOUNT .GT. 0) THEN
-        CALL HPALLOC(IPBLAK,3*ICOUNT,IERR,1)
+        allocate(BLAK(3*ICOUNT))
       ENDIF
 !
 !_____OPEN THE INPUT DERIVATE
@@ -248,10 +219,10 @@
         REWIND IULIST
         IF (TOTOUT .GT. ICOUNT) THEN
           IF (ICOUNT .GT. 0) THEN
-            CALL HPDEALLC(IPBLAK,IERR,1)
+            deallocate(BLAK)
           ENDIF
           ICOUNT = TOTOUT
-          CALL HPALLOC(IPBLAK,3*ICOUNT,IERR,1)
+          allocate(BLAK(3*ICOUNT))
         ENDIF
         CALL RDBLAK(IULIST,ICOUNT,BLAK,IUSM1,LNMX,BURPREC,NUMBLAK)
       ENDIF
@@ -259,15 +230,15 @@
 !       ALLOCATE SPACE TO STORE A LIST OF IDENTIFIERS OF
 !       QUALITY-CONTROLLED STATIONS DETERMINED FROM FLAGS ON THE DERIVATE
 !
-      CALL HPALLOC(IPQCLIST,3*TOTOUT,IERR,1)
+      allocate(QCLIST(3*TOTOUT))
       CALL RDQC(QCLIST,TOTOUT,IUSM1,LNMX,BURPREC,NUMQC)
 !
 !_____NOW READ THE LATS AND LONGS OF ALL OBSERVATIONS IN THE DERIVATE FILE
 !
       IF (TOTOUT .NE. 0) THEN
-        CALL HPALLOC(IPSLAT,TOTOUT,IERR,1)
-        CALL HPALLOC(IPSLON,TOTOUT,IERR,1)
-        CALL HPALLOC(IPSOG,TOTOUT,IERR,1)
+        allocate(SLAT(TOTOUT))
+        allocate(SLON(TOTOUT))
+        allocate(SOG(TOTOUT))
         BURPREC(1) = LNMX
         NSUP   = 0
         IER = MRFOPC('MSGLVL','WARNING')
@@ -326,10 +297,10 @@
 !_____ALLOCATE MEMORY AND READ PREVIOUS ANALYSIS
 !
       ITOTA = NIX*NJX
-      CALL HPALLOC(IPLAST,ITOTA,IERR,1)
-      CALL HPALLOC(IPCD,ITOTA,IERR,1)
-      CALL HPALLOC(IPOLDNO,ITOTA,IERR,1)
-      CALL HPALLOC(IPCDNO,ITOTA,IERR,1)
+      allocate(LAST(ITOTA))
+      allocate(CD(ITOTA))
+      allocate(OLDNO(ITOTA))
+      allocate(CDNO(ITOTA))
       IER = MRFOPC('MSGLVL','INFORMATIF')
       IER = FSTLIR(LAST,IUOAS,NIX,NJX,NKX,SDOASTMP,' ',-1,-1,-1,'A',                    &
                    'SD')
@@ -458,10 +429,10 @@
         CALL NEWDATE(ISTAMP,RDATFLD,RTIMFLD,-3)
         RDATFLD = RDATFLD*100 + RTIMFLD/1000000
         WRITE (6,690) RDATFLD,STAMP2,STAMP3,STAMP4
-        CALL HPALLOC(IPWORK,ITOTA,IERR,1)
-        CALL HPALLOC(IPNEWNO,ITOTA,IERR,1)
-        CALL HPALLOC(IPNEWP,ITOTA,IERR,1)
-        CALL HPALLOC(IPNNOP,ITOTA,IERR,1)
+        allocate(WORK(ITOTA))
+        allocate(NEWNO(ITOTA))
+        allocate(NEWP(ITOTA))
+        allocate(NNOP(ITOTA))
         DO 70 I=1,ITOTA
           WORK(I) = LAST(I)
           NEWP(I) = CD(I)
@@ -483,13 +454,13 @@
         ENDIF
         IER = MRFCLS(IUSMOUT)
       ELSE
-        CALL HPALLOC(IPME,ITOTA,IERR,1)
-        CALL HPALLOC(IPPCP,ITOTA,IERR,1)
-        CALL HPALLOC(IPVEG,ITOTA,IERR,1)
-        CALL HPALLOC(IPTS1,ITOTA,IERR,1)
-        CALL HPALLOC(IPTS2,ITOTA,IERR,1)
-        CALL HPALLOC(IPTS3,ITOTA,IERR,1)
-        CALL HPALLOC(IPTS4,ITOTA,IERR,1)
+        allocate(MEFLD(ITOTA))
+        allocate(PCPN(ITOTA))
+        allocate(VEG(ITOTA))
+        allocate(TS1(ITOTA))
+        allocate(TS2(ITOTA))
+        allocate(TS3(ITOTA))
+        allocate(TS4(ITOTA))
         CALL RDINTRP(NIX,NJX,ITOTA,TS1,TS2,TS3,TS4,MEFLD,VEG,PCPN,                      &
                      IUCLIM,IUMELO,IUPCPN,IUTSFC,CGRTYP,ISTAMP,                         &
                      CSTATUS,IG1,IG2,IG3,IG4)
@@ -499,11 +470,11 @@
 !       STATIONS (IF ANY)
 !
         IF (TOTOUT .GT. 0) THEN
-          CALL HPALLOC(IPST1,TOTOUT,IERR,1)
-          CALL HPALLOC(IPST2,TOTOUT,IERR,1)
-          CALL HPALLOC(IPST3,TOTOUT,IERR,1)
-          CALL HPALLOC(IPST4,TOTOUT,IERR,1)
-          CALL HPALLOC(IPELE,TOTOUT,IERR,1)
+          allocate(ST1(TOTOUT))
+          allocate(ST2(TOTOUT))
+          allocate(ST3(TOTOUT))
+          allocate(ST4(TOTOUT))
+          allocate(ELEV(TOTOUT))
           GDTAR = EZQKDEF(NIX,NJX,CGRTYP,IG1,IG2,IG3,IG4,IUOAS)
           IER = EZSETOPT('INTERP_DEGREE','LINEAR')
           IER = GDLLSVAL(GDTAR,ST1,TS1,SLAT,SLON,TOTOUT)
@@ -511,25 +482,25 @@
           IER = GDLLSVAL(GDTAR,ST3,TS3,SLAT,SLON,TOTOUT)
           IER = GDLLSVAL(GDTAR,ST4,TS4,SLAT,SLON,TOTOUT)
           IER = GDLLSVAL(GDTAR,ELEV,MEFLD,SLAT,SLON,TOTOUT)
-          CALL HPDEALLC(IPTS3,IERR,1)
-          CALL HPDEALLC(IPTS4,IERR,1)
-          CALL HPDEALLC(IPME,IERR,1)
+          deallocate(TS3)
+          deallocate(TS4)
+          deallocate(MEFLD)
         ENDIF
 !
 !_______CALL THE SUBROUTINE MELT TO SIMULATE SLIGHT MELTING OF THE SNOW.
 !
-        CALL HPALLOC(IPWORK,ITOTA,IERR,1)
-        CALL HPALLOC(IPNEWP,ITOTA,IERR,1)
+        allocate(WORK(ITOTA))
+        allocate(NEWP(ITOTA))
         CALL MELT(LAST,WORK,NIX,NJX,TS1,TS2,PCPN,NHR,CD,NEWP,VEG,ILIMIT)
-        CALL HPALLOC(IPNEWNO,ITOTA,IERR,1)
-        CALL HPALLOC(IPNNOP,ITOTA,IERR,1)
+        allocate(NEWNO(ITOTA))
+        allocate(NNOP(ITOTA))
         CALL MELT(OLDNO,NEWNO,NIX,NJX,TS1,TS2,PCPN,NHR,CDNO,NNOP,VEG,                   &
                   ILIMIT)
-        CALL HPDEALLC(IPTS1,IERR,1)
-        CALL HPDEALLC(IPTS2,IERR,1)
-        CALL HPDEALLC(IPPCP,IERR,1)
+        deallocate(TS1)
+        deallocate(TS2)
+        deallocate(PCPN)
         IF (TOTOUT .GT. 0) THEN
-          CALL HPALLOC(IPNOST,TOTOUT,IERR,1)
+          allocate(NOST(TOTOUT))
           GDTAR = EZQKDEF(NIX,NJX,CGRTYP,IG1,IG2,IG3,IG4,IUOAS)
           IER = EZSETOPT('INTERP_DEGREE','LINEAR')
           IER = GDLLSVAL(GDTAR,NOST,NEWNO,SLAT,SLON,TOTOUT)
@@ -538,11 +509,11 @@
         CALL QCSNO(ST1,ST2,ST3,ST4,SOG,TOTOUT,IUSM1,IUSMOUT,BURPREC,                    &
                    LNMX,BUFOUT,IUREJ,ELEV,NOST,BLAK,ICOUNT,QCLIST,NUMQC)
         IF (TOTOUT .GT. 0) THEN
-          CALL HPDEALLC(IPST1,IERR,1)
-          CALL HPDEALLC(IPST2,IERR,1)
-          CALL HPDEALLC(IPST3,IERR,1)
-          CALL HPDEALLC(IPST4,IERR,1)
-          CALL HPDEALLC(IPSOG,IERR,1)
+          deallocate(ST1)
+          deallocate(ST2)
+          deallocate(ST3)
+          deallocate(ST4)
+          deallocate(SOG)
         ENDIF
       ENDIF
 !
