@@ -66,11 +66,7 @@
       CHARACTER *8 CSTATUS
       CHARACTER *4 CNOMC
       CHARACTER *1 CTYPV,CGRTYP,CTYPCL,CGTPCL
-      REAL    ELEV(*),LAT(*),LON(*),MEFLD(*)
-      POINTER (IPLON,LON)
-      POINTER (IPLAT,LAT)
-      POINTER (IPELE,ELEV)
-      POINTER (IPME,MEFLD)
+      REAL, allocatable :: ELEV(:),LAT(:),LON(:),MEFLD(:)
       DATA ZERO /0/
       DATA NPACK,  DATYPR/-16, 1/
       DATA IUCLIM,IUSM1,IUSMOUT,IUREJ                                                   &
@@ -119,9 +115,9 @@
 !_____NOW READ THE LATS AND LONGS OF ALL OBSERVATIONS IN THE DERIVATE FILE
 !
       IF (TOTOUT .NE. 0) THEN
-        CALL HPALLOC(IPLAT,TOTOUT,IERR,1)
-        CALL HPALLOC(IPLON,TOTOUT,IERR,1)
-        CALL HPALLOC(IPELE,TOTOUT,IERR,1)
+        allocate(LAT(TOTOUT))
+        allocate(LON(TOTOUT))
+        allocate(ELEV(TOTOUT))
         BURPREC(1) = LNMX
         NSUP   = 0
         NXAUX  = 0
@@ -161,7 +157,7 @@
 !_______ALLOCATE MEMORY AND READ FIELD
 !
         ITOTC = NIC*NJC
-        CALL HPALLOC(IPME,ITOTC,IERR,1)
+        allocate(MEFLD(ITOTC))
         IER = FSTOPC('MSGLVL','INFORM',0)
         IER = FSTLIR(MEFLD,IUCLIM,NIC,NJC,NKC,-1,' ',-1,-1,-1,CTYPCL,                   &
                                                                  'ME')
@@ -179,11 +175,12 @@
         IER = EZSETOPT ('EXTRAP_DEGREE','VALUE')
         IER = GDLLSVAL(GDGEM,ELEV,MEFLD,LAT,LON,NSTNS)
         IF (CGTPCL .EQ. 'Z') QREG = .TRUE.
-        CALL HPDEALLC(IPLAT,IERR,1)
-        CALL HPDEALLC(IPLON,IERR,1)
+        deallocate(MEFLD)
+        deallocate(LAT)
+        deallocate(LON)
         CALL QCTS(TOTOUT,IUSM1,IUSMOUT,BURPREC,LNMX,IUREJ,ELEV,                         &
                   DELTAZ,QDRIBU,CSTATUS)
-        CALL HPDEALLC(IPELE,IERR,1)
+        deallocate(ELEV)
       ENDIF
  500  CONTINUE
 !
