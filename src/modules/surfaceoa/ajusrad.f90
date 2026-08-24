@@ -46,15 +46,15 @@
 !
 !_____ON FAIT L'AJUSTEMENT
 !
-      DO 40 J=1,NJ
-         DO 30 I=1,NI
-!           LATITUDES EN DEGRES
-            W = LAT(I,J)
-            W = MAX(0.,MIN(DELI*(W- LATE),1.))
-            W = W*W*(3.-2.*W)
-            F(I,J) = W*(F(I,J)-BOUND) + BOUND
-30       CONTINUE
-40    CONTINUE
+      DO J=1,NJ
+        DO I=1,NI
+          !  LATITUDES EN DEGRES
+          W = LAT(I,J)
+          W = MAX(0.,MIN(DELI*(W- LATE),1.))
+          W = W*W*(3.-2.*W)
+          F(I,J) = W*(F(I,J)-BOUND) + BOUND
+        end DO
+      end DO
 !
       RETURN
       END

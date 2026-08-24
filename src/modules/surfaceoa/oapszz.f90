@@ -107,7 +107,7 @@
       INTEGER ISTAT,DIM,IERR,IERRI,IERRO
       INTEGER LVFIL(MAXLEV),IDAT(14)
       REAL    CF(50), LATE, LAT0
-      REAL    FLD(1),WK(1),LAT(1),TRL(1),ERIN(1)
+      REAL, allocatable :: FLD(:),WK(:),LAT(:),TRL(:),ERIN(:)
       LOGICAL ITFLG(ITEMS)
       LOGICAL LVFLG(MAXLEV)
       LOGICAL QFILT, QAJUS, QTICTAC
@@ -116,11 +116,6 @@
       CHARACTER *4 CNOMV
       CHARACTER *1 CGRTYP,CTYPV,CTYPVAR
       CHARACTER *8 CSTATUS
-      POINTER (IPFLD,FLD)
-      POINTER (IPWK,WK)
-      POINTER (IPLAT,LAT)
-      POINTER (IPTRL,TRL)
-      POINTER (IPERIN,ERIN)
 !
       DATA CF / 50 * 999. /
       DATA ILABL,IRESI,IRESO,ITRLI,IANLO,IERRI,IERRO                                    &
@@ -252,9 +247,9 @@
 !     AT THIS POINT)
 !
       DIM = N1MIN*N2MIN
-      CALL HPALLOC(IPFLD,DIM,IERR,1)
-      CALL HPALLOC(IPERIN,DIM,IERR,1)
-      CALL HPALLOC(IPWK,DIM,IERR,1)
+      allocate(FLD(DIM))
+      allocate(ERIN(DIM))
+      allocate(WK(DIM))
       qtictac = FSTINF(ITRLI,NI,NJ,NK,-1,'TARGET',-1,-1,-1,' ','^^') .ge. 0 .and.       &
                 FSTINF(ITRLI,NI,NJ,NK,-1,'TARGET',-1,-1,-1,' ','>>') .ge. 0
       IF (qtictac) THEN
@@ -316,7 +311,7 @@
       IF (QFILT) WRITE (6,620) DATE,NI,NJ,IP2,CTYPVAR,CETIK
 !
 !
-      CALL HPALLOC(IPLAT,NI*NJ,IERR,1)
+      allocate(LAT(NI*NJ))
       NUM = FSTLIR(LAT,ITRLI,NII,NJJ,NKK,-1,'TARGET',-1,-1,-1,' ','LA')
       IF (NUM.LT.0 .AND. QAJUS) THEN
         PRINT *,' PAS TROUVE LE CHAMP DE LATITUDES '
@@ -359,11 +354,11 @@
           ENDIF
         end DO
       end DO
-      CALL HPDEALLC(IPLAT,IERR,1)
+      deallocate(LAT)
 !
 ! ADDITION DES RESIDUS AUX CHAMPS D'ESSAI
 !
-      CALL HPALLOC(IPTRL,NI*NJ,IERR,1)
+      allocate(TRL(NI*NJ))
       ISTAT=1
       CALL SFANZZ(TRL,FLD,NI,NJ,ITRLI,IRESO,IANLO,                                      &
                   CETKANL,NLANL,CITANL,LVANL,IDAT(5),ISTAT)
@@ -410,10 +405,10 @@
           ENDIF
         end DO
       end DO
-      CALL HPDEALLC(IPTRL,IERR,1)
-      CALL HPDEALLC(IPFLD,IERR,1)
-      CALL HPDEALLC(IPERIN,IERR,1)
-      CALL HPDEALLC(IPWK,IERR,1)
+      deallocate(TRL)
+      deallocate(FLD)
+      deallocate(ERIN)
+      deallocate(WK)
 !
 !___FIN DU TRAVAIL, FERMETURE DES FICHIERS
 !
