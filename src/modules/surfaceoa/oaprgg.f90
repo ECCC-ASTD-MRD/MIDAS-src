@@ -123,23 +123,9 @@
 !
       include "maxparm.cdk90"
       include "itmdecl.cdk90"
-      INTEGER ISIE(*),ISFA(*),IFLD(*),ICLIP(*),WRK(*)
-      INTEGER FSTWRK(*),ILA(*),ILO(*),IREGWK(*),IREG2(*),IXX(*),IYY(*)
-      REAL WFLD(*),IFLD2(*)
-      POINTER(IPISIE,ISIE)
-      POINTER(IPISFA,ISFA)
-      POINTER(IPIFLD,IFLD)
-      POINTER(IPICLIP,ICLIP)
-      POINTER(IPWRK,WRK)
-      POINTER(IPFSTWK,FSTWRK)
-      POINTER(IPIFLD2,IFLD2)
-      POINTER(IPILA,ILA)
-      POINTER(IPILO,ILO)
-      POINTER(IPIREGW,IREGWK)
-      POINTER(IPWFLD,WFLD)
-      POINTER(IPIREG2,IREG2)
-      POINTER(IPIXX,IXX)
-      POINTER(IPIYY,IYY)
+      INTEGER, allocatable :: ISIE(:),ISFA(:),IFLD(:),ICLIP(:),WRK(:)
+      INTEGER, allocatable :: FSTWRK(:),ILA(:),ILO(:),IREGWK(:),IREG2(:),IXX(:),IYY(:)
+      REAL, allocatable :: WFLD(:),IFLD2(:)
 !
       INTEGER NLATG,NKNIV,STAT
       INTEGER ILG,KHEM,ILATH,NTRUNC,NONDES
@@ -385,13 +371,13 @@
 !
 !_______DEFINE GAUSSIAN GRIDS
 !
-	CALL HPALLOC(IPIFLD,NIX*NJX*2*NKNIV,IERR,1)
-        IF (QPN) CALL HPALLOC(IPIFLD2,NIX*NLATG*3,IERR,1)
+	allocate(IFLD(NIX*NJX*2*NKNIV))
+        IF (QPN) allocate(IFLD2(NIX*NLATG*3))
         IF (QTM .OR. QSD .OR. QUV .OR. QPR .OR. QTS .OR. QBIAS .OR.                     &
             QSSS)                                                                       &
-        CALL HPALLOC(IPIFLD2,NIX*NLATG*2,IERR,1)
-	CALL HPALLOC(IPFSTWK,NIX*NLATG+200,IERR,1)
-	CALL HPALLOC(IPWRK,3*NLATG,IERR,1)
+        allocate(IFLD2(NIX*NLATG*2))
+	allocate(FSTWRK(NIX*NLATG+200))
+	allocate(WRK(3*NLATG))
 !
 !_______COMPUTE LATITUDES AND LONGITUDES (GLOBAL)
 !
@@ -414,13 +400,13 @@
             IF(LATTAR .EQ. 0) LATTAR = NLATG
             LONTAR= 2*(LATTAR-1) + 1
             ILTARH = LATTAR/2
-            CALL HPALLOC(IPWFLD,2*(NIX/2 + 1)*(NIX/2 + 1),IERR,1)
-            CALL HPALLOC(IPICLIP,NLATG,IERR,1)
+            allocate(WFLD(2*(NIX/2 + 1)*(NIX/2 + 1)))
+            allocate(ICLIP(NLATG))
             CALL BLALO(IUTARG,LATTAR,ILTARH,LONTAR,KHEM,ISTAT,                          &
                        ICLIP,CLIP,TARGET,WRK,IFLD2,WFLD,WRK(1 + LATTAR),                &
                        FSTWRK,NPACK,DLA0,DLO0,IUGRID)
-            CALL HPDEALLC(IPWFLD,IERR,1)
-            CALL HPDEALLC(IPICLIP,IERR,1)
+            deallocate(WFLD)
+            deallocate(ICLIP)
             IF (ISTAT .EQ. 0) THEN
               CSTATUS = 'ABORT'
               GO TO 500
@@ -437,13 +423,13 @@
 !
             LONTAR= 2*LATTAR
             ILTARH = LATTAR/2
-            CALL HPALLOC(IPWFLD,2*(NIX/2 + 1)*(NIX/2 + 1),IERR,1)
-            CALL HPALLOC(IPICLIP,NLATG,IERR,1)
+            allocate(WFLD(2*(NIX/2 + 1)*(NIX/2 + 1)))
+            allocate(ICLIP(NLATG))
             CALL GGLALO(IUTARG,LATTAR,ILTARH,LONTAR,KHEM,ISTAT,                         &
                       ICLIP,CLIP,TARGET,WRK,IFLD2,WFLD,WRK(1 + LATTAR),                 &
                       FSTWRK,NPACK,IUGRID)
-            CALL HPDEALLC(IPWFLD,IERR,1)
-            CALL HPDEALLC(IPICLIP,IERR,1)
+            deallocate(WFLD)
+            deallocate(ICLIP)
             IF (ISTAT .EQ. 0) THEN
               CSTATUS = 'ABORT'
               GO TO 500
@@ -461,9 +447,9 @@
 !_______LIRE LES FACTEURS DU FICHIER DE STATISTIQUES
 !
         IREC = FSTINF(IUCOV,NI,NJ,NK,-1,' ',-1,-1,-1,'K','FA')
-        CALL HPALLOC(IPISFA,NI*NJ*NK,IERR,1)
+        allocate(ISFA(NI*NJ*NK))
         IREC = FSTINF(IUCOV,NI,NJ,NK,-1,' ',-1,-1,-1,'K','IE')
-        CALL HPALLOC(IPISIE,NI*NJ*NK,IERR,1)
+        allocate(ISIE(NI*NJ*NK))
         IF (QFILT) THEN
           IREC = FSTLIR(ISFA,IUCOV,NI,NJ,NK,-1,' ',-1,-1,-1,                            &
                         'K','FA')
@@ -595,13 +581,13 @@
           GO TO 500
         ENDIF
         IF(QFILT) THEN
-          CALL HPDEALLC(IPISFA,IERR,1)
-          CALL HPDEALLC(IPISIE,IERR,1)
+          deallocate(ISFA)
+          deallocate(ISIE)
         ENDIF
-        CALL HPDEALLC(IPIFLD2,IERR,1)
-        CALL HPDEALLC(IPWRK,IERR,1)
-        CALL HPDEALLC(IPIFLD,IERR,1)
-        CALL HPDEALLC(IPFSTWK,IERR,1)
+        deallocate(IFLD2)
+        deallocate(WRK)
+        deallocate(IFLD)
+        deallocate(FSTWRK)
 !
       ELSE     ! CAS REGIONAL BRANCHE ENTREE / TRAVAIL SORTIE REGIONALE
        CASNZ= FSTINF(IUTRL,NX,NY,NK,-1,' ',-1,-1,-1,' ','^^').GE.0                      &
@@ -614,12 +600,12 @@
           IREC = FSTINF(IUTRL,INX,NY,NK,-1,' ',-1,-1,-1,' ','^^')
           CTYPBAK = CTYPV
           DIM = NX*NY*NK
-          CALL HPALLOC(IPILA,DIM,IERR,1)
-          CALL HPALLOC(IPILO,DIM,IERR,1)
-          CALL HPALLOC(IPIREGW,DIM+200,IERR,1)
-          CALL HPALLOC(IPIREG2,DIM+200,IERR,1)
-          CALL HPALLOC(IPIXX,NX,IERR,1)
-          CALL HPALLOC(IPIYY,NY,IERR,1)
+          allocate(ILA(DIM))
+          allocate(ILO(DIM))
+          allocate(IREGWK(DIM+200))
+          allocate(IREG2(DIM+200))
+          allocate(IXX(NX))
+          allocate(IYY(NY))
           IF (QPR) CALL PREUNRG(ILA,IREG2,IXX,IYY,IUTRL,IUTARG,NX,NY,                   &
                                 NLEV,ISTAT,CETIK,NHR,NPACK,CTYPBAK,                     &
                                 LEVMB,IREGWK,'PR  ')
@@ -698,15 +684,15 @@
           ELSE
 !
             DIM = NI*NJ*NK
-            CALL HPALLOC(IPILA,DIM,IERR,1)
-            CALL HPALLOC(IPILO,DIM,IERR,1)
+            allocate(ILA(DIM))
+            allocate(ILO(DIM))
             IREC = FSTINF(IUTRL,NX,NY,NK,-1,' ',-1,-1,-1,' ','^>')
             DIM = NX*NY*NK
             CTYPBAK = CTYPV
-            CALL HPALLOC(IPIREGW,DIM+200,IERR,1)
-            CALL HPALLOC(IPIREG2,DIM+200,IERR,1)
-            CALL HPALLOC(IPIXX,DIM,IERR,1)
-            CALL HPALLOC(IPIYY,DIM,IERR,1)
+            allocate(IREGWK(DIM+200))
+            allocate(IREG2(DIM+200))
+            allocate(IXX(DIM))
+            allocate(IYY(DIM))
             IF (QPR) CALL PREUNRG(ILA,IREG2,IXX,IYY,IUTRL,IUTARG,NI,NJ,                 &
                                   NLEV,ISTAT,CETIK,NHR,NPACK,CTYPBAK,                   &
                                   LEVMB,IREGWK,'PR  ')
@@ -806,7 +792,7 @@
           CSTATUS = 'ABORT'
           GO TO 500
         ENDIF
-        CALL HPALLOC(IPICLIP,NX,IERR,1)
+        allocate(ICLIP(NX))
         CALL WRTLALO(ILA,ILO,NX,NY,ICLIP,IUGRID,CGTYP)
 !
 !        IREC = FSTLIR(ILA,IUTRL,NX,NY,NK,-1,' ',-1,-1,-1,' ','2G')
@@ -830,10 +816,10 @@
 !          GO TO 500
 !        ENDIF
 !
-        CALL HPDEALLC(IPIREGW,IERR,1)
-        CALL HPDEALLC(IPICLIP,IERR,1)
-        CALL HPDEALLC(IPILA,IERR,1)
-        CALL HPDEALLC(IPILO,IERR,1)
+        deallocate(IREGWK)
+        deallocate(ICLIP)
+        deallocate(ILA)
+        deallocate(ILO)
       ENDIF
 !
   500 CONTINUE
