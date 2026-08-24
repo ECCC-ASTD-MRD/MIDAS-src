@@ -253,7 +253,7 @@ contains
 
     character(len=200)             :: strDummy
     character(len=2800)            :: strDummyLong
-    character(len=9)               :: stnId
+    character(len=obs_stnidLength) :: stnId
     character(len=4)               :: varLevel
     character(len=20)              :: reassign_method
     character(len=20), allocatable :: satmethod(:)  ! method to be used for swd_setHeightWithModelCloud (diag or adjust)
