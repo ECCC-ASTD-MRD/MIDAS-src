@@ -76,6 +76,7 @@ program midas_sfcoa
   !                          ``namSFCtopoFilter``
   !                          ``namSFCsnowage``
   !                          ``namSFCsnow1gs``
+  !                          ``namSFCoapszz``
   !
   !                                                 Some parameters for the pseudo-analysis procedure.
   !                                                 The defaults are the values used in assimilation systems
@@ -122,6 +123,8 @@ program midas_sfcoa
     call snowage
   else if (utl_isNamelistPresent('namSFCsnow1gs', './flnml')) then
     call snow1gs
+  else if (utl_isNamelistPresent('namSFCoapszz', './flnml')) then
+    call oapszz
   else
     call rti_abort('midas-sfcoa: Did not find any known namelist in flnml')
   end if
@@ -321,5 +324,51 @@ contains
                        trialLeadTime, snowDepthLimit)
 
   end subroutine snow1gs
+
+  subroutine oapszz
+
+    integer :: ierr ! variable to store the output status when reading the namelist
+
+    ! Namelist variables
+    character(len=fileNameLength) :: resisfc             ! FICHIER DE RESIDUS (ENTREE)
+    character(len=fileNameLength) :: resisfcOut          ! FICHIER DE RESIDUS (SORTIE)
+    character(len=fileNameLength) :: obrs                ! FICHIER CONTENANT LE LABEL
+    character(len=fileNameLength) :: trial               ! FICHIER DU CHAMP D'ESSAI
+    character(len=fileNameLength) :: anal                ! FICHIER DE L'ANALYSE
+    character(len=fileNameLength) :: analysisError       ! FICHIER D'ERREUR D'ANALYSE (DE OAHOR)
+    character(len=fileNameLength) :: analysisErrorOutput ! FICHIER D'ERREUR D'ANALYSE (SORTIE)
+    logical :: ajurad ! AJUSTEMENT RADIAL DES RESIDUS
+    logical :: filtre ! FILTRAGE
+    character(len=12) :: etiket ! ETIQUETTE POUR LE FICHIER DE SORTIE
+    namelist /namSFCoapszz/ resisfc, resisfcOut, obrs, trial, anal, analysisError, &
+                            analysisErrorOutput, ajurad, filtre, etiket
+
+    !- Read the namelist for sfcoa program (if it exists)
+    ! set default values for the namelist variables
+    resisfc = 'tmp5' ! -IFRESI
+    resisfcOut = 'humresi' ! -OMRESI
+    obrs = 'obrs' ! -IWOBRS
+    trial = 'stdtril' ! -IMTRIL
+    anal = 'humanal' ! -OMANAL
+    analysisError = 'xyxyxy' ! -IFERAN
+    analysisErrorOutput = 'analerr' ! -OMERRA
+    ajurad = .false. ! -AJURAD
+    filtre = .false. ! -FILTRE
+    etiket = 'XXXXXX' ! -CETKANL
+
+    if (utl_isNamelistPresent('namSFCoapszz', './flnml')) then
+      call rti_tmg_start(181,'low-level--readNML')
+      read(utl_flnml, nml = namSFCoapszz, iostat = ierr)
+      if (ierr /= 0) call rti_abort('midas-sfcoa: Error reading namelist namSFCoapszz')
+      if (mmpi_myid == 0) write(*,nml = namSFCoapszz)
+      call rti_tmg_stop(181)
+    else
+      call rti_abort('midas-sfcoa: Namelist namSFCoapszz not present in file ''flnml''')
+    end if
+
+    call sfcoa_oapszz(resisfc, resisfcOut, obrs, trial, anal, analysisError, &
+                      analysisErrorOutput, ajurad, filtre, etiket)
+
+  end subroutine oapszz
 
 end program midas_sfcoa

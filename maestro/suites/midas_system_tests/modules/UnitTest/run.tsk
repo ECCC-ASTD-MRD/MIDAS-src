@@ -284,7 +284,8 @@ if [[   "${SEQ_NODE}" =~ ^/Tests/sfcoa         && \
       ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/tdeep   && \
       ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/tscreen && \
       ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/snoage  && \
-      ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/sno1gs  ]]; then
+      ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/sno1gs  && \
+      ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/oapszz  ]]; then
 
     programName=$(echo ${SEQ_NODE%%/UnitTest/[^/]*} | cut -d/ -f4)
     case "${programName}" in

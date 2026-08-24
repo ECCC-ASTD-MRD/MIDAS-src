@@ -21,6 +21,37 @@ module sfcoa_mod
   public :: sfcoa_topographyFilter
   public :: sfcoa_snowage
   public :: sfcoa_snow1gs
+  public :: sfcoa_oapszz
+
+  ! Constants for the whole module
+  !
+  ! from 'maxparm.cdk90'
+  integer, PARAMETER :: ITEMS=5
+  integer, PARAMETER :: ITEMS4=4
+  integer, PARAMETER :: ITEMS6=6
+  integer, PARAMETER :: ITEMS2=2
+  integer, PARAMETER :: LTRL=800
+  integer, PARAMETER :: LTRA=800
+  integer, PARAMETER :: LCOV=200
+  integer, PARAMETER :: MAXIDTP=47
+  integer, PARAMETER :: LANL=800
+  integer, PARAMETER :: LRES=800
+  integer, PARAMETER :: LARS=800
+  integer, PARAMETER :: LERR=800
+  integer, PARAMETER :: LEAN=800
+  integer, PARAMETER :: MAXLEV=21
+  integer, PARAMETER :: NMAJ=32
+  integer, PARAMETER :: NWSECT=512
+  integer, PARAMETER :: MAXREGI=17
+  integer, PARAMETER :: MAXREP=40
+  integer, PARAMETER :: MAXNEIG=79
+  integer, PARAMETER :: MAXCPU=8
+  ! from 'itmdecl.cdk90'
+  integer, PARAMETER :: ITEMU=1
+  integer, PARAMETER :: ITEMV=2
+  integer, PARAMETER :: ITEMZ=3
+  integer, PARAMETER :: ITEMT=4
+  integer, PARAMETER :: ITEMH=5
 
 contains
 
@@ -3148,5 +3179,824 @@ contains
     NUMQC = LL
 
   end subroutine rdqc
+
+  !--------------------------------------------------------------------------
+  ! sfcoa_oapszz
+  !--------------------------------------------------------------------------
+  subroutine sfcoa_oapszz(resisfc,resisfcOut, obrs, trial, anal, analysisError, &
+                          analysisErrorOutput, qajus, qfilt, cetkanl)
+    !
+    !:Purpose: POST PROCESSEUR DES RESIDUS DE L'ANALYSE REGIONALE.
+    !
+    !AUTEUR   - C. THIBEAULT  C. CHOUINARD  AVR 89
+    !
+    !REVISION 001 - C. THIBEAULT  JUIN 91
+    !               CONVERSION AUX FICHIERS STANDARDS 89
+    !
+    !REVISION 002 - N. WAGNEUR    MAI 92
+    !               AJOUT D'UN SOUS PROGRAMME D'ADDITION DES
+    !               RESIDUS AUX CHAMPS D'ESSAI
+    !
+    !REVISION 003 - J. HALLE  JUIN 92
+    !               CONVERSION AU NEC.
+    !
+    !REVISION 004 - B. BRASNETT OCT 93
+    !               MODIFICATIONS POUR ANALYSES REGIONALES DE SURFACE
+    !
+    !REVISION 005 - B. BRASNETT NOV 93
+    !               IP3 KEY SET TO ZERO FOR SURFACE ANALYSES
+    !
+    !REVISION 006 - B. Brasnett Mar 04
+    !               Add capability to write analysis error in std file format
+    !
+    implicit none
+
+    !Arguments:
+    character(len=*), intent(in) :: resisfc             ! FICHIER DE RESIDUS (ENTREE)
+    character(len=*), intent(in) :: resisfcOut          ! FICHIER DE RESIDUS (SORTIE)
+    character(len=*), intent(in) :: obrs                ! FICHIER CONTENANT LE LABEL
+    character(len=*), intent(in) :: trial               ! FICHIER DU CHAMP D'ESSAI
+    character(len=*), intent(in) :: anal                ! FICHIER DE L'ANALYSE
+    character(len=*), intent(in) :: analysisError       ! FICHIER D'ERREUR D'ANALYSE (DE OAHOR)
+    character(len=*), intent(in) :: analysisErrorOutput ! FICHIER D'ERREUR D'ANALYSE (SORTIE)
+    logical,          intent(in) :: qajus   ! AJUSTEMENT RADIAL DES RESIDUS
+    logical,          intent(in) :: qfilt   ! FILTRAGE
+    character(len=*), intent(in) :: cetkanl ! ETIQUETTE POUR LE FICHIER DE SORTIE
+
+    !
+    !CARTES/CONTROLE
+    !           1. READ(5,*) NITF,(CITFIL(I),I=1,NITF)
+    !         - NITF  - NOMBRE D'ITEMS A FILTRER
+    !         - CITFIL - LISTE DES ITEMS A FILTRER
+    !           EX: 3 "UU" "GZ" "TT"
+    !
+    !           2. READ(5,*) NLVF,(LVFIL(I),I=1,NLVF)
+    !         - NLVF  - NOMBRE DE NIVEAUX A FILTRER
+    !         - LVFIL - LISTE DES NIVEAUX A FILTRER
+    !           EX: 5 1000 700 500 250
+    !
+    !           3. READ(5,*) I0,J0,LL,MM)
+    !         - I0 - COORDONNEE DU POINT INFERIEUR GAUCHE DE LA FENETRE
+    !         - J0 - COORDONNEE DU POINT INFERIEUR DROIT DE LA FENETRE
+    !         - LL - NOMBRE DE POINTS SUR L'AXE X
+    !         - MM - NOMBRE DE POINTS SUR L'AXE Y
+    !           EX: 3 3 12 14
+    !
+    !           4. READ(5,*) LATE,LATO
+    !         - LATE - LATITUDES FRONTIERES
+    !         - LATO   DE L'AJUSTEMENT RADIAL
+    !
+    !           5. READ(5,*,END=70,ERR=400) CF
+    !         - CF - LISTE DES COEFFICIENTS DE FILTRAGE
+    !           EX: 0.4 -0.4 0.25 -0.25
+    !*
+    !-----------------------------------------------------------------------
+
+    ! Constants:
+    integer, parameter :: NPACTIC = -32
+    integer, parameter :: NPACFLD = -16
+
+    !Externals:
+    external :: OPENDA, DATMGP, CLOSDA
+
+    !Locals:
+    INTEGER DLTF,DTYP,EXT1,EXT2,EXT3,LNG,NBITS,SWA,UBC
+    INTEGER I,IER,IT,K,N,NITF,NITMS,NLV,NLVF,NUM
+    INTEGER DATE,DEET,IG1,IG2,IG3,IG4,IP1,IP2,IP3
+    INTEGER IREC,NC,NI,NII,NJ,NJJ,NK,NKK,NPAS
+    INTEGER ILABL,IRESI,IRESO,ITRLI,IANLO,I0,J0,LL,MM
+    INTEGER ISTAT,DIM,IERRI,IERRO,N1MIN,N2MIN
+    INTEGER NLANL,LVFIL(MAXLEV),IDAT(14),LVANL(MAXLEV)
+    REAL    CF(50), LATE, LAT0
+    REAL, allocatable :: FLD(:),WK(:),LAT(:),TRL(:),ERIN(:)
+    LOGICAL ITFLG(ITEMS)
+    LOGICAL LVFLG(MAXLEV)
+    LOGICAL QTICTAC
+    CHARACTER(len=12) :: CETIK,CETIKET
+    CHARACTER(len=4)  :: CNOMV,CITFIL(ITEMS),CITANL(ITEMS),CITRES(ITEMS)
+    CHARACTER(len=8)  :: CSTATUS
+    CHARACTER :: CGRTYP,CTYPV,CGRTMIN,CTYPVAR
+    integer   :: ISTAMP, ETIKET(3), GRTMIN, NITANL, NITRES, ITANL(ITEMS), ITRES(ITEMS)
+
+    CF(:) = 999.
+    ITFLG(:) = .false.
+    LVFLG(:) = .false.
+
+    CSTATUS = 'OK'
+    CTYPVAR = 'R'
+
+    ! IER = FNOM(5,DEF2(2),'SEQ',0)
+    IRESI = 69
+    OPEN(UNIT=IRESI,FILE=resisfc,ACCESS='SEQUENTIAL',  &
+         STATUS='OLD',FORM='UNFORMATTED',IOSTAT=IER)
+    IERRI = 73
+    OPEN(UNIT=IERRI,FILE=analysisError,ACCESS='SEQUENTIAL', &
+         STATUS='OLD',FORM='UNFORMATTED',IOSTAT=IER)
+    IRESO = 0
+    IER = FNOM(IRESO,resisfcOut,'RND',0)
+    ILABL = 0
+    IER = FNOM(ILABL,obrs,'RND',0)
+    ITRLI = 0
+    IER = FNOM(ITRLI,trial,'RND',0)
+    IANLO = 0
+    IER = FNOM(IANLO,anal,'RND',0)
+    IERRO = 0
+    IER = FNOM(IERRO,analysisErrorOutput,'RND',0)
+    !
+    !_____OUVERTURE DES FICHIERS
+    !
+    IER = FSTOUV (IRESO,'RND')
+    IER = FSTOUV (ITRLI,'RND')
+    IER = FSTOUV (IANLO,'RND')
+    IER = FSTOUV (IERRO,'RND')
+    !
+    !_____LECTURE DU LABEL
+    !
+    CALL OPENDA(ILABL)
+    CALL READLBL(ILABL,CITANL,CITRES,CETIKET,CGRTMIN,ETIKET, &
+                 GRTMIN,NITANL,NITRES,ITANL,ITRES,ISTAMP)
+    IDAT(14) = ISTAMP
+    CALL DATMGP(IDAT)
+    !
+    !_____LIRE LA LISTE DES ITEMS A FILTRER
+    !
+    IF (QFILT .OR. QAJUS) THEN
+      READ(5,*) NITF,(CITFIL(I),I=1,NITF)
+      IF (NITF .GT. ITEMS) THEN
+        WRITE(6,602) NITF,ITEMS
+        CSTATUS = 'ABORT'
+        GO TO 400
+      ENDIF
+      IF (QFILT) WRITE(6,606) (CITFIL(I),I=1,NITF)
+      NITMS = 0
+      DO N=1,NITF
+        DO K=1,ITEMS
+          IF(CITFIL(N) .EQ. CITANL(K)) THEN
+            ITFLG(K) = .TRUE.
+            NITMS = NITMS + 1
+            cycle
+          ENDIF
+        end DO
+        WRITE(6,600) CITFIL(N)
+      end DO
+      !
+      !_____LIRE LA LISTE DES NIVEAUX A FILTRER
+      !
+      READ(5,*) NLVF,(LVFIL(I),I=1,NLVF)
+      IF (QFILT) WRITE(6,607) (LVFIL(I),I=1,NLVF)
+      IF (NLVF .GT. NLANL) THEN
+        WRITE(6,603) NLVF,NLANL
+        CSTATUS = 'ABORT'
+        GO TO 400
+      ENDIF
+      NLV = 0
+      DO N=1,NLVF
+        DO K=1,NLANL
+          IF(LVFIL(N) .EQ. LVANL(K)) THEN
+            LVFLG(K) = .TRUE.
+            NLV = NLV + 1
+            cycle
+          ENDIF
+        end DO
+        WRITE(6,601) LVFIL(N)
+      end DO
+      !
+      !_____LIRE LA LISTE DES COORDONNEES DE LA FENETRE A FILTRER
+      !
+      READ(5,*) I0,J0,LL,MM
+      IF (QFILT) WRITE(6,605) I0,J0,LL,MM
+      !
+      !_____LIRE LES LATITUDES FRONTIERE DE L'AJUSTEMENT RADIAL
+      !
+      READ(5,*) LATE,LAT0
+      IF (QAJUS) WRITE(6,609) LATE,LAT0
+      !
+      !_____LIRE LES COEFFICIENTS DE FILTRAGE
+      !
+      READ(5,*,END=70,ERR=400) CF
+70    NC = 0
+      DO I=1,50
+        IF (CF(I) .EQ. 999.) GO TO 90
+        NC = NC + 1
+      end DO
+90    CONTINUE
+      IF (QFILT) WRITE(6,608) (CF(I),I=1,NC)
+    ENDIF
+    !
+    !_____IT IS ASSUMED THAT THE RESIDUALS ARE ALREADY ON THE TARGET GRID
+    !     (OTHERWISE, ONE WOULD HAVE TO INTERPOLATE THEM TO THE TARGET GRID
+    !     AT THIS POINT)
+    !
+    DIM = N1MIN*N2MIN
+    allocate(FLD(DIM))
+    allocate(ERIN(DIM))
+    allocate(WK(DIM))
+    qtictac = FSTINF(ITRLI,NI,NJ,NK,-1,'TARGET',-1,-1,-1,' ','^^') .ge. 0 .and.       &
+         FSTINF(ITRLI,NI,NJ,NK,-1,'TARGET',-1,-1,-1,' ','>>') .ge. 0
+    IF (qtictac) THEN
+      IREC = FSTINF(ITRLI,NI,NJ,NK,-1,'TARGET',-1,-1,-1,' ','^^')
+      IER = FSTPRM(IREC,DATE,DEET,NPAS,NI,NJ,NK,DTYP,NBITS,                           &
+           IP1,IP2,IP3,CTYPV,CNOMV,CETIK,CGRTYP,IG1,IG2,                      &
+           IG3,IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+      NUM = FSTLIR(FLD,ITRLI,NII,NJJ,NKK,-1,'TARGET',-1,-1,-1,                        &
+           ' ','^^')
+      IER = FSTECR(FLD,WK,NPACTIC,IRESO,ISTAMP,0,0,                                   &
+           NI,NJ,NK,IP1,IP2,IP3,CTYPV,CNOMV,CETKANL,                          &
+           CGRTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
+      IER = FSTECR(FLD,WK,NPACTIC,IERRO,ISTAMP,0,0,                                   &
+           NI,NJ,NK,IP1,IP2,IP3,CTYPV,CNOMV,CETKANL,                          &
+           CGRTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
+      IREC = FSTINF(ITRLI,NI,NJ,NK,-1,'TARGET',-1,-1,-1,' ','>>')
+      IER = FSTPRM(IREC,DATE,DEET,NPAS,NI,NJ,NK,DTYP,NBITS,                           &
+           IP1,IP2,IP3,CTYPV,CNOMV,CETIK,CGRTYP,IG1,IG2,                      &
+           IG3,IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+      NUM = FSTLIR(FLD,ITRLI,NII,NJJ,NKK,-1,'TARGET',-1,-1,-1,                        &
+           ' ','>>')
+      IER = FSTECR(FLD,WK,NPACTIC,IRESO,ISTAMP,0,0,                                   &
+           NI,NJ,NK,IP1,IP2,IP3,CTYPV,CNOMV,CETKANL,                          &
+           CGRTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
+      IER = FSTECR(FLD,WK,NPACTIC,IERRO,ISTAMP,0,0,                                   &
+           NI,NJ,NK,IP1,IP2,IP3,CTYPV,CNOMV,CETKANL,                          &
+           CGRTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
+    ELSE
+      IREC = FSTINF(ITRLI,NI,NJ,NK,-1,'TARGET',-1,-1,-1,' ','^>')
+      if (irec .ge. 0) then
+        IER = FSTPRM(IREC,DATE,DEET,NPAS,NI,NJ,NK,DTYP,NBITS,                         &
+             IP1,IP2,IP3,CTYPV,CNOMV,CETIK,CGRTYP,IG1,IG2,                    &
+             IG3,IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+        NUM = FSTLIR(FLD,ITRLI,NII,NJJ,NKK,-1,'TARGET',-1,-1,-1,                      &
+             ' ','^>')
+        IER = FSTECR(FLD,WK,NPACTIC,IRESO,ISTAMP,0,0,                                 &
+             NI,NJ,NK,IP1,IP2,IP3,CTYPV,CNOMV,CETKANL,                        &
+             CGRTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
+        IER = FSTECR(FLD,WK,NPACTIC,IERRO,ISTAMP,0,0,                                 &
+             NI,NJ,NK,IP1,IP2,IP3,CTYPV,CNOMV,CETKANL,                        &
+             CGRTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
+      ELSE
+        write(6,615)
+615     format('found neither ^^ and >> fields nor ^> field')
+        CSTATUS = 'ABORT'
+        go to 400
+      ENDIF
+    ENDIF
+    IREC = FSTINF(ITRLI,NI,NJ,NK,-1,'TARGET',-1,-1,-1,' ','LA')
+    IF (IREC .LT.0) THEN
+      WRITE(6,621) CITFIL(1)
+      CSTATUS = 'ABORT'
+      GO TO 400
+    ENDIF
+    !
+    IER = FSTPRM(IREC,DATE,DEET,NPAS,NI,NJ,NK,DTYP,NBITS,                             &
+         IP1,IP2,IP3,CTYPV,CNOMV,CETIK,CGRTYP,IG1,IG2,                        &
+         IG3,IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+    IF (QFILT) WRITE (6,620) DATE,NI,NJ,IP2,CTYPVAR,CETIK
+    !
+    !
+    allocate(LAT(NI*NJ))
+    NUM = FSTLIR(LAT,ITRLI,NII,NJJ,NKK,-1,'TARGET',-1,-1,-1,' ','LA')
+    IF (NUM.LT.0 .AND. QAJUS) THEN
+      PRINT *,' PAS TROUVE LE CHAMP DE LATITUDES '
+      CSTATUS = 'ABORT'
+      GO TO 400
+    ENDIF
+    !
+    REWIND IRESI
+    READ(IRESI,IOSTAT=IREC)CNOMV,IP1
+    REWIND IRESI
+    DO N=1,NLANL
+      DO IT=1,ITEMS
+        IF (CITANL(IT) .NE. 'YY') THEN
+          READ(IRESI,IOSTAT=IREC)CNOMV,IP1
+          READ(IRESI,IOSTAT=ISTAT)FLD
+          IF (ISTAT .NE. 0) THEN
+            ISTAT = 0
+            WRITE(6,*) ' OAPSZZ-CHAMP DESIRE NON DISPONIBLE'
+            GO TO 400
+          ENDIF
+          !
+          IF (QAJUS) CALL AJUSRAD (FLD,LAT,NII,NJJ,LATE,LAT0)
+          IF (QFILT .AND. LVFLG(N) .AND. ITFLG(IT)) THEN
+            CALL FILTRES(FLD,NII,NJJ,NKK,I0,J0,LL,MM,CF,NC,WK)
+          ENDIF
+          IF (CITANL(ITEMZ).EQ.'PN'  .OR. CITANL(ITEMT).EQ.'TS' .OR. &
+               CITANL(ITEMT).EQ.'TM' .OR. CITANL(ITEMH).EQ.'SD' .OR. &
+               CITANL(ITEMH).EQ.'UV' .OR. CITANL(ITEMH).EQ.'ES' .OR. &
+               CITANL(ITEMH).EQ.'HR' .OR. CITANL(ITEMH).EQ.'DM' .OR. &
+               CITANL(ITEMT).EQ.'TT2M') THEN
+            IER = FSTECR(FLD,WK,NPACFLD,IRESO,ISTAMP,0,               &
+                         0,NII,NJJ,1,0,0,0,CTYPVAR,CITANL(IT),CETKANL,&
+                         CGRTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
+          ELSE
+            IER = FSTECR(FLD,WK,NPACFLD,IRESO,DATE,DEET,NPAS,NII,NJJ, &
+                         NKK,LVANL(N),IP2,IP3,CTYPVAR,CITANL(IT),     &
+                         CETIK,CGRTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
+          ENDIF
+        ENDIF
+      end DO
+    end DO
+    deallocate(LAT)
+    !
+    ! ADDITION DES RESIDUS AUX CHAMPS D'ESSAI
+    !
+    allocate(TRL(NI*NJ))
+    ISTAT=1
+    CALL SFANZZ(TRL,FLD,NI,NJ,ITRLI,IRESO,IANLO, &
+                CETKANL,NLANL,CITANL,LVANL,ISTAT)
+    IF(ISTAT.EQ.0 ) THEN
+      CALL SENDMSG('OA','OAPSZZ-PROBLEME CHAMP DE RESIDUS',1)
+      WRITE(6,*) ' **************************************** '
+      WRITE(6,*) ' OAPSZZ - CHAMP DE RESIDUS NON DISPONIBLE '
+      WRITE(6,*) ' **************************************** '
+      CSTATUS = 'ABORT'
+      GO TO 400
+    ENDIF
+    !
+    !_____NOW READ AND WRITE ANALYSIS ERROR
+    !
+    REWIND IERRI
+    READ(IERRI,IOSTAT=IREC)CNOMV,IP1
+    REWIND IERRI
+    DO N=1,NLANL
+      DO IT=1,ITEMS
+        IF (CITANL(IT) .NE. 'YY') THEN
+          READ(IERRI,IOSTAT=IREC)CNOMV,IP1
+          READ(IERRI,IOSTAT=ISTAT) ERIN
+          IF (ISTAT .NE. 0) THEN
+            ISTAT = 0
+            WRITE(6,*) ' OAPSZZ-CHAMP DESIRE NON DISPONIBLE'
+            GO TO 400
+          ENDIF
+          !
+          CTYPVAR = 'E'
+          IF (CITANL(ITEMZ).EQ.'PN' .OR. CITANL(ITEMT).EQ.'TS' .OR.                   &
+               CITANL(ITEMT).EQ.'TM' .OR. CITANL(ITEMH).EQ.'SD' .OR.                   &
+               CITANL(ITEMH).EQ.'UV' .OR. CITANL(ITEMZ).EQ.'ES' .OR.                   &
+               CITANL(ITEMH).EQ.'HR' .OR. CITANL(ITEMH).EQ.'DM' .OR.                   &
+               CITANL(ITEMT).EQ.'TT2M')  THEN
+            IER = FSTECR(ERIN,WK,NPACFLD,IERRO,ISTAMP,0,                              &
+                 0,NII,NJJ,1,0,0,0,CTYPVAR,CITANL(IT),CETKANL,                &
+                 CGRTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
+          ELSE
+            IER = FSTECR(ERIN,WK,NPACFLD,IERRO,DATE,DEET,NPAS,NII,NJJ,                &
+                 NKK,LVANL(N),IP2,IP3,CTYPVAR,CITANL(IT),                     &
+                 CETIK,CGRTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
+          ENDIF
+        ENDIF
+      end DO
+    end DO
+    deallocate(TRL)
+    deallocate(FLD)
+    deallocate(ERIN)
+    deallocate(WK)
+    !
+    !___FIN DU TRAVAIL, FERMETURE DES FICHIERS
+    !
+400 CONTINUE
+    IER = FSTFRM (IRESO)
+    IER = FSTFRM (ITRLI)
+    IER = FSTFRM (IANLO)
+    IER = FSTFRM (IERRO)
+    CALL CLOSDA(ILABL)
+
+    IF (CSTATUS .NE. 'OK') CALL ABORT
+    !
+    !
+600 FORMAT(//1X,'OAPSZZ -',A4,' N EST PAS UN ITEM DISPONIBLE')
+601 FORMAT(//1X,'OAPSZZ -',A4,' N EST PAS UN NIVEAU DISPONIBLE')
+602 FORMAT(//' ON DEMANDE ',I3,' ITEMS ALORS QUE LE MAXIMUM ',                        &
+         'DISPONIBLE EST ',I3)
+603 FORMAT(//' ON DEMANDE ',I3,' NIVEAUX ALORS QUE LE MAXIMUM ',                      &
+         'DISPONIBLE EST ',I3)
+605 FORMAT(//' LES COORDONNEES DE LA FENETRE A FILTRER SONT ',4I4)
+606 FORMAT(//' LES ITEMS A FILTRER SONT ',5(A4,1x))
+607 FORMAT(//' LES NIVEAUX A FILTRER SONT ',18I5)
+608 FORMAT(//' LES COEFFICIENTS DE FILTRAGE SONT ',10F6.2)
+609 FORMAT(//' LES FRONTIERES DE L AJUSTEMENT SONT ',2F6.2)
+620 FORMAT(' FILTER FILE FOR DATE  ',I12,' DIMENSIONS ',2I5,                          &
+         ' FORECAST LENGTH ',I4,' FILE TYPE ',3X,A1,3X,A10)
+621 FORMAT(//' PAS TROUVE L ITEM ',A4,' SUR LE FICHIER D ENTREE')
+
+  end subroutine sfcoa_oapszz
+
+  !--------------------------------------------------------------------------
+  ! readlbl (private)
+  !--------------------------------------------------------------------------
+  subroutine readlbl(IUOR,CITANL,CITRES,CETIKET,CGRTMIN,ETIKET, &
+                     GRTMIN,NITANL,NITRES,ITANL,ITRES,ISTAMP)
+    !
+    !AUTEUR   - C. THIBEAULT  AVR 91
+    !LANGAGE  - FORTRAN
+    !
+    implicit none
+
+    ! Arguments:
+    integer, intent(in) :: IUOR
+    CHARACTER(len=*), intent(out) :: CITANL(ITEMS)
+    CHARACTER(len=*), intent(out) :: CITRES(ITEMS)
+    CHARACTER(len=*), intent(out) :: CETIKET
+    CHARACTER, intent(out) :: CGRTMIN
+    integer,   intent(out) :: ETIKET(3) ! ETIQUETTE DU CHAMP D'ESSAI
+    integer,   intent(out) :: GRTMIN ! TYPE DE LA GRILLE DE TRAVAIL
+    integer,   intent(out) :: NITANL
+    integer,   intent(out) :: NITRES
+    integer,   intent(out) :: ITANL(ITEMS) ! LISTE DES ITEMS A ANALYSER
+    integer,   intent(out) :: ITRES(ITEMS) ! LISTE DES ITEMS DES RESIDUS
+    integer,   intent(out) :: ISTAMP
+
+    !Externals:
+    EXTERNAL :: CHECDA,READDA,WRITDA
+
+    !Locals:
+    INTEGER :: IT, LABEL(512)
+
+    !
+    !_____LIRE LE LABEL
+    !
+    CALL READDA(IUOR,LABEL,1,1)
+    CALL CHECDA(IUOR)
+    WRITE(CETIKET,'(A4,A4,A4)') ETIKET(1),ETIKET(2),ETIKET(3)
+    WRITE(CGRTMIN,'(A1)') GRTMIN
+
+    DO IT=1,NITANL
+      WRITE(CITANL(IT),'(A4)') ITANL(IT)
+    end DO
+
+    DO IT=1,NITRES
+      WRITE(CITRES(IT),'(A4)') ITRES(IT)
+    end DO
+
+    !if (CITRES(4) .NE. 'BIAS') WRITE(6,NML=LSTLAB)
+    WRITE(6,600) CETIKET,CGRTMIN
+    WRITE(6,601) (CITANL(IT),IT=1,NITANL)
+    WRITE(6,602) (CITRES(IT),IT=1,NITRES)
+    !
+600 FORMAT(1X,'CETIKET ',A12,2X,'CGRTMIN ',A1)
+601 FORMAT(1X,'CITANL ',5(A4,1X))
+602 FORMAT(1X,'CITRES ',5(A4,1X))
+
+  end subroutine readlbl
+
+  !--------------------------------------------------------------------------
+  ! ajusrad (private)
+  !--------------------------------------------------------------------------
+  subroutine ajusrad(F, LAT, NI, NJ, LATE, LAT0)
+    !
+    !:Purpose: AJUSTEMENT A SYMETRIE RADIALE
+    !
+    !AUTEUR   - C.CHOUINARD-  RPN  -  AVRIL 1990
+    !
+    !REVISION 001 - C. THIBEAULT  AOU 91
+    !               CONVERSION UNIX
+    !
+    !NOTES
+    !
+    !     L'AJUSTEMENT A UNE SYMETRIE RADIALE P/R AU POLE NORD (X,Y)=0,0
+    !     ET UTILISE UNE FONCTION CUBIQUE ENTRE LES LATITUDES
+    !     ET  LAT0 ET  LATE (DEGRES).
+    !
+    !     LA FONCTION CUBIQUE EST:   P(R)=3R**2 - 2R**3
+    !     OU  R = ( LAT- LATE)/( LAT0- LATE)
+    !     DONC   P(0)=0 ,P'(0)=0,    A   LAT =  LATE
+    !     DONC   P(1)=1, P'(1)=0,    A   LAT =  LAT0
+    !     IF (R.LT.0) ON PREND P(R) = P(0)
+    !     IF (R.GT.1) ON PREND P(R) = P(1)
+    !*
+    !-----------------------------------------------------------------------
+
+    implicit none
+
+    !Arguments:
+    INTEGER, intent(in)  :: NI ! DIMENSION DE LAT ET F
+    INTEGER, intent(in)  :: NJ ! DIMENSION DE LAT ET F
+    REAL(4), intent(in)  :: LATE ! LATITUDE FRONTIERE SUD DE L'AJUSTEMENT
+    REAL(4), intent(in)  :: LAT0 ! LATITUDE FRONTIERE NORD DE L'AJUSTEMENT
+    REAL(4), intent(out) :: F(NI,NJ) ! CHAMP FILTRE
+    REAL(4), intent(in)  :: LAT(NI,NJ) ! CHAMP DES LATITUDES DES POINTS I, J
+
+    !Locals:
+    INTEGER I, J
+    REAL    BOUND, W, DELI
+!
+    BOUND = 0.
+    DELI = 1.0/( LAT0 - LATE )
+    !
+    !_____ON FAIT L'AJUSTEMENT
+    !
+    DO J=1,NJ
+      DO I=1,NI
+        ! LATITUDES EN DEGRES
+        W = LAT(I,J)
+        W = MAX(0.,MIN(DELI*(W- LATE),1.))
+        W = W*W*(3.-2.*W)
+        F(I,J) = W*(F(I,J)-BOUND) + BOUND
+      end DO
+    end DO
+
+  end subroutine ajusrad
+
+  !--------------------------------------------------------------------------
+  ! filtres (private)
+  !--------------------------------------------------------------------------
+  subroutine filtres(F, NI, NJ, NK, I0, J0, LL, MM, CF, NC, W)
+    !
+    !:Purpose: FILTRES APPLIQUE LE FILTRE DE L'USAGER AVANT LA SORTIE
+    !
+    !
+    !AUTEUR   - YVON R BOURASSA AUG 83
+    !
+    !REVISION 001 - C. THIBEAULT  C. CHOUINARD - AVR 89
+    !
+    !REVISION 002 - C. THIBEAULT  JUIN 91
+    !               DOCUMENTATION
+    !
+    !LANGAGE  -  FTN 77
+    !
+    !OBJET(FILTRES)
+    !             FILTRE LE VECTEUR F OU UN SOUS-ENSEMBLE DE F
+
+    implicit none
+
+    INTEGER, intent(in) :: NI ! DIMENSIONS DE F
+    INTEGER, intent(in) :: NJ ! DIMENSIONS DE F
+    INTEGER, intent(in) :: NK ! DIMENSIONS DE F
+    REAL(4), intent(inout) :: F(NI,NJ,NK) ! VECTEUR A FILTRER
+    INTEGER, intent(in) :: I0 ! COORDONNEE DU POINT INFERIEUR GAUCHE DE LA FENETRE
+    INTEGER, intent(in) :: J0 ! COORDONNEE DU POINT INFERIEUR DROIT DE LA FENETRE
+    INTEGER, intent(in) :: LL ! NOMBRE DE POINTS SUR L'AXE X DE LA FENETRE
+    INTEGER, intent(in) :: MM ! NOMBRE DE POINTS SUR L'AXE Y DE LA FENETRE
+    INTEGER, intent(in) :: NC ! DIMENSION DE CF
+    REAL(4), intent(in) :: CF(NC) ! COEFFICIENTS A UTILISER
+    REAL(4), intent(out) :: W(:) ! ESPACE DE TRAVAIL (W(MAX(NI,NJ)))
+
+    !Locals:
+    INTEGER :: I, J, K, L, ID, IG, JB, JH
+    !
+    !_____VERIFIER SI LES COORDONNEES DE LA FENETRE SONT A L'INTERIEUR
+    !     DES LIMITES
+    !
+    IF (I0.GT.1.AND.I0.LT.(NI-1).AND.J0.GT.1.AND.J0.LT.(NJ-1)) THEN
+      IG = I0
+      JB = J0
+    ELSE
+      IG = 2
+      JB = 2
+    ENDIF
+    !
+    IF ((I0+LL).GT.1 .AND. (I0+LL).LE.(NI-1) .AND.   &
+         (J0+MM).GT.1 .AND. (J0+MM).LE.(NJ-1))   THEN
+      ID = I0+LL
+      JH = J0+MM
+    ELSE
+      ID = NI-1
+      JH = NJ-1
+    ENDIF
+    !
+    !_____BOUCLE DES PASSES DE LISSAGE
+    !
+    DO L=1,NC
+      !
+      !_______OPERATOR TO F ALONG THE X-AXIS
+      !
+      DO K=1,NK
+        DO J=1,NJ
+          DO I=IG,ID
+            W(I) = F(I-1,J,K) -2.0*F(I,J,K) + F(I+1,J,K)
+          end DO
+          DO I=IG,ID
+            F(I,J,K) = F(I,J,K) + CF(L)*W(I)
+          end DO
+        end DO
+      end DO
+      !
+      !________OPERATOR TO F ALONG THE Y-AXIS
+      !
+      DO K=1,NK
+        DO I=1,NI
+          DO J=JB,JH
+            W(J) = F(I,J-1,K) -2.0*F(I,J,K) + F(I,J+1,K)
+          end DO
+          DO J=JB,JH
+            F(I,J,K) = F(I,J,K) + CF(L)*W(J)
+          end DO
+        end DO
+      end DO
+    end DO
+
+  end subroutine filtres
+
+  !--------------------------------------------------------------------------
+  ! sfanzz (private)
+  !--------------------------------------------------------------------------
+  subroutine sfanzz(FLD1,FLD2,NI,NJ,ITRLI,IRESO,IANLO,CETKANL, &
+                    NLANL,CITANL,LVANL,ISTAT)
+    !
+    !:Purpose: ANALYSES SUR GRILLE REGIONALE.
+    !
+    !
+    !AUTHOR       - B. BRASNETT SEPT 93
+    !
+    !REVISION 001 - B. BRASNETT NOV 93
+    !               OUTPUT FIELDS PACKED INTO 16 BITS AND IP3=0 FOR SFC
+    !
+    !PURPOSE  - READ TRIAL FIELDS FOR SURFACE ANALYSES ON REGIONAL
+    !           GRID AND ADD RESIDUALS
+    !
+    !
+
+    implicit none
+
+    !Arguments:
+    INTEGER,  intent(in) :: NLANL ! NOMBRE DE NIVEAUX D'ANALYSES
+    INTEGER,  intent(in) :: LVANL(NLANL) ! LIST OF IP1 values for the analysis
+    INTEGER,  intent(in) :: IRESO ! NUMERO DE L'UNITE LOGIQUE FORTRAN CONTENANT LES RESIDUS
+    INTEGER,  intent(in) :: ITRLI ! NUMERO DE L'UNITE LOGIQUE FORTRAN CONTENANT LE CHAMP D'ESSAI
+    INTEGER,  intent(in) :: IANLO ! NUMERO DE L'UNITE LOGIQUE FORTRAN CONTENANT L'ANALYSE
+    INTEGER,  intent(in) :: NI ! DIMENSIONS DE LA GRILLE SUR LAQUELLE SE TROUVENT LES CHAMPS
+    INTEGER,  intent(in) :: NJ ! DIMENSIONS DE LA GRILLE SUR LAQUELLE SE TROUVENT LES CHAMPS
+    INTEGER,  intent(out) :: ISTAT ! INDICATEUR D'ERREUR
+    REAL(4),  intent(out) :: FLD1(NI,NJ) ! TABLEAU POUR LA GRILLE "TRIAL"
+    REAL(4),  intent(out) :: FLD2(NI,NJ) ! TABLEAU POUR LA GRILLE "RESIDUS"
+    CHARACTER(len=4),  intent(in) :: CITANL(ITEMS) ! NOM DES VARIABLES ANALYSEES
+    CHARACTER(len=12), intent(in) :: CETKANL ! etiket to use to write the analysis
+
+    !Locals:
+    INTEGER IP1,IP2,IP3
+    INTEGER IERR,NPACK
+    INTEGER DLTF,DTYP,EXT1,EXT2,EXT3,LNG,NBITS,SWA,UBC
+    INTEGER IGX1,IGX2,IGX3,IGX4,ITIME
+    INTEGER I,J,IER,IREC2,IREC1,IT,IVALID
+    INTEGER NIR,NJR,NKR,NPAS,K,NIT,NJT,NKT
+    CHARACTER(len=12) :: CETIKET
+    CHARACTER(len=4)  :: CNOMX
+    CHARACTER(len=1)  :: CGRTYP,CTYPVAR
+
+    NPACK = -16
+
+    DO K=1,NLANL
+      DO IT=1,ITEMS
+        IF (CITANL(IT) .NE. 'YY') THEN
+          IREC1 = FSTINF(ITRLI,NIT,NJT,NKT,-1,' ',LVANL(K),-1,-1,' ',CITANL(IT))
+
+          IREC2 = FSTINF(IRESO,NIR,NJR,NKR,-1,' ',-1,-1,-1,' ',CITANL(IT))
+
+          IF (IREC2 .LT. 0  .OR.  IREC1 .LT. 0) THEN
+            ISTAT=0
+            CALL SENDMSG('OA','SFANZZ-CHAMP DESIRE NON DISPONIBLE',1)
+            ISTAT=0
+            RETURN
+          ENDIF
+          !
+          IF (NIT .NE. NIR .OR. NJT .NE. NJR) THEN
+            ISTAT = 0
+            WRITE(6,600)NIT,NIR,NJT,NJR
+600         FORMAT(' ANALYSIS GRID NOT THE SAME AS TRIAL FIELD GRID.', &
+                   ' NITRIAL=',I3,', NIANAL=',I3,', NJTRIAL=',I3,      &
+                   ', NJANAL=',I3)
+            RETURN
+          ENDIF
+          !
+          !___________READ TRIAL FIELDS
+          !
+          IER = FSTPRM(IREC1,ITIME,IVALID,NPAS,NIT,NJT,NKT,NBITS,DTYP, &
+                       IP1,IP2,IP3,CTYPVAR,CNOMX,CETIKET,CGRTYP,IGX1,    &
+                       IGX2,IGX3,IGX4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+          !
+          IERR = FSTLIR(FLD1(1,1),ITRLI,NIT,NJT,NKT,-1,' ',IP1,-1,-1,' ',CITANL(IT))
+          !
+          !___________READ RESIDUALS
+          !
+          IER = FSTPRM(IREC2,ITIME,IVALID,NPAS,NIR,NJR,NKR,NBITS,     &
+                       DTYP,IP1,IP2,IP3,CTYPVAR,CNOMX,CETIKET,CGRTYP, &
+                       IGX1,IGX2,IGX3,IGX4,SWA,LNG,DLTF,UBC,EXT1,     &
+                       EXT2,EXT3)
+          !
+          IERR = FSTLIR(FLD2(1,1),IRESO,NIR,NJR,NKR,-1,' ',IP1,-1,-1,' ',CITANL(IT))
+          !
+          !_________ADDITION DES RESIDUS AUX CHAMPS D'ESSAIS
+          !
+          DO I=1,NI
+            DO J=1,NJ
+              FLD1(I,J) = FLD1(I,J) + FLD2(I,J)
+            end DO
+          end DO
+          !
+          !_________ENSURE THAT THERE ARE NO NEGATIVE DEWPOINT DEPRESSIONS
+          !         OR SNOW DEPTHS
+          !
+          IF (CITANL(IT) .EQ. 'ES') THEN
+            DO I=1,NI
+              DO J=1,NJ
+                FLD1(I,J) = MAX(FLD1(I,J),0.0)
+              end DO
+            end DO
+          ENDIF
+          IF (CITANL(IT) .EQ. 'SD') THEN
+            DO I=1,NI
+              DO J=1,NJ
+                FLD1(I,J) = MAX(FLD1(I,J),0.0)
+              end DO
+            end DO
+            NPACK = -32
+          ENDIF
+          !
+          !___________ENSURE THAT THERE ARE NO SUPERSATURATED RELATIVE HUMIDITIES
+          !
+          IF (CITANL(IT) .EQ. 'HR') THEN
+            DO I=1,NI
+              DO J=1,NJ
+                FLD1(I,J) = MIN(FLD1(I,J),1.0)
+              end DO
+            end DO
+          ENDIF
+          !
+          !_________ECRITURE DES ANALYSES
+          !
+          IER = FSTECR(FLD1(1,1),FLD2(1,1),NPACK,IANLO,ITIME,0,0, &
+                       NIR,NJR,1,0,0,0,'A',CITANL(IT),CETKANL,    &
+                       CGRTYP,IGX1,IGX2,IGX3,IGX4,1,.TRUE.)
+        ENDIF
+      end DO
+    end DO
+
+  end subroutine sfanzz
+
+  !--------------------------------------------------------------------------
+  ! sendmsg (private)
+  !--------------------------------------------------------------------------
+  subroutine sendmsg(NOM,ERRMSG,N)
+    !
+    !:Purpose: ECRIRE LES MESSAGES SUR L'UNITE NO. 6 , SUR LE
+    !          'DAYFILE' ET SUR LE 'LOG' DES PASSES OPERATIONNELLES
+    !
+    !
+    !AUTEUR   C CHARETTE RPN  OCT 84
+    !
+    !REVISION 001 - C. THIBEAULT  AOUT 91
+    !               CONVERSION UNIX
+    !
+
+    implicit none
+
+    !Arguments:
+    INTEGER,          intent(in) :: N ! STATUS DE L'ERREUR(=1,FATALE)
+    CHARACTER(len=*), intent(in) :: NOM ! NOM DU PROGRAMME
+    CHARACTER(len=*), intent(in) :: ERRMSG ! MESSAGE A TRANSMETTRE
+
+    !Locals:
+    CHARACTER(len=8)  :: MODE
+    CHARACTER(len=80) :: LABEL
+    CHARACTER(len=1)  :: LOGMSG(80)
+    !
+    !_____ECRIT MESSAGE SUR L'UNITE 6
+    !
+    WRITE(6,*) ' SENDMSG   ',ERRMSG
+!
+!_____ENVOIE MESSAGE AU DAYFILE
+!
+      CALL DFLERMS(NOM,ERRMSG)
+      MODE='CONTINUE'
+      IF(N.EQ.1) MODE='ABORT'
+      CALL DFLERMS(NOM,MODE)
+      !
+      !_____SEND MESSAGE TO LOG OF RUN
+      !
+      WRITE(LABEL,600)ERRMSG,MODE
+      READ(LABEL,'(80A1)') LOGMSG
+      !      IF(CLOGKEY.NE. 'NON')
+      !     1    CALL LOGIT(LOGMSG,80,CLOGKEY)
+      !
+600   FORMAT(' ALERT-OA-',A,'-',A)
+
+  end subroutine sendmsg
+
+  !--------------------------------------------------------------------------
+  ! dflerms (private)
+  !--------------------------------------------------------------------------
+  subroutine dflerms(NOM,MSG)
+    !
+    !:Purpose: ECRIRE LES MESSAGES SUR L'UNITE NO. 6
+    !
+    implicit none
+
+    !Arguments:
+    CHARACTER(len=*), intent(in) :: NOM ! NOM DU PROGRAMME
+    CHARACTER(len=*), intent(in) :: MSG ! MESSAGE A TRANSMETTRE
+
+    WRITE(6,*)' ***************************************************'
+    WRITE(6,*)' *                                                 *'
+    WRITE(6,*)' *                                                 *'
+    WRITE(6,*)' *',' ',NOM,'-',MSG,'*'
+    WRITE(6,*)' *                                                 *'
+    WRITE(6,*)' *                                                 *'
+    WRITE(6,*)' ***************************************************'
+
+  end subroutine dflerms
+
+  !--------------------------------------------------------------------------
+  !  (private)
+  !--------------------------------------------------------------------------
+!  subroutine
+!
+!  end subroutine
 
 end module sfcoa_mod
