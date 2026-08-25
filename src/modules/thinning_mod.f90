@@ -7586,13 +7586,11 @@ contains
     real(4), allocatable :: meanCloudSegment(:)
     integer, allocatable :: headerIndexSorted(:)
     character(len=12), allocatable  :: stnId(:)
-   
-    ! Parameters 
-    real(4), parameter   :: ObsAngleMax = 65.e0
-    real(4), parameter   :: meanCloudSegmentMax =35.e0
-    integer, parameter   :: maxNumChan = 10 ! max number of assimilable channels 
-    real(4), parameter   :: maxObsAngle=85.0e0  ! max value of observation angle  (somewhat larger than real max value)
-    real(4), parameter   :: maxCloudSegment=100.0e0  
+
+    ! Parameters
+    integer, parameter   :: maxNumChan  = 10    ! max number of assimilable channels
+    real(4), parameter   :: maxObsAngle = 85.0  ! max value of observation angle  (somewhat larger than real max value)
+    real(4), parameter   :: maxCloudSegment = 100.0
 
     ! Check processor count
     if (mmpi_nprocs < tim_nstepobs) call rti_abort('thn_csr_dd: Too few processors.')
