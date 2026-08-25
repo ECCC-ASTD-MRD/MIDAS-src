@@ -120,6 +120,12 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
    * `channelsUsingClw` namelist variable is added to `NAMTOV`. Minor impact on results when using `bcs_filterObs` in `genCoeff`.
  * Fixed preparation of the constituent obs operators with averaging kernels (#1039 and !950)
 
+## [4.1.7]
+
+### Added
+
+ * Add AMSR3 and Sentinel SST observations support (#1196 and !1113)
+
 ## [4.1.6]
 
 ### Added
@@ -470,6 +476,12 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
  * Place the compiled object before the libraries when linking the final absolute (#854 and !766)
  * Fixed directory creation bug in midas.launch (#860 and !767)
  * Introduced some missing `deallocates` to reduce memory usage of 4D-EnVar (#845 and !759)
+
+## [3.10.5]
+
+### Added
+
+ * Addition of AMSR3 for the sea ice concentration analysis (#1200 and !1119)
 
 ## [3.10.4]
 
@@ -1717,7 +1729,8 @@ Some other `v_2.2.*` subsequent versions have been published but we
 are not documenting them here.
 
 [Unreleased]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.2.0...main
-[4.2.0]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.1.6...v_4.2.0
+[4.2.0]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.1.7...v_4.2.0
+[4.1.7]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.1.6...v_4.1.7
 [4.1.6]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.1.5...v_4.1.6
 [4.1.5]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.1.4...v_4.1.5
 [4.1.4]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.1.3...v_4.1.4
@@ -1729,7 +1742,8 @@ are not documenting them here.
 [4.0.3]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.0.2...v_4.0.3
 [4.0.2]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.0.1...v_4.0.2
 [4.0.1]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.0.0...v_4.0.1
-[4.0.0]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.10.4...v_4.0.0
+[4.0.0]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.10.5...v_4.0.0
+[3.10.5]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.10.4...v_3.10.5
 [3.10.4]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.10.3...v_3.10.4
 [3.10.3]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.10.2...v_3.10.3
 [3.10.2]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.10.1...v_3.10.2

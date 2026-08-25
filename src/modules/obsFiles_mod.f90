@@ -36,7 +36,7 @@ module obsFiles_mod
   private
 
   ! Private module parameters
-  integer, parameter :: maxNumObsfiles = 130
+  integer, parameter :: maxNumObsfiles = 140
   integer, parameter :: maxLengthFilename = 1060
   integer, parameter :: fileTypeLen = 20
   integer, parameter :: familyTypeLen = 2
@@ -604,30 +604,32 @@ contains
     namePrefix(104) = 'obsos_insitu'   ! All In-situ SST for G6
     namePrefix(105) = 'obsos_avhrr'    ! AVHRR SST
     namePrefix(106) = 'obsos_amsr2'    ! AMSR2 SST
-    namePrefix(107) = 'obsos_viirs'    ! VIIRS SST
-    namePrefix(108) = 'obsos_pseudo'   ! Pseudo foundation SST
-    namePrefix(109) = 'obsos_slstr'    ! Sea and Land Surface Temperature Radiometer (SLSTR) SST
-    namePrefix(110) = 'obsos_CO_PR_CT' ! Copernicus CORA 'PR': vertical profile, 'CT': CTD
-    namePrefix(111) = 'obsos_CO_PR_GL' ! Copernicus CORA 'PR': vertical profile, 'GL': Gliders
-    namePrefix(112) = 'obsos_CO_PR_ML' ! Copernicus CORA 'PR': vertical profile, 'ML': Mini loggers for fishery observations
-    namePrefix(113) = 'obsos_CO_PR_PF' ! Copernicus CORA 'PR': vertical profile, 'PF': Argo profiles
-    namePrefix(114) = 'obsos_CO_PR_SM' ! Copernicus CORA 'PR': vertical profile, 'SM': Sea mammals
-    namePrefix(115) = 'obsos_CO_PR_TX' ! Copernicus CORA 'PR': vertical profile, 'TX': Thermistor chain data
-    namePrefix(116) = 'obsos_CO_PR_XB' ! Copernicus CORA 'PR': vertical profile, 'XB': XBT, XCTD or MBT profiles
-    namePrefix(117) = 'obsos_CO_TS_DB' ! Copernicus CORA 'TS': time series     , 'DB': Drifter buoys
-    namePrefix(118) = 'obsos_CO_TS_FB' ! Copernicus CORA 'TS': time series     , 'FB': Ferry boxes
-    namePrefix(119) = 'obsos_CO_TS_MO' ! Copernicus CORA 'TS': time series     , 'MO': Moorings
-    namePrefix(120) = 'obsos_CO_TS_TG' ! Copernicus CORA 'TS': time series     , 'TG': Tide gauges
-    namePrefix(121) = 'obsos_CO_TS_TS' ! Copernicus CORA 'TS': time series     , 'TS': Ship underway data, thermosalinograph
-    namePrefix(122) = 'obssh_al_l3'    ! Altimetry Saral/AltiKa
-    namePrefix(123) = 'obssh_c2n_l3'   ! Altimetry Criosat-2
-    namePrefix(124) = 'obssh_j3_l3'    ! Altimetry Jason-3
-    namePrefix(125) = 'obssh_s3a_l3'   ! Altimetry Sentinel-3A
-    namePrefix(126) = 'obssh_s3b_l3'   ! Altimetry Sentinel-3B
-    namePrefix(127) = 'obsgl_smos'     ! Sea ice thickness
-    namePrefix(128) = 'obsgl_smap'     ! Sea ice thickness
-    namePrefix(129) = 'obsgl_cryosat'  ! Sea ice thickness
-    namePrefix(130) = 'obsgl_icesat'   ! Sea ice thickness
+    namePrefix(107) = 'obsos_amsr3'    ! AMSR3 SST
+    namePrefix(108) = 'obsos_viirs'    ! VIIRS SST
+    namePrefix(109) = 'obsos_pseudo'   ! Pseudo foundation SST
+    namePrefix(110) = 'obsos_slstr'    ! Sea and Land Surface Temperature Radiometer (SLSTR) SST
+    namePrefix(111) = 'obsos_CO_PR_CT' ! Copernicus CORA 'PR': vertical profile, 'CT': CTD
+    namePrefix(112) = 'obsos_CO_PR_GL' ! Copernicus CORA 'PR': vertical profile, 'GL': Gliders
+    namePrefix(113) = 'obsos_CO_PR_ML' ! Copernicus CORA 'PR': vertical profile, 'ML': Mini loggers for fishery observations
+    namePrefix(114) = 'obsos_CO_PR_PF' ! Copernicus CORA 'PR': vertical profile, 'PF': Argo profiles
+    namePrefix(115) = 'obsos_CO_PR_SM' ! Copernicus CORA 'PR': vertical profile, 'SM': Sea mammals
+    namePrefix(116) = 'obsos_CO_PR_TX' ! Copernicus CORA 'PR': vertical profile, 'TX': Thermistor chain data
+    namePrefix(117) = 'obsos_CO_PR_XB' ! Copernicus CORA 'PR': vertical profile, 'XB': XBT, XCTD or MBT profiles
+    namePrefix(118) = 'obsos_CO_TS_DB' ! Copernicus CORA 'TS': time series     , 'DB': Drifter buoys
+    namePrefix(119) = 'obsos_CO_TS_FB' ! Copernicus CORA 'TS': time series     , 'FB': Ferry boxes
+    namePrefix(120) = 'obsos_CO_TS_MO' ! Copernicus CORA 'TS': time series     , 'MO': Moorings
+    namePrefix(121) = 'obsos_CO_TS_TG' ! Copernicus CORA 'TS': time series     , 'TG': Tide gauges
+    namePrefix(122) = 'obsos_CO_TS_TS' ! Copernicus CORA 'TS': time series     , 'TS': Ship underway data, thermosalinograph
+    namePrefix(123) = 'obssh_al_l3'    ! Altimetry Saral/AltiKa
+    namePrefix(124) = 'obssh_c2n_l3'   ! Altimetry Criosat-2
+    namePrefix(125) = 'obssh_j3_l3'    ! Altimetry Jason-3
+    namePrefix(126) = 'obssh_s3a_l3'   ! Altimetry Sentinel-3A
+    namePrefix(127) = 'obssh_s3b_l3'   ! Altimetry Sentinel-3B
+    namePrefix(128) = 'obsgl_smos'     ! Sea ice thickness
+    namePrefix(129) = 'obsgl_smap'     ! Sea ice thickness
+    namePrefix(130) = 'obsgl_cryosat'  ! Sea ice thickness
+    namePrefix(131) = 'obsgl_icesat'   ! Sea ice thickness
+    namePrefix(132) = 'obsgl_amsr3'    ! Sea ice thickness
 
     familyName(:)   = ''
     familyName( 1)  = 'TO'
@@ -751,15 +753,17 @@ contains
     familyName(119) = 'OS'
     familyName(120) = 'OS'
     familyName(121) = 'OS'
-    familyName(122) = 'SH'
+    familyName(122) = 'OS'
     familyName(123) = 'SH'
     familyName(124) = 'SH'
     familyName(125) = 'SH'
     familyName(126) = 'SH'
-    familyName(127) = 'GL'
+    familyName(127) = 'SH'
     familyName(128) = 'GL'
     familyName(129) = 'GL'
     familyName(130) = 'GL'
+    familyName(131) = 'GL'
+    familyName(132) = 'GL'
 
     obsDirectory = 'obs'
 
