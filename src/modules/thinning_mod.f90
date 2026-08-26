@@ -5918,81 +5918,51 @@ contains
     integer :: numHeader, numHeaderMaxMpi
     integer :: bodyIndex, obsTime, obsDate, stepIndex
     integer :: loscan, hiscan, obsFov
-    integer :: countObs, countObsMpi, countObsOutMpi
-    integer :: countQc
-    real(8) :: obsLat1, obsLat2, obsLon1, obsLon2
+    integer :: countObs, countObsMpi, countObsOutMpi, countQc
+    integer :: headerIndexBeg, headerIndexEnd
+    real(8) :: obsLat1, obsLat2, obsLon1, obsLon2, stepObsIndex, distance
     real(4) :: rejectRate
     integer :: numObsAssim
-    real(8), allocatable :: stepObsIndex(:)
-    integer, allocatable :: stepObsIndexint(:),stepObsIndexMpi(:)
-    real(4), allocatable :: obsLoninRad(:), obsLatinRad(:),obsLonMpi(:), obsLatMpi(:)
-    integer, allocatable :: headerIndexSelected(:) !, headerIndexSorted(:)
     integer :: obsIndex1, obsIndex2, headerIndex1, headerIndex2, numSelected,numHeaderMpi
     character(len=codtyp_name_length) :: instrumName
-    logical, allocatable :: valid(:),validMpi(:),validMpi2(:),validMpi_lor(:)
-    integer :: headerIndexBeg, headerIndexEnd
-    integer, parameter :: mxscanamsua=30
-    integer, parameter :: mxscanamsub=90
-    integer, parameter :: mxscanatms =96
-    integer, parameter :: mxscanmwhs2=98
-    integer, parameter :: mxscanssmis=90
-    integer, parameter :: flg_mpi=2  ! time bin based parallelization.
-                                     ! Setting to one chooses region based parallelization.
-    real(8) :: distance
-    integer :: nreg
-    real(8) :: latup(mmpi_nprocs),latdown(mmpi_nprocs),lonleft(mmpi_nprocs),lonright(mmpi_nprocs)
-    integer :: regid(mmpi_nprocs)
 
-    if ( mmpi_nprocs < tim_nstepobs) call rti_abort('thn_tovsFilt_dd: Number of processors are less than tim_nstepobs.')
+    ! Allocatable Arrays
+    integer, allocatable :: stepObsIndexint(:),stepObsIndexMpi(:)
+    real(4), allocatable :: obsLon(:), obsLat(:),obsLonMpi(:), obsLatMpi(:)
+    integer, allocatable :: headerIndexSelected(:)
+    logical, allocatable :: valid(:), validMpi(:), validMpi2(:), validMpi_lor(:)
+    integer, allocatable :: headerIndexSorted(:)
 
-    nreg = mmpi_nprocs
+    ! Parameters
+    integer, parameter :: mxscanamsua=30 ! amsua:
+    integer, parameter :: mxscanamsub=90 ! amsub:
+    integer, parameter :: mxscanatms =96 ! atms:
+    integer, parameter :: mxscanmwhs2=98 ! mwhs2:
+    integer, parameter :: mxscanssmis=90 ! ssmis:
+
+    ! Check processor count, must have at least as many as the number of time steps
+    if (mmpi_nprocs < tim_nstepobs) call rti_abort('thn_tovsFilt_dd: Too few processors.')
 
     instrumName = codtyp_get_name(codtyp)
     write(*,*)
-    write(*,*) 'thn_tovsFilt_dd: Starting  instrumName = ', trim(instrumName)
+    write(*,*) 'thn_tovsFilt_dd: Starting thinning: ', trim(instrumName)
     write(*,*) 'codtyp  = ',codtyp
     write(*,*) 'mindist = ',mindist
+    write(*,*)
 
-    write(*,*) ''
-
-    if (flg_mpi == 1) then
-      write(*,*) 'Doing region based MPI parallelization, flg_mpi = ',flg_mpi
-    else
-      if (flg_mpi == 2) then
-        write(*,*) 'Doing time bin based MPI parallelization, flg_mpi = ',flg_mpi
-      else
-        write(*,*) 'flg_mpi should be 1 or 2. Invalid value for flg_mpi = ',flg_mpi
-        call rti_abort('thn_tovsFilt_dd: Invalid flg_mpi')
-      end if
-    end if
-
+    ! Determine max header count across MPI tasks
     numHeader = obs_numHeader(obsdat)
     call mmpi_allReduce(numHeader, numHeaderMaxMpi, mmpi_max)
 
-    numHeaderMpi = numHeaderMaxMpi * mmpi_nprocs
-
     write(*,*)
     write(*,*) 'numHeader = ',numHeader
-    write(*,*) 'numHeaderMpi = ',numHeaderMpi
     write(*,*) 'numHeaderMaxMpi = ',numHeaderMaxMpi
     write(*,*) 'tim_nstepobs = ',tim_nstepobs
-
     write(*,*)
 
-    ! Only for region based MPI
-    if (flg_mpi == 1) then
-      write(*,*) 'nreg = ',nreg
-      call make_regions(nreg,latup,latdown,lonleft,lonright,regid)
-    end if
-
-    allocate(validMpi(numHeaderMpi))
-
-    ! local : Check if we have any observations to process
+    ! First cut: only consider obs with the selected codtyp value
     allocate(valid(numHeaderMaxMpi))
     valid(:) = .false.
-    ! valid flag is set to false for observations which do not belong to the family or which occupy
-    ! over-allocated elements in array.
-
     do headerIndex = 1, numHeader
       if (obs_headElem_i(obsdat, OBS_ITY, headerIndex) == codtyp) then
         valid(headerIndex) = .true.
@@ -6014,15 +5984,6 @@ contains
 
     write(*,*) 'thn_tovsFilt_dd: countObs initial                        = ', &
                countObs, countObsMpi
-    ! local
-    allocate(obsLatinRad(numHeaderMaxMpi))
-    allocate(obsLoninRad(numHeaderMaxMpi))
-    allocate(stepObsIndex(numHeaderMaxMpi))
-    allocate(stepObsIndexint(numHeaderMaxMpi))
-    ! global
-    allocate(obsLatMpi(numHeaderMpi))
-    allocate(obsLonMpi(numHeaderMpi))
-    allocate(stepObsIndexMpi(numHeaderMpi))
 
     ! Remove RARS obs that are also present from a global originating centre
     call thn_removeRarsDuplicates(trim(instrumName), obsdat, valid, rarsDetectionCriterium)
@@ -6052,10 +6013,10 @@ contains
       call rti_abort('thn_tovsFilt_dd: Invalid codtyp')
     end if
 
-    write(*,*) ''
+    write(*,*)
     write(*,*) 'codtyp = ',codtyp
     write(*,*) 'loscan,hiscan = ',loscan,hiscan
-    write(*,*) ''
+    write(*,*)
 
     countQc = 0
     do headerIndex = 1, numHeader
@@ -6108,73 +6069,66 @@ contains
                countObs, countObsMpi, trim(instrumName)
     write(*,*)
 
+    ! local
+    allocate(obsLat(numHeaderMaxMpi))
+    allocate(obsLon(numHeaderMaxMpi))
+    allocate(stepObsIndexint(numHeaderMaxMpi))
+    ! global
+    numHeaderMpi = numHeaderMaxMpi * mmpi_nprocs
+    allocate(obsLatMpi(numHeaderMpi))
+    allocate(obsLonMpi(numHeaderMpi))
+    allocate(stepObsIndexMpi(numHeaderMpi))
+    allocate(validMpi(numHeaderMpi))
+
     ! First pass to obtain obslon, obs lat, date and time (local)
     do headerIndex = 1, numHeader
-      obsLoninRad(headerIndex) = real(obs_headElem_r(obsdat, OBS_LON, headerIndex),4)
-      obsLatinRad(headerIndex) = real(obs_headElem_r(obsdat, OBS_LAT, headerIndex),4)
+      obsLon(headerIndex) = real(obs_headElem_r(obsdat, OBS_LON, headerIndex),4)
+      obsLat(headerIndex) = real(obs_headElem_r(obsdat, OBS_LAT, headerIndex),4)
 
       obsDate = obs_headElem_i(obsdat, OBS_DAT, headerIndex)
       obsTime = obs_headElem_i(obsdat, OBS_ETM, headerIndex)
-      stepObsIndex(headerIndex) = tim_getStepObsIndex(tim_getDatestamp(), obsDate, &
-                                                      obsTime, tim_nstepobs)
-      stepObsIndexint(headerIndex) = nint(stepObsIndex(headerIndex))
+      stepObsIndex = tim_getStepObsIndex(tim_getDatestamp(), obsDate, &
+                                         obsTime, tim_nstepobs)
+      stepObsIndexint(headerIndex) = nint(stepObsIndex)
 
-      ! Reject obs if it is close to the region border (only for region based)
-      if (flg_mpi == 1) then
-        if (isCloseBorder(obsLoninRad(headerIndex),obsLatinRad(headerIndex), &
-            latup,latdown,lonleft,lonright,nreg)) then
-          valid(headerIndex) = .false.
-        end if
-      end if
     end do
 
-    deallocate(stepObsIndex)
-
-    ! Gather lat/long/time bin information from all MPI tasks into obsLatMpi and obsLonMpi
-
-    call mmpi_allGather(obsLatinRad,     obsLatMpi)
-    call mmpi_allGather(obsLoninRad,     obsLonMpi)
+    ! Gather lat/long/time bin information from all MPI tasks
+    call mmpi_allGather(obsLat, obsLatMpi)
+    call mmpi_allGather(obsLon, obsLonMpi)
     call mmpi_allGather(stepObsIndexint, stepObsIndexMpi)
-    call mmpi_allGather(valid,           validMpi)
+    call mmpi_allGather(valid, validMpi)
 
-    !allocate(headerIndexSorted(numHeaderMpi))
-    !do headerIndex = 1, numHeaderMpi
-    !  headerIndexSorted(headerIndex) = headerIndex
-    !end do
+    ! Sorting obs according to the quality estimate
+    allocate(headerIndexSorted(numHeaderMpi))
+
+    do headerIndex = 1, numHeaderMpi
+      headerIndexSorted(headerIndex) = headerIndex
+    end do
 
     allocate(headerIndexSelected(numHeaderMpi))
-
     allocate(validMpi2(numHeaderMpi))
+
     validMpi2(:) = .false.
 
     TIMELOOP: do stepIndex = 1,tim_nstepobs
-
-      ! global : Loop over all observation locations in all files (i.e. MPI task)
       numSelected  = 0
       headerIndexSelected(:) = 0
 
       OBSLOOP: do headerIndex1 = 1, numHeaderMpi
-        ! headerIndex1 = headerIndexSorted(numHeaderMpi-obsIndex1+1)
-        ! headerIndex1 = headerIndex(numHeaderMpi-obsIndex1+1)
+
+        headerIndex = headerIndexSorted(headerIndex1)
 
         ! Ignore obs which does not belong to the family or occupy over-allocated elements in array.
-        if ( .not. validMpi(headerIndex1) ) cycle OBSLOOP
+        if ( .not. validMpi(headerIndex) ) cycle OBSLOOP
 
         ! Only consider observations in the current time bin
-        if (stepObsIndexMpi(headerIndex1) /= stepIndex) cycle OBSLOOP
+        if (stepObsIndexMpi(headerIndex) /= stepIndex) cycle OBSLOOP
 
-        obsLon1 =  obsLonMpi(headerIndex1)
-        obsLat1 =  obsLatMpi(headerIndex1)
+        obsLon1 =  obsLonMpi(headerIndex)
+        obsLat1 =  obsLatMpi(headerIndex)
 
-        if (flg_mpi == 1) then
-          ! Only for region-based MPI parallelization
-          if(.not. isInsideRegion(MPC_DEGREES_PER_RADIAN_R8*obsLon1,&
-               MPC_DEGREES_PER_RADIAN_R8*obsLat1,latup(mmpi_myid+1),&
-               latdown(mmpi_myid+1),lonleft(mmpi_myid+1),lonright(mmpi_myid+1))) cycle OBSLOOP
-        else
-          ! Only for time bin based parallelization
-          if (stepObsIndexMpi(headerIndex1) /= mmpi_myid+1) cycle OBSLOOP
-        end if
+        if (stepObsIndexMpi(headerIndex) /= mmpi_myid+1) cycle OBSLOOP
 
         ! Calculates the distances between the current data and all those chosen previously
         OBSSELCTLOOP: do obsIndex2 = 1, numSelected
@@ -6195,9 +6149,9 @@ contains
 
         ! Accept the candidate obs since it succesfully passed through OBSSELCTLOOP.
         numSelected = numSelected + 1
-        headerIndexSelected(numSelected) = headerIndex1
+        headerIndexSelected(numSelected) = headerIndex
 
-      end do OBSLOOP ! headerIndex1
+      end do OBSLOOP
 
       ! All the selected observations belong to the current time bin.
       do obsIndex1 = 1, numSelected
@@ -6213,21 +6167,21 @@ contains
     call mmpi_allReduce(validMpi2, validMpi_lor, mmpi_lor)
 
     write(*,*) ''
-    write(*,*) 'Total observatoins selected over all time bins = ',count(validMpi2)
+    write(*,*) 'Total observations selected over all time bins = ',count(validMpi2)
     write(*,*) 'count(validMpi_lor)  = ',count(validMpi_lor)
 
+    ! go from global to local
     headerIndexBeg = 1 + mmpi_myid * numHeaderMaxMpi
     headerIndexEnd = headerIndexBeg + numHeaderMaxMpi - 1
-    ! go from global to local
     valid(:) = validMpi_lor(headerIndexBeg:headerIndexEnd)
 
-    write(*,*) ''
+    write(*,*)
     countObs = count(valid)
     call mmpi_allReduce(countObs, countObsOutMpi, mmpi_sum)
     write(*,*) 'thn_tovsFilt_dd : number of obs after thinning = ', &
          countObs, countObsOutMpi
 
-    write(*,*) ''
+    write(*,*)
 
     ! Local
     do headerIndex = 1, numHeader
@@ -6240,14 +6194,11 @@ contains
           call flg_setFlag(obsdat, bodyIndex, flg_11rejSelect)
 
         end do BODY2
-      else
-        obsDate = obs_headElem_i(obsdat, OBS_DAT, headerIndex)
-        obsTime = obs_headElem_i(obsdat, OBS_ETM, headerIndex)
       end if
     end do
 
-    deallocate(obsLatinRad)
-    deallocate(obsLoninRad)
+    deallocate(obsLat)
+    deallocate(obsLon)
     deallocate(obsLatMpi)
     deallocate(obsLonMpi)
     deallocate(stepObsIndexint)
@@ -6256,163 +6207,13 @@ contains
     deallocate(validMpi2)
     deallocate(validMpi_lor)
     deallocate(headerIndexSelected)
+    deallocate(headerIndexSorted)
 
     write(*,*)
     write(*,*) 'thn_tovsFilt_dd : Finished', trim(instrumName)
     write(*,*)
 
   end subroutine thn_tovsFilt_dd
-
-  !--------------------------------------------------------------------------
-  ! make_regions
-  !--------------------------------------------------------------------------
-  subroutine make_regions(nreg,latUp,latDown,lonLeft,lonRight,regid)
-    !
-    ! :Purpose: Makes equal number (nreg/2) regions in the NH and SH.
-    !           Returns the region boundaries in degrees. This subroutine is used in the
-    !            thn_tovsfilt_dd() for the region based MPI parallelization.
-
-    implicit none
-
-    ! Arguments:
-    integer, intent(in)  :: nreg  ! Number of regions desired.
-    real(8), intent(out) :: latUp(nreg) ! Defines the upper boundary of each region.
-    real(8), intent(out) :: latDown(nreg) ! Defines the lower boundary of each region.
-    real(8), intent(out) :: lonLeft(nreg) ! Defines the left boundary of each region.
-    real(8), intent(out) :: lonRight(nreg) ! Defines the right boundary of each region.
-    integer, intent(out) :: regid(nreg) ! Array of region ids.
-
-    ! Locals:
-    real(8) :: lonstart, lonwidth
-    integer :: nreg2,i !,j
-
-    if (nreg<2) then
-      write(*,*) 'nreg = ',nreg
-      call rti_abort('make_regions: ERROR : nreg should be atleast 2.')
-    end if
-
-    if (mod(nreg,2)>0) then
-      write(*,*) 'nreg = ',nreg
-      call rti_abort('make_regions: ERROR : nreg should be even.')
-    else
-      nreg2 = nreg/2
-    end if
-
-    lonwidth = 360.0/nreg2
-
-    ! NH
-    lonstart = 0.0
-    do i=1,nreg2
-      regid(i) = i-1
-      lonLeft(i) = lonstart
-      lonRight(i) = lonstart+lonwidth
-      lonstart = lonstart + lonwidth
-      latDown(i) = 0.0d0
-      latUp(i) = 90.0d0
-    end do
-
-    ! SH
-    lonstart = 0.0
-    do i=nreg2+1,nreg
-      regid(i) = i-1
-      lonLeft(i) = lonstart
-      lonRight(i) = lonstart+lonwidth
-      lonstart = lonstart + lonwidth
-      latUp(i) = 0.0d0
-      latDown(i) = -90.0d0
-    end do
-
-  end subroutine make_regions
-
-  !--------------------------------------------------------------------------
-  ! isCloseBorder
-  !--------------------------------------------------------------------------
-  function isCloseBorder(obsLoninRad,obsLatinRad,latUp,latDown,lonLeft,lonRight,nreg)
-    !
-    ! :Purpose: Return true if obs location is within 75 km of either of the region borders.
-    !           Used only in the region-based MPI parallelization in thn_tovsfilt_dd().
-
-    implicit none
-
-    ! Arguments:
-    real(4), intent(in) :: obsLoninRad ! Longitude of the observation in radians.
-    real(4), intent(in) :: obsLatinRad ! Latitude of the observation in radians.
-    integer, intent(in) :: nreg        ! Number of regions.
-    real(8), intent(in) :: latUp(:)    ! Defines the upper boundary of each region.
-    real(8), intent(in) :: latDown(:)  ! Defines the lower boundary of each region.
-    real(8), intent(in) :: lonLeft(:)  ! Defines the left boundary of each region.
-    real(8), intent(in) :: lonRight(:) ! Defines the right boundary of each region.
-
-    ! Result:
-    logical :: isCloseBorder
-
-    ! Locals:
-    real(8) :: obsLon,obsLat,mindist
-    real(8) :: distanceBorder(4)
-    integer :: i,ireg
-
-    obsLon = obsLoninRad
-    obsLat = obsLatinRad
-
-    ! Determine the region in which the observation lies.
-    REGLOOP: do i=1,nreg
-      if (isInsideRegion(MPC_DEGREES_PER_RADIAN_R8*obsLon,MPC_DEGREES_PER_RADIAN_R8*obsLat,latUp(i),latDown(i),lonLeft(i),lonRight(i))) then
-        ireg = i
-        exit REGLOOP
-      end if
-    end do REGLOOP
-
-    ! safeguard : If the observation is not found in any of the regions in the above do loop i will be greater than nreg.
-    if (i>nreg) then
-      write(*,*) 'i, ireg = ',i,ireg
-      call rti_abort('isCloseBorder: ERROR i>nreg in isCloseBorder()')
-    end if
-
-    ! Calculate distance in km. to each of the boundaries of the region the observation lies in.
-    distanceBorder(1) = phf_calcDistance(obsLat, obsLon, MPC_RADIANS_PER_DEGREE_R8 * latDown(ireg), obsLon)/1000.0
-    distanceBorder(2) = phf_calcDistance(obsLat, obsLon, MPC_RADIANS_PER_DEGREE_R8 * latUp(ireg), obsLon)/1000.0
-    distanceBorder(3) = phf_calcDistance(obsLat, obsLon, obslat, MPC_RADIANS_PER_DEGREE_R8 * lonLeft(ireg))/1000.0
-    distanceBorder(4) = phf_calcDistance(obsLat, obsLon, obslat, MPC_RADIANS_PER_DEGREE_R8 * lonRight(ireg))/1000.0
-
-    mindist = minval(distanceBorder)
-
-    if (mindist < 75.0d0) then
-      isCloseBorder = .true.
-    else
-      isCloseBorder = .false.
-    end if
-
-  end function isCloseBorder
-
-  !--------------------------------------------------------------------------
-  ! isInsideRegion
-  !--------------------------------------------------------------------------
-  function isInsideRegion(obsLonindeg,obsLatindeg,latUp,latDown,lonLeft,lonRight)
-    !
-    ! :Purpose: Return true if obs location is within the particular region.
-    !           Used only in the region-based MPI parallelization to apportion observations
-    !           to different MPI processes which do the thinning in different regions..
-
-    implicit none
-
-    ! Arguments:
-    real(8), intent(in) :: obsLonindeg ! Longitude of the observation in degrees.
-    real(8), intent(in) :: obsLatindeg ! Latitude of the observation in degrees.
-    real(8), intent(in) :: latUp       ! Defines the upper boundary of the region.
-    real(8), intent(in) :: latDown     ! Defines the lower boundary of the region.
-    real(8), intent(in) :: lonLeft     ! Defines the left boundary of the region.
-    real(8), intent(in) :: lonRight    ! Defines the right boundary of the region.
-
-    ! Result:
-    logical :: isInsideRegion
-
-    if (obsLonindeg>=lonLeft .and. obsLonindeg<lonRight .and. obsLatindeg>=latDown .and. obsLatindeg<latUp) then
-      isInsideRegion = .true.
-    else
-      isInsideRegion = .false.
-    end if
-
-  end function isInsideRegion
 
   !--------------------------------------------------------------------------
   ! thn_removeRarsDuplicates
@@ -8027,7 +7828,7 @@ contains
 
     ! Locals:
     integer :: numHeader, numHeaderMaxMpi, numHeaderMpi
-    integer :: headerIndex,headerIndex1, headerIndex2, bodyIndex
+    integer :: headerIndex,headerIndex1, headerIndex2, bodyIndex, obsIndex1, obsIndex2
     integer :: countObs, countObsMpi, countObsOutMpi
     integer :: stepIndex, nullValue, numSelected, numOfValidChannels
     integer :: headerIndexBeg, headerIndexEnd, obsDate,obsTime
@@ -8232,10 +8033,11 @@ contains
         obsLat1 = obsLatMpi(headerIndex)
         obsLon1 = obsLonMpi(headerIndex)
 
-        OBSSELCTLOOP: do headerIndex2 = 1, numSelected
+        OBSSELCTLOOP: do obsIndex2 = 1, numSelected
+          headerIndex2 = headerIndexSelected(obsIndex2)
 
-          obsLat2 = obsLatMpi( headerIndexSelected(headerIndex2) )
-          obsLon2 = obsLonMpi( headerIndexSelected(headerIndex2) )
+          obsLat2 = obsLatMpi(headerIndex2)
+          obsLon2 = obsLonMpi(headerIndex2)
           distance = phf_calcDistance(obsLat2, obsLon2, obsLat1, obsLon1) ! In meters
 
           if ( distance < mindist*1000.0D0 ) then
@@ -8252,8 +8054,8 @@ contains
       end do OBSLOOP
 
       ! Mark all selected obs to be kept
-      do headerIndex2 = 1, numSelected
-        validMpi2(headerIndexSelected(headerIndex2)) = .true.
+      do obsIndex1 = 1, numSelected
+        validMpi2(headerIndexSelected(obsIndex1)) = .true.
       end do
 
     end do TIMELOOP
