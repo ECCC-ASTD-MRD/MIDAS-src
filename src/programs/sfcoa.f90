@@ -130,95 +130,95 @@ contains
 
   subroutine sfcsta
 
-  integer :: ierr ! variable to store the output status when reading the namelist
+    integer :: ierr ! variable to store the output status when reading the namelist
 
-  ! Namelist variables
-  character(len=fileNameLength) :: analysisCovariance ! input statistics file
-  character(len=fileNameLength) :: screenCovariance ! output statistics file
-  character(len=4) :: nomvar ! variable to process ('PN', 'TM', 'SD' or 'HR')
-  namelist /namSFCsta/ analysisCovariance, screenCovariance, nomvar
+    ! Namelist variables
+    character(len=fileNameLength) :: analysisCovariance ! input statistics file
+    character(len=fileNameLength) :: screenCovariance ! output statistics file
+    character(len=4) :: nomvar ! variable to process ('PN', 'TM', 'SD' or 'HR')
+    namelist /namSFCsta/ analysisCovariance, screenCovariance, nomvar
 
-  !- Read the namelist for sfcoa program (if it exists)
-  ! set default values for the namelist variables
-  analysisCovariance = 'acovanl'
-  screenCovariance = 'scrcov'
-  nomvar = 'PN'
-  if (utl_isNamelistPresent('namSFCsta', './flnml')) then
-    call rti_tmg_start(181,'low-level--readNML')
-    read(utl_flnml, nml = namSFCsta, iostat = ierr)
-    if (ierr /= 0) call rti_abort('midas-sfcoa: Error reading namelist namSFCsta')
-    if (mmpi_myid == 0) write(*,nml = namSFCsta)
-    call rti_tmg_stop(181)
-  else
-    call rti_abort('midas-sfcoa: Namelist namSFCsta not present in file ''flnml''')
-  end if
+    !- Read the namelist for sfcoa program (if it exists)
+    ! set default values for the namelist variables
+    analysisCovariance = 'acovanl'
+    screenCovariance = 'scrcov'
+    nomvar = 'PN'
+    if (utl_isNamelistPresent('namSFCsta', './flnml')) then
+      call rti_tmg_start(181,'low-level--readNML')
+      read(utl_flnml, nml = namSFCsta, iostat = ierr)
+      if (ierr /= 0) call rti_abort('midas-sfcoa: Error reading namelist namSFCsta')
+      if (mmpi_myid == 0) write(*,nml = namSFCsta)
+      call rti_tmg_stop(181)
+    else
+      call rti_abort('midas-sfcoa: Namelist namSFCsta not present in file ''flnml''')
+    end if
 
-  call sfcoa_sfcsta(analysisCovariance, screenCovariance, nomvar)
+    call sfcoa_sfcsta(analysisCovariance, screenCovariance, nomvar)
 
   end subroutine sfcsta
 
   subroutine tdeep
 
-  integer :: ierr ! variable to store the output status when reading the namelist
+    integer :: ierr ! variable to store the output status when reading the namelist
 
-  ! Namelist variables
-  character(len=fileNameLength) :: tsAnal ! file containing the latest TS analysis
-  character(len=fileNameLength) :: deepSoilTemperature ! file containing the deep soil temperature analyses (will be updated)
-  character(len=12) :: etiket ! Etiket used to write the field in the file 'deepSoilTemperature'
-  namelist /namSFCtdeep/ tsAnal, deepSoilTemperature, etiket
+    ! Namelist variables
+    character(len=fileNameLength) :: tsAnal ! file containing the latest TS analysis
+    character(len=fileNameLength) :: deepSoilTemperature ! file containing the deep soil temperature analyses (will be updated)
+    character(len=12) :: etiket ! Etiket used to write the field in the file 'deepSoilTemperature'
+    namelist /namSFCtdeep/ tsAnal, deepSoilTemperature, etiket
 
-  !- Read the namelist for sfcoa program (if it exists)
-  ! set default values for the namelist variables
-  tsAnal = 'anlsfc'
-  deepSoilTemperature = 'asfcoas'
-  etiket = 'XXXXXX'
-  if (utl_isNamelistPresent('namSFCtdeep', './flnml')) then
-    call rti_tmg_start(181,'low-level--readNML')
-    read(utl_flnml, nml = namSFCtdeep, iostat = ierr)
-    if (ierr /= 0) call rti_abort('midas-sfcoa: Error reading namelist namSFCtdeep')
-    if (mmpi_myid == 0) write(*,nml = namSFCtdeep)
-    call rti_tmg_stop(181)
-  else
-    call rti_abort('midas-sfcoa: Namelist namSFCtdeep not present in file ''flnml''')
-  end if
+    !- Read the namelist for sfcoa program (if it exists)
+    ! set default values for the namelist variables
+    tsAnal = 'anlsfc'
+    deepSoilTemperature = 'asfcoas'
+    etiket = 'XXXXXX'
+    if (utl_isNamelistPresent('namSFCtdeep', './flnml')) then
+      call rti_tmg_start(181,'low-level--readNML')
+      read(utl_flnml, nml = namSFCtdeep, iostat = ierr)
+      if (ierr /= 0) call rti_abort('midas-sfcoa: Error reading namelist namSFCtdeep')
+      if (mmpi_myid == 0) write(*,nml = namSFCtdeep)
+      call rti_tmg_stop(181)
+    else
+      call rti_abort('midas-sfcoa: Namelist namSFCtdeep not present in file ''flnml''')
+    end if
 
-  call sfcoa_deepSoilTemperature(tsAnal, deepSoilTemperature, etiket)
+    call sfcoa_deepSoilTemperature(tsAnal, deepSoilTemperature, etiket)
 
   end subroutine tdeep
 
   subroutine topographyFilter
 
-  integer :: ierr ! variable to store the output status when reading the namelist
+    integer :: ierr ! variable to store the output status when reading the namelist
 
-  ! Namelist variables
-  character(len=fileNameLength) :: derisfc ! input observations
-  character(len=fileNameLength) :: filteredObs ! observations accepted by the topography filter
-  character(len=fileNameLength) :: rejects ! observations rejected by the topography filter
-  character(len=fileNameLength) :: climato ! topography and land-sea mask on a global gaussian grid
-  real(4) :: deltaZ ! allowed diffrence in elevation between the station and the topography in meters
-  logical :: qdribu ! include drifters in the arctic ocean
-  namelist /namSFCtopoFilter/ derisfc, filteredObs, rejects, climato, deltaZ, qdribu
+    ! Namelist variables
+    character(len=fileNameLength) :: derisfc ! input observations
+    character(len=fileNameLength) :: filteredObs ! observations accepted by the topography filter
+    character(len=fileNameLength) :: rejects ! observations rejected by the topography filter
+    character(len=fileNameLength) :: climato ! topography and land-sea mask on a global gaussian grid
+    real(4) :: deltaZ ! allowed diffrence in elevation between the station and the topography in meters
+    logical :: qdribu ! include drifters in the arctic ocean
+    namelist /namSFCtopoFilter/ derisfc, filteredObs, rejects, climato, deltaZ, qdribu
 
-  !- Read the namelist for sfcoa program (if it exists)
-  ! set default values for the namelist variables
-  derisfc = 'derisfc'
-  filteredObs = 'screened'
-  rejects = 'rejects'
-  climato = 'climato'
-  deltaZ = 400
-  qdribu = .false.
-  if (utl_isNamelistPresent('namSFCtopoFilter', './flnml')) then
-    call rti_tmg_start(181,'low-level--readNML')
-    read(utl_flnml, nml = namSFCtopoFilter, iostat = ierr)
-    if (ierr /= 0) call rti_abort('midas-sfcoa: Error reading namelist namSFCtopoFilter')
-    if (mmpi_myid == 0) write(*,nml = namSFCtopoFilter)
-    call rti_tmg_stop(181)
-  else
-    call rti_abort('midas-sfcoa: Namelist namSFCtopoFilter not present in file ''flnml''')
-  end if
+    !- Read the namelist for sfcoa program (if it exists)
+    ! set default values for the namelist variables
+    derisfc = 'derisfc'
+    filteredObs = 'screened'
+    rejects = 'rejects'
+    climato = 'climato'
+    deltaZ = 400
+    qdribu = .false.
+    if (utl_isNamelistPresent('namSFCtopoFilter', './flnml')) then
+      call rti_tmg_start(181,'low-level--readNML')
+      read(utl_flnml, nml = namSFCtopoFilter, iostat = ierr)
+      if (ierr /= 0) call rti_abort('midas-sfcoa: Error reading namelist namSFCtopoFilter')
+      if (mmpi_myid == 0) write(*,nml = namSFCtopoFilter)
+      call rti_tmg_stop(181)
+    else
+      call rti_abort('midas-sfcoa: Namelist namSFCtopoFilter not present in file ''flnml''')
+    end if
 
-  call sfcoa_topographyFilter(derisfc, filteredObs, rejects, climato, deltaZ, qdribu)
+    call sfcoa_topographyFilter(derisfc, filteredObs, rejects, climato, deltaZ, qdribu)
 
-end subroutine topographyFilter
+  end subroutine topographyFilter
 
 end program midas_sfcoa
