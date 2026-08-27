@@ -95,9 +95,11 @@ Test Name, Mean, Stddev, Stddev/Mean, Min, Max, Number of cases
 /Tests/obsSelection/SST-NEMO 	49.4736 8.93944 0.180691 39 154 4909
 /Tests/obsSelection/thinning/aircraft 	13.0218 3.4912 0.268105 7 68 10157
 /Tests/obsSelection/thinning/CSR 	12.9026 3.04698 0.236152 9 63 9684
+/Tests/obsSelection/thinning/CSR_distDep        12.9026 3.04698 0.236152 9 63 9684
 /Tests/obsSelection/thinning/gbgps 	13.4379 4.11292 0.306069 9 73 11206
 /Tests/obsSelection/thinning/gpsro 	7.03053 3.48312 0.495427 3 68 16116
 /Tests/obsSelection/thinning/IASI 	32.634 7.30368 0.223806 26 161 5964
+/Tests/obsSelection/thinning/IASI_distDep       32.634 7.30368 0.223806 26 161 5964
 /Tests/obsSelection/thinning/satwind 	11.0666 3.42327 0.309335 7 67 12140
 /Tests/obsSelection/thinning/scat 	8.8856 3.48209 0.391881 5 68 13942
 /Tests/obsSelection/thinning/sea_ice    26.2582 2.6386 0.100487 23 69 3916

@@ -338,6 +338,11 @@
       <FAMILY  name="IASI">
         <SUBMITS sub_name="UnitTest"/>
         <MODULE  name="UnitTest"/>
+	</FAMILY>
+      <SUBMITS sub_name="IASI_distDep"/>
+      <FAMILY  name="IASI_distDep">
+        <SUBMITS sub_name="UnitTest"/>
+        <MODULE  name="UnitTest"/>
       </FAMILY>
       <SUBMITS sub_name="TOVS"/>
       <FAMILY  name="TOVS">
@@ -356,6 +361,11 @@
       </FAMILY>
       <SUBMITS sub_name="CSR"/>
       <FAMILY  name="CSR">
+        <SUBMITS sub_name="UnitTest"/>
+        <MODULE  name="UnitTest"/>
+      </FAMILY>
+      <SUBMITS sub_name="CSR_distDep"/>
+      <FAMILY  name="CSR_distDep">
         <SUBMITS sub_name="UnitTest"/>
         <MODULE  name="UnitTest"/>
       </FAMILY>
