@@ -320,10 +320,10 @@ contains
     integer :: ierr
 
     ! Namelist variables:
-    integer :: deltemps     ! number of time bins between adjacent observations
-    integer :: deldist      ! minimal distance in km between adjacent observations
+    integer :: deltemps          ! number of time bins between adjacent observations
+    integer :: deldist           ! minimal distance in km between adjacent observations
     logical :: removeUncorrected ! remove obs that are not bias corrected (bit 6)
-    logical :: rejectNoZTDScore ! reject GB-GPS obs if no ZTD quality score available
+    logical :: rejectNoZTDScore  ! reject GB-GPS obs if no ZTD quality score available
 
     namelist /thin_gbgps/deltemps, deldist, rejectNoZTDScore, removeUncorrected
 
@@ -685,12 +685,11 @@ contains
 
     ! Namelist variables:
     logical             :: removeUnCorrected ! indicate if obs without bias correction should be removed
-    character(len=18)   :: thinningTechnique
+    character(len=18)   :: thinningTechnique ! specifies the type of thinning applied
     integer             :: deltmax           ! time window by bin (from bin center to bin edge) (in minutes)
     integer             :: deltax            ! thinning (dimension of box sides) (in km)
     integer             :: deltrad           ! radius around box center for chosen obs (in km)
-    real(8)             :: minDist  ! For distance-based thinning, no observations can be closer to each other
-                                    ! than this distance (in km)
+    real(8)             :: minDist           ! For distance-based thinning, min distance between obs (in km)
     namelist /thin_hyper/removeUnCorrected, thinningTechnique, deltmax, deltax, deltrad, minDist
 
     ! return if no TOVS obs
@@ -3627,7 +3626,7 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_obs), intent(inout) :: obsdat
+    type(struct_obs), intent(inout) :: obsdat   ! obsSpaceData data object
     integer,          intent(in)    :: deltemps ! number of time bins between adjacent observations
     integer,          intent(in)    :: deldist  ! minimal horizontal distance in km between adjacent observations
     real(8),          intent(in)    :: maxSUN   ! max solar zenith angle (degrees)
@@ -5432,11 +5431,11 @@ contains
 
     ! Arguments:
     type(struct_obs),  intent(inout) :: obsdat      ! obsSpace data object
-    integer,           intent(in)    :: delta
-    integer,           intent(in)    :: deltrad
-    integer,           intent(in)    :: codtyp
-    character(len=*),  intent(in)    :: rarsDetectionCriterium
-    integer, optional, intent(in)    :: codtyp2_opt
+    integer,           intent(in)    :: delta       ! thinning (dimension of box sides) (in km)
+    integer,           intent(in)    :: deltrad     ! radius around box center for chosen obs (in km)
+    integer,           intent(in)    :: codtyp      ! code type to consider for thinning
+    character(len=*),  intent(in)    :: rarsDetectionCriterium ! criterium for identifying RARS data
+    integer, optional, intent(in)    :: codtyp2_opt ! potential second code type to consider for thinning
 
     ! Locals:
     integer :: numLat, numLon, headerIndex, headerIndexKeep, latIndex, lonIndex, latIndex2
@@ -5906,10 +5905,10 @@ contains
     implicit none
 
     ! Arguments:
-    character(len=*), intent(in)    :: instrumName
-    type(struct_obs), intent(inout) :: obsdat   ! obsSpace data object
-    logical,          intent(inout) :: valid(:)
-    character(len=*), intent(in)    :: rarsDetectionCriterium
+    character(len=*), intent(in)    :: instrumName            ! instrument name of obs to consider
+    type(struct_obs), intent(inout) :: obsdat                 ! obsSpace data object
+    logical,          intent(inout) :: valid(:)               ! indicates obs ok to keep
+    character(len=*), intent(in)    :: rarsDetectionCriterium ! criterium for identifying RARS data
 
     ! Locals:
     integer :: lenStnId, headerIndex, headerIndex1, headerIndex2
@@ -6114,8 +6113,8 @@ contains
 
     ! Arguments:
     type(struct_obs), intent(inout) :: obsdat  ! obsSpace data object
-    integer,          intent(in)    :: deltax
-    integer,          intent(in)    :: deltmax
+    integer,          intent(in)    :: deltax  ! size of thinning grid boxes
+    integer,          intent(in)    :: deltmax ! max time difference in minutes from bin center
 
     ! Locals:
     integer, parameter :: latLength = 10000 ! Earth dimension parameters
@@ -6601,8 +6600,8 @@ contains
 
     ! Arguments:
     type(struct_obs), intent(inout) :: obsdat  ! obsSpace data object
-    integer,          intent(in)    :: deltax
-    integer,          intent(in)    :: deltrad
+    integer,          intent(in)    :: deltax  ! size of thinning grid boxes
+    integer,          intent(in)    :: deltrad ! radius around box center for chosen obs (in km)
 
     ! Locals:
     integer, parameter :: latLength = 10000 ! Earth dimension parameters
@@ -7042,12 +7041,12 @@ contains
 
     ! Arguments:
     type(struct_obs), intent(inout) :: obsdat            ! obsSpace data object
-    logical,          intent(in)    :: removeUnCorrected
-    integer,          intent(in)    :: deltmax
-    integer,          intent(in)    :: deltax
-    integer,          intent(in)    :: deltrad
-    character(len=*), intent(in)    :: familyType
-    integer,          intent(in)    :: codtyp
+    logical,          intent(in)    :: removeUnCorrected ! choose to remove obs without bias correction
+    integer,          intent(in)    :: deltmax           ! max time difference in minutes from bin center
+    integer,          intent(in)    :: deltax            ! size of thinning grid boxes
+    integer,          intent(in)    :: deltrad           ! radius around box center for chosen obs (in km)
+    character(len=*), intent(in)    :: familyType        ! MIDAS family of obs to consider for thinning
+    integer,          intent(in)    :: codtyp            ! code type of obs to consider for thinning
 
     ! Locals:
     integer :: headerIndex, bodyIndex, obsDate, obsTime
@@ -7491,7 +7490,7 @@ contains
   end subroutine thn_hyperByLatLonBoxes
 
   !----------------------------------------------------------------------------
-  ! Subroutine : thn_radiance_dd
+  ! thn_radiance_dd
   !----------------------------------------------------------------------------
   subroutine thn_radiance_dd(obsdat, removeUnCorrected, minDist, codtyp, rarsDetectionCriterium, codtyp2_opt)
     !
@@ -7503,10 +7502,10 @@ contains
 
     ! Arguments:
     type(struct_obs),           intent(inout) :: obsdat             ! struct_obs instance
-    logical,                    intent(in)    :: removeUnCorrected  ! flag indicating if no bias-corr. data should be removed
-    real(8),                    intent(in)    :: minDist            ! the minimum distance between observations which will be imposed.
+    logical,                    intent(in)    :: removeUnCorrected  ! choose to remove obs without bias correction
+    real(8),                    intent(in)    :: minDist            ! the min distance between obs which will be imposed.
     integer,                    intent(in)    :: codtyp             ! observation code type
-    character(len=*), optional, intent(in)    :: rarsDetectionCriterium
+    character(len=*), optional, intent(in)    :: rarsDetectionCriterium ! criterium to identify RARS data
     integer,          optional, intent(in)    :: codtyp2_opt        ! optional second observation code type
 
     ! Locals:
@@ -7762,10 +7761,10 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_obs), intent(inout) :: obsdat             ! struct_obs instance
-    logical,          intent(inout) :: valid(:)
-    integer,          intent(inout) :: qualityEstimate(:)
-    logical,          intent(in)    :: removeUnCorrected
+    type(struct_obs), intent(inout) :: obsdat             ! obsSpaceData object
+    logical,          intent(inout) :: valid(:)           ! indicates which obs are ok to keep
+    integer,          intent(inout) :: qualityEstimate(:) ! value used to order data before thinning
+    logical,          intent(in)    :: removeUnCorrected  ! choose to reject obs not bias corrected
 
     ! Locals:
     integer :: headerIndex, bodyIndex, numOfValidChannels
@@ -7845,10 +7844,10 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_obs), intent(inout) :: obsdat             ! struct_obs instance
-    logical,          intent(inout) :: valid(:)
-    integer,          intent(inout) :: qualityEstimate(:)
-    logical,          intent(in)    :: removeUnCorrected
+    type(struct_obs), intent(inout) :: obsdat             ! obsSpaceData object
+    logical,          intent(inout) :: valid(:)           ! indicates which obs are ok to keep
+    integer,          intent(inout) :: qualityEstimate(:) ! value used to order data before thinning
+    logical,          intent(in)    :: removeUnCorrected  ! choose to reject obs not bias corrected
 
     ! Locals:
     integer :: headerIndex, bodyIndex, numOfValidChannels
@@ -7907,10 +7906,10 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_obs), intent(inout) :: obsdat             ! struct_obs instance
-    logical,          intent(inout) :: valid(:)
-    integer,          intent(in)    :: codtyp
-    character(len=*), intent(in)    :: rarsDetectionCriterium
+    type(struct_obs), intent(inout) :: obsdat                 ! obsSpaceData object
+    logical,          intent(inout) :: valid(:)               ! indicates which obs are ok to keep
+    integer,          intent(in)    :: codtyp                 ! code type value of obs to be considered
+    character(len=*), intent(in)    :: rarsDetectionCriterium ! criterium for identifying RARS data
 
     ! Locals:
     integer :: headerIndex, bodyIndex
@@ -7920,11 +7919,11 @@ contains
     character(len=codtyp_name_length) :: instrumName
 
     ! Parameters
-    integer, parameter :: mxscanamsua=30 ! amsua:
-    integer, parameter :: mxscanamsub=90 ! amsub:
-    integer, parameter :: mxscanatms =96 ! atms:
-    integer, parameter :: mxscanmwhs2=98 ! mwhs2:
-    integer, parameter :: mxscanssmis=90 ! ssmis:
+    integer, parameter :: mxscanamsua=30 ! amsua: max fov index
+    integer, parameter :: mxscanamsub=90 ! amsub: max fov index
+    integer, parameter :: mxscanatms =96 ! atms:  max fov index
+    integer, parameter :: mxscanmwhs2=98 ! mwhs2: max fov index
+    integer, parameter :: mxscanssmis=90 ! ssmis: max fov index
 
     instrumName = codtyp_get_name(codtyp)
 
