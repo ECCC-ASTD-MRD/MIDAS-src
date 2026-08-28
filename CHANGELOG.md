@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Changed
 
+ * Unify the distant-dependent thinning subroutines for radiances (#1203 and !1128)
  * Adapted `ovt_adjusthumgz` to use `MPC_MAXIMUM_ES_R8` instead of a local variable (#1191 and !1116)
 
 ### Fixed
