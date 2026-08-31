@@ -1164,7 +1164,6 @@ contains
     real(8)            :: latitude(1), longitude(1), satelliteZenithAngle
     integer            :: date, hour
     real(8), parameter :: epsilon=0.01d0
-    integer, parameter :: boxSize=7
     integer            :: definedConditions, satisfiedConditions
     real(8)            :: lowResWaterFraction(1), highResWaterFraction
 
