@@ -66,7 +66,8 @@ module bCovarSetupChem_mod
   ! -----------------------
 
   integer             :: nlev_M,nlev_T
-  integer             :: gstID
+  type(struct_gst)    :: gst
+
   real(8), allocatable   :: rlatr(:),rlongr(:)
   type(struct_vco),pointer :: vco_anl
 
@@ -373,7 +374,7 @@ module bCovarSetupChem_mod
     bgStats%ni = hco_in%ni
     bgStats%nj = hco_in%nj
     bgStats%ntrunc = ntrunc
-    gstID  = gst_setup(bgStats%ni,bgStats%nj,bgStats%ntrunc, &
+    call gst_setup(gst,bgStats%ni,bgStats%nj,bgStats%ntrunc, &
       bgStats%numVarLev)
 
     if (allocated(bgStats%lat)) deallocate(bgStats%lat)
@@ -807,7 +808,7 @@ module bCovarSetupChem_mod
     integer :: nulbgst
 
     do latIndex = 1, bgStats%nj
-      zrmu(latIndex)  = gst_getrmu(latIndex,gstID)
+      zrmu(latIndex)  = gst_getrmu(latIndex,gst)
     end do
 
     ! CONVERT THE CORRELATIONS IN SPECTRAL SPACE INTO SPECTRAL
@@ -823,7 +824,7 @@ module bCovarSetupChem_mod
     end do
 
     ! Transform to physical space
-    call gst_zleginv(gstID,zgr,zsp,bgStats%numVarLev)
+    call gst_zleginv(gst,zgr,zsp,bgStats%numVarLev)
 
     ! Truncate in horizontal extent with Gaussian window
 
@@ -847,7 +848,7 @@ module bCovarSetupChem_mod
     end do
 
     ! Transform back to spectral space
-    call gst_zlegdir(gstID,zgr,zsp,bgStats%numVarLev)
+    call gst_zlegdir(gst,zgr,zsp,bgStats%numVarLev)
 
     ! Convert back to correlations
     do jk = 1, bgStats%numVarLev
@@ -945,7 +946,7 @@ module bCovarSetupChem_mod
 
     do latIndex = mmpi_myid+1, bgStats%nJ, mmpi_nprocs
       do jn = 0, bgStats%ntrunc
-        wtemp(jn,latIndex,1) = gst_getzleg(jn,latIndex,gstID)
+        wtemp(jn,latIndex,1) = gst_getzleg(jn,latIndex,gst)
       end do
     end do
 
@@ -1224,7 +1225,7 @@ module bCovarSetupChem_mod
                    ' AT N BETWEEN ',firstn,' AND ',lastn,', SETTING TO ZERO!!!'
       end if
 
-      call gst_zleginv(gstID,zgr(:,1:nlev_MT),zsp(:,1:nlev_MT),nlev_MT)
+      call gst_zleginv(gst,zgr(:,1:nlev_MT),zsp(:,1:nlev_MT),nlev_MT)
 
       do jn = 1, bgStats%ni+1
         stddev(jn,1:bgStats%nj, &

@@ -56,7 +56,7 @@ module bMatrixChem_mod
   logical             :: initialized = .false.
   integer             :: nla_mpiglobal,nla_mpilocal
   integer             :: cvDim_mpilocal,cvDim_mpiglobal
-  integer             :: gstID, gstID2
+  type(struct_gst)    :: gst, gst2
 
   integer             :: mymBeg,mymEnd,mymSkip,mymCount
   integer             :: mynBeg,mynEnd,mynSkip,mynCount
@@ -128,10 +128,8 @@ module bMatrixChem_mod
     ! Spectral transform and MPI setup parameters.
 
     nla_mpiglobal = (bgStats%ntrunc+1)*(bgStats%ntrunc+2)/2
-    gstID  = gst_setup(bgStats%ni,bgStats%nj,bgStats%ntrunc,bgStats%numVarLev)
-    gstID2 = gst_setup(bgStats%ni,bgStats%nj,bgStats%ntrunc,nlev_T_even)
-    if (mmpi_myid == 0) write(*,*) 'bchm_setupCH: returned value of gstID =',gstID
-    if (mmpi_myid == 0) write(*,*) 'bchm_setupCH: returned value of gstID2=',gstID2
+    call gst_setup(gst,bgStats%ni,bgStats%nj,bgStats%ntrunc,bgStats%numVarLev)
+    call gst_setup(gst2,bgStats%ni,bgStats%nj,bgStats%ntrunc,nlev_T_even)
 
     call mmpi_setup_latbands(bgStats%nj, latPerPE, latPerPEmax, myLatBeg, &
       myLatEnd)
@@ -141,9 +139,9 @@ module bMatrixChem_mod
     call mmpi_setup_m(bgStats%ntrunc,mymBeg,mymEnd,mymSkip,mymCount)
     call mmpi_setup_n(bgStats%ntrunc,mynBeg,mynEnd,mynSkip,mynCount)
 
-    call gst_ilaList_mpiglobal(ilaList_mpiglobal,nla_mpilocal,maxMyNla,gstID, &
+    call gst_ilaList_mpiglobal(ilaList_mpiglobal,nla_mpilocal,maxMyNla,gst, &
       mymBeg,mymEnd,mymSkip,mynBeg,mynEnd,mynSkip)
-    call gst_ilaList_mpilocal(ilaList_mpilocal,gstID,mymBeg,mymEnd,mymSkip, &
+    call gst_ilaList_mpilocal(ilaList_mpilocal,gst,mymBeg,mymEnd,mymSkip, &
       mynBeg,mynEnd,mynSkip)
 
     ! Compute mpilocal control vector size
@@ -318,7 +316,7 @@ module bMatrixChem_mod
       do jm = mymBeg, mymEnd, mymSkip
         do jn = mynBeg, mynEnd, mynSkip
           if (jm <= jn) then
-            ila_mpiglobal = gst_getNIND(jm,gstID) + jn - jm
+            ila_mpiglobal = gst_getNIND(jm,gst) + jn - jm
             ila_mpilocal  = ilaList_mpilocal(ila_mpiglobal)
             if (jm == 0) then
               ! only real component for jm=0
@@ -356,7 +354,7 @@ module bMatrixChem_mod
       do jm = mymBeg, mymEnd, mymSkip
         do jn = mynBeg, mynEnd, mynSkip
           if (jm <= jn) then
-            ila_mpiglobal = gst_getNIND(jm,gstID) + jn - jm
+            ila_mpiglobal = gst_getNIND(jm,gst) + jn - jm
             ila_mpilocal  = ilaList_mpilocal(ila_mpiglobal)
             if (jm == 0) then
               ! only real component for jm=0
@@ -409,7 +407,7 @@ module bMatrixChem_mod
       do jm = mymBeg, mymEnd, mymSkip
         if (jm <= jn) then
           icount = icount+1
-          ila_mpiglobal = gst_getNIND(jm,gstID) + jn - jm
+          ila_mpiglobal = gst_getNIND(jm,gst) + jn - jm
           ila_mpilocal = ilaList_mpilocal(ila_mpiglobal)
           do levelIndex = 1, bgStats%numVarLev
             zsp(levelIndex,1,icount) = hiControlVector_in(ila_mpilocal,1, &
@@ -429,7 +427,7 @@ module bMatrixChem_mod
         do jm = mymBeg, mymEnd, mymSkip
           if (jm <= jn) then
             icount = icount+1
-            ila_mpiglobal = gst_getNIND(jm,gstID) + jn - jm
+            ila_mpiglobal = gst_getNIND(jm,gst) + jn - jm
             ila_mpilocal = ilaList_mpilocal(ila_mpiglobal)
             do levelIndex = 1, bgStats%numVarLev
               sp(ila_mpilocal,1,levelIndex) = zsp2(levelIndex,1,icount)
@@ -443,7 +441,7 @@ module bMatrixChem_mod
       ! make adjustments for jm=0
       if (mymBeg == 0) then
 
-        ila_mpiglobal = gst_getNind(0,gstID) + jn
+        ila_mpiglobal = gst_getNind(0,gst) + jn
         ila_mpilocal = ilaList_mpilocal(ila_mpiglobal)
 
         do levelIndex = 1, bgStats%numVarLev
@@ -469,9 +467,7 @@ module bMatrixChem_mod
     end do
     !$OMP END PARALLEL DO
 
-    call gst_setID(gstID)
-    call gst_speree(sp,gd)
-    call gst_setID(gstID2)
+    call gst_speree(gst,sp,gd)
 
     !$OMP PARALLEL DO PRIVATE(latIndex,levelIndex,lonIndex)
     do levelIndex = 1, bgStats%numVarLev
@@ -535,8 +531,7 @@ module bMatrixChem_mod
     end do
     !$OMP END PARALLEL DO
 
-    call gst_setID(gstID)
-    call gst_speree_ad(sp,gd)
+    call gst_speree_ad(gst,sp,gd)
 
     hiControlVector_out(:,:,:) = 0.0d0
     sq2 = sqrt(2.0d0)
@@ -551,7 +546,7 @@ module bMatrixChem_mod
       do jm = mymBeg, mymEnd, mymSkip
         if (jm <= jn) then
           icount = icount+1
-          ila_mpiglobal = gst_getNind(jm,gstID) + jn - jm
+          ila_mpiglobal = gst_getNind(jm,gst) + jn - jm
           ila_mpilocal = ilaList_mpilocal(ila_mpiglobal)
           do levelIndex = 1, bgStats%numVarLev
             zsp2(levelIndex,1,icount) = sp(ila_mpilocal,1,levelIndex)
@@ -569,7 +564,7 @@ module bMatrixChem_mod
         icount = 0
         do jm = mymBeg, jn, mymSkip
           icount=icount+1
-          ila_mpiglobal = gst_getNIND(jm,gstID) + jn - jm
+          ila_mpiglobal = gst_getNIND(jm,gst) + jn - jm
           ila_mpilocal = ilaList_mpilocal(ila_mpiglobal)
           do levelIndex = 1, bgStats%numVarLev
             hiControlVector_out(ila_mpilocal,1,levelIndex) = zsp(levelIndex,1,icount)
@@ -582,7 +577,7 @@ module bMatrixChem_mod
       ! make adjustments for jm=0
       if (mymBeg == 0) then
 
-        ila_mpiglobal = gst_getNIND(0,gstID) + jn
+        ila_mpiglobal = gst_getNIND(0,gst) + jn
         ila_mpilocal = ilaList_mpilocal(ila_mpiglobal)
 
         do levelIndex = 1, bgStats%numVarLev
@@ -738,7 +733,7 @@ module bMatrixChem_mod
 
               if (jm <= jn) then
 
-                ila_mpiglobal = gst_getNIND(jm,gstID) + jn - jm
+                ila_mpiglobal = gst_getNIND(jm,gst) + jn - jm
 
                 ! figure out index into global control vector
                 if (jm == 0) then
@@ -882,7 +877,7 @@ module bMatrixChem_mod
 
               if (jm <= jn) then
 
-                ila_mpiglobal = gst_getNIND(jm,gstID) + jn - jm
+                ila_mpiglobal = gst_getNIND(jm,gst) + jn - jm
 
                 ! figure out index into global control vector
                 if  (jm == 0) then
@@ -1035,7 +1030,7 @@ module bMatrixChem_mod
             do jn = allnBeg(jproc+1), allnEnd(jproc+1), allnSkip(jproc+1)
               if (jm <= jn) then
 
-                ila_mpiglobal = gst_getNIND(jm,gstID) + jn - jm
+                ila_mpiglobal = gst_getNIND(jm,gst) + jn - jm
 
                 ! figure out index into global control vector
                 if (jm == 0) then
@@ -1165,7 +1160,7 @@ module bMatrixChem_mod
             do jn = allnBeg(jproc+1), allnEnd(jproc+1), allnSkip(jproc+1)
               if (jm <= jn) then
 
-                ila_mpiglobal = gst_getNIND(jm,gstID) + jn - jm
+                ila_mpiglobal = gst_getNIND(jm,gst) + jn - jm
 
                 ! figure out index into global control vector
                 if (jm == 0) then

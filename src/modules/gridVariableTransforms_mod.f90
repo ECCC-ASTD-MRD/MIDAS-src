@@ -1555,7 +1555,7 @@ CONTAINS
     integer               :: nlev_M, levIndex
     integer               :: ila_mpiglobal, ila_mpilocal
     ! spectral transform configuration (saved)
-    integer, save :: gstID = -1
+    type(struct_gst), save :: gst
     integer, save :: nla_mpilocal, maxMyNla, ntrunc
     integer, save :: mymBeg,mymEnd,mymSkip,mymCount
     integer, save :: mynBeg,mynEnd,mynSkip,mynCount
@@ -1582,16 +1582,16 @@ CONTAINS
       end if
       nlev_M = gsv_getNumLev(statevector,'MM')
 
-      if ( gstID < 0 ) then
+      if ( .not. gst%allocated ) then
         !ntrunc = statevector%nj
         ntrunc = 180
-        gstID = gst_setup(statevector%ni,statevector%nj,ntrunc,2*nlev_M)
+        call gst_setup(gst,statevector%ni,statevector%nj,ntrunc,2*nlev_M)
         call mmpi_setup_m(ntrunc,mymBeg,mymEnd,mymSkip,mymCount)
         call mmpi_setup_n(ntrunc,mynBeg,mynEnd,mynSkip,mynCount)
         call gst_ilaList_mpiglobal( ilaList_mpiglobal,nla_mpilocal,maxMyNla,&
-                                    gstID,mymBeg,mymEnd,mymSkip,mynBeg,mynEnd,&
+                                    gst,mymBeg,mymEnd,mymSkip,mynBeg,mynEnd,&
                                     mynSkip)
-        call gst_ilaList_mpilocal(ilaList_mpilocal,gstID,mymBeg,mymEnd,mymSkip,&
+        call gst_ilaList_mpilocal(ilaList_mpilocal,gst,mymBeg,mymEnd,mymSkip,&
                                   mynBeg,mynEnd,mynSkip)
       end if
 
@@ -1604,19 +1604,18 @@ CONTAINS
         gridState(:,:,1:nlev_M)            = uu_ptr(:,:,:,stepIndex)
         gridState(:,:,(nlev_M+1):2*nlev_M) = vv_ptr(:,:,:,stepIndex)
 
-        call gst_setID(gstID)
-        call gst_gdsp(spectralState,gridState,nlev_M)
+        call gst_gdsp(gst,spectralState,gridState,nlev_M)
 
         do levIndex = 1, 2*nlev_M
           do ila_mpilocal = 1, nla_mpilocal
             ila_mpiglobal = ilaList_mpiglobal(ila_mpilocal)
             spectralState(ila_mpilocal,:,levIndex) =   &
                              spectralState(ila_mpilocal,:,levIndex) *   &
-                             dla2*gst_getR1snp1(ila_mpiglobal)
+                             dla2*gst_getR1snp1(ila_mpiglobal,gst)
           enddo
         enddo
 
-        call gst_speree(spectralState,gridState)
+        call gst_speree(gst,spectralState,gridState)
 
         psi_ptr(:,:,:,stepIndex) = gridState(:,:,1:nlev_M)
         chi_ptr(:,:,:,stepIndex) = gridState(:,:,(nlev_M+1):2*nlev_M)

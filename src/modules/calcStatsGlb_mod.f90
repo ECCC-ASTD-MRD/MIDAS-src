@@ -52,7 +52,7 @@ module calcStatsGlb_mod
   integer, pointer    :: ilaList_mpiglobal(:), ilaList_mpilocal(:)
 
   character(len=256), allocatable :: cflensin(:)
-  integer :: gstID_numVarLevEns, gstID_nLevEns_M, gstID_nLevEns_T_P1
+  type(struct_gst) :: gst_numVarLevEns, gst_nLevEns_M, gst_nLevEns_T_P1
   integer, allocatable :: nip1_M(:),nip1_T(:)
   real(8), pointer :: pressureProfile_M(:), pressureProfile_T(:)
 
@@ -155,17 +155,17 @@ module calcStatsGlb_mod
     nla = (ntrunc+1)*(ntrunc+2)/2
 
     !- Setup the global spectral transform
-    gstID_numVarLevEns = gst_setup(ni,nj,ntrunc,numVarLevEns)
-    gstID_nLevEns_M = gst_setup(ni,nj,ntrunc,nLevEns_M)
-    gstID_nLevEns_T_P1 = gst_setup(ni,nj,ntrunc,nLevEns_T+1)
+    call gst_setup(gst_numVarLevEns,ni,nj,ntrunc,numVarLevEns)
+    call gst_setup(gst_nLevEns_M,ni,nj,ntrunc,nLevEns_M)
+    call gst_setup(gst_nLevEns_T_P1,ni,nj,ntrunc,nLevEns_T+1)
 
     ! setup mpi local spectral vector parameters
     call mmpi_setup_m(ntrunc, mymBeg, mymEnd, mymSkip, mymCount)
     call mmpi_setup_n(ntrunc, mynBeg, mynEnd, mynSkip, mynCount)
     call gst_ilaList_mpiglobal(ilaList_mpiglobal, nla_mpilocal, maxMyNla,  &
-         gstID_numVarLevEns, mymBeg, mymEnd, mymSkip, mynBeg, mynEnd, mynSkip)
+         gst_numVarLevEns, mymBeg, mymEnd, mymSkip, mynBeg, mynEnd, mynSkip)
     call gst_ilaList_mpilocal(ilaList_mpilocal,  &
-         gstID_numVarLevEns, mymBeg, mymEnd, mymSkip, mynBeg, mynEnd, mynSkip)
+         gst_numVarLevEns, mymBeg, mymEnd, mymSkip, mynBeg, mynEnd, mynSkip)
 
     ! setup ensemble members mpi partinionning (when working with struct_ens)
     call mmpi_setup_levels(nEns,myMemberBeg,myMemberEnd,myMemberCount)
@@ -1144,7 +1144,7 @@ module calcStatsGlb_mod
       end do
     end do
 
-    call gst_zlegdir(gstID_numVarLevEns,bufyz,zsp,nLevEns_M)
+    call gst_zlegdir(gst_numVarLevEns,bufyz,zsp,nLevEns_M)
 
     do jn = 0, ntrunc
       do levIndex1=1, nLevEns_M
@@ -1167,7 +1167,7 @@ module calcStatsGlb_mod
     end do
 
     nlev=(nLevEns_T+1)*nLevEns_M
-    call gst_zlegdir(gstID_numVarLevEns,bufptot,spptot,nLev)
+    call gst_zlegdir(gst_numVarLevEns,bufptot,spptot,nLev)
 
     do jn = 0, ntrunc
       do levIndex1 = 1, (nLevEns_T+1)
@@ -1256,10 +1256,9 @@ module calcStatsGlb_mod
       write(*,*) 'removing balanced T and Ps for member ', ensIndex
 
       psi(:,:,:) = ensPerturbations(:,:,1:nlevEns_M,ensIndex)
-      call gst_setID(gstID_nLevEns_M)
-      call gst_reespe(spectralState,psi)
+      call gst_reespe(gst_nLevEns_M,spectralState,psi)
       call calcBalancedP(spectralState,spBalancedP)
-      call gst_speree(spBalancedP,balancedP)
+      call gst_speree(gst_nLevEns_M,spBalancedP,balancedP)
 
       tt_ptr(myLonBeg:,myLatBeg:,1:)  => ensPerturbations(:,:,(1+2*nLevEns_M):(2*nLevEns_M+1*nLevEns_T),ensIndex)
       ps_ptr(myLonBeg:,myLatBeg:,1:)  => ensPerturbations(:,:,(1+2*nLevEns_M+2*nLevEns_T):(1+2*nLevEns_M+2*nLevEns_T),ensIndex)
@@ -1334,8 +1333,7 @@ module calcStatsGlb_mod
           gridState(:,latIndex,:) = latMask_opt(latIndex)*gridState(:,latIndex,:)
         end do
       end if
-      call gst_setID(gstID_numVarLevEns)
-      call gst_reespe(spectralState,gridState)
+      call gst_reespe(gst_numVarLevEns,spectralState,gridState)
 
       !$OMP PARALLEL DO PRIVATE (jn,jm,dfact,ila_mpilocal,ila_mpiglobal,jk1,jk2)
       do jn = mynBeg, mynEnd, mynSkip
@@ -1343,7 +1341,7 @@ module calcStatsGlb_mod
           if(jm.le.jn) then
             dfact = 2.0d0
             if (jm.eq.0) dfact = 1.0d0
-            ila_mpiglobal = gst_getNind(jm,gstID_numVarLevEns) + jn - jm
+            ila_mpiglobal = gst_getNind(jm,gst_numVarLevEns) + jn - jm
             ila_mpilocal = ilaList_mpilocal(ila_mpiglobal)
             do jk1 = 1, numVarLevEns
               do jk2 = 1, numVarLevEns
@@ -1475,8 +1473,7 @@ module calcStatsGlb_mod
           gridState(:,latIndex,:) = latMask_opt(latIndex)*gridState(:,latIndex,:)
         end do
       end if
-      call gst_setID(gstID_numVarLevEns)
-      call gst_reespe(spectralState,gridState)
+      call gst_reespe(gst_numVarLevEns,spectralState,gridState)
 
       !$OMP PARALLEL DO PRIVATE (jn,jm,dfact,ila_mpilocal,ila_mpiglobal,jk1,jk2)
       do jn = mynBeg, mynEnd, mynSkip
@@ -1484,7 +1481,7 @@ module calcStatsGlb_mod
           if(jm.le.jn) then
             dfact = 2.0d0
             if (jm.eq.0) dfact = 1.0d0
-            ila_mpiglobal = gst_getNind(jm,gstID_numVarLevEns) + jn - jm
+            ila_mpiglobal = gst_getNind(jm,gst_numVarLevEns) + jn - jm
             ila_mpilocal = ilaList_mpilocal(ila_mpiglobal)
             do jk1 = 1, numVarLevEns
               do jk2 = 1, numVarLevEns
@@ -1575,7 +1572,7 @@ module calcStatsGlb_mod
     real(8), allocatable :: ensPertGD(:,:,:)
     real(4), pointer     :: ptr4d_r4(:,:,:,:)
     real(8) :: dfact, dfact2
-    integer :: gstPowerSpecID
+    type(struct_gst) :: gstPowerSpec
     integer :: memberIndex, levIndex, latIndex, lonIndex
     integer :: jn, jm, ila_mpilocal, ila_mpiglobal
 
@@ -1584,7 +1581,7 @@ module calcStatsGlb_mod
     !
     !- Spectral decomposition and spectral coefficient summation
     !
-    gstPowerSpecID = gst_setup(ni,nj,nTrunc,nEnsOverDimension)
+    call gst_setup(gstPowerSpec,ni,nj,nTrunc,nEnsOverDimension)
 
     allocate(ensPertSP(nla_mpilocal,2,nEnsOverDimension))
     allocate(ensPertGD(nEnsOverDimension,myLonBeg:myLonEnd,myLatBeg:myLatEnd))
@@ -1610,9 +1607,9 @@ module calcStatsGlb_mod
       !$OMP END PARALLEL DO
 
       !- GridPoint space -> Spectral Space
-      call gst_setID(gstPowerSpecID) ! IN
-      call gst_reespe_kij(ensPertSP, & ! OUT
-                          ensPertGD)   ! IN
+      call gst_reespe_kij(gstPowerSpec, & ! IN
+                          ensPertSP,    & ! OUT
+                          ensPertGD)      ! IN
 
       !$OMP PARALLEL DO PRIVATE (memberIndex,jn,jm,dfact,ila_mpilocal,ila_mpiglobal)
       do jn = mynBeg, mynEnd, mynSkip
@@ -1620,7 +1617,7 @@ module calcStatsGlb_mod
           if (jm .le. jn) then
             dfact = 2.0d0
             if (jm.eq.0) dfact = 1.0d0
-            ila_mpiglobal = gst_getNind(jm,gstPowerSpecID) + jn - jm
+            ila_mpiglobal = gst_getNind(jm,gstPowerSpec) + jn - jm
             ila_mpilocal = ilaList_mpilocal(ila_mpiglobal)
             do memberIndex = 1, nEns
               powerSpec(levIndex,jn) = powerSpec(levIndex,jn) +     &
@@ -2215,15 +2212,15 @@ module calcStatsGlb_mod
     do ensIndex=1,nens
       member(:,:,:)=dble(ensPerturbations(:,:,:,ensIndex))
       if(nlev.eq.numVarLevEns) then
-        call gst_setID(gstID_numVarLevEns)
+        call gst_reespe(gst_numVarLevEns,spectralState,member)
+        call gst_speree(gst_numVarLevEns,spectralState,member)
       else if(nlev.eq.nLevEns_T+1) then
-        call gst_setID(gstID_nLevEns_T_P1)
+        call gst_reespe(gst_nLevEns_T_P1,spectralState,member)
+        call gst_speree(gst_nLevEns_T_P1,spectralState,member)
       else
         write(*,*) 'spectralFilter: nlev = ',nlev
         call rti_abort('spectralFilter: spectral transform not initialized for this number of levels')
       end if
-      call gst_reespe(spectralState,member)
-      call gst_speree(spectralState,member)
       ensPerturbations(:,:,:,ensIndex)=real(member(:,:,:),4)
     end do
 
@@ -2248,12 +2245,12 @@ module calcStatsGlb_mod
     real(8), allocatable :: ensPertGD(:,:,:)
     real(4), pointer     :: ptr4d_r4(:,:,:,:)
     integer :: memberIndex, levIndex, latIndex, lonIndex
-    integer :: gstFilterID
+    type(struct_gst) :: gstFilter
 
     !
     !- 2.  Apply Filter
     !
-    gstFilterID = gst_setup(ni,nj,nTrunc,nEnsOverDimension)
+    call gst_setup(gstFilter,ni,nj,nTrunc,nEnsOverDimension)
 
     allocate(ensPertSP(nla_mpilocal,2,nEnsOverDimension))
     allocate(ensPertGD(nEnsOverDimension,myLonBeg:myLonEnd,myLatBeg:myLatEnd))
@@ -2278,13 +2275,13 @@ module calcStatsGlb_mod
       !$OMP END PARALLEL DO
 
       !- GridPoint space -> Spectral Space
-      call gst_setID(gstFilterID) ! IN
-      call gst_reespe_kij(ensPertSP, & ! OUT
+      call gst_reespe_kij(gstFilter, & ! IN
+                          ensPertSP, & ! OUT
                           ensPertGD)   ! IN
 
       ! Spectral Space -> GridPoint space
-      call gst_setID(gstFilterID) ! IN
-      call gst_speree_kij(ensPertSP, & ! IN
+      call gst_speree_kij(gstFilter, & ! IN
+                          ensPertSP, & ! IN
                           ensPertGD)   ! OUT
 
       !$OMP PARALLEL DO PRIVATE (memberIndex,latIndex,lonIndex)
@@ -2407,7 +2404,7 @@ module calcStatsGlb_mod
 
     ZFACTTOT = 0.0D0
     DO latIndex = 1, nj
-      ZFACTTOT = ZFACTTOT + cos(GST_GETRLATI(latIndex))
+      ZFACTTOT = ZFACTTOT + cos(GST_GETRLATI(latIndex,gst_nLevEns_M))
     END DO
     ZFACTTOT = NJ/ZFACTTOT
 
@@ -2423,16 +2420,15 @@ module calcStatsGlb_mod
       write(*,*) 'calcPtoT: processing member ',ensIndex
 
       psi(:,:,:) = ensPerturbations(:,:,1:nlevEns_M,ensIndex)
-      call gst_setID(gstID_nLevEns_M)
-      call gst_reespe(spectralState,psi)
+      call gst_reespe(gst_nLevEns_M,spectralState,psi)
       call calcBalancedP(spectralState,spBalancedP)
-      call gst_speree(spBalancedP,balancedP)
+      call gst_speree(gst_nLevEns_M,spBalancedP,balancedP)
 
       tt_ptr(myLonBeg:,myLatBeg:,1:) => ensPerturbations(:,:,(2*nLevEns_M+1):(2*nLevEns_M+nLevEns_T),ensIndex)
       ps_ptr(myLonBeg:,myLatBeg:)    => ensPerturbations(:,:,2*nLevEns_M+2*nLevEns_T+1,ensIndex)
 
       do latIndex = myLatBeg, myLatEnd
-        zlat(latIndex)=GST_GETRLATI(latIndex)
+        zlat(latIndex)=GST_GETRLATI(latIndex,gst_nLevEns_M)
       end do
 
       !$OMP PARALLEL DO PRIVATE (JK1,JB,latIndex,ZFACT,lonIndex,JK2)
@@ -2765,8 +2761,8 @@ module calcStatsGlb_mod
     do levIndex = 1, nlevEns_M
       do jla_mpilocal = 1, nla_mpilocal
         ila_mpiglobal = ilaList_mpiglobal(jla_mpilocal)
-        spvor_mpiglobal(ila_mpiglobal,1,levIndex) = sppsi(jla_mpilocal,1,levIndex)*dl1sa2*gst_getRnnp1(ila_mpiglobal)
-        spvor_mpiglobal(ila_mpiglobal,2,levIndex) = sppsi(jla_mpilocal,2,levIndex)*dl1sa2*gst_getRnnp1(ila_mpiglobal)
+        spvor_mpiglobal(ila_mpiglobal,1,levIndex) = sppsi(jla_mpilocal,1,levIndex)*dl1sa2*gst_getRnnp1(ila_mpiglobal,gst_numVarLevEns)
+        spvor_mpiglobal(ila_mpiglobal,2,levIndex) = sppsi(jla_mpilocal,2,levIndex)*dl1sa2*gst_getRnnp1(ila_mpiglobal,gst_numVarLevEns)
       end do
       ! ensure input field is zero for spectral component (0,0)
       spvor_mpiglobal(1,1,levIndex) = 0.0D0
@@ -3019,18 +3015,17 @@ module calcStatsGlb_mod
     do ensIndex=1,nens
       write(*,*) '  doing u/v -> psi/chi and spectral filter for member ', ensIndex
       member(:,:,:)=dble(ensPerturbations(:,:,:,ensIndex))
-      call gst_setID(gstID_numVarLevEns)
-      call gst_gdsp(spectralState,member,nlevEns_M)
+      call gst_gdsp(gst_numVarLevEns,spectralState,member,nlevEns_M)
       do levIndex = 1, nlevEns_M
         do jla_mpilocal = 1, nla_mpilocal
           ila_mpiglobal = ilaList_mpiglobal(jla_mpilocal)
-          spectralState(jla_mpilocal,1,levIndex)           = spectralState(jla_mpilocal,1,levIndex)           * dla2*gst_getR1snp1(ila_mpiglobal)
-          spectralState(jla_mpilocal,2,levIndex)           = spectralState(jla_mpilocal,2,levIndex)           * dla2*gst_getR1snp1(ila_mpiglobal)
-          spectralState(jla_mpilocal,1,levIndex+nlevEns_M) = spectralState(jla_mpilocal,1,levIndex+nlevEns_M) * dla2*gst_getR1snp1(ila_mpiglobal)
-          spectralState(jla_mpilocal,2,levIndex+nlevEns_M) = spectralState(jla_mpilocal,2,levIndex+nlevEns_M) * dla2*gst_getR1snp1(ila_mpiglobal)
+          spectralState(jla_mpilocal,1,levIndex)           = spectralState(jla_mpilocal,1,levIndex)           * dla2*gst_getR1snp1(ila_mpiglobal,gst_numVarLevEns)
+          spectralState(jla_mpilocal,2,levIndex)           = spectralState(jla_mpilocal,2,levIndex)           * dla2*gst_getR1snp1(ila_mpiglobal,gst_numVarLevEns)
+          spectralState(jla_mpilocal,1,levIndex+nlevEns_M) = spectralState(jla_mpilocal,1,levIndex+nlevEns_M) * dla2*gst_getR1snp1(ila_mpiglobal,gst_numVarLevEns)
+          spectralState(jla_mpilocal,2,levIndex+nlevEns_M) = spectralState(jla_mpilocal,2,levIndex+nlevEns_M) * dla2*gst_getR1snp1(ila_mpiglobal,gst_numVarLevEns)
         end do
       end do
-      call gst_speree(spectralState,member)
+      call gst_speree(gst_numVarLevEns,spectralState,member)
       ensPerturbations(:,:,:,ensIndex)=real(member(:,:,:),4)
     end do
 
@@ -3128,12 +3123,12 @@ module calcStatsGlb_mod
     GridState(iref,jref,:) = 1.d0
 
     !- 1.2 Adjoint of the identity (change of norm)
-    GridState(iref,jref,:) = GridState(iref,jref,:) * real(ni,8) / gst_getRWT(jref)
+    GridState(iref,jref,:) = GridState(iref,jref,:) * real(ni,8) / gst_getRWT(jref,gst_numVarLevEns)
 
     !- 1.3 Move to spectral space
-    call gst_setID(gstID_numVarLevEns)
-    call gst_reespe(spectralState,  & ! OUT
-                    GridState)        ! IN
+    call gst_reespe(gst_numVarLevEns, & ! IN
+                    spectralState,    & ! OUT
+                    GridState)          ! IN
 
     !
     !- 2.  Apply the horizontal correlation function
@@ -3142,7 +3137,7 @@ module calcStatsGlb_mod
     do jk = 1, numVarLevEns
        do jn = 0, ntrunc
           do jm = 0, jn
-             ila = gst_getNind(jm) + jn - jm
+             ila = gst_getNind(jm,gst_numVarLevEns) + jn - jm
              if (jm.eq.0) then
                 spectralState(ila,1,jk) = spectralState(ila,1,jk) * rstddev(jk,jn)**2 * 2.0d0
                 spectralState(ila,2,jk) = 0.d0
@@ -3158,8 +3153,8 @@ module calcStatsGlb_mod
     !
     !- 3.  Move back to grid point space
     !
-    call gst_setID(gstID_numVarLevEns)
-    call gst_speree(spectralState,     & ! IN
+    call gst_speree(gst_numVarLevEns,  & ! IN
+                    spectralState,     & ! IN
                     GridState)           ! OUT
 
     !
@@ -3981,13 +3976,13 @@ module calcStatsGlb_mod
     !$OMP PARALLEL DO PRIVATE (latIndex)
     do latIndex = 1, nj
       distance(latIndex) = ec_ra * 1.0d-3 * &
-        acos(gst_getRmu(latIndex,gstID_numVarLevEns))  ! distance in km
+        acos(gst_getRmu(latIndex,gst_numVarLevEns))  ! distance in km
     end do
     !$OMP END PARALLEL DO
     !$OMP PARALLEL DO PRIVATE (latIndex, k)
     do latIndex = 1, nj
       do k = 0, ntrunc
-         zleg(k+1,latIndex) = gst_getzleg(k,latIndex,gstID_numVarLevEns)
+         zleg(k+1,latIndex) = gst_getzleg(k,latIndex,gst_numVarLevEns)
       end do
     end do
     !$OMP END PARALLEL DO
@@ -4345,7 +4340,7 @@ module calcStatsGlb_mod
       workSpectralSpace(k) = 0.0d0
       do latIndex = 1, ndim
         workSpectralSpace(k) = workSpectralSpace(k) + zleg(k,latIndex) &
-          *physArray(latIndex)*gst_getRWT(latIndex,gstID_numVarLevEns)
+          *physArray(latIndex)*gst_getRWT(latIndex,gst_numVarLevEns)
       end do
       if (workSpectralSpace(k) <= 0.0d0) then
         workSpectralSpace(k) = 0.0d0

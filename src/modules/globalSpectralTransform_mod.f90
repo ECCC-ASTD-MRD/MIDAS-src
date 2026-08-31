@@ -32,6 +32,7 @@ module globalSpectralTransform_mod
 
 
   type  :: struct_gst
+    logical               :: allocated = .false.
     real(8),allocatable   :: rmu(:)
     real(8),allocatable   :: rwt(:)
     real(8),allocatable   :: rsqm2(:)
@@ -349,6 +350,7 @@ contains
     if(mmpi_myid.eq.0) write(*,*) 'gst_setup: Now setting up spectral transform'
     if(mmpi_myid.eq.0) write(*,*) 'gst_setup: following *kind* used for internal reals : ', pre_specTransReal
 
+    gst%allocated = .true.
     gst%ni = ni_in
     gst%nj = nj_in
     gst%njlath = (gst%nj + 1)/2
