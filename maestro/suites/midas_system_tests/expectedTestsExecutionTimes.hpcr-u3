@@ -34,6 +34,8 @@ Test Name, Mean, Stddev, Stddev/Mean, Min, Max, Number of cases
 /Tests/extractBmatrixFor1Dvar/globalBnmcLand 	145.715 15.1471 0.103951 117 250 1830
 /Tests/genCoeff/1day   107.783 45.3982 0.4212 85 374 1217
 /Tests/genCoeff/7days  554.491 21.2526 0.038328 519 668 456
+/Tests/isbaPseudo/global       10 10 1 4 4 1
+/Tests/isbaPseudo/lam          10 10 1 2 2 1
 /Tests/letkf/gem-h/24mem-gemh 	314.492 34.2724 0.108977 283 536 775
 /Tests/letkf/gem-h/24mem-gemp 	303.927 35.5999 0.117133 271 558 793
 /Tests/letkf/glb_10km 	627.874 161.334 0.256953 490 1570 294
@@ -93,9 +95,11 @@ Test Name, Mean, Stddev, Stddev/Mean, Min, Max, Number of cases
 /Tests/obsSelection/SST-NEMO 	49.4736 8.93944 0.180691 39 154 4909
 /Tests/obsSelection/thinning/aircraft 	13.0218 3.4912 0.268105 7 68 10157
 /Tests/obsSelection/thinning/CSR 	12.9026 3.04698 0.236152 9 63 9684
+/Tests/obsSelection/thinning/CSR_distDep        12.9026 3.04698 0.236152 9 63 9684
 /Tests/obsSelection/thinning/gbgps 	13.4379 4.11292 0.306069 9 73 11206
 /Tests/obsSelection/thinning/gpsro 	7.03053 3.48312 0.495427 3 68 16116
 /Tests/obsSelection/thinning/IASI 	32.634 7.30368 0.223806 26 161 5964
+/Tests/obsSelection/thinning/IASI_distDep       32.634 7.30368 0.223806 26 161 5964
 /Tests/obsSelection/thinning/satwind 	11.0666 3.42327 0.309335 7 67 12140
 /Tests/obsSelection/thinning/scat 	8.8856 3.48209 0.391881 5 68 13942
 /Tests/obsSelection/thinning/sea_ice    26.2582 2.6386 0.100487 23 69 3916

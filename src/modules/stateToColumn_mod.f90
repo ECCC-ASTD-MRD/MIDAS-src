@@ -6596,7 +6596,7 @@ contains
           call rti_abort('s2c_getFootprintRadius: UNKNOWN station id: '//cstnid)
         end if
 
-      else if (cstnid == 'GCOM-W1') then
+      else if (cstnid == 'GCOM-W1' .or. cstnid == 'SAT-0142' .or. cstnid == 'GOSAT-GW') then
 
         fpr = 11.0e3
 

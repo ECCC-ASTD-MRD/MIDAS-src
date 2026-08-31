@@ -34,6 +34,10 @@
   * [ ] yes
   * [ ] no
   * [ ] does not apply since no Fortran code was changed
+* the `Source branch will be deleted` checkbox is checked and any other related branch has been removed?
+  * [ ] yes
+  * [ ] no
+
 
 ### Description of changes:
 

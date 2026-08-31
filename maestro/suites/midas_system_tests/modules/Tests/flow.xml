@@ -19,6 +19,7 @@
   <SUBMITS sub_name="adjointTest"/>
   <SUBMITS sub_name="dfs"/>
   <SUBMITS sub_name="energyNorm"/>
+  <SUBMITS sub_name="isbaPseudo"/>
 
   <FAMILY  name="var">
     <SUBMITS sub_name="EnVar"/>
@@ -337,6 +338,11 @@
       <FAMILY  name="IASI">
         <SUBMITS sub_name="UnitTest"/>
         <MODULE  name="UnitTest"/>
+	</FAMILY>
+      <SUBMITS sub_name="IASI_distDep"/>
+      <FAMILY  name="IASI_distDep">
+        <SUBMITS sub_name="UnitTest"/>
+        <MODULE  name="UnitTest"/>
       </FAMILY>
       <SUBMITS sub_name="TOVS"/>
       <FAMILY  name="TOVS">
@@ -355,6 +361,11 @@
       </FAMILY>
       <SUBMITS sub_name="CSR"/>
       <FAMILY  name="CSR">
+        <SUBMITS sub_name="UnitTest"/>
+        <MODULE  name="UnitTest"/>
+      </FAMILY>
+      <SUBMITS sub_name="CSR_distDep"/>
+      <FAMILY  name="CSR_distDep">
         <SUBMITS sub_name="UnitTest"/>
         <MODULE  name="UnitTest"/>
       </FAMILY>
@@ -809,6 +820,19 @@
    </FAMILY>
    <SUBMITS sub_name="analrms"/>
    <FAMILY  name="analrms">
+     <SUBMITS sub_name="UnitTest"/>
+     <MODULE  name="UnitTest"/>
+   </FAMILY>
+ </FAMILY>
+
+ <FAMILY  name="isbaPseudo">
+   <SUBMITS sub_name="global"/>
+   <FAMILY  name="global">
+     <SUBMITS sub_name="UnitTest"/>
+     <MODULE  name="UnitTest"/>
+   </FAMILY>
+   <SUBMITS sub_name="lam"/>
+   <FAMILY  name="lam">
      <SUBMITS sub_name="UnitTest"/>
      <MODULE  name="UnitTest"/>
    </FAMILY>
