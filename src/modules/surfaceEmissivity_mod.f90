@@ -366,20 +366,22 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_columnData),         intent(in)      :: column                   ! column structure
-    real(8), allocatable,            intent(inout)   :: emissivityFromTrl(:, :)  ! Extract emissivity
-    integer,                         intent(in)      :: headerIndex              ! Sensor header index
-    integer,                         intent(in)      :: headerEnd                ! end headerIndex for TOVS observations
-    
+    type(struct_columnData), intent(in)    :: column                   ! column structure
+    real(8), allocatable,    intent(inout) :: emissivityFromTrl(:, :)  ! Extract emissivity
+    integer,                 intent(in)    :: headerIndex              ! Sensor header index
+    integer,                 intent(in)    :: headerEnd                ! end headerIndex for TOVS observations
+
     ! Locals:
     integer :: emissTrlNumChan
-  
+    real(8), pointer :: emissivityFromTrlForHeaderIndex(:)
+
     emissTrlNumChan = col_getNumLev(column, 'OT', varName_opt = 'EMMW')
 
     if (.not. allocated(emissivityFromTrl)) allocate(emissivityFromTrl(headerEnd, emissTrlNumChan))
 
-    emissivityFromTrl(headerIndex, :) = col_getColumn(column, headerIndex, 'EMMW')
-  
+    emissivityFromTrlForHeaderIndex => col_getColumn(column, headerIndex, 'EMMW')
+    emissivityFromTrl(headerIndex, :) = emissivityFromTrlForHeaderIndex(:)
+
   end subroutine sse_extractEmissivityCol
 
   !--------------------------------------------------------------------------
