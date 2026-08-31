@@ -102,12 +102,12 @@ contains
 
   end function GST_getNtrunc
 
-  real(8) function GST_getRmu(latIndex,gst)
+  real(8) function GST_getRmu(gst,latIndex)
     implicit none
 
     ! Arguments:
+    type(struct_gst),  intent(in) :: gst      ! gst data structure
     integer,           intent(in) :: latIndex
-    type(struct_gst),  intent(in) :: gst  ! gst data structure
 
     ! Locals:
     integer :: latIndex2
@@ -119,36 +119,36 @@ contains
   end function GST_getRmu
 
 
-  real(8) function GST_getRnnp1(ilaIndex,gst)
+  real(8) function GST_getRnnp1(gst,ilaIndex)
     implicit none
 
     ! Arguments:
-    integer,           intent(in) :: ilaIndex
     type(struct_gst),  intent(in) :: gst  ! gst data structure
+    integer,           intent(in) :: ilaIndex
 
     gst_getRnnp1 = gst%rnnp1(ilaIndex)
 
   end function GST_getRnnp1
 
 
-  real(8) function GST_getR1snp1(ilaIndex,gst)
+  real(8) function GST_getR1snp1(gst,ilaIndex)
     implicit none
 
     ! Arguments:
-    integer,           intent(in) :: ilaIndex
     type(struct_gst),  intent(in) :: gst  ! gst data structure
+    integer,           intent(in) :: ilaIndex
 
     gst_getR1snp1 = gst%r1snp1(ilaIndex)
 
   end function GST_getR1snp1
 
 
-  real(8) function GST_getRwt(latIndex,gst)
+  real(8) function GST_getRwt(gst,latIndex)
     implicit none
 
     ! Arguments:
-    integer,           intent(in) :: latIndex
     type(struct_gst),  intent(in) :: gst  ! gst data structure
+    integer,           intent(in) :: latIndex
 
     ! Locals:
     integer :: latIndex2
@@ -160,24 +160,24 @@ contains
   end function GST_getRwt
 
 
-  integer function GST_getNind(mIndex,gst)
+  integer function GST_getNind(gst,mIndex)
     implicit none
 
     ! Arguments:
-    integer,           intent(in) :: mIndex
     type(struct_gst),  intent(in) :: gst  ! gst data structure
+    integer,           intent(in) :: mIndex
 
     gst_getNind = gst%nind(mIndex)
 
   end function GST_getNind
 
 
-  real(8) function GST_getRlati(latIndex,gst)
+  real(8) function GST_getRlati(gst,latIndex)
     implicit none
 
     ! Arguments:
-    integer,           intent(in) :: latIndex
     type(struct_gst),  intent(in) :: gst  ! gst data structure
+    integer,           intent(in) :: latIndex
 
     ! Locals:
     integer :: latIndex2
@@ -189,12 +189,12 @@ contains
   end function GST_getRlati
 
 
-  real(8) function GST_getR1qm2(latIndex,gst)
+  real(8) function GST_getR1qm2(gst,latIndex)
     implicit none
 
     ! Arguments:
-    integer,           intent(in) :: latIndex
     type(struct_gst),  intent(in) :: gst  ! gst data structure
+    integer,           intent(in) :: latIndex
 
     ! Locals:
     integer :: latIndex2
@@ -206,12 +206,12 @@ contains
   end function GST_getR1qm2
 
 
-  real(8) function GST_getRsqm2(latIndex,gst)
+  real(8) function GST_getRsqm2(gst,latIndex)
     implicit none
 
     ! Arguments:
-    integer,           intent(in) :: latIndex
     type(struct_gst),  intent(in) :: gst  ! gst data structure
+    integer,           intent(in) :: latIndex
 
     ! Locals:
     integer :: latIndex2
@@ -223,23 +223,23 @@ contains
   end function GST_getRsqm2
 
 
-  real(8) function GST_getzleg(legendreIndex,latIndex,gst)
+  real(8) function GST_getzleg(gst,legendreIndex,latIndex)
     !
     !:Purpose: To pass on Legendre polynomial element
     !
     implicit none
 
     ! Arguments:
+    type(struct_gst),  intent(in) :: gst  ! gst data structure
     integer :: legendreIndex
     integer :: latIndex
-    type(struct_gst),  intent(in) :: gst  ! gst data structure
 
     gst_getzleg=gst%zleg(legendreIndex,latIndex)
 
   end function GST_getzleg
 
 
-  subroutine GST_ilaList_mpiglobal(ilaList,myNla,maxMyNla,gst,mymBeg,&
+  subroutine GST_ilaList_mpiglobal(gst,ilaList,myNla,maxMyNla,mymBeg,&
                                    mymEnd,mymSkip,mynBeg,mynEnd,mynSkip)
     !
     !:Purpose: To produce an array to convert an mpilocal "ila" into an
@@ -247,10 +247,10 @@ contains
     implicit none
 
     ! Arguments:
+    type(struct_gst), intent(in)  :: gst  ! gst data structure
     integer, pointer, intent(out) :: ilaList(:)
     integer,          intent(out) :: myNla
     integer,          intent(out) :: maxMyNla
-    type(struct_gst), intent(in)  :: gst  ! gst data structure
     integer,          intent(in)  :: mymBeg
     integer,          intent(in)  :: mymEnd
     integer,          intent(in)  :: mymSkip
@@ -282,7 +282,7 @@ contains
       do jn = mynBeg, mynEnd, mynSkip
         if(jm.le.jn) then
           myNla = myNla + 1
-          ilaList(myNla) = gst_getNind(jm,gst) + jn - jm
+          ilaList(myNla) = gst_getNind(gst,jm) + jn - jm
         endif
       enddo
     enddo
@@ -290,7 +290,7 @@ contains
   end subroutine GST_ilaList_mpiglobal
 
 
-  subroutine GST_ilaList_mpilocal(ilaList,gst,mymBeg,mymEnd,mymSkip,&
+  subroutine GST_ilaList_mpilocal(gst,ilaList,mymBeg,mymEnd,mymSkip,&
                                   mynBeg,mynEnd,mynSkip)
     !
     !:Purpose: To produce an array to convert an mpiglobal "ila" into an
@@ -299,8 +299,8 @@ contains
     implicit none
 
     ! Arguments:
-    integer, pointer, intent(out) :: ilaList(:)
     type(struct_gst), intent(in)  :: gst  ! gst data structure
+    integer, pointer, intent(out) :: ilaList(:)
     integer,          intent(in)  :: mymBeg
     integer,          intent(in)  :: mymEnd
     integer,          intent(in)  :: mymSkip
@@ -320,7 +320,7 @@ contains
       do jn = mynBeg, mynEnd, mynSkip
         if(jm.le.jn) then
           myNla = myNla + 1
-          ilaList(gst_getNind(jm,gst) + jn - jm) = myNla
+          ilaList(gst_getNind(gst,jm) + jn - jm) = myNla
         endif
       enddo
     enddo
@@ -328,7 +328,7 @@ contains
   end subroutine GST_ilaList_mpilocal
 
 
-  subroutine gst_setup(gst, ni_in,nj_in,ntrunc_in,maxlevels_in)
+  subroutine gst_setup(gst,ni_in,nj_in,ntrunc_in,maxlevels_in)
     implicit none
 
     ! Arguments:
@@ -414,7 +414,7 @@ contains
     call sualp(gst)
 
     ! compute the list of spectral coefficient indices when distributed by n and m
-    call gst_ilaList_mpiglobal(gst%ilaList,gst%myNla,gst%maxMyNla,gst,  &
+    call gst_ilaList_mpiglobal(gst,gst%ilaList,gst%myNla,gst%maxMyNla,  &
                                gst%mymBeg,gst%mymEnd,gst%mymSkip,  &
                                gst%mynBeg,gst%mynEnd,gst%mynSkip)
 
@@ -2206,7 +2206,7 @@ contains
     lon2 = gst%myLonEnd
 
     do jlat = lat1, lat2
-      rwtinv(jlat) = real(gst%ni,8) / gst_getRWT(jlat, gst)
+      rwtinv(jlat) = real(gst%ni,8) / gst_getRWT(gst,jlat)
     enddo
 
     !$OMP PARALLEL DO PRIVATE (jk,jlat,jlon)
@@ -2240,7 +2240,7 @@ contains
     lon2 = gst%myLonEnd
 
     do jlat = lat1, lat2
-      rwtinv(jlat) = real(gst%ni,8) / gst_getRWT(jlat, gst)
+      rwtinv(jlat) = real(gst%ni,8) / gst_getRWT(gst,jlat)
     enddo
 
     !$OMP PARALLEL DO PRIVATE (jlat,jlon,jk)
@@ -3328,7 +3328,7 @@ contains
 
     do jlat = 1, gst%nj
        do jn = 0, gst%ntrunc
-          zwork(jn,jlat) = gst%zleg(jn,jlat)*gst_getRWT(jlat,gst)
+          zwork(jn,jlat) = gst%zleg(jn,jlat)*gst_getRWT(gst,jlat)
        end do
     end do
 

@@ -1588,10 +1588,10 @@ CONTAINS
         call gst_setup(gst,statevector%ni,statevector%nj,ntrunc,2*nlev_M)
         call mmpi_setup_m(ntrunc,mymBeg,mymEnd,mymSkip,mymCount)
         call mmpi_setup_n(ntrunc,mynBeg,mynEnd,mynSkip,mynCount)
-        call gst_ilaList_mpiglobal( ilaList_mpiglobal,nla_mpilocal,maxMyNla,&
-                                    gst,mymBeg,mymEnd,mymSkip,mynBeg,mynEnd,&
+        call gst_ilaList_mpiglobal( gst,ilaList_mpiglobal,nla_mpilocal,maxMyNla,&
+                                    mymBeg,mymEnd,mymSkip,mynBeg,mynEnd,&
                                     mynSkip)
-        call gst_ilaList_mpilocal(ilaList_mpilocal,gst,mymBeg,mymEnd,mymSkip,&
+        call gst_ilaList_mpilocal(gst,ilaList_mpilocal,mymBeg,mymEnd,mymSkip,&
                                   mynBeg,mynEnd,mynSkip)
       end if
 
@@ -1611,7 +1611,7 @@ CONTAINS
             ila_mpiglobal = ilaList_mpiglobal(ila_mpilocal)
             spectralState(ila_mpilocal,:,levIndex) =   &
                              spectralState(ila_mpilocal,:,levIndex) *   &
-                             dla2*gst_getR1snp1(ila_mpiglobal,gst)
+                             dla2*gst_getR1snp1(gst,ila_mpiglobal)
           enddo
         enddo
 

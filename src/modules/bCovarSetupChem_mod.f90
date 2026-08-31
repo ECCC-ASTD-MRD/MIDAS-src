@@ -808,7 +808,7 @@ module bCovarSetupChem_mod
     integer :: nulbgst
 
     do latIndex = 1, bgStats%nj
-      zrmu(latIndex)  = gst_getrmu(latIndex,gst)
+      zrmu(latIndex)  = gst_getrmu(gst,latIndex)
     end do
 
     ! CONVERT THE CORRELATIONS IN SPECTRAL SPACE INTO SPECTRAL
@@ -946,7 +946,7 @@ module bCovarSetupChem_mod
 
     do latIndex = mmpi_myid+1, bgStats%nJ, mmpi_nprocs
       do jn = 0, bgStats%ntrunc
-        wtemp(jn,latIndex,1) = gst_getzleg(jn,latIndex,gst)
+        wtemp(jn,latIndex,1) = gst_getzleg(gst,jn,latIndex)
       end do
     end do
 

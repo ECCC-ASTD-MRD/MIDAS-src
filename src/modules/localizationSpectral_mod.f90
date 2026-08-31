@@ -166,10 +166,10 @@ CONTAINS
 
     if (lsp%global) then
        ! compute arrays to facilitate conversions between ila_mpilocal and ila_mpiglobal
-       call gst_ilaList_mpiglobal(lsp%ilaList_mpiglobal,lsp%nla_mpilocal,maxMyNla,lsp%gst, &
+       call gst_ilaList_mpiglobal(lsp%gst,lsp%ilaList_mpiglobal,lsp%nla_mpilocal,maxMyNla, &
                                   lsp%mymBeg,lsp%mymEnd,lsp%mymSkip,lsp%mynBeg, &
                                   lsp%mynEnd,lsp%mynSkip)
-       call gst_ilaList_mpilocal(lsp%ilaList_mpilocal,lsp%gst,lsp%mymBeg,lsp%mymEnd, &
+       call gst_ilaList_mpilocal(lsp%gst,lsp%ilaList_mpilocal,lsp%mymBeg,lsp%mymEnd, &
                                  lsp%mymSkip,lsp%mynBeg,lsp%mynEnd,lsp%mynSkip)
        write(*,*) 'lsp_setup: nla_mpiglobal, nla_mpilocal, maxMyNla = ', lsp%nla_mpiglobal, &
             lsp%nla_mpilocal, maxMyNla
@@ -335,7 +335,7 @@ CONTAINS
         ! Calculate 5th Order Correlation Functions in Physical Space
         zlc = 1000.0d0*local_length(levIndex)
         do latIndex = lsp%myLatBeg, lsp%myLatEnd
-          zr = ec_ra * acos(gst_getrmu(latIndex,gst2))
+          zr = ec_ra * acos(gst_getrmu(gst2,latIndex))
           zcorr = lfn_response(zr,zlc)
           do lonIndex = lsp%myLonBeg, lsp%myLonEnd
             zgd_gst(lonIndex,latIndex,levIndex) = zcorr
@@ -670,7 +670,7 @@ CONTAINS
           do nIndex = lsp%mynBeg, lsp%mynEnd, lsp%mynSkip
             if (mIndex .le. nIndex) then
 
-              ila_mpiglobal = gst_getnind(mIndex,lsp%gst) + nIndex - mIndex
+              ila_mpiglobal = gst_getnind(lsp%gst,mIndex) + nIndex - mIndex
               ila_mpilocal  = lsp%ilaList_mpilocal(ila_mpiglobal)
               if (mIndex == 0) then
                 ! controlVector only contain real part for mIndex=0
@@ -849,7 +849,7 @@ CONTAINS
             do nIndex = lsp%mynBeg, lsp%mynEnd, lsp%mynSkip
               if (mIndex .le. nIndex) then
 
-                ila_mpiglobal = gst_getnind(mIndex,lsp%gst) + nIndex - mIndex
+                ila_mpiglobal = gst_getnind(lsp%gst,mIndex) + nIndex - mIndex
                 ila_mpilocal  = lsp%ilaList_mpilocal(ila_mpiglobal)
                 if (mIndex == 0) then
                   ! controlVector only contain real part for mIndex=0
@@ -1009,7 +1009,7 @@ CONTAINS
                   if (mIndex.le.nIndex) then
 
                     ! figure out index into global control vector
-                    ila_mpiglobal = gst_getNIND(mIndex,lsp%gst) + nIndex - mIndex
+                    ila_mpiglobal = gst_getNIND(lsp%gst,mIndex) + nIndex - mIndex
                     if (mIndex == 0) then
                       ! for mIndex=0 only real part
                       dimIndex_mpiglobal = ila_mpiglobal
@@ -1226,7 +1226,7 @@ CONTAINS
                   if (mIndex.le.nIndex) then
 
                     ! figure out index into global control vector
-                    ila_mpiglobal = gst_getNIND(mIndex,lsp%gst) + nIndex - mIndex
+                    ila_mpiglobal = gst_getNIND(lsp%gst,mIndex) + nIndex - mIndex
                     if (mIndex == 0) then
                       ! for mIndex=0 only real part
                       dimIndex_mpiglobal = ila_mpiglobal
@@ -1468,7 +1468,7 @@ CONTAINS
                    if (mIndex.le.nIndex) then
 
                      ! figure out index into global control vector
-                     ila_mpiglobal = gst_getNIND(mIndex,lsp%gst) + nIndex - mIndex
+                     ila_mpiglobal = gst_getNIND(lsp%gst,mIndex) + nIndex - mIndex
                      if (mIndex == 0) then
                        ! for mIndex=0 only real part
                        dimIndex_mpiglobal = ila_mpiglobal
@@ -1695,7 +1695,7 @@ CONTAINS
                    if (mIndex.le.nIndex) then
 
                      ! figure out index into global control vector
-                     ila_mpiglobal = gst_getNIND(mIndex,lsp%gst) + nIndex - mIndex
+                     ila_mpiglobal = gst_getNIND(lsp%gst,mIndex) + nIndex - mIndex
                      if (mIndex == 0) then
                        ! for mIndex=0 only real part
                        dimIndex_mpiglobal = ila_mpiglobal

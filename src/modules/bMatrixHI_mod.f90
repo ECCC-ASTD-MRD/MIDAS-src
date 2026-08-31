@@ -266,8 +266,8 @@ CONTAINS
     call mmpi_setup_m(ntrunc,mymBeg,mymEnd,mymSkip,mymCount)
     call mmpi_setup_n(ntrunc,mynBeg,mynEnd,mynSkip,mynCount)
 
-    call gst_ilaList_mpiglobal(ilaList_mpiglobal,nla_mpilocal,maxMyNla,gst,mymBeg,mymEnd,mymSkip,mynBeg,mynEnd,mynSkip)
-    call gst_ilaList_mpilocal(ilaList_mpilocal,gst,mymBeg,mymEnd,mymSkip,mynBeg,mynEnd,mynSkip)
+    call gst_ilaList_mpiglobal(gst,ilaList_mpiglobal,nla_mpilocal,maxMyNla,mymBeg,mymEnd,mymSkip,mynBeg,mynEnd,mynSkip)
+    call gst_ilaList_mpilocal(gst,ilaList_mpilocal,mymBeg,mymEnd,mymSkip,mynBeg,mynEnd,mynSkip)
 
     ! compute mpilocal control vector size
     cvDim_mpilocal = 0
@@ -711,7 +711,7 @@ CONTAINS
       do jk1 = 1, nlev_T
         zfact = corvert(jk1+numVarLev,jk1+numVarLev)
         do jlat = 1, nj_l
-          zcoriolis = abs(2.d0*ec_Omega*gst_getrmu(jlat,gst))
+          zcoriolis = abs(2.d0*ec_Omega*gst_getrmu(gst,jlat))
           if( zfact > 0.0d0 .and. .not. utl_isEqual(zcoriolis,0.0d0) ) then
             zfact2 = 1.0d0/(zfact*zcoriolis*zcoriolis)
           else
@@ -733,7 +733,7 @@ CONTAINS
         do jk1 = 1, nlevPtoT
           zfact = zfact+PtoT(nlev_T+1,jk1,klatPtoT)*zpsips(jk1)
         enddo
-        zcoriolis = abs(2.d0*ec_Omega*gst_getrmu(jlat,gst))
+        zcoriolis = abs(2.d0*ec_Omega*gst_getrmu(gst,jlat))
         if( zfact > 0.0d0 .and. .not. utl_isEqual(zcoriolis,0.0d0) ) then
           zfact2 = 1.0d0/(zfact*zcoriolis*zcoriolis)
         else
@@ -1013,7 +1013,7 @@ CONTAINS
         dlc = 1.d0/dble(pcscl(levIndex))
         dlc = 0.5d0*dlc*dlc
         do  jlat = myLatBeg, myLatEnd
-          zr = ec_ra * acos(gst_getRmu(jlat,gst))
+          zr = ec_ra * acos(gst_getRmu(gst,jlat))
           dlcorr = exp(-(zr**2)*dlc)
           do  jlon = myLonBeg, myLonEnd
             zgd(jlon,jlat,levIndex) = dlcorr
@@ -1026,7 +1026,7 @@ CONTAINS
         dlc = dltemp/dble(pcscl(levIndex))
         dlcsurn = dlc/dln
         do jlat = myLatBeg, myLatEnd
-          zr = ec_ra * acos(gst_getRmu(jlat,gst))
+          zr = ec_ra * acos(gst_getRmu(gst,jlat))
           dlcorr = (1.d0 + dlc*zr + zr*dlc*zr*dlc/3.d0)*exp(-zr*dlc)    &
             + dlalpha*(1.d0 + dlcsurn*zr + zr*dlcsurn*zr*dlcsurn/3.d0)*exp(-zr*dlcsurn)
           dlcorr = dlcorr*dlfac
@@ -1386,7 +1386,7 @@ CONTAINS
     do jm = mymBeg, mymEnd, mymSkip
       do jn = mynBeg, mynEnd, mynSkip
         if(jm.le.jn) then
-          ila_mpiglobal = gst_getNIND(jm,gst) + jn - jm
+          ila_mpiglobal = gst_getNIND(gst,jm) + jn - jm
           ila_mpilocal  = ilaList_mpilocal(ila_mpiglobal)
           my_zsp_mpiglobal(ila_mpiglobal,:) = zsp_mpilocal(ila_mpilocal,:,1)
         endif
@@ -1425,7 +1425,7 @@ CONTAINS
     !  2.4.5  Correlation
     do jm = 0, ntrunc
       do jn = jm, ntrunc
-        jla = gst_getNIND(jm,gst) + jn - jm
+        jla = gst_getNIND(gst,jm) + jn - jm
         dlfac = 0.5d0/sqrt((2*jn+1.d0)/2.d0)
         cortgg(jla,1) = dlfac * zsp_mpiglobal(jn+1,1)
         cortgg(jla,2) = dlfac * zsp_mpiglobal(jn+1,1)
@@ -1466,8 +1466,8 @@ CONTAINS
     real(8)         :: RPORPS   = 3000.D3
 
     do jlat = 1, nj_l
-       dlwti(jlat) = gst_getrwt(jlat,gst)
-       zrmu(jlat)  = gst_getrmu(jlat,gst)
+       dlwti(jlat) = gst_getrwt(gst,jlat)
+       zrmu(jlat)  = gst_getrmu(gst,jlat)
     end do
 
 !     1.2 CONVERT THE CORRELATIONS IN SPECTRAL SPACE INTO SPECTRAL
@@ -2245,7 +2245,7 @@ CONTAINS
       do jm = mymBeg, mymEnd, mymSkip
         do jn = mynBeg, mynEnd, mynSkip
           if(jm.le.jn) then
-            ila_mpiglobal = gst_getNIND(jm,gst) + jn - jm
+            ila_mpiglobal = gst_getNIND(gst,jm) + jn - jm
             ila_mpilocal  = ilaList_mpilocal(ila_mpiglobal)
             if(jm == 0) then
               ! only real component for jm=0
@@ -2537,7 +2537,7 @@ CONTAINS
 
                    if(jm.le.jn) then
 
-                      ila_mpiglobal = gst_getNIND(jm,gst) + jn - jm
+                      ila_mpiglobal = gst_getNIND(gst,jm) + jn - jm
 
                       ! figure out index into global control vector
                       if(jm == 0) then
@@ -2676,7 +2676,7 @@ CONTAINS
 
                    if(jm.le.jn) then
 
-                      ila_mpiglobal = gst_getNIND(jm,gst) + jn - jm
+                      ila_mpiglobal = gst_getNIND(gst,jm) + jn - jm
 
                       ! figure out index into global control vector
                       if(jm == 0) then
@@ -2824,7 +2824,7 @@ CONTAINS
             do jn = allnBeg(jproc+1), allnEnd(jproc+1), allnSkip(jproc+1)
               if(jm.le.jn) then
 
-                ila_mpiglobal = gst_getNIND(jm,gst) + jn - jm
+                ila_mpiglobal = gst_getNIND(gst,jm) + jn - jm
 
                 ! figure out index into global control vector
                 if(jm == 0) then
@@ -2947,7 +2947,7 @@ CONTAINS
             do jn = allnBeg(jproc+1), allnEnd(jproc+1), allnSkip(jproc+1)
               if(jm.le.jn) then
 
-                ila_mpiglobal = gst_getNIND(jm,gst) + jn - jm
+                ila_mpiglobal = gst_getNIND(gst,jm) + jn - jm
 
                 ! figure out index into global control vector
                 if(jm == 0) then
@@ -3012,7 +3012,7 @@ CONTAINS
       do jm = mymBeg, mymEnd, mymSkip
         do jn = mynBeg, mynEnd, mynSkip
           if(jm.le.jn) then
-            ila_mpiglobal = gst_getNIND(jm,gst) + jn - jm
+            ila_mpiglobal = gst_getNIND(gst,jm) + jn - jm
             ila_mpilocal  = ilaList_mpilocal(ila_mpiglobal)
             if(jm == 0) then
               ! only real component for jm=0
@@ -3048,7 +3048,7 @@ CONTAINS
       do jm = mymBeg, mymEnd, mymSkip
         do jn = mynBeg, mynEnd, mynSkip
           if(jm.le.jn) then
-            ila_mpiglobal = gst_getNIND(jm,gst) + jn - jm
+            ila_mpiglobal = gst_getNIND(gst,jm) + jn - jm
             ila_mpilocal  = ilaList_mpilocal(ila_mpiglobal)
             if(jm == 0) then
               ! only real component for jm=0
@@ -3103,7 +3103,7 @@ CONTAINS
       do jm = mymBeg, mymEnd, mymSkip
         if(jm.le.jn) then
           icount = icount+1
-          ila_mpiglobal = gst_getNIND(jm,gst) + jn - jm
+          ila_mpiglobal = gst_getNIND(gst,jm) + jn - jm
           ila_mpilocal = ilaList_mpilocal(ila_mpiglobal)
           do jlev = 1, numVarLevSqrt
             zsp(jlev,1,icount) = hiControlVector_in(ila_mpilocal,1,jlev)
@@ -3122,7 +3122,7 @@ CONTAINS
         do jm = mymBeg, mymEnd, mymSkip
           if(jm.le.jn) then
             icount = icount+1
-            ila_mpiglobal = gst_getNIND(jm,gst) + jn - jm
+            ila_mpiglobal = gst_getNIND(gst,jm) + jn - jm
             ila_mpilocal = ilaList_mpilocal(ila_mpiglobal)
             do jlev = 1, numVarLev
               sp(ila_mpilocal,1,jlev) = zsp2(jlev,1,icount)
@@ -3140,7 +3140,7 @@ CONTAINS
       ! make adjustments for jm=0
       if(mymBeg == 0) then
 
-        ila_mpiglobal = gst_getNind(0,gst) + jn
+        ila_mpiglobal = gst_getNind(gst,0) + jn
         ila_mpilocal = ilaList_mpilocal(ila_mpiglobal)
 
         do jlev = 1, numVarLev
@@ -3184,7 +3184,7 @@ CONTAINS
 
     !$OMP PARALLEL DO PRIVATE(jlat,zcoriolis,jlev,jlon,zp)
     do jlat = myLatBeg, myLatEnd
-      zcoriolis = 2.d0*ec_Omega*gst_getRmu(jlat,gst)
+      zcoriolis = 2.d0*ec_Omega*gst_getRmu(gst,jlat)
       do jlon = myLonBeg, myLonEnd
         zpsb(jlon,jlat) = 0.0d0
         do jlev = 1, nlevPtoT
@@ -3244,10 +3244,10 @@ CONTAINS
     do jlev = 1, nlev_M
       do jla_mpilocal = 1, nla_mpilocal
         ila_mpiglobal = ilaList_mpiglobal(jla_mpilocal)
-        sp(jla_mpilocal,1,nspositVO+jlev-1) = sp(jla_mpilocal,1,nspositVO+jlev-1)*dl1sa2*gst_getrnnp1(ila_mpiglobal,gst)
-        sp(jla_mpilocal,2,nspositVO+jlev-1) = sp(jla_mpilocal,2,nspositVO+jlev-1)*dl1sa2*gst_getrnnp1(ila_mpiglobal,gst)
-        sp(jla_mpilocal,1,nspositDI+jlev-1) = sp(jla_mpilocal,1,nspositDI+jlev-1)*dl1sa2*gst_getrnnp1(ila_mpiglobal,gst)
-        sp(jla_mpilocal,2,nspositDI+jlev-1) = sp(jla_mpilocal,2,nspositDI+jlev-1)*dl1sa2*gst_getrnnp1(ila_mpiglobal,gst)
+        sp(jla_mpilocal,1,nspositVO+jlev-1) = sp(jla_mpilocal,1,nspositVO+jlev-1)*dl1sa2*gst_getrnnp1(gst,ila_mpiglobal)
+        sp(jla_mpilocal,2,nspositVO+jlev-1) = sp(jla_mpilocal,2,nspositVO+jlev-1)*dl1sa2*gst_getrnnp1(gst,ila_mpiglobal)
+        sp(jla_mpilocal,1,nspositDI+jlev-1) = sp(jla_mpilocal,1,nspositDI+jlev-1)*dl1sa2*gst_getrnnp1(gst,ila_mpiglobal)
+        sp(jla_mpilocal,2,nspositDI+jlev-1) = sp(jla_mpilocal,2,nspositDI+jlev-1)*dl1sa2*gst_getrnnp1(gst,ila_mpiglobal)
       enddo
     enddo
     !$OMP END PARALLEL DO
@@ -3316,10 +3316,10 @@ CONTAINS
     do jlev = 1, nlev_M
       do jla_mpilocal = 1, nla_mpilocal
         ila_mpiglobal = ilaList_mpiglobal(jla_mpilocal)
-        sp(jla_mpilocal,1,nspositVO+jlev-1) = sp(jla_mpilocal,1,nspositVO+jlev-1)*dl1sa2*gst_getrnnp1(ila_mpiglobal,gst)
-        sp(jla_mpilocal,2,nspositVO+jlev-1) = sp(jla_mpilocal,2,nspositVO+jlev-1)*dl1sa2*gst_getrnnp1(ila_mpiglobal,gst)
-        sp(jla_mpilocal,1,nspositDI+jlev-1) = sp(jla_mpilocal,1,nspositDI+jlev-1)*dl1sa2*gst_getrnnp1(ila_mpiglobal,gst)
-        sp(jla_mpilocal,2,nspositDI+jlev-1) = sp(jla_mpilocal,2,nspositDI+jlev-1)*dl1sa2*gst_getrnnp1(ila_mpiglobal,gst)
+        sp(jla_mpilocal,1,nspositVO+jlev-1) = sp(jla_mpilocal,1,nspositVO+jlev-1)*dl1sa2*gst_getrnnp1(gst,ila_mpiglobal)
+        sp(jla_mpilocal,2,nspositVO+jlev-1) = sp(jla_mpilocal,2,nspositVO+jlev-1)*dl1sa2*gst_getrnnp1(gst,ila_mpiglobal)
+        sp(jla_mpilocal,1,nspositDI+jlev-1) = sp(jla_mpilocal,1,nspositDI+jlev-1)*dl1sa2*gst_getrnnp1(gst,ila_mpiglobal)
+        sp(jla_mpilocal,2,nspositDI+jlev-1) = sp(jla_mpilocal,2,nspositDI+jlev-1)*dl1sa2*gst_getrnnp1(gst,ila_mpiglobal)
       enddo
     enddo
     !$OMP END PARALLEL DO
@@ -3340,7 +3340,7 @@ CONTAINS
 
     !$OMP PARALLEL DO PRIVATE(jlat,zcoriolis,jlev,jlon,zp)
     do jlat = myLatBeg, myLatEnd
-      zcoriolis = 2.d0*ec_Omega*gst_getRMU(jlat,gst)
+      zcoriolis = 2.d0*ec_Omega*gst_getRMU(gst,jlat)
       tb0(:,jlat,:) = 0.0d0
       do jlev = 1, nlev_T
         do jlon = myLonBeg, myLonEnd
@@ -3392,7 +3392,7 @@ CONTAINS
       do jm = mymBeg, mymEnd, mymSkip
         if(jm.le.jn) then
           icount = icount+1
-          ila_mpiglobal = gst_getNind(jm,gst) + jn - jm
+          ila_mpiglobal = gst_getNind(gst,jm) + jn - jm
           ila_mpilocal = ilaList_mpilocal(ila_mpiglobal)
           do jlev = 1, numVarLev
             zsp2(jlev,1,icount) = sp(ila_mpilocal,1,jlev)
@@ -3414,7 +3414,7 @@ CONTAINS
         icount = 0
         do jm = mymBeg, jn, mymSkip
           icount=icount+1
-          ila_mpiglobal = gst_getNIND(jm,gst) + jn - jm
+          ila_mpiglobal = gst_getNIND(gst,jm) + jn - jm
           ila_mpilocal = ilaList_mpilocal(ila_mpiglobal)
           do jlev = 1, numVarLevSqrt
             hiControlVector_out(ila_mpilocal,1,jlev) = zsp(jlev,1,icount)
@@ -3427,7 +3427,7 @@ CONTAINS
       ! make adjustments for jm=0
       if(mymBeg == 0) then
 
-        ila_mpiglobal = gst_getNIND(0,gst) + jn
+        ila_mpiglobal = gst_getNIND(gst,0) + jn
         ila_mpilocal = ilaList_mpilocal(ila_mpiglobal)
 
         do jlev = 1, numVarLevSqrt
