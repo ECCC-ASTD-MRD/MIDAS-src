@@ -38,6 +38,7 @@ module obsFiles_mod
 
   ! Private module parameters
   integer, parameter :: maxNumObsfiles = 150
+  integer, parameter :: maxNumAppendObsfiles = 15
   integer, parameter :: maxLengthFilename = 1060
   integer, parameter :: fileTypeLen = 20
   integer, parameter :: familyTypeLen = 2
@@ -484,14 +485,14 @@ contains
     ! :Purpose: Associate observation prefix containing type and platform to a
     !           its observation family.
     !
-    !           Prefix and family can be overwrote or added through the namelist
+    !           Prefixes and families can be added through the namelist
     !           section `namObsFiles` following this format:
     !           ```
     !            &namObsFiles
-    !           !#                        prefix               family    comment
-    !           arrayPrefixFamily(15)  = 'brpcsr2',            'TO'    ! replacelement
-    !           arrayPrefixFamily(131) = 'newobs',             'XX'    ! addition
-    !           arrayPrefixFamily(132) = 'newobsplat',         'XX'    ! addition
+    !           !#                       prefix               family
+    !           appendPrefixFamily(1) = 'newobs1',            'TO'
+    !           appendPrefixFamily(2) = 'newobs2',            'UA'
+    !           appendPrefixFamily(3) = 'newobs3',            'SW'
     !           /
     !           ```
     !
@@ -499,6 +500,7 @@ contains
 
     ! Locals:
     type(obsPrefixFamily)             :: arrayPrefixFamily(maxNumObsfiles)
+    type(obsPrefixFamily)             :: appendPrefixFamily(maxNumAppendObsfiles)
     character(len=4)                  :: myIdxStr, myIdyStr
     character(len=256)                :: obsDirectory
     character(len=maxLengthFilename)  :: fileName, baseFileName  ! the length should be more than
@@ -508,8 +510,8 @@ contains
     character(len=fileTypeLen)        :: obsFileType
     character(len=ram_fullPathLength) :: fileNamefull
     logical :: fileExists
-    integer :: fileIndex, ierr
-    namelist /namObsFiles/ arrayPrefixFamily
+    integer :: fileIndex, ierr, numEntries, numToAppend
+    namelist /namObsFiles/ appendPrefixFamily
 
     write(myIdyStr,'(I4.4)') (mmpi_myidy + 1)
     write(myIdxStr,'(I4.4)') (mmpi_myidx + 1)
@@ -649,14 +651,39 @@ contains
     arrayPrefixFamily(130)= obsPrefixFamily(prefix='obsgl_cryosat'     ,family='GL') ! Sea ice thickness
     arrayPrefixFamily(131)= obsPrefixFamily(prefix='obsgl_icesat'      ,family='GL') ! Sea ice thickness
     arrayPrefixFamily(132)= obsPrefixFamily(prefix='obsgl_amsr3'       ,family='GL') ! Sea ice thickness
+    numEntries = 132
 
+    appendPrefixFamily(:)  = obsPrefixFamily(prefix='',family='')
+    numToAppend = 0
     call rti_tmg_start(181,'low-level--readNML')
     read(utl_flnml, nml=namObsFiles, iostat=ierr)
-    if (ierr /= 0) call msg('obsf_setupFileNames', 'Namelist block namObsFiles is missing in the namelist.' &
-                            // '  The default values will be taken.', &
-                            mpiAll_opt=.false.)
+    if (ierr /= 0) then
+      call msg('obsf_setupFileNames', 'Namelist block namObsFiles is not present in the namelist.', &
+               mpiAll_opt=.false.)
+    else
+      ! count the number of elements
+      do fileIndex = 1, maxNumObsfiles
+        if (appendPrefixFamily(fileIndex)%prefix /= '') then
+          numToAppend = numToAppend + 1
+        else
+          exit
+        end if
+      end do
+      if (numToAppend + numEntries > maxNumObsfiles) &
+        call rti_abort('obsf_setupFileNames: too much entries to append!')
+      ! 2nd pass to append entries
+      do fileIndex = 1, numToAppend
+        arrayPrefixFamily(numEntries + fileIndex) = appendPrefixFamily(fileIndex)
+      end do
+    end if
     call rti_tmg_stop(181)
-    if (mmpi_myid == 0) write(*, nml = namObsFiles)
+    call msg('obsf_setupFileNames', 'Observation files prefixes and families:', mpiAll_opt=.false.)
+    if (mmpi_myid == 0) then
+      do fileIndex = 1, numEntries + numToAppend
+        write(*,'(4X,A18,I3,A4,A20,2X,A2)') 'arrayPrefixFamily(',fileIndex, ') = ', &
+          arrayPrefixFamily(fileIndex)%prefix, arrayPrefixFamily(fileIndex)%family
+      end do
+    end if
 
     obsDirectory = 'obs'
 
