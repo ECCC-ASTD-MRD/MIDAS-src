@@ -27,7 +27,7 @@ module globalSpectralTransform_mod
   public :: gst_ilaList_mpilocal, gst_ilaList_mpiglobal
 
   ! Public functions
-  public :: gst_getRmu, gst_getRwt, gst_getnind, gst_getrlati, gst_getr1qm2, gst_getrsqm2
+  public :: gst_getRmu, gst_getRwt, gst_getnind, gst_getrlati
   public :: gst_getrnnp1, gst_getr1snp1, gst_getzleg, gst_getNla, gst_getNtrunc
 
 
@@ -107,7 +107,7 @@ contains
 
     ! Arguments:
     type(struct_gst),  intent(in) :: gst      ! gst data structure
-    integer,           intent(in) :: latIndex
+    integer,           intent(in) :: latIndex ! latitude index
 
     ! Locals:
     integer :: latIndex2
@@ -123,8 +123,8 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst),  intent(in) :: gst  ! gst data structure
-    integer,           intent(in) :: ilaIndex
+    type(struct_gst),  intent(in) :: gst      ! gst data structure
+    integer,           intent(in) :: ilaIndex ! spectral coefficient index
 
     gst_getRnnp1 = gst%rnnp1(ilaIndex)
 
@@ -135,8 +135,8 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst),  intent(in) :: gst  ! gst data structure
-    integer,           intent(in) :: ilaIndex
+    type(struct_gst),  intent(in) :: gst      ! gst data structure
+    integer,           intent(in) :: ilaIndex ! spectral coefficient index
 
     gst_getR1snp1 = gst%r1snp1(ilaIndex)
 
@@ -147,8 +147,8 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst),  intent(in) :: gst  ! gst data structure
-    integer,           intent(in) :: latIndex
+    type(struct_gst),  intent(in) :: gst      ! gst data structure
+    integer,           intent(in) :: latIndex ! latitude index
 
     ! Locals:
     integer :: latIndex2
@@ -164,8 +164,8 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst),  intent(in) :: gst  ! gst data structure
-    integer,           intent(in) :: mIndex
+    type(struct_gst),  intent(in) :: gst    ! gst data structure
+    integer,           intent(in) :: mIndex ! zonal spectral coefficient index
 
     gst_getNind = gst%nind(mIndex)
 
@@ -176,8 +176,8 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst),  intent(in) :: gst  ! gst data structure
-    integer,           intent(in) :: latIndex
+    type(struct_gst),  intent(in) :: gst      ! gst data structure
+    integer,           intent(in) :: latIndex ! latitude index
 
     ! Locals:
     integer :: latIndex2
@@ -189,40 +189,6 @@ contains
   end function GST_getRlati
 
 
-  real(8) function GST_getR1qm2(gst,latIndex)
-    implicit none
-
-    ! Arguments:
-    type(struct_gst),  intent(in) :: gst  ! gst data structure
-    integer,           intent(in) :: latIndex
-
-    ! Locals:
-    integer :: latIndex2
-
-    ! use a flipped latitude (south to north)
-    latIndex2 = gst%nj - latIndex + 1
-    gst_getR1qm2 = gst%r1qm2(latIndex2)
-
-  end function GST_getR1qm2
-
-
-  real(8) function GST_getRsqm2(gst,latIndex)
-    implicit none
-
-    ! Arguments:
-    type(struct_gst),  intent(in) :: gst  ! gst data structure
-    integer,           intent(in) :: latIndex
-
-    ! Locals:
-    integer :: latIndex2
-
-    ! use a flipped latitude (south to north)
-    latIndex2 = gst%nj - latIndex + 1
-    gst_getRsqm2 = gst%rsqm2(latIndex2)
-
-  end function GST_getRsqm2
-
-
   real(8) function GST_getzleg(gst,legendreIndex,latIndex)
     !
     !:Purpose: To pass on Legendre polynomial element
@@ -230,9 +196,9 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst),  intent(in) :: gst  ! gst data structure
-    integer :: legendreIndex
-    integer :: latIndex
+    type(struct_gst), intent(in) :: gst           ! gst data structure
+    integer,          intent(in) :: legendreIndex ! spectral coefficient index
+    integer,          intent(in) :: latIndex      ! latitude index
 
     gst_getzleg=gst%zleg(legendreIndex,latIndex)
 
@@ -247,16 +213,16 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(in)  :: gst  ! gst data structure
-    integer, pointer, intent(out) :: ilaList(:)
-    integer,          intent(out) :: myNla
-    integer,          intent(out) :: maxMyNla
-    integer,          intent(in)  :: mymBeg
-    integer,          intent(in)  :: mymEnd
-    integer,          intent(in)  :: mymSkip
-    integer,          intent(in)  :: mynBeg
-    integer,          intent(in)  :: mynEnd
-    integer,          intent(in)  :: mynSkip
+    type(struct_gst), intent(in)  :: gst        ! gst data structure
+    integer, pointer, intent(out) :: ilaList(:) ! list of spectral coefficients
+    integer,          intent(out) :: myNla      ! local number of spectral coeff
+    integer,          intent(out) :: maxMyNla   ! max of local number of spectral coeff
+    integer,          intent(in)  :: mymBeg     ! local first zonal spectral coeff index
+    integer,          intent(in)  :: mymEnd     ! local last zonal spectral coeff index
+    integer,          intent(in)  :: mymSkip    ! local skip between zonal spectral coeff index
+    integer,          intent(in)  :: mynBeg     ! local first total wavenumber index
+    integer,          intent(in)  :: mynEnd     ! local last total wavenumber index
+    integer,          intent(in)  :: mynSkip    ! local skip between total wavenumeber index
 
     ! Locals:
     integer          :: jm, jn
@@ -267,9 +233,9 @@ contains
       do jn = mynBeg, mynEnd, mynSkip
         if(jm.le.jn) then
           myNla = myNla + 1
-        endif
-      enddo
-    enddo
+        end if
+      end do
+    end do
 
     ! determine maximum value of myNla over all processors (used for dimensioning)
     call mmpi_allReduce(myNla, maxMyNla, mmpi_max)
@@ -283,9 +249,9 @@ contains
         if(jm.le.jn) then
           myNla = myNla + 1
           ilaList(myNla) = gst_getNind(gst,jm) + jn - jm
-        endif
-      enddo
-    enddo
+        end if
+      end do
+    end do
 
   end subroutine GST_ilaList_mpiglobal
 
@@ -299,14 +265,14 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(in)  :: gst  ! gst data structure
-    integer, pointer, intent(out) :: ilaList(:)
-    integer,          intent(in)  :: mymBeg
-    integer,          intent(in)  :: mymEnd
-    integer,          intent(in)  :: mymSkip
-    integer,          intent(in)  :: mynBeg
-    integer,          intent(in)  :: mynEnd
-    integer,          intent(in)  :: mynSkip
+    type(struct_gst), intent(in)  :: gst        ! gst data structure
+    integer, pointer, intent(out) :: ilaList(:) ! list of spectral coefficients
+    integer,          intent(in)  :: mymBeg     ! local first zonal spectral coeff index
+    integer,          intent(in)  :: mymEnd     ! local last zonal spectral coeff index
+    integer,          intent(in)  :: mymSkip    ! local skip between zonal spectral coeff index
+    integer,          intent(in)  :: mynBeg     ! local first total wavenumber index
+    integer,          intent(in)  :: mynEnd     ! local last total wavenumber index
+    integer,          intent(in)  :: mynSkip    ! local skip between total wavenumeber index
 
     ! Locals:
     integer          :: jm, jn, myNla
@@ -321,9 +287,9 @@ contains
         if(jm.le.jn) then
           myNla = myNla + 1
           ilaList(gst_getNind(gst,jm) + jn - jm) = myNla
-        endif
-      enddo
-    enddo
+        end if
+      end do
+    end do
 
   end subroutine GST_ilaList_mpilocal
 
@@ -332,11 +298,11 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(inout) :: gst
-    integer,          intent(in)    :: ni_in
-    integer,          intent(in)    :: nj_in
-    integer,          intent(in)    :: ntrunc_in
-    integer,          intent(in)    :: maxlevels_in
+    type(struct_gst), intent(inout) :: gst          ! gst data structure
+    integer,          intent(in)    :: ni_in        ! number longitude grid points
+    integer,          intent(in)    :: nj_in        ! number latitude grid points
+    integer,          intent(in)    :: ntrunc_in    ! spectral truncation
+    integer,          intent(in)    :: maxlevels_in ! maximum number of vertical levels
 
     ! Locals:
     integer  :: jn, jm, ila
@@ -347,8 +313,8 @@ contains
     integer  :: mynBeg, mynEnd, mynSkip, mynCount
     real(8)  :: znnp1, z1snp1
 
-    if(mmpi_myid.eq.0) write(*,*) 'gst_setup: Now setting up spectral transform'
-    if(mmpi_myid.eq.0) write(*,*) 'gst_setup: following *kind* used for internal reals : ', pre_specTransReal
+    if (mmpi_myid.eq.0) write(*,*) 'gst_setup: Now setting up spectral transform'
+    if (mmpi_myid.eq.0) write(*,*) 'gst_setup: following *kind* used for internal reals : ', pre_specTransReal
 
     gst%allocated = .true.
     gst%ni = ni_in
@@ -445,9 +411,9 @@ contains
         gst%mymIndex(jm) = 1
       else
         gst%mymIndex(jm) = gst%mymIndex(jm-gst%mymSkip) + 1
-      endif
+      end if
       write(*,*) 'gst_setup: mymIndex(',jm,')=',gst%mymIndex(jm)
-    enddo
+    end do
 
     allocate(gst%allnBeg(mmpi_npex))
     allocate(gst%allnEnd(mmpi_npex))
@@ -496,8 +462,8 @@ contains
           ila = gst%nind(jm) + jn - jm
           gst%r1snp1(ila) = z1snp1
           gst%rnnp1(ila) = znnp1
-       enddo
-    enddo
+       end do
+    end do
 
     call gst_zlegpol(gst)
 
@@ -511,10 +477,10 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(in)  :: gst  ! gst data structure
-    real(8), intent(in)  :: psp_in (gst%myNla, 2, gst%nk)
-    real(8), intent(out) :: psp_out(gst%nla, 2, &
-                                    gst%myLevBeg:gst%myLevEnd)
+    type(struct_gst), intent(in)  :: gst                          ! gst data structure
+    real(8),          intent(in)  :: psp_in (gst%myNla,2,gst%nk)  ! spectal state in
+    real(8),          intent(out) :: psp_out(gst%nla,2, &         ! spectral state out
+                                             gst%myLevBeg:gst%myLevEnd)
 
     ! Locals:
     real(pre_specTransReal) :: sp_send(gst%maxMyNla, 2, &
@@ -536,16 +502,16 @@ contains
         do icount = 1, gst%myNla
           sp_send(icount,1,jlev2,yourid+1) = psp_in(icount,1,jlev)
           sp_send(icount,2,jlev2,yourid+1) = psp_in(icount,2,jlev)
-        enddo
-      enddo
-    enddo
+        end do
+      end do
+    end do
     !$OMP END PARALLEL DO
 
     if(mmpi_npex.gt.1) then
       call mmpi_alltoall(sp_send, sp_recv, communicator_opt = mmpi_comm_EW)
     else
       sp_recv(:,:,:,1) = sp_send(:,:,:,1)
-    endif
+    end if
 
     !$OMP PARALLEL DO PRIVATE(yourid,jlev,jlev2,icount,ila)
     do yourid = 0, (mmpi_npex-1)
@@ -555,9 +521,9 @@ contains
           ila = gst%allIlaList(icount,yourid+1)
           psp_out(ila,1,jlev) = sp_recv(icount,1,jlev2,yourid+1)
           psp_out(ila,2,jlev) = sp_recv(icount,2,jlev2,yourid+1)
-        enddo
-      enddo
-    enddo
+        end do
+      end do
+    end do
     !$OMP END PARALLEL DO
 
     call rti_tmg_stop(153)
@@ -569,10 +535,10 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(in)  :: gst  ! gst data structure
-    real(8), intent(in)  :: psp_in (gst%nla, 2, &
-                                    gst%myLevBeg:gst%myLevEnd)
-    real(8), intent(out) :: psp_out(gst%myNla, 2, gst%nk)
+    type(struct_gst), intent(in)  :: gst                           ! gst data structure
+    real(8),          intent(in)  :: psp_in (gst%nla, 2, &         ! spectral state in
+                                             gst%myLevBeg:gst%myLevEnd)
+    real(8),          intent(out) :: psp_out(gst%myNla, 2, gst%nk) ! spectral state out
 
     ! Locals:
     real(pre_specTransReal) :: sp_send(gst%maxMyNla, 2, &
@@ -596,16 +562,16 @@ contains
           ila = gst%allIlaList(icount,yourid+1)
           sp_send(icount,1,jlev2,yourid+1) = psp_in(ila,1,jlev)
           sp_send(icount,2,jlev2,yourid+1) = psp_in(ila,2,jlev)
-        enddo
-      enddo
-    enddo
+        end do
+      end do
+    end do
     !$OMP END PARALLEL DO
 
     if(mmpi_npex.gt.1) then
       call mmpi_alltoall(sp_send, sp_recv, communicator_opt = mmpi_comm_EW)
     else
       sp_recv(:,:,:,1) = sp_send(:,:,:,1)
-    endif
+    end if
 
     !$OMP PARALLEL DO PRIVATE(yourid,jlev,jlev2,icount)
     do yourid = 0, (mmpi_npex-1)
@@ -614,9 +580,9 @@ contains
         do icount = 1, gst%myNla
           psp_out(icount,1,jlev) = sp_recv(icount,1,jlev2,yourid+1)
           psp_out(icount,2,jlev) = sp_recv(icount,2,jlev2,yourid+1)
-        enddo
-      enddo
-    enddo
+        end do
+      end do
+    end do
     !$OMP END PARALLEL DO
 
     call rti_tmg_stop(153)
@@ -628,11 +594,11 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(in)  :: gst  ! gst data structure
-    real(8), intent(in)  :: pgd_in(2*gst%maxmCount, gst%nj, &
-                                   gst%myLevBeg:gst%myLevEnd)
-    real(8), intent(out) :: pgd_out(gst%ni, gst%myLatBeg:gst%myLatEnd, &
-                                    gst%myLevBeg:gst%myLevEnd)
+    type(struct_gst), intent(in)  :: gst                                          ! gst data structure
+    real(8),          intent(in)  :: pgd_in(2*gst%maxmCount, gst%nj, &            ! grid state in
+                                            gst%myLevBeg:gst%myLevEnd)
+    real(8),          intent(out) :: pgd_out(gst%ni, gst%myLatBeg:gst%myLatEnd, & ! grid state out
+                                             gst%myLevBeg:gst%myLevEnd)
 
     ! Locals:
     real(pre_specTransReal) :: gd_send(gst%maxmCount, 2, gst%latPerPEmax, &
@@ -660,17 +626,17 @@ contains
             icount = icount + 1
             gd_send(icount, 1, jlat2, jlev2, yourid+1) = pgd_in(jm2-1, jlat, jlev)
             gd_send(icount, 2, jlat2, jlev2, yourid+1) = pgd_in(jm2  , jlat, jlev)
-          enddo
-        enddo
-      enddo
-    enddo
+          end do
+        end do
+      end do
+    end do
     !$OMP END PARALLEL DO
 
     if(mmpi_npey.gt.1) then
       call mmpi_alltoall(gd_send, gd_recv, communicator_opt = mmpi_comm_NS)
     else
       gd_recv(:,:,:,:,1) = gd_send(:,:,:,:,1)
-    endif
+    end if
 
     !$OMP PARALLEL DO PRIVATE(yourid,jlat,jlat2,jlev,jlev2,icount,jm,jm2)
     do yourid = 0, (mmpi_npey-1)
@@ -684,10 +650,10 @@ contains
             icount = icount + 1
             pgd_out(jm2  , jlat, jlev) = gd_recv(icount, 1, jlat2, jlev2, yourid+1)
             pgd_out(jm2+1, jlat, jlev) = gd_recv(icount, 2, jlat2, jlev2, yourid+1)
-          enddo
-        enddo
-      enddo
-    enddo
+          end do
+        end do
+      end do
+    end do
     !$OMP END PARALLEL DO
 
     call rti_tmg_stop(154)
@@ -699,11 +665,11 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(in)  :: gst  ! gst data structure
-    real(8), intent(in)  :: pgd_in(gst%maxMyLevCount, 2*gst%maxmCount, &
-                                   gst%nj)
-    real(8), intent(out) :: pgd_out(gst%maxMyLevCount, gst%ni, &
-                                    gst%myLatBeg:gst%myLatEnd)
+    type(struct_gst), intent(in)  :: gst                                  ! gst data structure
+    real(8),          intent(in)  :: pgd_in(gst%maxMyLevCount, &          ! grid state in
+                                            2*gst%maxmCount, gst%nj)
+    real(8),          intent(out) :: pgd_out(gst%maxMyLevCount, gst%ni, & ! grid state out
+                                             gst%myLatBeg:gst%myLatEnd)
 
     ! Locals:
     real(pre_specTransReal), allocatable, save :: gd_send(:,:,:,:,:)
@@ -731,10 +697,10 @@ contains
           do jlev = 1, gst%maxMyLevCount
             gd_send(jlev, icount, 1, jlat2, yourid+1) = pgd_in(jlev, jm2-1, jlat)
             gd_send(jlev, icount, 2, jlat2, yourid+1) = pgd_in(jlev, jm2  , jlat)
-          enddo
-        enddo
-      enddo
-    enddo
+          end do
+        end do
+      end do
+    end do
     !$OMP END PARALLEL DO
 
     call rti_tmg_start(152,'low-level--gst_barr')
@@ -747,7 +713,7 @@ contains
       call mmpi_alltoall(gd_send, gd_recv, communicator_opt = mmpi_comm_NS)
     else
       gd_recv(:,:,:,:,1) = gd_send(:,:,:,:,1)
-    endif
+    end if
 
     call rti_tmg_stop(156)
 
@@ -762,10 +728,10 @@ contains
           do jlev = 1, gst%maxMyLevCount
             pgd_out(jlev, jm2  , jlat) = gd_recv(jlev, icount, 1, jlat2, yourid+1)
             pgd_out(jlev, jm2+1, jlat) = gd_recv(jlev, icount, 2, jlat2, yourid+1)
-          enddo
-        enddo
-      enddo
-    enddo
+          end do
+        end do
+      end do
+    end do
     !$OMP END PARALLEL DO
 
     call rti_tmg_stop(154)
@@ -777,11 +743,11 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(in)  :: gst  ! gst data structure
-    real(8), intent(in)  :: pgd_in(gst%ni, gst%myLatBeg:gst%myLatEnd, &
-                                   gst%myLevBeg:gst%myLevEnd)
-    real(8), intent(out) :: pgd_out(2*gst%maxmCount, gst%nj,  &
-                                    gst%myLevBeg:gst%myLevEnd)
+    type(struct_gst), intent(in)  :: gst                                         ! gst data structure
+    real(8),          intent(in)  :: pgd_in(gst%ni, gst%myLatBeg:gst%myLatEnd, & ! grid state in
+                                            gst%myLevBeg:gst%myLevEnd)
+    real(8),          intent(out) :: pgd_out(2*gst%maxmCount, gst%nj,  &         ! grid state out
+                                             gst%myLevBeg:gst%myLevEnd)
 
     ! Locals:
     real(pre_specTransReal) :: gd_send(gst%maxmCount, 2, gst%latPerPEmax, &
@@ -809,17 +775,17 @@ contains
             icount = icount + 1
             gd_send(icount, 1, jlat2, jlev2, yourid+1) = pgd_in(jm2  , jlat, jlev)
             gd_send(icount, 2, jlat2, jlev2, yourid+1) = pgd_in(jm2+1, jlat, jlev)
-          enddo
-        enddo
-      enddo
-    enddo
+          end do
+        end do
+      end do
+    end do
     !$OMP END PARALLEL DO
 
     if(mmpi_npey.gt.1) then
       call mmpi_alltoall(gd_send, gd_recv, communicator_opt = mmpi_comm_NS)
     else
       gd_recv(:,:,:,:,1) = gd_send(:,:,:,:,1)
-    endif
+    end if
 
     !$OMP PARALLEL DO PRIVATE(yourid,jlat,jlat2,jlev,jlev2,icount,jm,jm2)
     do yourid = 0, (mmpi_npey-1)
@@ -833,10 +799,10 @@ contains
             icount = icount + 1
             pgd_out(jm2-1,jlat,jlev) = gd_recv(icount,1,jlat2,jlev2,yourid+1)
             pgd_out(jm2  ,jlat,jlev) = gd_recv(icount,2,jlat2,jlev2,yourid+1)
-          enddo
-        enddo
-      enddo
-    enddo
+          end do
+        end do
+      end do
+    end do
     !$OMP END PARALLEL DO
 
     call rti_tmg_stop(154)
@@ -848,11 +814,11 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(in)  :: gst  ! gst data structure
-    real(8), intent(in)  :: pgd_in(gst%maxMyLevCount, gst%ni, &
-                                   gst%myLatBeg:gst%myLatEnd)
-    real(8), intent(out) :: pgd_out(gst%maxMyLevCount, 2*gst%maxmCount, &
-                                    gst%nj)
+    type(struct_gst), intent(in)  :: gst                                 ! gst data structure
+    real(8),          intent(in)  :: pgd_in(gst%maxMyLevCount, gst%ni, & ! grid state in
+                                            gst%myLatBeg:gst%myLatEnd)
+    real(8),          intent(out) :: pgd_out(gst%maxMyLevCount, &        ! grid state out
+                                             2*gst%maxmCount, gst%nj)
 
     ! Locals:
     real(pre_specTransReal), allocatable, save :: gd_send(:,:,:,:,:)
@@ -880,10 +846,10 @@ contains
           do jlev = 1, gst%maxMyLevCount
             gd_send(jlev, icount, 1, jlat2, yourid+1) = pgd_in(jlev, jm2  , jlat)
             gd_send(jlev, icount, 2, jlat2, yourid+1) = pgd_in(jlev, jm2+1, jlat)
-          enddo
-        enddo
-      enddo
-    enddo
+          end do
+        end do
+      end do
+    end do
     !$OMP END PARALLEL DO
 
     call rti_tmg_start(152,'low-level--gst_barr')
@@ -896,7 +862,7 @@ contains
       call mmpi_alltoall(gd_send, gd_recv, communicator_opt = mmpi_comm_NS)
     else
       gd_recv(:,:,:,:,1) = gd_send(:,:,:,:,1)
-    endif
+    end if
 
     call rti_tmg_stop(156)
 
@@ -911,10 +877,10 @@ contains
           do jlev = 1, gst%maxMyLevCount
             pgd_out(jlev, jm2-1, jlat) = gd_recv(jlev, icount, 1, jlat2, yourid+1)
             pgd_out(jlev, jm2  , jlat) = gd_recv(jlev, icount, 2, jlat2, yourid+1)
-          enddo
-        enddo
-      enddo
-    enddo
+          end do
+        end do
+      end do
+    end do
     !$OMP END PARALLEL DO
 
     call rti_tmg_stop(154)
@@ -926,11 +892,11 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(in)  :: gst  ! gst data structure
-    real(8), intent(in)  :: pgd_in(gst%ni, gst%myLatBeg:gst%myLatEnd, &
-                                   gst%myLevBeg:gst%myLevEnd)
-    real(8), intent(out) :: pgd_out(gst%myLonBeg:gst%myLonEnd, &
-                                    gst%myLatBeg:gst%myLatEnd, gst%nk)
+    type(struct_gst), intent(in)  :: gst                                         ! gst data structure
+    real(8),          intent(in)  :: pgd_in(gst%ni, gst%myLatBeg:gst%myLatEnd, & ! grid state in
+                                            gst%myLevBeg:gst%myLevEnd)
+    real(8),          intent(out) :: pgd_out(gst%myLonBeg:gst%myLonEnd, &        ! grid state out
+                                             gst%myLatBeg:gst%myLatEnd, gst%nk)
 
     ! Locals:
     real(pre_specTransReal) :: gd_send(gst%lonPerPEmax, gst%latPerPEmax, &
@@ -952,23 +918,23 @@ contains
         gd_send(:, :, jlev2, youridP1) =  0.0d0
         gd_send(1:gst%allLonPerPE(youridP1), 1:gst%latPerPE, jlev2, youridP1) =  &
           pgd_in(gst%allLonBeg(youridP1):gst%allLonEnd(youridP1), :, jlev)
-      enddo
-    enddo
+      end do
+    end do
     !$OMP END PARALLEL DO
 
     if(mmpi_npex.gt.1) then
       call mmpi_alltoall(gd_send, gd_recv, communicator_opt = mmpi_comm_EW)
     else
       gd_recv(:,:,:,1) = gd_send(:,:,:,1)
-    endif
+    end if
 
     !$OMP PARALLEL DO PRIVATE(youridP1,jlev,jlev2)
     do youridP1 = 1, mmpi_npex
       do jlev=gst%allLevBeg(youridP1),gst%allLevEnd(youridP1)
         jlev2=jlev-gst%allLevBeg(youridP1)+1
         pgd_out(:, :, jlev) = gd_recv(1:gst%lonPerPE, 1:gst%latPerPE, jlev2, youridP1)
-      enddo
-    enddo
+      end do
+    end do
     !$OMP END PARALLEL DO
 
     call rti_tmg_stop(155)
@@ -979,11 +945,11 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(in)  :: gst  ! gst data structure
-    real(8), intent(in)  :: pgd_in(gst%maxMyLevCount, gst%ni, &
-                                   gst%myLatBeg:gst%myLatEnd)
-    real(8), intent(out) :: pgd_out(gst%nk, gst%myLonBeg:gst%myLonEnd, &
-                                    gst%myLatBeg:gst%myLatEnd)
+    type(struct_gst), intent(in)  :: gst                                          ! gst data structure
+    real(8),          intent(in)  :: pgd_in(gst%maxMyLevCount, gst%ni, &          ! grid state in
+                                            gst%myLatBeg:gst%myLatEnd)
+    real(8),          intent(out) :: pgd_out(gst%nk, gst%myLonBeg:gst%myLonEnd, & ! grid state out
+                                             gst%myLatBeg:gst%myLatEnd)
 
     ! Locals:
     real(pre_specTransReal) :: gd_send(gst%maxMyLevCount, gst%lonPerPEmax,&
@@ -1003,21 +969,21 @@ contains
       gd_send(:, :, :, youridP1) = 0.0d0
       gd_send(:, 1:gst%allLonPerPE(youridP1), 1:gst%latPerPE, youridP1) =  &
         pgd_in(:, gst%allLonBeg(youridP1):gst%allLonEnd(youridP1), :)
-    enddo
+    end do
     !$OMP END PARALLEL DO
 
     if(mmpi_npex.gt.1) then
       call mmpi_alltoall(gd_send, gd_recv, communicator_opt = mmpi_comm_EW)
     else
       gd_recv(:,:,:,1) = gd_send(:,:,:,1)
-    endif
+    end if
 
     !$OMP PARALLEL DO PRIVATE(youridP1,yourNumLev)
     do youridP1 = 1, mmpi_npex
       yourNumLev = gst%allLevEnd(youridP1) - gst%allLevBeg(youridP1) + 1
       pgd_out(gst%allLevBeg(youridP1):gst%allLevEnd(youridP1), :, :) =  &
            gd_recv(1:yourNumLev, 1:gst%lonPerPE, 1:gst%latPerPE, youridP1)
-    enddo
+    end do
     !$OMP END PARALLEL DO
 
     call rti_tmg_stop(155)
@@ -1029,11 +995,11 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(in)  :: gst  ! gst data structure
-    real(8), intent(in)  :: pgd_in(gst%myLonBeg:gst%myLonEnd, &
-                                   gst%myLatBeg:gst%myLatEnd, gst%nk)
-    real(8), intent(out) :: pgd_out(gst%ni, gst%myLatBeg:gst%myLatEnd, &
-                                    gst%myLevBeg:gst%myLevEnd)
+    type(struct_gst), intent(in)  :: gst                                          ! gst data structure
+    real(8),          intent(in)  :: pgd_in(gst%myLonBeg:gst%myLonEnd, &          ! grid state in
+                                            gst%myLatBeg:gst%myLatEnd, gst%nk)
+    real(8),          intent(out) :: pgd_out(gst%ni, gst%myLatBeg:gst%myLatEnd, & ! grid state out
+                                             gst%myLevBeg:gst%myLevEnd)
 
     ! Locals:
     real(pre_specTransReal) :: gd_send(gst%lonPerPEmax, gst%latPerPEmax, &
@@ -1055,15 +1021,15 @@ contains
         gd_send(:, :, jlev2, youridP1) = 0.0d0
         gd_send(1:gst%lonPerPE, 1:gst%latPerPE, jlev2, youridP1) =  &
              pgd_in(:,:,jlev)
-      enddo
-    enddo
+      end do
+    end do
     !$OMP END PARALLEL DO
 
     if(mmpi_npex.gt.1) then
       call mmpi_alltoall(gd_send, gd_recv, communicator_opt = mmpi_comm_EW)
     else
       gd_recv(:,:,:,1) = gd_send(:,:,:,1)
-    endif
+    end if
 
     !$OMP PARALLEL DO PRIVATE(youridP1,jlev,jlev2)
     do jlev = gst%myLevBeg, gst%myLevEnd
@@ -1071,8 +1037,8 @@ contains
       do youridP1 = 1, mmpi_npex
         pgd_out(gst%allLonBeg(youridP1):gst%allLonEnd(youridP1), :, jlev) =  &
           gd_recv(1:gst%allLonPerPE(youridP1),1:gst%latPerPE,jlev2,youridP1)
-      enddo
-    enddo
+      end do
+    end do
     !$OMP END PARALLEL DO
 
     call rti_tmg_stop(155)
@@ -1083,11 +1049,11 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(in)  :: gst  ! gst data structure
-    real(8), intent(in)  :: pgd_in(gst%nk, gst%myLonBeg:gst%myLonEnd, &
-                                   gst%myLatBeg:gst%myLatEnd)
-    real(8), intent(out) :: pgd_out(gst%maxMyLevCount, gst%ni, &
-                                    gst%myLatBeg:gst%myLatEnd)
+    type(struct_gst), intent(in)  :: gst                                         ! gst data structure
+    real(8),          intent(in)  :: pgd_in(gst%nk, gst%myLonBeg:gst%myLonEnd, & ! grid state in
+                                            gst%myLatBeg:gst%myLatEnd)
+    real(8),          intent(out) :: pgd_out(gst%maxMyLevCount, gst%ni, &        ! grid state out
+                                             gst%myLatBeg:gst%myLatEnd)
 
     ! Locals:
     real(pre_specTransReal) :: gd_send(gst%maxMyLevCount, gst%lonPerPEmax,&
@@ -1108,20 +1074,20 @@ contains
       gd_send(:, :, :, youridP1) = 0.0d0
       gd_send(1:yourNumLev, 1:gst%lonPerPE, 1:gst%latPerPE, youridP1) =  &
            pgd_in(gst%allLevBeg(youridP1):gst%allLevEnd(youridP1),:,:)
-    enddo
+    end do
     !$OMP END PARALLEL DO
 
     if(mmpi_npex.gt.1) then
       call mmpi_alltoall(gd_send, gd_recv, communicator_opt = mmpi_comm_EW)
     else
       gd_recv(:,:,:,1) = gd_send(:,:,:,1)
-    endif
+    end if
 
     !$OMP PARALLEL DO PRIVATE(youridP1)
     do youridP1 = 1, mmpi_npex
       pgd_out(:, gst%allLonBeg(youridP1):gst%allLonEnd(youridP1), :) =  &
         gd_recv(:, 1:gst%allLonPerPE(youridP1), 1:gst%latPerPE, youridP1)
-    enddo
+    end do
     !$OMP END PARALLEL DO
 
     call rti_tmg_stop(155)
@@ -1137,9 +1103,9 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(in)  :: gst  ! gst data structure
-    integer, intent(in)    :: nflev
-    real(8), intent(inout) :: psp(gst%myNla,2,gst%nk)
+    type(struct_gst), intent(in)    :: gst                     ! gst data structure
+    integer,          intent(in)    :: nflev                   ! number of levels per 3D variable
+    real(8),          intent(inout) :: psp(gst%myNla,2,gst%nk) ! spectral state
 
     ! Locals:
     real(8) :: tempvalues(2,nflev*2)
@@ -1152,10 +1118,10 @@ contains
           tempvalues(:,(jk*2)-1) = psp(ila,:,jk)
           ! place v in new position in temporary array
           tempvalues(:,jk*2)     = psp(ila,:,jk+nflev)
-       enddo
+       end do
        ! move contents of temporary array back to original array
        psp(ila,:,1:2*nflev) = tempvalues(:,1:2*nflev)
-    enddo
+    end do
     !$OMP END PARALLEL DO
 
   end subroutine interleaveWinds_sp
@@ -1165,9 +1131,9 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(in)  :: gst  ! gst data structure
-    integer, intent(in)    :: nflev
-    real(8), intent(inout) :: psp(gst%myNla,2,gst%nk)
+    type(struct_gst), intent(in)    :: gst                     ! gst data structure
+    integer,          intent(in)    :: nflev                   ! number of levels per 3D variable
+    real(8),          intent(inout) :: psp(gst%myNla,2,gst%nk) ! spectral state
 
     ! Locals:
     real(8) :: tempvalues(2,nflev*2)
@@ -1180,10 +1146,10 @@ contains
           tempvalues(:,jk)       = psp(ila,:,(jk*2)-1)
           ! place v in original position in temporary array
           tempvalues(:,jk+nflev) = psp(ila,:,jk*2)
-       enddo
+       end do
        ! move contents of temporary array back to original array
        psp(ila,:,1:2*nflev) = tempvalues(:,1:2*nflev)
-    enddo
+    end do
     !$OMP END PARALLEL DO
 
   end subroutine unInterleaveWinds_sp
@@ -1193,10 +1159,10 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(in)  :: gst  ! gst data structure
-    integer, intent(in)    :: nflev
-    real(8), intent(inout) :: pgd(gst%myLonBeg:gst%myLonEnd, &
-                                  gst%myLatBeg:gst%myLatEnd, gst%nk)
+    type(struct_gst), intent(in)    :: gst                              ! gst data structure
+    integer,          intent(in)    :: nflev                            ! number of levels per 3D variable
+    real(8),          intent(inout) :: pgd(gst%myLonBeg:gst%myLonEnd, & ! grid state
+                                           gst%myLatBeg:gst%myLatEnd, gst%nk)
 
     ! Locals:
     real(8) :: tempvalues(nflev*2)
@@ -1210,11 +1176,11 @@ contains
              tempvalues((jk*2)-1) = pgd(jlon,jlat,jk)
              ! place v in original position in temporary array
              tempvalues(jk*2)     = pgd(jlon,jlat,jk+nflev)
-          enddo
+          end do
           ! move contents of temporary array back to original array
           pgd(jlon,jlat,1:2*nflev) = tempvalues(1:2*nflev)
-       enddo
-    enddo
+       end do
+    end do
     !$OMP END PARALLEL DO
 
   end subroutine interleaveWinds_gd
@@ -1224,10 +1190,10 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(in)  :: gst  ! gst data structure
-    integer, intent(in)    :: nflev
-    real(8), intent(inout) :: pgd(gst%myLonBeg:gst%myLonEnd, &
-                                  gst%myLatBeg:gst%myLatEnd, gst%nk)
+    type(struct_gst), intent(in)    :: gst                              ! gst data structure
+    integer,          intent(in)    :: nflev                            ! number of levels per 3D variable
+    real(8),          intent(inout) :: pgd(gst%myLonBeg:gst%myLonEnd, & ! grid state
+                                           gst%myLatBeg:gst%myLatEnd, gst%nk)
 
     ! Locals:
     real(8) :: tempvalues(nflev*2)
@@ -1241,11 +1207,11 @@ contains
              tempvalues(jk)       = pgd(jlon,jlat,(jk*2)-1)
              ! place v in original position in temporary array
              tempvalues(jk+nflev) = pgd(jlon,jlat,jk*2)
-          enddo
+          end do
           ! move contents of temporary array back to original array
           pgd(jlon,jlat,1:2*nflev) = tempvalues(1:2*nflev)
-       enddo
-    enddo
+       end do
+    end do
     !$OMP END PARALLEL DO
 
   end subroutine unInterleaveWinds_gd
@@ -1258,11 +1224,11 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(in)  :: gst  ! gst data structure
-    integer, intent(in)    :: nflev
-    real(8), intent(inout) :: psp(gst%myNla,2,gst%nk)
-    real(8), intent(out)   :: pgd(gst%myLonBeg:gst%myLonEnd, &
-                                  gst%myLatBeg:gst%myLatEnd, gst%nk)
+    type(struct_gst), intent(in)    :: gst                              ! gst data structure
+    integer,          intent(in)    :: nflev                            ! number of levels per 3D variable
+    real(8),          intent(inout) :: psp(gst%myNla,2,gst%nk)          ! spectral state
+    real(8),          intent(out)   :: pgd(gst%myLonBeg:gst%myLonEnd, & ! grid state
+                                           gst%myLatBeg:gst%myLatEnd, gst%nk)
 
     ! Locals:
     real(8), allocatable :: psp2(:,:,:),pgd2(:,:,:),pgd3(:,:,:)
@@ -1275,8 +1241,8 @@ contains
       if( (mod(gst%myLevCount,2).ne.0) .and. (gst%myLevCount < 2*nflev) ) then
         write(*,*) 'GST_SPGD: myLevCount = ',gst%myLevCount
         call rti_abort('GST_SPGD: Number of levels on this mpi task must be even!')
-      endif
-    endif
+      end if
+    end if
 
     allocate(psp2(gst%nla, 2, gst%myLevBeg:gst%myLevEnd))
     allocate(pgd2(2*gst%maxmcount, gst%nj,  gst%myLevBeg:gst%myLevEnd))
@@ -1304,9 +1270,9 @@ contains
       do jlat = gst%myLatBeg, gst%myLatEnd
         do jlon = 2*(gst%ntrunc+1)+1, gst%ni
           pgd3(jlon,jlat,jk) = 0.d0
-        enddo
-      enddo
-    enddo
+        end do
+      end do
+    end do
     !$OMP END PARALLEL DO
 
     ! 2.2 Apply the FFT
@@ -1328,11 +1294,11 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(in)  :: gst  ! gst data structure
-    integer, intent(in)    :: nflev
-    real(8), intent(out)   :: psp(gst%myNla,2,gst%nk)
-    real(8), intent(inout) :: pgd(gst%myLonBeg:gst%myLonEnd, &
-                                  gst%myLatBeg:gst%myLatEnd,gst%nk)
+    type(struct_gst), intent(in)    :: gst                              ! gst data structure
+    integer,          intent(in)    :: nflev                            ! number of levels per 3D variable
+    real(8),          intent(out)   :: psp(gst%myNla,2,gst%nk)          ! spectral state
+    real(8),          intent(inout) :: pgd(gst%myLonBeg:gst%myLonEnd, & ! grid state
+                                           gst%myLatBeg:gst%myLatEnd,gst%nk)
 
     ! Locals:
     real(8), allocatable :: psp2(:,:,:),pgd2(:,:,:),pgd3(:,:,:)
@@ -1344,8 +1310,8 @@ contains
       if( (mod(gst%myLevCount,2).ne.0) .and. (gst%myLevCount < 2*nflev) ) then
         write(*,*) 'GST_GDSP: myLevCount = ',gst%myLevCount
         call rti_abort('GST_GDSP: Number of levels on this mpi task must be even!')
-      endif
-    endif
+      end if
+    end if
 
     allocate(psp2(gst%nla, 2, gst%myLevBeg:gst%myLevEnd))
     allocate(pgd2(2*gst%maxmcount, gst%nj, gst%myLevBeg:gst%myLevEnd))
@@ -1389,11 +1355,11 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(in)  :: gst  ! gst data structure
-    integer, intent(in)  :: nflev
-    real(8), intent(in)  :: psp(gst%nla,2,gst%myLevBeg:gst%myLevEnd)
-    real(8), intent(out) :: pgd2(2*gst%maxmcount,gst%nj,&
-                                 gst%myLevBeg:gst%myLevEnd)
+    type(struct_gst), intent(in)  :: gst                                      ! gst data structure
+    integer,          intent(in)  :: nflev                                    ! number of levels per 3D variable
+    real(8),          intent(in)  :: psp(gst%nla,2,gst%myLevBeg:gst%myLevEnd) ! spectral state
+    real(8),          intent(out) :: pgd2(2*gst%maxmcount,gst%nj, &           ! grid state
+                                          gst%myLevBeg:gst%myLevEnd)
 
     ! Locals
     integer :: jj, jj2, jm, jn, ilonr, iloni, jk, jk2, ila, inm
@@ -1427,9 +1393,9 @@ contains
                 ! Vector fields
                 dlsp(inm,1,jk) = psp(ila,1,jk)*gst%r1snp1(ila)
                 dlsp(inm,2,jk) = psp(ila,2,jk)*gst%r1snp1(ila)
-             endif
-          enddo
-       enddo
+             end if
+          end do
+       end do
 
        ! 2.2  Get Legendre polynomial (and its derivative) for all latitudes
        !      but for the chosen value of "m" from the global array
@@ -1451,10 +1417,10 @@ contains
                 else
                    pgd2(ilonr,jj2,jk) = zfms(jj2,1,jk) - zfma(jj2,1,jk)
                    pgd2(iloni,jj2,jk) = zfms(jj2,2,jk) - zfma(jj2,2,jk)
-                endif
-             enddo
-          endif
-       enddo
+                end if
+             end do
+          end if
+       end do
 
        ! Vector fields: Note that u and v are interleaved in mode 5!
        do jk = gst%myLevBeg, gst%myLevEnd, 2
@@ -1472,10 +1438,10 @@ contains
                    pgd2(iloni,jj2,jk)  =  zjm*(zfms(jj2,1,jk2) - zfma(jj2,1,jk2))
                    pgd2(ilonr,jj2,jk2) = -zjm*(zfms(jj2,2,jk)  - zfma(jj2,2,jk))
                    pgd2(iloni,jj2,jk2) =  zjm*(zfms(jj2,1,jk)  - zfma(jj2,1,jk))
-                endif
-             enddo
-          endif
-       enddo
+                end if
+             end do
+          end if
+       end do
 
        ! 2.5 Completion of the computation of the winds in Fourier space
        call leginv2d(gst,jm,zfma,zfms,dlsp,dldalp,gst%njlath,gst%ntrunc,gst%ntrunc)
@@ -1504,7 +1470,7 @@ contains
                       ! v component
                       pgd2(ilonr,jj2,jk2) = factor * ( pgd2(ilonr,jj2,jk2) +(zfms(jj2,1,jk2) - zfma(jj2,1,jk2)) )
                       pgd2(iloni,jj2,jk2) = factor * ( pgd2(iloni,jj2,jk2) +(zfms(jj2,2,jk2) - zfma(jj2,2,jk2)) )
-                   endif
+                   end if
                 else
                    ! Special case for the equator (jj.eq.jj2)
                    write(*,*) 'SPGDPAR: special case of jj.eq.jj2!!!'
@@ -1514,11 +1480,11 @@ contains
                    ! v component
                    pgd2(ilonr,jj2,jk2) = factor * ( pgd2(ilonr,jj2,jk2) +(zfms(jj,1,jk2) + zfma(jj,1,jk2)) )
                    pgd2(iloni,jj2,jk2) = factor * ( pgd2(iloni,jj2,jk2) +(zfms(jj,2,jk2) + zfma(jj,2,jk2)) )
-                endif
-             enddo ! jj
-          endif
-       enddo ! jk
-    enddo  ! end loop on m
+                end if
+             end do ! jj
+          end if
+       end do ! jk
+    end do  ! end loop on m
     !$OMP END PARALLEL DO
 
   end subroutine spgdpar
@@ -1528,11 +1494,11 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(in)  :: gst  ! gst data structure
-    integer, intent(in)  :: nflev
-    real(8), intent(out) :: psp(gst%nla,2,gst%myLevBeg:gst%myLevEnd)
-    real(8), intent(in)  :: pgd2(2*gst%maxmcount,gst%nj, &
-                                 gst%myLevBeg:gst%myLevEnd)
+    type(struct_gst), intent(in)  :: gst                                      ! gst data structure
+    integer,          intent(in)  :: nflev                                    ! number of levels per 3D variable
+    real(8),          intent(out) :: psp(gst%nla,2,gst%myLevBeg:gst%myLevEnd) ! spectral state
+    real(8),          intent(in)  :: pgd2(2*gst%maxmcount,gst%nj, &           ! grid state
+                                          gst%myLevBeg:gst%myLevEnd)
 
     ! Locals:
     integer :: jj, jj2, jk, jk2, ilonr, iloni, jm ,ila, inm, jn
@@ -1553,7 +1519,7 @@ contains
     !dlrwocs(:) = gst%rwocs(:)
     do jj = 1, gst%nj
       dlrwocs(jj) = gst%rwt(jj)/(ec_ra*cos(gst%rlati(jj)))
-    enddo
+    end do
     if (mod(gst%nj,2).ne.0) then
        dlrwt(gst%njlath)   = dlrwt(gst%njlath)/2.d0
        dlrwocs(gst%njlath) = dlrwocs(gst%njlath)/2.d0
@@ -1576,8 +1542,8 @@ contains
              zfms(jj,2,jk) = 0.0d0
              zfma(jj,1,jk) = 0.0d0
              zfma(jj,2,jk) = 0.0d0
-          enddo
-       enddo
+          end do
+       end do
 
        ! 2.2  Build the symmetric and anti-symmetric Fourier coefficients including
        !      the appropriate quadrature weights (see scientific notes)
@@ -1593,8 +1559,8 @@ contains
                 ! antisymmetric coefficients
                 zfma(jj,1,jk) = dlrwt(jj)*(pgd2(ilonr,jj2,jk) - pgd2(ilonr,jj,jk))
                 zfma(jj,2,jk) = dlrwt(jj)*(pgd2(iloni,jj2,jk) - pgd2(iloni,jj,jk))
-             endif
-          enddo
+             end if
+          end do
 
           ! 2.2.2 Coefficients associated with the wind fields
           do jk = gst%myLevBeg, gst%myLevEnd, 2
@@ -1612,9 +1578,9 @@ contains
                 ! divergence: antisymmetric coefficients
                 zfma(jj,1,jk2) = -zjm*dlrwocs(jj)*(pgd2(iloni,jj2,jk) - pgd2(iloni,jj,jk))
                 zfma(jj,2,jk2) =  zjm*dlrwocs(jj)*(pgd2(ilonr,jj2,jk) - pgd2(ilonr,jj,jk))
-             endif
-          enddo
-       enddo
+             end if
+          end do
+       end do
 
        ! 2.3 First one with ALP for all scalar fields and for half the terms
        !     required to define the divergence and vorticity
@@ -1642,9 +1608,9 @@ contains
                 zfma(jj,1,jk2) = -dlrwocs(jj)*(pgd2(ilonr,jj2,jk2) - pgd2(ilonr,jj,jk2))
                 zfma(jj,2,jk2) = -dlrwocs(jj)*(pgd2(iloni,jj2,jk2) - pgd2(iloni,jj,jk2))
 
-             endif
-          enddo
-       enddo
+             end if
+          end do
+       end do
 
        call legdir2d(gst,jm,zfma,zfms,dlsp2,dldalp,gst%njlath,gst%ntrunc,gst%ntrunc)
 
@@ -1659,11 +1625,11 @@ contains
              else ! for scalar fields
                 psp(ila,1,jk) = dlsp(inm,1,jk)
                 psp(ila,2,jk) = dlsp(inm,2,jk)
-             endif
-          enddo
-       enddo
+             end if
+          end do
+       end do
 
-    enddo ! jm
+    end do ! jm
     !$OMP END PARALLEL DO
   end subroutine gdsppar
 
@@ -1672,11 +1638,11 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(in)  :: gst  ! gst data structure
-    integer, intent(in) :: nflev
-    real(8), intent(inout) :: psp(gst%myNla,2,gst%nk)
-    real(8), intent(inout) :: pgd(gst%myLonBeg:gst%myLonEnd, &
-                                  gst%myLatBeg:gst%myLatEnd, gst%nk)
+    type(struct_gst), intent(in)    :: gst                              ! gst data structure
+    integer,          intent(in)    :: nflev                            ! number of levels per 3D variable
+    real(8),          intent(inout) :: psp(gst%myNla,2,gst%nk)          ! spectral state
+    real(8),          intent(inout) :: pgd(gst%myLonBeg:gst%myLonEnd, & ! grid state
+                                           gst%myLatBeg:gst%myLatEnd, gst%nk)
 
     ! Locals:
     real(8), allocatable :: psp2(:,:,:),pgd2(:,:,:),pgd3(:,:,:)
@@ -1688,8 +1654,8 @@ contains
       if( (mod(gst%myLevCount,2).ne.0) .and. (gst%myLevCount < 2*nflev) ) then
         write(*,*) 'GST_SPGDA: myLevCount = ',gst%myLevCount
         call rti_abort('GST_SPGDA: Number of levels on this mpi task must be even!')
-      endif
-    endif
+      end if
+    end if
 
     allocate(psp2(gst%nla, 2, gst%myLevBeg:gst%myLevEnd))
     allocate(pgd2(2*gst%maxmcount, gst%nj,  gst%myLevBeg:gst%myLevEnd))
@@ -1732,11 +1698,11 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(in)  :: gst  ! gst data structure
-    integer, intent(in)  :: nflev
-    real(8), intent(out) :: psp(gst%nla,2,gst%myLevBeg:gst%myLevEnd)
-    real(8), intent(in)  :: pgd2(2*gst%maxmCount,gst%nj, &
-                                 gst%myLevBeg:gst%myLevEnd)
+    type(struct_gst), intent(in)  :: gst                                      ! gst data structure
+    integer,          intent(in)  :: nflev                                    ! number levels per 3D variable
+    real(8),          intent(out) :: psp(gst%nla,2,gst%myLevBeg:gst%myLevEnd) ! spectral state
+    real(8),          intent(in)  :: pgd2(2*gst%maxmCount,gst%nj, &           ! grid state
+                                          gst%myLevBeg:gst%myLevEnd)
 
     ! Locals:
     integer :: jj, jj2, jk, jk2, ilonr, iloni, jm ,ila, inm, jn
@@ -1779,8 +1745,8 @@ contains
                 zfms(jj,2,jk) = 0.0d0
                 zfma(jj,1,jk) = 0.0d0
                 zfma(jj,2,jk) = 0.0d0
-             enddo
-          enddo
+             end do
+          end do
 
           ! 2.2.1 Coefficients associated with the scalar fields
           do jk = gst%myLevBeg, gst%myLevEnd
@@ -1799,10 +1765,10 @@ contains
                       zfms(jj2,2,jk) = zfms(jj2,2,jk) + pgd2(iloni,jj2,jk)
                       zfma(jj2,1,jk) = zfma(jj2,1,jk) - pgd2(ilonr,jj2,jk)
                       zfma(jj2,2,jk) = zfma(jj2,2,jk) - pgd2(iloni,jj2,jk)
-                   endif
-                enddo
-             endif
-          enddo
+                   end if
+                end do
+             end if
+          end do
 
           ! 2.2.2 Coefficients associated with the wind fields
           do jk = gst%myLevBeg, gst%myLevEnd, 2
@@ -1838,10 +1804,10 @@ contains
                       ! divergence: antisymmetric coefficients
                       zfma(jj2,1,jk2) = zfma(jj2,1,jk2) + pgd2(iloni,jj2,jk )
                       zfma(jj2,2,jk2) = zfma(jj2,2,jk2) - pgd2(ilonr,jj2,jk )
-                   endif
-                enddo ! jj
-             endif
-          enddo ! jk
+                   end if
+                end do ! jj
+             end if
+          end do ! jk
 
           do jk = gst%myLevBeg, gst%myLevEnd
              do jj = 1, gst%njlath
@@ -1849,7 +1815,7 @@ contains
                 zfms(jj,2,jk) = dlrwt(jj)*zfms(jj,2,jk)
                 zfma(jj,1,jk) = dlrwt(jj)*zfma(jj,1,jk)
                 zfma(jj,2,jk) = dlrwt(jj)*zfma(jj,2,jk)
-             enddo
+             end do
              if(jk .le. 2*nflev) then
                 do jj = 1, gst%njlath
                    factor = ec_ra / cos(gst%rlati(jj))
@@ -1857,9 +1823,9 @@ contains
                    zfms(jj,2,jk) = factor*zjm*zfms(jj,2,jk)
                    zfma(jj,1,jk) = factor*zjm*zfma(jj,1,jk)
                    zfma(jj,2,jk) = factor*zjm*zfma(jj,2,jk)
-                enddo
-             endif
-          enddo ! jk
+                end do
+             end if
+          end do ! jk
 
           ! 2.3 First one with ALP for all scalar fields and for half the terms
           !     required to define the divergence and vorticity
@@ -1874,9 +1840,9 @@ contains
                    zfms(jj,2,jk) = 0.0d0
                    zfma(jj,1,jk) = 0.0d0
                    zfma(jj,2,jk) = 0.0d0
-                enddo
-             endif
-          enddo
+                end do
+             end if
+          end do
 
           do jk = gst%myLevBeg, gst%myLevEnd, 2
              if(jk .le. 2*nflev) then
@@ -1911,10 +1877,10 @@ contains
                       ! antisymmetric coefficients for meridional wind
                       zfma(jj2,1,jk2) = zfma(jj2,1,jk2) + pgd2(ilonr,jj2,jk2)
                       zfma(jj2,2,jk2) = zfma(jj2,2,jk2) + pgd2(iloni,jj2,jk2)
-                   endif
-                enddo
-             endif
-          enddo
+                   end if
+                end do
+             end if
+          end do
 
           do jk = gst%myLevBeg, gst%myLevEnd
              if(jk .le. 2*nflev) then
@@ -1924,9 +1890,9 @@ contains
                    zfms(jj,2,jk) = factor*dlrwt(jj)*zfms(jj,2,jk)
                    zfma(jj,1,jk) = factor*dlrwt(jj)*zfma(jj,1,jk)
                    zfma(jj,2,jk) = factor*dlrwt(jj)*zfma(jj,2,jk)
-                enddo
-             endif
-          enddo
+                end do
+             end if
+          end do
 
           call legdir2d(gst,jm,zfma,zfms,dlsp2,dldalp,gst%njlath,gst%ntrunc,gst%ntrunc)
 
@@ -1941,12 +1907,12 @@ contains
                 else
                    psp(ila,1,jk) = dlsp(inm,1,jk)
                    psp(ila,2,jk) = dlsp(inm,2,jk)
-                endif
-             enddo
-          enddo
+                end if
+             end do
+          end do
 
     ! End of loop on zonal wavenumbers
-    enddo
+    end do
     !$OMP END PARALLEL DO
 
   end subroutine spgdapar
@@ -1956,10 +1922,10 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(in)  :: gst  ! gst data structure
-    real(8), intent(in)  :: psp(gst%myNla, 2, gst%nk)
-    real(8), intent(out) :: pgd(gst%myLonBeg:gst%myLonEnd, &
-                                gst%myLatBeg:gst%myLatEnd, gst%nk)
+    type(struct_gst), intent(in)  :: gst                              ! gst data structure
+    real(8),          intent(in)  :: psp(gst%myNla, 2, gst%nk)        ! spectral state
+    real(8),          intent(out) :: pgd(gst%myLonBeg:gst%myLonEnd, & ! grid state
+                                         gst%myLatBeg:gst%myLatEnd, gst%nk)
 
     ! Locals:
     real(8), allocatable :: psp2(:,:,:),pgd2(:,:,:),pgd3(:,:,:)
@@ -1988,9 +1954,9 @@ contains
       do jlat = gst%myLatBeg, gst%myLatEnd
         do jlon = 2*(gst%ntrunc+1)+1, gst%ni
           pgd3(jlon,jlat,jk) = 0.d0
-        enddo
-      enddo
-    enddo
+        end do
+      end do
+    end do
     !$OMP END PARALLEL DO
 
     ! 2.2 Apply the inverse FFT
@@ -2009,10 +1975,10 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(in)  :: gst  ! gst data structure
-    real(8), intent(in)  :: psp(gst%myNla, 2, gst%nk)
-    real(8), intent(out) :: pgd(gst%nk, gst%myLonBeg:gst%myLonEnd, &
-                                gst%myLatBeg:gst%myLatEnd)
+    type(struct_gst), intent(in)  :: gst                                      ! gst data structure
+    real(8),          intent(in)  :: psp(gst%myNla, 2, gst%nk)                ! spectral state
+    real(8),          intent(out) :: pgd(gst%nk, gst%myLonBeg:gst%myLonEnd, & ! grid state
+                                         gst%myLatBeg:gst%myLatEnd)
 
     ! Locals:
     real(8), allocatable :: psp2(:,:,:),pgd2(:,:,:),pgd3(:,:,:)
@@ -2047,9 +2013,9 @@ contains
       do jlon = 2*(gst%ntrunc+1)+1, gst%ni
         do jk = 1, gst%maxMyLevCount
           pgd3(jk,jlon,jlat) = 0.d0
-        enddo
-      enddo
-    enddo
+        end do
+      end do
+    end do
     !$OMP END PARALLEL DO
 
     ! 2.2 Apply the inverse FFT
@@ -2071,10 +2037,10 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(in)  :: gst  ! gst data structure
-    real(8), intent(out)   :: psp(gst%myNla, 2, gst%nk)
-    real(8), intent(inout) :: pgd(gst%myLonBeg:gst%myLonEnd, &
-                                  gst%myLatBeg:gst%myLatEnd, gst%nk)
+    type(struct_gst), intent(in)    :: gst                              ! gst data structure
+    real(8),          intent(out)   :: psp(gst%myNla, 2, gst%nk)        ! spectral state
+    real(8),          intent(inout) :: pgd(gst%myLonBeg:gst%myLonEnd, & ! grid state
+                                           gst%myLatBeg:gst%myLatEnd, gst%nk)
 
     call adjnorm(gst,pgd)
 
@@ -2087,10 +2053,10 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(in)  :: gst  ! gst data structure
-    real(8), intent(out) :: psp(gst%myNla, 2, gst%nk)
-    real(8), intent(in)  :: pgd(gst%myLonBeg:gst%myLonEnd, &
-                                gst%myLatBeg:gst%myLatEnd, gst%nk)
+    type(struct_gst), intent(in)  :: gst                              ! gst data structure
+    real(8),          intent(out) :: psp(gst%myNla, 2, gst%nk)        ! spectral state
+    real(8),          intent(in)  :: pgd(gst%myLonBeg:gst%myLonEnd, & ! grid state
+                                         gst%myLatBeg:gst%myLatEnd, gst%nk)
 
     ! Locals:
     real(8), allocatable :: psp2(:,:,:),pgd2(:,:,:),pgd3(:,:,:)
@@ -2128,10 +2094,11 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(in)  :: gst  ! gst data structure
-    real(8), intent(out) :: psp(gst%myNla, 2, gst%nk)
-    real(8), intent(in)  :: pgd(gst%nk, gst%myLonBeg:gst%myLonEnd, &
-                                gst%myLatBeg:gst%myLatEnd)
+    type(struct_gst), intent(in)  :: gst                       ! gst data structure
+    real(8),          intent(out) :: psp(gst%myNla, 2, gst%nk) ! spectral state
+    real(8),          intent(in)  :: pgd(gst%nk,  &            ! grid state
+                                         gst%myLonBeg:gst%myLonEnd, &
+                                         gst%myLatBeg:gst%myLatEnd)
 
     ! Locals:
     real(8), allocatable :: psp2(:,:,:),pgd2(:,:,:),pgd3(:,:,:)
@@ -2176,10 +2143,11 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(in)  :: gst  ! gst data structure
-    real(8), intent(out)   :: psp(gst%myNla, 2, gst%nk)
-    real(8), intent(inout) :: pgd(gst%nk, gst%myLonBeg:gst%myLonEnd, &
-                                gst%myLatBeg:gst%myLatEnd)
+    type(struct_gst), intent(in)    :: gst                       ! gst data structure
+    real(8),          intent(out)   :: psp(gst%myNla, 2, gst%nk) ! spectral state
+    real(8),          intent(inout) :: pgd(gst%nk, &             ! grid state
+                                           gst%myLonBeg:gst%myLonEnd, &
+                                           gst%myLatBeg:gst%myLatEnd)
 
     call adjnorm_kij(gst,pgd)
 
@@ -2191,9 +2159,9 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(in)  :: gst  ! gst data structure
-    real(8), intent(inout) :: pgd(gst%myLonBeg:gst%myLonEnd, &
-                                  gst%myLatBeg:gst%myLatEnd, gst%nk)
+    type(struct_gst), intent(in)    :: gst                              ! gst data structure
+    real(8),          intent(inout) :: pgd(gst%myLonBeg:gst%myLonEnd, & ! grid state
+                                           gst%myLatBeg:gst%myLatEnd, gst%nk)
 
     ! Locals:
     integer :: jk, jlon, jlat
@@ -2207,15 +2175,15 @@ contains
 
     do jlat = lat1, lat2
       rwtinv(jlat) = real(gst%ni,8) / gst_getRWT(gst,jlat)
-    enddo
+    end do
 
     !$OMP PARALLEL DO PRIVATE (jk,jlat,jlon)
     do jk = 1, gst%nk
-        do jlat = lat1, lat2
-          do jlon = lon1, lon2
-            pgd(jlon,jlat,jk) = rwtinv(jlat) * pgd(jlon,jlat,jk)
-          end do
+      do jlat = lat1, lat2
+        do jlon = lon1, lon2
+          pgd(jlon,jlat,jk) = rwtinv(jlat) * pgd(jlon,jlat,jk)
         end do
+      end do
     end do
     !$OMP END PARALLEL DO
 
@@ -2225,9 +2193,10 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(in)  :: gst  ! gst data structure
-    real(8), intent(inout) :: pgd(gst%nk, gst%myLonBeg:gst%myLonEnd, &
-                                  gst%myLatBeg:gst%myLatEnd)
+    type(struct_gst), intent(in)    :: gst            ! gst data structure
+    real(8),          intent(inout) :: pgd(gst%nk, &  ! grid state
+                                           gst%myLonBeg:gst%myLonEnd, &
+                                           gst%myLatBeg:gst%myLatEnd)
 
     ! Locals:
     integer :: jk, jlon, jlat
@@ -2241,15 +2210,15 @@ contains
 
     do jlat = lat1, lat2
       rwtinv(jlat) = real(gst%ni,8) / gst_getRWT(gst,jlat)
-    enddo
+    end do
 
     !$OMP PARALLEL DO PRIVATE (jlat,jlon,jk)
     do jlat = lat1, lat2
-       do jlon = lon1, lon2
-         do jk = 1, gst%nk
-            pgd(jk,jlon,jlat) = rwtinv(jlat) * pgd(jk,jlon,jlat)
-         end do
-       end do
+      do jlon = lon1, lon2
+        do jk = 1, gst%nk
+          pgd(jk,jlon,jlat) = rwtinv(jlat) * pgd(jk,jlon,jlat)
+        end do
+      end do
     end do
     !$OMP END PARALLEL DO
 
@@ -2261,10 +2230,11 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(in)  :: gst  ! gst data structure
-    real(8), intent(in)  :: psp(gst%nla,2,gst%myLevBeg:gst%myLevEnd)
-    real(8), intent(out) :: pgd2(2*gst%maxmcount,gst%nj, &
-                                 gst%myLevBeg:gst%myLevEnd)
+    type(struct_gst), intent(in)  :: gst                            ! gst data structure
+    real(8),          intent(in)  :: psp(gst%nla,2, &               ! spectral state
+                                         gst%myLevBeg:gst%myLevEnd)
+    real(8),          intent(out) :: pgd2(2*gst%maxmcount,gst%nj, & ! grid state
+                                          gst%myLevBeg:gst%myLevEnd)
 
     ! Locals
     integer :: jj, jj2, jm, jn, ilonr, iloni, jk, ila, inm
@@ -2283,41 +2253,41 @@ contains
     !$OMP INM,ILA,JM,JN,JK,JJ,JJ2,ILONR,ILONI)
     do jm = gst%mymBeg, gst%mymEnd, gst%mymSkip
 
-       ilonr = 2*gst%mymIndex(jm)-1
-       iloni = 2*gst%mymIndex(jm)
+      ilonr = 2*gst%mymIndex(jm)-1
+      iloni = 2*gst%mymIndex(jm)
 
-       ! 2.1 Copy global spectral state into local spectral state
-       do jk = gst%myLevBeg, gst%myLevEnd
-          do jn = jm, gst%ntrunc
-             ila = gst%nind(jm) + jn - jm
-             inm = jn - jm
-             dlsp(inm,1,jk) = psp(ila,1,jk)
-             dlsp(inm,2,jk) = psp(ila,2,jk)
-          enddo
-       enddo
+      ! 2.1 Copy global spectral state into local spectral state
+      do jk = gst%myLevBeg, gst%myLevEnd
+        do jn = jm, gst%ntrunc
+          ila = gst%nind(jm) + jn - jm
+          inm = jn - jm
+          dlsp(inm,1,jk) = psp(ila,1,jk)
+          dlsp(inm,2,jk) = psp(ila,2,jk)
+        end do
+      end do
 
-       ! 2.2  Get Legendre polynomial (and its derivative) for all latitudes
-       !      but for the chosen value of "m" from the global array
-       call getalp(gst,dlalp,dldalp,gst%njlath,gst%ntrunc,gst%ntrunc,jm)
+      ! 2.2  Get Legendre polynomial (and its derivative) for all latitudes
+      !      but for the chosen value of "m" from the global array
+      call getalp(gst,dlalp,dldalp,gst%njlath,gst%ntrunc,gst%ntrunc,jm)
 
-       ! 2.3  Perform the inverse Legendre transform for all fields
-       call leginv2d(gst,jm,zfms,zfma,dlsp,dlalp,gst%njlath,gst%ntrunc,gst%ntrunc)
+      ! 2.3  Perform the inverse Legendre transform for all fields
+      call leginv2d(gst,jm,zfms,zfma,dlsp,dlalp,gst%njlath,gst%ntrunc,gst%ntrunc)
 
-       ! 2.4 Passage to Fourier space
+      ! 2.4 Passage to Fourier space
 
-       do jk = gst%myLevBeg, gst%myLevEnd
-          do jj = 1, gst%nj
-             jj2 = gst%nj - jj + 1
-             if(jj.le.gst%njlath) then
-                pgd2(ilonr,jj2,jk) = zfms(jj,1,jk) + zfma(jj,1,jk)
-                pgd2(iloni,jj2,jk) = zfms(jj,2,jk) + zfma(jj,2,jk)
-             else
-                pgd2(ilonr,jj2,jk) = zfms(jj2,1,jk) - zfma(jj2,1,jk)
-                pgd2(iloni,jj2,jk) = zfms(jj2,2,jk) - zfma(jj2,2,jk)
-             endif
-          enddo
-       enddo
-    enddo
+      do jk = gst%myLevBeg, gst%myLevEnd
+        do jj = 1, gst%nj
+          jj2 = gst%nj - jj + 1
+          if(jj.le.gst%njlath) then
+            pgd2(ilonr,jj2,jk) = zfms(jj,1,jk) + zfma(jj,1,jk)
+            pgd2(iloni,jj2,jk) = zfms(jj,2,jk) + zfma(jj,2,jk)
+          else
+            pgd2(ilonr,jj2,jk) = zfms(jj2,1,jk) - zfma(jj2,1,jk)
+            pgd2(iloni,jj2,jk) = zfms(jj2,2,jk) - zfma(jj2,2,jk)
+          end if
+        end do
+      end do
+    end do
     !$OMP END PARALLEL DO
 
   end subroutine spereepar
@@ -2329,10 +2299,10 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(in)  :: gst  ! gst data structure
-    real(8), intent(in)  :: psp(gst%nla,2,gst%myLevCount)
-    real(8), intent(out) :: pgd2(gst%maxMyLevCount,2*gst%maxmcount, &
-                                 gst%nj)
+    type(struct_gst), intent(in)  :: gst                           ! gst data structure
+    real(8),          intent(in)  :: psp(gst%nla,2,gst%myLevCount) ! spectral state
+    real(8),          intent(out) :: pgd2(gst%maxMyLevCount, &     ! grid state
+                                          2*gst%maxmcount, gst%nj)
 
     ! Locals
     integer :: jj, jj2, jm, jn, ilonr, iloni, jk, ila, inm
@@ -2348,44 +2318,44 @@ contains
     !$OMP INM,ILA,JM,JN,JK,JJ,JJ2,ILONR,ILONI)
     do jm = gst%mymBeg, gst%mymEnd, gst%mymSkip
 
-       ilonr = 2*gst%mymIndex(jm)-1
-       iloni = 2*gst%mymIndex(jm)
+      ilonr = 2*gst%mymIndex(jm)-1
+      iloni = 2*gst%mymIndex(jm)
 
-       ! 2.1 Copy global spectral state into local spectral state
-       do jn = jm, gst%ntrunc
-          ila = gst%nind(jm) + jn - jm
-          inm = jn - jm
+      ! 2.1 Copy global spectral state into local spectral state
+      do jn = jm, gst%ntrunc
+        ila = gst%nind(jm) + jn - jm
+        inm = jn - jm
+        do jk = 1, gst%myLevCount
+          dlsp(jk,inm,1) = psp(ila,1,jk)
+          dlsp(jk,inm,2) = psp(ila,2,jk)
+        end do
+      end do
+
+      ! 2.2  Get Legendre polynomial (and its derivative) for all latitudes
+      !      but for the chosen value of "m" from the global array
+      call getalp(gst,dlalp,dldalp,gst%njlath,gst%ntrunc,gst%ntrunc,jm)
+
+      ! 2.3  Perform the inverse Legendre transform for all fields
+      call leginv2d_kij(gst,jm,zfms,zfma,dlsp,dlalp,gst%njlath,gst%ntrunc,gst%ntrunc)
+
+      ! 2.4 Passage to Fourier space
+
+      do jj = 1, gst%nj
+        jj2 = gst%nj - jj + 1
+        if(jj.le.gst%njlath) then
           do jk = 1, gst%myLevCount
-             dlsp(jk,inm,1) = psp(ila,1,jk)
-             dlsp(jk,inm,2) = psp(ila,2,jk)
-          enddo
-       enddo
+            pgd2(jk,ilonr,jj2) = zfms(jk,jj,1) + zfma(jk,jj,1)
+            pgd2(jk,iloni,jj2) = zfms(jk,jj,2) + zfma(jk,jj,2)
+          end do
+        else
+          do jk = 1, gst%myLevCount
+            pgd2(jk,ilonr,jj2) = zfms(jk,jj2,1) - zfma(jk,jj2,1)
+            pgd2(jk,iloni,jj2) = zfms(jk,jj2,2) - zfma(jk,jj2,2)
+          end do
+        end if
+      end do
 
-       ! 2.2  Get Legendre polynomial (and its derivative) for all latitudes
-       !      but for the chosen value of "m" from the global array
-       call getalp(gst,dlalp,dldalp,gst%njlath,gst%ntrunc,gst%ntrunc,jm)
-
-       ! 2.3  Perform the inverse Legendre transform for all fields
-       call leginv2d_kij(gst,jm,zfms,zfma,dlsp,dlalp,gst%njlath,gst%ntrunc,gst%ntrunc)
-
-       ! 2.4 Passage to Fourier space
-
-       do jj = 1, gst%nj
-          jj2 = gst%nj - jj + 1
-          if(jj.le.gst%njlath) then
-             do jk = 1, gst%myLevCount
-                pgd2(jk,ilonr,jj2) = zfms(jk,jj,1) + zfma(jk,jj,1)
-                pgd2(jk,iloni,jj2) = zfms(jk,jj,2) + zfma(jk,jj,2)
-             enddo
-          else
-             do jk = 1, gst%myLevCount
-                pgd2(jk,ilonr,jj2) = zfms(jk,jj2,1) - zfma(jk,jj2,1)
-                pgd2(jk,iloni,jj2) = zfms(jk,jj2,2) - zfma(jk,jj2,2)
-             enddo
-          endif
-       enddo
-
-    enddo
+    end do
     !$OMP END PARALLEL DO
 
   end subroutine spereepar_kij
@@ -2395,10 +2365,11 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(in)  :: gst  ! gst data structure
-    real(8), intent(out) :: psp(gst%nla,2,gst%myLevBeg:gst%myLevEnd)
-    real(8), intent(in)  :: pgd2(2*gst%maxmcount,gst%nj, &
-                                 gst%myLevBeg:gst%myLevEnd)
+    type(struct_gst), intent(in)  :: gst                            ! gst data structure
+    real(8),          intent(out) :: psp(gst%nla,2, &               ! spectral state
+                                         gst%myLevBeg:gst%myLevEnd)
+    real(8),          intent(in)  :: pgd2(2*gst%maxmcount,gst%nj, & ! grid state
+                                          gst%myLevBeg:gst%myLevEnd)
 
     ! Locals:
     integer :: jj,jj2,jk,ilonr, iloni
@@ -2416,7 +2387,7 @@ contains
     ! 1. Adjustment needed when an odd number of latitudes is considered
     dlrwt(:) = gst%rwt(:)
     if (mod(gst%nj,2).ne.0) then
-       dlrwt(gst%njlath) = dlrwt(gst%njlath)/2.d0
+      dlrwt(gst%njlath) = dlrwt(gst%njlath)/2.d0
     end if
 
     !$OMP PARALLEL DO PRIVATE(DLALP,DLDALP,DLSP,ZFMS,ZFMA, &
@@ -2430,40 +2401,40 @@ contains
       call getalp(gst,dlalp,dldalp,gst%njlath,gst%ntrunc,gst%ntrunc,jm)
 
       do jk = gst%myLevBeg, gst%myLevEnd
-          ! 2.2  Build the symmetric and anti-symmetric Fourier coefficients including
-          !      the appropriate quadrature weights (see scientific notes)
-          do jj = 1, gst%njlath
-             zfms(jj,1,jk) = 0.0d0
-             zfms(jj,2,jk) = 0.0d0
-             zfma(jj,1,jk) = 0.0d0
-             zfma(jj,2,jk) = 0.0d0
-          enddo
+        ! 2.2  Build the symmetric and anti-symmetric Fourier coefficients including
+        !      the appropriate quadrature weights (see scientific notes)
+        do jj = 1, gst%njlath
+          zfms(jj,1,jk) = 0.0d0
+          zfms(jj,2,jk) = 0.0d0
+          zfma(jj,1,jk) = 0.0d0
+          zfma(jj,2,jk) = 0.0d0
+        end do
 
-          do jj = 1, gst%nj
-             jj2 = gst%nj-jj+1
-             if(jj.le.gst%njlath) then
-                ! Northern hemisphere
-                zfms(jj,1,jk) = pgd2(ilonr,jj2,jk)
-                zfms(jj,2,jk) = pgd2(iloni,jj2,jk)
-                zfma(jj,1,jk) = pgd2(ilonr,jj2,jk)
-                zfma(jj,2,jk) = pgd2(iloni,jj2,jk)
-             else
-                ! Southern hemisphere
-                zfms(jj2,1,jk) = zfms(jj2,1,jk) + pgd2(ilonr,jj2,jk)
-                zfms(jj2,2,jk) = zfms(jj2,2,jk) + pgd2(iloni,jj2,jk)
-                zfma(jj2,1,jk) = zfma(jj2,1,jk) - pgd2(ilonr,jj2,jk)
-                zfma(jj2,2,jk) = zfma(jj2,2,jk) - pgd2(iloni,jj2,jk)
-             endif
-          enddo
+        do jj = 1, gst%nj
+          jj2 = gst%nj-jj+1
+          if(jj.le.gst%njlath) then
+            ! Northern hemisphere
+            zfms(jj,1,jk) = pgd2(ilonr,jj2,jk)
+            zfms(jj,2,jk) = pgd2(iloni,jj2,jk)
+            zfma(jj,1,jk) = pgd2(ilonr,jj2,jk)
+            zfma(jj,2,jk) = pgd2(iloni,jj2,jk)
+          else
+            ! Southern hemisphere
+            zfms(jj2,1,jk) = zfms(jj2,1,jk) + pgd2(ilonr,jj2,jk)
+            zfms(jj2,2,jk) = zfms(jj2,2,jk) + pgd2(iloni,jj2,jk)
+            zfma(jj2,1,jk) = zfma(jj2,1,jk) - pgd2(ilonr,jj2,jk)
+            zfma(jj2,2,jk) = zfma(jj2,2,jk) - pgd2(iloni,jj2,jk)
+          end if
+        end do
 
-          do jj = 1,gst%njlath
-             zfms(jj,1,jk) = dlrwt(jj)*zfms(jj,1,jk)
-             zfms(jj,2,jk) = dlrwt(jj)*zfms(jj,2,jk)
-             zfma(jj,1,jk) = dlrwt(jj)*zfma(jj,1,jk)
-             zfma(jj,2,jk) = dlrwt(jj)*zfma(jj,2,jk)
-          enddo
+        do jj = 1,gst%njlath
+          zfms(jj,1,jk) = dlrwt(jj)*zfms(jj,1,jk)
+          zfms(jj,2,jk) = dlrwt(jj)*zfms(jj,2,jk)
+          zfma(jj,1,jk) = dlrwt(jj)*zfma(jj,1,jk)
+          zfma(jj,2,jk) = dlrwt(jj)*zfma(jj,2,jk)
+        end do
 
-      enddo ! jk
+      end do ! jk
 
       ! 2.3 First one with ALP for all scalar fields and for half the terms
       !     required to define the divergence and vorticity
@@ -2471,16 +2442,16 @@ contains
 
       ! 2.4 Transfer the result in the global state
       do jk = gst%myLevBeg, gst%myLevEnd
-          do jn = jm, gst%ntrunc
-            ila = gst%nind(jm) + jn - jm
-            inm = jn - jm
-            psp(ila,1,jk) = dlsp(inm,1,jk)
-            psp(ila,2,jk) = dlsp(inm,2,jk)
-          enddo
-      enddo ! jk
+        do jn = jm, gst%ntrunc
+          ila = gst%nind(jm) + jn - jm
+          inm = jn - jm
+          psp(ila,1,jk) = dlsp(inm,1,jk)
+          psp(ila,2,jk) = dlsp(inm,2,jk)
+        end do
+      end do ! jk
 
     ! End of loop on zonal wavenumbers
-    enddo
+    end do
     !$OMP END PARALLEL DO
 
   end subroutine reespepar
@@ -2490,10 +2461,10 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(in)  :: gst  ! gst data structure
-    real(8), intent(out) :: psp(gst%nla,2,gst%myLevCount)
-    real(8), intent(in)  :: pgd2(gst%maxMyLevCount,2*gst%maxmcount, &
-                                 gst%nj)
+    type(struct_gst), intent(in)  :: gst                           ! gst data structure
+    real(8),          intent(out) :: psp(gst%nla,2,gst%myLevCount) ! spectral state
+    real(8),          intent(in)  :: pgd2(gst%maxMyLevCount, &     ! grid state
+                                          2*gst%maxmcount, gst%nj)
 
     ! Locals:
     integer :: jj,jj2,jk,ilonr, iloni
@@ -2508,7 +2479,7 @@ contains
     ! 1. Adjustment needed when an odd number of latitudes is considered
     dlrwt(:) = gst%rwt(:)
     if (mod(gst%nj,2).ne.0) then
-       dlrwt(gst%njlath) = dlrwt(gst%njlath)/2.d0
+      dlrwt(gst%njlath) = dlrwt(gst%njlath)/2.d0
     end if
 
     !$OMP PARALLEL DO PRIVATE(DLALP,DLDALP,DLSP,ZFMS,ZFMA, &
@@ -2529,8 +2500,8 @@ contains
           zfms(jk,jj,2) = 0.0d0
           zfma(jk,jj,1) = 0.0d0
           zfma(jk,jj,2) = 0.0d0
-        enddo
-      enddo
+        end do
+      end do
 
       do jj = 1, gst%nj
         jj2 = gst%nj-jj+1
@@ -2541,7 +2512,7 @@ contains
             zfms(jk,jj,2) = pgd2(jk,iloni,jj2)
             zfma(jk,jj,1) = pgd2(jk,ilonr,jj2)
             zfma(jk,jj,2) = pgd2(jk,iloni,jj2)
-          enddo
+          end do
         else
           do jk = 1, gst%myLevCount
             ! Southern hemisphere
@@ -2549,9 +2520,9 @@ contains
             zfms(jk,jj2,2) = zfms(jk,jj2,2) + pgd2(jk,iloni,jj2)
             zfma(jk,jj2,1) = zfma(jk,jj2,1) - pgd2(jk,ilonr,jj2)
             zfma(jk,jj2,2) = zfma(jk,jj2,2) - pgd2(jk,iloni,jj2)
-          enddo
-        endif
-      enddo
+          end do
+        end if
+      end do
 
       do jj = 1,gst%njlath
         do jk = 1, gst%myLevCount
@@ -2559,8 +2530,8 @@ contains
           zfms(jk,jj,2) = dlrwt(jj)*zfms(jk,jj,2)
           zfma(jk,jj,1) = dlrwt(jj)*zfma(jk,jj,1)
           zfma(jk,jj,2) = dlrwt(jj)*zfma(jk,jj,2)
-        enddo
-      enddo
+        end do
+      end do
 
 
       ! 2.3 First one with ALP for all scalar fields and for half the terms
@@ -2574,11 +2545,11 @@ contains
         do jk = 1, gst%myLevCount
           psp(ila,1,jk) = dlsp(jk,inm,1)
           psp(ila,2,jk) = dlsp(jk,inm,2)
-        enddo
-      enddo
+        end do
+      end do
 
     ! End of loop on zonal wavenumbers
-    enddo
+    end do
     !$OMP END PARALLEL DO
 
   end subroutine reespepar_kij
@@ -2588,17 +2559,18 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(in)  :: gst  ! gst data structure
-    integer, intent(in)  :: km
-    integer, intent(in)  :: ktrunc
-    integer, intent(in)  :: ktruncdim
-    integer, intent(in)  :: klath
-    real(8), intent(in)  :: pfms(gst%njlath+1,2, &
-                                 gst%myLevBeg:gst%myLevEnd)
-    real(8), intent(in)  :: pfma(gst%njlath+1,2, &
-                                 gst%myLevBeg:gst%myLevEnd)
-    real(8), intent(in)  :: ddalp(0:ktruncdim,klath)
-    real(8), intent(out) :: ddsp(0:ktruncdim,2,gst%myLevBeg:gst%myLevEnd)
+    type(struct_gst), intent(in)  :: gst                      ! gst data structure
+    integer,          intent(in)  :: km                       ! zonal coeff index
+    integer,          intent(in)  :: ktrunc                   ! spectral truncation
+    integer,          intent(in)  :: ktruncdim                ! truncation for dimensioning
+    integer,          intent(in)  :: klath                    ! half number of latitudes
+    real(8),          intent(in)  :: pfms(gst%njlath+1,2, &   ! symmetric coefficients
+                                          gst%myLevBeg:gst%myLevEnd)
+    real(8),          intent(in)  :: pfma(gst%njlath+1,2, &   ! anti-symmetric coefficients
+                                          gst%myLevBeg:gst%myLevEnd)
+    real(8),          intent(in)  :: ddalp(0:ktruncdim,klath) ! transform values
+    real(8),          intent(out) :: ddsp(0:ktruncdim,2, &    ! spectral state
+                                          gst%myLevBeg:gst%myLevEnd)
 
     ! Locals:
     integer :: jk, jlat, jn, inm, itrunc, inmp1
@@ -2607,31 +2579,31 @@ contains
     if(mod(ktrunc-km+1,2).eq.1) itrunc = ktrunc-1
 
     if(km.ne.ktrunc)then
-       ddsp(0:ktrunc,:,:) = 0.d0
-       do jk = gst%myLevBeg, gst%myLevEnd
-          do jlat = 1, klath
-             do jn = km, itrunc, 2
-                inm = jn - km
-                inmp1 = inm + 1
-                ddsp(inm,  1,jk) = ddsp(inm,  1,jk) + ddalp(inm,  jlat)*pfms(jlat,1,jk)
-                ddsp(inmp1,1,jk) = ddsp(inmp1,1,jk) + ddalp(inmp1,jlat)*pfma(jlat,1,jk)
-                ddsp(inm,  2,jk) = ddsp(inm,  2,jk) + ddalp(inm,  jlat)*pfms(jlat,2,jk)
-                ddsp(inmp1,2,jk) = ddsp(inmp1,2,jk) + ddalp(inmp1,jlat)*pfma(jlat,2,jk)
-             enddo
-          enddo
-       enddo
+      ddsp(0:ktrunc,:,:) = 0.d0
+      do jk = gst%myLevBeg, gst%myLevEnd
+        do jlat = 1, klath
+          do jn = km, itrunc, 2
+            inm = jn - km
+            inmp1 = inm + 1
+            ddsp(inm,  1,jk) = ddsp(inm,  1,jk) + ddalp(inm,  jlat)*pfms(jlat,1,jk)
+            ddsp(inmp1,1,jk) = ddsp(inmp1,1,jk) + ddalp(inmp1,jlat)*pfma(jlat,1,jk)
+            ddsp(inm,  2,jk) = ddsp(inm,  2,jk) + ddalp(inm,  jlat)*pfms(jlat,2,jk)
+            ddsp(inmp1,2,jk) = ddsp(inmp1,2,jk) + ddalp(inmp1,jlat)*pfma(jlat,2,jk)
+          end do
+        end do
+      end do
     end if
 
     if(mod(ktrunc-km+1,2).eq.1) then
-       jn = ktrunc
-       inm = jn - km
-       ddsp(inm,:,:) = 0.d0
-       do jk = gst%myLevBeg, gst%myLevEnd
-          do jlat = 1, klath
-             ddsp(inm,1,jk) = ddsp(inm,1,jk) + ddalp(inm,jlat)*pfms(jlat,1,jk )
-             ddsp(inm,2,jk) = ddsp(inm,2,jk) + ddalp(inm,jlat)*pfms(jlat,2,jk )
-          enddo
-       enddo
+      jn = ktrunc
+      inm = jn - km
+      ddsp(inm,:,:) = 0.d0
+      do jk = gst%myLevBeg, gst%myLevEnd
+        do jlat = 1, klath
+          ddsp(inm,1,jk) = ddsp(inm,1,jk) + ddalp(inm,jlat)*pfms(jlat,1,jk )
+          ddsp(inm,2,jk) = ddsp(inm,2,jk) + ddalp(inm,jlat)*pfms(jlat,2,jk )
+        end do
+      end do
     end if
 
   end subroutine legdir2d
@@ -2641,15 +2613,15 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(in)  :: gst  ! gst data structure
-    integer, intent(in)  :: km
-    integer, intent(in)  :: ktrunc
-    integer, intent(in)  :: ktruncdim
-    integer, intent(in)  :: klath
-    real(8), intent(in)  :: pfms(gst%myLevCount,gst%njlath+1,2)
-    real(8), intent(in)  :: pfma(gst%myLevCount,gst%njlath+1,2)
-    real(8), intent(in)  :: ddalp(0:ktruncdim,klath)
-    real(8), intent(out) :: ddsp(gst%myLevCount,0:ktruncdim,2)
+    type(struct_gst), intent(in)  :: gst                                 ! gst data structure
+    integer,          intent(in)  :: km                                  ! zonal coeff index
+    integer,          intent(in)  :: ktrunc                              ! spectral truncation
+    integer,          intent(in)  :: ktruncdim                           ! truncation for dimensioning
+    integer,          intent(in)  :: klath                               ! half number of latitudes
+    real(8),          intent(in)  :: pfms(gst%myLevCount,gst%njlath+1,2) ! symmetric coefficients
+    real(8),          intent(in)  :: pfma(gst%myLevCount,gst%njlath+1,2) ! anti-symmetric coefficients
+    real(8),          intent(in)  :: ddalp(0:ktruncdim,klath)            ! transform values
+    real(8),          intent(out) :: ddsp(gst%myLevCount,0:ktruncdim,2)  ! spectral state
 
     ! Locals:
     integer :: jk, jlat, jn, inm, itrunc, inmp1
@@ -2658,31 +2630,31 @@ contains
     if(mod(ktrunc-km+1,2).eq.1) itrunc = ktrunc-1
 
     if(km.ne.ktrunc)then
-       ddsp(:,0:ktrunc,:) = 0.d0
-       do jlat = 1, klath
-          do jn = km, itrunc, 2
-             inm = jn - km
-             inmp1 = inm + 1
-             do jk = 1, gst%myLevCount
-                ddsp(jk,inm,  1) = ddsp(jk,inm,  1) + ddalp(inm,  jlat)*pfms(jk,jlat,1)
-                ddsp(jk,inmp1,1) = ddsp(jk,inmp1,1) + ddalp(inmp1,jlat)*pfma(jk,jlat,1)
-                ddsp(jk,inm,  2) = ddsp(jk,inm,  2) + ddalp(inm,  jlat)*pfms(jk,jlat,2)
-                ddsp(jk,inmp1,2) = ddsp(jk,inmp1,2) + ddalp(inmp1,jlat)*pfma(jk,jlat,2)
-             enddo
-          enddo
-       enddo
+      ddsp(:,0:ktrunc,:) = 0.d0
+      do jlat = 1, klath
+        do jn = km, itrunc, 2
+          inm = jn - km
+          inmp1 = inm + 1
+          do jk = 1, gst%myLevCount
+            ddsp(jk,inm,  1) = ddsp(jk,inm,  1) + ddalp(inm,  jlat)*pfms(jk,jlat,1)
+            ddsp(jk,inmp1,1) = ddsp(jk,inmp1,1) + ddalp(inmp1,jlat)*pfma(jk,jlat,1)
+            ddsp(jk,inm,  2) = ddsp(jk,inm,  2) + ddalp(inm,  jlat)*pfms(jk,jlat,2)
+            ddsp(jk,inmp1,2) = ddsp(jk,inmp1,2) + ddalp(inmp1,jlat)*pfma(jk,jlat,2)
+          end do
+        end do
+      end do
     end if
 
     if(mod(ktrunc-km+1,2).eq.1) then
-       jn = ktrunc
-       inm = jn - km
-       ddsp(:,inm,:) = 0.d0
-       do jlat = 1, klath
-          do jk = 1, gst%myLevCount
-             ddsp(jk,inm,1) = ddsp(jk,inm,1) + ddalp(inm,jlat)*pfms(jk,jlat,1 )
-             ddsp(jk,inm,2) = ddsp(jk,inm,2) + ddalp(inm,jlat)*pfms(jk,jlat,2 )
-          enddo
-       enddo
+      jn = ktrunc
+      inm = jn - km
+      ddsp(:,inm,:) = 0.d0
+      do jlat = 1, klath
+        do jk = 1, gst%myLevCount
+          ddsp(jk,inm,1) = ddsp(jk,inm,1) + ddalp(inm,jlat)*pfms(jk,jlat,1 )
+          ddsp(jk,inm,2) = ddsp(jk,inm,2) + ddalp(inm,jlat)*pfms(jk,jlat,2 )
+        end do
+      end do
     end if
 
   end subroutine legdir2d_kij
@@ -2692,17 +2664,18 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(in)  :: gst  ! gst data structure
-    integer, intent(in)  :: km
-    integer, intent(in)  :: ktrunc
-    integer, intent(in)  :: ktruncdim
-    integer, intent(in)  :: klath
-    real(8), intent(out) :: pfms(gst%njlath+1,2, &
-                                 gst%myLevBeg:gst%myLevEnd)
-    real(8), intent(out) :: pfma(gst%njlath+1,2, &
-                                 gst%myLevBeg:gst%myLevEnd)
-    real(8), intent(in)  :: ddalp(0:ktruncdim,klath)
-    real(8), intent(in)  :: ddsp(0:ktruncdim,2,gst%myLevBeg:gst%myLevEnd)
+    type(struct_gst), intent(in)  :: gst                      ! gst data structure
+    integer,          intent(in)  :: km                       ! zonal coeff index
+    integer,          intent(in)  :: ktrunc                   ! spectral truncation
+    integer,          intent(in)  :: ktruncdim                ! truncation for dimensioning
+    integer,          intent(in)  :: klath                    ! half number of latitudes
+    real(8),          intent(out) :: pfms(gst%njlath+1,2, &   ! symmetric coefficients
+                                          gst%myLevBeg:gst%myLevEnd)
+    real(8),          intent(out) :: pfma(gst%njlath+1,2, &   ! anti-symmetric coefficients
+                                          gst%myLevBeg:gst%myLevEnd)
+    real(8),          intent(in)  :: ddalp(0:ktruncdim,klath) ! transform values
+    real(8),          intent(in)  :: ddsp(0:ktruncdim,2, &    ! spectral state
+                                          gst%myLevBeg:gst%myLevEnd)
 
     ! Locals:
     integer :: jk, jlat, jn, inm, itrunc, inmp1
@@ -2711,43 +2684,43 @@ contains
     if(mod(ktrunc-km+1,2).eq.1) itrunc = ktrunc-1
 
     if(km .ne. ktrunc)then
-       do jk = gst%myLevBeg,gst%myLevEnd
-          pfms(:,:,jk) = 0.d0
-          pfma(:,:,jk) = 0.d0
-          do jn = km, itrunc, 2
-             inm = jn - km
-             inmp1  = inm + 1
-             do jlat = 1, klath
-                pfms(jlat,1,jk) = pfms(jlat,1,jk) + ddalp(inm,  jlat) * ddsp(inm,  1,jk)
-                pfma(jlat,1,jk) = pfma(jlat,1,jk) + ddalp(inmp1,jlat) * ddsp(inmp1,1,jk)
-                pfms(jlat,2,jk) = pfms(jlat,2,jk) + ddalp(inm,  jlat) * ddsp(inm,  2,jk)
-                pfma(jlat,2,jk) = pfma(jlat,2,jk) + ddalp(inmp1,jlat) * ddsp(inmp1,2,jk)
-             enddo
-          enddo
-       enddo
+      do jk = gst%myLevBeg,gst%myLevEnd
+        pfms(:,:,jk) = 0.d0
+        pfma(:,:,jk) = 0.d0
+        do jn = km, itrunc, 2
+          inm = jn - km
+          inmp1  = inm + 1
+          do jlat = 1, klath
+            pfms(jlat,1,jk) = pfms(jlat,1,jk) + ddalp(inm,  jlat) * ddsp(inm,  1,jk)
+            pfma(jlat,1,jk) = pfma(jlat,1,jk) + ddalp(inmp1,jlat) * ddsp(inmp1,1,jk)
+            pfms(jlat,2,jk) = pfms(jlat,2,jk) + ddalp(inm,  jlat) * ddsp(inm,  2,jk)
+            pfma(jlat,2,jk) = pfma(jlat,2,jk) + ddalp(inmp1,jlat) * ddsp(inmp1,2,jk)
+          end do
+        end do
+      end do
     end if
 
     if(mod(ktrunc-km+1,2).eq.1) then
-       jn = ktrunc
-       if (km .ne. ktrunc) then
-          inm = jn - km
-          do jk = gst%myLevBeg,gst%myLevEnd
-             do jlat = 1, klath
-                pfms(jlat,1,jk) = pfms(jlat,1,jk) + ddalp(inm,jlat) * ddsp(inm,1,jk)
-                pfms(jlat,2,jk) = pfms(jlat,2,jk) + ddalp(inm,jlat) * ddsp(inm,2,jk)
-             enddo
-          enddo
-       else
-          inm = jn - km
-          do jk = gst%myLevBeg,gst%myLevEnd
-             pfms(:,:,jk) = 0.d0
-             pfma(:,:,jk) = 0.d0
-             do jlat = 1, klath
-                pfms(jlat,1,jk) = ddalp(inm,jlat) * ddsp(inm,1,jk)
-                pfms(jlat,2,jk) = ddalp(inm,jlat) * ddsp(inm,2,jk)
-             enddo
-          enddo
-       end if
+      jn = ktrunc
+      if (km .ne. ktrunc) then
+        inm = jn - km
+        do jk = gst%myLevBeg,gst%myLevEnd
+          do jlat = 1, klath
+            pfms(jlat,1,jk) = pfms(jlat,1,jk) + ddalp(inm,jlat) * ddsp(inm,1,jk)
+            pfms(jlat,2,jk) = pfms(jlat,2,jk) + ddalp(inm,jlat) * ddsp(inm,2,jk)
+          end do
+        end do
+      else
+        inm = jn - km
+        do jk = gst%myLevBeg,gst%myLevEnd
+          pfms(:,:,jk) = 0.d0
+          pfma(:,:,jk) = 0.d0
+          do jlat = 1, klath
+            pfms(jlat,1,jk) = ddalp(inm,jlat) * ddsp(inm,1,jk)
+            pfms(jlat,2,jk) = ddalp(inm,jlat) * ddsp(inm,2,jk)
+          end do
+        end do
+      end if
     end if
 
   end subroutine leginv2d
@@ -2757,15 +2730,15 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(in)  :: gst  ! gst data structure
-    integer, intent(in)  :: km
-    integer, intent(in)  :: ktrunc
-    integer, intent(in)  :: ktruncdim
-    integer, intent(in)  :: klath
-    real(8), intent(out) :: pfms(gst%myLevCount,gst%njlath+1,2)
-    real(8), intent(out) :: pfma(gst%myLevCount,gst%njlath+1,2)
-    real(8), intent(in)  :: ddalp(0:ktruncdim,klath)
-    real(8), intent(in)  :: ddsp(gst%myLevCount,0:ktruncdim,2)
+    type(struct_gst), intent(in)  :: gst                                 ! gst data structure
+    integer,          intent(in)  :: km                                  ! zonal coeff index
+    integer,          intent(in)  :: ktrunc                              ! spectral truncation
+    integer,          intent(in)  :: ktruncdim                           ! truncation for dimensioning
+    integer,          intent(in)  :: klath                               ! half number of latitudes
+    real(8),          intent(out) :: pfms(gst%myLevCount,gst%njlath+1,2) ! symmetric coefficients
+    real(8),          intent(out) :: pfma(gst%myLevCount,gst%njlath+1,2) ! anti-symmetric coefficients
+    real(8),          intent(in)  :: ddalp(0:ktruncdim,klath)            ! transform values
+    real(8),          intent(in)  :: ddsp(gst%myLevCount,0:ktruncdim,2)  ! spectral state
 
     ! Locals:
     integer :: jk, jlat, jn, inm, itrunc, inmp1
@@ -2774,43 +2747,43 @@ contains
     if(mod(ktrunc-km+1,2).eq.1) itrunc = ktrunc-1
 
     if(km .ne. ktrunc)then
-       pfms(:,:,:) = 0.d0
-       pfma(:,:,:) = 0.d0
-       do jn = km, itrunc, 2
-          inm = jn - km
-          inmp1  = inm + 1
-          do jlat = 1, klath
-             do jk = 1, gst%myLevCount
-                pfms(jk,jlat,1) = pfms(jk,jlat,1) + ddalp(inm,  jlat) * ddsp(jk,inm,  1)
-                pfma(jk,jlat,1) = pfma(jk,jlat,1) + ddalp(inmp1,jlat) * ddsp(jk,inmp1,1)
-                pfms(jk,jlat,2) = pfms(jk,jlat,2) + ddalp(inm,  jlat) * ddsp(jk,inm,  2)
-                pfma(jk,jlat,2) = pfma(jk,jlat,2) + ddalp(inmp1,jlat) * ddsp(jk,inmp1,2)
-             enddo
-          enddo
-       enddo
+      pfms(:,:,:) = 0.d0
+      pfma(:,:,:) = 0.d0
+      do jn = km, itrunc, 2
+        inm = jn - km
+        inmp1  = inm + 1
+        do jlat = 1, klath
+          do jk = 1, gst%myLevCount
+            pfms(jk,jlat,1) = pfms(jk,jlat,1) + ddalp(inm,  jlat) * ddsp(jk,inm,  1)
+            pfma(jk,jlat,1) = pfma(jk,jlat,1) + ddalp(inmp1,jlat) * ddsp(jk,inmp1,1)
+            pfms(jk,jlat,2) = pfms(jk,jlat,2) + ddalp(inm,  jlat) * ddsp(jk,inm,  2)
+            pfma(jk,jlat,2) = pfma(jk,jlat,2) + ddalp(inmp1,jlat) * ddsp(jk,inmp1,2)
+          end do
+        end do
+      end do
     end if
 
     if(mod(ktrunc-km+1,2).eq.1) then
-       jn = ktrunc
-       if (km .ne. ktrunc) then
-          inm = jn - km
-          do jlat = 1, klath
-             do jk = 1, gst%myLevCount
-                pfms(jk,jlat,1) = pfms(jk,jlat,1) + ddalp(inm,jlat) * ddsp(jk,inm,1)
-                pfms(jk,jlat,2) = pfms(jk,jlat,2) + ddalp(inm,jlat) * ddsp(jk,inm,2)
-             enddo
-          enddo
-       else
-          inm = jn - km
-          pfms(:,:,:) = 0.d0
-          pfma(:,:,:) = 0.d0
-          do jlat = 1, klath
-             do jk = 1, gst%myLevCount
-                pfms(jk,jlat,1) = ddalp(inm,jlat) * ddsp(jk,inm,1)
-                pfms(jk,jlat,2) = ddalp(inm,jlat) * ddsp(jk,inm,2)
-             enddo
-          enddo
-       end if
+      jn = ktrunc
+      if (km .ne. ktrunc) then
+        inm = jn - km
+        do jlat = 1, klath
+          do jk = 1, gst%myLevCount
+            pfms(jk,jlat,1) = pfms(jk,jlat,1) + ddalp(inm,jlat) * ddsp(jk,inm,1)
+            pfms(jk,jlat,2) = pfms(jk,jlat,2) + ddalp(inm,jlat) * ddsp(jk,inm,2)
+          end do
+        end do
+      else
+        inm = jn - km
+        pfms(:,:,:) = 0.d0
+        pfma(:,:,:) = 0.d0
+        do jlat = 1, klath
+          do jk = 1, gst%myLevCount
+            pfms(jk,jlat,1) = ddalp(inm,jlat) * ddsp(jk,inm,1)
+            pfms(jk,jlat,2) = ddalp(inm,jlat) * ddsp(jk,inm,2)
+          end do
+        end do
+      end if
     end if
 
   end subroutine leginv2d_kij
@@ -2848,8 +2821,8 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(inout)  :: gst  ! gst data structure
-    logical, optional, intent(in) :: lverbose_opt
+    type(struct_gst),  intent(inout) :: gst          ! gst data structure
+    logical, optional, intent(in)    :: lverbose_opt ! give verbose output
 
     ! Locals:
     logical :: lverbose
@@ -2866,12 +2839,13 @@ contains
       lverbose = lverbose_opt
     else
       lverbose = .false.
-    endif
+    end if
 
-    if(mmpi_myid.eq.0) write(*,fmt='(//,6(" ***********"))')
-    if(mmpi_myid.eq.0) write(*,*)'     SULEG: initialisation of Gaussian', &
-         ' latitudes, weights, etc...'
-    if(mmpi_myid.eq.0) write(*,fmt='(6(" ***********"))')
+    if(mmpi_myid.eq.0) then
+      write(*,fmt='(//,6(" ***********"))')
+      write(*,*)'     SULEG: initialisation of Gaussian latitudes, weights, etc...'
+      write(*,fmt='(6(" ***********"))')
+    end if
 
     !     1. GAUSSIAN LATITUDES AND WEIGHTS OVER AN HEMISPHERE
     !     -------------------------------------------------
@@ -2881,68 +2855,72 @@ contains
                 gst%r1qm2(1),gst%r1mui(1),gst%r1mu2(1))
 
     do jlat = 1, gst%njlath
-       gst%rlati(jlat) = asin(gst%rmu(jlat))
-       gst%r1mua(jlat) = ec_r1sa*gst%r1mui(jlat)
-    enddo
+      gst%rlati(jlat) = asin(gst%rmu(jlat))
+      gst%r1mua(jlat) = ec_r1sa*gst%r1mui(jlat)
+    end do
 
     !     2. COMPLETION FOR THE SOUTHERN HEMISPHERE
     !     --------------------------------------
 
     do jlat = gst%njlath +1, gst%nj
-       gst%rmu(jlat)   =  -gst%rmu(2*gst%njlath +1 - jlat)
-       gst%rwocs(jlat) =   gst%rwocs(2*gst%njlath +1 - jlat)
-       gst%r1mu2(jlat) =   gst%r1mu2(2*gst%njlath +1 - jlat)
-       gst%rsqm2(jlat) =   gst%rsqm2(2*gst%njlath +1 - jlat)
-       gst%r1qm2(jlat) =   gst%r1qm2(2*gst%njlath +1 - jlat)
-       gst%r1mui(jlat) =   gst%r1mui(2*gst%njlath +1 - jlat)
-       gst%r1mua(jlat) =   gst%r1mua(2*gst%njlath +1 - jlat)
-       gst%rwt(jlat)   =   gst%rwt(2*gst%njlath +1 - jlat)
-       gst%rlati(jlat) = - gst%rlati (2*gst%njlath +1 - jlat)
-    enddo
+      gst%rmu(jlat)   =  -gst%rmu(2*gst%njlath +1 - jlat)
+      gst%rwocs(jlat) =   gst%rwocs(2*gst%njlath +1 - jlat)
+      gst%r1mu2(jlat) =   gst%r1mu2(2*gst%njlath +1 - jlat)
+      gst%rsqm2(jlat) =   gst%rsqm2(2*gst%njlath +1 - jlat)
+      gst%r1qm2(jlat) =   gst%r1qm2(2*gst%njlath +1 - jlat)
+      gst%r1mui(jlat) =   gst%r1mui(2*gst%njlath +1 - jlat)
+      gst%r1mua(jlat) =   gst%r1mua(2*gst%njlath +1 - jlat)
+      gst%rwt(jlat)   =   gst%rwt(2*gst%njlath +1 - jlat)
+      gst%rlati(jlat) = - gst%rlati (2*gst%njlath +1 - jlat)
+    end do
 
     zpisu2 = MPC_PI_R8/2.d0
     do jlat = 1, gst%nj
-       gst%rcolat(jlat) = zpisu2 - gst%rlati(jlat)
-    enddo
+      gst%rcolat(jlat) = zpisu2 - gst%rlati(jlat)
+    end do
 
     !*    3. Overdimensioning for interpolation
 
-    gst%rlati(-1) =   MPC_PI_R8-gst%rlati(1)
-    gst%rlati(0) =   MPC_PI_R8*.5d0
-    gst%rlati(gst%nj+1) =-MPC_PI_R8*.5d0
-    gst%rlati(gst%nj+2) =-MPC_PI_R8-gst%rlati(gst%nj)
+    gst%rlati(-1) = MPC_PI_R8-gst%rlati(1)
+    gst%rlati(0) = MPC_PI_R8*.5d0
+    gst%rlati(gst%nj+1) = -MPC_PI_R8*.5d0
+    gst%rlati(gst%nj+2) = -MPC_PI_R8-gst%rlati(gst%nj)
 
     !*    4. Print the content of GAUS
 
-    if(lverbose.and.mmpi_myid.eq.0) write(*,fmt='(" JLAT:",4X," RLATI",8X,"RCOLAT",8X,"RMU",10X ,"RWT",12X,"RW0CS")')
-    do jlat = 1, gst%nj
-       if(lverbose.and.mmpi_myid.eq.0) write(*,fmt='(2X,I4,5(2X,G23.16))')  &
-            jlat,gst%rlati(jlat),gst%rcolat(jlat), gst%rmu(jlat)  &
-            ,gst%rwt(jlat),gst%rwocs(jlat)
-    enddo
+    if(lverbose.and.mmpi_myid.eq.0) then
+      write(*,fmt='(" JLAT:",4X," RLATI",8X,"RCOLAT",8X,"RMU",10X ,"RWT",12X,"RW0CS")')
 
-    if(lverbose.and.mmpi_myid.eq.0) write(*,fmt='(//," JLAT:",4X,"R1MU2",8X,"RSQM2",9X,"R1QM2",10X,"R1MUI",10X,"R1MUA")')
+      do jlat = 1, gst%nj
+        write(*,fmt='(2X,I4,5(2X,G23.16))')  &
+             jlat,gst%rlati(jlat),gst%rcolat(jlat), gst%rmu(jlat),  &
+             gst%rwt(jlat),gst%rwocs(jlat)
+      end do
 
-    do jlat = 1, gst%nj
-       if(lverbose.and.mmpi_myid.eq.0)  &
-         write(*,fmt='(2X,I4,5(2X,G23.16))') jlat,gst%r1mu2(jlat),gst%rsqm2(jlat),gst%r1qm2(jlat)  &
-              ,gst%r1mui(jlat),gst%r1mua(jlat)
-    enddo
+      write(*,fmt='(//," JLAT:",4X,"R1MU2",8X,"RSQM2",9X,"R1QM2",10X,"R1MUI",10X,"R1MUA")')
+
+      do jlat = 1, gst%nj
+        write(*,fmt='(2X,I4,5(2X,G23.16))') jlat,gst%r1mu2(jlat),gst%rsqm2(jlat),gst%r1qm2(jlat),  &
+             gst%r1mui(jlat),gst%r1mua(jlat)
+      end do
+    end if
 
     !*    5.  Positioning within spectral arrays
 
     do jm = 0, gst%ntrunc
-       gst%nind(jm)   = jm*(gst%ntrunc+1) - (jm*(jm-1))/2 + 1
-       gst%nindrh(jm) = jm*(gst%ntrunc+1) + 1
-       gst%nclm(jm)   = gst%ntrunc - jm + 1
-    enddo
+      gst%nind(jm)   = jm*(gst%ntrunc+1) - (jm*(jm-1))/2 + 1
+      gst%nindrh(jm) = jm*(gst%ntrunc+1) + 1
+      gst%nclm(jm)   = gst%ntrunc - jm + 1
+    end do
 
-    if(lverbose.and.mmpi_myid.eq.0) write(*,fmt='(/," NIND(0:NTRUNC):",/,10(2X,I8))')  &
+    if(lverbose.and.mmpi_myid.eq.0) then
+      write(*,fmt='(/," NIND(0:NTRUNC):",/,10(2X,I8))')  &
          (gst%nind(jm),jm=0,gst%ntrunc)
-    if(lverbose.and.mmpi_myid.eq.0) write(*,fmt='(" NINDRH(0:NTRUNC):",/,10(2X,I8))')  &
+      write(*,fmt='(" NINDRH(0:NTRUNC):",/,10(2X,I8))')  &
          (gst%nindrh(jm),jm=0,gst%ntrunc)
-    if(lverbose.and.mmpi_myid.eq.0) write(*,fmt='("   NCLM(0:NTRUNC):",/,10(2X,I8))')  &
+      write(*,fmt='("   NCLM(0:NTRUNC):",/,10(2X,I8))')  &
          (gst%nclm(jm),jm=0,gst%ntrunc)
+    end if
 
   end subroutine suleg
 
@@ -2973,10 +2951,10 @@ contains
     fn = dble(nracp)
 
     do i = 1,nracp
-       dot = dble(i-1)
-       racp(i) = -pi*.5d0*(dot+.5d0)/fn + pi*.5d0
-       racp(i) =  sin(racp(i))
-    enddo
+      dot = dble(i-1)
+      racp(i) = -pi*.5d0*(dot+.5d0)/fn + pi*.5d0
+      racp(i) =  sin(racp(i))
+    end do
 
     dn = fi/sqrt(4.d0*fi*fi-1.d0)
     dn1 = fi1/sqrt(4.d0*fi1*fi1-1.d0)
@@ -2986,29 +2964,29 @@ contains
     irm = ir -1
 
     do i = 1,nracp
-42     call ordleg8(g,racp(i),ir)
-       call ordleg8(gm,racp(i),irm)
-       call ordleg8(gp,racp(i),irp)
-       gt = (a*gp-b*gm)/(racp(i)*racp(i)-1.d0)
-       ractemp = racp(i) - g/gt
-       gtemp = racp(i) - ractemp
-       racp(i) = ractemp
-       if( abs(gtemp).gt.xlim) go to 42
-    enddo
+42    call ordleg8(g,racp(i),ir)
+      call ordleg8(gm,racp(i),irm)
+      call ordleg8(gp,racp(i),irp)
+      gt = (a*gp-b*gm)/(racp(i)*racp(i)-1.d0)
+      ractemp = racp(i) - g/gt
+      gtemp = racp(i) - ractemp
+      racp(i) = ractemp
+      if( abs(gtemp).gt.xlim) go to 42
+    end do
 
     do i = 1,nracp
-       a = 2.d0*(1.d0-racp(i)**2)
-       call ordleg8(b,racp(i),irm)
-       b = b*b*fi*fi
-       pg(i) = a*(fi-.5d0)/b
-       rad(i) =   acos(racp(i))
-       sia(i) =  sin(rad(i))
-       c = (sia(i))**2
-       sinm1(i) = 1.d0/sia(i)
-       sinm2(i) = 1.d0/c
-       pgssin2(i) = pg(i)/c
-       sin2(i) = c
-    enddo
+      a = 2.d0*(1.d0-racp(i)**2)
+      call ordleg8(b,racp(i),irm)
+      b = b*b*fi*fi
+      pg(i) = a*(fi-.5d0)/b
+      rad(i) =   acos(racp(i))
+      sia(i) =  sin(rad(i))
+      c = (sia(i))**2
+      sinm1(i) = 1.d0/sia(i)
+      sinm2(i) = 1.d0/c
+      pgssin2(i) = pg(i)/c
+      sin2(i) = c
+    end do
 
   end subroutine gauss8
 
@@ -3039,7 +3017,7 @@ contains
        fn2   = dble(2*n)
        fn2sq = fn2*fn2
        c1    =  c1*sqrt(1.d0 - 1.d0/fn2sq)
-    enddo
+    end do
 
     n   = irppm
     fn  = dble(n)
@@ -3059,7 +3037,7 @@ contains
        fk  = dble(k)
        ang = theta*(fn-fk-2.d0)
        c4  = ( a * (fn-b+1.d0) / (b*(fn2-a)) )*c4
-    enddo
+    end do
 
     sx = s1*c1
 
@@ -3086,76 +3064,76 @@ contains
     if(mmpi_myid.eq.0) write(*,*) 'succeeded'
 
     latitudes: do jlat = 1, gst%njlath, nlatbd
-       ilatbd = min(nlatbd,gst%njlath - jlat + 1)
+      ilatbd = min(nlatbd,gst%njlath - jlat + 1)
 
-       if(ilatbd.eq.8) then
-          call allp(dlalp,dldalp,gst%rmu(jlat),gst%nclm(0),gst%ntrunc,ilatbd)
-       else
-          call allp2(dlalp,dldalp,gst%rmu(jlat),gst%ntrunc,ilatbd)
-       endif
+      if(ilatbd.eq.8) then
+        call allp(dlalp,dldalp,gst%rmu(jlat),gst%nclm(0),gst%ntrunc,ilatbd)
+      else
+        call allp2(dlalp,dldalp,gst%rmu(jlat),gst%ntrunc,ilatbd)
+      end if
 
-       do jm = 0,gst%ntrunc
-          do jn = jm,gst%ntrunc
-             ila = gst%nind(jm) + jn -jm
-             ilarh = gst%nindrh(jm) + jn-jm
-             do jj = 1,ilatbd
-                ilat = jlat+jj-1
-                gst%dalp (ila,jlat+jj-1) = dlalp (ilarh,jj)
-                gst%dealp(ila,jlat+jj-1) = dldalp(ilarh,jj)
-             enddo
-          enddo
-       enddo
-    enddo latitudes
+      do jm = 0,gst%ntrunc
+        do jn = jm,gst%ntrunc
+          ila = gst%nind(jm) + jn -jm
+          ilarh = gst%nindrh(jm) + jn-jm
+          do jj = 1,ilatbd
+            ilat = jlat+jj-1
+            gst%dalp (ila,jlat+jj-1) = dlalp (ilarh,jj)
+            gst%dealp(ila,jlat+jj-1) = dldalp(ilarh,jj)
+          end do
+        end do
+      end do
+    end do latitudes
 
   end subroutine sualp
 
 
-  subroutine getalp(gst,ddalp,dddalp,klath,ktrunc,ktruncdim ,km)
+  subroutine getalp(gst,ddalp,dddalp,klath,ktrunc,ktruncdim,km)
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(in)  :: gst  ! gst data structure
-    integer :: ktruncdim
-    integer :: klath
-    real(8) :: ddalp(0:ktruncdim,klath)
-    real(8) :: dddalp(0:ktruncdim,klath)
-    integer :: ktrunc
-    integer :: km
+    type(struct_gst), intent(in)  :: gst                       ! gst data structure
+    integer,          intent(in)  :: ktruncdim                 ! truncation for dimensioning
+    integer,          intent(in)  :: klath                     ! half number of latitudes
+    real(8),          intent(out) :: ddalp(0:ktruncdim,klath)  ! transform values
+    real(8),          intent(out) :: dddalp(0:ktruncdim,klath) ! transform values
+    integer,          intent(in)  :: ktrunc                    ! spectral truncation
+    integer,          intent(in)  :: km                        ! zonal coeff index
 
     ! Locals:
     integer :: ila,ind
     integer :: jlat,jn, jlen
 
     do jlat = 1,klath
-       do jlen = 0, ktrunc
-          ddalp(jlen,jlat) = 0.d0
-          dddalp(jlen,jlat)= 0.d0
-       end do
+      do jlen = 0, ktrunc
+        ddalp(jlen,jlat) = 0.d0
+        dddalp(jlen,jlat)= 0.d0
+      end do
     end do
 
     do jlat = 1, klath
-       do jn = km, ktrunc
-          ila = gst%nind(km) + jn-km
-          ind = jn-km
-          ddalp(ind,jlat) =  gst%dalp(ila,jlat)
-          dddalp(ind,jlat) = gst%dealp(ila,jlat)
-       end do
+      do jn = km, ktrunc
+        ila = gst%nind(km) + jn-km
+        ind = jn-km
+        ddalp(ind,jlat) =  gst%dalp(ila,jlat)
+        dddalp(ind,jlat) = gst%dealp(ila,jlat)
+      end do
     end do
 
   end subroutine getalp
 
 
-  subroutine allp( p , g , x , lr , r , nlatp)
+  subroutine allp(p, g, x, lr, r, nlatp)
 
     implicit none
 
     ! Arguments:
-    integer :: r
-    integer :: nlatp
-    integer :: lr(0:r)
-    real(8) :: p(0:r,0:r,nlatp)
-    real(8) :: g(0:r,0:r,nlatp)
-    real(8) :: x(nlatp)
+    integer, intent(in)  :: r
+    integer, intent(in)  :: nlatp
+    real(8), intent(out) :: p(0:r,0:r,nlatp)
+    real(8), intent(out) :: g(0:r,0:r,nlatp)
+    real(8), intent(in)  :: x(nlatp)
+    integer, intent(in)  :: lr(0:r)
 
     ! Locals:
     real(8) :: onehalf
@@ -3165,68 +3143,68 @@ contains
     data onehalf /0.5d0/
 
     do ilat = 1,nlatp
-       xp2 = sqrt( 1.0d0 - x(ilat) ** 2 )
-       p(0,0,ilat) = sqrt(onehalf)
-       do m = 1,r
-          xp = real(m,8)
-          p(0,m,ilat) = sqrt( (2.0d0*xp+1.0d0)/(2.0d0*xp) ) * xp2 * p(0,m-1,ilat)
-       enddo
-    enddo
+      xp2 = sqrt( 1.0d0 - x(ilat) ** 2 )
+      p(0,0,ilat) = sqrt(onehalf)
+      do m = 1,r
+        xp = real(m,8)
+        p(0,m,ilat) = sqrt( (2.0d0*xp+1.0d0)/(2.0d0*xp) ) * xp2 * p(0,m-1,ilat)
+      end do
+    end do
 
     do ilat = 1,nlatp
-       do m = 0,r
-          xp = real(m,8)
-          g(0,m,ilat) = - x(ilat)*xp * p(0,m,ilat)
-       enddo
-    enddo
+      do m = 0,r
+        xp = real(m,8)
+        g(0,m,ilat) = - x(ilat)*xp * p(0,m,ilat)
+      end do
+    end do
     do n = 1,r
-       do m = 0,lr(n)-1
-          l =  1
-          p0 = real(m+n,8)
-          xp = real(m,8)
-          enm = sqrt( ((p0*p0-xp*xp)*(2.0d0*p0+1.0d0))/(2.0d0*p0-1.0d0) )
-          fnm = sqrt( (2.0d0*p0+1.0d0)/((p0*p0-xp*xp)*(2.0d0*p0-1.0d0)) )
+      do m = 0,lr(n)-1
+        l =  1
+        p0 = real(m+n,8)
+        xp = real(m,8)
+        enm = sqrt( ((p0*p0-xp*xp)*(2.0d0*p0+1.0d0))/(2.0d0*p0-1.0d0) )
+        fnm = sqrt( (2.0d0*p0+1.0d0)/((p0*p0-xp*xp)*(2.0d0*p0-1.0d0)) )
 
-          p(n,m,l) = ( x(l) * p0 * p(n-1,m,l) -  g(n-1,m,l) ) * fnm
-          g(n,m,l) = enm * p(n-1,m,l) - x(l) * p0 * p(n,m,l)
-          l = l + 1
-          p(n,m,l) = ( x(l) * p0 * p(n-1,m,l) -  g(n-1,m,l) ) * fnm
-          g(n,m,l) = enm * p(n-1,m,l) - x(l) * p0 * p(n,m,l)
-          l = l + 1
-          p(n,m,l) = ( x(l) * p0 * p(n-1,m,l) -  g(n-1,m,l) ) * fnm
-          g(n,m,l) = enm * p(n-1,m,l) - x(l) * p0 * p(n,m,l)
-          l = l + 1
-          p(n,m,l) = ( x(l) * p0 * p(n-1,m,l) -  g(n-1,m,l) ) * fnm
-          g(n,m,l) = enm * p(n-1,m,l) - x(l) * p0 * p(n,m,l)
-          l = l + 1
-          p(n,m,l) = ( x(l) * p0 * p(n-1,m,l) -  g(n-1,m,l) ) * fnm
-          g(n,m,l) = enm * p(n-1,m,l) - x(l) * p0 * p(n,m,l)
-          l = l + 1
-          p(n,m,l) = ( x(l) * p0 * p(n-1,m,l) -  g(n-1,m,l) ) * fnm
-          g(n,m,l) = enm * p(n-1,m,l) - x(l) * p0 * p(n,m,l)
-          l = l + 1
-          p(n,m,l) = ( x(l) * p0 * p(n-1,m,l) -  g(n-1,m,l) ) * fnm
-          g(n,m,l) = enm * p(n-1,m,l) - x(l) * p0 * p(n,m,l)
-          l = l + 1
-          p(n,m,l) = ( x(l) * p0 * p(n-1,m,l) -  g(n-1,m,l) ) * fnm
-          g(n,m,l) = enm * p(n-1,m,l) - x(l) * p0 * p(n,m,l)
-          l = l + 1
-       enddo
-    enddo
+        p(n,m,l) = ( x(l) * p0 * p(n-1,m,l) -  g(n-1,m,l) ) * fnm
+        g(n,m,l) = enm * p(n-1,m,l) - x(l) * p0 * p(n,m,l)
+        l = l + 1
+        p(n,m,l) = ( x(l) * p0 * p(n-1,m,l) -  g(n-1,m,l) ) * fnm
+        g(n,m,l) = enm * p(n-1,m,l) - x(l) * p0 * p(n,m,l)
+        l = l + 1
+        p(n,m,l) = ( x(l) * p0 * p(n-1,m,l) -  g(n-1,m,l) ) * fnm
+        g(n,m,l) = enm * p(n-1,m,l) - x(l) * p0 * p(n,m,l)
+        l = l + 1
+        p(n,m,l) = ( x(l) * p0 * p(n-1,m,l) -  g(n-1,m,l) ) * fnm
+        g(n,m,l) = enm * p(n-1,m,l) - x(l) * p0 * p(n,m,l)
+        l = l + 1
+        p(n,m,l) = ( x(l) * p0 * p(n-1,m,l) -  g(n-1,m,l) ) * fnm
+        g(n,m,l) = enm * p(n-1,m,l) - x(l) * p0 * p(n,m,l)
+        l = l + 1
+        p(n,m,l) = ( x(l) * p0 * p(n-1,m,l) -  g(n-1,m,l) ) * fnm
+        g(n,m,l) = enm * p(n-1,m,l) - x(l) * p0 * p(n,m,l)
+        l = l + 1
+        p(n,m,l) = ( x(l) * p0 * p(n-1,m,l) -  g(n-1,m,l) ) * fnm
+        g(n,m,l) = enm * p(n-1,m,l) - x(l) * p0 * p(n,m,l)
+        l = l + 1
+        p(n,m,l) = ( x(l) * p0 * p(n-1,m,l) -  g(n-1,m,l) ) * fnm
+        g(n,m,l) = enm * p(n-1,m,l) - x(l) * p0 * p(n,m,l)
+        l = l + 1
+      end do
+    end do
 
   end subroutine allp
 
 
-  subroutine allp2( p , g , x , r , nlatp)
+  subroutine allp2(p, g, x, r, nlatp)
 
     implicit none
 
     ! Arguments:
-    integer :: r
-    integer :: nlatp
-    real(8) :: p(0:r,0:r,nlatp)
-    real(8) :: g(0:r,0:r,nlatp)
-    real(8) :: x(nlatp)
+    integer, intent(in)  :: r
+    integer, intent(in)  :: nlatp
+    real(8), intent(out) :: p(0:r,0:r,nlatp)
+    real(8), intent(out) :: g(0:r,0:r,nlatp)
+    real(8), intent(in)  :: x(nlatp)
 
     ! Locals:
     real(8) :: onehalf
@@ -3236,35 +3214,35 @@ contains
     data onehalf /0.5d0/
 
     do ilat = 1,nlatp
-       xp2 = sqrt( 1.0d0 - x(ilat) ** 2 )
-       p(0,0,ilat) = sqrt(onehalf)
-       do m = 1,r
-          xp = real(m,8)
-          p(0,m,ilat) = sqrt( (2.0d0*xp+1.0d0)/(2.0d0*xp) ) * xp2 * p(0,m-1,ilat)
-       enddo
-    enddo
+      xp2 = sqrt( 1.0d0 - x(ilat) ** 2 )
+      p(0,0,ilat) = sqrt(onehalf)
+      do m = 1,r
+        xp = real(m,8)
+        p(0,m,ilat) = sqrt( (2.0d0*xp+1.0d0)/(2.0d0*xp) ) * xp2 * p(0,m-1,ilat)
+      end do
+    end do
 
     do ilat = 1,nlatp
-       do m = 0,r
-          xp = real(m,8)
-          g(0,m,ilat) = - x(ilat)*xp * p(0,m,ilat)
-       enddo
-    enddo
+      do m = 0,r
+        xp = real(m,8)
+        g(0,m,ilat) = - x(ilat)*xp * p(0,m,ilat)
+      end do
+    end do
 
     do n = 1,r
-       do m = 0, r
-          p0 = real(m+n,8)
-          xp = real(m,8)
-          enm = sqrt( ((p0*p0-xp*xp)*(2.0d0*p0+1.0d0))/(2.0d0*p0-1.0d0) )
-          fnm = sqrt( (2.0d0*p0+1.0d0)/((p0*p0-xp*xp)*(2.0d0*p0-1.0d0)) )
+      do m = 0, r
+        p0 = real(m+n,8)
+        xp = real(m,8)
+        enm = sqrt( ((p0*p0-xp*xp)*(2.0d0*p0+1.0d0))/(2.0d0*p0-1.0d0) )
+        fnm = sqrt( (2.0d0*p0+1.0d0)/((p0*p0-xp*xp)*(2.0d0*p0-1.0d0)) )
 
-          do jlat = 1, nlatp
-             l = jlat
-             p(n,m,l) = ( x(l) * p0 * p(n-1,m,l) - g(n-1,m,l) ) * fnm
-             g(n,m,l) = enm * p(n-1,m,l) - x(l) * p0 * p(n,m,l)
-          enddo
-       enddo
-    enddo
+        do jlat = 1, nlatp
+          l = jlat
+          p(n,m,l) = ( x(l) * p0 * p(n-1,m,l) - g(n-1,m,l) ) * fnm
+          g(n,m,l) = enm * p(n-1,m,l) - x(l) * p0 * p(n,m,l)
+        end do
+      end do
+    end do
 
   end subroutine allp2
 
@@ -3272,6 +3250,7 @@ contains
   subroutine gst_zlegpol(gst)
     !
     !:Purpose: To evaluate Legendre polynomials restricted to (n,m) = (n,0)
+    !
     implicit none
 
     ! Arguments:
@@ -3285,25 +3264,25 @@ contains
     allocate(gst%zleg(0:gst%ntrunc,gst%nj))
 
     do jlat = 1, gst%nj
-       gst%zleg(0,gst%nj-jlat+1) = sqrt(0.5d0)
-       gst%zleg(1,gst%nj-jlat+1) = sqrt(1.5d0)*gst%rmu(jlat)
-    enddo
+      gst%zleg(0,gst%nj-jlat+1) = sqrt(0.5d0)
+      gst%zleg(1,gst%nj-jlat+1) = sqrt(1.5d0)*gst%rmu(jlat)
+    end do
 
     do jn = 0, gst%ntrunc
-       dln = 1.d0*real(jn,8)
-       dlnorm(jn) = sqrt((2.d0*dln + 1.d0)/2.d0)
-    enddo
+      dln = 1.d0*real(jn,8)
+      dlnorm(jn) = sqrt((2.d0*dln + 1.d0)/2.d0)
+    end do
 
     do jn = 1, gst%ntrunc-1
-       dln = real(jn,8)
-       dlfact1 = ((2.d0*dln+1.d0)/(dln+1.d0))*(dlnorm(jn+1)/dlnorm(jn))
-       dlfact2 = (dln/(dln+1.d0))*(dlnorm(jn+1)/dlnorm(jn-1))
-       do jlat = 1,gst%nj
-          gst%zleg(jn+1,gst%nj-jlat+1) =   &
+      dln = real(jn,8)
+      dlfact1 = ((2.d0*dln+1.d0)/(dln+1.d0))*(dlnorm(jn+1)/dlnorm(jn))
+      dlfact2 = (dln/(dln+1.d0))*(dlnorm(jn+1)/dlnorm(jn-1))
+      do jlat = 1,gst%nj
+        gst%zleg(jn+1,gst%nj-jlat+1) =   &
                   dlfact1*gst%rmu(jlat)*dble(gst%zleg(jn,gst%nj-jlat+1))   &
                 - dlfact2*dble(gst%zleg(jn-1,gst%nj-jlat+1))
-       enddo
-    enddo
+      end do
+    end do
 
   end subroutine gst_zlegpol
 
@@ -3315,10 +3294,10 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(in)  :: gst  ! gst data structure
-    integer :: klev                            ! number of fields to transform
-    real(8) :: pf(gst%nj,klev)       ! PF(NJ,KLEV): field in physical space
-    real(8) :: pn(0:gst%ntrunc,klev) ! PN(0:ntrunc, KLEV): spectral coefficients
+    type(struct_gst), intent(in)  :: gst                   ! gst data structure
+    integer,          intent(in)  :: klev                  ! number of fields to transform
+    real(8),          intent(in)  :: pf(gst%nj,klev)       ! field in physical space
+    real(8),          intent(out) :: pn(0:gst%ntrunc,klev) ! spectral state
 
     ! Locals:
     integer :: jlat, jn
@@ -3327,9 +3306,9 @@ contains
     allocate(zwork(0:gst%ntrunc,gst%nj))
 
     do jlat = 1, gst%nj
-       do jn = 0, gst%ntrunc
-          zwork(jn,jlat) = gst%zleg(jn,jlat)*gst_getRWT(gst,jlat)
-       end do
+      do jn = 0, gst%ntrunc
+        zwork(jn,jlat) = gst%zleg(jn,jlat)*gst_getRWT(gst,jlat)
+      end do
     end do
 
     call dgemm('N','N',gst%ntrunc+1, klev, gst%nj, 1.0d0, zwork(0,1),  &
@@ -3349,10 +3328,10 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(in)  :: gst  ! gst data structure
-    integer :: klev                            ! number of fields to transform
-    real(8) :: pf(gst%nj,klev)       ! PF(KNJDIM,KLEVDIM)  : field in physical space
-    real(8) :: pn(0:gst%ntrunc,klev) ! PN(0:KNDIM, KLEVDIM): spectral coefficients
+    type(struct_gst), intent(in)  :: gst                   ! gst data structure
+    integer,          intent(in)  :: klev                  ! number of fields to transform
+    real(8),          intent(out) :: pf(gst%nj,klev)       ! field in physical space
+    real(8),          intent(in)  :: pn(0:gst%ntrunc,klev) ! spectral state
 
     ! Locals:
     integer :: jlat, jn
@@ -3361,9 +3340,9 @@ contains
     allocate(zwork(0:gst%ntrunc,gst%nj))
 
     do jlat = 1, gst%nj
-       do jn = 0, gst%ntrunc
-          zwork(jn,jlat) = gst%zleg(jn,jlat)
-       end do
+      do jn = 0, gst%ntrunc
+        zwork(jn,jlat) = gst%zleg(jn,jlat)
+      end do
     end do
 
     call dgemm('T','N',gst%nj, klev, gst%ntrunc+1, 1.0d0, zwork(0,1),  &
@@ -3383,8 +3362,8 @@ contains
     implicit none
 
     ! Arguments:
-    real(8) :: pgd(:,:,:)
-    integer :: kdir
+    real(8), intent(inout) :: pgd(:,:,:)
+    integer, intent(in)    :: kdir
 
     ! Locals:
     integer :: kfield,ni,nj
@@ -3401,7 +3380,7 @@ contains
     if ( i.ne.ni ) then
        write(*,*) 'fft3dvar: NI = ',ni,' I = ',i
        call rti_abort('fft3dvar: vector length is not compatible with FFT')
-    endif
+    end if
     call setfft8(ni)
 
     allocate(pgd2(ni+2,nj))
@@ -3412,11 +3391,11 @@ contains
       do jj=1, nj
         do ji=1,ni
           pgd2(ji,jj)=pgd(ji,jj,jk)
-        enddo
+        end do
         do ji=ni+1,ni+2
           pgd2(ji,jj)=0.0d0
-        enddo
-      enddo
+        end do
+      end do
 
       call ffft8(pgd2(1,1),1,ijump,nj,kdir)
       !*     subroutine ffft8( a, inc, jump, lot, isign )
@@ -3431,9 +3410,9 @@ contains
       do jj=1,nj
         do ji=1,ni
           pgd(ji,jj,jk)=pgd2(ji,jj)
-        enddo
-      enddo
-    enddo
+        end do
+      end do
+    end do
     !$OMP END PARALLEL DO
 
     deallocate(pgd2)
@@ -3444,8 +3423,8 @@ contains
     implicit none
 
     ! Arguments:
-    real(8) :: pgd(:,:,:)
-    integer :: kdir
+    real(8), intent(inout) :: pgd(:,:,:)
+    integer, intent(in)    :: kdir
 
     ! Locals:
     integer :: kfield,ni,nj
@@ -3461,7 +3440,7 @@ contains
     if ( i.ne.ni ) then
        write(*,*) 'fft3dvar: NI = ',ni,' I = ',i
        call rti_abort('fft3dvar: vector length is not compatible with FFT')
-    endif
+    end if
     call setfft8(ni)
 
     inc = kfield
@@ -3474,13 +3453,13 @@ contains
       do ji=1,ni
         do jk=1,kfield
           pgd2(jk,ji)=pgd(jk,ji,jj)
-        enddo
-      enddo
+        end do
+      end do
       do ji=ni+1,ni+2
         do jk=1,kfield
           pgd2(jk,ji)=0.0d0
-        enddo
-      enddo
+        end do
+      end do
 
       call ffft8(pgd2(1,1),inc,ijump,kfield,kdir)
       !*     subroutine ffft8( a, inc, jump, lot, isign )
@@ -3495,9 +3474,9 @@ contains
       do ji=1,ni
         do jk=1,kfield
           pgd(jk,ji,jj)=pgd2(jk,ji)
-        enddo
-      enddo
-    enddo
+        end do
+      end do
+    end do
     !$OMP END PARALLEL DO
 
     deallocate(pgd2)
@@ -3508,7 +3487,7 @@ contains
     implicit none
 
     ! Arguments:
-    integer :: n
+    integer, intent(inout) :: n
 
     ! Locals:
     integer, parameter :: l = 3
@@ -3544,4 +3523,5 @@ contains
 
     end do outer
   end subroutine ngfft
+
 end module globalSpectralTransform_mod
