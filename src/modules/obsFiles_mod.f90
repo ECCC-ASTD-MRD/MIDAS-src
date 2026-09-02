@@ -519,139 +519,270 @@ contains
 
     ! Default values
     arrayPrefixFamily(:)  = obsPrefixFamily(prefix=''                  ,family='')
-    arrayPrefixFamily(1)  = obsPrefixFamily(prefix='brptov'            ,family='TO')
-    arrayPrefixFamily(2)  = obsPrefixFamily(prefix='obstov'            ,family='TO')
-    arrayPrefixFamily(3)  = obsPrefixFamily(prefix='brpssmis'          ,family='TO')
-    arrayPrefixFamily(4)  = obsPrefixFamily(prefix='obsssmis'          ,family='TO')
-    arrayPrefixFamily(5)  = obsPrefixFamily(prefix='brpairs'           ,family='TO')
-    arrayPrefixFamily(6)  = obsPrefixFamily(prefix='obsairs'           ,family='TO')
-    arrayPrefixFamily(7)  = obsPrefixFamily(prefix='brpto_amsua'       ,family='TO')
-    arrayPrefixFamily(8)  = obsPrefixFamily(prefix='obsto_amsua'       ,family='TO')
-    arrayPrefixFamily(9)  = obsPrefixFamily(prefix='brpto_amsua_allsky',family='TO')
-    arrayPrefixFamily(10) = obsPrefixFamily(prefix='obsto_amsua_allsky',family='TO')
-    arrayPrefixFamily(11) = obsPrefixFamily(prefix='brpto_amsub'       ,family='TO')
-    arrayPrefixFamily(12) = obsPrefixFamily(prefix='obsto_amsub'       ,family='TO')
-    arrayPrefixFamily(13) = obsPrefixFamily(prefix='brpto_amsub_allsky',family='TO')
-    arrayPrefixFamily(14) = obsPrefixFamily(prefix='obsto_amsub_allsky',family='TO')
-    arrayPrefixFamily(15) = obsPrefixFamily(prefix='brpcsr'            ,family='TO')
-    arrayPrefixFamily(16) = obsPrefixFamily(prefix='obscsr'            ,family='TO')
-    arrayPrefixFamily(17) = obsPrefixFamily(prefix='brpiasi'           ,family='TO')
-    arrayPrefixFamily(18) = obsPrefixFamily(prefix='obsiasi'           ,family='TO')
-    arrayPrefixFamily(19) = obsPrefixFamily(prefix='brpatms'           ,family='TO')
-    arrayPrefixFamily(20) = obsPrefixFamily(prefix='obsatms'           ,family='TO')
-    arrayPrefixFamily(21) = obsPrefixFamily(prefix='brpatms_allsky'    ,family='TO')
-    arrayPrefixFamily(22) = obsPrefixFamily(prefix='obsatms_allsky'    ,family='TO')
-    arrayPrefixFamily(23) = obsPrefixFamily(prefix='brpcris'           ,family='TO')
-    arrayPrefixFamily(24) = obsPrefixFamily(prefix='obscris'           ,family='TO')
-    arrayPrefixFamily(25) = obsPrefixFamily(prefix='brpcrisfsr'        ,family='TO')
-    arrayPrefixFamily(26) = obsPrefixFamily(prefix='obscrisfsr'        ,family='TO')
-    arrayPrefixFamily(27) = obsPrefixFamily(prefix='brpcrisfsr1'       ,family='TO')
-    arrayPrefixFamily(28) = obsPrefixFamily(prefix='obscrisfsr1'       ,family='TO')
-    arrayPrefixFamily(29) = obsPrefixFamily(prefix='brpcrisfsr2'       ,family='TO')
-    arrayPrefixFamily(30) = obsPrefixFamily(prefix='obscrisfsr2'       ,family='TO')
-    arrayPrefixFamily(31) = obsPrefixFamily(prefix='brpcrisfsr3'       ,family='TO')
-    arrayPrefixFamily(32) = obsPrefixFamily(prefix='obscrisfsr3'       ,family='TO')
-    arrayPrefixFamily(33) = obsPrefixFamily(prefix='brpcrisfsr4'       ,family='TO')
-    arrayPrefixFamily(34) = obsPrefixFamily(prefix='obscrisfsr4'       ,family='TO')
-    arrayPrefixFamily(35) = obsPrefixFamily(prefix='obsmwhs2'          ,family='TO')
-    arrayPrefixFamily(36) = obsPrefixFamily(prefix='brpmwhs2'          ,family='TO')
-    arrayPrefixFamily(37) = obsPrefixFamily(prefix='brpuan'            ,family='UA')
-    arrayPrefixFamily(38) = obsPrefixFamily(prefix='brpuas'            ,family='UA')
-    arrayPrefixFamily(39) = obsPrefixFamily(prefix='brpai'             ,family='AI')
-    arrayPrefixFamily(40) = obsPrefixFamily(prefix='brpain'            ,family='AI')
-    arrayPrefixFamily(41) = obsPrefixFamily(prefix='brpais'            ,family='AI')
-    arrayPrefixFamily(42) = obsPrefixFamily(prefix='brpaie'            ,family='AI')
-    arrayPrefixFamily(43) = obsPrefixFamily(prefix='brpaiw'            ,family='AI')
-    arrayPrefixFamily(44) = obsPrefixFamily(prefix='brpsfc'            ,family='SF')
-    arrayPrefixFamily(45) = obsPrefixFamily(prefix='brpsf'             ,family='SF')
-    arrayPrefixFamily(46) = obsPrefixFamily(prefix='brpsw'             ,family='SW')
-    arrayPrefixFamily(47) = obsPrefixFamily(prefix='brpswgoes9'        ,family='SW')
-    arrayPrefixFamily(48) = obsPrefixFamily(prefix='brpswgoese'        ,family='SW')
-    arrayPrefixFamily(49) = obsPrefixFamily(prefix='brpswgoesw'        ,family='SW')
-    arrayPrefixFamily(50) = obsPrefixFamily(prefix='brpswmodis'        ,family='SW')
-    arrayPrefixFamily(51) = obsPrefixFamily(prefix='brpswmtsate'       ,family='SW')
-    arrayPrefixFamily(52) = obsPrefixFamily(prefix='brpswmtsatw'       ,family='SW')
-    arrayPrefixFamily(53) = obsPrefixFamily(prefix='brpgo'             ,family='GO')
-    arrayPrefixFamily(54) = obsPrefixFamily(prefix='brpsc'             ,family='SC')
-    arrayPrefixFamily(55) = obsPrefixFamily(prefix='brppr'             ,family='PR')
-    arrayPrefixFamily(56) = obsPrefixFamily(prefix='brpro'             ,family='RO')
-    arrayPrefixFamily(57) = obsPrefixFamily(prefix='brphum'            ,family='HU')
-    arrayPrefixFamily(58) = obsPrefixFamily(prefix='brpsat'            ,family='ST')
-    arrayPrefixFamily(59) = obsPrefixFamily(prefix='brpssm'            ,family='MI')
-    arrayPrefixFamily(60) = obsPrefixFamily(prefix='brpgp'             ,family='GP')
-    arrayPrefixFamily(61) = obsPrefixFamily(prefix='brpch'             ,family='CH')
-    arrayPrefixFamily(62) = obsPrefixFamily(prefix='brpua'             ,family='UA')
-    arrayPrefixFamily(63) = obsPrefixFamily(prefix='obsua'             ,family='UA')
-    arrayPrefixFamily(64) = obsPrefixFamily(prefix='obsuan'            ,family='UA')
-    arrayPrefixFamily(65) = obsPrefixFamily(prefix='obsuas'            ,family='UA')
-    arrayPrefixFamily(66) = obsPrefixFamily(prefix='obsai'             ,family='AI')
-    arrayPrefixFamily(67) = obsPrefixFamily(prefix='obsain'            ,family='AI')
-    arrayPrefixFamily(68) = obsPrefixFamily(prefix='obsais'            ,family='AI')
-    arrayPrefixFamily(69) = obsPrefixFamily(prefix='obsaie'            ,family='AI')
-    arrayPrefixFamily(70) = obsPrefixFamily(prefix='obsaiw'            ,family='AI')
-    arrayPrefixFamily(71) = obsPrefixFamily(prefix='obssfc'            ,family='SF')
-    arrayPrefixFamily(72) = obsPrefixFamily(prefix='obssf'             ,family='SF')
-    arrayPrefixFamily(73) = obsPrefixFamily(prefix='obssw'             ,family='SW')
-    arrayPrefixFamily(74) = obsPrefixFamily(prefix='obsswgoes9'        ,family='SW')
-    arrayPrefixFamily(75) = obsPrefixFamily(prefix='obsswgoese'        ,family='SW')
-    arrayPrefixFamily(76) = obsPrefixFamily(prefix='obsswgoesw'        ,family='SW')
-    arrayPrefixFamily(77) = obsPrefixFamily(prefix='obsswmodis'        ,family='SW')
-    arrayPrefixFamily(78) = obsPrefixFamily(prefix='obsswmtsate'       ,family='SW')
-    arrayPrefixFamily(79) = obsPrefixFamily(prefix='obsswmtsatw'       ,family='SW')
-    arrayPrefixFamily(80) = obsPrefixFamily(prefix='obsgo'             ,family='GO')
-    arrayPrefixFamily(81) = obsPrefixFamily(prefix='obssc'             ,family='SC')
-    arrayPrefixFamily(82) = obsPrefixFamily(prefix='obspr'             ,family='PR')
-    arrayPrefixFamily(83) = obsPrefixFamily(prefix='obsro'             ,family='RO')
-    arrayPrefixFamily(84) = obsPrefixFamily(prefix='obshum'            ,family='HU')
-    arrayPrefixFamily(85) = obsPrefixFamily(prefix='obssat'            ,family='ST')
-    arrayPrefixFamily(86) = obsPrefixFamily(prefix='obsssm'            ,family='MI')
-    arrayPrefixFamily(87) = obsPrefixFamily(prefix='obsgp'             ,family='GP')
-    arrayPrefixFamily(88) = obsPrefixFamily(prefix='obsch'             ,family='CH')
-    arrayPrefixFamily(89) = obsPrefixFamily(prefix='obsgl_ssmi'        ,family='GL')
-    arrayPrefixFamily(90) = obsPrefixFamily(prefix='obsgl_ssmis'       ,family='GL')
-    arrayPrefixFamily(91) = obsPrefixFamily(prefix='obsgl_amsr2'       ,family='GL')
-    arrayPrefixFamily(92) = obsPrefixFamily(prefix='obsgl_ascat'       ,family='GL')
-    arrayPrefixFamily(93) = obsPrefixFamily(prefix='obsgl_avhrr'       ,family='GL')
-    arrayPrefixFamily(94) = obsPrefixFamily(prefix='obsgl_cisA'        ,family='GL')
-    arrayPrefixFamily(95) = obsPrefixFamily(prefix='obsgl_cisI'        ,family='GL')
-    arrayPrefixFamily(96) = obsPrefixFamily(prefix='obsgl_cisL'        ,family='GL')
-    arrayPrefixFamily(97) = obsPrefixFamily(prefix='obsgl_cisR'        ,family='GL')
-    arrayPrefixFamily(98) = obsPrefixFamily(prefix='cmaheader'         ,family='XX')  ! dummy family type for CMA, since it contains all families
-    arrayPrefixFamily(99) = obsPrefixFamily(prefix='obsal'             ,family='AL')
-    arrayPrefixFamily(100)= obsPrefixFamily(prefix='obsradar'          ,family='RA')
-    arrayPrefixFamily(101)= obsPrefixFamily(prefix='obshydro'          ,family='HY')
-    arrayPrefixFamily(102)= obsPrefixFamily(prefix='obssarwinds'       ,family='SF')
-    arrayPrefixFamily(103)= obsPrefixFamily(prefix='obsgl_rcm'         ,family='GL')
-    arrayPrefixFamily(104)= obsPrefixFamily(prefix='obsos_insitu'      ,family='OS') ! All In-situ SST for G6
-    arrayPrefixFamily(105)= obsPrefixFamily(prefix='obsos_avhrr'       ,family='OS') ! AVHRR SST
-    arrayPrefixFamily(106)= obsPrefixFamily(prefix='obsos_amsr2'       ,family='OS') ! AMSR2 SST
-    arrayPrefixFamily(107)= obsPrefixFamily(prefix='obsos_amsr3'       ,family='OS') ! AMSR3 SST
-    arrayPrefixFamily(108)= obsPrefixFamily(prefix='obsos_viirs'       ,family='OS') ! VIIRS SST
-    arrayPrefixFamily(109)= obsPrefixFamily(prefix='obsos_pseudo'      ,family='OS') ! Pseudo foundation SST
-    arrayPrefixFamily(110)= obsPrefixFamily(prefix='obsos_slstr'       ,family='OS') ! Sea and Land Surface Temperature Radiometer (SLSTR) SST
-    arrayPrefixFamily(111)= obsPrefixFamily(prefix='obsos_CO_PR_CT'    ,family='OS') ! Copernicus CORA 'PR': vertical profile, 'CT': CTD
-    arrayPrefixFamily(112)= obsPrefixFamily(prefix='obsos_CO_PR_GL'    ,family='OS') ! Copernicus CORA 'PR': vertical profile, 'GL': Gliders
-    arrayPrefixFamily(113)= obsPrefixFamily(prefix='obsos_CO_PR_ML'    ,family='OS') ! Copernicus CORA 'PR': vertical profile, 'ML': Mini loggers for fishery observations
-    arrayPrefixFamily(114)= obsPrefixFamily(prefix='obsos_CO_PR_PF'    ,family='OS') ! Copernicus CORA 'PR': vertical profile, 'PF': Argo profiles
-    arrayPrefixFamily(115)= obsPrefixFamily(prefix='obsos_CO_PR_SM'    ,family='OS') ! Copernicus CORA 'PR': vertical profile, 'SM': Sea mammals
-    arrayPrefixFamily(116)= obsPrefixFamily(prefix='obsos_CO_PR_TX'    ,family='OS') ! Copernicus CORA 'PR': vertical profile, 'TX': Thermistor chain data
-    arrayPrefixFamily(117)= obsPrefixFamily(prefix='obsos_CO_PR_XB'    ,family='OS') ! Copernicus CORA 'PR': vertical profile, 'XB': XBT, XCTD or MBT profiles
-    arrayPrefixFamily(118)= obsPrefixFamily(prefix='obsos_CO_TS_DB'    ,family='OS') ! Copernicus CORA 'TS': time series     , 'DB': Drifter buoys
-    arrayPrefixFamily(119)= obsPrefixFamily(prefix='obsos_CO_TS_FB'    ,family='OS') ! Copernicus CORA 'TS': time series     , 'FB': Ferry boxes
-    arrayPrefixFamily(120)= obsPrefixFamily(prefix='obsos_CO_TS_MO'    ,family='OS') ! Copernicus CORA 'TS': time series     , 'MO': Moorings
-    arrayPrefixFamily(121)= obsPrefixFamily(prefix='obsos_CO_TS_TG'    ,family='OS') ! Copernicus CORA 'TS': time series     , 'TG': Tide gauges
-    arrayPrefixFamily(122)= obsPrefixFamily(prefix='obsos_CO_TS_TS'    ,family='OS') ! Copernicus CORA 'TS': time series     , 'TS': Ship underway data, thermosalinograph
-    arrayPrefixFamily(123)= obsPrefixFamily(prefix='obssh_al_l3'       ,family='SH') ! Altimetry Saral/AltiKa
-    arrayPrefixFamily(124)= obsPrefixFamily(prefix='obssh_c2n_l3'      ,family='SH') ! Altimetry Criosat-2
-    arrayPrefixFamily(125)= obsPrefixFamily(prefix='obssh_j3_l3'       ,family='SH') ! Altimetry Jason-3
-    arrayPrefixFamily(126)= obsPrefixFamily(prefix='obssh_s3a_l3'      ,family='SH') ! Altimetry Sentinel-3A
-    arrayPrefixFamily(127)= obsPrefixFamily(prefix='obssh_s3b_l3'      ,family='SH') ! Altimetry Sentinel-3B
-    arrayPrefixFamily(128)= obsPrefixFamily(prefix='obsgl_smos'        ,family='GL') ! Sea ice thickness
-    arrayPrefixFamily(129)= obsPrefixFamily(prefix='obsgl_smap'        ,family='GL') ! Sea ice thickness
-    arrayPrefixFamily(130)= obsPrefixFamily(prefix='obsgl_cryosat'     ,family='GL') ! Sea ice thickness
-    arrayPrefixFamily(131)= obsPrefixFamily(prefix='obsgl_icesat'      ,family='GL') ! Sea ice thickness
-    arrayPrefixFamily(132)= obsPrefixFamily(prefix='obsgl_amsr3'       ,family='GL') ! Sea ice thickness
-    numEntries = 132
+    numEntries = 1
+    arrayPrefixFamily(numEntries)  = obsPrefixFamily(prefix='brptov'            ,family='TO')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries)  = obsPrefixFamily(prefix='obstov'            ,family='TO')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries)  = obsPrefixFamily(prefix='brpssmis'          ,family='TO')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries)  = obsPrefixFamily(prefix='obsssmis'          ,family='TO')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries)  = obsPrefixFamily(prefix='brpairs'           ,family='TO')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries)  = obsPrefixFamily(prefix='obsairs'           ,family='TO')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries)  = obsPrefixFamily(prefix='brpto_amsua'       ,family='TO')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries)  = obsPrefixFamily(prefix='obsto_amsua'       ,family='TO')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries)  = obsPrefixFamily(prefix='brpto_amsua_allsky',family='TO')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsto_amsua_allsky',family='TO')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpto_amsub'       ,family='TO')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsto_amsub'       ,family='TO')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpto_amsub_allsky',family='TO')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsto_amsub_allsky',family='TO')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpcsr'            ,family='TO')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obscsr'            ,family='TO')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpiasi'           ,family='TO')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsiasi'           ,family='TO')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpatms'           ,family='TO')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsatms'           ,family='TO')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpatms_allsky'    ,family='TO')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsatms_allsky'    ,family='TO')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpcris'           ,family='TO')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obscris'           ,family='TO')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpcrisfsr'        ,family='TO')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obscrisfsr'        ,family='TO')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpcrisfsr1'       ,family='TO')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obscrisfsr1'       ,family='TO')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpcrisfsr2'       ,family='TO')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obscrisfsr2'       ,family='TO')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpcrisfsr3'       ,family='TO')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obscrisfsr3'       ,family='TO')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpcrisfsr4'       ,family='TO')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obscrisfsr4'       ,family='TO')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsmwhs2'          ,family='TO')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpmwhs2'          ,family='TO')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpuan'            ,family='UA')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpuas'            ,family='UA')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpai'             ,family='AI')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpain'            ,family='AI')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpais'            ,family='AI')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpaie'            ,family='AI')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpaiw'            ,family='AI')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpsfc'            ,family='SF')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpsf'             ,family='SF')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpsw'             ,family='SW')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpswgoes9'        ,family='SW')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpswgoese'        ,family='SW')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpswgoesw'        ,family='SW')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpswmodis'        ,family='SW')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpswmtsate'       ,family='SW')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpswmtsatw'       ,family='SW')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpgo'             ,family='GO')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpsc'             ,family='SC')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brppr'             ,family='PR')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpro'             ,family='RO')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brphum'            ,family='HU')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpsat'            ,family='ST')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpssm'            ,family='MI')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpgp'             ,family='GP')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpch'             ,family='CH')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpua'             ,family='UA')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsua'             ,family='UA')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsuan'            ,family='UA')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsuas'            ,family='UA')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsai'             ,family='AI')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsain'            ,family='AI')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsais'            ,family='AI')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsaie'            ,family='AI')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsaiw'            ,family='AI')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obssfc'            ,family='SF')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obssf'             ,family='SF')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obssw'             ,family='SW')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsswgoes9'        ,family='SW')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsswgoese'        ,family='SW')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsswgoesw'        ,family='SW')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsswmodis'        ,family='SW')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsswmtsate'       ,family='SW')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsswmtsatw'       ,family='SW')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsgo'             ,family='GO')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obssc'             ,family='SC')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obspr'             ,family='PR')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsro'             ,family='RO')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obshum'            ,family='HU')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obssat'            ,family='ST')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsssm'            ,family='MI')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsgp'             ,family='GP')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsch'             ,family='CH')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsgl_ssmi'        ,family='GL')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsgl_ssmis'       ,family='GL')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsgl_amsr2'       ,family='GL')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsgl_ascat'       ,family='GL')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsgl_avhrr'       ,family='GL')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsgl_cisA'        ,family='GL')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsgl_cisI'        ,family='GL')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsgl_cisL'        ,family='GL')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsgl_cisR'        ,family='GL')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='cmaheader'         ,family='XX')  ! dummy family type for CMA, since it contains all families
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsal'             ,family='AL')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsradar'          ,family='RA')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obshydro'          ,family='HY')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obssarwinds'       ,family='SF')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsgl_rcm'         ,family='GL')
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsos_insitu'      ,family='OS') ! All In-situ SST for G6
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsos_avhrr'       ,family='OS') ! AVHRR SST
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsos_amsr2'       ,family='OS') ! AMSR2 SST
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsos_amsr3'       ,family='OS') ! AMSR3 SST
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsos_viirs'       ,family='OS') ! VIIRS SST
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsos_pseudo'      ,family='OS') ! Pseudo foundation SST
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsos_slstr'       ,family='OS') ! Sea and Land Surface Temperature Radiometer (SLSTR) SST
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsos_CO_PR_CT'    ,family='OS') ! Copernicus CORA 'PR': vertical profile, 'CT': CTD
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsos_CO_PR_GL'    ,family='OS') ! Copernicus CORA 'PR': vertical profile, 'GL': Gliders
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsos_CO_PR_ML'    ,family='OS') ! Copernicus CORA 'PR': vertical profile, 'ML': Mini loggers for fishery observations
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsos_CO_PR_PF'    ,family='OS') ! Copernicus CORA 'PR': vertical profile, 'PF': Argo profiles
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsos_CO_PR_SM'    ,family='OS') ! Copernicus CORA 'PR': vertical profile, 'SM': Sea mammals
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsos_CO_PR_TX'    ,family='OS') ! Copernicus CORA 'PR': vertical profile, 'TX': Thermistor chain data
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsos_CO_PR_XB'    ,family='OS') ! Copernicus CORA 'PR': vertical profile, 'XB': XBT, XCTD or MBT profiles
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsos_CO_TS_DB'    ,family='OS') ! Copernicus CORA 'TS': time series     , 'DB': Drifter buoys
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsos_CO_TS_FB'    ,family='OS') ! Copernicus CORA 'TS': time series     , 'FB': Ferry boxes
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsos_CO_TS_MO'    ,family='OS') ! Copernicus CORA 'TS': time series     , 'MO': Moorings
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsos_CO_TS_TG'    ,family='OS') ! Copernicus CORA 'TS': time series     , 'TG': Tide gauges
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsos_CO_TS_TS'    ,family='OS') ! Copernicus CORA 'TS': time series     , 'TS': Ship underway data, thermosalinograph
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obssh_al_l3'       ,family='SH') ! Altimetry Saral/AltiKa
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obssh_c2n_l3'      ,family='SH') ! Altimetry Criosat-2
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obssh_j3_l3'       ,family='SH') ! Altimetry Jason-3
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obssh_s3a_l3'      ,family='SH') ! Altimetry Sentinel-3A
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obssh_s3b_l3'      ,family='SH') ! Altimetry Sentinel-3B
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsgl_smos'        ,family='GL') ! Sea ice thickness
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsgl_smap'        ,family='GL') ! Sea ice thickness
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsgl_cryosat'     ,family='GL') ! Sea ice thickness
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsgl_icesat'      ,family='GL') ! Sea ice thickness
+    numEntries = numEntries + 1
+    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsgl_amsr3'       ,family='GL') ! Sea ice thickness
 
     appendPrefixFamily(:)  = obsPrefixFamily(prefix='',family='')
     numToAppend = 0
