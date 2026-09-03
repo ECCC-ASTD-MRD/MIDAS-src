@@ -3278,7 +3278,7 @@ contains
   !--------------------------------------------------------------------------
   ! sfcoa_oapszz
   !--------------------------------------------------------------------------
-  subroutine sfcoa_oapszz(resisfc, resisfcOut, obrs, trial, anal, analysisError, &
+  subroutine sfcoa_oapszz(resisfc, resisfcOut, trial, anal, analysisError, &
                           analysisErrorOutput, analvars, qajus, qfilt, cetkanl)
     !
     !:Purpose: POST PROCESSEUR DES RESIDUS DE L'ANALYSE REGIONALE.
@@ -3309,7 +3309,6 @@ contains
     !Arguments:
     character(len=*), intent(in) :: resisfc             ! FICHIER DE RESIDUS (ENTREE)
     character(len=*), intent(in) :: resisfcOut          ! FICHIER DE RESIDUS (SORTIE)
-    character(len=*), intent(in) :: obrs                ! FICHIER CONTENANT LE LABEL
     character(len=*), intent(in) :: trial               ! FICHIER DU CHAMP D'ESSAI
     character(len=*), intent(in) :: anal                ! FICHIER DE L'ANALYSE
     character(len=*), intent(in) :: analysisError       ! FICHIER D'ERREUR D'ANALYSE (DE OAHOR)
@@ -3352,28 +3351,25 @@ contains
     integer, parameter :: NPACTIC = -32
     integer, parameter :: NPACFLD = -16
 
-    !Externals:
-    external :: OPENDA, DATMGP, CLOSDA
-
     !Locals:
     INTEGER DLTF,DTYP,EXT1,EXT2,EXT3,LNG,NBITS,SWA,UBC
     INTEGER I,IER,IT,K,N,NITF,NITMS,NLV,NLVF,NUM
     INTEGER DATE,DEET,IG1,IG2,IG3,IG4,IP1,IP2,IP3
     INTEGER IREC,NC,NI,NII,NJ,NJJ,NK,NKK,NPAS
-    INTEGER ILABL,IRESI,IRESO,ITRLI,IANLO,I0,J0,LL,MM
+    INTEGER IRESI,IRESO,ITRLI,IANLO,I0,J0,LL,MM
     INTEGER ISTAT,DIM,IERRI,IERRO
-    INTEGER LVFIL(MAXLEV),IDAT(14)
+    INTEGER LVFIL(MAXLEV)
     REAL    CF(50), LATE, LAT0
     REAL, allocatable :: FLD(:),WK(:),LAT(:),TRL(:),ERIN(:)
     LOGICAL ITFLG(sfcoa_ITEMS)
     LOGICAL LVFLG(MAXLEV)
     LOGICAL QTICTAC
-    CHARACTER(len=12) :: CETIK, CETIKET
+    CHARACTER(len=12) :: CETIK
     CHARACTER(len=4)  :: CNOMV, CITFIL(sfcoa_ITEMS)
     CHARACTER(len=4)  :: CITANL(sfcoa_ITEMS), CITRES(sfcoa_ITEMS)
     CHARACTER(len=8)  :: CSTATUS
-    CHARACTER :: CGRTYP,CTYPV,CGRTMIN,CTYPVAR
-    integer   :: ISTAMP, ETIKET(3), GRTMIN, NITANL, NITRES, ITANL(sfcoa_ITEMS), ITRES(sfcoa_ITEMS)
+    CHARACTER :: CGRTYP,CTYPV,CTYPVAR
+    integer   :: ISTAMP
 
     CF(:) = 999.
     ITFLG(:) = .false.
@@ -3385,7 +3381,6 @@ contains
     CSTATUS = 'OK'
     CTYPVAR = 'R'
 
-    ! IER = FNOM(5,DEF2(2),'SEQ',0)
     IRESI = 69
     OPEN(UNIT=IRESI,FILE=resisfc,ACCESS='SEQUENTIAL',  &
          STATUS='OLD',FORM='UNFORMATTED',IOSTAT=IER)
@@ -3394,8 +3389,6 @@ contains
          STATUS='OLD',FORM='UNFORMATTED',IOSTAT=IER)
     IRESO = 0
     IER = FNOM(IRESO,resisfcOut,'RND',0)
-    ILABL = 0
-    !IER = FNOM(ILABL,obrs,'D77+UNF',512)
     ITRLI = 0
     IER = FNOM(ITRLI,trial,'RND',0)
     IANLO = 0
@@ -3409,23 +3402,22 @@ contains
     IER = FSTOUV (ITRLI,'RND')
     IER = FSTOUV (IANLO,'RND')
     IER = FSTOUV (IERRO,'RND')
-    !
-    !_____LECTURE DU LABEL
-    !
-    !CALL OPENDA(ILABL)
-    !CALL READLBL(ILABL)
+
     ISTAMP = tim_getDatestamp()
-    IDAT(14) = ISTAMP
-    CALL DATMGP(IDAT)
+
     !
     !_____LIRE LA LISTE DES ITEMS A FILTRER
     !
     IF (QFILT .OR. QAJUS) THEN
       READ(5,*) NITF,(CITFIL(I),I=1,NITF)
       IF (NITF .GT. sfcoa_ITEMS) THEN
-        WRITE(6,602) NITF,sfcoa_ITEMS
-        CSTATUS = 'ABORT'
-        GO TO 400
+        IER = FSTFRM (IRESO)
+        IER = FSTFRM (ITRLI)
+        IER = FSTFRM (IANLO)
+        IER = FSTFRM (IERRO)
+        close(IRESI)
+        close(IERRI)
+        call rti_abort('sfcoa_oaoszz: ON DEMANDE ' // str(NITF) // ' NIVEAUX ALORS QUE LE MAXIMUM DISPONIBLE EST ' // str(sfcoa_ITEMS))
       ENDIF
       IF (QFILT) WRITE(6,606) (CITFIL(I),I=1,NITF)
       NITMS = 0
@@ -3445,9 +3437,13 @@ contains
       READ(5,*) NLVF,(LVFIL(I),I=1,NLVF)
       IF (QFILT) WRITE(6,607) (LVFIL(I),I=1,NLVF)
       IF (NLVF .GT. NLANL) THEN
-        WRITE(6,603) NLVF,NLANL
-        CSTATUS = 'ABORT'
-        GO TO 400
+        IER = FSTFRM (IRESO)
+        IER = FSTFRM (ITRLI)
+        IER = FSTFRM (IANLO)
+        IER = FSTFRM (IERRO)
+        close(IRESI)
+        close(IERRI)
+        call rti_abort('sfcoa_oaoszz: ON DEMANDE ' // str(NLVF) // ' NIVEAUX ALORS QUE LE MAXIMUM DISPONIBLE EST ' // str(NLANL))
       ENDIF
       NLV = 0
       DO N=1,NLVF
@@ -3487,8 +3483,8 @@ contains
     !     (OTHERWISE, ONE WOULD HAVE TO INTERPOLATE THEM TO THE TARGET GRID
     !     AT THIS POINT)
     !
-    qtictac = FSTINF(ITRLI,NI,NJ,NK,-1,'TARGET',-1,-1,-1,' ','^^') .ge. 0 .and.       &
-         FSTINF(ITRLI,NI,NJ,NK,-1,'TARGET',-1,-1,-1,' ','>>') .ge. 0
+    qtictac = FSTINF(ITRLI,NI,NJ,NK,-1,'TARGET',-1,-1,-1,' ','^^') .ge. 0 .and. &
+              FSTINF(ITRLI,NI,NJ,NK,-1,'TARGET',-1,-1,-1,' ','>>') .ge. 0
     IF (qtictac) THEN
       IREC = FSTINF(ITRLI,N1MIN,NJ,NK,-1,'TARGET',-1,-1,-1,' ','>>')
       DIM = N1MIN*N2MIN
@@ -3497,29 +3493,29 @@ contains
       allocate(WK(DIM))
 
       IREC = FSTINF(ITRLI,NI,NJ,NK,-1,'TARGET',-1,-1,-1,' ','^^')
-      IER = FSTPRM(IREC,DATE,DEET,NPAS,NI,NJ,NK,DTYP,NBITS,                           &
-           IP1,IP2,IP3,CTYPV,CNOMV,CETIK,CGRTYP,IG1,IG2,                      &
-           IG3,IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
-      NUM = FSTLIR(FLD,ITRLI,NII,NJJ,NKK,-1,'TARGET',-1,-1,-1,                        &
+      IER = FSTPRM(IREC,DATE,DEET,NPAS,NI,NJ,NK,DTYP,NBITS,       &
+                   IP1,IP2,IP3,CTYPV,CNOMV,CETIK,CGRTYP,IG1,IG2,  &
+                   IG3,IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+      NUM = FSTLIR(FLD,ITRLI,NII,NJJ,NKK,-1,'TARGET',-1,-1,-1,    &
            ' ','^^')
-      IER = FSTECR(FLD,WK,NPACTIC,IRESO,ISTAMP,0,0,                                   &
-           NI,NJ,NK,IP1,IP2,IP3,CTYPV,CNOMV,CETKANL,                          &
-           CGRTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
-      IER = FSTECR(FLD,WK,NPACTIC,IERRO,ISTAMP,0,0,                                   &
-           NI,NJ,NK,IP1,IP2,IP3,CTYPV,CNOMV,CETKANL,                          &
-           CGRTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
+      IER = FSTECR(FLD,WK,NPACTIC,IRESO,ISTAMP,0,0,               &
+                   NI,NJ,NK,IP1,IP2,IP3,CTYPV,CNOMV,CETKANL,      &
+                   CGRTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
+      IER = FSTECR(FLD,WK,NPACTIC,IERRO,ISTAMP,0,0,               &
+                   NI,NJ,NK,IP1,IP2,IP3,CTYPV,CNOMV,CETKANL,      &
+                   CGRTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
       IREC = FSTINF(ITRLI,NI,NJ,NK,-1,'TARGET',-1,-1,-1,' ','>>')
-      IER = FSTPRM(IREC,DATE,DEET,NPAS,NI,NJ,NK,DTYP,NBITS,                           &
-           IP1,IP2,IP3,CTYPV,CNOMV,CETIK,CGRTYP,IG1,IG2,                      &
-           IG3,IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
-      NUM = FSTLIR(FLD,ITRLI,NII,NJJ,NKK,-1,'TARGET',-1,-1,-1,                        &
+      IER = FSTPRM(IREC,DATE,DEET,NPAS,NI,NJ,NK,DTYP,NBITS,       &
+                   IP1,IP2,IP3,CTYPV,CNOMV,CETIK,CGRTYP,IG1,IG2,  &
+                   IG3,IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+      NUM = FSTLIR(FLD,ITRLI,NII,NJJ,NKK,-1,'TARGET',-1,-1,-1,    &
            ' ','>>')
-      IER = FSTECR(FLD,WK,NPACTIC,IRESO,ISTAMP,0,0,                                   &
-           NI,NJ,NK,IP1,IP2,IP3,CTYPV,CNOMV,CETKANL,                          &
-           CGRTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
-      IER = FSTECR(FLD,WK,NPACTIC,IERRO,ISTAMP,0,0,                                   &
-           NI,NJ,NK,IP1,IP2,IP3,CTYPV,CNOMV,CETKANL,                          &
-           CGRTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
+      IER = FSTECR(FLD,WK,NPACTIC,IRESO,ISTAMP,0,0,               &
+                   NI,NJ,NK,IP1,IP2,IP3,CTYPV,CNOMV,CETKANL,      &
+                   CGRTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
+      IER = FSTECR(FLD,WK,NPACTIC,IERRO,ISTAMP,0,0,               &
+                   NI,NJ,NK,IP1,IP2,IP3,CTYPV,CNOMV,CETKANL,      &
+                   CGRTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
 
       deallocate(FLD)
       deallocate(ERIN)
@@ -3536,8 +3532,7 @@ contains
         IER = FSTPRM(IREC,DATE,DEET,NPAS,NI,NJ,NK,DTYP,NBITS,      &
                      IP1,IP2,IP3,CTYPV,CNOMV,CETIK,CGRTYP,IG1,IG2, &
                      IG3,IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
-        NUM = FSTLIR(FLD,ITRLI,NII,NJJ,NKK,-1,'TARGET',-1,-1,-1,   &
-             ' ','^>')
+        NUM = FSTLIR(FLD,ITRLI,NII,NJJ,NKK,-1,'TARGET',-1,-1,-1,' ','^>')
         IER = FSTECR(FLD,WK,NPACTIC,IRESO,ISTAMP,0,0,              &
                      NI,NJ,NK,IP1,IP2,IP3,CTYPV,CNOMV,CETKANL,     &
                      CGRTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
@@ -3549,53 +3544,55 @@ contains
         deallocate(ERIN)
         deallocate(WK)
       ELSE
-        write(6,615)
-615     format('found neither ^^ and >> fields nor ^> field')
-        CSTATUS = 'ABORT'
-        go to 400
+        IER = FSTFRM (IRESO)
+        IER = FSTFRM (ITRLI)
+        IER = FSTFRM (IANLO)
+        IER = FSTFRM (IERRO)
+        close(IRESI)
+        close(IERRI)
+        call rti_abort('sfcoa_oaoszz: found neither ^^ and >> fields nor ^> field')
       ENDIF
     ENDIF
+
     IREC = FSTINF(ITRLI,NI,NJ,NK,-1,'TARGET',-1,-1,-1,' ','LA')
     IF (IREC .LT.0) THEN
-      WRITE(6,621) CITFIL(1)
-      CSTATUS = 'ABORT'
-      GO TO 400
+      IER = FSTFRM (IRESO)
+      IER = FSTFRM (ITRLI)
+      IER = FSTFRM (IANLO)
+      IER = FSTFRM (IERRO)
+      close(IRESI)
+      close(IERRI)
+      call rti_abort('sfcoa_oaoszz: PAS TROUVE L''ITEM ' // trim(CITFIL(1)) // ' SUR LE FICHIER D ENTREE')
     ENDIF
-    !
+
     IER = FSTPRM(IREC,DATE,DEET,NPAS,NI,NJ,NK,DTYP,NBITS,      &
                  IP1,IP2,IP3,CTYPV,CNOMV,CETIK,CGRTYP,IG1,IG2, &
                  IG3,IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
     IF (QFILT) WRITE (6,620) DATE,NI,NJ,IP2,CTYPVAR,CETIK
-    !
-    !
-    write(*,*) 'oapszz: Ervig: NI = ', NI
-    write(*,*) 'oapszz: Ervig: NJ = ', NJ
-    write(*,*) 'oapszz: Ervig: NI*NJ = ', NI*NJ
+
     allocate(LAT(NI*NJ))
     NUM = FSTLIR(LAT,ITRLI,NII,NJJ,NKK,-1,'TARGET',-1,-1,-1,' ','LA')
     IF (NUM.LT.0 .AND. QAJUS) THEN
-      PRINT *,' PAS TROUVE LE CHAMP DE LATITUDES '
-      CSTATUS = 'ABORT'
-      GO TO 400
+      IER = FSTFRM (IRESO)
+      IER = FSTFRM (ITRLI)
+      IER = FSTFRM (IANLO)
+      IER = FSTFRM (IERRO)
+      close(IRESI)
+      close(IERRI)
+      call rti_abort('sfcoa_oaoszz: PAS TROUVE LE CHAMP DE LATITUDES')
     ENDIF
-    write(*,*) 'oapszz: Ervig: NII = ', NII
-    write(*,*) 'oapszz: Ervig: NJJ = ', NJJ
-    write(*,*) 'oapszz: Ervig: NII*NJJ = ', NII*NJJ
+
     allocate(FLD(NII*NJJ))
     allocate(ERIN(NII*NJJ))
     allocate(WK(NII*NJJ))
-    FLD(:) = 0.0
-    !
+
     REWIND IRESI
     READ(IRESI,IOSTAT=IREC)CNOMV,IP1
     REWIND IRESI
     DO N=1,NLANL
       DO IT=1,sfcoa_ITEMS
         IF (CITANL(IT) .NE. 'YY') THEN
-          write(*,*) 'oapszz: Ervig: Reading var ', CITANL(IT)
           READ(IRESI,IOSTAT=IREC) CNOMV,IP1
-          write(*,*) 'oapszz: Ervig: Reading CNOMV = ', CNOMV
-          write(*,*) 'oapszz: Ervig: Reading IP1 = ', IP1
           READ(IRESI,IOSTAT=ISTAT) FLD
           IF (ISTAT .NE. 0) THEN
             ISTAT = 0
@@ -3608,8 +3605,8 @@ contains
             CALL FILTRES(FLD,NII,NJJ,NKK,I0,J0,LL,MM,CF,NC,WK)
           ENDIF
 
-          IER = FSTECR(FLD,WK,NPACFLD,IRESO,ISTAMP,0,               &
-                       0,NII,NJJ,1,0,0,0,CTYPVAR,CITANL(IT),CETKANL,&
+          IER = FSTECR(FLD,WK,NPACFLD,IRESO,ISTAMP,0,                &
+                       0,NII,NJJ,1,0,0,0,CTYPVAR,CITANL(IT),CETKANL, &
                        CGRTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
         ENDIF
       end DO
@@ -3624,11 +3621,13 @@ contains
                 CETKANL,CITANL,NLANL,LVANL,ISTAT)
     IF(ISTAT.EQ.0 ) THEN
       CALL SENDMSG('OA','OAPSZZ-PROBLEME CHAMP DE RESIDUS',1)
-      WRITE(6,*) ' **************************************** '
-      WRITE(6,*) ' OAPSZZ - CHAMP DE RESIDUS NON DISPONIBLE '
-      WRITE(6,*) ' **************************************** '
-      CSTATUS = 'ABORT'
-      GO TO 400
+      IER = FSTFRM (IRESO)
+      IER = FSTFRM (ITRLI)
+      IER = FSTFRM (IANLO)
+      IER = FSTFRM (IERRO)
+      close(IRESI)
+      close(IERRI)
+      call rti_abort('sfcoa_oaoszz: CHAMP DE RESIDUS NON DISPONIBLE')
     ENDIF
     !
     !_____NOW READ AND WRITE ANALYSIS ERROR
@@ -3655,113 +3654,37 @@ contains
         ENDIF
       end DO
     end DO
-    deallocate(TRL)
-    deallocate(FLD)
-    deallocate(ERIN)
-    deallocate(WK)
     !
     !___FIN DU TRAVAIL, FERMETURE DES FICHIERS
     !
 400 CONTINUE
+
+    deallocate(TRL)
+    deallocate(FLD)
+    deallocate(ERIN)
+    deallocate(WK)
+
     IER = FSTFRM (IRESO)
     IER = FSTFRM (ITRLI)
     IER = FSTFRM (IANLO)
     IER = FSTFRM (IERRO)
-    !CALL CLOSDA(ILABL)
+    close(IRESI)
+    close(IERRI)
 
-    IF (CSTATUS .NE. 'OK') CALL ABORT
     !
     !
 600 FORMAT(//1X,'OAPSZZ -',A4,' N EST PAS UN ITEM DISPONIBLE')
 601 FORMAT(//1X,'OAPSZZ -',A4,' N EST PAS UN NIVEAU DISPONIBLE')
-602 FORMAT(//' ON DEMANDE ',I3,' ITEMS ALORS QUE LE MAXIMUM ',                        &
-         'DISPONIBLE EST ',I3)
-603 FORMAT(//' ON DEMANDE ',I3,' NIVEAUX ALORS QUE LE MAXIMUM ',                      &
-         'DISPONIBLE EST ',I3)
 605 FORMAT(//' LES COORDONNEES DE LA FENETRE A FILTRER SONT ',4I4)
 606 FORMAT(//' LES ITEMS A FILTRER SONT ',5(A4,1x))
 607 FORMAT(//' LES NIVEAUX A FILTRER SONT ',18I5)
 608 FORMAT(//' LES COEFFICIENTS DE FILTRAGE SONT ',10F6.2)
 609 FORMAT(//' LES FRONTIERES DE L AJUSTEMENT SONT ',2F6.2)
-620 FORMAT(' FILTER FILE FOR DATE  ',I12,' DIMENSIONS ',2I5,                          &
-         ' FORECAST LENGTH ',I4,' FILE TYPE ',3X,A1,3X,A10)
-621 FORMAT(//' PAS TROUVE L ITEM ',A4,' SUR LE FICHIER D ENTREE')
+620 FORMAT(' FILTER FILE FOR DATE  ',I12,' DIMENSIONS ',2I5,       &
+           ' FORECAST LENGTH ',I4,' FILE TYPE ',3X,A1,3X,A10)
 
   end subroutine sfcoa_oapszz
 
-  !--------------------------------------------------------------------------
-  ! readlbl (private)
-  !--------------------------------------------------------------------------
-  subroutine readlbl(IUOR)
-    !
-    !AUTEUR   - C. THIBEAULT  AVR 91
-    !LANGAGE  - FORTRAN
-    !
-    implicit none
-
-    ! Arguments:
-    integer, intent(in) :: IUOR
-
-    !Externals:
-    EXTERNAL :: CHECDA,READDA,WRITDA
-
-    !Locals:
-    INTEGER :: IT
-    !integer :: LABEL(512)
-    !EQUIVALENCE (LABEL(1),CMKM)
-
-    !integer(8) :: LABEL
-    !integer(8) :: labeltmp
-    !integer(c_int), pointer :: labelptr => null()
-    !type(c_ptr) :: c_address
-    !type(c_ptr) :: LABEL, labeltmp
-
-    !
-    !_____LIRE LE LABEL
-    !
-    !pointer(LABEL,CMKM)
-    !pointer(labeltmp,IG4MIN)
-    !write(*,*) 'readlbl: labeltmp - LABEL = ', labeltmp - LABEL
-
-
-    !label => CMKM
-    !labeltmp => IG4MIN
-    !write(*,*) 'readlbl: loc(labeltmp) - loc(LABEL) = ', loc(labeltmp) - loc(LABEL)
-
-    !write(*,*) 'readlbl: c_loc(IG4MIN) - c_loc(CMKM) = ', c_loc(IG4MIN) - c_loc(CMKM)
-
-    !CALL READDA(IUOR,LABEL,1,1)
-    !CALL CHECDA(IUOR)
-!    READ(IUOR) CMKM,DGRW,D60,D60KM,ICUTOFF,ISTAMP,PI,PJ,RE2KM, &
-!               ISMAJ,NSMAJ,ISMIN,NSMIN,ISCOO,NSCOO,            &
-!               ISOBS,NSOBS,ISRES,NSRES,ISCHK,NSCHK,            &
-!               ISVER,NSVER,ISEMOD,NSEMOD,                      &
-!               LIMLVHU,LVANL(MAXLEV),NLANL,NFHRS,              &
-!               NREPTOT,ETIKET,LVRES(MAXLEV),NLRES,             &
-!               ITRES(ITEMS),NITRES,ITANL(ITEMS),NITANL,        &
-!               N1MIN,N2MIN,GRTMIN,IG1MIN,IG2MIN,IG3MIN,IG4MIN
-
-    !WRITE(CETIKET,'(A4,A4,A4)') ETIKET(1),ETIKET(2),ETIKET(3)
-    !WRITE(CGRTMIN,'(A1)') GRTMIN
-
-    !DO IT=1,NITANL
-    !  WRITE(CITANL(IT),'(A4)') ITANL(IT)
-    !end DO
-
-    !DO IT=1,NITRES
-    !  WRITE(CITRES(IT),'(A4)') ITRES(IT)
-    !end DO
-
-    !if (CITRES(4) .NE. 'BIAS') WRITE(6,NML=LSTLAB)
-    !WRITE(6,600) CETIKET,CGRTMIN
-    !WRITE(6,601) (CITANL(IT),IT=1,NITANL)
-    !WRITE(6,602) (CITRES(IT),IT=1,NITRES)
-    !
-600 FORMAT(1X,'CETIKET ',A12,2X,'CGRTMIN ',A1)
-601 FORMAT(1X,'CITANL ',5(A4,1X))
-602 FORMAT(1X,'CITRES ',5(A4,1X))
-
-  end subroutine readlbl
 
   !--------------------------------------------------------------------------
   ! ajusrad (private)

@@ -332,7 +332,6 @@ contains
     ! Namelist variables
     character(len=fileNameLength) :: resisfc             ! FICHIER DE RESIDUS (ENTREE)
     character(len=fileNameLength) :: resisfcOut          ! FICHIER DE RESIDUS (SORTIE)
-    character(len=fileNameLength) :: obrs                ! FICHIER CONTENANT LE LABEL
     character(len=fileNameLength) :: trial               ! FICHIER DU CHAMP D'ESSAI
     character(len=fileNameLength) :: anal                ! FICHIER DE L'ANALYSE
     character(len=fileNameLength) :: analysisError       ! FICHIER D'ERREUR D'ANALYSE (DE OAHOR)
@@ -341,14 +340,13 @@ contains
     logical :: ajurad ! AJUSTEMENT RADIAL DES RESIDUS
     logical :: filtre ! FILTRAGE
     character(len=12) :: etiket ! ETIQUETTE POUR LE FICHIER DE SORTIE
-    namelist /namSFCoapszz/ resisfc, resisfcOut, obrs, trial, anal, analysisError, &
+    namelist /namSFCoapszz/ resisfc, resisfcOut, trial, anal, analysisError, &
                             analysisErrorOutput, analvars, ajurad, filtre, etiket
 
     !- Read the namelist for sfcoa program (if it exists)
     ! set default values for the namelist variables
     resisfc = 'tmp5' ! -IFRESI
     resisfcOut = 'humresi' ! -OMRESI
-    obrs = 'obrs' ! -IWOBRS
     trial = 'stdtril' ! -IMTRIL
     anal = 'humanal' ! -OMANAL
     analysisError = 'xyxyxy' ! -IFERAN
@@ -371,7 +369,7 @@ contains
     ! Set dateStamp from environment variable
     call tim_setup()
 
-    call sfcoa_oapszz(resisfc, resisfcOut, obrs, trial, anal, analysisError, &
+    call sfcoa_oapszz(resisfc, resisfcOut, trial, anal, analysisError, &
                       analysisErrorOutput, analvars, ajurad, filtre, etiket)
 
   end subroutine oapszz
