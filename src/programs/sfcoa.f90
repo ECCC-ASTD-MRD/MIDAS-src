@@ -366,6 +366,9 @@ contains
       call rti_abort('midas-sfcoa: Namelist namSFCoapszz not present in file ''flnml''')
     end if
 
+    ! Set dateStamp from environment variable
+    call tim_setup()
+
     call sfcoa_oapszz(resisfc, resisfcOut, obrs, trial, anal, analysisError, &
                       analysisErrorOutput, ajurad, filtre, etiket)
 

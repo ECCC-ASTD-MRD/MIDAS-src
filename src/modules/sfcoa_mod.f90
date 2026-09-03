@@ -53,6 +53,101 @@ module sfcoa_mod
   integer, PARAMETER :: ITEMT=4
   integer, PARAMETER :: ITEMH=5
 
+  !
+  !     CONTIENT L'INFORMATION NECESSAIRE POUR ACTIVER TOUTES LES
+  !     ETAPES DE L'ANALYSE OBJECTIVE DANS L'ORDRE SUIVANT:
+  !     (ANCNOU-CLUSTR-DECLUS-OAPRGG-OAFYL-OACHK-OAVER-OAREJ-OAHOR-
+  !     OAPSGG-OASTA-OACOV )
+  !
+  !     * CMKM-RE2KM  CONSTANTES SERVANT A CALCULER LES FACTEURS D'ECHELLE
+  !     * DGRW        ANGLE ENTRE L'AXE X ET LE MERIDIEN DE GREENWICH
+  !     * D60         DISTANCE EN METRES ENTRE LES POINTS DE LA GRILLE
+  !                   A 60 DEGRES DE LATITUDE.
+  !     * D60KM       DISTANCE EN KILOMETRES ENTRE LES POINTS DE LA GRILLE
+  !                   A 60 DEGRES DE LATITUDE.
+  !     * ICUTOFF     CUT OFF TIME IN MINUTES
+  !     * ISTAMP      DATE DES OBSERVATIONS
+  !     * ISMAJ-NSMAJ POSITION DE DEPART ET NOMBRE DE SECTEURS POUR LES
+  !                   NOEUDS MAJEURS.
+  !     * ISMIN-NSMIN IDEM POUR LES NOEUDS MINEURS
+  !     * ISCOO-NSCOO IDEM POUR LES COORDONNEES DES STATIONS
+  !     * ISRES-NSRES IDEM POUR LES RESIDUS ORIGINAUX
+  !     * ISCHK-NSCHK IDEM POUR LES RESIDUS CALCULES (OACHK)
+  !     * ISVER-NSVER IDEM POUR LES RESIDUS FINAUX (OAVER)
+  !     * ISEMOD-NSEMOD IDEM POUR LES FACTEURS D AMPLIFICATION
+  !     * NREPTOT     NOMBRE DE RAPPORTS
+  !     * NLANL       NOMBRE DE NIVEAUX
+  !     * LVANL       LISTE DES NIVEAUX A ANALYSER (MAXLEV)
+  !     * NLRES       NOMBRE DE NIVEAUX
+  !     * LVRES       LISTE DES NIVEAUX RESIDUS (OU OBS.) (MAXLEV)
+  !     * ITANL       LISTE DES ITEMS A ANALYSER (ITEMS)
+  !     * ITRES       LISTE DES ITEMS DES RESIDUS (ITEMS)
+  !     * LIMLVHU     DERNIER NIVEAU D'HUMIDITE (MB)
+  !     * PI,PJ       COORDONNEES X,Y DU POLE
+  !     * ETIKET      ETIQUETTE DU CHAMP D'ESSAI
+  !     * N1MIN       PREMIERE DIMENSION DE LA GRILLE DE TRAVAIL
+  !     * N2MIN       DEUXIEME DIMENSION DE LA GRILLE DE TRAVAIL
+  !     * GRTMIN      TYPE DE LA GRILLE DE TRAVAIL
+  !     * IG(1-4)MIN  PARAMETRES DE LA GRILLE DE TRAVAIL
+  !
+
+  real(4), parameter :: RE    = 1.866025*6.371E6/1000.
+  real(4), parameter :: RE2KM = RE*RE
+  real(4), parameter :: D60   = 900000.
+  real(4), parameter :: D60KM = D60 * .001
+  real(4), parameter :: CMKM  = 1.866025/(2.0*RE2KM)
+  real(4), parameter :: WIDTH = NMAJ*0.5
+  real(4), parameter :: WIDTKM= WIDTH * D60KM
+  real(4), parameter :: PI    = WIDTH + 1.
+  real(4), parameter :: PJ    = WIDTH + 1.
+  integer, parameter :: N2MIN = 1
+  integer, parameter :: ISMAJ = 2
+  integer, parameter :: NSMAJ = (NMAJ*NMAJ*3*3+NWSECT-1)/NWSECT
+  integer, parameter :: ISMIN = 2 + NSMAJ
+  !integer, parameter :: NSMIN = (N1MIN*N2MIN*3*3 + NWSECT -1)/NWSECT
+  !integer, parameter :: ISCOO = ISMIN + NSMIN
+  integer, parameter :: LIMLVHU = 300
+  character(len=4), parameter :: CITANL(ITEMS) = (/'YY', 'YY', 'YY', 'TS', 'YY'/)
+  character(len=4), parameter :: CITRES(ITEMS) = (/'YY', 'YY', 'YY', 'TS', 'YY'/)
+  integer, parameter :: NLANL = 1
+  !integer, parameter :: NLRES = 1
+  integer, parameter :: LVANL(1) = (/ 1000 /)
+  !integer, parameter :: LVRES(1) = (/ 1000 /)
+
+  integer :: N1MIN
+
+  !
+  ! integer, parameter :: NSCOO = MAX(1, (NREPTOT*3*5 + NWSECT - 1)/NWSECT)
+  ! integer, parameter :: ISOBS = ISCOO + NSCOO
+  ! integer, parameter :: NWBOBS = (IPOSIT - 1) * 12
+  ! integer, parameter :: NSOBS = (NWBOBS + NWSECT - 1)/NWSECT
+  ! integer, parameter :: ISRES = ISOBS + NSOBS
+  ! integer, parameter :: NSRES = NSOBS
+  ! integer, parameter :: ISCHK = ISRES + NSRES
+  ! integer, parameter :: NSCHK = NSOBS
+  ! integer, parameter :: NSEMOD = MAX(1, (NREPTOT*2 + NWSECT -1)/NWSECT)
+  ! integer, parameter :: ISEMOD = ISVER + NSVER
+
+  ! DO NOT CHANGE THE ORDER OF DEFINITION BELOW
+  ! THE READING AND WRITING BLOCKS DEPENDS ON THIS ORDER
+  !real(4), target :: CMKM ! 1
+  ! real(4) :: CMKM,DGRW,D60,D60KM ! 4
+  !integer :: ICUTOFF,ISTAMP       ! 6
+  !real(4) :: PI,PJ !,RE2KM       ! 9
+  !integer :: ISMAJ,NSMAJ,ISMIN,NSMIN,ISCOO,NSCOO ! 15
+  !integer :: ISOBS,NSOBS,ISRES,NSRES,ISCHK,NSCHK ! 21
+  !integer :: ISVER,NSVER,ISEMOD,NSEMOD           ! 25
+  !integer :: LIMLVHU,LVANL(MAXLEV),NLANL,NFHRS   ! 28 + 1*MAXLEV
+  !integer :: NREPTOT,ETIKET(3),LVRES(MAXLEV),NLRES  ! 31 + 1*MAXLEV + 1*MAXLEV
+  !integer :: ITRES(ITEMS),NITRES,ITANL(ITEMS),NITANL ! 33 + 2*ITEMS + 1*MAXLEV + 1*MAXLEV
+  !integer :: N1MIN,N2MIN,GRTMIN,IG1MIN,IG2MIN,IG3MIN,IG4MIN ! 40 + 2*ITEMS + 1*MAXLEV + 1*MAXLEV = 40 + 2*5 + 21 + 21 = 92
+  !integer :: N1MIN,N2MIN,GRTMIN,IG1MIN,IG2MIN,IG3MIN ! 39 + 2*ITEMS + 1*MAXLEV + 1*MAXLEV = 40 + 2*5 + 21 + 21 = 92
+  !integer, target :: IG4MIN ! 40 + 2*ITEMS + 1*MAXLEV + 1*MAXLEV = 40 + 2*5 + 21 + 21 = 92
+
+  !character(len=12) :: CETIKET
+  !character(len=1)  :: CGRTMIN
+  !character(len=4)  :: CITANL(ITEMS),CITRES(ITEMS)
+
 contains
 
   !--------------------------------------------------------------------------
@@ -3265,15 +3360,15 @@ contains
     INTEGER DATE,DEET,IG1,IG2,IG3,IG4,IP1,IP2,IP3
     INTEGER IREC,NC,NI,NII,NJ,NJJ,NK,NKK,NPAS
     INTEGER ILABL,IRESI,IRESO,ITRLI,IANLO,I0,J0,LL,MM
-    INTEGER ISTAT,DIM,IERRI,IERRO,N1MIN,N2MIN
-    INTEGER NLANL,LVFIL(MAXLEV),IDAT(14),LVANL(MAXLEV)
+    INTEGER ISTAT,DIM,IERRI,IERRO
+    INTEGER LVFIL(MAXLEV),IDAT(14)
     REAL    CF(50), LATE, LAT0
     REAL, allocatable :: FLD(:),WK(:),LAT(:),TRL(:),ERIN(:)
     LOGICAL ITFLG(ITEMS)
     LOGICAL LVFLG(MAXLEV)
     LOGICAL QTICTAC
     CHARACTER(len=12) :: CETIK,CETIKET
-    CHARACTER(len=4)  :: CNOMV,CITFIL(ITEMS),CITANL(ITEMS),CITRES(ITEMS)
+    CHARACTER(len=4)  :: CNOMV,CITFIL(ITEMS)
     CHARACTER(len=8)  :: CSTATUS
     CHARACTER :: CGRTYP,CTYPV,CGRTMIN,CTYPVAR
     integer   :: ISTAMP, ETIKET(3), GRTMIN, NITANL, NITRES, ITANL(ITEMS), ITRES(ITEMS)
@@ -3295,7 +3390,7 @@ contains
     IRESO = 0
     IER = FNOM(IRESO,resisfcOut,'RND',0)
     ILABL = 0
-    IER = FNOM(ILABL,obrs,'RND',0)
+    !IER = FNOM(ILABL,obrs,'D77+UNF',512)
     ITRLI = 0
     IER = FNOM(ITRLI,trial,'RND',0)
     IANLO = 0
@@ -3312,9 +3407,9 @@ contains
     !
     !_____LECTURE DU LABEL
     !
-    CALL OPENDA(ILABL)
-    CALL READLBL(ILABL,CITANL,CITRES,CETIKET,CGRTMIN,ETIKET, &
-                 GRTMIN,NITANL,NITRES,ITANL,ITRES,ISTAMP)
+    !CALL OPENDA(ILABL)
+    !CALL READLBL(ILABL)
+    ISTAMP = tim_getDatestamp()
     IDAT(14) = ISTAMP
     CALL DATMGP(IDAT)
     !
@@ -3387,13 +3482,15 @@ contains
     !     (OTHERWISE, ONE WOULD HAVE TO INTERPOLATE THEM TO THE TARGET GRID
     !     AT THIS POINT)
     !
-    DIM = N1MIN*N2MIN
-    allocate(FLD(DIM))
-    allocate(ERIN(DIM))
-    allocate(WK(DIM))
     qtictac = FSTINF(ITRLI,NI,NJ,NK,-1,'TARGET',-1,-1,-1,' ','^^') .ge. 0 .and.       &
          FSTINF(ITRLI,NI,NJ,NK,-1,'TARGET',-1,-1,-1,' ','>>') .ge. 0
     IF (qtictac) THEN
+      IREC = FSTINF(ITRLI,N1MIN,NJ,NK,-1,'TARGET',-1,-1,-1,' ','>>')
+      DIM = N1MIN*N2MIN
+      allocate(FLD(DIM))
+      allocate(ERIN(DIM))
+      allocate(WK(DIM))
+
       IREC = FSTINF(ITRLI,NI,NJ,NK,-1,'TARGET',-1,-1,-1,' ','^^')
       IER = FSTPRM(IREC,DATE,DEET,NPAS,NI,NJ,NK,DTYP,NBITS,                           &
            IP1,IP2,IP3,CTYPV,CNOMV,CETIK,CGRTYP,IG1,IG2,                      &
@@ -3418,9 +3515,19 @@ contains
       IER = FSTECR(FLD,WK,NPACTIC,IERRO,ISTAMP,0,0,                                   &
            NI,NJ,NK,IP1,IP2,IP3,CTYPV,CNOMV,CETKANL,                          &
            CGRTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
+
+      deallocate(FLD)
+      deallocate(ERIN)
+      deallocate(WK)
     ELSE
+      IREC = FSTINF(ITRLI,N1MIN,NJ,NK,-1,'TARGET',-1,-1,-1,' ','^>')
+      DIM = N1MIN*N2MIN
       IREC = FSTINF(ITRLI,NI,NJ,NK,-1,'TARGET',-1,-1,-1,' ','^>')
       if (irec .ge. 0) then
+        allocate(FLD(DIM))
+        allocate(ERIN(DIM))
+        allocate(WK(DIM))
+
         IER = FSTPRM(IREC,DATE,DEET,NPAS,NI,NJ,NK,DTYP,NBITS,                         &
              IP1,IP2,IP3,CTYPV,CNOMV,CETIK,CGRTYP,IG1,IG2,                    &
              IG3,IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
@@ -3432,6 +3539,10 @@ contains
         IER = FSTECR(FLD,WK,NPACTIC,IERRO,ISTAMP,0,0,                                 &
              NI,NJ,NK,IP1,IP2,IP3,CTYPV,CNOMV,CETKANL,                        &
              CGRTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
+
+        deallocate(FLD)
+        deallocate(ERIN)
+        deallocate(WK)
       ELSE
         write(6,615)
 615     format('found neither ^^ and >> fields nor ^> field')
@@ -3452,6 +3563,9 @@ contains
     IF (QFILT) WRITE (6,620) DATE,NI,NJ,IP2,CTYPVAR,CETIK
     !
     !
+    write(*,*) 'oapszz: Ervig: NI = ', NI
+    write(*,*) 'oapszz: Ervig: NJ = ', NJ
+    write(*,*) 'oapszz: Ervig: NI*NJ = ', NI*NJ
     allocate(LAT(NI*NJ))
     NUM = FSTLIR(LAT,ITRLI,NII,NJJ,NKK,-1,'TARGET',-1,-1,-1,' ','LA')
     IF (NUM.LT.0 .AND. QAJUS) THEN
@@ -3459,6 +3573,13 @@ contains
       CSTATUS = 'ABORT'
       GO TO 400
     ENDIF
+    write(*,*) 'oapszz: Ervig: NII = ', NII
+    write(*,*) 'oapszz: Ervig: NJJ = ', NJJ
+    write(*,*) 'oapszz: Ervig: NII*NJJ = ', NII*NJJ
+    allocate(FLD(NII*NJJ))
+    allocate(ERIN(NII*NJJ))
+    allocate(WK(NII*NJJ))
+    FLD(:) = 0.0
     !
     REWIND IRESI
     READ(IRESI,IOSTAT=IREC)CNOMV,IP1
@@ -3466,8 +3587,11 @@ contains
     DO N=1,NLANL
       DO IT=1,ITEMS
         IF (CITANL(IT) .NE. 'YY') THEN
-          READ(IRESI,IOSTAT=IREC)CNOMV,IP1
-          READ(IRESI,IOSTAT=ISTAT)FLD
+          write(*,*) 'oapszz: Ervig: Reading var ', CITANL(IT)
+          READ(IRESI,IOSTAT=IREC) CNOMV,IP1
+          write(*,*) 'oapszz: Ervig: Reading CNOMV = ', CNOMV
+          write(*,*) 'oapszz: Ervig: Reading IP1 = ', IP1
+          READ(IRESI,IOSTAT=ISTAT) FLD
           IF (ISTAT .NE. 0) THEN
             ISTAT = 0
             WRITE(6,*) ' OAPSZZ-CHAMP DESIRE NON DISPONIBLE'
@@ -3495,13 +3619,13 @@ contains
       end DO
     end DO
     deallocate(LAT)
-    !
+
     ! ADDITION DES RESIDUS AUX CHAMPS D'ESSAI
     !
     allocate(TRL(NI*NJ))
     ISTAT=1
     CALL SFANZZ(TRL,FLD,NI,NJ,ITRLI,IRESO,IANLO, &
-                CETKANL,NLANL,CITANL,LVANL,ISTAT)
+                CETKANL,NLANL,LVANL,ISTAT)
     IF(ISTAT.EQ.0 ) THEN
       CALL SENDMSG('OA','OAPSZZ-PROBLEME CHAMP DE RESIDUS',1)
       WRITE(6,*) ' **************************************** '
@@ -3556,7 +3680,7 @@ contains
     IER = FSTFRM (ITRLI)
     IER = FSTFRM (IANLO)
     IER = FSTFRM (IERRO)
-    CALL CLOSDA(ILABL)
+    !CALL CLOSDA(ILABL)
 
     IF (CSTATUS .NE. 'OK') CALL ABORT
     !
@@ -3581,8 +3705,7 @@ contains
   !--------------------------------------------------------------------------
   ! readlbl (private)
   !--------------------------------------------------------------------------
-  subroutine readlbl(IUOR,CITANL,CITRES,CETIKET,CGRTMIN,ETIKET, &
-                     GRTMIN,NITANL,NITRES,ITANL,ITRES,ISTAMP)
+  subroutine readlbl(IUOR)
     !
     !AUTEUR   - C. THIBEAULT  AVR 91
     !LANGAGE  - FORTRAN
@@ -3591,44 +3714,61 @@ contains
 
     ! Arguments:
     integer, intent(in) :: IUOR
-    CHARACTER(len=*), intent(out) :: CITANL(ITEMS)
-    CHARACTER(len=*), intent(out) :: CITRES(ITEMS)
-    CHARACTER(len=*), intent(out) :: CETIKET
-    CHARACTER, intent(out) :: CGRTMIN
-    integer,   intent(out) :: ETIKET(3) ! ETIQUETTE DU CHAMP D'ESSAI
-    integer,   intent(out) :: GRTMIN ! TYPE DE LA GRILLE DE TRAVAIL
-    integer,   intent(out) :: NITANL
-    integer,   intent(out) :: NITRES
-    integer,   intent(out) :: ITANL(ITEMS) ! LISTE DES ITEMS A ANALYSER
-    integer,   intent(out) :: ITRES(ITEMS) ! LISTE DES ITEMS DES RESIDUS
-    integer,   intent(out) :: ISTAMP
 
     !Externals:
     EXTERNAL :: CHECDA,READDA,WRITDA
 
     !Locals:
-    INTEGER :: IT, LABEL(512)
+    INTEGER :: IT
+    !integer :: LABEL(512)
+    !EQUIVALENCE (LABEL(1),CMKM)
+
+    !integer(8) :: LABEL
+    !integer(8) :: labeltmp
+    !integer(c_int), pointer :: labelptr => null()
+    !type(c_ptr) :: c_address
+    !type(c_ptr) :: LABEL, labeltmp
 
     !
     !_____LIRE LE LABEL
     !
-    CALL READDA(IUOR,LABEL,1,1)
-    CALL CHECDA(IUOR)
-    WRITE(CETIKET,'(A4,A4,A4)') ETIKET(1),ETIKET(2),ETIKET(3)
-    WRITE(CGRTMIN,'(A1)') GRTMIN
+    !pointer(LABEL,CMKM)
+    !pointer(labeltmp,IG4MIN)
+    !write(*,*) 'readlbl: labeltmp - LABEL = ', labeltmp - LABEL
 
-    DO IT=1,NITANL
-      WRITE(CITANL(IT),'(A4)') ITANL(IT)
-    end DO
 
-    DO IT=1,NITRES
-      WRITE(CITRES(IT),'(A4)') ITRES(IT)
-    end DO
+    !label => CMKM
+    !labeltmp => IG4MIN
+    !write(*,*) 'readlbl: loc(labeltmp) - loc(LABEL) = ', loc(labeltmp) - loc(LABEL)
+
+    !write(*,*) 'readlbl: c_loc(IG4MIN) - c_loc(CMKM) = ', c_loc(IG4MIN) - c_loc(CMKM)
+
+    !CALL READDA(IUOR,LABEL,1,1)
+    !CALL CHECDA(IUOR)
+!    READ(IUOR) CMKM,DGRW,D60,D60KM,ICUTOFF,ISTAMP,PI,PJ,RE2KM, &
+!               ISMAJ,NSMAJ,ISMIN,NSMIN,ISCOO,NSCOO,            &
+!               ISOBS,NSOBS,ISRES,NSRES,ISCHK,NSCHK,            &
+!               ISVER,NSVER,ISEMOD,NSEMOD,                      &
+!               LIMLVHU,LVANL(MAXLEV),NLANL,NFHRS,              &
+!               NREPTOT,ETIKET,LVRES(MAXLEV),NLRES,             &
+!               ITRES(ITEMS),NITRES,ITANL(ITEMS),NITANL,        &
+!               N1MIN,N2MIN,GRTMIN,IG1MIN,IG2MIN,IG3MIN,IG4MIN
+
+    !WRITE(CETIKET,'(A4,A4,A4)') ETIKET(1),ETIKET(2),ETIKET(3)
+    !WRITE(CGRTMIN,'(A1)') GRTMIN
+
+    !DO IT=1,NITANL
+    !  WRITE(CITANL(IT),'(A4)') ITANL(IT)
+    !end DO
+
+    !DO IT=1,NITRES
+    !  WRITE(CITRES(IT),'(A4)') ITRES(IT)
+    !end DO
 
     !if (CITRES(4) .NE. 'BIAS') WRITE(6,NML=LSTLAB)
-    WRITE(6,600) CETIKET,CGRTMIN
-    WRITE(6,601) (CITANL(IT),IT=1,NITANL)
-    WRITE(6,602) (CITRES(IT),IT=1,NITRES)
+    !WRITE(6,600) CETIKET,CGRTMIN
+    !WRITE(6,601) (CITANL(IT),IT=1,NITANL)
+    !WRITE(6,602) (CITRES(IT),IT=1,NITRES)
     !
 600 FORMAT(1X,'CETIKET ',A12,2X,'CGRTMIN ',A1)
 601 FORMAT(1X,'CITANL ',5(A4,1X))
@@ -3788,7 +3928,7 @@ contains
   ! sfanzz (private)
   !--------------------------------------------------------------------------
   subroutine sfanzz(FLD1,FLD2,NI,NJ,ITRLI,IRESO,IANLO,CETKANL, &
-                    NLANL,CITANL,LVANL,ISTAT)
+                    NLANL,LVANL,ISTAT)
     !
     !:Purpose: ANALYSES SUR GRILLE REGIONALE.
     !
@@ -3816,7 +3956,6 @@ contains
     INTEGER,  intent(out) :: ISTAT ! INDICATEUR D'ERREUR
     REAL(4),  intent(out) :: FLD1(NI,NJ) ! TABLEAU POUR LA GRILLE "TRIAL"
     REAL(4),  intent(out) :: FLD2(NI,NJ) ! TABLEAU POUR LA GRILLE "RESIDUS"
-    CHARACTER(len=4),  intent(in) :: CITANL(ITEMS) ! NOM DES VARIABLES ANALYSEES
     CHARACTER(len=12), intent(in) :: CETKANL ! etiket to use to write the analysis
 
     !Locals:
