@@ -2,6 +2,7 @@
  anal = 'anal'
  analysisErrorOutput = 'tape74' ! To use the legacy name of the test
  resisfcOut = 'residuals'
+ analvars(1) = 'TS'
  etiket = 'G2REL100'
 /
  &namTime

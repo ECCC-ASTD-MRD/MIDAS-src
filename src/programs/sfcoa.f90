@@ -337,11 +337,12 @@ contains
     character(len=fileNameLength) :: anal                ! FICHIER DE L'ANALYSE
     character(len=fileNameLength) :: analysisError       ! FICHIER D'ERREUR D'ANALYSE (DE OAHOR)
     character(len=fileNameLength) :: analysisErrorOutput ! FICHIER D'ERREUR D'ANALYSE (SORTIE)
+    character(len=4) :: analvars(sfcoa_ITEMS)            ! Liste des variables qui sont analysees
     logical :: ajurad ! AJUSTEMENT RADIAL DES RESIDUS
     logical :: filtre ! FILTRAGE
     character(len=12) :: etiket ! ETIQUETTE POUR LE FICHIER DE SORTIE
     namelist /namSFCoapszz/ resisfc, resisfcOut, obrs, trial, anal, analysisError, &
-                            analysisErrorOutput, ajurad, filtre, etiket
+                            analysisErrorOutput, analvars, ajurad, filtre, etiket
 
     !- Read the namelist for sfcoa program (if it exists)
     ! set default values for the namelist variables
@@ -352,6 +353,7 @@ contains
     anal = 'humanal' ! -OMANAL
     analysisError = 'xyxyxy' ! -IFERAN
     analysisErrorOutput = 'analerr' ! -OMERRA
+    analvars(:) = 'YY'
     ajurad = .false. ! -AJURAD
     filtre = .false. ! -FILTRE
     etiket = 'XXXXXX' ! -CETKANL
@@ -370,7 +372,7 @@ contains
     call tim_setup()
 
     call sfcoa_oapszz(resisfc, resisfcOut, obrs, trial, anal, analysisError, &
-                      analysisErrorOutput, ajurad, filtre, etiket)
+                      analysisErrorOutput, analvars, ajurad, filtre, etiket)
 
   end subroutine oapszz
 

@@ -26,7 +26,7 @@ module sfcoa_mod
   ! Constants for the whole module
   !
   ! from 'maxparm.cdk90'
-  integer, PARAMETER :: ITEMS=5
+  integer, PARAMETER, public :: sfcoa_ITEMS=5
   integer, PARAMETER :: ITEMS4=4
   integer, PARAMETER :: ITEMS6=6
   integer, PARAMETER :: ITEMS2=2
@@ -107,8 +107,8 @@ module sfcoa_mod
   !integer, parameter :: NSMIN = (N1MIN*N2MIN*3*3 + NWSECT -1)/NWSECT
   !integer, parameter :: ISCOO = ISMIN + NSMIN
   integer, parameter :: LIMLVHU = 300
-  character(len=4), parameter :: CITANL(ITEMS) = (/'YY', 'YY', 'YY', 'TS', 'YY'/)
-  character(len=4), parameter :: CITRES(ITEMS) = (/'YY', 'YY', 'YY', 'TS', 'YY'/)
+  !character(len=4), parameter :: CITANL(ITEMS) = (/'YY', 'YY', 'YY', 'TS', 'YY'/)
+  !character(len=4), parameter :: CITRES(ITEMS) = (/'YY', 'YY', 'YY', 'TS', 'YY'/)
   integer, parameter :: NLANL = 1
   !integer, parameter :: NLRES = 1
   integer, parameter :: LVANL(1) = (/ 1000 /)
@@ -3278,8 +3278,8 @@ contains
   !--------------------------------------------------------------------------
   ! sfcoa_oapszz
   !--------------------------------------------------------------------------
-  subroutine sfcoa_oapszz(resisfc,resisfcOut, obrs, trial, anal, analysisError, &
-                          analysisErrorOutput, qajus, qfilt, cetkanl)
+  subroutine sfcoa_oapszz(resisfc, resisfcOut, obrs, trial, anal, analysisError, &
+                          analysisErrorOutput, analvars, qajus, qfilt, cetkanl)
     !
     !:Purpose: POST PROCESSEUR DES RESIDUS DE L'ANALYSE REGIONALE.
     !
@@ -3314,6 +3314,7 @@ contains
     character(len=*), intent(in) :: anal                ! FICHIER DE L'ANALYSE
     character(len=*), intent(in) :: analysisError       ! FICHIER D'ERREUR D'ANALYSE (DE OAHOR)
     character(len=*), intent(in) :: analysisErrorOutput ! FICHIER D'ERREUR D'ANALYSE (SORTIE)
+    character(len=*), intent(in) :: analvars(sfcoa_ITEMS) ! Liste des variables qui sont analysees
     logical,          intent(in) :: qajus   ! AJUSTEMENT RADIAL DES RESIDUS
     logical,          intent(in) :: qfilt   ! FILTRAGE
     character(len=*), intent(in) :: cetkanl ! ETIQUETTE POUR LE FICHIER DE SORTIE
@@ -3364,18 +3365,22 @@ contains
     INTEGER LVFIL(MAXLEV),IDAT(14)
     REAL    CF(50), LATE, LAT0
     REAL, allocatable :: FLD(:),WK(:),LAT(:),TRL(:),ERIN(:)
-    LOGICAL ITFLG(ITEMS)
+    LOGICAL ITFLG(sfcoa_ITEMS)
     LOGICAL LVFLG(MAXLEV)
     LOGICAL QTICTAC
-    CHARACTER(len=12) :: CETIK,CETIKET
-    CHARACTER(len=4)  :: CNOMV,CITFIL(ITEMS)
+    CHARACTER(len=12) :: CETIK, CETIKET
+    CHARACTER(len=4)  :: CNOMV, CITFIL(sfcoa_ITEMS)
+    CHARACTER(len=4)  :: CITANL(sfcoa_ITEMS), CITRES(sfcoa_ITEMS)
     CHARACTER(len=8)  :: CSTATUS
     CHARACTER :: CGRTYP,CTYPV,CGRTMIN,CTYPVAR
-    integer   :: ISTAMP, ETIKET(3), GRTMIN, NITANL, NITRES, ITANL(ITEMS), ITRES(ITEMS)
+    integer   :: ISTAMP, ETIKET(3), GRTMIN, NITANL, NITRES, ITANL(sfcoa_ITEMS), ITRES(sfcoa_ITEMS)
 
     CF(:) = 999.
     ITFLG(:) = .false.
     LVFLG(:) = .false.
+
+    CITANL(:) = analvars(:)
+    CITRES(:) = analvars(:)
 
     CSTATUS = 'OK'
     CTYPVAR = 'R'
@@ -3417,15 +3422,15 @@ contains
     !
     IF (QFILT .OR. QAJUS) THEN
       READ(5,*) NITF,(CITFIL(I),I=1,NITF)
-      IF (NITF .GT. ITEMS) THEN
-        WRITE(6,602) NITF,ITEMS
+      IF (NITF .GT. sfcoa_ITEMS) THEN
+        WRITE(6,602) NITF,sfcoa_ITEMS
         CSTATUS = 'ABORT'
         GO TO 400
       ENDIF
       IF (QFILT) WRITE(6,606) (CITFIL(I),I=1,NITF)
       NITMS = 0
       DO N=1,NITF
-        DO K=1,ITEMS
+        DO K=1,sfcoa_ITEMS
           IF(CITFIL(N) .EQ. CITANL(K)) THEN
             ITFLG(K) = .TRUE.
             NITMS = NITMS + 1
@@ -3528,17 +3533,17 @@ contains
         allocate(ERIN(DIM))
         allocate(WK(DIM))
 
-        IER = FSTPRM(IREC,DATE,DEET,NPAS,NI,NJ,NK,DTYP,NBITS,                         &
-             IP1,IP2,IP3,CTYPV,CNOMV,CETIK,CGRTYP,IG1,IG2,                    &
-             IG3,IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
-        NUM = FSTLIR(FLD,ITRLI,NII,NJJ,NKK,-1,'TARGET',-1,-1,-1,                      &
+        IER = FSTPRM(IREC,DATE,DEET,NPAS,NI,NJ,NK,DTYP,NBITS,      &
+                     IP1,IP2,IP3,CTYPV,CNOMV,CETIK,CGRTYP,IG1,IG2, &
+                     IG3,IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+        NUM = FSTLIR(FLD,ITRLI,NII,NJJ,NKK,-1,'TARGET',-1,-1,-1,   &
              ' ','^>')
-        IER = FSTECR(FLD,WK,NPACTIC,IRESO,ISTAMP,0,0,                                 &
-             NI,NJ,NK,IP1,IP2,IP3,CTYPV,CNOMV,CETKANL,                        &
-             CGRTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
-        IER = FSTECR(FLD,WK,NPACTIC,IERRO,ISTAMP,0,0,                                 &
-             NI,NJ,NK,IP1,IP2,IP3,CTYPV,CNOMV,CETKANL,                        &
-             CGRTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
+        IER = FSTECR(FLD,WK,NPACTIC,IRESO,ISTAMP,0,0,              &
+                     NI,NJ,NK,IP1,IP2,IP3,CTYPV,CNOMV,CETKANL,     &
+                     CGRTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
+        IER = FSTECR(FLD,WK,NPACTIC,IERRO,ISTAMP,0,0,              &
+                     NI,NJ,NK,IP1,IP2,IP3,CTYPV,CNOMV,CETKANL,     &
+                     CGRTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
 
         deallocate(FLD)
         deallocate(ERIN)
@@ -3557,9 +3562,9 @@ contains
       GO TO 400
     ENDIF
     !
-    IER = FSTPRM(IREC,DATE,DEET,NPAS,NI,NJ,NK,DTYP,NBITS,                             &
-         IP1,IP2,IP3,CTYPV,CNOMV,CETIK,CGRTYP,IG1,IG2,                        &
-         IG3,IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+    IER = FSTPRM(IREC,DATE,DEET,NPAS,NI,NJ,NK,DTYP,NBITS,      &
+                 IP1,IP2,IP3,CTYPV,CNOMV,CETIK,CGRTYP,IG1,IG2, &
+                 IG3,IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
     IF (QFILT) WRITE (6,620) DATE,NI,NJ,IP2,CTYPVAR,CETIK
     !
     !
@@ -3585,7 +3590,7 @@ contains
     READ(IRESI,IOSTAT=IREC)CNOMV,IP1
     REWIND IRESI
     DO N=1,NLANL
-      DO IT=1,ITEMS
+      DO IT=1,sfcoa_ITEMS
         IF (CITANL(IT) .NE. 'YY') THEN
           write(*,*) 'oapszz: Ervig: Reading var ', CITANL(IT)
           READ(IRESI,IOSTAT=IREC) CNOMV,IP1
@@ -3602,19 +3607,10 @@ contains
           IF (QFILT .AND. LVFLG(N) .AND. ITFLG(IT)) THEN
             CALL FILTRES(FLD,NII,NJJ,NKK,I0,J0,LL,MM,CF,NC,WK)
           ENDIF
-          IF (CITANL(ITEMZ).EQ.'PN'  .OR. CITANL(ITEMT).EQ.'TS' .OR. &
-               CITANL(ITEMT).EQ.'TM' .OR. CITANL(ITEMH).EQ.'SD' .OR. &
-               CITANL(ITEMH).EQ.'UV' .OR. CITANL(ITEMH).EQ.'ES' .OR. &
-               CITANL(ITEMH).EQ.'HR' .OR. CITANL(ITEMH).EQ.'DM' .OR. &
-               CITANL(ITEMT).EQ.'TT2M') THEN
-            IER = FSTECR(FLD,WK,NPACFLD,IRESO,ISTAMP,0,               &
-                         0,NII,NJJ,1,0,0,0,CTYPVAR,CITANL(IT),CETKANL,&
-                         CGRTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
-          ELSE
-            IER = FSTECR(FLD,WK,NPACFLD,IRESO,DATE,DEET,NPAS,NII,NJJ, &
-                         NKK,LVANL(N),IP2,IP3,CTYPVAR,CITANL(IT),     &
-                         CETIK,CGRTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
-          ENDIF
+
+          IER = FSTECR(FLD,WK,NPACFLD,IRESO,ISTAMP,0,               &
+                       0,NII,NJJ,1,0,0,0,CTYPVAR,CITANL(IT),CETKANL,&
+                       CGRTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
         ENDIF
       end DO
     end DO
@@ -3625,7 +3621,7 @@ contains
     allocate(TRL(NI*NJ))
     ISTAT=1
     CALL SFANZZ(TRL,FLD,NI,NJ,ITRLI,IRESO,IANLO, &
-                CETKANL,NLANL,LVANL,ISTAT)
+                CETKANL,CITANL,NLANL,LVANL,ISTAT)
     IF(ISTAT.EQ.0 ) THEN
       CALL SENDMSG('OA','OAPSZZ-PROBLEME CHAMP DE RESIDUS',1)
       WRITE(6,*) ' **************************************** '
@@ -3641,7 +3637,7 @@ contains
     READ(IERRI,IOSTAT=IREC)CNOMV,IP1
     REWIND IERRI
     DO N=1,NLANL
-      DO IT=1,ITEMS
+      DO IT=1,sfcoa_ITEMS
         IF (CITANL(IT) .NE. 'YY') THEN
           READ(IERRI,IOSTAT=IREC)CNOMV,IP1
           READ(IERRI,IOSTAT=ISTAT) ERIN
@@ -3652,19 +3648,10 @@ contains
           ENDIF
           !
           CTYPVAR = 'E'
-          IF (CITANL(ITEMZ).EQ.'PN' .OR. CITANL(ITEMT).EQ.'TS' .OR.                   &
-               CITANL(ITEMT).EQ.'TM' .OR. CITANL(ITEMH).EQ.'SD' .OR.                   &
-               CITANL(ITEMH).EQ.'UV' .OR. CITANL(ITEMZ).EQ.'ES' .OR.                   &
-               CITANL(ITEMH).EQ.'HR' .OR. CITANL(ITEMH).EQ.'DM' .OR.                   &
-               CITANL(ITEMT).EQ.'TT2M')  THEN
-            IER = FSTECR(ERIN,WK,NPACFLD,IERRO,ISTAMP,0,                              &
-                 0,NII,NJJ,1,0,0,0,CTYPVAR,CITANL(IT),CETKANL,                &
-                 CGRTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
-          ELSE
-            IER = FSTECR(ERIN,WK,NPACFLD,IERRO,DATE,DEET,NPAS,NII,NJJ,                &
-                 NKK,LVANL(N),IP2,IP3,CTYPVAR,CITANL(IT),                     &
-                 CETIK,CGRTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
-          ENDIF
+
+          IER = FSTECR(ERIN,WK,NPACFLD,IERRO,ISTAMP,0,               &
+                       0,NII,NJJ,1,0,0,0,CTYPVAR,CITANL(IT),CETKANL, &
+                       CGRTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
         ENDIF
       end DO
     end DO
@@ -3928,7 +3915,7 @@ contains
   ! sfanzz (private)
   !--------------------------------------------------------------------------
   subroutine sfanzz(FLD1,FLD2,NI,NJ,ITRLI,IRESO,IANLO,CETKANL, &
-                    NLANL,LVANL,ISTAT)
+                    CITANL,NLANL,LVANL,ISTAT)
     !
     !:Purpose: ANALYSES SUR GRILLE REGIONALE.
     !
@@ -3953,10 +3940,11 @@ contains
     INTEGER,  intent(in) :: IANLO ! NUMERO DE L'UNITE LOGIQUE FORTRAN CONTENANT L'ANALYSE
     INTEGER,  intent(in) :: NI ! DIMENSIONS DE LA GRILLE SUR LAQUELLE SE TROUVENT LES CHAMPS
     INTEGER,  intent(in) :: NJ ! DIMENSIONS DE LA GRILLE SUR LAQUELLE SE TROUVENT LES CHAMPS
+    CHARACTER(len=*), intent(in) :: CITANL(sfcoa_ITEMS) ! Liste des variables a analyses
     INTEGER,  intent(out) :: ISTAT ! INDICATEUR D'ERREUR
     REAL(4),  intent(out) :: FLD1(NI,NJ) ! TABLEAU POUR LA GRILLE "TRIAL"
     REAL(4),  intent(out) :: FLD2(NI,NJ) ! TABLEAU POUR LA GRILLE "RESIDUS"
-    CHARACTER(len=12), intent(in) :: CETKANL ! etiket to use to write the analysis
+    CHARACTER(len=*), intent(in) :: CETKANL ! etiket to use to write the analysis
 
     !Locals:
     INTEGER IP1,IP2,IP3
@@ -3972,7 +3960,7 @@ contains
     NPACK = -16
 
     DO K=1,NLANL
-      DO IT=1,ITEMS
+      DO IT=1,sfcoa_ITEMS
         IF (CITANL(IT) .NE. 'YY') THEN
           IREC1 = FSTINF(ITRLI,NIT,NJT,NKT,-1,' ',LVANL(K),-1,-1,' ',CITANL(IT))
 
