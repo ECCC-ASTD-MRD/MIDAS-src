@@ -2850,9 +2850,9 @@ contains
     implicit none
 
     ! Arguments:
-    integer, intent(in)  :: nracp
-    real(8), intent(out) :: racp(*)
-    real(8), intent(out) :: pg(*)
+    integer, intent(in)  :: nracp    ! half the number of latitudes
+    real(8), intent(out) :: racp(*)  ! sin(latitude)
+    real(8), intent(out) :: pg(*)    ! gaussian weights
 
     ! Locals:
     real(8) :: xlim,pi,fi,fi1,fn,dot,dn,dn1,a,b,g,gm,gp,gt,ractemp,gtemp
@@ -2903,31 +2903,24 @@ contains
     implicit none
 
     ! Arguments:
-    real(8), intent(out) :: sx
-    real(8), intent(in)  :: coa
-    integer, intent(in)  :: ir
+    real(8), intent(out) :: sx   ! Legendre function value
+    real(8), intent(in)  :: coa  ! sin(latitude)
+    integer, intent(in)  :: ir   ! Legendre degree plus 1
 
     ! Locals:
-    integer :: n,kk,k,n1,irpp,irppm
-    real(8) :: pi,sqr2,delta,sia,theta,c1,c4,s1,ang,fk,fn,fn2,fn2sq,a,b
+    integer :: n,kk,k,n1
+    real(8) :: theta,c1,c4,s1,ang,fk,fn,fn2,fn2sq,a,b
 
-    pi    = 4.d0*atan(1.d0)
-    sqr2  = sqrt(2.d0)
-    irpp  = ir   + 1
-    irppm = irpp - 1
-    delta = acos(coa)
-    sia   = sin(delta)
+    theta = acos(coa)
+    c1    = sqrt(2.0d0)
 
-    theta = delta
-    c1    = sqr2
-
-    do n = 1,irppm
-       fn2   = dble(2*n)
-       fn2sq = fn2*fn2
-       c1    =  c1*sqrt(1.d0 - 1.d0/fn2sq)
+    do n = 1, ir
+      fn2   = dble(2*n)
+      fn2sq = fn2*fn2
+      c1    =  c1*sqrt(1.d0 - 1.d0/fn2sq)
     end do
 
-    n   = irppm
+    n   = ir
     fn  = dble(n)
     ang = fn*theta
     s1  = 0.d0
@@ -2937,14 +2930,14 @@ contains
     n1  = n+1
 
     do kk = 1,n1,2
-       k   = kk-1
-       if (k.eq.n) c4 = 0.5d0*c4
-       s1  = s1+c4* cos(ang)
-       a   =  a+2.d0
-       b   =  b+1.d0
-       fk  = dble(k)
-       ang = theta*(fn-fk-2.d0)
-       c4  = ( a * (fn-b+1.d0) / (b*(fn2-a)) )*c4
+      k   = kk-1
+      if (k.eq.n) c4 = 0.5d0*c4
+      s1  = s1+c4* cos(ang)
+      a   =  a+2.d0
+      b   =  b+1.d0
+      fk  = dble(k)
+      ang = theta*(fn-fk-2.d0)
+      c4  = ( a * (fn-b+1.d0) / (b*(fn2-a)) )*c4
     end do
 
     sx = s1*c1
