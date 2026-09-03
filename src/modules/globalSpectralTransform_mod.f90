@@ -32,47 +32,37 @@ module globalSpectralTransform_mod
 
 
   type  :: struct_gst
-    logical               :: allocated = .false.
-    real(8),allocatable   :: rmu(:)
-    real(8),allocatable   :: rwt(:)
-    real(8),allocatable   :: rsqm2(:)
-    real(8),allocatable   :: r1qm2(:)
-    real(8),allocatable   :: rlati(:)
-    integer,allocatable   :: nind(:)
-    integer,allocatable   :: nindrh(:)
-    real(8),allocatable   :: dalp(:,:)
-    real(8),allocatable   :: dealp(:,:)
-    real(8),allocatable   :: rwocs(:)
-    real(8),allocatable   :: r1mu2(:)
-    real(8),allocatable   :: rcolat(:)
-    real(8),allocatable   :: r1mui(:)
-    real(8),allocatable   :: r1mua(:)
-    integer,allocatable   :: nclm(:)
-    real(8),allocatable   :: r1snp1(:)
-    real(8),allocatable   :: rnnp1(:)
-    real(8),allocatable   :: zleg(:,:)
-    integer               :: ntrunc
-    integer               :: nla
-    integer               :: nlarh
-    integer               :: njlath
-    integer               :: ni
-    integer               :: nj
-    integer               :: nk
-    integer               :: myLatBeg, myLatEnd, latPerPE, latPerPEmax
-    integer,allocatable   :: allLatBeg(:), allLatEnd(:), allLatPerPE(:)
-    integer               :: myLonBeg, myLonEnd, lonPerPE, lonPerPEmax
-    integer,allocatable   :: allLonBeg(:), allLonEnd(:), allLonPerPE(:)
-    integer               :: myLatHalfBeg, myLatHalfEnd
-    integer               :: mymBeg, mymEnd, mymSkip, mymCount, maxmCount
-    integer               :: mynBeg, mynEnd, mynSkip, mynCount
-    integer               :: myNla, maxMyNla
-    integer,allocatable   :: allNla(:)
-    integer,allocatable   :: mymIndex(:)
-    integer,pointer       :: ilaList(:), allIlaList(:,:)
-    integer,allocatable   :: allmBeg(:), allmEnd(:), allmSkip(:)
-    integer,allocatable   :: allnBeg(:), allnEnd(:), allnSkip(:)
-    integer               :: myLevBeg, myLevEnd, myLevCount, maxMyLevCount
-    integer,allocatable   :: allLevBeg(:), allLevEnd(:)
+    logical                :: allocated = .false.  ! indicate if gst_setUp already called
+    real(8), allocatable   :: rmu(:)               ! sin(latitude)
+    real(8), allocatable   :: rwt(:)               ! gauss weight
+    real(8), allocatable   :: rlati(:)             ! asin(rmu)
+    integer, allocatable   :: nind(:)              ! index offset in spectral state for each m
+    integer, allocatable   :: nindrh(:)            ! slightly different version of nind
+    real(8), allocatable   :: dalp(:,:)            ! Legendre polynomial
+    real(8), allocatable   :: dealp(:,:)           ! Legendre polynomial
+    integer, allocatable   :: nclm(:)              ! count of m values for each n
+    real(8), allocatable   :: r1snp1(:)            ! some kind of normalization factor
+    real(8), allocatable   :: rnnp1(:)             ! inverse of r1snp1
+    real(8), allocatable   :: zleg(:,:)            ! Legendre polynomial for m=0
+    integer                :: ntrunc               ! spectral truncation
+    integer                :: nla                  ! spectral index count
+    integer                :: nlarh                ! first dimension of dalp and dealp
+    integer                :: njlath               ! half number of latitudes
+    integer                :: ni, nj, nk           ! full global field dimensions
+    integer                :: myLatBeg, myLatEnd, latPerPE, latPerPEmax     ! local MPI tile index bounds
+    integer, allocatable   :: allLatBeg(:), allLatEnd(:), allLatPerPE(:)    ! local MPI tile index bounds
+    integer                :: myLonBeg, myLonEnd, lonPerPE, lonPerPEmax     ! local MPI tile index bounds
+    integer, allocatable   :: allLonBeg(:), allLonEnd(:), allLonPerPE(:)    ! local MPI tile index bounds
+    integer                :: mymBeg, mymEnd, mymSkip, mymCount, maxmCount  ! local MPI spectral index bounds
+    integer                :: mynBeg, mynEnd, mynSkip, mynCount             ! local MPI spectral index bounds
+    integer                :: myNla, maxMyNla                               ! local MPI spectral index count
+    integer, allocatable   :: allNla(:)                                     ! local MPI spectral index count
+    integer, allocatable   :: mymIndex(:)                                   ! mapping from m to longitude
+    integer, pointer       :: ilaList(:), allIlaList(:,:)                   ! mapping of spectral state indices
+    integer, allocatable   :: allmBeg(:), allmEnd(:), allmSkip(:)           ! local MPI spectral index bounds
+    integer, allocatable   :: allnBeg(:), allnEnd(:), allnSkip(:)           ! local MPI spectral index bounds
+    integer                :: myLevBeg, myLevEnd, myLevCount, maxMyLevCount ! local MPI level index bounds
+    integer, allocatable   :: allLevBeg(:), allLevEnd(:)                    ! local MPI level index bounds
   end type struct_gst
 
   integer :: nlatbd = 8
@@ -349,8 +339,6 @@ contains
     ! range of lats handled by this processor
     gst%myLatBeg = myLatBeg
     gst%myLatEnd = myLatEnd
-    gst%myLatHalfBeg = myLatHalfBeg
-    gst%myLatHalfEnd = myLatHalfEnd
     gst%latPerPE = latPerPE
     gst%latPerPEmax = latPerPEmax
     ! range of n handled by this processor
@@ -456,13 +444,13 @@ contains
     gst%r1snp1(1) = 0.d0
     gst%rnnp1(1) = 0.d0
     do jn = 1, gst%ntrunc
-       znnp1  = -real(jn,8)*real(jn+1,8)
-       z1snp1 =  1.d0/znnp1
-       do jm = 0, jn
-          ila = gst%nind(jm) + jn - jm
-          gst%r1snp1(ila) = z1snp1
-          gst%rnnp1(ila) = znnp1
-       end do
+      znnp1  = -real(jn,8)*real(jn+1,8)
+      z1snp1 =  1.d0/znnp1
+      do jm = 0, jn
+        ila = gst%nind(jm) + jn - jm
+        gst%r1snp1(ila) = z1snp1
+        gst%rnnp1(ila) = znnp1
+      end do
     end do
 
     call gst_zlegpol(gst)
@@ -1516,7 +1504,6 @@ contains
 
     ! 1. Adjustment needed when an odd number of latitudes is considered
     dlrwt(:)   = gst%rwt(:)
-    !dlrwocs(:) = gst%rwocs(:)
     do jj = 1, gst%nj
       dlrwocs(jj) = gst%rwt(jj)/(ec_ra*cos(gst%rlati(jj)))
     end do
@@ -2799,13 +2786,6 @@ contains
 
     allocate(gst%rmu(gst%nj))
     allocate(gst%rwt(gst%nj))
-    allocate(gst%rwocs(gst%nj))
-    allocate(gst%r1mu2(gst%nj))
-    allocate(gst%rsqm2(gst%nj))
-    allocate(gst%rcolat(gst%nj))
-    allocate(gst%r1qm2(gst%nj))
-    allocate(gst%r1mui(gst%nj))
-    allocate(gst%r1mua(gst%nj))
     allocate(gst%rlati((-1):(gst%nj+2)))
     allocate(gst%nind(0:gst%ntrunc))
     allocate(gst%nindrh(0:gst%ntrunc))
@@ -2833,7 +2813,6 @@ contains
     ! rmu = sin(latitude)
     ! colat = pi/2 - latitude
     ! rwt = gauss weight (complicated)
-    ! rwocs = rwt / cos(latitude)^2
 
     if(present(lverbose_opt)) then
       lverbose = lverbose_opt
@@ -2850,13 +2829,10 @@ contains
     !     1. GAUSSIAN LATITUDES AND WEIGHTS OVER AN HEMISPHERE
     !     -------------------------------------------------
 
-    call gauss8(gst%njlath,gst%rmu(1),gst%rwt(1), &
-                gst%rsqm2(1),gst%rcolat(1),gst%rwocs(1), &
-                gst%r1qm2(1),gst%r1mui(1),gst%r1mu2(1))
+    call gauss8(gst%njlath,gst%rmu(1),gst%rwt(1))
 
     do jlat = 1, gst%njlath
       gst%rlati(jlat) = asin(gst%rmu(jlat))
-      gst%r1mua(jlat) = ec_r1sa*gst%r1mui(jlat)
     end do
 
     !     2. COMPLETION FOR THE SOUTHERN HEMISPHERE
@@ -2864,19 +2840,8 @@ contains
 
     do jlat = gst%njlath +1, gst%nj
       gst%rmu(jlat)   =  -gst%rmu(2*gst%njlath +1 - jlat)
-      gst%rwocs(jlat) =   gst%rwocs(2*gst%njlath +1 - jlat)
-      gst%r1mu2(jlat) =   gst%r1mu2(2*gst%njlath +1 - jlat)
-      gst%rsqm2(jlat) =   gst%rsqm2(2*gst%njlath +1 - jlat)
-      gst%r1qm2(jlat) =   gst%r1qm2(2*gst%njlath +1 - jlat)
-      gst%r1mui(jlat) =   gst%r1mui(2*gst%njlath +1 - jlat)
-      gst%r1mua(jlat) =   gst%r1mua(2*gst%njlath +1 - jlat)
       gst%rwt(jlat)   =   gst%rwt(2*gst%njlath +1 - jlat)
       gst%rlati(jlat) = - gst%rlati (2*gst%njlath +1 - jlat)
-    end do
-
-    zpisu2 = MPC_PI_R8/2.d0
-    do jlat = 1, gst%nj
-      gst%rcolat(jlat) = zpisu2 - gst%rlati(jlat)
     end do
 
     !*    3. Overdimensioning for interpolation
@@ -2889,20 +2854,14 @@ contains
     !*    4. Print the content of GAUS
 
     if(lverbose.and.mmpi_myid.eq.0) then
-      write(*,fmt='(" JLAT:",4X," RLATI",8X,"RCOLAT",8X,"RMU",10X ,"RWT",12X,"RW0CS")')
+      write(*,fmt='(" JLAT:",4X," RLATI",8X,"RMU",10X ,"RWT")')
 
       do jlat = 1, gst%nj
-        write(*,fmt='(2X,I4,5(2X,G23.16))')  &
-             jlat,gst%rlati(jlat),gst%rcolat(jlat), gst%rmu(jlat),  &
-             gst%rwt(jlat),gst%rwocs(jlat)
+        write(*,fmt='(2X,I4,3(2X,G23.16))')  &
+             jlat,gst%rlati(jlat),gst%rmu(jlat),  &
+             gst%rwt(jlat)
       end do
 
-      write(*,fmt='(//," JLAT:",4X,"R1MU2",8X,"RSQM2",9X,"R1QM2",10X,"R1MUI",10X,"R1MUA")')
-
-      do jlat = 1, gst%nj
-        write(*,fmt='(2X,I4,5(2X,G23.16))') jlat,gst%r1mu2(jlat),gst%rsqm2(jlat),gst%r1qm2(jlat),  &
-             gst%r1mui(jlat),gst%r1mua(jlat)
-      end do
     end if
 
     !*    5.  Positioning within spectral arrays
@@ -2925,22 +2884,16 @@ contains
   end subroutine suleg
 
 
-  subroutine gauss8(nracp,racp,pg,sia,rad,pgssin2,sinm1,sinm2,sin2)
+  subroutine gauss8(nracp,racp,pg)
     implicit none
 
     ! Arguments:
     integer, intent(in)  :: nracp
     real(8), intent(out) :: racp(*)
     real(8), intent(out) :: pg(*)
-    real(8), intent(out) :: sia(*)
-    real(8), intent(out) :: rad(*)
-    real(8), intent(out) :: pgssin2(*)
-    real(8), intent(out) :: sinm1(*)
-    real(8), intent(out) :: sinm2(*)
-    real(8), intent(out) :: sin2(*)
 
     ! Locals:
-    real(8) :: xlim,pi,fi,fi1,fn,dot,dn,dn1,a,b,c,g,gm,gp,gt,ractemp,gtemp
+    real(8) :: xlim,pi,fi,fi1,fn,dot,dn,dn1,a,b,g,gm,gp,gt,ractemp,gtemp
     integer :: i,ir,irm,irp
 
     xlim = 1.d-13
@@ -2979,13 +2932,6 @@ contains
       call ordleg8(b,racp(i),irm)
       b = b*b*fi*fi
       pg(i) = a*(fi-.5d0)/b
-      rad(i) =   acos(racp(i))
-      sia(i) =  sin(rad(i))
-      c = (sia(i))**2
-      sinm1(i) = 1.d0/sia(i)
-      sinm2(i) = 1.d0/c
-      pgssin2(i) = pg(i)/c
-      sin2(i) = c
     end do
 
   end subroutine gauss8
