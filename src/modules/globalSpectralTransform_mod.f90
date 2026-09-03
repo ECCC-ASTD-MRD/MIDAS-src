@@ -12,6 +12,7 @@ module globalSpectralTransform_mod
   use earthConstants_mod
   use utilities_mod
   use runtimeInfo_mod
+  use message_mod
 
   implicit none
   save
@@ -303,8 +304,8 @@ contains
     integer  :: mynBeg, mynEnd, mynSkip, mynCount
     real(8)  :: znnp1, z1snp1
 
-    if (mmpi_myid.eq.0) write(*,*) 'gst_setup: Now setting up spectral transform'
-    if (mmpi_myid.eq.0) write(*,*) 'gst_setup: following *kind* used for internal reals : ', pre_specTransReal
+    call msg('gst_setup', 'Now setting up spectral transform', mpiAll_opt=.false.)
+    call msg('gst_setup', 'following *kind* used for internal reals : ' // str(pre_specTransReal), mpiAll_opt=.false.)
 
     gst%allocated = .true.
     gst%ni = ni_in
@@ -318,7 +319,7 @@ contains
     end if
     gst%nla = (gst%ntrunc + 1) * (gst%ntrunc +2)/2
     gst%nlarh = (gst%ntrunc+1) * (gst%ntrunc+1)
-    if(mmpi_myid.eq.0) write(*,*) 'gst_setup: ntrunc=', gst%ntrunc
+    call msg('gst_setup', 'ntrunc= ' // str(gst%ntrunc), mpiAll_opt=.false.)
 
     call mmpi_setup_latbands(gst%nj,  &
          latPerPE, latPerPEmax, myLatBeg, myLatEnd, myLatHalfBeg, myLatHalfEnd)
@@ -328,7 +329,7 @@ contains
     gst%nk = maxlevels_in
     ! 2D MPI decomposition: split levels across npex
     call mmpi_setup_levels(maxlevels_in, myLevBeg, myLevEnd, myLevCount)
-    write(*,*) 'gst_setup: myLevBeg,End,Count=', myLevBeg, myLevEnd, myLevCount
+    call msg('gst_setup', 'myLevBeg,End,Count= ' // str(myLevBeg) //', '// str(myLevEnd) //', '// str(myLevCount), mpiAll_opt=.false.)
 
     !!! Distribution of lon/lat tiles (gridpoint space) and n/m (spectral space)
     ! range of lons handled by this processor
@@ -360,11 +361,11 @@ contains
     gst%myLevCount = myLevCount
     call mmpi_allReduce(gst%myLevCount, gst%maxMyLevCount, mmpi_max)
 
-    if(mmpi_myid.eq.0) write(*,*) 'gst_setup: allocating comleg...'
+    call msg('gst_setup', 'allocating comleg...', mpiAll_opt=.false.)
     call allocate_comleg(gst)
-    if(mmpi_myid.eq.0) write(*,*) 'gst_setup: calling suleg...'
-    call suleg(gst,.false.)
-    if(mmpi_myid.eq.0) write(*,*) 'gst_setup: calling sualp...'
+    call msg('gst_setup', 'calling suleg...', mpiAll_opt=.false.)
+    call suleg(gst)
+    call msg('gst_setup', 'calling sualp...', mpiAll_opt=.false.)
     call sualp(gst)
 
     ! compute the list of spectral coefficient indices when distributed by n and m
@@ -400,7 +401,7 @@ contains
       else
         gst%mymIndex(jm) = gst%mymIndex(jm-gst%mymSkip) + 1
       end if
-      write(*,*) 'gst_setup: mymIndex(',jm,')=',gst%mymIndex(jm)
+      call msg('gst_setup', 'mymIndex('//str(jm)//')= ' // str(gst%mymIndex(jm)) )
     end do
 
     allocate(gst%allnBeg(mmpi_npex))
@@ -422,22 +423,22 @@ contains
     call mmpi_allGather(gst%myLevBeg, gst%allLevBeg, communicator_opt = mmpi_comm_EW)
     call mmpi_allGather(gst%myLevEnd, gst%allLevEnd, communicator_opt = mmpi_comm_EW)
 
-    if(mmpi_myid.eq.0) write(*,*) 'gst_setup: allLonBeg=',gst%allLonBeg
-    if(mmpi_myid.eq.0) write(*,*) 'gst_setup: allLonEnd=',gst%allLonEnd
-    if(mmpi_myid.eq.0) write(*,*) 'gst_setup: allLatBeg=',gst%allLatBeg
-    if(mmpi_myid.eq.0) write(*,*) 'gst_setup: allLatEnd=',gst%allLatEnd
-    if(mmpi_myid.eq.0) write(*,*) 'gst_setup: allnBeg=',gst%allnBeg
-    if(mmpi_myid.eq.0) write(*,*) 'gst_setup: allnEnd=',gst%allnEnd
-    if(mmpi_myid.eq.0) write(*,*) 'gst_setup: allnSkip=',gst%allnSkip
-    if(mmpi_myid.eq.0) write(*,*) 'gst_setup: allmBeg=',gst%allmBeg
-    if(mmpi_myid.eq.0) write(*,*) 'gst_setup: allmEnd=',gst%allmEnd
-    if(mmpi_myid.eq.0) write(*,*) 'gst_setup: allmSkip=',gst%allmSkip
-    if(mmpi_myid.eq.0) write(*,*) 'gst_setup: allLevBeg=',gst%allLevBeg
-    if(mmpi_myid.eq.0) write(*,*) 'gst_setup: allLevEnd=',gst%allLevEnd
-    write(*,*) 'gst_setup: mymCount=',gst%mymCount
-    write(*,*) 'gst_setup: maxmCount=',gst%maxmCount
-    write(*,*) 'gst_setup: myNla=',gst%myNla
-    write(*,*) 'gst_setup: maxMyNla=',gst%maxMyNla
+    call msg('gst_setup', 'allLonBeg= ' // str(gst%allLonBeg), mpiAll_opt=.false.)
+    call msg('gst_setup', 'allLonEnd= ' // str(gst%allLonEnd), mpiAll_opt=.false.)
+    call msg('gst_setup', 'allLatBeg= ' // str(gst%allLatBeg), mpiAll_opt=.false.)
+    call msg('gst_setup', 'allLatEnd= ' // str(gst%allLatEnd), mpiAll_opt=.false.)
+    call msg('gst_setup', 'allnBeg= ' // str(gst%allnBeg), mpiAll_opt=.false.)
+    call msg('gst_setup', 'allnEnd= ' // str(gst%allnEnd), mpiAll_opt=.false.)
+    call msg('gst_setup', 'allnSkip= ' // str(gst%allnSkip), mpiAll_opt=.false.)
+    call msg('gst_setup', 'allmBeg= ' // str(gst%allmBeg), mpiAll_opt=.false.)
+    call msg('gst_setup', 'allmEnd= ' // str(gst%allmEnd), mpiAll_opt=.false.)
+    call msg('gst_setup', 'allmSkip= ' // str(gst%allmSkip), mpiAll_opt=.false.)
+    call msg('gst_setup', 'allLevBeg= ' // str(gst%allLevBeg), mpiAll_opt=.false.)
+    call msg('gst_setup', 'allLevEnd= ' // str(gst%allLevEnd), mpiAll_opt=.false.)
+    call msg('gst_setup', 'mymCount= ' // str(gst%mymCount) )
+    call msg('gst_setup', 'maxmCount= ' // str(gst%maxmCount) )
+    call msg('gst_setup', 'myNla= ' // str(gst%myNla) )
+    call msg('gst_setup', 'maxMyNla= ' // str(gst%maxMyNla) )
 
     allocate(gst%r1snp1(gst%nla))
     allocate(gst%rnnp1(gst%nla))
@@ -2794,7 +2795,7 @@ contains
   end subroutine allocate_comleg
 
 
-  subroutine suleg(gst,lverbose_opt)
+  subroutine suleg(gst)
     !
     !:Purpose: To initializethe Gaussian latitudes, weights and related
     !          quantities
@@ -2802,32 +2803,16 @@ contains
 
     ! Arguments:
     type(struct_gst),  intent(inout) :: gst          ! gst data structure
-    logical, optional, intent(in)    :: lverbose_opt ! give verbose output
 
     ! Locals:
-    logical :: lverbose
     integer :: jlat, jm
-    real(8) :: zpisu2
 
     ! Some explanation:
     ! rmu = sin(latitude)
     ! colat = pi/2 - latitude
     ! rwt = gauss weight (complicated)
 
-    if(present(lverbose_opt)) then
-      lverbose = lverbose_opt
-    else
-      lverbose = .false.
-    end if
-
-    if(mmpi_myid.eq.0) then
-      write(*,fmt='(//,6(" ***********"))')
-      write(*,*)'     SULEG: initialisation of Gaussian latitudes, weights, etc...'
-      write(*,fmt='(6(" ***********"))')
-    end if
-
-    !     1. GAUSSIAN LATITUDES AND WEIGHTS OVER AN HEMISPHERE
-    !     -------------------------------------------------
+    ! Gaussian latitudes and weights over an hemisphere
 
     call gauss8(gst%njlath,gst%rmu(1),gst%rwt(1))
 
@@ -2835,8 +2820,7 @@ contains
       gst%rlati(jlat) = asin(gst%rmu(jlat))
     end do
 
-    !     2. COMPLETION FOR THE SOUTHERN HEMISPHERE
-    !     --------------------------------------
+    ! Completion for the southern hemisphere
 
     do jlat = gst%njlath +1, gst%nj
       gst%rmu(jlat)   =  -gst%rmu(2*gst%njlath +1 - jlat)
@@ -2844,42 +2828,20 @@ contains
       gst%rlati(jlat) = - gst%rlati (2*gst%njlath +1 - jlat)
     end do
 
-    !*    3. Overdimensioning for interpolation
+    ! Overdimensioning for interpolation
 
     gst%rlati(-1) = MPC_PI_R8-gst%rlati(1)
     gst%rlati(0) = MPC_PI_R8*.5d0
     gst%rlati(gst%nj+1) = -MPC_PI_R8*.5d0
     gst%rlati(gst%nj+2) = -MPC_PI_R8-gst%rlati(gst%nj)
 
-    !*    4. Print the content of GAUS
-
-    if(lverbose.and.mmpi_myid.eq.0) then
-      write(*,fmt='(" JLAT:",4X," RLATI",8X,"RMU",10X ,"RWT")')
-
-      do jlat = 1, gst%nj
-        write(*,fmt='(2X,I4,3(2X,G23.16))')  &
-             jlat,gst%rlati(jlat),gst%rmu(jlat),  &
-             gst%rwt(jlat)
-      end do
-
-    end if
-
-    !*    5.  Positioning within spectral arrays
+    ! Positioning within spectral arrays
 
     do jm = 0, gst%ntrunc
       gst%nind(jm)   = jm*(gst%ntrunc+1) - (jm*(jm-1))/2 + 1
       gst%nindrh(jm) = jm*(gst%ntrunc+1) + 1
       gst%nclm(jm)   = gst%ntrunc - jm + 1
     end do
-
-    if(lverbose.and.mmpi_myid.eq.0) then
-      write(*,fmt='(/," NIND(0:NTRUNC):",/,10(2X,I8))')  &
-         (gst%nind(jm),jm=0,gst%ntrunc)
-      write(*,fmt='(" NINDRH(0:NTRUNC):",/,10(2X,I8))')  &
-         (gst%nindrh(jm),jm=0,gst%ntrunc)
-      write(*,fmt='("   NCLM(0:NTRUNC):",/,10(2X,I8))')  &
-         (gst%nclm(jm),jm=0,gst%ntrunc)
-    end if
 
   end subroutine suleg
 
