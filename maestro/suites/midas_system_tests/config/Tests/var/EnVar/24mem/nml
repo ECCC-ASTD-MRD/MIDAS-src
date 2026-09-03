@@ -179,3 +179,8 @@
  &NAMPHY
   saturationCurve='Tetens_1930'
 /
+ &NAMOBSFILES
+  ! testing renaming of UA obsfiles
+  appendPrefixFamily(1) = 'brpuantest', 'UA'
+  appendPrefixFamily(2) = 'brpuastest', 'UA'
+/
