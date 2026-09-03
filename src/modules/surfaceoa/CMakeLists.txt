@@ -1,6 +1,6 @@
 #project(surfaceoa LANGUAGES Fortran)
 
-set(PROJECT_PROGRAMS oaprgg oafyl oachk oarej oahor oapsgg oapszz)
+set(PROJECT_PROGRAMS oaprgg oafyl oachk oarej oahor oapsgg)
 
 add_executable(oaprgg oaprgg.f90 gglalo.f90 grgg.f90 hapnm.f90 pcalc.f90 pqrint.f90 prepngg.f90
   preungg.f90 rdcdgg.f90 rrlalo.f90 prepnrg.f90 preunrg.f90 wrtlalo.f90 prehrrg.f90 blalo.f90
@@ -28,8 +28,6 @@ add_executable(oahor oahor.f90 dohor.f90 ecrres.f90 init0.f90 intopo.f90 stnsch.
 add_executable(oapsgg oapsgg.f90 cmpltar.f90 dogggg.f90 ggggn.f90 mesahu.f90 mfoew.f90 mhuaes.f90 psangg.f90
   psrsgg.f90 wxytl2.f90 readft.f90 sendmsg.f90 prefil.f90 bounds.f90 ggfiln.f90 gwaqdn.f90 smth2.f90
   qdagwn.f90 ggaspn.f90 spaggn.f90 readlbl.f90 writlbl.f90 dflerms.f90 fft91a.f90 fax.f90 fftrig.f90 vpassa.f90 vpassb.f90)
-
-add_executable(oapszz oapszz.f90 sfanzz.f90 filtres.f90 ajusrad.f90 readlbl.f90 writlbl.f90 readft.f90 bounds.f90 sendmsg.f90 dflerms.f90)
 
 string(REPLACE " -stand f18" "" CMAKE_Fortran_FLAGS "${CMAKE_Fortran_FLAGS}")
 string(REPLACE "-warn all" "" CMAKE_Fortran_FLAGS "${CMAKE_Fortran_FLAGS}")

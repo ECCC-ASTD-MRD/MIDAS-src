@@ -397,22 +397,6 @@ if [[   "${SEQ_NODE}" =~ ^/Tests/sfcoa         && \
                  exit 1
              fi
              ;;
-        oapszz)
-            if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/lam/sfc ]]; then
-                args="-IFRESI tmp5 -IMTRIL stdtril -IWOBRS obrs -OMANAL humanal -OMRESI humresi \
-                      -CETKANL ENVAR10E -AJURAD NON -FILTRE NON -IFERAN xyxyxy"
-            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/lam/snow ]]; then
-                args="-IFRESI tmp5 -IMTRIL stdtril -IWOBRS obrs                  \
-                      -OMANAL anal -OMERRA analerr -OMRESI residuals -FILTRE NON \
-                      -CETKANL ENVAR10E -AJURAD NON -IFERAN xyxyxy"
-            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/lam/ts4snow ]]; then
-                args="-IFRESI tmp5 -IMTRIL stdtril -IWOBRS obrs -IFERAN xyxyxy \
-                      -OMANAL anal -OMRESI residuals -AJURAD NON -FILTRE NON -CETKANL ENVAR10E"
-            else
-                args="-IFRESI tmp5 -IMTRIL stdtril -IWOBRS obrs -IFERAN xyxyxy \
-                      -OMANAL anal -OMRESI residuals -AJURAD NON -FILTRE NON -CETKANL G2REL100"
-            fi
-            ;;
         *)
             echo "This program '${programName}' is not supported!"
             exit 1
