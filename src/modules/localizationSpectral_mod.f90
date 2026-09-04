@@ -35,7 +35,7 @@ MODULE localizationSpectral_mod
      real(8),allocatable :: LvertSqrt(:,:)
      type(struct_lst)    :: lst    ! Spectral transform Parameters
      real(8)             :: dlon
-     integer             :: gstID
+     type(struct_gst)    :: gst
      integer, pointer    :: ilaList_mpiglobal(:)
      integer, pointer    :: ilaList_mpilocal(:)
      integer             :: cvDim_mpilocal
@@ -146,8 +146,7 @@ CONTAINS
        lsp%nphase = 2
        lsp%nla_mpiglobal = (lsp%ntrunc+1)*(lsp%ntrunc+2)/2
 
-       lsp%gstID = gst_setup(lsp%ni,lsp%nj,lsp%ntrunc,lsp%nEnsOverDimension)
-       if (mmpi_myid == 0) write(*,*) 'lsp_setup: returned value of gstID = ',lsp%gstID
+       call gst_setup(lsp%gst,lsp%ni,lsp%nj,lsp%ntrunc,lsp%nEnsOverDimension)
 
     else
        ! LAM mode
@@ -167,10 +166,10 @@ CONTAINS
 
     if (lsp%global) then
        ! compute arrays to facilitate conversions between ila_mpilocal and ila_mpiglobal
-       call gst_ilaList_mpiglobal(lsp%ilaList_mpiglobal,lsp%nla_mpilocal,maxMyNla,lsp%gstID, &
+       call gst_ilaList_mpiglobal(lsp%gst,lsp%ilaList_mpiglobal,lsp%nla_mpilocal,maxMyNla, &
                                   lsp%mymBeg,lsp%mymEnd,lsp%mymSkip,lsp%mynBeg, &
                                   lsp%mynEnd,lsp%mynSkip)
-       call gst_ilaList_mpilocal(lsp%ilaList_mpilocal,lsp%gstID,lsp%mymBeg,lsp%mymEnd, &
+       call gst_ilaList_mpilocal(lsp%gst,lsp%ilaList_mpilocal,lsp%mymBeg,lsp%mymEnd, &
                                  lsp%mymSkip,lsp%mynBeg,lsp%mynEnd,lsp%mynSkip)
        write(*,*) 'lsp_setup: nla_mpiglobal, nla_mpilocal, maxMyNla = ', lsp%nla_mpiglobal, &
             lsp%nla_mpilocal, maxMyNla
@@ -324,18 +323,19 @@ CONTAINS
     real(8) :: sp_mympiglobal(lsp%nla_mpiglobal,lsp%nphase,lsp%nLev)
     real(8) :: zgd_gst(lsp%myLonBeg:lsp%myLonEnd,lsp%myLatBeg:lsp%myLatEnd,lsp%nLev)
     integer :: nIndex,latIndex,lonIndex,levIndex
-    integer :: ila_mpiglobal,jla_mpilocal,gstID2
+    integer :: ila_mpiglobal,jla_mpilocal
+    type(struct_gst) :: gst2
 
     if (local_length(1).gt.0.0d0) then
 
-      gstID2 = gst_setup(lsp%ni,lsp%nj,lsp%ntrunc,lsp%nLev)
+      call gst_setup(gst2,lsp%ni,lsp%nj,lsp%ntrunc,lsp%nLev)
 
       zgd_gst(:,:,:) = 0.0d0
       do levIndex = 1, lsp%nLev
         ! Calculate 5th Order Correlation Functions in Physical Space
         zlc = 1000.0d0*local_length(levIndex)
         do latIndex = lsp%myLatBeg, lsp%myLatEnd
-          zr = ec_ra * acos(gst_getrmu(latIndex,gstID2))
+          zr = ec_ra * acos(gst_getrmu(gst2,latIndex))
           zcorr = lfn_response(zr,zlc)
           do lonIndex = lsp%myLonBeg, lsp%myLonEnd
             zgd_gst(lonIndex,latIndex,levIndex) = zcorr
@@ -345,8 +345,7 @@ CONTAINS
 
       ! Transform to spectral space
       sp_mpilocal(:,:,:) = 0.0d0
-      call gst_setID(gstID2)
-      call gst_reespe(sp_mpilocal,zgd_gst)
+      call gst_reespe(gst2,sp_mpilocal,zgd_gst)
 
       ! Make mpiglobal in spectral space
       sp_mympiglobal(:,:,:) = 0.0d0
@@ -629,8 +628,7 @@ CONTAINS
        !$OMP END PARALLEL DO
 
        if (lsp%global) then
-          call gst_setID(lsp%gstID)
-          call gst_speree_kij(sp_vhLoc(:,:,levIndex,:),ensAmplitude_oneLev(:,stepIndex,:,:))
+          call gst_speree_kij(lsp%gst,sp_vhLoc(:,:,levIndex,:),ensAmplitude_oneLev(:,stepIndex,:,:))
        else
           kind = 'SpectralToGridPoint'
           call lst_VarTransform(lsp%lst,                              & ! IN
@@ -672,7 +670,7 @@ CONTAINS
           do nIndex = lsp%mynBeg, lsp%mynEnd, lsp%mynSkip
             if (mIndex .le. nIndex) then
 
-              ila_mpiglobal = gst_getnind(mIndex,lsp%gstID) + nIndex - mIndex
+              ila_mpiglobal = gst_getnind(lsp%gst,mIndex) + nIndex - mIndex
               ila_mpilocal  = lsp%ilaList_mpilocal(ila_mpiglobal)
               if (mIndex == 0) then
                 ! controlVector only contain real part for mIndex=0
@@ -779,8 +777,7 @@ CONTAINS
       sp_vhLoc(:,:,levIndex,:) = 0.d0 ! needed, not everything is set
 
       if (lsp%global) then
-        call gst_setID(lsp%gstID)
-        call gst_speree_kij_ad(sp_vhLoc(:,:,levIndex,:),ensAmplitude_oneLev(:,stepIndex,:,:))
+        call gst_speree_kij_ad(lsp%gst,sp_vhLoc(:,:,levIndex,:),ensAmplitude_oneLev(:,stepIndex,:,:))
       else
         kind = 'GridPointToSpectral'
         call lst_VarTransform(lsp%lst,                          & ! IN
@@ -852,7 +849,7 @@ CONTAINS
             do nIndex = lsp%mynBeg, lsp%mynEnd, lsp%mynSkip
               if (mIndex .le. nIndex) then
 
-                ila_mpiglobal = gst_getnind(mIndex,lsp%gstID) + nIndex - mIndex
+                ila_mpiglobal = gst_getnind(lsp%gst,mIndex) + nIndex - mIndex
                 ila_mpilocal  = lsp%ilaList_mpilocal(ila_mpiglobal)
                 if (mIndex == 0) then
                   ! controlVector only contain real part for mIndex=0
@@ -1012,7 +1009,7 @@ CONTAINS
                   if (mIndex.le.nIndex) then
 
                     ! figure out index into global control vector
-                    ila_mpiglobal = gst_getNIND(mIndex,lsp%gstID) + nIndex - mIndex
+                    ila_mpiglobal = gst_getNIND(lsp%gst,mIndex) + nIndex - mIndex
                     if (mIndex == 0) then
                       ! for mIndex=0 only real part
                       dimIndex_mpiglobal = ila_mpiglobal
@@ -1229,7 +1226,7 @@ CONTAINS
                   if (mIndex.le.nIndex) then
 
                     ! figure out index into global control vector
-                    ila_mpiglobal = gst_getNIND(mIndex,lsp%gstID) + nIndex - mIndex
+                    ila_mpiglobal = gst_getNIND(lsp%gst,mIndex) + nIndex - mIndex
                     if (mIndex == 0) then
                       ! for mIndex=0 only real part
                       dimIndex_mpiglobal = ila_mpiglobal
@@ -1471,7 +1468,7 @@ CONTAINS
                    if (mIndex.le.nIndex) then
 
                      ! figure out index into global control vector
-                     ila_mpiglobal = gst_getNIND(mIndex,lsp%gstID) + nIndex - mIndex
+                     ila_mpiglobal = gst_getNIND(lsp%gst,mIndex) + nIndex - mIndex
                      if (mIndex == 0) then
                        ! for mIndex=0 only real part
                        dimIndex_mpiglobal = ila_mpiglobal
@@ -1698,7 +1695,7 @@ CONTAINS
                    if (mIndex.le.nIndex) then
 
                      ! figure out index into global control vector
-                     ila_mpiglobal = gst_getNIND(mIndex,lsp%gstID) + nIndex - mIndex
+                     ila_mpiglobal = gst_getNIND(lsp%gst,mIndex) + nIndex - mIndex
                      if (mIndex == 0) then
                        ! for mIndex=0 only real part
                        dimIndex_mpiglobal = ila_mpiglobal

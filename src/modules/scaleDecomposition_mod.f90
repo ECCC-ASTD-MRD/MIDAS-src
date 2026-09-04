@@ -26,12 +26,12 @@ module scaleDecomposition_mod
 
   ! Public subroutines
   public :: scd_horizontal, scd_vertical
-  
+
 contains
 
   !--------------------------------------------------------------------------
   ! scd_horizontal
-  !-------------------------------------------------------------------------- 
+  !--------------------------------------------------------------------------
   subroutine scd_horizontal(ensembleStateVector, nEnsOverDimension, nHorizWaveBand, horizWaveBandPeaks, &
                             decompositionMode, filterResponseFunctionMode, &
                             horizWaveBandIndexSelected_opt, writeResponseFunction_opt)
@@ -72,10 +72,11 @@ contains
     character(len=*),  intent(in)    :: filterResponseFunctionMode ! 'SumToOne' or 'SquareSumToOne'
     integer, optional, intent(in)    :: horizWaveBandIndexSelected_opt ! Selected waveband when 'decompositionMode' = 'select'
     logical, optional, intent(in)    :: writeResponseFunction_opt ! Option to write filter response functions
-    
+
     ! Locals:
     type(struct_hco), pointer :: hco
     type(struct_vco), pointer :: vco
+    type(struct_gst) :: gstFilter
     integer :: nEns, nTrunc, horizWaveBandIndexSelected
     integer :: horizWaveBandIndex, memberindex, stepIndex, levIndex, latIndex, lonIndex
     integer :: ila_filter, p, nla_filter, nphase_filter
@@ -90,7 +91,7 @@ contains
     integer :: totwvnb, totwvnbMax
     integer :: myLonBeg, myLonEnd, myLatBeg, myLatEnd
     integer :: lonPerPE, latPerPE, lonPerPEmax, latPerPEmax
-    integer :: gstFilterID, mIndex, nIndex, mymBeg, mymEnd, mynBeg, mynEnd, mymSkip, mynSkip
+    integer :: mIndex, nIndex, mymBeg, mymEnd, mynBeg, mynEnd, mymSkip, mynSkip
     integer :: mymCount, mynCount
     integer :: horizWaveBandIndexStart, horizWaveBandIndexEnd
     integer :: horizWaveBandIndexLoopStart, horizWaveBandIndexLoopEnd, horizWaveBandIndexLoopDirection
@@ -115,9 +116,9 @@ contains
     else
       writeResponseFunction = .false.
     end if
-    
+
     nEns = ens_getNumMembers(ensembleStateVector(1))
-    
+
     hco => ens_getHco(ensembleStateVector(1))
     vco => ens_getVco(ensembleStateVector(1))
 
@@ -129,7 +130,7 @@ contains
     else
       horizWaveBandIndexSelected=-1
     end if
-    
+
     !
     !- Setup a spectral transform for filtering (nk = nEnsOverDimension)
     !
@@ -155,18 +156,17 @@ contains
       write(*,*) 'filter response function mode = ', trim(filterResponseFunctionMode)
       call rti_abort('scd_horizontal: unknown filter response function mode')
     end if
-    
+
     if (hco%global) then
       ! Global mode
-      gstFilterID = gst_setup(hco%ni,hco%nj,nTrunc,nEnsOverDimension)
-      if (mmpi_myid == 0) write(*,*) 'ben : returned value of gstFilterID = ',gstFilterID
+      call gst_setup(gstFilter,hco%ni,hco%nj,nTrunc,nEnsOverDimension)
 
-      nla_filter = gst_getNla(gstFilterID)
+      nla_filter = gst_getNla(gstFilter)
       nphase_filter = 2
 
       allocate(nIndex_vec(nla_filter))
-      call mmpi_setup_m(gst_getNtrunc(gstFilterID),mymBeg,mymEnd,mymSkip,mymCount)
-      call mmpi_setup_n(gst_getNtrunc(gstFilterID),mynBeg,mynEnd,mynSkip,mynCount)
+      call mmpi_setup_m(gst_getNtrunc(gstFilter),mymBeg,mymEnd,mymSkip,mymCount)
+      call mmpi_setup_n(gst_getNtrunc(gstFilter),mynBeg,mynEnd,mynSkip,mynCount)
       ila_filter = 0
       do mIndex = mymBeg, mymEnd, mymSkip
         do nIndex = mynBeg, mynEnd, mynSkip
@@ -195,13 +195,13 @@ contains
       horizWaveBandIndexEnd       = nHorizWaveBand
       horizWaveBandIndexLoopStart = horizWaveBandIndexEnd ! Start with the largest scales
       horizWaveBandIndexLoopEnd   = horizWaveBandIndexStart
-      horizWaveBandIndexLoopDirection = -1 
+      horizWaveBandIndexLoopDirection = -1
     else ! Select
       horizWaveBandIndexStart     = horizWaveBandIndexSelected
       horizWaveBandIndexEnd       = horizWaveBandIndexSelected
       horizWaveBandIndexLoopStart = horizWaveBandIndexStart
-      horizWaveBandIndexLoopEnd   = horizWaveBandIndexEnd 
-      horizWaveBandIndexLoopDirection = 1 
+      horizWaveBandIndexLoopEnd   = horizWaveBandIndexEnd
+      horizWaveBandIndexLoopDirection = 1
     end if
 
     allocate(ResponseFunction(nla_filter,horizWaveBandIndexStart:horizWaveBandIndexEnd))
@@ -228,7 +228,7 @@ contains
              scd_filterResponseFunction(totwvnb_r8,horizWaveBandIndex, horizWaveBandPeaks, &
                                         nHorizWaveBand)
         if (trim(filterResponseFunctionMode) == 'SquareSumToOne') then
-          responseFunction(ila_filter,horizWaveBandIndex) = sqrt(responseFunction(ila_filter,horizWaveBandIndex)) 
+          responseFunction(ila_filter,horizWaveBandIndex) = sqrt(responseFunction(ila_filter,horizWaveBandIndex))
         end if
 
         write(*,*) totwvnb_r8, ResponseFunction(ila_filter,horizWaveBandIndex)
@@ -236,7 +236,7 @@ contains
 
       ! For visualization only: Compute and output the response function for each integer total wave number
       if (writeResponseFunction .and. mmpi_myid == 0) then
-        
+
         write(wbnum,'(I2.2)') horizWaveBandIndex
         outfilename = "./ResponseFunction_"//wbnum//".txt"
         open (unit=99,file=outfilename,action="write",status="new")
@@ -257,7 +257,7 @@ contains
             write(99,'(I4,2X,F5.3)') totwvnb, temp_r8
           end if
         end do
-        
+
         close(unit=99)
       end if
 
@@ -269,7 +269,7 @@ contains
       do levIndex = 1, ens_getNumVarLev(ensembleStateVector(1)) ! Loop on variables and vertical levels
 
         ptr4d_r4 => ens_getOneLev_r4(ensembleStateVector(1),levIndex)
-          
+
         !- 1.2 GridPoint space -> Spectral Space
         !$OMP PARALLEL DO PRIVATE (latIndex)
         do latIndex = myLatBeg, myLatEnd
@@ -287,19 +287,19 @@ contains
         !$OMP END PARALLEL DO
         if (hco%global) then
           ! Global Mode
-          call gst_setID(gstFilterID) ! IN
-          call gst_reespe_kij(ensPertSP, & ! OUT
+          call gst_reespe_kij(gstFilter, & ! IN
+                              ensPertSP, & ! OUT
                               ensPertGD)   ! IN
         else
           ! LAM mode
           kind = 'GridPointToSpectral'
           call lst_VarTransform(lst_ben_filter,         & ! IN
                                 ensPertSP,              & ! OUT
-                                ensPertGD,              & ! IN 
+                                ensPertGD,              & ! IN
                                 kind, nEnsOverDimension ) ! IN
         end if
 
-        !- 1.3 Filtering and transformation back to grid point space 
+        !- 1.3 Filtering and transformation back to grid point space
         do horizWaveBandIndex = horizWaveBandIndexLoopStart, horizWaveBandIndexLoopEnd, horizWaveBandIndexLoopDirection
 
           ! Filtering
@@ -317,8 +317,8 @@ contains
           ! Spectral Space -> GridPoint space
           if (hco%global) then
             ! Global Mode
-            call gst_setID(gstFilterID) ! IN
-            call gst_speree_kij(ensPertSPfiltered, & ! IN
+            call gst_speree_kij(gstFilter,         & ! IN
+                                ensPertSPfiltered, & ! IN
                                 ensPertGD)           ! OUT
           else
             ! LAM mode
@@ -454,7 +454,7 @@ contains
     character(len=128) :: outfilename
     character(len=2)   :: wbnum
     character(len=4)   :: varNameForTransform
-    character(len=64)  :: TGhandling    
+    character(len=64)  :: TGhandling
     integer :: vertWaveBandIndexSelected
     integer :: nMode, nModeMax, modeIndex, modeBeg, modeEnd, mTrunc
     integer :: myLonBeg, myLonEnd, myLatBeg, myLatEnd
@@ -480,7 +480,7 @@ contains
         write(*,*) vertWaveBandIndex, vertWaveBandPeaks(vertWaveBandIndex)
       end do
     end if
-    
+
     !
     !- 1.  Setup some variables
     !
@@ -511,12 +511,12 @@ contains
       else
         mTrunc = vertWaveBandPeaks(vertWaveBandIndexSelected-1)
       end if
-      
+
       vertWaveBandIndexStart     = vertWaveBandIndexSelected
       vertWaveBandIndexEnd       = vertWaveBandIndexSelected
       vertWaveBandIndexLoopStart = vertWaveBandIndexStart
-      vertWaveBandIndexLoopEnd   = vertWaveBandIndexEnd 
-      vertWaveBandIndexLoopDirection = 1 
+      vertWaveBandIndexLoopEnd   = vertWaveBandIndexEnd
+      vertWaveBandIndexLoopDirection = 1
     else
       write(*,*)
       write(*,*) 'decomposition mode = ', trim(decompositionMode)
@@ -528,7 +528,7 @@ contains
       write(*,*) 'decomposition type = ', trim(decompositionType)
       call rti_abort('scd_vertical: unknown decomposition type')
     end if
-      
+
     nLev_M = ens_getNumLev(ensembleStateVector(1),'MM')
     nLev_T = ens_getNumLev(ensembleStateVector(1),'TH')
     nModeMax=max(nLev_M,nLev_T)
@@ -538,7 +538,7 @@ contains
     hco => ens_getHco(ensembleStateVector(1))
     call mmpi_setup_latbands(hco%nj, latPerPE, latPerPEmax, myLatBeg, myLatEnd)
     call mmpi_setup_lonbands(hco%ni, lonPerPE, lonPerPEmax, myLonBeg, myLonEnd)
-    
+
     !- Pre-compute the response function
     if (present(writeResponseFunction_opt)) then
       writeResponseFunction = writeResponseFunction_opt
@@ -554,13 +554,13 @@ contains
     allocate(responseFunction(nModeMax,vertWaveBandIndexStart:vertWaveBandIndexEnd))
 
     do vertWaveBandIndex = vertWaveBandIndexLoopStart, vertWaveBandIndexLoopEnd, vertWaveBandIndexLoopDirection
-      
+
       if (writeResponseFunction .and. mmpi_myid == 0) then
         write(wbnum,'(I2.2)') vertWaveBandIndex
         outfilename = "./vertResponseFunction_"//wbnum//".txt"
         open (unit=99,file=outfilename,action="write",status="new")
       end if
-      
+
       do modeIndex = 1, nModeMax
         responseFunction(modeIndex,vertWaveBandIndex) = &
              scd_filterResponseFunction(dble(modeIndex), vertWaveBandIndex, &
@@ -576,7 +576,7 @@ contains
       if (writeResponseFunction .and. mmpi_myid == 0) then
         close(unit=99)
       end if
-      
+
     end do
 
     !
@@ -621,7 +621,7 @@ contains
                         ens_getHco(ensembleStateVector(1)), ens_getVco(ensembleStateVector(1)), &
                         varNames_opt=varNamesList, datestamp_opt=tim_getDatestamp(),            &
                         mpi_local_opt=.true., mpi_distribution_opt='Tiles', dataKind_opt=8)
-      if (trim(decompositionType) == 'Covariances') then 
+      if (trim(decompositionType) == 'Covariances') then
         call ens_copyEnsMean(ensembleStateVectorForMean, & ! IN
                              gridStateVector_ensScaling)   ! OUT
       else
@@ -633,9 +633,9 @@ contains
 
     do memberIndex = 1, ens_getNumMembers(ensembleStateVector(1))
       call ens_copyMember(ensembleStateVector(1), gridStateVector_oneMember(1), memberIndex) ! extract all the vertical scales
-      
+
       do varIndex = 1, numVar
-        
+
         varNameForTransform = varNamesList(varIndex)
         expanded2dfield = .false.
         nullify(ptr4d_r8)
@@ -682,7 +682,7 @@ contains
           ptr4d_r8 => gridState4d
         end if
         nMode = nLev
-        
+
         if (allocated(vertModesState4d)) deallocate(vertModesState4d)
         allocate(vertModesState4d(myLonBeg:myLonEnd,myLatBeg:myLatEnd,nMode,numStep))
 
@@ -720,7 +720,7 @@ contains
           end if
 
           do stepIndex = 1, numStep ! Loop on ensemble time bin
-            
+
             !$OMP PARALLEL DO PRIVATE (modeIndex,latIndex,lonIndex)
             do modeIndex = modeBeg, modeEnd
               do latIndex = myLatBeg, myLatEnd
@@ -753,7 +753,7 @@ contains
           else if (isScalingNeeded(decompositionType,varNameForTransform)) then
               call ensPertScaling(ptr4d_r8, gridStateVector_ensScaling, varNameForTransform, 'unscale')
           end if
-          
+
         end do ! vertWaveBandIndex
       end do ! variables
 
@@ -771,7 +771,7 @@ contains
       else ! Select
         call ens_insertMember(ensembleStateVector(1), gridStateVector_oneMember(1), memberIndex)
       end if
- 
+
     end do ! memberIndex
 
     deallocate(vertModesState4dFiltered)
@@ -820,9 +820,9 @@ contains
       deallocate(bandSum)
 
     end if
-    
+
   end subroutine scd_vertical
-  
+
   !--------------------------------------------------------------------------
   ! scd_filterResponseFunction
   !--------------------------------------------------------------------------
@@ -908,7 +908,7 @@ contains
        !
        !                    response=1 |    ---
        !                               |   /
-       !                               |  / 
+       !                               |  /
        !                    response=0 |------------
        !waveBandPeaks(waveBandIndex+1) <-|  |-> waveBandPeaks(1)
        !
@@ -941,7 +941,7 @@ contains
     ! Arguments:
     character(len=*), intent(in)  :: decompositionType ! Covariances or Correlations
     character(len=*), intent(in)  :: varName           ! Variable name
- 
+
     ! Result:
     logical :: scalingNeeded ! Needed or not
 
@@ -952,9 +952,9 @@ contains
     else
       scalingNeeded = .false.
     end if
-    
+
   end function isScalingNeeded
-  
+
   !--------------------------------------------------------------------------
   ! ensPertScaling
   !--------------------------------------------------------------------------
@@ -980,7 +980,7 @@ contains
       write(*,*) 'ensPertScaling: mode selected = ', mode
       call rti_abort('ensPertScaling: mode can on be "scale" or "unscale"')
     end if
-    
+
     call gsv_getField(statevector_ensScaling,norm_ptr4d_r8,varName_opt=varName)
 
     nLev = gsv_getNumLevFromVarName(statevector_ensScaling, varName)
@@ -1003,7 +1003,7 @@ contains
 
             pert_ptr4d_r8(lonIndex,latIndex,levIndex,stepIndex) = pert_ptr4d_r8(lonIndex,latIndex,levIndex,stepIndex) * &
                                                                   factor
-            
+
           end do
         end do
       end do
@@ -1020,7 +1020,7 @@ contains
     ! :Purpose: ExtractvarName3d and insert the results in gridState4d
     !
     implicit none
-    
+
     ! Arguments:
     type(struct_gsv)    , intent(in)  :: statevector ! Gridded state containing full state of member
     real(8), allocatable, intent(out) :: gridState4d(:,:,:,:) ! Combined varName2d+varName3d gridded state
@@ -1050,9 +1050,9 @@ contains
       end do
     end do
     !$OMP END PARALLEL DO
-    
+
   end subroutine extract3d
-  
+
   !--------------------------------------------------------------------------
   ! expand2dTo3d
   !--------------------------------------------------------------------------
@@ -1063,7 +1063,7 @@ contains
     !           at the lower boundary
     !
     implicit none
-    
+
     ! Arguments:
     type(struct_gsv)    , intent(in)    :: statevector ! Gridded state: full state of an ensemble member
     real(8), allocatable, intent(inout) :: gridState4d(:,:,:,:) ! Combined varName2d and varName3d state
@@ -1083,15 +1083,15 @@ contains
     logical :: scalingNeeded
 
     scalingNeeded = isScalingNeeded(decompositionType,varName3d)
-    
+
     call gsv_getField(stateVector,var2d_ptr4d_r8,varName_opt=varName2d)
     call gsv_getField(stateVector,var3d_ptr4d_r8,varName_opt=varName3d)
-    
+
     if (scalingNeeded) then
       call gsv_getField(stateVector_ensScaling,norm_var2d_ptr4d_r8,varName_opt=varName2d)
       call gsv_getField(stateVector_ensScaling,norm_var3d_ptr4d_r8,varName_opt=varName3d)
     end if
-    
+
     nLev = gsv_getNumLevFromVarName(stateVector,varName3d)
 
     if (allocated(gridState4d)) deallocate(gridState4d)
@@ -1142,7 +1142,7 @@ contains
     ! :Purpose: Copy the first level field from gridState4d into the input stateVector
     !
     implicit none
-    
+
     ! Arguments:
     type(struct_gsv), intent(inout) :: statevector ! Gridded state vector contaning a vertical scale decomposed ensemble member
     integer,          intent(in)    :: nLev ! Number of vertical levels for the 3D temperature field
@@ -1150,7 +1150,7 @@ contains
     character(len=*), intent(in)    :: varName2d ! Variable name of the 2d field
     type(struct_gsv), intent(in)    :: statevector_ensScaling ! Gridded state vector contaning data for scaling/normalization
     character(len=*), intent(in)    :: decompositionType      ! Covariances or Correlations
-    
+
     ! Locals:
     real(8), pointer :: var2d_ptr4d_r8(:,:,:,:)
     real(8), pointer :: norm_var2d_ptr4d_r8(:,:,:,:)
@@ -1159,7 +1159,7 @@ contains
     logical :: scalingNeeded
 
     scalingNeeded = isScalingNeeded(decompositionType,varName2d)
-    
+
     call gsv_getField(stateVector,var2d_ptr4d_r8,varName_opt=varName2d)
 
     if (scalingNeeded) then
@@ -1206,7 +1206,7 @@ contains
     integer,          intent(in)    :: vertWaveBandIndexLoopEnd ! Last vertical waveband to treat
     integer,          intent(in)    :: vertWaveBandIndexLoopDirection ! Vertical wavebands treatment order
     integer,          intent(in)    :: nVertWaveBand ! Number of vertical wavebands
-    
+
     ! Locals:
     real(8), pointer :: TGfullPtr4d_r8(:,:,:,:)
     real(8), pointer :: TGdecompPtr4d_r8(:,:,:,:)
@@ -1256,5 +1256,5 @@ contains
     end if
 
   end subroutine adhocTGdecomposition
-  
+
 end module scaleDecomposition_mod
