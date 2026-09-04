@@ -180,7 +180,6 @@
   saturationCurve='Tetens_1930'
 /
  &NAMOBSFILES
-  ! testing renaming of UA obsfiles
-  appendPrefixFamily(1) = 'brpuantest', 'UA'
-  appendPrefixFamily(2) = 'brpuastest', 'UA'
+  ! testing renaming of GP obsfiles
+  appendPrefixFamily(1) = 'brpgptest', 'GP'
 /
