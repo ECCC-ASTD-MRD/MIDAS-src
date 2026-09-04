@@ -412,7 +412,7 @@ if [ "${MIDAS_COMPILE_HEADNODE_FRONTEND}" = true ]
 then
     ## compile directly on head node
     echo "    > ${__listing_frontend}"
-    make --jobs=${MIDAS_COMPILE_NCORES} ${__target} >  ${__listing_frontend} 2>&1 &
+    make --jobs=${MIDAS_COMPILE_NCORES} ${__target} > ${__listing_frontend} 2>&1 &
     __job_or_pid_frontend=$!
     echo "    ${MIDAS_COMPILE_FRONTEND} (headnode) compilation process id: ${__job_or_pid_frontend}"
 else
@@ -509,11 +509,11 @@ if [ -n "${__abs_exist_list}" ]; then
     typeset __status=0
     for __abs in ${__abs_exist_list}; do
         typeset __abs_installed=${MIDAS_COMPILE_DIR_MAIN}/${MIDAS_ABS_LEAFDIR}/$(basename $(abs_prefix ${__abs} -${__revstring}))
-        if [ ! -f  "${__abs_installed}" ]; then
+        if [ -f "${__abs_installed}" ]; then
+            echo "  ${__abs_installed} installed" >> .checkAbs
+        else
             echo "  <!> ${__abs_installed} not found"
             __status=1
-        else
-            echo "  ${__abs_installed} installed" >> .checkAbs
         fi
     done
     [ -f ".checkAbs" ] && ( cat .checkAbs >> ${__listing_frontend} && rm .checkAbs )

@@ -329,20 +329,30 @@ contains
 
     ! Set the number of vertical levels and allocate vco arrays
     vco%nlev_T = 0
-    nomvar_T = 'TH  '
+    nomvar_T = 'TT  '
     do jlev = 1, vgd_nlev_T
       ikey = fstinf(nultemplate, ni, nj, nk, -1 ,etiket, vgd_ip1_T(jlev), -1, -1, ' ', nomvar_T)
       if (ikey > 0) vco%nlev_T = vco%nlev_T + 1
     end do
     if (vco%nlev_T == 0) then
       if (mmpi_myid == 0 .and. .not. beSilent) then
-        write(*,*) 'vco_setupAtmFromFile: TH not found looking for TT to get nlev_T'
+        write(*,*) 'vco_setupAtmFromFile: TT not found looking for TH to get nlev_T'
       end if
-      nomvar_T = 'TT  '
+      nomvar_T = 'TH  '
       do jlev = 1, vgd_nlev_T
         ikey = fstinf(nultemplate, ni, nj, nk, -1 ,etiket, vgd_ip1_T(jlev), -1, -1, ' ', nomvar_T)
         if (ikey > 0) vco%nlev_T = vco%nlev_T + 1
       end do
+      if (vco%nlev_T > 0) then
+        ! Only found TH, which will soon be deprecated
+        write(*,*)
+        write(*,*) 'vco_setupAtmFromFile: WARNING WARNING WARNING!'
+        write(*,*) '======================================================'
+        write(*,*) 'THE TH VARIABLE SHOULD NO LONGER BE USED FOR DEFINING'
+        write(*,*) 'THERMODYNAMIC LEVELS. INSTEAD, PLEASE USE TT'
+        write(*,*) '======================================================'
+        write(*,*)
+      end if
     end if
     if (vco%nlev_T == 0 .and. .not. beSilent) then
       write(*,*)
@@ -359,21 +369,11 @@ contains
     end if
 
     vco%nlev_M = 0
-    nomvar_M = 'MM  '
+    nomvar_M = 'UU  '
     do jlev = 1, vgd_nlev_M
       ikey = fstinf(nultemplate, ni, nj, nk, -1 ,etiket, vgd_ip1_M(jlev), -1, -1, ' ', nomvar_M)
       if (ikey > 0) vco%nlev_M = vco%nlev_M + 1
     end do
-    if (vco%nlev_M == 0) then
-      if (mmpi_myid == 0 .and. .not. beSilent) then
-        write(*,*) 'vco_setupAtmFromFile: MM not found looking for UU to get nlev_M'
-      end if
-      nomvar_M = 'UU  '
-      do jlev = 1, vgd_nlev_M
-        ikey = fstinf(nultemplate, ni, nj, nk, -1 ,etiket, vgd_ip1_M(jlev), -1, -1, ' ', nomvar_M)
-        if (ikey > 0) vco%nlev_M = vco%nlev_M + 1
-      end do
-    end if
     if (vco%nlev_M == 0) then
       if (mmpi_myid == 0 .and. .not. beSilent) then
         write(*,*) 'vco_setupAtmFromFile: UU not found looking for PP to get nlev_M'
@@ -383,6 +383,26 @@ contains
         ikey = fstinf(nultemplate, ni, nj, nk, -1 ,etiket, vgd_ip1_M(jlev), -1, -1, ' ', nomvar_M)
         if (ikey > 0) vco%nlev_M = vco%nlev_M + 1
       end do
+    end if
+    if (vco%nlev_M == 0) then
+      if (mmpi_myid == 0 .and. .not. beSilent) then
+        write(*,*) 'vco_setupAtmFromFile: PP not found looking for MM to get nlev_M'
+      end if
+      nomvar_M = 'MM  '
+      do jlev = 1, vgd_nlev_M
+        ikey = fstinf(nultemplate, ni, nj, nk, -1 ,etiket, vgd_ip1_M(jlev), -1, -1, ' ', nomvar_M)
+        if (ikey > 0) vco%nlev_M = vco%nlev_M + 1
+      end do
+      if (vco%nlev_M > 0) then
+        ! Only found MM, which will soon be deprecated
+        write(*,*)
+        write(*,*) 'vco_setupAtmFromFile: WARNING WARNING WARNING!'
+        write(*,*) '======================================================'
+        write(*,*) 'THE MM VARIABLE SHOULD NO LONGER BE USED FOR DEFINING'
+        write(*,*) 'MOMENTUM LEVELS. INSTEAD, PLEASE USE UU'
+        write(*,*) '======================================================'
+        write(*,*)
+      end if
     end if
     if (vco%nlev_M == 0 .and. .not. beSilent) then
       write(*,*)

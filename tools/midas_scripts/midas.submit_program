@@ -325,7 +325,7 @@ echo "   ${scriptDirectory}/midas.launch_program --npex ${npex} --npey ${npey} $
 echo
 echo for the latest executable used by 'run.tsk' or
 echo
-echo "   ${scriptDirectory}/launch_program --npex ${npex} --npey ${npey} /path/to/midas-bld/midas_abs/midas-\\\${pgm}_\\\${plat}_\\\${version}_\\\${commit}_\\\${M}.Abs"
+echo "   ${scriptDirectory}/midas.launch_program --npex ${npex} --npey ${npey} /path/to/midas-bld/midas_abs/midas-\\\${pgm}_\\\${plat}_\\\${version}_\\\${commit}_\\\${M}.Abs"
 echo
 echo for any executable of the midas program used in this test.
 EOF

@@ -1080,7 +1080,6 @@ contains
     ! Locals:
     integer  :: bodyIndex, headerIndex, bodyIndexStart, bodyIndexEnd
     integer  :: bufrCode
-    real(pre_obsReal), parameter :: ESmax = 30.0
     real(pre_obsReal) :: gz, obsValue
 
     do headerIndex = headerIndexStart, headerIndexEnd
@@ -1095,7 +1094,9 @@ contains
         select case(bufrCode)
         case(bufr_nees, bufr_ness)
           obsValue = obs_bodyElem_r(obsSpaceData, OBS_VAR, bodyIndex)
-          if (obsValue > ESmax) obsValue = ESmax
+          if (obsValue > real(MPC_MAXIMUM_ES_R8,pre_obsReal)) then
+            obsValue = real(MPC_MAXIMUM_ES_R8,pre_obsReal)
+          end if
           call obs_bodySet_r(obsSpaceData, OBS_VAR, bodyIndex, obsValue)
         case(bufr_negz)
           obsValue = obs_bodyElem_r(obsSpaceData,OBS_VAR, bodyIndex)

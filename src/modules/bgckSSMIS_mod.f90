@@ -2982,7 +2982,7 @@ contains
     !###############################################################################
 
     ! If data were not checked because all had the flag bit 7 ON, then set all percentage statistics to 0.
-    if ( statsInovQcFlags(11) == statsInovQcFlags(2) ) then
+    if ( statsInovQcFlags(11) == statsInovQcFlags(2) + statsInovQcFlags(10) ) then
       percentInovQcFlags(:) = 0.0
     else
       do indexFlags = 1,9

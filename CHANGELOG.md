@@ -36,6 +36,28 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
  * (Nothing yet)
 
+## [4.2.1]
+
+### Added
+
+ * Implementation of the distance-dependent thinning for all radiances (#1085 and !1126)
+ * Added the program `midas-isbaPseudo` (#1184 and !1106)
+
+### Changed
+
+ * Try to use UU/TT first for defining MM/TH levels (#1151 and !1129)
+ * Unify the distant-dependent thinning subroutines for radiances (#1203 and !1128)
+ * Adapted `ovt_adjusthumgz` to use `MPC_MAXIMUM_ES_R8` instead of a local variable (#1191 and !1116)
+
+### Fixed
+
+ * The tests running in the CI now have no problem finding the
+   programs of the previous build step (#1202 and !1120)
+ * Avoid a division by zero in routine `ssbg_bgCheckSSMIS` (#1201 and !1118)
+ * Fixed the script 'midas.version-find_most_recent_reachable_tag'
+   which was not finding the correct version identificator once in a
+   while (#1198 and !1117)
+
 ## [4.2.0]
 
 ### Added
@@ -128,6 +150,12 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
  * Fix filtering all-sky obs before bias correction computation (#1044 and !946)
    * `channelsUsingClw` namelist variable is added to `NAMTOV`. Minor impact on results when using `bcs_filterObs` in `genCoeff`.
  * Fixed preparation of the constituent obs operators with averaging kernels (#1039 and !950)
+
+## [4.1.7]
+
+### Added
+
+ * Add AMSR3 and Sentinel SST observations support (#1196 and !1113)
 
 ## [4.1.6]
 
@@ -479,6 +507,12 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
  * Place the compiled object before the libraries when linking the final absolute (#854 and !766)
  * Fixed directory creation bug in midas.launch (#860 and !767)
  * Introduced some missing `deallocates` to reduce memory usage of 4D-EnVar (#845 and !759)
+
+## [3.10.5]
+
+### Added
+
+ * Addition of AMSR3 for the sea ice concentration analysis (#1200 and !1119)
 
 ## [3.10.4]
 
@@ -1725,8 +1759,10 @@ network.
 Some other `v_2.2.*` subsequent versions have been published but we
 are not documenting them here.
 
-[Unreleased]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.2.0...rttov14
-[4.2.0]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.1.6...v_4.2.0
+[Unreleased]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.2.1...rttov14
+[4.2.1]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.2.0...v_4.2.1
+[4.2.0]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.1.7...v_4.2.0
+[4.1.7]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.1.6...v_4.1.7
 [4.1.6]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.1.5...v_4.1.6
 [4.1.5]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.1.4...v_4.1.5
 [4.1.4]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.1.3...v_4.1.4
@@ -1738,7 +1774,8 @@ are not documenting them here.
 [4.0.3]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.0.2...v_4.0.3
 [4.0.2]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.0.1...v_4.0.2
 [4.0.1]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.0.0...v_4.0.1
-[4.0.0]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.10.4...v_4.0.0
+[4.0.0]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.10.5...v_4.0.0
+[3.10.5]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.10.4...v_3.10.5
 [3.10.4]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.10.3...v_3.10.4
 [3.10.3]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.10.2...v_3.10.3
 [3.10.2]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.10.1...v_3.10.2
