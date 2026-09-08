@@ -63,10 +63,10 @@ module obsFiles_mod
   character(len=familyTypeLen)     :: obsf_familyTypeMpiUniqueList(maxNumObsfiles)
   character(len=fileTypeLen)       :: obsf_fileTypeMpiUniqueList(maxNumObsfiles)
 
-  type obsPrefixFamily
-    character(len=20) :: prefix
+  type struct_obsFilenameFamily
+    character(len=20) :: basename
     character(len=2)  :: family
-  end type obsPrefixFamily
+  end type struct_obsFilenameFamily
 contains
 
   !--------------------------------------------------------------------------
@@ -482,25 +482,25 @@ contains
   !--------------------------------------------------------------------------
   subroutine obsf_setupFileNames()
     !
-    ! :Purpose: Associate observation prefix containing type and platform to a
-    !           its observation family.
+    ! :Purpose: Associate observation base filename containing type and platform
+    !           to a its observation family.
     !
     !           Prefixes and families can be added through the namelist
     !           section `namObsFiles` following this format:
     !           ```
     !            &namObsFiles
-    !           !#                       prefix               family
-    !           appendPrefixFamily(1) = 'newobs1',            'TO'
-    !           appendPrefixFamily(2) = 'newobs2',            'UA'
-    !           appendPrefixFamily(3) = 'newobs3',            'SW'
+    !           !#                       basename             family
+    !           appendFilenameFamily(1) = 'newobs1',            'TO'
+    !           appendFilenameFamily(2) = 'newobs2',            'UA'
+    !           appendFilenameFamily(3) = 'newobs3',            'SW'
     !           /
     !           ```
     !
     implicit none
 
     ! Locals:
-    type(obsPrefixFamily)             :: arrayPrefixFamily(maxNumObsfiles)
-    type(obsPrefixFamily)             :: appendPrefixFamily(maxNumAppendObsfiles)
+    type(struct_obsFilenameFamily)             :: arrayFilenameFamily(maxNumObsfiles)
+    type(struct_obsFilenameFamily)             :: appendFilenameFamily(maxNumAppendObsfiles)
     character(len=4)                  :: myIdxStr, myIdyStr
     character(len=256)                :: obsDirectory
     character(len=maxLengthFilename)  :: fileName, baseFileName  ! the length should be more than
@@ -511,280 +511,280 @@ contains
     character(len=ram_fullPathLength) :: fileNamefull
     logical :: fileExists
     integer :: fileIndex, ierr, numEntries, numToAppend
-    namelist /namObsFiles/ appendPrefixFamily
+    namelist /namObsFiles/ appendFilenameFamily
 
     write(myIdyStr,'(I4.4)') (mmpi_myidy + 1)
     write(myIdxStr,'(I4.4)') (mmpi_myidx + 1)
     obsf_myIdExt  = trim(myIdxStr) // '_' // trim(myIdyStr)
 
     ! Default values
-    arrayPrefixFamily(:)  = obsPrefixFamily(prefix=''                  ,family='')
+    arrayFilenameFamily(:)  = struct_obsFilenameFamily(basename=''                  ,family='')
     numEntries = 1
-    arrayPrefixFamily(numEntries)  = obsPrefixFamily(prefix='brptov'            ,family='TO')
+    arrayFilenameFamily(numEntries)  = struct_obsFilenameFamily(basename='brptov'            ,family='TO')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries)  = obsPrefixFamily(prefix='obstov'            ,family='TO')
+    arrayFilenameFamily(numEntries)  = struct_obsFilenameFamily(basename='obstov'            ,family='TO')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries)  = obsPrefixFamily(prefix='brpssmis'          ,family='TO')
+    arrayFilenameFamily(numEntries)  = struct_obsFilenameFamily(basename='brpssmis'          ,family='TO')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries)  = obsPrefixFamily(prefix='obsssmis'          ,family='TO')
+    arrayFilenameFamily(numEntries)  = struct_obsFilenameFamily(basename='obsssmis'          ,family='TO')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries)  = obsPrefixFamily(prefix='brpairs'           ,family='TO')
+    arrayFilenameFamily(numEntries)  = struct_obsFilenameFamily(basename='brpairs'           ,family='TO')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries)  = obsPrefixFamily(prefix='obsairs'           ,family='TO')
+    arrayFilenameFamily(numEntries)  = struct_obsFilenameFamily(basename='obsairs'           ,family='TO')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries)  = obsPrefixFamily(prefix='brpto_amsua'       ,family='TO')
+    arrayFilenameFamily(numEntries)  = struct_obsFilenameFamily(basename='brpto_amsua'       ,family='TO')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries)  = obsPrefixFamily(prefix='obsto_amsua'       ,family='TO')
+    arrayFilenameFamily(numEntries)  = struct_obsFilenameFamily(basename='obsto_amsua'       ,family='TO')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries)  = obsPrefixFamily(prefix='brpto_amsua_allsky',family='TO')
+    arrayFilenameFamily(numEntries)  = struct_obsFilenameFamily(basename='brpto_amsua_allsky',family='TO')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsto_amsua_allsky',family='TO')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obsto_amsua_allsky',family='TO')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpto_amsub'       ,family='TO')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='brpto_amsub'       ,family='TO')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsto_amsub'       ,family='TO')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obsto_amsub'       ,family='TO')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpto_amsub_allsky',family='TO')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='brpto_amsub_allsky',family='TO')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsto_amsub_allsky',family='TO')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obsto_amsub_allsky',family='TO')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpcsr'            ,family='TO')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='brpcsr'            ,family='TO')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obscsr'            ,family='TO')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obscsr'            ,family='TO')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpiasi'           ,family='TO')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='brpiasi'           ,family='TO')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsiasi'           ,family='TO')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obsiasi'           ,family='TO')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpatms'           ,family='TO')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='brpatms'           ,family='TO')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsatms'           ,family='TO')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obsatms'           ,family='TO')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpatms_allsky'    ,family='TO')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='brpatms_allsky'    ,family='TO')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsatms_allsky'    ,family='TO')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obsatms_allsky'    ,family='TO')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpcris'           ,family='TO')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='brpcris'           ,family='TO')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obscris'           ,family='TO')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obscris'           ,family='TO')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpcrisfsr'        ,family='TO')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='brpcrisfsr'        ,family='TO')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obscrisfsr'        ,family='TO')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obscrisfsr'        ,family='TO')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpcrisfsr1'       ,family='TO')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='brpcrisfsr1'       ,family='TO')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obscrisfsr1'       ,family='TO')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obscrisfsr1'       ,family='TO')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpcrisfsr2'       ,family='TO')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='brpcrisfsr2'       ,family='TO')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obscrisfsr2'       ,family='TO')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obscrisfsr2'       ,family='TO')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpcrisfsr3'       ,family='TO')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='brpcrisfsr3'       ,family='TO')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obscrisfsr3'       ,family='TO')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obscrisfsr3'       ,family='TO')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpcrisfsr4'       ,family='TO')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='brpcrisfsr4'       ,family='TO')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obscrisfsr4'       ,family='TO')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obscrisfsr4'       ,family='TO')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsmwhs2'          ,family='TO')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obsmwhs2'          ,family='TO')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpmwhs2'          ,family='TO')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='brpmwhs2'          ,family='TO')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpuan'            ,family='UA')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='brpuan'            ,family='UA')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpuas'            ,family='UA')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='brpuas'            ,family='UA')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpai'             ,family='AI')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='brpai'             ,family='AI')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpain'            ,family='AI')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='brpain'            ,family='AI')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpais'            ,family='AI')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='brpais'            ,family='AI')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpaie'            ,family='AI')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='brpaie'            ,family='AI')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpaiw'            ,family='AI')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='brpaiw'            ,family='AI')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpsfc'            ,family='SF')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='brpsfc'            ,family='SF')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpsf'             ,family='SF')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='brpsf'             ,family='SF')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpsw'             ,family='SW')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='brpsw'             ,family='SW')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpswgoes9'        ,family='SW')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='brpswgoes9'        ,family='SW')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpswgoese'        ,family='SW')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='brpswgoese'        ,family='SW')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpswgoesw'        ,family='SW')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='brpswgoesw'        ,family='SW')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpswmodis'        ,family='SW')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='brpswmodis'        ,family='SW')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpswmtsate'       ,family='SW')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='brpswmtsate'       ,family='SW')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpswmtsatw'       ,family='SW')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='brpswmtsatw'       ,family='SW')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpgo'             ,family='GO')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='brpgo'             ,family='GO')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpsc'             ,family='SC')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='brpsc'             ,family='SC')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brppr'             ,family='PR')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='brppr'             ,family='PR')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpro'             ,family='RO')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='brpro'             ,family='RO')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brphum'            ,family='HU')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='brphum'            ,family='HU')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpsat'            ,family='ST')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='brpsat'            ,family='ST')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpssm'            ,family='MI')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='brpssm'            ,family='MI')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpgp'             ,family='GP')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='brpgp'             ,family='GP')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpch'             ,family='CH')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='brpch'             ,family='CH')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='brpua'             ,family='UA')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='brpua'             ,family='UA')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsua'             ,family='UA')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obsua'             ,family='UA')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsuan'            ,family='UA')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obsuan'            ,family='UA')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsuas'            ,family='UA')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obsuas'            ,family='UA')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsai'             ,family='AI')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obsai'             ,family='AI')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsain'            ,family='AI')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obsain'            ,family='AI')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsais'            ,family='AI')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obsais'            ,family='AI')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsaie'            ,family='AI')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obsaie'            ,family='AI')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsaiw'            ,family='AI')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obsaiw'            ,family='AI')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obssfc'            ,family='SF')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obssfc'            ,family='SF')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obssf'             ,family='SF')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obssf'             ,family='SF')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obssw'             ,family='SW')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obssw'             ,family='SW')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsswgoes9'        ,family='SW')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obsswgoes9'        ,family='SW')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsswgoese'        ,family='SW')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obsswgoese'        ,family='SW')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsswgoesw'        ,family='SW')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obsswgoesw'        ,family='SW')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsswmodis'        ,family='SW')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obsswmodis'        ,family='SW')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsswmtsate'       ,family='SW')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obsswmtsate'       ,family='SW')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsswmtsatw'       ,family='SW')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obsswmtsatw'       ,family='SW')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsgo'             ,family='GO')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obsgo'             ,family='GO')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obssc'             ,family='SC')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obssc'             ,family='SC')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obspr'             ,family='PR')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obspr'             ,family='PR')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsro'             ,family='RO')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obsro'             ,family='RO')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obshum'            ,family='HU')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obshum'            ,family='HU')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obssat'            ,family='ST')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obssat'            ,family='ST')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsssm'            ,family='MI')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obsssm'            ,family='MI')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsgp'             ,family='GP')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obsgp'             ,family='GP')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsch'             ,family='CH')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obsch'             ,family='CH')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsgl_ssmi'        ,family='GL')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obsgl_ssmi'        ,family='GL')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsgl_ssmis'       ,family='GL')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obsgl_ssmis'       ,family='GL')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsgl_amsr2'       ,family='GL')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obsgl_amsr2'       ,family='GL')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsgl_ascat'       ,family='GL')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obsgl_ascat'       ,family='GL')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsgl_avhrr'       ,family='GL')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obsgl_avhrr'       ,family='GL')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsgl_cisA'        ,family='GL')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obsgl_cisA'        ,family='GL')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsgl_cisI'        ,family='GL')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obsgl_cisI'        ,family='GL')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsgl_cisL'        ,family='GL')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obsgl_cisL'        ,family='GL')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsgl_cisR'        ,family='GL')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obsgl_cisR'        ,family='GL')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='cmaheader'         ,family='XX')  ! dummy family type for CMA, since it contains all families
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='cmaheader'         ,family='XX')  ! dummy family type for CMA, since it contains all families
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries) = obsPrefixFamily(prefix='obsal'             ,family='AL')
+    arrayFilenameFamily(numEntries) = struct_obsFilenameFamily(basename='obsal'             ,family='AL')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsradar'          ,family='RA')
+    arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obsradar'          ,family='RA')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obshydro'          ,family='HY')
+    arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obshydro'          ,family='HY')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obssarwinds'       ,family='SF')
+    arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obssarwinds'       ,family='SF')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsgl_rcm'         ,family='GL')
+    arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obsgl_rcm'         ,family='GL')
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsos_insitu'      ,family='OS') ! All In-situ SST for G6
+    arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obsos_insitu'      ,family='OS') ! All In-situ SST for G6
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsos_avhrr'       ,family='OS') ! AVHRR SST
+    arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obsos_avhrr'       ,family='OS') ! AVHRR SST
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsos_amsr2'       ,family='OS') ! AMSR2 SST
+    arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obsos_amsr2'       ,family='OS') ! AMSR2 SST
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsos_amsr3'       ,family='OS') ! AMSR3 SST
+    arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obsos_amsr3'       ,family='OS') ! AMSR3 SST
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsos_viirs'       ,family='OS') ! VIIRS SST
+    arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obsos_viirs'       ,family='OS') ! VIIRS SST
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsos_pseudo'      ,family='OS') ! Pseudo foundation SST
+    arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obsos_pseudo'      ,family='OS') ! Pseudo foundation SST
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsos_slstr'       ,family='OS') ! Sea and Land Surface Temperature Radiometer (SLSTR) SST
+    arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obsos_slstr'       ,family='OS') ! Sea and Land Surface Temperature Radiometer (SLSTR) SST
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsos_CO_PR_CT'    ,family='OS') ! Copernicus CORA 'PR': vertical profile, 'CT': CTD
+    arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obsos_CO_PR_CT'    ,family='OS') ! Copernicus CORA 'PR': vertical profile, 'CT': CTD
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsos_CO_PR_GL'    ,family='OS') ! Copernicus CORA 'PR': vertical profile, 'GL': Gliders
+    arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obsos_CO_PR_GL'    ,family='OS') ! Copernicus CORA 'PR': vertical profile, 'GL': Gliders
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsos_CO_PR_ML'    ,family='OS') ! Copernicus CORA 'PR': vertical profile, 'ML': Mini loggers for fishery observations
+    arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obsos_CO_PR_ML'    ,family='OS') ! Copernicus CORA 'PR': vertical profile, 'ML': Mini loggers for fishery observations
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsos_CO_PR_PF'    ,family='OS') ! Copernicus CORA 'PR': vertical profile, 'PF': Argo profiles
+    arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obsos_CO_PR_PF'    ,family='OS') ! Copernicus CORA 'PR': vertical profile, 'PF': Argo profiles
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsos_CO_PR_SM'    ,family='OS') ! Copernicus CORA 'PR': vertical profile, 'SM': Sea mammals
+    arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obsos_CO_PR_SM'    ,family='OS') ! Copernicus CORA 'PR': vertical profile, 'SM': Sea mammals
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsos_CO_PR_TX'    ,family='OS') ! Copernicus CORA 'PR': vertical profile, 'TX': Thermistor chain data
+    arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obsos_CO_PR_TX'    ,family='OS') ! Copernicus CORA 'PR': vertical profile, 'TX': Thermistor chain data
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsos_CO_PR_XB'    ,family='OS') ! Copernicus CORA 'PR': vertical profile, 'XB': XBT, XCTD or MBT profiles
+    arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obsos_CO_PR_XB'    ,family='OS') ! Copernicus CORA 'PR': vertical profile, 'XB': XBT, XCTD or MBT profiles
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsos_CO_TS_DB'    ,family='OS') ! Copernicus CORA 'TS': time series     , 'DB': Drifter buoys
+    arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obsos_CO_TS_DB'    ,family='OS') ! Copernicus CORA 'TS': time series     , 'DB': Drifter buoys
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsos_CO_TS_FB'    ,family='OS') ! Copernicus CORA 'TS': time series     , 'FB': Ferry boxes
+    arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obsos_CO_TS_FB'    ,family='OS') ! Copernicus CORA 'TS': time series     , 'FB': Ferry boxes
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsos_CO_TS_MO'    ,family='OS') ! Copernicus CORA 'TS': time series     , 'MO': Moorings
+    arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obsos_CO_TS_MO'    ,family='OS') ! Copernicus CORA 'TS': time series     , 'MO': Moorings
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsos_CO_TS_TG'    ,family='OS') ! Copernicus CORA 'TS': time series     , 'TG': Tide gauges
+    arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obsos_CO_TS_TG'    ,family='OS') ! Copernicus CORA 'TS': time series     , 'TG': Tide gauges
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsos_CO_TS_TS'    ,family='OS') ! Copernicus CORA 'TS': time series     , 'TS': Ship underway data, thermosalinograph
+    arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obsos_CO_TS_TS'    ,family='OS') ! Copernicus CORA 'TS': time series     , 'TS': Ship underway data, thermosalinograph
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obssh_al_l3'       ,family='SH') ! Altimetry Saral/AltiKa
+    arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obssh_al_l3'       ,family='SH') ! Altimetry Saral/AltiKa
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obssh_c2n_l3'      ,family='SH') ! Altimetry Criosat-2
+    arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obssh_c2n_l3'      ,family='SH') ! Altimetry Criosat-2
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obssh_j3_l3'       ,family='SH') ! Altimetry Jason-3
+    arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obssh_j3_l3'       ,family='SH') ! Altimetry Jason-3
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obssh_s3a_l3'      ,family='SH') ! Altimetry Sentinel-3A
+    arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obssh_s3a_l3'      ,family='SH') ! Altimetry Sentinel-3A
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obssh_s3b_l3'      ,family='SH') ! Altimetry Sentinel-3B
+    arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obssh_s3b_l3'      ,family='SH') ! Altimetry Sentinel-3B
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsgl_smos'        ,family='GL') ! Sea ice thickness
+    arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obsgl_smos'        ,family='GL') ! Sea ice thickness
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsgl_smap'        ,family='GL') ! Sea ice thickness
+    arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obsgl_smap'        ,family='GL') ! Sea ice thickness
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsgl_cryosat'     ,family='GL') ! Sea ice thickness
+    arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obsgl_cryosat'     ,family='GL') ! Sea ice thickness
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsgl_icesat'      ,family='GL') ! Sea ice thickness
+    arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obsgl_icesat'      ,family='GL') ! Sea ice thickness
     numEntries = numEntries + 1
-    arrayPrefixFamily(numEntries)= obsPrefixFamily(prefix='obsgl_amsr3'       ,family='GL') ! Sea ice thickness
+    arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obsgl_amsr3'       ,family='GL') ! Sea ice thickness
 
-    appendPrefixFamily(:)  = obsPrefixFamily(prefix='',family='')
+    appendFilenameFamily(:)  = struct_obsFilenameFamily(basename='',family='')
     numToAppend = 0
     call rti_tmg_start(181,'low-level--readNML')
     read(utl_flnml, nml=namObsFiles, iostat=ierr)
@@ -794,25 +794,26 @@ contains
     else
       ! count the number of elements
       do fileIndex = 1, maxNumObsfiles
-        if (appendPrefixFamily(fileIndex)%prefix /= '') then
+        if (appendFilenameFamily(fileIndex)%basename /= '') then
           numToAppend = numToAppend + 1
         else
           exit
         end if
       end do
-      if (numToAppend + numEntries > maxNumObsfiles) &
+      if (numToAppend + numEntries > maxNumObsfiles) then
         call rti_abort('obsf_setupFileNames: too much entries to append!')
+      end if
       ! 2nd pass to append entries
       do fileIndex = 1, numToAppend
-        arrayPrefixFamily(numEntries + fileIndex) = appendPrefixFamily(fileIndex)
+        arrayFilenameFamily(numEntries + fileIndex) = appendFilenameFamily(fileIndex)
       end do
     end if
     call rti_tmg_stop(181)
-    call msg('obsf_setupFileNames', 'Observation files prefixes and families:', mpiAll_opt=.false.)
+    call msg('obsf_setupFileNames', 'Observation files basenames and families:', mpiAll_opt=.false.)
     if (mmpi_myid == 0) then
       do fileIndex = 1, numEntries + numToAppend
-        write(*,'(4X,A18,I3,A4,A20,2X,A2)') 'arrayPrefixFamily(',fileIndex, ') = ', &
-          arrayPrefixFamily(fileIndex)%prefix, arrayPrefixFamily(fileIndex)%family
+        write(*,'(4X,A18,I3,A4,A20,2X,A2)') 'arrayFilenameFamily(',fileIndex, ') = ', &
+          arrayFilenameFamily(fileIndex)%basename, arrayFilenameFamily(fileIndex)%family
       end do
     end if
 
@@ -825,9 +826,9 @@ contains
 
     do fileIndex = 1, maxNumObsfiles
 
-      if(arrayPrefixFamily(fileIndex)%prefix == '') exit
+      if(arrayFilenameFamily(fileIndex)%basename == '') exit
 
-      baseFileName = trim(obsDirectory) // '/' // trim(arrayPrefixFamily(fileIndex)%prefix)
+      baseFileName = trim(obsDirectory) // '/' // trim(arrayFilenameFamily(fileIndex)%basename)
       fileName = trim(baseFileName) // '_' // trim(obsf_myIdExt)
       fileNameFull = ram_fullWorkingPath(fileName,noAbort_opt=.true.)
       inquire(file=trim(fileNameFull),exist=fileExists)
@@ -842,7 +843,7 @@ contains
         obsf_nfiles=obsf_nfiles + 1
         baseFileNameList(obsf_nfiles) = trim(baseFileName)
         obsf_fileName(obsf_nfiles) = fileNameFull
-        obsf_familyType(obsf_nfiles) = arrayPrefixFamily(fileIndex)%family
+        obsf_familyType(obsf_nfiles) = arrayFilenameFamily(fileIndex)%family
 
         call obsf_determineSplitFileType(obsFileType,fileNameFull)
         fileTypeList(obsf_nfiles) = obsFileType

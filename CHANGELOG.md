@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Added
 
- * Allow obs prefix and family to be defined through a namelist variable (#1197 and !1125)
+ * Allow additional obs file names and families to be defined through namelist (#1197 and !1125)
 
 ### Changed
 

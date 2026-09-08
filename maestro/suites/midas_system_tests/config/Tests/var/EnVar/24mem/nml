@@ -181,5 +181,5 @@
 /
  &NAMOBSFILES
   ! testing renaming of GP obsfiles
-  appendPrefixFamily(1) = 'brpgptest', 'GP'
+  appendFilenameFamily(1) = 'brpgptest', 'GP'
 /
