@@ -179,3 +179,7 @@
  &NAMPHY
   saturationCurve='Tetens_1930'
 /
+ &NAMOBSFILES
+  ! testing renaming of GP obsfiles
+  appendFilenameFamily(1) = 'brpgptest', 'GP'
+/
