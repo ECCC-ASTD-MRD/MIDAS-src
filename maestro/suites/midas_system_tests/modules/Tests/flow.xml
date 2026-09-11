@@ -229,6 +229,11 @@
       <SUBMITS sub_name="UnitTest"/>
       <MODULE  name="UnitTest"/>
     </FAMILY>
+    <SUBMITS sub_name="BgckAmsua_sqlite"/>
+    <FAMILY  name="BgckAmsua_sqlite">
+      <SUBMITS sub_name="UnitTest"/>
+      <MODULE  name="UnitTest"/>
+    </FAMILY>
     <SUBMITS sub_name="BgckAmsua-gem-h"/>
     <FAMILY  name="BgckAmsua-gem-h">
       <SUBMITS sub_name="gem-p"/>
