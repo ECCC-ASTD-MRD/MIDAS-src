@@ -621,7 +621,7 @@ contains
     terrainTypeIndice = obs_headElem_i(obsSpaceData, OBS_TTYP, headerIndex)
 
     ! If terrain type is missing, set it to -1 for the QC programs
-    if (terrainTypeIndice == 99) terrainTypeIndice = mwbg_intMissing
+    if (terrainTypeIndice == 99 .or. terrainTypeIndice == MPC_missingValue_INT) terrainTypeIndice = mwbg_intMissing
 
     bodyIndexBeg = obs_headElem_i(obsSpaceData, OBS_RLN, headerIndex)
     bodyIndexEnd = bodyIndexBeg + obs_headElem_i(obsSpaceData, OBS_NLV, headerIndex) - 1
@@ -2403,7 +2403,7 @@ contains
           write(*,'(" CHANNEL",t10,"|",105("-"))')
           write(*,'(t10,"|",16i7)') (JI,JI=1,mwbg_maxNumTest)
           write(*,'(1x,"--------|",105("-"))')
-          do JJ = 1, actualNumChannel
+          do JJ = 1+tvs_channelOffset(sensorIndex), actualNumChannel+tvs_channelOffset(sensorIndex) 
              write(*,'(3X,I2,t10,"|",16I7)') JJ,(rejectionCodArray(JI,JJ,JK), &
                                       JI=1,mwbg_maxNumTest)
           end do
@@ -6235,7 +6235,7 @@ contains
     logical,          intent(in)    :: waterobs         ! if obs over open-water
     logical,          intent(in)    :: iwvreject        ! .true. if Mean 183 Ghz [ch. 18-22] Tb < 240K (too dry for ch.20-22 over land)
     logical,          intent(in)    :: precipobs        ! .true. if precip. detected through NRL scattering indices
-    real(8),          intent(in)    :: zdi              ! simple AMSU-B Dryness Index Tb(ch.3)-Tb(ch.5)
+    real(8),          intent(in)    :: zdi              ! simple AMSU-B Dryness Index Tb(ch.3)-Tb(ch.5) 
     real(8),          intent(in)    :: riwv             ! Mean 183 Ghz [ch. 18-22] Tb
     integer,          intent(inout) :: allcnt           ! total number of obs
     integer,          intent(inout) :: drycnt           ! Number of pts flagged for AMSU-B Dryness Index
