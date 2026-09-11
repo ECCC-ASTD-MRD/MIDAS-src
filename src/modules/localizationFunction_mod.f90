@@ -31,7 +31,7 @@ CONTAINS
 
     ! Arguments:
     character(len=*), intent(in) :: LocFunctionWanted
-  
+
     select case(trim(LocFunctionWanted))
     case ('FifthOrder')
       write(*,*)
@@ -147,7 +147,7 @@ CONTAINS
     halflength = lengthscale/2.d0
 
     if ( distance <= halflength ) then
-      correlation = -0.250d0*(distance/halflength)**5  &
+      correlation = -       0.250d0*(distance/halflength)**5  &
                     +         0.5d0*(distance/halflength)**4  &
                     +       0.625d0*(distance/halflength)**3  &
                     - (5.0d0/3.0d0)*(distance/halflength)**2  &
@@ -159,7 +159,7 @@ CONTAINS
                     + (5.0d0/3.0d0)*(distance/halflength)**2  &
                     -         5.0d0*(distance/halflength)     &
                     + 4.0d0                                 &
-                    - (2.0d0/3.0d0)*(halflength/distance) 
+                    - (2.0d0/3.0d0)*(halflength/distance)
     else
       correlation = 0.d0
     endif
@@ -195,7 +195,7 @@ CONTAINS
                  -  3.0d0*0.625d0*(distance/halflength)**3 / halflength  &
                  - (10.0d0/3.0d0)*(distance/halflength)**2 / halflength  &
                  +          5.0d0*(distance/halflength)    / halflength  &
-                 -   (2.0d0/3.0d0)*(1.0d0/distance) 
+                 -   (2.0d0/3.0d0)*(1.0d0/distance)
     else
       gradient = 0.d0
     endif
@@ -214,12 +214,12 @@ CONTAINS
   !
   !:Comments: See "Gneiting, T., 1999: Correlation functions for atmospheric
   !           data analysis, QJRMS, 125, pp. 2449-2464"
-  ! 
+  !
     implicit none
 
     ! Arguments:
     real(8), intent(in) :: distance       ! Distance (arbitrary units)
-    real(8), intent(in) :: lengthscale    ! Length scale in distance 
+    real(8), intent(in) :: lengthscale    ! Length scale in distance
     ! Result:
     real(8) :: correlation
 
@@ -247,7 +247,7 @@ CONTAINS
 
     ! Arguments:
     real(8), intent(in) :: distance       ! Distance (arbitrary units)
-    real(8), intent(in) :: lengthscale    ! Length scale in distance 
+    real(8), intent(in) :: lengthscale    ! Length scale in distance
     ! Result:
     real(8) :: gradient
 
@@ -261,7 +261,7 @@ CONTAINS
     else
       gradient = expn**2 * scale * (1.0d0 + expn)/3.0d0 * exp(-expn)
     end if
-    
+
   end function lfn_thirdOrderFunctionGradient
 
   !--------------------------------------------------------------------------
@@ -278,7 +278,7 @@ CONTAINS
 
     ! Arguments:
     real(8), intent(in) :: distance       ! Distance (arbitrary units)
-    real(8), intent(in) :: lengthscale    ! Length scale in distance 
+    real(8), intent(in) :: lengthscale    ! Length scale in distance
     ! Result:
     real(8) :: correlation
 
@@ -306,7 +306,7 @@ CONTAINS
 
     ! Arguments:
     real(8), intent(in) :: distance       ! Distance (arbitrary units)
-    real(8), intent(in) :: lengthscale    ! Length scale in distance 
+    real(8), intent(in) :: lengthscale    ! Length scale in distance
     ! Result:
     real(8) :: gradient
 
@@ -314,7 +314,7 @@ CONTAINS
     real(8) :: scale, expn
 
     scale = 1.0d0 / lengthscale
-    expn = distance * scale 
+    expn = distance * scale
     if ( expn > 10 ) then
       gradient = 0.0d0
     else
@@ -334,7 +334,7 @@ CONTAINS
 
     ! Arguments:
     real(8), intent(in) :: distance       ! Distance (arbitrary units)
-    real(8), intent(in) :: lengthscale    ! Length scale in distance 
+    real(8), intent(in) :: lengthscale    ! Length scale in distance
     ! Result:
     real(8) :: correlation
 
@@ -363,7 +363,7 @@ CONTAINS
 
     ! Arguments:
     real(8), intent(in) :: distance       ! Distance (arbitrary units)
-    real(8), intent(in) :: lengthscale    ! Length scale in distance 
+    real(8), intent(in) :: lengthscale    ! Length scale in distance
     ! Result:
     real(8) :: gradient
 
@@ -378,7 +378,7 @@ CONTAINS
     else
       gradient = expn**power * scale * exp(-expn**power)
     end if
-    
+
   end function lfn_firstOrderFunctionGradient
 
 !--------------------------------------------------------------------------
@@ -414,7 +414,7 @@ CONTAINS
        do i = 1, ni
           distance = distance_ref * sqrt( real((i-iref)**2 + (j-jref)**2,8) )
           do k = 1, nk
-             gridpoint(i,j,k) = gridpoint(i,j,k) + lfn_response(distance,1000.d0*CorrelLength(k)) 
+             gridpoint(i,j,k) = gridpoint(i,j,k) + lfn_response(distance,1000.d0*CorrelLength(k))
           enddo
        enddo
     enddo
@@ -426,7 +426,7 @@ CONTAINS
        do i = 1, ni
           distance = distance_ref * sqrt( real((i-iref)**2 + (j-jref)**2,8) )
           do k = 1, nk
-             gridpoint(i,j,k) = gridpoint(i,j,k) + lfn_response(distance,1000.d0*CorrelLength(k)) 
+             gridpoint(i,j,k) = gridpoint(i,j,k) + lfn_response(distance,1000.d0*CorrelLength(k))
           enddo
        enddo
     enddo
@@ -438,7 +438,7 @@ CONTAINS
        do i = 1, ni
           distance = distance_ref * sqrt( real((i-iref)**2 + (j-jref)**2,8) )
           do k = 1, nk
-             gridpoint(i,j,k) = gridpoint(i,j,k) + lfn_response(distance,1000.d0*CorrelLength(k)) 
+             gridpoint(i,j,k) = gridpoint(i,j,k) + lfn_response(distance,1000.d0*CorrelLength(k))
           enddo
        enddo
     enddo
@@ -450,7 +450,7 @@ CONTAINS
        do i = 1, ni
           distance = distance_ref * sqrt( real((i-iref)**2 + (j-jref)**2,8) )
           do k = 1, nk
-             gridpoint(i,j,k) = gridpoint(i,j,k) + lfn_response(distance,1000.d0*CorrelLength(k)) 
+             gridpoint(i,j,k) = gridpoint(i,j,k) + lfn_response(distance,1000.d0*CorrelLength(k))
           enddo
        enddo
     enddo
@@ -483,8 +483,8 @@ CONTAINS
     minv = 0.01
     if (present(verbose_opt)) then
       verbose = verbose_opt
-    else 
-      verbose = .true. 
+    else
+      verbose = .true.
     end if
 
     ! 2.  Apply Curve fitting algorithm
@@ -529,7 +529,7 @@ CONTAINS
 
     ! Locals:
     INTEGER, PARAMETER    :: icon = 100   ! max iteration
-    INTEGER, PARAMETER    :: lbis = 10    ! max bisection    
+    INTEGER, PARAMETER    :: lbis = 10    ! max bisection
     REAL(8)              :: d(Nn)
     REAL(8)              :: g(Nn)
     REAL(8)              :: m
@@ -537,13 +537,13 @@ CONTAINS
     REAL(8)              :: gtg
     REAL(8)              :: gtginv
     REAL(8)              :: ssqold, rootmsq
-    REAL(8)              :: w_t    
+    REAL(8)              :: w_t
     INTEGER           :: iter,nbis,i                     ! Loop counters.
     CHARACTER(LEN=60) :: FMT1
     CHARACTER(LEN=12), PARAMETER :: RoutineName = 'lfn_curveFit'
-    
+
     !-------------------------------------------------------------------------------
-    
+
     !-------------------------------------------------------------------------------
     ! 1. Initialize variables
     !-------------------------------------------------------------------------------
@@ -552,16 +552,16 @@ CONTAINS
     nbis   = 0          ! Bisection counter
     m      = 9.9E9      ! dummy value to initialize m
     ssqold = 9.9E9      ! dummy value to initialize ssqold
-    
+
     !-------------------------------------------------------------------------------
     ! 2. Perform curve fitting using a minimization (least-square) approach
     !-------------------------------------------------------------------------------
     !PRINT*, RoutineName, ' fitting ', trim(locFunction)
-    
+
     DO WHILE ( (ABS(m) > minv) .AND. (iter <= icon) .AND. (nbis <= lbis) )
-       
+
        ! 2.1  Form vector D; i.e. a data point minus the isolated Taylor Series
-       !      term for that data point. In addition calculate the sum of the 
+       !      term for that data point. In addition calculate the sum of the
        !      square of the residuals
        ssq = 0.d0
        DO i = 1, nmax
@@ -569,72 +569,72 @@ CONTAINS
           ssq = ssq + d(i)**2 * w(i)
        END DO
        rootmsq = sqrt(ssq)
-       
+
        ! 2.2  If we are converging
        IF (ssq < ssqold) THEN
-          
+
           ! The matrix formation in the following program segment follows
           ! equation 3.12 on page 41 of Geophysical Data Analysis: Discrete
           ! Inverse Theory by Menke (1984)
-          
+
           ! 2.2.1  Form matrix G
           DO i = 1, nmax
              g(i)=lfn_gradient(x(i), param) ! curve derivative wrt to param
           END DO
-          
+
           ! 2.2.2  Form matrix GTD
           gtd = 0.d0
           DO i = 1, nmax
              gtd = gtd + d(i) * g(i) * w(i)
           END DO
-          
+
           ! 2.2.3  Form matrix GTG
           gtg = 0.d0
           DO i = 1, nmax
              gtg = gtg + g(i) * g(i) * w(i)
           END DO
-          
+
           ! 2.2.4  Find the inverse of matrix GTG
           if ( .not. utl_isEqual(gtg, 0.d0) ) then
              gtginv = 1.d0 / gtg
           else
              write(*,*) 'Lfn_Curvefit: gtg = 0 ! Aborting the iteration process'
              DO i = 1, nmax
-                write(*,*) g(i), w(i), x(i), param 
+                write(*,*) g(i), w(i), x(i), param
              END DO
              gtginv = tiny(1.d0)
              !call rti_abort('Lfn_Curvefit')
           end if
-          
+
           ! 2.2.5  Find vector M (i.e. increment of PARAM)
           m = gtginv * gtd
-          
+
           ssqold = ssq          ! keep
-          
+
           iter = iter + 1
-          
+
           ! 2.3  If we are diverging
-       ELSE 
-          
+       ELSE
+
           m = m / 2.d0           ! Bisect the correction
           nbis = nbis + 1
-          
+
        END IF
-       
+
        ! 2.4  Update the parameter
        param = param + m
-       
+
        ! 2.5  Print some info
        FMT1 = "(A12,2X,A2,I6,2X,A2,I3,2X,A2,G10.4,2X,A5,G10.4,2X,A2,G10.4)"
-       
+
        IF (verbose) WRITE(*,FMT1) RoutineName,'i=',iter,'n=',nbis,'m=',m,  &
             'rmsd=',rootmsq,'s=',param
-       
+
     END DO
-    
+
     PRINT*
     PRINT*," Estimated lengthscale = ",param
-    
+
     !-------------------------------------------------------------------------------
     ! 3. Compute the final mean squared deviation
     !-------------------------------------------------------------------------------
@@ -646,7 +646,7 @@ CONTAINS
        ssq = ssq + w(i) * d(i)**2
     END DO
     ssq = ssq / w_t
-    
+
   end SUBROUTINE Lfn_Curvefit
 
 END MODULE localizationFunction_mod
