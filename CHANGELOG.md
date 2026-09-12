@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Changed
 
+ * Remove duplicated Gaspari-Cohn function implementations (#1189 and !1135)
  * Modify method for managing configurations of `globalSpectralTransform_mod` (#1190 and !1132)
 
 ### Fixed

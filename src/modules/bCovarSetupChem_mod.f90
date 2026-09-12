@@ -47,6 +47,7 @@ module bCovarSetupChem_mod
   use utilities_mod
   use runtimeInfo_mod
   use calcHeightAndPressure_mod
+  use localizationFunction_mod
 
   implicit none
   save
@@ -1457,6 +1458,8 @@ module bCovarSetupChem_mod
     ! Apply vertical localization to correlations of 3D fields.
     ! Currently assumes no-cross correlations for variables (block diagonal matrix)
 
+    call lfn_Setup('FifthOrder')
+
     if ( bgStats%numvar3d > 0 ) then
       do varIndex = 1, bgStats%numvar3d
         ztlen = rvloc(varIndex) ! specify length scale (in units of ln(Pressure))
@@ -1471,7 +1474,7 @@ module bCovarSetupChem_mod
             do jk2 = 1, jnum
               zpres2 = log(bgStats%vlev(jk2))
               zr = abs(zpres2 - zpres1)
-              zcorr = gasparicohn(ztlen,zr)
+              zcorr = lfn_Response(zr,ztlen)
               bgStats%corns(jstart-1+jk1,jstart-1+jk2,0:bgStats%ntrunc) = &
                 bgStats%corns(jstart-1+jk1,jstart-1+jk2, &
                 0:bgStats%ntrunc)*zcorr
@@ -1925,35 +1928,6 @@ module bCovarSetupChem_mod
     ierr = fclos(nulbgst)
 
   end subroutine bcsc_readcorns
-
-  !--------------------------------------------------------------------------
-  ! gaspariCohn
-  !--------------------------------------------------------------------------
-  function gaspariCohn(ztlen,zr)
-    implicit none
-
-    ! Arguments:
-    real(8), intent(in) :: ztlen,zr
-    ! Result:
-    real(8) :: gasparicohn
-
-    ! Locals:
-    real(8)  :: zlc
-
-    zlc = ztlen/2.0d0
-    if(zr <= zlc) then
-      gasparicohn = -0.250d0*(zr/zlc)**5+0.5d0*(zr/zlc)**4             &
-                  +0.625d0*(zr/zlc)**3-(5.0d0/3.0d0)*(zr/zlc)**2+1.0d0
-    elseif(zr <= (2.0d0*zlc)) then
-      gasparicohn = (1.0d0/12.0d0)*(zr/zlc)**5-0.5d0*(zr/zlc)**4         &
-                  +0.625d0*(zr/zlc)**3+(5.0d0/3.0d0)*(zr/zlc)**2       &
-                  -5.0d0*(zr/zlc)+4.0d0-(2.0d0/3.0d0)*(zlc/zr)
-    else
-      gasparicohn = 0.0d0
-    end if
-    if(gasparicohn < 0.0d0) gasparicohn = 0.0d0
-
-  end function gaspariCohn
 
   !--------------------------------------------------------------------------
   ! bcsc_finalize

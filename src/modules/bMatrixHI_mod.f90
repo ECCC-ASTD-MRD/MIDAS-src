@@ -22,6 +22,7 @@ MODULE bMatrixHI_mod
   use gridVariableTransforms_mod
   use interpolation_mod
   use calcHeightAndPressure_mod
+  use localizationFunction_mod
 
   implicit none
   save
@@ -541,6 +542,8 @@ CONTAINS
 
     ! Apply vertical localization to corrns
 
+    call lfn_Setup('FifthOrder')
+
     ! unbalanced temperature
     ztlen = rvlocunbalt
     if(ztlen.gt.0.0d0) then
@@ -550,7 +553,7 @@ CONTAINS
         do jk2 = 1, nlev_T
           zpres2 = log(pressureProfile_T(jk2))
           zr = abs(zpres2 - zpres1)
-          zcorr = gasparicohn(ztlen,zr)
+          zcorr = lfn_Response(zr,ztlen)
           do jn = 0, ntrunc
             corns(jk1+2*nlev_M,jk2+2*nlev_M,jn)  =   &
                  corns(jk1+2*nlev_M,jk2+2*nlev_M,jn)*zcorr
@@ -568,7 +571,7 @@ CONTAINS
         do jk2 = 1, nlev_T
           zpres2 = log(pressureProfile_T(jk2))
           zr = abs(zpres2 - zpres1)
-          zcorr = gasparicohn(ztlen,zr)
+          zcorr = lfn_Response(zr,ztlen)
           do jn = 0, ntrunc
             corns(jk1+numVarLev,jk2+numVarLev,jn)  =        &
                  corns(jk1+numVarLev,jk2+numVarLev,jn)*zcorr
@@ -586,7 +589,7 @@ CONTAINS
         do jk2 = 1, nlev_M
           zpres2 = log(pressureProfile_M(jk2))
           zr = abs(zpres2 - zpres1)
-          zcorr = gasparicohn(ztlen,zr)
+          zcorr = lfn_Response(zr,ztlen)
           do jn = 0, ntrunc
             corns(jk1,jk2,jn) = corns(jk1,jk2,jn)*zcorr
           enddo
@@ -603,7 +606,7 @@ CONTAINS
         do jk2 = 1, nlev_T
           zpres2 = log(pressureProfile_T(jk2))
           zr = abs(zpres2 - zpres1)
-          zcorr = gasparicohn(ztlen,zr)
+          zcorr = lfn_Response(zr,ztlen)
           do jn = 0, ntrunc
             corns(jk1,jk2+numVarLev,jn) = corns(jk1,jk2+numVarLev,jn)*zcorr
             corns(jk2+numVarLev,jk1,jn) = corns(jk2+numVarLev,jk1,jn)*zcorr
@@ -621,7 +624,7 @@ CONTAINS
         do jk2 = 1, nlev_M
           zpres2 = log(pressureProfile_M(jk2))
           zr = abs(zpres2 - zpres1)
-          zcorr = gasparicohn(ztlen,zr)
+          zcorr = lfn_Response(zr,ztlen)
           do jn = 0, ntrunc
             corns(jk1+nlev_M,jk2+nlev_M,jn) = corns(jk1+nlev_M,jk2+nlev_M,jn)*zcorr
           enddo
@@ -638,7 +641,7 @@ CONTAINS
       do jk2 = 1, nlev_T
         zpres2 = log(pressureProfile_T(jk2))
         zr = abs(zpres2 - zpres1)
-        zcorr = gasparicohn(ztlen,zr)
+        zcorr = lfn_Response(zr,ztlen)
         do jn = 0, ntrunc
           corns(1+2*nlev_M+2*nlev_T,jk2+2*nlev_M,jn)  =       &
                corns(1+2*nlev_M+2*nlev_T,jk2+2*nlev_M,jn)*zcorr
@@ -658,7 +661,7 @@ CONTAINS
         do jk2 = 1, nlev_T
           zpres2 = log(pressureProfile_T(jk2))
           zr = abs(zpres2 - zpres1)
-          zcorr = gasparicohn(ztlen,zr)
+          zcorr = lfn_Response(zr,ztlen)
           do jn = 0, ntrunc
             corns(jk1+2*nlev_M+nlev_T,jk2+2*nlev_M+nlev_T,jn)  =       &
                  corns(jk1+2*nlev_M+nlev_T,jk2+2*nlev_M+nlev_T,jn)*zcorr
@@ -956,34 +959,6 @@ CONTAINS
     deallocate(zcornssrc)
 
   END SUBROUTINE READCORNS_SQRT
-
-
-  FUNCTION GASPARICOHN(ztlen,zr)
-    implicit none
-
-    ! Arguments:
-    real(8), intent(in) :: ztlen
-    real(8), intent(in) :: zr
-    ! Result:
-    real(8)  :: gasparicohn
-
-    ! Locals:
-    real(8)  :: zlc
-
-    zlc = ztlen/2.0d0
-    if(zr.le.zlc) then
-      gasparicohn = -0.250d0*(zr/zlc)**5+0.5d0*(zr/zlc)**4             &
-                  +0.625d0*(zr/zlc)**3-(5.0d0/3.0d0)*(zr/zlc)**2+1.0d0
-    elseif(zr.le.(2.0d0*zlc)) then
-      gasparicohn = (1.0d0/12.0d0)*(zr/zlc)**5-0.5d0*(zr/zlc)**4         &
-                  +0.625d0*(zr/zlc)**3+(5.0d0/3.0d0)*(zr/zlc)**2       &
-                  -5.0d0*(zr/zlc)+4.0d0-(2.0d0/3.0d0)*(zlc/zr)
-    else
-      gasparicohn = 0.0d0
-    endif
-    if(gasparicohn.lt.0.0d0) gasparicohn = 0.0d0
-
-  END FUNCTION GASPARICOHN
 
 
   SUBROUTINE BHI_CALCCORR(zgd,pcscl,numLev)
