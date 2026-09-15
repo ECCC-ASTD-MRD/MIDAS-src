@@ -14,6 +14,7 @@ module obsOperators_mod
   use bufr_mod
   use physicsFunctions_mod
   use gps_mod
+  use multiDual_mod
   use midasMpi_mod
   use timeCoord_mod
   use tovs_mod
@@ -1216,7 +1217,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
     ! :Purpose: Computation of Jo and the residuals to the GPSRO observations
     !
     ! :Note: gps_struct1sw_v2 allows calculation of partial derivatives of refractivity
-    !        in gps_diff object w.r.t TT/HU/GZ/P0. The indirect dependency refractivity
+    !        in struct_mdl object w.r.t TT/HU/GZ/P0. The indirect dependency refractivity
     !        to TT/HU/P0 through GZ is now attributed to direct dependency of refractivity on GZ.
     implicit none
 
@@ -1246,9 +1247,9 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
     integer jl, ngpslev, nwndlev
     logical  assim, firstheader, ldsc
     integer :: nh, nh1, iProfile, varNum
-    type(gps_profile)           :: prf
-    real(8)       , allocatable :: h   (:),azmv(:)
-    type(gps_diff), allocatable :: rstv(:)
+    type(gps_profile)             :: prf
+    real(8)         , allocatable :: h   (:),azmv(:)
+    type(struct_mdl), allocatable :: rstv(:)
     integer :: Vcode
 
     if (.not.beSilent) write(*,*)'ENTER oop_gpsro_nl'
@@ -1498,7 +1499,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
     logical  :: assim, llrej, analysisMode, lfsl
     character(len=obs_stnidLength) :: cstnid
     type(gps_profilezd)    :: prf
-    type(gps_diff)         :: ztdopv
+    type(struct_mdl)       :: ztdopv
     !
     !     PW lower limit (mm) and Ps O-P upper limit (Pa) for ZTD assimilation
     !       Note:  1 mb = 100 Pa --> 2.2 mm ZTD
@@ -1625,7 +1626,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
        call gps_structztd_v2(nlev_T,lat,lon,zmt,zp0,zpp,ztt,zhu,zHeight,gps_gb_lbevis,gps_gb_irefopt,prf)
 
        ! Apply the GPS ZTD observation operator
-       ! --> output is model ZTD (type gps_diff) and P at obs height ZLEV
+       ! --> output is model ZTD (type struct_mdl) and P at obs height ZLEV
        call gps_ztdopv(zlev,prf,gps_gb_lbevis,zdzmin,ztdopv,zpsmod,gps_gb_iztdop)
 
        ! Get model profile PW
@@ -2671,7 +2672,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
 
       ! Locals:
       real(8) :: ZMHXL
-      real(8) :: DX(gps_ncvmx)
+      real(8) :: DX(mdl_maxdim)
       integer :: IDATYP
       integer :: JL, JV, NGPSLEV, NWNDLEV
       integer :: headerIndex, bodyIndex, iProfile
@@ -2768,7 +2769,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
 
       ! Locals:
       real(8) :: ZHX
-      real(8) :: DX(gps_ncvmx)
+      real(8) :: DX(mdl_maxdim)
       integer :: headerIndex, bodyIndex
       integer :: JL, NFLEV, iztd, icount
       logical :: ASSIM
@@ -3389,8 +3390,8 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
       logical, optional, intent(in) :: initializeLinearization_opt
 
       ! Locals:
-      real(8) :: DPJO0(gps_ncvmx)
-      real(8) :: DPJO1(gps_ncvmx)
+      real(8) :: DPJO0(mdl_maxdim)
+      real(8) :: DPJO1(mdl_maxdim)
       real(8) :: ZINC
       real(8), pointer :: tt_column(:),hu_column(:),height_column(:),p_column(:)
       integer :: IDATYP
@@ -3497,8 +3498,8 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
       logical, optional, intent(in) :: initializeLinearization_opt
 
       ! Locals:
-      real(8) :: DPJO0(gps_ncvmx)
-      real(8) :: JAC(gps_ncvmx)
+      real(8) :: DPJO0(mdl_maxdim)
+      real(8) :: JAC(mdl_maxdim)
       real(8) :: ZINC
       integer :: JL, NFLEV, iztd
       integer :: headerIndex, bodyIndex, icount
@@ -3854,9 +3855,9 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
     logical :: ASSIM
     logical, save :: initializeLinearization = .true.
     integer :: nh, nh1
-    type(gps_profile)           :: prf
-    real(8)       , allocatable :: h   (:),azmv(:)
-    type(gps_diff), allocatable :: rstv(:)
+    type(gps_profile)             :: prf
+    real(8)         , allocatable :: h   (:),azmv(:)
+    type(struct_mdl), allocatable :: rstv(:)
 
     ! Re-compute the Jacobian for re-linearized state
     if ( present(initializeLinearization_opt) ) then
@@ -4036,12 +4037,12 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
     real(8) :: sfcfield
     real(8) :: dxq1, dxq2, dxq3
     real(8) :: ZLEV, ZDZMIN
-    real(8) :: JAC(gps_ncvmx)
+    real(8) :: JAC(mdl_maxdim)
     integer :: headerIndex, bodyIndex
     integer :: JL, NFLEV, iztd, icount, vcode
     logical :: ASSIM
     type(gps_profilezd) :: PRF, PRF2
-    type(gps_diff)      :: ZTDOPV, ZTDOPV2
+    type(struct_mdl)    :: ZTDOPV, ZTDOPV2
     type(struct_vco), pointer :: vco_anl
     character(len=obs_stnidLength) :: cstnid
     logical, save :: initializeLinearization = .true.

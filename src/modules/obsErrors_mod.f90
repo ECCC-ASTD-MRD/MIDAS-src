@@ -16,6 +16,7 @@ module obsErrors_mod
   use earthConstants_mod
   use physicsFunctions_mod
   use gps_mod
+  use multiDual_mod
   use horizontalCoord_mod
   use verticalCoord_mod
   use columnData_mod
@@ -3089,10 +3090,10 @@ contains
     integer JL, isat, JH, NGPSLEV, NWNDLEV
     LOGICAL  ASSIM, L1, L2, L3
     integer NH, NH1
-    TYPE(GPS_PROFILE)           :: prf
-    REAL(8)       , allocatable :: H   (:),AZMV(:)
-    REAL(8)       , allocatable :: ZOBS(:),ZREF(:),ZOFF(:),ZERR(:), ZMHX(:)
-    TYPE(GPS_DIFF), allocatable :: RSTV(:)
+    TYPE(GPS_PROFILE)             :: prf
+    REAL(8)         , allocatable :: H   (:),AZMV(:)
+    REAL(8)         , allocatable :: ZOBS(:),ZREF(:),ZOFF(:),ZERR(:), ZMHX(:)
+    TYPE(STRUCT_MDL), allocatable :: RSTV(:)
 
     if (.not. beSilent) write(*,*)'ENTER SETERRGPSRO'
     !

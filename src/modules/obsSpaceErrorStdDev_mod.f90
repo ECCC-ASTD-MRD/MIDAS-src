@@ -23,6 +23,7 @@ module obsSpaceErrorStdDev_mod
   use bmatrixhi_mod
   use obsOperators_mod
   use gps_mod
+  use multiDual_mod
   use codtyp_mod
   use bCovarSetupChem_mod
   use timeCoord_mod
@@ -1360,10 +1361,10 @@ module obsSpaceErrorStdDev_mod
     INTEGER JV, NGPSLEV, NWNDLEV
     LOGICAL  ASSIM, LFIRST, FIRSTHEADER
     INTEGER NH, NH1
-    REAL(8) DV (gps_ncvmx)
-    TYPE(GPS_PROFILE)           :: PRF
-    REAL(8)       , allocatable :: H   (:),AZMV(:)
-    TYPE(GPS_DIFF), allocatable :: RSTV(:)
+    REAL(8) DV (mdl_maxdim)
+    TYPE(GPS_PROFILE)             :: PRF
+    REAL(8)         , allocatable :: H   (:),AZMV(:)
+    TYPE(STRUCT_MDL), allocatable :: RSTV(:)
     type(struct_vco), pointer  :: vco_anl
     real(8), dimension(:), pointer :: dPdPs
 
@@ -1624,8 +1625,8 @@ module obsSpaceErrorStdDev_mod
     REAL(8) ZP0
     REAL(8) ZP0B, ZP0B_P
     REAL(8) ZMT, ZTOP, ZBOT
-    REAL(8) JAC(gps_ncvmx)
-    REAL(8) DX (gps_ncvmx)
+    REAL(8) JAC(mdl_maxdim)
+    REAL(8) DX (mdl_maxdim)
     REAL(8) ZLEV, ZTDOBS, ZPSMOD
     REAL(8) ZLSUM
     REAL(8) DELTAH_NL, DELTAH_TL
@@ -1641,7 +1642,7 @@ module obsSpaceErrorStdDev_mod
     character(len=obs_stnidLength) :: stnid
     CHARACTER(len=4) :: varLevel
     TYPE(GPS_PROFILEZD)    :: PRF, PRFP
-    TYPE(GPS_DIFF)         :: ZTDopv, ZTDopvP
+    TYPE(STRUCT_MDL)       :: ZTDopv, ZTDopvP
     real(8), dimension(:), pointer :: dPdPs
 
     IF (gps_gb_numZTD == 0) RETURN
