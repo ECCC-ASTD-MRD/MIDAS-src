@@ -93,7 +93,6 @@
   TYPE_RESUME='BGCKALT'
 /
  &NAMSQLUPDATE
-  skipNullValueUpdate=.true.,
   itemUpdateBodyList(1)='OMP',
   itemUpdateBodyList(2)='VAR',
   itemUpdateBodyList(3)='BCOR',
