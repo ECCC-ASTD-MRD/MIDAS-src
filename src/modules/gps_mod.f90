@@ -60,7 +60,6 @@ module gps_mod
 
   ! Public variables (parameters)
   public :: gps_ncvmx, gps_gb_maxdata
-  public :: gps_p_md, gps_p_mw, gps_p_wa, gps_p_wb
   public :: gps_level_RO_Bnd, gps_level_RO_Ref, gps_level_RO_BndAndRef
 
   ! Public procedures
@@ -95,15 +94,9 @@ module gps_mod
   ! Boltzmann constant:
   real(dp)   , parameter :: p_Boltz   = 1.3806488e-23_dp                    ! From CODATA
 
-  ! Air properties (public):
-  real(dp)   , parameter :: gps_p_md  = 28.965516_dp                        ! From Aparicio(2011)
-  real(dp)   , parameter :: gps_p_mw  = 18.015254_dp                        ! From Aparicio(2011)
-  real(dp)   , parameter :: gps_p_wa  = gps_p_md/gps_p_mw
-  real(dp)   , parameter :: gps_p_wb  = (gps_p_md-gps_p_mw)/gps_p_mw
-
   ! Gas constants:
   real(dp)   , parameter :: p_R       = p_Avog*p_Boltz                      ! per mol
-  real(dp)   , parameter :: p_Rd      = p_Avog*p_Boltz/(1.e-3_dp*gps_p_md)  ! per air mass
+  real(dp)   , parameter :: p_Rd      = p_Avog*p_Boltz/(1.e-3_dp*MPC_gps_p_md)  ! per air mass
 
   ! Multiduals of real numbers, with gps_ncvmx dual units
   type gps_diff
@@ -854,10 +847,10 @@ module gps_mod
     type(gps_diff)                      :: cmp(ngpssize), xi(ngpssize), tv(ngpssize)
 
     if (gps_roNFlavour == 0) then
-      md = gps_p_md
-      mw = gps_p_mw
-      wa = gps_p_wa
-      wb = gps_p_wb
+      md = MPC_gps_p_md
+      mw = MPC_gps_p_mw
+      wa = MPC_gps_p_wa
+      wb = MPC_gps_p_wb
       delta = 0.6077686814144_dp
       q1 =  222.682_dp
       q2 =    0.069_dp
@@ -1040,10 +1033,10 @@ module gps_mod
     type(gps_diff)                      :: mold, dd, dw, n0, nd1, nw1
 
     if (gps_roNFlavour == 0) then
-      md = gps_p_md
-      mw = gps_p_mw
-      wa = gps_p_wa
-      wb = gps_p_wb
+      md = MPC_gps_p_md
+      mw = MPC_gps_p_mw
+      wa = MPC_gps_p_wa
+      wb = MPC_gps_p_wb
       delta = 0.6077686814144_dp
       q1 =  222.682_dp
       q2 =    0.069_dp
@@ -1198,7 +1191,7 @@ module gps_mod
     real(dp)           , parameter      :: e  =-0.765e-8_dp
     type(gps_diff)                      :: x, tc, pt, tc2, x2
 
-    x  = gps_p_wa*q/(1._dp+gps_p_wb*q)
+    x  = MPC_gps_p_wa*q/(1._dp+MPC_gps_p_wb*q)
     ! Estimate, from CIPM, Picard (2008)
     tc = t-MPC_K_C_DEGREE_OFFSET_R8
     pt = 1.e2_dp*p/t
@@ -1335,12 +1328,12 @@ module gps_mod
         p  = prf%pst(levIndex)
         t  = prf%tst(levIndex)
         q  = prf%qst(levIndex)
-        x  = gps_p_wa*q/(1._dp+gps_p_wb*q)
+        x  = MPC_gps_p_wa*q/(1._dp+MPC_gps_p_wb*q)
 
         ! Densities (molar, total, dry, water vapor):
         mold  = p/(p_R*t*cmp(levIndex))
-        dd = mold * (1._dp-x) * (gps_p_md/1000._dp)
-        dw = mold * x         * (gps_p_mw/1000._dp)
+        dd = mold * (1._dp-x) * (MPC_gps_p_md/1000._dp)
+        dw = mold * x         * (MPC_gps_p_mw/1000._dp)
 
         ! Aparicio (2011) expression
         tr = MPC_K_C_DEGREE_OFFSET_R8/t-1._dp
@@ -1523,12 +1516,12 @@ module gps_mod
         p  = prf%pst(levIndex)
         t  = prf%tst(levIndex)
         q  = prf%qst(levIndex)
-        x  = gps_p_wa*q/(1._dp+gps_p_wb*q)
+        x  = MPC_gps_p_wa*q/(1._dp+MPC_gps_p_wb*q)
 
         ! Densities (molar, total, dry, water vapor):
         mold  = p/(p_R*t*cmp(levIndex))
-        dd = mold * (1._dp-x) * (gps_p_md/1000._dp)
-        dw = mold * x         * (gps_p_mw/1000._dp)
+        dd = mold * (1._dp-x) * (MPC_gps_p_md/1000._dp)
+        dw = mold * x         * (MPC_gps_p_mw/1000._dp)
         ! Aparicio (2011) expression
         tr = MPC_K_C_DEGREE_OFFSET_R8/t-1._dp
         nd1= ( 222.682_dp+   0.069_dp*tr) * dd
@@ -1688,9 +1681,9 @@ module gps_mod
     type(gps_diff)                      :: p, t, q, cmp, x, mold, dw(ngpssize)
     type(gps_diff)                      :: tcwv1, tcwv2, gp, gm, dwp, dwm, k
 
-    mw = gps_p_mw
-    wa = gps_p_wa
-    wb = gps_p_wb
+    mw = MPC_gps_p_mw
+    wa = MPC_gps_p_wa
+    wb = MPC_gps_p_wb
     ngpslev=prf%ngpslev
 
     ! Vertical integral

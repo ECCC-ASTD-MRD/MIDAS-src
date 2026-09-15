@@ -26,6 +26,8 @@ module physicsFunctions_mod
   public :: phf_calcTropopause, phf_calcPBL, phf_calcDistance, phf_calcDistanceFast
   public :: phf_height2geopotential, phf_gravityalt, phf_gravitysrf, phf_getFreezingPoint
   public :: phf_gpsRadii, phf_Rad_CCoC, phf_delR
+  public :: phf_gpscompressibility, phf_gpscompressibility_TT, phf_gpscompressibility_HU
+  public :: phf_gpscompressibility_P0_1, phf_gpscompressibility_P0_2
 
   interface phf_convertGZtoZ
     module procedure convertGZtoZ_r8
@@ -37,7 +39,7 @@ module physicsFunctions_mod
   ! namelist variables:
   character(len=20) :: saturationCurve   ! saturationCurve must be one of 'Tetens_1930', 'Tetens_2018a', 'Tetens_2018'
 
-  contains
+contains
 
    !--------------------------------------------------------------------------
    ! tetens_coefs_switch
@@ -1579,7 +1581,7 @@ module physicsFunctions_mod
     ! Center of Curvature
     CCoC  = xo-PRad*unitz
   end subroutine phf_Rad_CCoC
-  
+
   !--------------------------------------------------------------------------
   ! phf_gpsRadii
   !--------------------------------------------------------------------------
@@ -1629,7 +1631,7 @@ module physicsFunctions_mod
     P = 1.d0 / (cosMA2 / M + sinMA2 / N)
     Q = 1.d0 / (sinMA2 / M + cosMA2 / N)
   end subroutine phf_PathRadius
-  
+
   !--------------------------------------------------------------------------
   ! phf_WGS84Position
   !--------------------------------------------------------------------------
@@ -1653,7 +1655,7 @@ module physicsFunctions_mod
     p(2) = (    N+h) * cos(lat)*sin(lon)
     p(3) = (ba2*N+h) * sin(lat)
   end subroutine phf_WGS84Position
-  
+
   !--------------------------------------------------------------------------
   ! phf_delR
   !--------------------------------------------------------------------------
@@ -1706,5 +1708,222 @@ module physicsFunctions_mod
                                     salinity + b1 * pressure + MPC_K_C_DEGREE_OFFSET_R8, pre_obsReal)
 
   end function phf_getFreezingPoint
+
+  !---------------------------------------------------------
+  ! phf_gpscompressibility
+  !---------------------------------------------------------
+  function phf_gpscompressibility(p,t,q)
+    implicit none
+
+    ! Arguments:
+    real(8), intent(in)  :: p
+    real(8), intent(in)  :: t
+    real(8), intent(in)  :: q
+    ! Result:
+    real(8)              :: phf_gpscompressibility
+
+    ! Locals:
+    real(8), parameter   :: a0= 1.58123D-6
+    real(8), parameter   :: a1=-2.9331D-8
+    real(8), parameter   :: a2= 1.1043D-10
+    real(8), parameter   :: b0= 5.707D-6
+    real(8), parameter   :: b1=-2.051D-8
+    real(8), parameter   :: c0= 1.9898D-4
+    real(8), parameter   :: c1=-2.376D-6
+    real(8), parameter   :: d = 1.83D-11
+    real(8), parameter   :: e =-0.765D-8
+    real(8)         :: x,tc,pt,tc2,x2
+
+    if ( t <= 0 ) call rti_abort('phf_gpscompressibility: Temperature <= 0K')
+
+    x  = MPC_gps_p_wa * q / (1.D0 + MPC_gps_p_wb * q)
+    ! Estimate, from CIPM, Picard (2008)
+    tc = t - MPC_K_C_DEGREE_OFFSET_R8
+    pt = p / t
+    tc2= tc * tc
+    x2 = x * x
+    phf_gpscompressibility = 1.D0 - pt * &
+        (a0+a1*tc+a2*tc2+(b0+b1*tc)*x+(c0+c1*tc)*x2) + pt*pt*(d+e*x2)
+  end function phf_gpscompressibility
+
+  !---------------------------------------------------------
+  ! phf_gpscompressibility_TT
+  !---------------------------------------------------------
+  function phf_gpscompressibility_TT(p,t,q)
+    implicit none
+
+    ! Arguments:
+    real(8), intent(in)  :: p
+    real(8), intent(in)  :: t
+    real(8), intent(in)  :: q
+    ! Result:
+    real(8)              :: phf_gpscompressibility_TT
+
+    ! Locals:
+    real(8), parameter   :: a0= 1.58123D-6
+    real(8), parameter   :: a1=-2.9331D-8
+    real(8), parameter   :: a2= 1.1043D-10
+    real(8), parameter   :: b0= 5.707D-6
+    real(8), parameter   :: b1=-2.051D-8
+    real(8), parameter   :: c0= 1.9898D-4
+    real(8), parameter   :: c1=-2.376D-6
+    real(8), parameter   :: d = 1.83D-11
+    real(8), parameter   :: e =-0.765D-8
+    real(8)         :: x,tc,pt,tc2,x2
+    real(8)         :: d_x,d_tc,d_pt,d_tc2,d_x2
+
+    if ( t <= 0 ) call rti_abort('phf_gpscompressibility_TT: t <= 0')
+
+    x  = MPC_gps_p_wa * q / (1.D0 + MPC_gps_p_wb * q)
+    d_x  = 0.0D0
+    ! Estimate, from CIPM, Picard (2008)
+    tc = t - MPC_K_C_DEGREE_OFFSET_R8
+    d_tc = 1.D0
+    pt = p / t
+    d_pt = - p / t**2
+    tc2= tc * tc
+    d_tc2= 2 * tc * d_tc
+    x2 = x * x
+    d_x2 = 2 * x * d_x
+    phf_gpscompressibility_TT = &
+        -d_pt * (a0+a1*tc+a2*tc2+(b0+b1*tc)*x+(c0+c1*tc)*x2) - pt * &
+        (a1*d_tc + a2*d_tc2 + b1*d_tc*x + (b0+b1*tc)*d_x + c1*d_tc*x2 + &
+        (c0+c1*tc)*d_x2) + 2*pt*d_pt*(d+e*x2) + pt*pt*e*d_x2
+  end function phf_gpscompressibility_TT
+
+  !---------------------------------------------------------
+  ! phf_gpscompressibility_HU
+  !---------------------------------------------------------
+  function phf_gpscompressibility_HU(p,t,q)
+    implicit none
+
+    ! Arguments:
+    real(8), intent(in)  :: p
+    real(8), intent(in)  :: t
+    real(8), intent(in)  :: q
+    ! Result:
+    real(8)              :: phf_gpscompressibility_HU
+
+    ! Locals:
+    real(8), parameter   :: a0= 1.58123D-6
+    real(8), parameter   :: a1=-2.9331D-8
+    real(8), parameter   :: a2= 1.1043D-10
+    real(8), parameter   :: b0= 5.707D-6
+    real(8), parameter   :: b1=-2.051D-8
+    real(8), parameter   :: c0= 1.9898D-4
+    real(8), parameter   :: c1=-2.376D-6
+    real(8), parameter   :: d = 1.83D-11
+    real(8), parameter   :: e =-0.765D-8
+    real(8)         :: x,tc,pt,tc2,x2
+    real(8)         :: d_x,d_tc,d_pt,d_tc2,d_x2
+
+    if ( t <= 0 ) call rti_abort('phf_gpscompressibility_HU: t <= 0')
+
+    x  = MPC_gps_p_wa * q / (1.D0+MPC_gps_p_wb*q)
+    d_x  = MPC_gps_p_wa * (1.0D0 / (1.D0+MPC_gps_p_wb*q) - q / (1.D0+MPC_gps_p_wb*q)**2 * MPC_gps_p_wb * 1.0D0)
+    ! Estimate, from CIPM, Picard (2008)
+    tc = t - MPC_K_C_DEGREE_OFFSET_R8
+    d_tc = 0.0D0
+    pt = p / t
+    d_pt = 0.0D0
+    tc2= tc * tc
+    d_tc2= 2 * tc * d_tc
+    x2 = x * x
+    d_x2 = 2 * x * d_x
+    phf_gpscompressibility_HU = &
+        -d_pt * (a0+a1*tc+a2*tc2+(b0+b1*tc)*x+(c0+c1*tc)*x2) - &
+        pt * (a1*d_tc + a2*d_tc2 + b1*d_tc*x + (b0+b1*tc)*d_x + c1*d_tc*x2 + &
+        (c0+c1*tc)*d_x2) + 2*pt*d_pt*(d+e*x2) + pt*pt*e*d_x2
+  end function phf_gpscompressibility_HU
+
+  !---------------------------------------------------------
+  ! phf_gpscompressibility_P0_1
+  !---------------------------------------------------------
+  function phf_gpscompressibility_P0_1(p,t,q,dpdp0)
+    ! phf_gpscompressibility_P0_1 has dpdp0 dependency
+    implicit none
+
+    ! Arguments:
+    real(8), intent(in)  :: p
+    real(8), intent(in)  :: t
+    real(8), intent(in)  :: q
+    real(8), intent(in)  :: dpdp0
+    ! Result:
+    real(8)              :: phf_gpscompressibility_P0_1
+
+    ! Locals:
+    real(8), parameter   :: a0= 1.58123D-6
+    real(8), parameter   :: a1=-2.9331D-8
+    real(8), parameter   :: a2= 1.1043D-10
+    real(8), parameter   :: b0= 5.707D-6
+    real(8), parameter   :: b1=-2.051D-8
+    real(8), parameter   :: c0= 1.9898D-4
+    real(8), parameter   :: c1=-2.376D-6
+    real(8), parameter   :: d = 1.83D-11
+    real(8), parameter   :: e =-0.765D-8
+    real(8)         :: x,tc,pt,tc2,x2
+    real(8)         :: d_x,d_tc,d_pt,d_tc2,d_x2
+
+    if ( t <= 0 ) call rti_abort('phf_gpscompressibility_P0_1: t <= 0')
+
+    x  = MPC_gps_p_wa * q / (1.D0+MPC_gps_p_wb*q)
+    d_x  = 0.0D0
+    ! Estimate, from CIPM, Picard (2008)
+    tc = t - MPC_K_C_DEGREE_OFFSET_R8
+    d_tc = 0.0D0
+    pt = p / t
+    d_pt = dpdp0 / t
+    tc2= tc * tc
+    d_tc2= 2 * tc * d_tc
+    x2 = x * x
+    d_x2 = 2 * x * d_x
+    phf_gpscompressibility_P0_1 = &
+        -d_pt * (a0+a1*tc+a2*tc2+(b0+b1*tc)*x+(c0+c1*tc)*x2) + &
+        2*pt*d_pt*(d+e*x2)
+  end function phf_gpscompressibility_P0_1
+
+  !---------------------------------------------------------
+  ! phf_gpscompressibility_P0_2
+  !---------------------------------------------------------
+  function phf_gpscompressibility_P0_2(p,t,q)
+    ! phf_gpscompressibility_P0_2 has NO dpdp0 dependency
+    implicit none
+
+    ! Arguments:
+    real(8), intent(in)  :: p
+    real(8), intent(in)  :: t
+    real(8), intent(in)  :: q
+    ! Result:
+    real(8)              :: phf_gpscompressibility_P0_2
+
+    ! Locals:
+    ! real(8), parameter   :: a0= 1.58123D-6 ! unused
+    real(8), parameter   :: a1=-2.9331D-8
+    real(8), parameter   :: a2= 1.1043D-10
+    real(8), parameter   :: b0= 5.707D-6
+    real(8), parameter   :: b1=-2.051D-8
+    real(8), parameter   :: c0= 1.9898D-4
+    real(8), parameter   :: c1=-2.376D-6
+    ! real(8), parameter   :: d = 1.83D-11 ! unused
+    real(8), parameter   :: e =-0.765D-8
+    real(8)         :: x,tc,pt,tc2,x2
+    real(8)         :: d_x,d_tc,d_tc2,d_x2
+
+    if ( t <= 0 ) call rti_abort('phf_gpscompressibility_P0_2: t <= 0')
+
+    x  = MPC_gps_p_wa * q / (1.D0+MPC_gps_p_wb*q)
+    d_x  = 0.0D0
+    ! Estimate, from CIPM, Picard (2008)
+    tc = t - MPC_K_C_DEGREE_OFFSET_R8
+    d_tc = 0.0D0
+    pt = p / t
+    tc2= tc * tc
+    d_tc2= 2 * tc * d_tc
+    x2 = x * x
+    d_x2 = 2 * x * d_x
+    phf_gpscompressibility_P0_2 = &
+        -pt * (a1*d_tc + a2*d_tc2 + b1*d_tc*x + (b0+b1*tc)*d_x + c1*d_tc*x2 &
+              + (c0+c1*tc)*d_x2) + pt*pt*e*d_x2
+  end function phf_gpscompressibility_P0_2
 
 end module physicsFunctions_mod
