@@ -77,6 +77,7 @@ program midas_sfcoa
   !                          ``namSFCsnowage``
   !                          ``namSFCsnow1gs``
   !                          ``namSFCoapszz``
+  !                          ``namSFCoaprgg``
   !
   !                                                 Some parameters for the pseudo-analysis procedure.
   !                                                 The defaults are the values used in assimilation systems
@@ -125,6 +126,8 @@ program midas_sfcoa
     call snow1gs
   else if (utl_isNamelistPresent('namSFCoapszz', './flnml')) then
     call oapszz
+  else if (utl_isNamelistPresent('namSFCoaprgg', './flnml')) then
+    call oaprgg
   else
     call rti_abort('midas-sfcoa: Did not find any known namelist in flnml')
   end if
@@ -373,5 +376,51 @@ contains
                       analysisErrorOutput, analvars, ajurad, filtre, etiket)
 
   end subroutine oapszz
+
+  subroutine oaprgg
+
+    integer :: ierr ! variable to store the output status when reading the namelist
+
+    ! Namelist variables
+    character(len=fileNameLength) :: trial            ! FICHIER DU CHAMP D'ESSAI
+    character(len=fileNameLength) :: filteredTrial    ! FICHIER DU CCHAMP D'ESSAI FILTRE
+    character(len=fileNameLength) :: screenCovariance ! input statistics file
+    character(len=fileNameLength) :: wrkgridef
+    character(len=fileNameLength) :: targetGrid       ! GRILLE DE SORTIE
+    character(len=4) :: analvar ! Variable analysee
+    integer :: trialLeadTime    ! NUMBER OF HOURS BETWEEN SUCCESSIVE UPDATES OF SNOW ANAL
+    integer :: lattar           ! LAT-LON OF THE TARGET GRID - LATTAR
+    logical :: filtre           ! FILTRE SPECTRAL
+    logical :: clip             ! GRILLE DE TRAVAIL REDUITE
+    namelist /namSFCoaprgg/ trial, filteredTrial, screenCovariance, wrkgridef, &
+                            targetGrid, analvar, trialLeadTime, lattar, filtre, clip
+
+    !- Read the namelist for sfcoa program (if it exists)
+    ! set default values for the namelist variables
+    trial = 'forecast' ! -IMTRIL
+    filteredTrial = 'stdtril' ! -AMTRIL
+    screenCovariance = 'scrcov'  ! -IMCOV
+    wrkgridef = 'wrkgridef'
+    targetGrid = 'NORD' ! -TARGET
+    analvar = 'YY' ! -QAPPLIC
+    trialLeadTime = 6 ! -NHR
+    lattar = 0 ! LATTAR
+    filtre = .false. ! -FILTRE
+    clip = .false. ! -CLIP
+
+    if (utl_isNamelistPresent('namSFCoaprgg', './flnml')) then
+      call rti_tmg_start(181,'low-level--readNML')
+      read(utl_flnml, nml = namSFCoaprgg, iostat = ierr)
+      if (ierr /= 0) call rti_abort('midas-sfcoa: Error reading namelist namSFCoaprgg')
+      if (mmpi_myid == 0) write(*,nml = namSFCoaprgg)
+      call rti_tmg_stop(181)
+    else
+      call rti_abort('midas-sfcoa: Namelist namSFCoaprgg not present in file ''flnml''')
+    end if
+
+    call sfcoa_oaprgg(trial, filteredTrial, screenCovariance, wrkgridef, &
+                      targetGrid, analvar, trialLeadTime, lattar, filtre, clip)
+
+  end subroutine oaprgg
 
 end program midas_sfcoa

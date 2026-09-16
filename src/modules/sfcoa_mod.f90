@@ -22,6 +22,7 @@ module sfcoa_mod
   public :: sfcoa_snowage
   public :: sfcoa_snow1gs
   public :: sfcoa_oapszz
+  public :: sfcoa_oaprgg
 
   ! Constants for the whole module
   !
@@ -1137,9 +1138,8 @@ contains
     INTEGER, parameter :: NORD   = 1
     INTEGER, parameter :: SOUTH  = 2
     INTEGER, parameter :: SUD    = 2
-!
-! RDTODG = 180/PIE, DGTORD = PIE/180
 
+    ! RDTODG = 180/PIE, DGTORD = PIE/180
     real(4), parameter :: PIE = 3.1415926535898
     real(4), parameter :: RDTODG = 57.295779513082
     real(4), parameter :: DGTORD = 1.7453292519943E-2
@@ -4043,9 +4043,3435 @@ contains
   end subroutine dflerms
 
   !--------------------------------------------------------------------------
-  !  (private)
+  ! sfcoa_oaprgg
   !--------------------------------------------------------------------------
+  subroutine sfcoa_oaprgg(trial, filteredTrial, screenCovariance, wrkgridef, &
+                          targetGrid, analvar, nhr, latlonTargetGrid, qfilter, clip)
+    !
+    !:Purpose: CE PROGRAMME EST LE PRE-PROCESSEUR NECESSAIRE POUR FAIRE
+    !           UNE ANALYSE OBJECTIVE A PARTIR D'UN CHAMP D'ESSAI
+    !           DEFINIT SUR UNE GRILLE GAUSSIENNE.
+    !
+    !           LE PROGRAMME PREPARE D'ABORD TROIS ENSEMBLE DE CHAMPS
+    !           DE LAT, LONG.
+    !           A) LA,LO  "TRIAL" QUI CONTIENT LES LA, LO DE LA GRILLE
+    !              GLOBALE DES CHAMPS D'ESSAI (SI LES CHAMPS D'ESSAI SONT
+    !              SUR UNE GRILLE HEMISPHERIQUE A L'ENTREE, ILS SONT
+    !              TRANSFORMES EN CHAMPS GLOBAUX SELON LES PROPRIETES DE
+    !              SYMMETRIE ET D'ANTI-SYMMETRIE).
+    !           B) LA,LO  "CLIP" QUI CONTIENT LES LA, LO DE LA GRILLE
+    !              D'ANALYSE (GRILLE SUR LAQUELLE L'ANALYSE SERA PRODUITE).
+    !           C) LA,LO  "TARGET" QUI CONTIENT LES LA, LO DE LA GRILLE
+    !              GAUSSIENNE DE SORTIE (NORMALEMENT EGAL A LA GRILLE
+    !              D'ENTREE DES CHAMPS D'ESSAI).
+    !           LE PROGRAMME PREPARE AUSSI UN CHAMP "NI", "CLIP" QUI
+    !           CONTIENT LE NOMBRE DE POINT A ANALYSER SUR CHAQUE CERCLE
+    !           DE LATITUDE DE LA GRILLE D'ANALYSE DEFINIE PAR "LA",
+    !           "LO", "CLIP".
+    !           EN PLUS, LE PROGRAMME PERMET DE FAIRE UN FILTRE SPECTRAL
+    !           SI ON LE DESIRE POUR CHAQUE CHAMP D'ENTREE HEMISPHERIQUE
+    !           SEULEMENT. LA TRUNCATURE SPECTRAL EST OPTIONNELLE.
+    !                     TRUNC = T ---> TRUNCATURE TRIANGULAIRE
+    !                                    (DETERMINEE PAR LES DIMENSIONS
+    !                                    DE LA GRILLE).
+    !                     TRUNC = R ---> TRUNCATURE RHOMBOIDALE
+    !                                    (POUR L'INSTANT FIXEE A IR = 31
+    !                                    ET S'APPLIQUE A UNE GRILLE 96 X 32)
+    !         - CETTE PARTIE DU PROGRAMME EST BASEE SUR LE PROGRAMME SPECFIL
+    !           ECRIT PAR D. SHANTZ.
+    !         - LES NIVEAUX FILTRES SONT LES NIVEAUX "LV" DU FICHIER DE
+    !           STATISTIQUES.
+    !           LES FACTEURS DE FILTRE SONT AUSSI LUS DU FICHIER DE
+    !           STATISTIQUES.
+    !         - REV. 1.5
+    !           A) LA-LO DE LA GRILLE DES CHAMPS D'ESSAI "Z", "U" OU "N" (TRIAL)
+    !           B) LA-LO DE LA GRILLE DE TRAVAIL (CLIP) DOIT ETRE LA MEME
+    !              QUE CELLE DU TRIAL
+    !           C) LA-LO DE LA GRILLE DE SORTIE (TARGET) DOIT ETRE LA MEME
+    !              QUE LES GRILLES ENTREE ET TRAVAIL.
+    !         - REVISED BY B. BRASNETT MAR. 96
+    !           WRITE LIST OF WORKING GRID LATS AND LONGS TO A FORTRAN
+    !           UNFORMATTED SEQUENTIAL FILE INSTEAD OF AMTRIL. THIS ALLOWS
+    !           GLOBAL GRIDS OF MORE THAN 65536 POINTS
+
+    implicit none
+
+    !Arguments:
+    character(len=*), intent(in) :: trial            ! FICHIER DU CHAMP D'ESSAI
+    character(len=*), intent(in) :: filteredTrial    ! FICHIER DU CCHAMP D'ESSAI FILTRE
+    character(len=*), intent(in) :: screenCovariance ! input statistics file
+    character(len=*), intent(in) :: wrkgridef
+    character(len=*), intent(in) :: targetGrid       ! GRILLE DE SORTIE
+    character(len=4), intent(in) :: analvar ! Liste des variables qui sont analysees
+    integer,          intent(in) :: nhr ! NUMBER OF HOURS BETWEEN SUCCESSIVE UPDATES OF SNOW ANAL
+    integer,          intent(in) :: latlonTargetGrid ! LAT-LON OF THE TARGET GRID - LATTAR
+    logical,          intent(in) :: qfilter ! FILTRE SPECTRAL
+    logical,          intent(in) :: clip ! GRILLE DE TRAVAIL REDUITE
+
+    ! Constants:
+    integer, parameter :: NPACK = -32
+    integer, parameter :: NTRUNC = 2
+    integer, parameter :: NPACFLD = -16
+    integer, parameter :: NKNIV = 1
+    logical, parameter :: qhum = .true.
+
+    !Locals:
+    !INTEGER, allocatable :: ISIE(:),ISFA(:),IFLD(:),ICLIP(:),WRK(:)
+    !INTEGER, allocatable :: FSTWRK(:),ILA(:),ILO(:),IREGWK(:),IREG2(:),IXX(:),IYY(:)
+    !REAL,    allocatable :: WFLD(:),IFLD2(:)
+    INTEGER, allocatable :: ISIE(:),ICLIP(:),IWRK(:)
+    REAL,    allocatable :: ILA(:),ILO(:),WFLD(:),IFLD2(:),FSTWRK(:),WRK(:),ISFA(:),IFLD(:)
+    REAL,    allocatable :: IREGWK(:),IREG2(:),IXX(:),IYY(:)
+    INTEGER NLATG
+    INTEGER ILG,KHEM,ILATH,NONDES
+    INTEGER LEVMB(MAXLEV)
+    INTEGER DLTF,DTYP,EXT1,EXT2,EXT3,NBITS,LNG,NLEV,SWA,UBC
+    INTEGER IER,IG1X,IGX2,IGX3,IGX4,IHOUR,NIX,IREC,ISTAT,IT
+    INTEGER ITIME,IUTRL,IUCOV,IUTARG,IVALID,IXX2,LEVX
+    INTEGER DATE,DEET,IG1,IG2,IG3,IG4,IP1,IP2,IP3,IUGRID
+    INTEGER NI,NJ,NK,NKX,NJX,NOUT,NX,NY,DIM
+    INTEGER NPAS,EXPONT,INDXFA,LONTAR,ILTARH
+    INTEGER INX,LATTAR
+    REAL    DLA0,DLO0
+    LOGICAL QFILT,QGG,QHEM,QPN,QREG,QUA,QTM,QSD,QUV,QPR,QTS,QDM
+    LOGICAL CASNZ,CASU,QHR,QTD,QBIAS,QTT2M,QSSS
+    CHARACTER(len=12) :: CETIK,CETIKV
+    CHARACTER(len=1)  :: CGRTYP,CGTYP,CTYPV,CTYPVTR,CTYPBAK
+    CHARACTER(len=4)  :: CNOMV
+    CHARACTER(len=4)  :: CNOMVAR(sfcoa_ITEMS)
+
+    CNOMVAR = (/ 'UU', 'VV', 'GZ', 'TT', 'ES' /)
+    CTYPV   = 'A'
+    CGRTYP  = 'G'
+    CTYPVTR = 'P'
+    LATTAR = latlonTargetGrid
+    QFILT = qfilter
+
+    !___GATHER PARAMETERS AND OPEN FILES
+    iutrl = 0
+    IER = FNOM(IUTRL,trial,'RND+R/O',0)
+    iutarg = 0
+    IER = FNOM(IUTARG,filteredTrial,'RND+APPEND',0)
+    iucov = 0
+    IER = FNOM(IUCOV,screenCovariance,'RND+R/O',0)
+
+    IER = FSTOUV (IUTRL,'RND')
+    IER = FSTOUV (IUTARG,'RND')
+    IER = FSTOUV (IUCOV,'RND')
+    iugrid = 73
+    OPEN(UNIT=IUGRID,FILE=wrkgridef,ACCESS='SEQUENTIAL', &
+         STATUS='NEW',FORM='UNFORMATTED',IOSTAT=IER)
+
+    QTM = .FALSE.
+    QUA = .FALSE.
+    QPN = .FALSE.
+    QSD = .FALSE.
+    QUV = .FALSE.
+    QPR = .FALSE.
+    QTS = .FALSE.
+    QDM = .FALSE.
+    QHR = .FALSE.
+    QTD = .FALSE.
+    QTT2M = .FALSE.
+    QSSS = .FALSE.
+    QBIAS = .FALSE.
+    IF (analvar .EQ. 'UA') THEN
+      QUA = .TRUE.
+    ELSE
+      IF (analvar .EQ. 'PN') THEN
+        QPN = .TRUE.
+      ELSE
+        IF (analvar .EQ. 'TM') THEN
+          QTM = .TRUE.
+          CNOMVAR(4) = 'TM'
+        ELSE
+          IF (analvar .EQ. 'SD') THEN
+            QSD = .TRUE.
+            CNOMVAR(ITEMH) = 'SD'
+          ELSE
+            IF (analvar .EQ. 'UV') THEN
+              QUV = .TRUE.
+              CNOMVAR(ITEMH) = 'UV'
+            ELSE
+              IF (analvar .EQ. 'PR') THEN
+                QPR = .TRUE.
+                CNOMVAR(ITEMH) = 'PR'
+              ELSE
+                IF (analvar .EQ. 'TS') THEN
+                  QTS = .TRUE.
+                  CNOMVAR(4) = 'TT'
+                ELSE
+                  IF (analvar .EQ. 'DM') THEN
+                    QDM = .TRUE.
+                    CNOMVAR(ITEMH) = 'DM'
+                  ELSE
+                    IF (analvar .EQ. 'HR') THEN
+                      QHR = .TRUE.
+                      CNOMVAR(ITEMH) = 'HR'
+                    ELSE
+                      IF (analvar .EQ. 'BIAS') THEN
+                        QBIAS = .TRUE.
+                        CNOMVAR(4) = 'BIAS'
+                      ELSE
+                        IF (analvar .EQ. 'TD') THEN
+                          QTD = .TRUE.
+                          CNOMVAR(ITEMH) = 'TD'
+                        ELSE
+                          IF (analvar .EQ. 'TT2M') THEN
+                            QTT2M = .TRUE.
+                            CNOMVAR(ITEMT) = 'TT'
+                            CNOMVAR(ITEMH) = 'TD'
+                          ELSE
+                            IF (analvar .EQ. 'SSSA') THEN
+                              QSSS = .TRUE.
+                              CNOMVAR(ITEMT) = 'SSSA'
+                            ELSE
+                              CALL SENDMSG('OA','APPLICATION NON VALIDE',1)
+                              IER = FSTFRM (IUTRL)
+                              IER = FSTFRM (IUTARG)
+                              CLOSE(IUGRID)
+                              call rti_abort('sfcoa_oaprgg: analvar ' // trim(analvar) // ' MUST BE UA,PN,TM,PR,DM,SD,TS,HR,TD,TT2M,SSSA OR BIAS')
+                            ENDIF
+                          ENDIF
+                        ENDIF
+                      ENDIF
+                    ENDIF
+                  ENDIF
+                ENDIF
+              ENDIF
+            ENDIF
+          ENDIF
+        ENDIF
+      ENDIF
+    ENDIF
+
+10  CONTINUE
+
+    !_____REGARDE SI CE SONT DES ANALYSES
+    DO IT = 1,sfcoa_ITEMS
+      IREC = FSTINF(IUTRL,NIX,NJX,NKX,-1,' ',-1,0,-1,CTYPV,CNOMVAR(IT))
+      IF (IREC.GE.0) GO TO 40
+    end DO
+
+    !_____REGARDE SI CE SONT DES PREVISIONS
+    DO IT = 1,sfcoa_ITEMS
+      IREC = FSTINF(IUTRL,NIX,NJX,NKX,-1,' ',-1,NHR,-1,CTYPVTR,CNOMVAR(IT))
+      IF (IREC.GE.0) GO TO 40
+    end DO
+
+    !_____FICHIER VIDE, ON TERMINE
+    IER = FSTFRM (IUTRL)
+    IER = FSTFRM (IUTARG)
+    CLOSE(IUGRID)
+    call rti_abort('sfcoa_oaprgg: WARNING, NO FIELDS FOUND OF CORRECT TYPE AND VALID TIME, PROGRAM ABORTS.')
+
+40  CONTINUE
+
+    IER = FSTPRM(IREC,ITIME,IVALID,NPAS,NIX,NJX,NKX,NBITS,DTYP, &
+                 LEVX,IHOUR,IXX2,CTYPV,CNOMV,CETIK,CGRTYP,IG1X, &
+                 IGX2,IGX3,IGX4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+
+    !_____VA CHERCHER LA LISTE DE NIVEAUX EN SE SERVANT DE ETIK, 'K', 'LV'
+    IREC = FSTINF(IUCOV,NI,NJ,NK,-1,' ',-1,-1,-1,'K','LV')
+    IF (IREC .LT. 0) THEN
+      CALL SENDMSG('OA','OAPRGG-CHAMP DESIRE NON DISPONIBLE',1)
+      IER = FSTFRM (IUTRL)
+      IER = FSTFRM (IUTARG)
+      CLOSE(IUGRID)
+      call rti_abort('sfcoa_oaprgg: ETIK-K-LV')
+    ENDIF
+
+    IREC = FSTLIR(LEVMB,IUCOV,NLEV,NJ,NK,-1,' ',-1,-1,-1,'K','LV')
+    !IF(NKNIV.EQ.0) NKNIV=NLEV
+
+    !_____EMBRANCHEMENT REGIONAL OU HEMISPHERIQUE
+    IF (CGRTYP .EQ. 'G' .OR. CGRTYP .EQ. 'B') THEN
+      QHEM = .TRUE.
+      QREG = .FALSE.
+    ELSE IF(CGRTYP.EQ.'N' .OR. CGRTYP.EQ.'Z' .OR. CGRTYP .EQ. 'U') THEN
+      QHEM = .FALSE.
+      QREG = .TRUE.
+    ELSE
+      IER = FSTFRM (IUTRL)
+      IER = FSTFRM (IUTARG)
+      CLOSE(IUGRID)
+      call rti_abort('sfcoa_oaprgg: ATTENTION - LONGITUDE MANQUANTE SUR LE tape 4')
+    ENDIF
+
+    IF (QHEM) THEN     !  CAS HEMISPHERIQUE OU GLOBAL A L'ENTREE
+      KHEM = IG1X
+      IF (KHEM.EQ.0) THEN
+        NLATG = NJX
+        ILATH = NJX/2
+        DLA0 = 180./real(NJX-1)
+        DLO0 = 360./real(NIX-1)
+      ELSE
+        NLATG = NJX*2
+        ILATH = NJX
+      ENDIF
+
+      !_______TROUVE LA SORTE DE GRILLE DESIREE
+      QGG = FSTINF(IUTARG,NI,NJ,NK,-1,' ',-1,-1,-1,' ','LA').LT.0 .OR. &
+            FSTINF(IUTARG,NI,NJ,NK,-1,' ',-1,-1,-1,' ','LO').LT.0
+
+      !_______DEFINE GAUSSIAN GRIDS
+      allocate(IFLD(NIX*NJX*2*NKNIV))
+      IF (QPN) allocate(IFLD2(NIX*NLATG*3))
+      IF (QTM .OR. QSD .OR. QUV .OR. QPR .OR. QTS .OR. QBIAS .OR. QSSS) then
+        allocate(IFLD2(NIX*NLATG*2))
+      end IF
+      allocate(FSTWRK(NIX*NLATG+200))
+      allocate(WRK(3*NLATG))
+
+      !_______COMPUTE LATITUDES AND LONGITUDES (GLOBAL)
+      IF (CGRTYP .EQ. 'G') THEN
+        CALL GRGG(IFLD2,IFLD2(1+NIX*NLATG),NIX,NLATG,WRK,0)
+      ELSE
+        CALL GRLL(IFLD2,IFLD2(1+NIX*NLATG),NIX,NLATG,-90.,0.,DLA0,DLO0)
+      ENDIF
+
+      IER = FSTECR(IFLD2,FSTWRK,NPACK,IUTARG,0,0,0,NIX,           &
+                   NLATG,1,0,0,0,'C','LA','TRIAL',CGRTYP,0,0,0,0, &
+                   1,.TRUE.)
+      IER = FSTECR(IFLD2(1+NIX*NLATG),FSTWRK,NPACK,                 &
+                   IUTARG,0,0,0,NIX,NLATG,1,0,0,0,'C','LO','TRIAL', &
+                   CGRTYP,0,0,0,0,1,.TRUE.)
+
+      IF (QGG) THEN
+        IF (CGRTYP .EQ. 'B') THEN
+          IF(LATTAR .EQ. 0) LATTAR = NLATG
+          LONTAR= 2*(LATTAR-1) + 1
+          ILTARH = LATTAR/2
+          allocate(WFLD(2*(NIX/2 + 1)*(NIX/2 + 1)))
+          allocate(ICLIP(NLATG))
+          CALL BLALO(IUTARG,LATTAR,LONTAR,KHEM,ISTAT,       &
+                     ICLIP,CLIP,TARGETGRID,IFLD2,WFLD,IWRK, &
+                     FSTWRK,NPACK,DLA0,DLO0,IUGRID)
+          deallocate(WFLD)
+          deallocate(ICLIP)
+          IF (ISTAT .EQ. 0) THEN
+            IER = FSTFRM (IUTRL)
+            IER = FSTFRM (IUTARG)
+            CLOSE(IUGRID)
+            call rti_abort('sfcoa_oaprgg: ABORT')
+          ENDIF
+        ENDIF
+
+        IF (CGRTYP .EQ. 'G') THEN
+
+          !___________ON APPELLE GGLALO AVEC LES PARAMETRES DE LA GRILLE TARGET
+          !                        (LONTAR ET LATTAR)
+          !           SI LATTAR .EQ. ZERO, LATTAR EST EGAL AU NOMBRE DE LATITUDE GLOBAL
+          !           DE LA GRILLE DU CHAMP D'ESSAI
+
+          IF(LATTAR .EQ. 0) LATTAR = NLATG
+
+          LONTAR= 2*LATTAR
+          ILTARH = LATTAR/2
+          allocate(WFLD(2*(NIX/2 + 1)*(NIX/2 + 1)))
+          allocate(ICLIP(NLATG))
+          allocate(IWRK(LONTAR))
+          CALL GGLALO(IUTARG,LATTAR,ILTARH,LONTAR,KHEM,ISTAT,    &
+                      ICLIP,CLIP,TARGETGRID,WRK,IFLD2,WFLD,IWRK, &
+                      FSTWRK,NPACK,IUGRID)
+          deallocate(WFLD)
+          deallocate(ICLIP)
+          IF (ISTAT .EQ. 0) THEN
+            IER = FSTFRM (IUTRL)
+            IER = FSTFRM (IUTARG)
+            CLOSE(IUGRID)
+            call rti_abort('sfcoa_oaprgg: ABORT')
+          ENDIF
+        ENDIF
+      ELSE           ! ENTREE GAUSSIENNE, TRAVAIL ET SORTIE REGIONALE
+        CALL RRLALO(IUTARG,IFLD2,NIX,NLATG,ISTAT,FSTWRK)
+        IF(ISTAT .EQ. 0) THEN
+          IER = FSTFRM (IUTRL)
+          IER = FSTFRM (IUTARG)
+          CLOSE(IUGRID)
+          call rti_abort('sfcoa_oaprgg: ABORT')
+        ENDIF
+      ENDIF
+
+      !_______LIRE LES FACTEURS DU FICHIER DE STATISTIQUES
+      IREC = FSTINF(IUCOV,NI,NJ,NK,-1,' ',-1,-1,-1,'K','FA')
+      allocate(ISFA(NI*NJ*NK))
+      IREC = FSTINF(IUCOV,NI,NJ,NK,-1,' ',-1,-1,-1,'K','IE')
+      allocate(ISIE(NI*NJ*NK))
+      IF (QFILT) THEN
+        IREC = FSTLIR(ISFA,IUCOV,NI,NJ,NK,-1,' ',-1,-1,-1,'K','FA')
+        IREC = FSTLIR(ISIE,IUCOV,NI,NJ,NK,-1,' ',-1,-1,-1,'K','IE')
+        ILG = NIX
+        NONDES = -1
+        WRITE (6,620) ITIME,NIX,NJX,IHOUR,CTYPV,CETIK
+      ENDIF
+
+      !_______IF (QFILT) FILTER TRIAL FIELDS.  ALSO IF TRIAL FIELDS ARE
+      !       HEMISPHERIC, EXPAND TO GLOBAL USING SYMMETRIE AND
+      !       ANTISYMMETRIE PROPERTIES.
+
+      IF (QPN) CALL PREPNGG(IFLD,ISFA,ISIE,IUTRL,                    &
+                            IUTARG,NIX,NLATG,NLEV,ISTAT,ILATH,CETIK, &
+                            NHR,NPACK,CNOMVAR,CTYPV,LEVMB,QFILT,     &
+                            FSTWRK,NONDES,NTRUNC)
+
+      IF (QTM) THEN
+        INDXFA = 1 + (2*NLEV)
+        EXPONT = ISIE(1 + 2*NLEV)
+        CALL PREUNGG(IFLD,ISFA(INDXFA),EXPONT,IUTRL,              &
+                     IUTARG,NIX,NLATG,NLEV,ISTAT,ILATH,CETIK,NHR, &
+                     NPACK,CTYPV,LEVMB,QFILT,'TM  ','TM  ',       &
+                     FSTWRK,NONDES,NTRUNC,0)
+      ENDIF
+      IF (QSSS) THEN
+        INDXFA = 1 + (2*NLEV)
+        EXPONT = ISIE(1 + 2*NLEV)
+        CALL PREUNGG(IFLD,ISFA(INDXFA),EXPONT,IUTRL,              &
+             IUTARG,NIX,NLATG,NLEV,ISTAT,ILATH,CETIK,NHR, &
+             NPACK,CTYPV,LEVMB,QFILT,'SSSA','SSSA',       &
+             FSTWRK,NONDES,NTRUNC,0)
+      ENDIF
+      IF (QBIAS) THEN
+        INDXFA = 1 + (2*NLEV)
+        EXPONT = ISIE(1 + 2*NLEV)
+        CALL PREUNGG(IFLD,ISFA(INDXFA),EXPONT,IUTRL,              &
+             IUTARG,NIX,NLATG,NLEV,ISTAT,ILATH,CETIK,NHR, &
+             NPACK,CTYPV,LEVMB,QFILT,'BIAS','BIAS',       &
+             FSTWRK,NONDES,NTRUNC,0)
+      ENDIF
+      IF (QSD) THEN
+        INDXFA = 1 + (ITEMH - 2)*NLEV
+        EXPONT = ISIE(1 + (ITEMH - 2)*NLEV)
+        CALL PREUNGG(IFLD,ISFA(INDXFA),EXPONT,IUTRL,IUTARG,         &
+             NIX,NLATG,NLEV,ISTAT,ILATH,CETIK,NHR,NPACK,    &
+             CTYPV,LEVMB,QFILT,'SD  ','SD  ',FSTWRK,NONDES, &
+             NTRUNC,0)
+      ENDIF
+      IF (QDM) THEN
+        INDXFA = 1 + (ITEMH - 2)*NLEV
+        EXPONT = ISIE(1 + (ITEMH - 2)*NLEV)
+        CALL PREUNGG(IFLD,ISFA(INDXFA),EXPONT,IUTRL,IUTARG,         &
+             NIX,NLATG,NLEV,ISTAT,ILATH,CETIK,NHR,NPACK,    &
+             CTYPV,LEVMB,QFILT,'DM  ','DM  ',FSTWRK,NONDES, &
+             NTRUNC,0)
+      ENDIF
+      IF (QHR) THEN
+        INDXFA = 1 + (ITEMH - 2)*NLEV
+        EXPONT = ISIE(1 + (ITEMH - 2)*NLEV)
+        IP1 = 12000
+        CALL PREUNGG(IFLD,ISFA(INDXFA),EXPONT,IUTRL,IUTARG,         &
+             NIX,NLATG,NLEV,ISTAT,ILATH,CETIK,NHR,NPACK,    &
+             CTYPV,LEVMB,QFILT,'HR  ','HR  ',FSTWRK,NONDES, &
+             NTRUNC,IP1)
+      ENDIF
+      IF (QTD) THEN
+        INDXFA = 1 + (ITEMH - 2)*NLEV
+        EXPONT = ISIE(1 + (ITEMH - 2)*NLEV)
+        IP1 = 12000
+        CALL PREUNGG(IFLD,ISFA(INDXFA),EXPONT,IUTRL,IUTARG,         &
+             NIX,NLATG,NLEV,ISTAT,ILATH,CETIK,NHR,NPACK,    &
+             CTYPV,LEVMB,QFILT,'TD  ','TD  ',FSTWRK,NONDES, &
+             NTRUNC,IP1)
+      ENDIF
+      IF (QTT2M) THEN
+        INDXFA = 1 + (ITEMH - 2)*NLEV
+        EXPONT = ISIE(1 + (ITEMH - 2)*NLEV)
+        IP1 = 12000
+        CALL PREUNGG(IFLD,ISFA(INDXFA),EXPONT,IUTRL,IUTARG,         &
+             NIX,NLATG,NLEV,ISTAT,ILATH,CETIK,NHR,NPACK,    &
+             CTYPV,LEVMB,QFILT,'TD  ','TD  ',FSTWRK,NONDES, &
+             NTRUNC,IP1)
+        CALL PREUNGG(IFLD,ISFA(INDXFA),EXPONT,IUTRL,IUTARG,         &
+             NIX,NLATG,NLEV,ISTAT,ILATH,CETIK,NHR,NPACK,    &
+             CTYPV,LEVMB,QFILT,'TT  ','TT2M',FSTWRK,NONDES, &
+             NTRUNC,IP1)
+      ENDIF
+      IF (QUV) THEN
+        INDXFA = 1 + (ITEMH - 2)*NLEV
+        EXPONT = ISIE(1 + (ITEMH - 2)*NLEV)
+        CALL PREUNGG(IFLD,ISFA(INDXFA),EXPONT,IUTRL,IUTARG,         &
+             NIX,NLATG,NLEV,ISTAT,ILATH,CETIK,NHR,NPACK,    &
+             CTYPV,LEVMB,QFILT,'UV  ','UV  ',FSTWRK,NONDES, &
+             NTRUNC,0)
+        INDXFA = 1 + (ITEMZ - 2)*NLEV
+        EXPONT = ISIE(1 + (ITEMZ - 2)*NLEV)
+        CALL PREUNGG(IFLD,ISFA(INDXFA),EXPONT,IUTRL,IUTARG,         &
+             NIX,NLATG,NLEV,ISTAT,ILATH,CETIK,NHR,NPACK,    &
+             CTYPV,LEVMB,QFILT,'OP  ','OP  ',FSTWRK,NONDES, &
+             NTRUNC,0)
+      ENDIF
+      IF (QPR) THEN
+        QFILT = .FALSE.
+        INDXFA = 1 + (ITEMH - 2)*NLEV
+        EXPONT = ISIE(1 + (ITEMH - 2)*NLEV)
+        CALL PREUNGG(IFLD,ISFA(INDXFA),EXPONT,IUTRL,IUTARG,         &
+             NIX,NLATG,NLEV,ISTAT,ILATH,CETIK,NHR,NPACK,    &
+             CTYPV,LEVMB,QFILT,'PR  ','PR  ',FSTWRK,NONDES, &
+             NTRUNC,0)
+      ENDIF
+      IF (QTS) THEN
+        QFILT = .FALSE.
+        INDXFA = 1 + (ITEMH - 2)*NLEV
+        EXPONT = ISIE(1 + (ITEMH - 2)*NLEV)
+        IP1 = 12000
+        CALL PREUNGG(IFLD,ISFA(INDXFA),EXPONT,IUTRL,IUTARG,         &
+             NIX,NLATG,NLEV,ISTAT,ILATH,CETIK,NHR,NPACK,    &
+             CTYPV,LEVMB,QFILT,'TT  ','TS  ',FSTWRK,NONDES, &
+             NTRUNC,IP1)
+      ENDIF
+      IF (ISTAT .EQ. 0) THEN
+        IER = FSTFRM (IUTRL)
+        IER = FSTFRM (IUTARG)
+        CLOSE(IUGRID)
+        call rti_abort('sfcoa_oaprgg: ABORT')
+      ENDIF
+      IF(QFILT) THEN
+        deallocate(ISFA)
+        deallocate(ISIE)
+      ENDIF
+      deallocate(IFLD2)
+      deallocate(WRK)
+      deallocate(IFLD)
+      deallocate(FSTWRK)
+    ELSE     ! CAS REGIONAL BRANCHE ENTREE / TRAVAIL SORTIE REGIONALE
+      CASNZ=      FSTINF(IUTRL,NX,NY,NK,-1,' ',-1,-1,-1,' ','^^').GE.0  &
+           .OR. FSTINF(IUTRL,NX,NY,NK,-1,' ',-1,-1,-1,' ','>>').GE.0
+      IREC = FSTINF(IUTRL,NX,NY,NK,-1,' ',-1,-1,-1,' ','LA')
+      CASU = FSTINF(IUTRL,NX,NY,NK,-1,' ',-1,-1,-1,' ','^>') .GE.0
+      IF(CASNZ) THEN
+        IREC = FSTINF(IUTRL,NX,NY,NK,-1,' ',-1,-1,-1,' ','>>')
+        IREC = FSTINF(IUTRL,INX,NY,NK,-1,' ',-1,-1,-1,' ','^^')
+        CTYPBAK = CTYPV
+        DIM = NX*NY*NK
+        allocate(ILA(DIM))
+        allocate(ILO(DIM))
+        allocate(IREGWK(DIM+200))
+        allocate(IREG2(DIM+200))
+        allocate(IXX(NX))
+        allocate(IYY(NY))
+        IF (QPR) CALL PREUNRG(ILA,IREG2,IXX,IYY,IUTRL,IUTARG,NX,NY, &
+                              NLEV,ISTAT,CETIK,NHR,NPACK,CTYPBAK,   &
+                              LEVMB,IREGWK,'PR  ')
+        IF (QTD) THEN
+          CALL PREUNRG(ILA,IREG2,IXX,IYY,IUTRL,IUTARG,NX,NY, &
+                       NLEV,ISTAT,CETIK,NHR,NPACK,CTYPBAK,   &
+                       LEVMB,IREGWK,'TD  ')
+          CALL PREUNRG(ILA,IREG2,IXX,IYY,IUTRL,IUTARG,NX,NY, &
+                       NLEV,ISTAT,CETIK,NHR,NPACK,CTYPBAK,   &
+                       LEVMB,IREGWK,'TT2M')
+        ENDIF
+        IF (QTT2M) THEN
+          CALL PREUNRG(ILA,IREG2,IXX,IYY,IUTRL,IUTARG,NX,NY, &
+                       NLEV,ISTAT,CETIK,NHR,NPACK,CTYPBAK,   &
+                       LEVMB,IREGWK,'TD  ')
+          CALL PREUNRG(ILA,IREG2,IXX,IYY,IUTRL,IUTARG,NX,NY, &
+                       NLEV,ISTAT,CETIK,NHR,NPACK,CTYPBAK,   &
+                       LEVMB,IREGWK,'TT2M')
+        ENDIF
+        IF (QTM) CALL PREUNRG(ILA,IREG2,IXX,IYY,IUTRL,IUTARG,NX,NY, &
+                              NLEV,ISTAT,CETIK,NHR,NPACK,CTYPBAK,   &
+                              LEVMB,IREGWK,'TM  ')
+        IF (QTS) CALL PREUNRG(ILA,IREG2,IXX,IYY,IUTRL,IUTARG,NX,NY, &
+                              NLEV,ISTAT,CETIK,NHR,NPACK,CTYPBAK,   &
+                              LEVMB,IREGWK,'TS  ')
+        IF (QSD) CALL PREUNRG(ILA,IREG2,IXX,IYY,IUTRL,IUTARG,NX,NY, &
+                              NLEV,ISTAT,CETIK,NHR,NPACK,CTYPBAK,   &
+                              LEVMB,IREGWK,'SD  ')
+        IF (QDM) CALL PREUNRG(ILA,IREG2,IXX,IYY,IUTRL,IUTARG,NX,NY, &
+                              NLEV,ISTAT,CETIK,NHR,NPACK,CTYPBAK,   &
+                              LEVMB,IREGWK,'DM  ')
+        IF (QHR) CALL PREHRRG(ILA,IREG2,IXX,IYY,IUTRL,IUTARG,NX,NY, &
+                              NLEV,ISTAT,CETIK,NHR,NPACK,CTYPBAK,   &
+                              LEVMB,IREGWK)
+        !
+        IF (QPN) CALL PREPNRG(ILA,IUTRL,IUTARG,NX,NY,NLEV,ISTAT,       &
+                              CETIK,NHR,NPACK,CTYPBAK,LEVMB,IREGWK)
+        IREC = FSTLIR(ILA,IUTRL,NX,NY,NK,-1,' ',-1,-1,-1,' ','^^')
+        IER = FSTPRM (IREC,DATE,DEET,NPAS,NX,NY,NK,NBITS,DTYP,         &
+                      IP1,IP2,IP3,CTYPV,CNOMV,CETIKV,CGTYP,            &
+                      IG1,IG2,IG3,IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+        PRINT*,' NBITS ',NBITS
+        IER = FSTECR (ILA,IREGWK,-NBITS,IUTARG,DATE,DEET,              &
+             NPAS,NX,NY,NK,IP1,IP2,IP3,CTYPV,CNOMV,'TRIAL',   &
+             CGTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
+        IER = FSTECR (ILA,IREGWK,-NBITS,IUTARG,DATE,DEET,              &
+             NPAS,NX,NY,NK,IP1,IP2,IP3,CTYPV,CNOMV,'TRAVAIL', &
+             CGTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
+        IER = FSTECR (ILA,IREGWK,-NBITS,IUTARG,DATE,DEET,              &
+             NPAS,NX,NY,NK,IP1,IP2,IP3,CTYPV,CNOMV,'TARGET',  &
+             CGTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
+        IREC = FSTLIR(ILA,IUTRL,NX,NY,NK,-1,                           &
+             ' ',-1,-1,-1,' ','>>')
+        IER = FSTPRM (IREC,DATE,DEET,NPAS,NX,NY,NK,NBITS,DTYP,         &
+             IP1,IP2,IP3,CTYPV,CNOMV,CETIKV,CGTYP,            &
+             IG1,IG2,IG3,IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+        PRINT*,' NBITS ',NBITS
+        IER = FSTECR (ILA,IREGWK,-NBITS,IUTARG,DATE,DEET,              &
+             NPAS,NX,NY,NK,IP1,IP2,IP3,CTYPV,CNOMV,'TRIAL',   &
+             CGTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
+        IER = FSTECR (ILA,IREGWK,-NBITS,IUTARG,DATE,DEET,              &
+             NPAS,NX,NY,NK,IP1,IP2,IP3,CTYPV,CNOMV,'TRAVAIL', &
+             CGTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
+        IER = FSTECR (ILA,IREGWK,-NBITS,IUTARG,DATE,DEET,              &
+             NPAS,NX,NY,NK,IP1,IP2,IP3,CTYPV,CNOMV,'TARGET',  &
+             CGTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
+      ELSEIF (CASU) THEN
+        IREC = FSTINF(IUTRL,NI,NJ,NK,-1,' ',-1,-1,-1,' ','LA')
+        IF (IREC .LT. 0) THEN
+          ISTAT=0
+          CALL SENDMSG('OAPRGG','FIELD LA NOT AVAILABLE',1)
+          IER = FSTFRM (IUTRL)
+          IER = FSTFRM (IUTARG)
+          CLOSE(IUGRID)
+          call rti_abort('sfcoa_oaprgg: NO LA FIELD FOUND. ABORTING.')
+        ELSE
+          DIM = NI*NJ*NK
+          allocate(ILA(DIM))
+          allocate(ILO(DIM))
+          IREC = FSTINF(IUTRL,NX,NY,NK,-1,' ',-1,-1,-1,' ','^>')
+          DIM = NX*NY*NK
+          CTYPBAK = CTYPV
+          allocate(IREGWK(DIM+200))
+          allocate(IREG2(DIM+200))
+          allocate(IXX(DIM))
+          allocate(IYY(DIM))
+          IF (QPR) CALL PREUNRG(ILA,IREG2,IXX,IYY,IUTRL,IUTARG,NI,NJ, &
+               NLEV,ISTAT,CETIK,NHR,NPACK,CTYPBAK,   &
+               LEVMB,IREGWK,'PR  ')
+          IF (QTD) THEN
+            CALL PREUNRG(ILA,IREG2,IXX,IYY,IUTRL,IUTARG,NI,NJ,        &
+                 NLEV,ISTAT,CETIK,NHR,NPACK,CTYPBAK,   &
+                 LEVMB,IREGWK,'TD  ')
+            CALL PREUNRG(ILA,IREG2,IXX,IYY,IUTRL,IUTARG,NI,NJ,        &
+                 NLEV,ISTAT,CETIK,NHR,NPACK,CTYPBAK,   &
+                 LEVMB,IREGWK,'TT2M')
+          ENDIF
+          IF (QTT2M) THEN
+            CALL PREUNRG(ILA,IREG2,IXX,IYY,IUTRL,IUTARG,NI,NJ,        &
+                 NLEV,ISTAT,CETIK,NHR,NPACK,CTYPBAK,   &
+                 LEVMB,IREGWK,'TD  ')
+            CALL PREUNRG(ILA,IREG2,IXX,IYY,IUTRL,IUTARG,NI,NJ,        &
+                 NLEV,ISTAT,CETIK,NHR,NPACK,CTYPBAK,   &
+                 LEVMB,IREGWK,'TT2M')
+          ENDIF
+          IF (QTM) CALL PREUNRG(ILA,IREG2,IXX,IYY,IUTRL,IUTARG,NI,NJ, &
+               NLEV,ISTAT,CETIK,NHR,NPACK,CTYPBAK,   &
+               LEVMB,IREGWK,'TM  ')
+          IF (QTS) CALL PREUNRG(ILA,IREG2,IXX,IYY,IUTRL,IUTARG,NI,NJ, &
+               NLEV,ISTAT,CETIK,NHR,NPACK,CTYPBAK,   &
+               LEVMB,IREGWK,'TS  ')
+          IF (QSD) CALL PREUNRG(ILA,IREG2,IXX,IYY,IUTRL,IUTARG,NI,NJ, &
+               NLEV,ISTAT,CETIK,NHR,NPACK,CTYPBAK,   &
+               LEVMB,IREGWK,'SD  ')
+          IF (QDM) CALL PREUNRG(ILA,IREG2,IXX,IYY,IUTRL,IUTARG,NI,NJ, &
+               NLEV,ISTAT,CETIK,NHR,NPACK,CTYPBAK,   &
+               LEVMB,IREGWK,'DM  ')
+          IF (QHR) CALL PREHRRG(ILA,IREG2,IXX,IYY,IUTRL,IUTARG,NI,NJ, &
+               NLEV,ISTAT,CETIK,NHR,NPACK,CTYPBAK,   &
+               LEVMB,IREGWK)
+          !
+          IF (QPN) CALL PREPNRG(ILA,IUTRL,IUTARG,NI,NJ,NLEV,ISTAT,       &
+               CETIK,NHR,NPACK,CTYPBAK,LEVMB,IREGWK)
+          IREC = FSTLIR(ILA,IUTRL,NX,NY,NK,-1,' ',-1,-1,-1,' ','^>')
+          IER = FSTPRM (IREC,DATE,DEET,NPAS,NX,NY,NK,NBITS,DTYP,         &
+               IP1,IP2,IP3,CTYPV,CNOMV,CETIKV,CGTYP,            &
+               IG1,IG2,IG3,IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+          PRINT*,' NBITS ',NBITS
+          IER = FSTECR (ILA,IREGWK,-NBITS,IUTARG,DATE,DEET,              &
+               NPAS,NX,NY,NK,IP1,IP2,IP3,CTYPV,CNOMV,'TRIAL',   &
+               CGTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
+          IER = FSTECR (ILA,IREGWK,-NBITS,IUTARG,DATE,DEET,              &
+               NPAS,NX,NY,NK,IP1,IP2,IP3,CTYPV,CNOMV,'TRAVAIL', &
+               CGTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
+          IER = FSTECR (ILA,IREGWK,-NBITS,IUTARG,DATE,DEET,              &
+               NPAS,NX,NY,NK,IP1,IP2,IP3,CTYPV,CNOMV,'TARGET',  &
+               CGTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
+        ENDIF
+      ELSE
+        IER = FSTFRM (IUTRL)
+        IER = FSTFRM (IUTARG)
+        CLOSE(IUGRID)
+        call rti_abort('sfcoa_oaprgg: ABORT: LES RECORDS >> ET ^^ OU ^> MANQUENT ')
+      ENDIF
+      IREC = FSTLIR(ILA,IUTRL,NX,NY,NK,-1,' ',-1,-1,-1,' ','LA')
+      IF (IREC.GE.0) THEN
+        IER = FSTPRM (IREC,DATE,DEET,NPAS,NX,NY,NK,NBITS,DTYP,         &
+             IP1,IP2,IP3,CTYPV,CNOMV,CETIKV,CGTYP,            &
+             IG1,IG2,IG3,IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+        PRINT*,' NBITS ',NBITS
+        IER = FSTECR (ILA,IREGWK,-NBITS,IUTARG,DATE,DEET,              &
+             NPAS,NX,NY,NK,IP1,IP2,IP3,'C',CNOMV,'TRIAL',     &
+             CGTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
+        IER = FSTECR (ILA,IREGWK,-NBITS,IUTARG,DATE,DEET,              &
+             NPAS,NX,NY,NK,IP1,IP2,IP3,'C',CNOMV,'TRAVAIL',   &
+             CGTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
+        IER = FSTECR (ILA,IREGWK,-NBITS,IUTARG,DATE,DEET,              &
+             NPAS,NX,NY,NK,IP1,IP2,IP3,'C',CNOMV,'TARGET',    &
+             CGTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
+      ELSE
+        IER = FSTFRM (IUTRL)
+        IER = FSTFRM (IUTARG)
+        CLOSE(IUGRID)
+        call rti_abort('sfcoa_oaprgg: ABORT: LES RECORDS LA ET/OU LP SONT MANQUANTs ')
+      ENDIF
+      IREC = FSTLIR(ILO,IUTRL,NX,NY,NK,-1,' ',-1,-1,-1,' ','LO')
+      IF (IREC.GE.0) THEN
+        IER = FSTPRM (IREC,DATE,DEET,NPAS,NX,NY,NK,NBITS,DTYP,         &
+             IP1,IP2,IP3,CTYPV,CNOMV,CETIKV,CGTYP,            &
+             IG1,IG2,IG3,IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+        PRINT*,' NBITS ',NBITS
+        IER = FSTECR (ILO,IREGWK,-NBITS,IUTARG,DATE,DEET,              &
+             NPAS,NX,NY,NK,IP1,IP2,IP3,'C',CNOMV,'TRIAL',     &
+             CGTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
+        IER = FSTECR (ILO,IREGWK,-NBITS,IUTARG,DATE,DEET,              &
+             NPAS,NX,NY,NK,IP1,IP2,IP3,'C',CNOMV,'TRAVAIL',   &
+             CGTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
+        IER = FSTECR (ILO,IREGWK,-NBITS,IUTARG,DATE,DEET,              &
+             NPAS,NX,NY,NK,IP1,IP2,IP3,'C',CNOMV,'TARGET',    &
+             CGTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
+      ELSE
+        IER = FSTFRM (IUTRL)
+        IER = FSTFRM (IUTARG)
+        CLOSE(IUGRID)
+        call rti_abort('sfcoa_oaprgg: ABORT: LES RECORDS LA ET/OU LP SONT MANQUANTs ')
+      ENDIF
+      allocate(ICLIP(NX))
+      CALL WRTLALO(ILA,ILO,NX,NY,ICLIP,IUGRID,CGTYP)
+
+      !        IREC = FSTLIR(ILA,IUTRL,NX,NY,NK,-1,' ',-1,-1,-1,' ','2G')
+      !        IF (IREC.GE.0) THEN
+      !          IER = FSTPRM (IREC,DATE,DEET,NPAS,NX,NY,NK,NBITS,DTYP,
+      !     1                  IP1,IP2,IP3,CTYPV,CNOMV,CETIKV,CGTYP,
+      !     2                  IG1,IG2,IG3,IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+      !	  PRINT*,' NBITS ',NBITS
+      !          IER = FSTECR (ILA,IREGWK,-NBITS,IUTARG,DATE,DEET,
+      !     1                  NPAS,NX,NY,NK,IP1,IP2,IP3,'C',CNOMV,'TRIAL',
+      !     2                  CGTYP,IG1,IG2,IG3,IG4,DTYP,.TRUE.)
+      !          IER = FSTECR (ILA,IREGWK,-NBITS,IUTARG,DATE,DEET,
+      !     1                  NPAS,NX,NY,NK,IP1,IP2,IP3,'C',CNOMV,'TRAVAIL',
+      !     2                  CGTYP,IG1,IG2,IG3,IG4,DTYP,.TRUE.)
+      !          IER = FSTECR (ILA,IREGWK,-NBITS,IUTARG,DATE,DEET,
+      !     1                  NPAS,NX,NY,NK,IP1,IP2,IP3,'C',CNOMV,'TARGET',
+      !     2                  CGTYP,IG1,IG2,IG3,IG4,DTYP,.TRUE.)
+      !        ELSE
+      !          WRITE(6,*)'LE RECORD 2G EST MANQUANT'
+      !          CSTATUS = 'ABORT'
+      !          GO TO 500
+      !        ENDIF
+
+      deallocate(IREGWK)
+      deallocate(ICLIP)
+      deallocate(ILA)
+      deallocate(ILO)
+    ENDIF
+
+500 CONTINUE
+    IER = FSTFRM (IUTRL)
+    IER = FSTFRM (IUTARG)
+    CLOSE(IUGRID)
+
+    NOUT = FSTNBR (IUTARG)
+    WRITE (6,650) NOUT
+
+610 FORMAT (' WARNING, NO FIELDS FOUND OF CORRECT TYPE AND VALID TIME, PROGRAM ABORTS.')
+611 FORMAT(' ATTENTION - LATITUDE MANQUANTE SUR LE tape4 ')
+612 FORMAT(' ATTENTION - LONGITUDE MANQUANTE SUR LE tape 4 ')
+613 FORMAT(' ATTENTION - TYPE DE GRILLE INCONNU ')
+620 FORMAT (' FILTER FILE FOR DATE  ',I10.9,' DIMENSIONS ',2I5, &
+         ' FORECAST LENGTH ',I4,' FILE TYPE ',3X,A1,3X,A10)
+650 FORMAT (' THERE ARE ',I4,' RECORDS ON THE OUTPUT FILE.')
+
+  end subroutine sfcoa_oaprgg
+
+  !--------------------------------------------------------------------------
+  ! gglalo (private)
+  !--------------------------------------------------------------------------
+  subroutine gglalo(IUOUT,NLATG,ILATH,ILG,IG1,ISTAT, &
+                    NITRAV,CLIP,TARGETGRID,DDUM1,FLD,BUFR,BUFI, &
+                    FSTWRK,NPACK,IUGRID)
+    !
+    !:Purpose: DEFINIT DEUX CHAMPS DE LAT ET LON QUI CORRESPONDENT A LA
+    !           LOCATION GEOGRAPHIQUE DE POINTS DE :
+    !             1. "TRAVAIL"   - GRILLE DE TRAVAIL
+    !             2. "TARGET" - GRILLE GAUSSIENNE DE SORTIE POUR L'ANALYSE
+    !                           FINALE
+    !           STORE DANS NITRAV LE NOMBRE DE POINTS PAR CERCLE DE LATITUDE
+    !           DE LA GRILLE "TRAVAIL"
+    !
+
+    implicit none
+
+    !Arguments:
+    integer, intent(in) :: IG1 ! TYPE DE GRILLE (IG1=1-H.N., IG1=2-H.S., IG1=0-GLOBALE)
+    integer, intent(in) :: ILG ! NOMBRE DE POINTS SUR CERCLE DE LATITUDE
+    integer, intent(out) :: ISTAT ! INDICATEUR D'ERREUR
+    integer, intent(in) :: IUOUT ! NO. DU FICHIER DE SORTIE
+    integer, intent(in) :: NLATG ! NOMBRE DE LATITUDE GLOBALE
+    integer, intent(in) :: ILATH ! NOMBRE DE LATITUDE HEMISPHERIQUE
+    integer, intent(in) :: NPACK ! FACTEUR DE COMPRESSION
+    integer, intent(in) :: IUGRID
+    integer, intent(out) :: NITRAV(NLATG) ! VECTEUR CONTENANT LE NOMBRE DE POINTS SUR CHAQUE CERCLE DE LATITUDE DE LA GRILLE D'ANALYSE
+    integer, intent(out) :: BUFI(ILG)
+    REAL,    intent(out) :: FLD(ILG,NLATG,2) ! VECTEUR DE TRAVAIL POUR LAT, LONG
+    REAL,    intent(out) :: DDUM1(NLATG) ! VECTEUR DE TRAVAIL POUR S.S. GRGG
+    REAL,    intent(out) :: BUFR((ILG/2 +1)*(ILG/2 +1))
+    REAL,    intent(out) :: FSTWRK(ILG,NLATG)
+    logical, intent(in) :: CLIP ! CLE POUR DEFINIR LAT LON DE LA GRILLE D'ANALYSE DE TRAVAIL
+    CHARACTER(len=8), intent(in) :: TARGETGRID ! CLE POUR DEFINIR LAT-LON DE LA GRILLE D'ANALYSE FINALE
+
+    !
+    !AUTEUR   - C. THIBEAULT  C. CHARETTE JAN 86
+    !
+    !REVISION 001  C. THIBEAULT  AVR 91
+    !              CONVERTIR AUX FICHIERS STANDARDS 1989
+    !
+    !REVISION 002  C. THIBEAULT  NOV 91
+    !              RAJOUTER LE FACTEUR DE COMPRESSION COMME PARAMETRE DE
+    !              L'APPEL
+    !
+
+    !Constants:
+    real, parameter :: tol = 0.0002
+
+    !Locals:
+    INTEGER IER,J,NIMIN,NITRL,NJMIN,NJTRL,RDCDIM
+    INTEGER IG1TAR,IG2TAR,IG3TAR,IG4TAR,DIM
+    CHARACTER(len=1) :: CGRTTAR
+    LOGICAL QTABLE
+
+    !_____COMPUTES LIMITS OF TRIAL AND TARGET
+    NITRL = ILG
+    NJTRL = NLATG
+    CGRTTAR = 'G'
+
+    IF (IG1.EQ.0 .AND. TARGETGRID.EQ.'GLOBAL') THEN
+      NIMIN = ILG
+      NJMIN = NLATG
+      IG1TAR = 0
+      IG2TAR = 0
+      IG3TAR = 0
+      IG4TAR = 0
+    ELSE IF (IG1.EQ.0 .AND. TARGETGRID.EQ.'NORD') THEN
+      NIMIN = ILG
+      NJMIN = ILATH
+      IG1TAR = 1
+      IG2TAR = 0
+      IG3TAR = 0
+      IG4TAR = 0
+    ELSE IF (IG1.EQ.1 .AND. TARGETGRID.EQ. 'NORD')THEN
+      NIMIN=ILG
+      NJMIN=ILATH
+      IG1TAR = 1
+      IG2TAR = 0
+      IG3TAR = 0
+      IG4TAR = 0
+    ELSE IF (IG1.EQ.0 .AND. TARGETGRID.EQ.'SUD') THEN
+      NIMIN = ILG
+      NJMIN = ILATH
+      IG1TAR = 2
+      IG2TAR = 0
+      IG3TAR = 0
+      IG4TAR = 0
+    ELSE IF (IG1.EQ.2 .AND. TARGETGRID.EQ.'SUD') THEN
+      NIMIN = ILG
+      NJMIN = ILATH
+      IG1TAR = 2
+      IG2TAR = 0
+      IG3TAR = 0
+      IG4TAR = 0
+    ELSE
+      WRITE(6,*) ' GGLALO- IG1 OU CLE *TARGET* NON VALIDE',IG1,TARGETGRID
+      ISTAT = 0
+      CALL SENDMSG('OA','GGLALO- IG1-OU CLE *TARGET* NON VALIDE',1)
+      RETURN
+    ENDIF
+!
+    CALL GRGG(FLD(:,:,1),FLD(:,:,2),NIMIN,NJMIN,DDUM1,IG1TAR)
+    IER =FSTECR(FLD(:,:,1),FSTWRK,NPACK,IUOUT,0,0,0,NIMIN,NJMIN, &
+                1,0,0,0,'C','LA','TARGET',CGRTTAR,IG1TAR,IG2TAR, &
+                IG3TAR,IG4TAR,1,.TRUE.)
+    IER =FSTECR(FLD(:,:,2),FSTWRK,NPACK,IUOUT,0,0,0,NIMIN,NJMIN, &
+                1,0,0,0,'C','LO','TARGET',CGRTTAR,IG1TAR,IG2TAR, &
+                IG3TAR,IG4TAR,1,.TRUE.)
+!
+    IF (CLIP) THEN
+      QTABLE = .TRUE.
+      CALL RDCDGG(FLD(:,:,1),FLD(:,:,2),NIMIN,NJMIN,QTABLE,DDUM1, &
+                  NITRAV,IG1TAR,TOL,RDCDIM,BUFR,BUFI)
+      IF ((RDCDIM/2)*2 .NE. RDCDIM) THEN
+        WRITE(6,*)' GGLALO. RDCDIM IMPAIR ',RDCDIM
+        ISTAT = 0
+        CALL SENDMSG('OA',' GGLALO- RDCDIM NON VALIDE',1)
+        RETURN
+      ELSE
+        WRITE(IUGRID)CGRTTAR
+        WRITE(IUGRID)NJMIN
+        WRITE(IUGRID) NITRAV
+        WRITE(IUGRID) RDCDIM
+        DO J=1,RDCDIM
+          FSTWRK(J,1) = FLD(J,1,1)
+        end DO
+        WRITE(IUGRID)FSTWRK
+        DO J=1,RDCDIM
+          FSTWRK(J,1) = FLD(J,1,2)
+        end DO
+        WRITE(IUGRID)FSTWRK
+      ENDIF
+    else
+      WRITE(IUGRID)CGRTTAR
+      WRITE(IUGRID)NJMIN
+!
+      DO J=1,NJMIN
+        NITRAV(J) = NIMIN
+      end DO
+      WRITE(IUGRID) NITRAV
+      DIM = NIMIN*NJMIN
+      WRITE(IUGRID) DIM
+      FSTWRK(1:NIMIN,1:NJMIN) = FLD(1:NIMIN,1:NJMIN,1)
+      WRITE(IUGRID)FSTWRK
+      FSTWRK(1:NIMIN,1:NJMIN) = FLD(1:NIMIN,1:NJMIN,2)
+      WRITE(IUGRID)FSTWRK
+    ENDIF
+
+  end subroutine gglalo
+
+  !--------------------------------------------------------------------------
+  ! blalo (private)
+  !--------------------------------------------------------------------------
+  subroutine blalo(IUOUT,NLATG,ILG,IG1,ISTAT,            &
+                   NITRAV,CLIP,TARGETGRID,FLD,BUFR,BUFI, &
+                   FSTWRK,NPACK,DLA0,DLO0,IUGRID)
+    !
+    !:Purpose: TO DEFINE 2 SETS OF LONGITUDES AND LATITUDES THAT CORRESPOND
+    !           TO THE LOCATIONS OF THE POINTS OF 2 GRIDS:
+    !             1. "TRAVAIL"  - WORKING GRID (MAY BE REDUCED NEAR POLES)
+    !             2. "TARGET"   - FINAL GRID ON WHICH THE ANALYSIS WILL BE
+    !                             WRITTEN
+    !           FOR REDUCED LAT-LONG GRID, NITRAV WILL CONTAIN THE NUMBER OF
+    !           POINTS ON EACH LATITUDE CIRCLE OF THE WORKING GRID
+    !
+    !
+    !AUTHOR B. BRASNETT, FEBRUARY 2009
+    !
+    implicit none
+
+    !Arguments:
+    INTEGER, intent(in) :: IG1 ! TYPE DE GRILLE (IG1=1-H.N., IG1=2-H.S., IG1=0-GLOBALE)
+    INTEGER, intent(in) :: ILG ! NOMBRE DE POINTS SUR CERCLE DE LATITUDE
+    INTEGER, intent(out) :: ISTAT ! INDICATEUR D'ERREUR
+    INTEGER, intent(in) :: IUOUT ! NO. DU FICHIER DE SORTIE
+    INTEGER, intent(in) :: NLATG ! NOMBRE DE LATITUDE GLOBALE
+    INTEGER, intent(in) :: NPACK ! PACKING RATIO
+    INTEGER, intent(in) :: IUGRID ! UNIT NUMBER OF THE GRID DEFINITION FILE
+    INTEGER, intent(out) :: NITRAV(NLATG) ! VECTEUR CONTENANT LE NOMBRE DE POINTS SUR CHAQUE CERCLE DE LATITUDE DE LA GRILLE D'ANALYSE
+    INTEGER, intent(out) :: BUFI(ILG) ! WORK ARRAY
+    REAL,    intent(out) :: FLD(ILG-1,NLATG,2) ! WORK ARRAY
+    REAL,    intent(out) :: FSTWRK(ILG,NLATG) ! WORK ARRAY
+    REAL,    intent(in) :: DLA0 ! GRID SPACING IN NORTH-SOUTH DIRECTION
+    REAL,    intent(in) :: DLO0 ! GRID SPACING IN EAST-WEST DIRECTION
+    logical, intent(in)  :: CLIP ! CLE POUR DEFINIR LAT LON DE LA GRILLE D'ANALYSE FINALE
+    CHARACTER(len=8), intent(in)  :: TARGETGRID ! CLE POUR DEFINIR LAT-LON DE LA GRILLE D'ANALYSE FINALE
+    REAL,    intent(out) :: BUFR((ILG/2 +1)*(ILG/2 +1)) ! WORK ARRAY
+
+    !Constants:
+    real, parameter :: TOL = 0.0002
+    !Locals:
+    INTEGER IER,J,NIMIN,NITRL,NJMIN,NJTRL,RDCDIM
+    INTEGER IG1TAR,IG2TAR,IG3TAR,IG4TAR,I,DIM,VECDEX,IN1,IN2
+    REAL    LLLAT,LLLON
+    LOGICAL QTABLE
+    CHARACTER(len=1) :: CGRTTAR
+
+    !_____COMPUTES LIMITS OF TRIAL AND TARGET
+
+    NITRL = ILG
+    NJTRL = NLATG
+    CGRTTAR = 'B'
+
+    IF (IG1.EQ.0 .AND. TARGETGRID.EQ.'GLOBAL') THEN
+      NIMIN = ILG - 1
+      NJMIN = NLATG
+      IG1TAR = 0
+      IG2TAR = 0
+      IG3TAR = 0
+      IG4TAR = 0
+      lllat = -90.
+      lllon = 0.
+    ELSE IF (IG1.EQ.0 .AND. TARGETGRID.EQ.'NORD') THEN
+      NIMIN = ILG - 1
+      NJMIN = (nlatg-1)/2 + 1
+      IG1TAR = 1
+      IG2TAR = 0
+      IG3TAR = 0
+      IG4TAR = 0
+      lllat = 0.
+      lllon = 0.
+    ELSE IF (IG1.EQ.1 .AND. TARGETGRID.EQ. 'NORD')THEN
+      NIMIN=ILG - 1
+      NJMIN= (nlatg-1)/2 + 1
+      IG1TAR = 1
+      IG2TAR = 0
+      IG3TAR = 0
+      IG4TAR = 0
+      lllat = 0.
+      lllon = 0.
+    ELSE IF (IG1.EQ.0 .AND. TARGETGRID.EQ.'SUD') THEN
+      NIMIN = ILG - 1
+      NJMIN = (nlatg-1)/2 + 1
+      IG1TAR = 2
+      IG2TAR = 0
+      IG3TAR = 0
+      IG4TAR = 0
+      lllat = -90.
+      lllon = 0.
+    ELSE IF (IG1.EQ.2 .AND. TARGETGRID.EQ.'SUD') THEN
+      NIMIN = ILG - 1
+      NJMIN = (nlatg-1)/2 + 1
+      IG1TAR = 2
+      IG2TAR = 0
+      IG3TAR = 0
+      IG4TAR = 0
+      lllat = -90.
+      lllon = 0.
+    ELSE
+      WRITE(6,600)IG1,TARGETGRID
+600   FORMAT(' BLALO - IG1=',I3,', MUST BE 0, 1, OR 2 AND',/         &
+           ' PARAMETER *TARGET*=',A8,', MUST BE GLOBAL, NORD OR SUD')
+      ISTAT = 0
+      CALL SENDMSG('OA','BLALO- IG1 OR PARAMETER *TARGET* NOT VALID',1)
+      RETURN
+    ENDIF
+
+    CALL GRLL(FLD(1,1,1),FLD(1,1,2),NIMIN,NJMIN,LLLAT,LLLON,DLA0,DLO0)
+
+    IER =FSTECR(FLD(1,1,1),FSTWRK,NPACK,IUOUT,0,0,0,NIMIN,NJMIN, &
+                1,0,0,0,'C','LA','TARGET',CGRTTAR,IG1TAR,IG2TAR, &
+                IG3TAR,IG4TAR,1,.TRUE.)
+    IER =FSTECR(FLD(1,1,2),FSTWRK,NPACK,IUOUT,0,0,0,NIMIN,NJMIN, &
+                1,0,0,0,'C','LO','TARGET',CGRTTAR,IG1TAR,IG2TAR, &
+                IG3TAR,IG4TAR,1,.TRUE.)
+
+    IF (CLIP) THEN
+      QTABLE = .TRUE.
+      CALL RDCDB(FLD(1,1,1),FLD(1,1,2),NIMIN,NJMIN,LLLAT,QTABLE, &
+                 NITRAV,IG1TAR,TOL,RDCDIM,BUFR,BUFI)
+      WRITE(IUGRID)CGRTTAR
+      WRITE(IUGRID)NJMIN
+      WRITE(IUGRID) NITRAV
+      WRITE(IUGRID) RDCDIM
+      DO J=1,RDCDIM
+        FSTWRK(J,1) = FLD(J,1,1)
+      end DO
+      WRITE(IUGRID)FSTWRK
+      DO J=1,RDCDIM
+        FSTWRK(J,1) = FLD(J,1,2)
+      end DO
+      WRITE(IUGRID)FSTWRK
+    ELSE
+      WRITE(IUGRID)CGRTTAR
+      WRITE(IUGRID)NJMIN
+
+      DO J=1,NJMIN
+        NITRAV(J) = NIMIN
+      end DO
+      WRITE(IUGRID) NITRAV
+      DIM = NIMIN*NJMIN
+      WRITE(IUGRID) DIM
+
+      !_______NOW WRITE THE LATITUDES AND LONGITUDES OF THE WORKING GRID
+
+      DO J=1,NJMIN
+        DO I=1,NIMIN
+          VECDEX = (J-1)*NIMIN + I
+          IN2 =  1 + (VECDEX - 1)/ILG
+          IN1 = VECDEX - (IN2 -1)*ILG
+          FSTWRK(IN1,IN2) = FLD(I,J,1)
+        end DO
+      end DO
+
+      WRITE(IUGRID)FSTWRK
+
+      DO J=1,NJMIN
+        DO I=1,NIMIN
+          VECDEX = (J-1)*NIMIN + I
+          IN2 =  1 + (VECDEX - 1)/ILG
+          IN1 = VECDEX - (IN2 -1)*ILG
+          FSTWRK(IN1,IN2) = FLD(I,J,2)
+        end DO
+      end DO
+      WRITE(IUGRID)FSTWRK
+    ENDIF
+
+  end subroutine blalo
+
+  !--------------------------------------------------------------------------
+  ! rdcdb (private)
+  !--------------------------------------------------------------------------
+  subroutine rdcdb(XLAT,XLON,NI,NJ,LLLAT,QTABLE,NITRAV,KHEM,TOLRNC,GRAND,BUFR,BUFI)
+    !
+    !:Purpose: STORE THE LATITUDE - LONGITUDE PAIRS OF POINTS OF A
+    !          REDUCED B GRID IN ARRAYS. ALSO STORE THE NUMBER
+    !          OF POINTS PER LATITUDE CIRCLE IN AN ARRAY. ELIMINATE
+    !          THE GRID POINTS AT THE NORTH AND/OR SOUTH POLES
+    !
+    !AUTHOR    - B. BRASNETT  March 2009
+    !
+    implicit none
+
+    INTEGER, intent(out) :: GRAND ! TOTAL POINTS ON THE REDUCED B GRID
+    INTEGER, intent(in) :: NI ! NUMBER OF POINTS ON THE FULL B GRID LATITUDE CIRCLES MINUS 1
+    INTEGER, intent(in) :: NJ ! NUMBER OF LATITUDE CIRCLES FOR THE REDUCED B GRID DESIRED (NO POINTS AT POLES)
+    INTEGER, intent(in) :: KHEM ! GRID TYPE (1 IS N.H., 2 IS S.H., 0 IS GLOBAL)
+    INTEGER, intent(out) :: NITRAV(NJ) ! ARRAY CONTAINING THE NUMBER OF POINTS PER LATITUDE CIRCLE ON THE REDUCED B GRID
+    INTEGER, intent(out) :: BUFI(NI) ! WORK ARRAY (INTEGER) OF LENGTH NI
+    REAL,    intent(in) :: TOLRNC ! TOLERANCE. WAVE AMPLITUDES GREATER THAN TOLRNC ARE RETAINED.
+    REAL,    intent(in) :: LLLAT ! starting latitude of the target grid
+    REAL,    intent(out) :: XLAT(NI*NJ) ! ONE DIMENSIONAL ARRAYS TO CONTAIN THE LATITUDES OF POINTS ON THE "TRAVAIL" GRID
+    REAL,    intent(out) :: XLON(NI*NJ) ! ONE DIMENSIONAL ARRAYS TO CONTAIN THE LONGITUDES OF POINTS ON THE "TRAVAIL" GRID
+    REAL,    intent(out) :: BUFR((NI/2 + 1)*(NI/2 +1)) ! WORK ARRAY (DOUBLE PRECISION) OF LENGTH (NI/2 + 1)*(NI/2 +1)
+    LOGICAL, intent(in) :: QTABLE ! PRINTS OUT A TABLE DESCRIBING THE COMPUTATION OF THE REDUCED B GRID
+
+    !Constants:
+    real,    parameter :: PIE = ACOS(-1.0)
+    real(8), parameter :: deg360 = 360.d0
+    integer, parameter :: zero = 0
+    real(4), parameter :: STARTLT = 60.0
+
+    !Locals:
+    INTEGER K, NMMP1
+    INTEGER IR, LM, LA, IALP, L, I, M, LL
+    INTEGER PTSKEPT, COUNTP
+    INTEGER SUM,FULGRID, INDEX
+    LOGICAL QFOUND
+    REAL    RAD, SINLAT
+    REAL    RATIO, LENGTH, BETWEEN
+    REAL (KIND=8) :: dlon, lat
+
+    IF (QTABLE) THEN
+      WRITE(6,600) TOLRNC
+600   FORMAT('1   TOLERANCE(EPSILON):',E16.4///)
+      WRITE(6,610)
+610   FORMAT(5X,'LATITUDE    LENGTH OF A',6X,'NUMBER OF WAVES ',5X,   &
+            'NUMBER OF GRIDPOINTS ',5X,'NUMBER TO BE ',4X,'TOTAL',4X, &
+            ' SEPARATION')
+      WRITE(6,620)
+620   FORMAT(15X,'LATITUDE CIRCLE',7X,'RETAINED',17X, 'NEEDED',17X, 'ADDED')
+    ENDIF
+
+    GRAND = 0
+
+    IR = (NI - 1)/2
+    LM = IR + 1
+    IALP = (LM/2) * (LM + 2) + 1
+    CALL DIMCAL(BUFI, BUFI(LM + 1), LM, LA, IR, 0, 2)
+
+    CALL EPSIL2(BUFR, BUFI, LM, 0)
+    INDEX = 0
+
+    !_____LOOP OVER LATITUDE CIRCLES
+    DO L=1, NJ
+      !_______compute latitudes in double precision to minimize differences
+      !       between hemispheric and global modes
+      LAT = lllat + (L-1)*(deg360/NI)
+      RAD = PIE*(90. - LAT)/180.
+      SINLAT = SIN(PIE/2. - RAD)
+      LENGTH = 40000.*COS(PIE/2. - RAD)
+      IF(ABS(LAT) .GE. STARTLT) THEN
+        !CALL ASLPNM2(BUFR(IALP), BUFI, LM, SINLAT, BUFR(1), zero)
+        CALL ASLPNM2(BUFR, BUFI, LM, SINLAT, BUFR, zero)
+        QFOUND = .FALSE.
+        DO I=1, IR
+          IF (.NOT. QFOUND) THEN
+            M = IR - I + 1
+            NMMP1 = I
+            K = 0
+            DO LL=1,M
+              K = K + BUFI(LL)
+            end DO
+            K = K + NMMP1
+            !            if (lat .gt. 76. .and. lat .lt. 77.)
+            !     1          write(6,774)k,bufr(ialp+k-1),l
+            ! 774            format('bufr(',i6,')=',e13.6,', l=',i6)
+            IF (ABS(BUFR(IALP + K - 1)) .GT. TOLRNC) QFOUND = .TRUE.
+          ENDIF
+        end DO
+      ELSE
+        M = IR
+      ENDIF
+
+      PTSKEPT = 2*M + 1
+      COUNTP = 0
+15    IF (.NOT. PQRINT(PTSKEPT + COUNTP)) THEN
+        COUNTP = COUNTP + 1
+        GO TO 15
+      ENDIF
+      IF (ABS(LAT) .GT. 89.99) THEN
+        COUNTP = 0
+        PTSKEPT = 1
+      ENDIF
+      SUM = PTSKEPT + COUNTP
+      GRAND = GRAND + SUM
+      IF (QTABLE) THEN
+        BETWEEN = LENGTH/SUM
+        WRITE(6,640) LAT, LENGTH, M, PTSKEPT, COUNTP, SUM, BETWEEN
+640     FORMAT( 6X, F6.2, 7X, F6.0, 14X, I3, 21X, I4, 20X, I2, 10X, I4, 9X, F5.1)
+      ENDIF
+      !
+      NITRAV(L) = PTSKEPT + COUNTP
+      DLON = deg360/NITRAV(L)
+      DO I=1, NITRAV(L)
+        XLAT(INDEX + I) = LAT
+        XLON(INDEX + I) = (I - 1)*DLON
+      end DO
+      INDEX = INDEX + NITRAV(L)
+    end DO
+
+    IF (QTABLE) THEN
+      WRITE(6,650)
+650   FORMAT(98X,'====')
+      FULGRID = LM*2*NJ
+      IF (KHEM .NE. 0) THEN
+        WRITE(6,660) GRAND
+660     FORMAT(66X,'TOTAL OVER ENTIRE HEMISPHERE:',I7)
+        WRITE(6,670) FULGRID
+670     FORMAT(///' NUMBER OF POINTS ON STANDARD HEMISPHERIC ','B GRID:', I7)
+      ELSE
+        WRITE(6,680) GRAND
+680     FORMAT(71X,'TOTAL OVER ENTIRE GLOBE:',I7)
+        WRITE(6,690) FULGRID
+690     FORMAT(///' NUMBER OF POINTS ON A STANDARD GLOBAL B GRID:',I7)
+      ENDIF
+
+      RATIO = (1. - real(GRAND)/real(FULGRID))*100.
+      WRITE(6,700) RATIO
+700   FORMAT(/1X,'SAVINGS(PERCENT)',F5.2)
+    ENDIF
+
+  end subroutine rdcdb
+
+
+  !--------------------------------------------------------------------------
+  ! aslpnm2 (private)
+  !--------------------------------------------------------------------------
+  subroutine aslpnm2(ALP,LALP,LM,SINLAT,EPSI,KHEM)
+    !
+    !:Purpose: PUTS LEGENDRE POLYNOMIALS IN ALP FOR ONE LATITUDE.
+    !          SINLAT IS THE SINE OF THE REQUIRED LATITUDE.
+    !          EPSI IS A FIELD OF CONSTANTS THE SAME SIZE AS ALP.
+    !
+    !     * THE SYMMETRIC AND ANTISYMMETRIC VALUES IN ALP ARE INTERLEAVED
+    !     * IN EACH ROW.   E.G. ROW 1 = ( 0,1,2,3....LALP ).
+    !
+    !     *****   OCT 1975  -  JOHN D. HENDERSON  ****
+    !
+    !     MODIFIED MAR. 95  B. BRASNETT
+    !            - SOME VARIABLES DOUBLE PRECISION TO GIVE SAME RESULT
+    !              IN 32 BIT MODE (TO ABOUT 3 SIG. FIGURES)
+    !            - IMPLICIT NONE ADDED
+    implicit none
+
+    !Arguments:
+    REAL,    intent(out) :: ALP(:)
+    INTEGER, intent(in)  :: LM
+    INTEGER, intent(in)  :: LALP(LM)
+    REAL,    intent(in)  :: SINLAT
+    REAL,    intent(in)  :: EPSI(:)
+    INTEGER, intent(in)  :: KHEM
+
+    !Locals:
+    INTEGER MULT,MR,MN,M,LR,N
+    REAL(KIND=8) :: ALPILM,PROD,A,B,COS2
+
+    MULT = 1
+    IF(KHEM.NE.0) MULT = 2
+    COS2=1.-SINLAT**2
+    PROD=1.
+    A=1.
+    B=0.
+
+    !_____LOOP 30 COVERS LONGITUDINAL WAVE NUMBERS 0 TO LM-1.
+    MR = 0
+    DO M=1,LM
+      !_______COMPUTE THE FIRST TWO ELEMEMTS OF THE ROW.
+      MN=MR+1
+      ALP(MN) = SQRT(.5*PROD)
+
+      !_______NOW COMPUTE ELEMENTS 2 TO LR
+      LR = LALP(M)*MULT
+      IF(LR.EQ.1) cycle
+      ALPILM=0.
+      DO N=2,LR
+        MN = MR+N
+        ALP(MN)=(SINLAT*ALP(MN-1)-EPSI(MN-1)*ALPILM)/EPSI(MN)
+        !          write(6,777)m,n,mn-1,alp(mn-1),sinlat,mn-1,epsi(mn-1),alpilm
+        ! 777      format('m=',i4,', n=',i4,', alp(',i9,')=',e9.2,', sinlat=',
+        !     1           f7.4,'epsi(',i5,')=',e9.2,', alpilm=',e9.2)
+        ALPILM=ALP(MN-1)
+      end DO
+
+      A=A+2.
+      B=B+2.
+      PROD=PROD*COS2*A/B
+
+      MR = MR + LR
+    end DO
+
+  end subroutine aslpnm2
+
+  !--------------------------------------------------------------------------
+  ! rdcdgg (private)
+  !--------------------------------------------------------------------------
+  subroutine rdcdgg(XLAT,XLON,NI,NJ,QTABLE,ROOTS,NITRAV,KHEM,TOLRNC,GRAND,BUFR,BUFI)
+    !
+    !:Purpose: STORE THE LATITUDE - LONGITUDE PAIRS OF POINTS OF A
+    !          REDUCED GAUSSIAN GRID IN ARRAYS. ALSO STORE THE NUMBER
+    !          OF POINTS PER LATITUDE CIRCLE IN AN ARRAY.
+    !
+    !AUTHOR    - B. BRASNETT  DEC 86
+    !
+    !REVISION 001 C. THIBEAULT  AVR 91
+    !             CONVERTIR AUX FICHIERS STANDARDS 1989
+    !
+    implicit none
+
+    !Arguments:
+    INTEGER, intent(in)  :: NI ! NUMBER OF POINTS ON THE FULL GAUSSIAN GRID LATITUDE CIRCLES
+    INTEGER, intent(in)  :: NJ ! NUMBER OF LATITUDE CIRCLES FOR THE REDUCED GAUSSIAN GRID DESIRED
+    REAL,    intent(out) :: XLAT(NI*NJ) ! ONE DIMENSIONAL ARRAYS TO CONTAIN THE LATITUDES OF POINTS ON THE "TRAVAIL" GRID
+    REAL,    intent(out) :: XLON(NI*NJ) ! ONE DIMENSIONAL ARRAYS TO CONTAIN THE LONGITUDES OF POINTS ON THE "TRAVAIL" GRID
+    LOGICAL, intent(in)  :: QTABLE ! LOGICAL KEY. PRINTS OUT A TABLE DESCRIBING THE COMPUTATION OF THE REDUCED GAUSSIAN GRID
+    REAL,    intent(in)  :: ROOTS(NJ) ! WORK ARRAY OF LENGTH NJ
+    INTEGER, intent(out) :: NITRAV(NJ) ! ARRAY CONTAINING THE NUMBER OF POINTS PER LATITUDE CIRCLE ON THE REDUCED GAUSSIAN GRID
+    INTEGER, intent(in)  :: KHEM ! GRID TYPE (1 IS N.H., 2 IS S.H., 0 IS GLOBAL)
+    REAL,    intent(in)  :: TOLRNC ! TOLERANCE. WAVE AMPLITUDES GREATER THAN TOLRNC ARE RETAINED.
+    INTEGER, intent(out) :: GRAND ! TOTAL POINTS ON THE REDUCED GAUSSIAN GRID
+    real,    intent(out) :: BUFR(:) ! WORK ARRAY (REAL) OF LENGTH (NI/2 + 1)*(NI/2 +1)
+    INTEGER, intent(out) :: BUFI(NI) ! WORK ARRAY (INTEGER) OF LENGTH NI
+
+    !Constants:
+    real, parameter :: STARTLT = 60.00
+    real, parameter :: PIE = ACOS(-1.0)
+
+    !Locals
+    INTEGER K, NMMP1,  NPOLY
+    INTEGER IR, LM, LA, IALP, L, I, M, LL
+    INTEGER PTSKEPT, COUNTP
+    INTEGER SUM,FULGRID, INDEX
+    LOGICAL QFOUND
+    REAL    RAD, LAT, SINLAT, DLON
+    REAL    RATIO, LENGTH, BETWEEN
+
+    IF (QTABLE) THEN
+      WRITE(6,600) TOLRNC
+600   FORMAT('1   TOLERANCE(EPSILON):',E16.4///)
+      WRITE(6,610)
+610   FORMAT(5X,'LATITUDE    LENGTH OF A',6X,'NUMBER OF WAVES ',5X,    &
+             'NUMBER OF GRIDPOINTS ',5X,'NUMBER TO BE ',4X,'TOTAL',4X, &
+             ' SEPARATION')
+      WRITE(6,620)
+620   FORMAT(15X,'LATITUDE CIRCLE',7X,'RETAINED',17X, 'NEEDED',        &
+             17X, 'ADDED')
+    ENDIF
+
+    GRAND = 0
+
+    IR = (NI - 1)/2
+    LM = IR + 1
+    IALP = (LM/2) * (LM + 2) + 1
+    CALL DIMCAL(BUFI, BUFI(LM + 1), LM, LA, IR, KHEM, 2)
+
+    CALL EPSIL2(BUFR, BUFI, LM, KHEM)
+    NPOLY = NJ
+    INDEX = 0
+    IF (KHEM .NE. 0) NPOLY=NJ*2
+    CALL DGAUSS(NPOLY, ROOTS, KHEM)
+
+    !_____LOOP OVER LATITUDE CIRCLES
+
+    DO L=1, NJ
+      RAD = ACOS(ROOTS(NJ+1 - L))
+      LAT = 90. - RAD*180./PIE
+      SINLAT = SIN(PIE/2. - RAD)
+      LENGTH = 40000.*COS(PIE/2. - RAD)
+      IF(ABS(LAT) .GE. STARTLT) THEN
+        CALL ALPNM2(BUFR(IALP:(NI/2 + 1)*(NI/2 +1)), BUFI, LM, SINLAT, BUFR, KHEM)
+        QFOUND = .FALSE.
+        DO I=1, IR
+          IF (.NOT. QFOUND) THEN
+            M = IR - I + 1
+            NMMP1 = I
+            K = 0
+            DO LL=1,M
+              K = K + BUFI(LL)
+            end DO
+            IF (KHEM .EQ. 0) K = K + NMMP1
+            IF (KHEM .NE. 0) K = K*2 + NMMP1
+            IF (ABS(BUFR(IALP + K - 1)) .GT. TOLRNC) QFOUND = .TRUE.
+          ENDIF
+        end DO
+      ELSE
+        M = IR
+      ENDIF
+      PTSKEPT = 2*M + 1
+      COUNTP = 0
+15    IF (.NOT. PQRINT(PTSKEPT + COUNTP)) THEN
+        COUNTP = COUNTP + 1
+        GO TO 15
+      ENDIF
+      SUM = PTSKEPT + COUNTP
+      GRAND = GRAND + SUM
+      IF (QTABLE) THEN
+        BETWEEN = LENGTH/SUM
+        WRITE(6,640) LAT, LENGTH, M, PTSKEPT, COUNTP, SUM, BETWEEN
+640     FORMAT( 6X, F6.2, 7X, F6.0, 14X, I3, 21X, I4, 20X, I2, 10X, I4, 9X, F5.1)
+      ENDIF
+
+      NITRAV(L) = PTSKEPT + COUNTP
+      DLON = 360./NITRAV(L)
+      DO I=1, NITRAV(L)
+        XLAT(INDEX + I) = LAT
+        XLON(INDEX + I) = (I - 1)*DLON
+      end DO
+      INDEX = INDEX + NITRAV(L)
+    end DO
+
+    IF (QTABLE) THEN
+      WRITE(6,650)
+650   FORMAT(98X,'====')
+      FULGRID = LM*2*NJ
+      IF (KHEM .NE. 0) THEN
+        WRITE(6,660) GRAND
+660     FORMAT(66X,'TOTAL OVER ENTIRE HEMISPHERE:',I7)
+        WRITE(6,670) FULGRID
+670     FORMAT(///' NUMBER OF POINTS ON STANDARD HEMISPHERIC ','GAUSSIAN GRID:', I7)
+      ELSE
+        WRITE(6,680) GRAND
+680     FORMAT(71X,'TOTAL OVER ENTIRE GLOBE:',I7)
+        WRITE(6,690) FULGRID
+690     FORMAT(///' NUMBER OF POINTS ON A STANDARD GLOBAL GAUSSIAN ','GRID:', I7)
+      ENDIF
+      RATIO = (1. - REAL(GRAND)/REAL(FULGRID))*100.
+      WRITE(6,700) RATIO
+700   FORMAT(/1X,'SAVINGS(PERCENT)',F5.2)
+    ENDIF
+
+  end subroutine rdcdgg
+
+  !--------------------------------------------------------------------------
+  ! alpnm2 (private) (this routine is also in 'rmnlib')
+  !--------------------------------------------------------------------------
+  subroutine alpnm2(ALP,LALP,LM,SINLAT,EPSI,KHEM)
+    !
+    !:Purpose: !     * PUTS LEGENDRE POLYNOMIALS IN ALP FOR ONE LATITUDE.
+    !     * SINLAT IS THE SINE OF THE REQUIRED LATITUDE.
+    !     * EPSI IS A FIELD OF CONSTANTS THE SAME SIZE AS ALP.
+    !
+    !     * THE SYMMETRIC AND ANTISYMMETRIC VALUES IN ALP ARE INTERLEAVED
+    !     *  IN EACH ROW.   E.G. ROW 1 = ( 0,1,2,3....LALP ).
+    !
+    !     *****   OCT 1975  -  JOHN D. HENDERSON  ****
+    !
+    !     MODIFIED MAR. 95  B. BRASNETT
+    !            - SOME VARIABLES DOUBLE PRECISION TO GIVE SAME RESULT
+    !              IN 32 BIT MODE (TO ABOUT 3 SIG. FIGURES)
+    !            - IMPLICIT NONE ADDED
+    implicit none
+
+    !Arguments:
+    REAL,    intent(out) :: ALP(:)
+    INTEGER, intent(in)  :: LM
+    INTEGER, intent(in)  :: LALP(LM)
+    REAL,    intent(in)  :: SINLAT
+    REAL,    intent(in)  :: EPSI(:)
+    INTEGER, intent(in)  :: KHEM
+
+    !Locals:
+    INTEGER      :: MULT,MR,MN,M,LR,N
+    REAL(KIND=8) :: ALPILM,PROD,A,B,COS2
+
+    MULT = 1
+    IF(KHEM.NE.0) MULT = 2
+    COS2=1.-SINLAT**2
+    PROD=1.
+    A=1.
+    B=0.
+
+    !_____LOOP 30 COVERS LONGITUDINAL WAVE NUMBERS 0 TO LM-1.
+    MR = 0
+    DO M=1,LM
+      !_______COMPUTE THE FIRST TWO ELEMEMTS OF THE ROW.
+      MN=MR+1
+      ALP(MN) = SQRT(.5*PROD)
+
+      !_______NOW COMPUTE ELEMENTS 2 TO LR
+      LR = LALP(M)*MULT
+      IF(LR.EQ.1) cycle
+
+      ALPILM=0.
+      DO N=2,LR
+        MN = MR+N
+        ALP(MN)=(SINLAT*ALP(MN-1)-EPSI(MN-1)*ALPILM)/EPSI(MN)
+        ALPILM=ALP(MN-1)
+      end DO
+
+      A=A+2.
+      B=B+2.
+      PROD=PROD*COS2*A/B
+
+      MR = MR + LR
+    end DO
+
+  end subroutine alpnm2
+
+  !--------------------------------------------------------------------------
+  ! pqrint (private)
+  !--------------------------------------------------------------------------
+  function pqrint(n)
+    !
+    !:Purpose: THIS FUNCTION RETURNS TRUE IF THE ARGUMENT IS OF THE FORM
+    !              P    Q    R
+    !             2  * 3  * 5    WHERE P IS GREATER THAN OR EQUAL TO 1.
+    !
+    implicit none
+
+    !Arguments:
+    integer, intent(in) :: n
+    !Result:
+    logical :: pqrint
+
+    !Locals:
+    INTEGER :: TEMP
+
+    PQRINT = .TRUE.
+    TEMP = N
+
+    IF ((TEMP/2)*2 .NE. TEMP) GO TO 80
+10  IF ((TEMP - (TEMP/2)*2) .NE. 0) GO TO 40
+    TEMP = TEMP/2
+    GO TO 10
+40  CONTINUE
+50  IF((TEMP - (TEMP/3)*3) .NE. 0) GO TO 60
+    TEMP = TEMP/3
+    GO TO 50
+60  CONTINUE
+70  IF ((TEMP - (TEMP/5)*5) .NE. 0) GO TO 80
+    TEMP = TEMP/5
+    GO TO 70
+80  CONTINUE
+    IF (TEMP .NE. 1) PQRINT = .FALSE.
+
+  end function pqrint
+
+  !--------------------------------------------------------------------------
+  ! rrlalo (private)
+  !--------------------------------------------------------------------------
+  subroutine rrlalo(IUOUT,FLD,NI,NJ,ISTAT,FSTWRK)
+    !
+    !:Purpose: DEFINIT DEUX CHAMPS DE LAT ET LON QUI CORRESPONDENT A LA
+    !           LOCATION GEOGRAPHIQUE DE POINTS DE :
+    !             1. "TRAVAIL"   - GRILLE DE TRAVAIL
+    !             2. "TARGET"    - GRILLE DE SORTIE POUR L'ANALYSE FINALE
+    !
+    !
+    !AUTEUR   - C. THIBEAULT  JUI 86
+    !
+    !REVISION 001 - C. CHOUINARD  SEP 87
+    !
+    !REVISION 002 - C. THIBEAULT  AVR 91
+    !               CONVERSION AUX FICHIERS STANDARDS 89
+    !
+    !REVISION 003 - C. THIBEAULT  NOV 91
+    !               AJOUTER LE PARAMETRE DE COMPRESSION DANS LES FSTECR
+
+    implicit none
+
+    !Arguments:
+    integer, intent(in) :: IUOUT ! NO. DU FICHIER DE SORTIE
+    integer, intent(in) :: NI    ! NOMBRE DE POINTS EN X
+    integer, intent(in) :: NJ    ! NOMBRE DE POINTS EN Y
+    integer, intent(out) :: ISTAT ! SWITCH LOGIQUE: ISTAT=1(OK), ISTAT=0(PROBLEME)
+    real,    intent(in) :: FLD(NI,NJ,2) ! VECTEUR DE TRAVAIL POUR LAT, LON
+    real,    intent(in) :: FSTWRK(:) ! VECTEUR DE TRAVAIL POUR LAT, LON
+
+    !Locals:
+    INTEGER DTYP,DLTF,EXT1,EXT2,EXT3,LNG,NBITS,SWA,UBC
+    INTEGER IER,IREC,NX,NY,NK,DATE,DEET,NPAS
+    INTEGER IP1,IP2,IP3
+    INTEGER IG1,IG2,IG3,IG4
+    LOGICAL CASYZ
+    CHARACTER(len=12) :: CETIKV
+    CHARACTER(len=1)  :: CGTYP,CTYPV
+    CHARACTER(len=4)  :: CNOMV
+
+    CASYZ= FSTINF(IUOUT,NX,NY,NK,-1,' ',-1,-1,-1,' ','^^').GE.0 .OR. &
+           FSTINF(IUOUT,NX,NY,NK,-1,' ',-1,-1,-1,' ','>>').GE.0
+
+    IF(CASYZ) THEN
+      IREC = FSTLIR(FLD,IUOUT,NX,NY,NK,-1,' ',-1,-1,-1,' ','^^')
+      IER = FSTPRM (IREC,DATE,DEET,NPAS,NX,NY,NK,NBITS,DTYP,         &
+                    IP1,IP2,IP3,CTYPV,CNOMV,CETIKV,CGTYP,            &
+                    IG1,IG2,IG3,IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+      IER = FSTECR (FLD,FSTWRK,-NBITS,IUOUT,DATE,DEET,NPAS,NX,NY,NK, &
+                    IP1,IP2,IP3,CTYPV,CNOMV,'TRAVAIL',               &
+                    CGTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
+      IREC = FSTLIR(FLD,IUOUT,NX,NY,NK,-1,' ',-1,-1,-1,' ','>>')
+      IER = FSTPRM (IREC,DATE,DEET,NPAS,NX,NY,NK,NBITS,DTYP,         &
+                    IP1,IP2,IP3,CTYPV,CNOMV,CETIKV,CGTYP,            &
+                    IG1,IG2,IG3,IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+      IER = FSTECR (FLD,FSTWRK,-NBITS,IUOUT,DATE,DEET,NPAS,NX,NY,NK, &
+                    IP1,IP2,IP3,CTYPV,CNOMV,'TRAVAIL',CGTYP,         &
+                    IG1,IG2,IG3,IG4,1,.TRUE.)
+    ELSE
+      WRITE(6,*)' RRLALO-LES RECORDS >> ET ^^ MANQUENT- CAS UNIFORME'
+    ENDIF
+
+    IREC = FSTLIR(FLD,IUOUT,NX,NY,NK,-1,' ',-1,-1,-1,' ','LA')
+    IF (IREC.GE.0) THEN
+      IER = FSTPRM (IREC,DATE,DEET,NPAS,NX,NY,NK,NBITS,DTYP,         &
+                    IP1,IP2,IP3,CTYPV,CNOMV,CETIKV,CGTYP,            &
+                    IG1,IG2,IG3,IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+      IER = FSTECR (FLD,FSTWRK,-NBITS,IUOUT,DATE,DEET,NPAS,NX,NY,NK, &
+                    IP1,IP2,IP3,'C',CNOMV,'TRAVAIL',                 &
+                    CGTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
+      IER = FSTECR (FLD,FSTWRK,-NBITS,IUOUT,DATE,DEET,NPAS,NX,NY,NK, &
+                    IP1,IP2,IP3,'C',CNOMV,'TARGET',                  &
+                    CGTYP,IG1,IG2,IG3,IG4,1,.TRUE.)
+
+    ELSE
+      WRITE(6,*)' RRLALO-LES RECORDS LA ET LO SONT MANQUANTS'
+      ISTAT = 0
+    ENDIF
+
+    IREC = FSTLIR(FLD,IUOUT,NX,NY,NK,-1,' ',-1,-1,-1,' ','LO')
+    IF (IREC.GE.0) THEN
+      IER = FSTPRM (IREC,DATE,DEET,NPAS,NX,NY,NK,NBITS,DTYP,         &
+                    IP1,IP2,IP3,CTYPV,CNOMV,CETIKV,CGTYP,            &
+                    IG1,IG2,IG3,IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+      IER = FSTECR (FLD,FSTWRK,-NBITS,IUOUT,DATE,DEET,NPAS,NX,NY,NK, &
+                    IP1,IP2,IP3,'C',CNOMV,'TRAVAIL',CGTYP,           &
+                    IG1,IG2,IG3,IG4,1,.TRUE.)
+      IER = FSTECR (FLD,FSTWRK,-NBITS,IUOUT,DATE,DEET,NPAS,NX,NY,NK, &
+                    IP1,IP2,IP3,'C',CNOMV,'TARGET',CGTYP,            &
+                    IG1,IG2,IG3,IG4,1,.TRUE.)
+    ELSE
+      WRITE(6,*)' RRLALO-LES RECORDS LA ET LO SONT MANQUANTS'
+      ISTAT = 0
+      ENDIF
+
+  end subroutine rrlalo
+
+  !--------------------------------------------------------------------------
+  ! prepngg (private)
+  !--------------------------------------------------------------------------
+  subroutine prepngg(FLD,FACTLV,IEXLV,IUANL,IUOUT,               &
+                     ILG,NLATG,NLEV,ISTAT,NLATH,CETIK,NHR,NPACK, &
+                     CNOMVAR,CTYPV,LEVMB,QFILT,WRK,NONDES,NTRUNC)
+    !
+    !:Purpose: THIS SUBROUTINE PREPARES A TRIAL MSL PRESSURE FIELD USING
+    !          THE HEIGHT FIELDS OF THE LOWEST 3 PRESSURE LEVELS
+    !          AVAILABLE. THIS SUBROUTINE ALSO PRODUCES THE U AND V WINDS
+    !          FROM THE 1000MB LEVEL AS TRIAL WINDS TO BE USED IN THE MSL
+    !          PRESSURE ANALYSIS. TRIAL FIELDS ON A HEMISPHERIC OR GLOBAL
+    !          DOMAIN MAY BE SPECIFIED. THE LOGICAL VARIABLE QFILT DETER-
+    !          MINES WHETHER OR NOT A SPECTRAL FILTER WILL BE APPLIED TO
+    !          THE FIELDS.
+    !
+    !AUTEUR -      B. BRASNETT, MAY 1986
+    !
+    !REVISION 001  C. THIBEAULT  AVR 91
+    !              CONVERTIR AUX FICHIERS STANDARDS 1989
+    implicit none
+
+    !Arguments:
+    INTEGER, intent(in)  :: ILG ! NUMBER OF POINTS ON A LATITUDE CIRCLE
+    INTEGER, intent(out) :: ISTAT ! ERROR INDICATOR
+    INTEGER, intent(in)  :: IUANL ! UNIT NUMBER OF THE INPUT FILE
+    INTEGER, intent(in)  :: IUOUT ! UNIT NUMBER OF THE OUTPUT FILE
+    INTEGER, intent(in)  :: NHR
+    INTEGER, intent(in)  :: NLATG
+    INTEGER, intent(in)  :: NLATH
+    INTEGER, intent(in)  :: NLEV
+    INTEGER, intent(in)  :: NPACK
+    INTEGER, intent(in)  :: NONDES
+    INTEGER, intent(in)  :: NTRUNC
+    INTEGER, intent(in)  :: IEXLV(NLEV,ITEMS4) ! FIELD OF EXPONENTS FOR THE FILTER
+    INTEGER, intent(in)  :: LEVMB(NLEV) ! ARRAY OF PRESSURES CORRESPONDING TO LEVELS
+    REAL,    intent(in)  :: FACTLV(NLEV,ITEMS4) ! FIELD OF FACTORS FOR THE FILTER
+    REAL,    intent(out) :: FLD(ILG,NLATG,3) ! WORK ARRAY
+    REAL,    intent(out) :: WRK(:) ! WORK ARRAY
+    CHARACTER(len=12), intent(in) :: CETIK
+    CHARACTER(len=1),  intent(in) :: CTYPV ! TYPE OF FIELD (A=ANALYSE, P=PREVISION)
+    CHARACTER(len=4),  intent(in) :: CNOMVAR(sfcoa_ITEMS) ! VARIABLE NAME
+    LOGICAL, intent(in) :: QFILT ! SET TO TRUE IF FILTER DESIRED
+
+    ! Locals
+    INTEGER I,J,IHOUR,ITIME,KHEM,ILG1
+    INTEGER IEX,IGX2,IGX3,IGX4,IP1
+    INTEGER IER,IREC,IRR,IRV,IT,IVALID,IXX2,KSYM,LEV
+    INTEGER LEVX,NKX,NLAT,NPAS
+    INTEGER DLTF,DTYP,EXT1,EXT2,EXT3,LNG,NBITS,SWA,UBC
+    REAL    FACT
+    CHARACTER(len=12) :: CETIKET
+    CHARACTER(len=1)  :: CGRTYP,CTYPVAR
+    CHARACTER(len=4)  :: CNOMX
+
+    WRITE(6,*) 'IUANL - ILG - LEVMB - IHO', IUANL,ILG,LEVMB,IHOUR
+    KSYM = 1
+
+    !_____DO U AND V FIELDS FOR ETA=1
+    !     FILTER WIND COMPONENTS SEPARATELY, ITEMS 1 AND 2
+    ip1 = 12000
+    IREC = FSTINF(IUANL, ILG1, NLAT, NKX, -1,' ',IP1, NHR,-1,CTYPV, CNOMVAR(ITEMU))
+    IF (IREC .LT. 0) THEN
+      IP1 = IP1_ALL(1.0, 5)
+      IREC = FSTINF(IUANL, ILG1, NLAT, NKX, -1,' ',IP1, NHR,-1,CTYPV,CNOMVAR(ITEMU))
+      IF (IREC .LT. 0) THEN
+        ISTAT=0
+        CALL SENDMSG('OA', 'PREPNGG-CHAMP DESIRE NON DISPONIBLE',1)
+        WRITE(6,600) IP1,NHR,CTYPV,CNOMVAR(ITEMU)
+600     FORMAT(' SEARCHED FOR IP1=12000 AND IP1=',I9,', NHR=',I5,', TYPE=',A1,', NAME=',A4)
+        RETURN
+      ENDIF
+    ENDIF
+
+    IER = FSTPRM(IREC,ITIME,IVALID,NPAS,ILG1,NLAT,NKX,NBITS,DTYP,      &
+                 LEVX,IHOUR,IXX2,CTYPVAR,CNOMX,CETIKET,CGRTYP,         &
+                 KHEM,IGX2,IGX3,IGX4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+
+    IRR = FSTLIR(FLD(:,:,1),IUANL,ILG1,NLAT,NKX,-1,CETIKET,            &
+                 LEVX,IHOUR,-1,CTYPVAR,CNOMVAR(ITEMU))
+    IRV = FSTLIR(FLD(:,:,2),IUANL,ILG1,NLAT,NKX,-1,CETIKET,            &
+                 LEVX,IHOUR,-1,CTYPVAR,CNOMVAR(ITEMV))
+
+    IF(QFILT) THEN
+      FACT= FACTLV(1,ITEMU)
+      IEX = IEXLV(1,ITEMU)
+      IF (KHEM.EQ.0) KSYM = 0
+      CALL GGFILN(FLD(:,:,1), FLD(:,:,2), FACT, IEX, ILG1,             &
+                  NLATH,NLAT,KHEM,KSYM,ITEMU,QFILT,NONDES,NTRUNC)
+    ENDIF
+
+    !_____FINISHED WITH THE PROCESSING OF THE WINDS.  NEXT TRANSFORM WINDS
+    !     TO A GLOBAL FIELD AND OUTPUT TO THE FILE.
+    DO IT=1,2
+      IF(KHEM .EQ. 1) THEN
+        CALL HAGG(FLD(:,:,IT), FLD(:,:,IT), ILG1, NLAT, NLATG,KHEM)
+        CALL GGSYM(FLD(:,:,IT), ILG1, NLAT, NLATG,0.0,KHEM,1)
+      ENDIF
+      IER = FSTECR(FLD(:,:,IT),WRK,NPACK,IUOUT,              &
+                   ITIME,IVALID,NPAS,ILG1,NLATG,1,LEVMB(1),   &
+                   IHOUR,0,CTYPVAR,CNOMVAR(IT),CETIK,CGRTYP, &
+                   0,0,0,0,1,.TRUE.)
+    end DO
+
+    !_____NOW TEST TO DETERMINE IF THERE IS A PN FIELD AVAILABLE. IF THERE
+    !     IS, USE IT. IF NOT, ESTIMATE THE PN FIELD USING HEIGHT FIELDS.
+    IREC = FSTINF(IUANL,ILG1,NLAT,NKX,-1,' ',0,NHR,-1,CTYPV,'PN')
+    IF (IREC .LT. 0) THEN
+      DO LEV=1,3
+        IREC = FSTINF(IUANL,ILG1,NLAT,NKX,-1,' ',LEVMB(LEV),NHR,-1,CTYPV,CNOMVAR(ITEMZ))
+        IF (IREC .LT. 0) THEN
+          ISTAT = 0
+          CALL SENDMSG('OA', 'PREPNGG-CHAMP DESIRE NON-DISPONIBLE',1)
+          WRITE(6,*) 'NOT FOUND-CTYPV-CNOM',CTYPV,CNOMVAR(ITEMZ)
+          RETURN
+        ENDIF
+        IER = FSTPRM(IREC,ITIME,IVALID,NPAS,ILG1,NLAT,NKX,NBITS,DTYP, &
+                     LEVX,IHOUR,IXX2,CTYPVAR,CNOMX,CETIKET,CGRTYP,   &
+                     KHEM,IGX2,IGX3,IGX4,SWA,LNG,DLTF,UBC,           &
+                     EXT1,EXT2,EXT3)
+        IRR = FSTLIR(FLD(1,1,LEV),IUANL,ILG1,NLAT,NKX,-1,CETIKET,     &
+                     LEVMB(LEV),IHOUR,-1,CTYPVAR,CNOMVAR(ITEMZ))
+      end DO
+
+      !_______SUBROUTINE HAPNM DOES THE CONVERSION FROM THE HEIGHT FIELDS
+      !       AT THE 3 LOWEST LEVELS TO THE M. S. L. PRESSURE FIELDS.
+      CALL HAPNM(FLD, ILG1, NLATG, LEVMB, NLEV)
+    ELSE
+      IER = FSTPRM(IREC,ITIME,IVALID,NPAS,ILG1,NLAT,NKX,NBITS,DTYP,                    &
+                   LEVX,IHOUR,IXX2,CTYPVAR,CNOMX,CETIKET,CGRTYP,KHEM,                 &
+                   IGX2,IGX3,IGX4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+      IRR = FSTLIR(FLD(1,1,1),IUANL,ILG1,NLAT,NKX,-1,CETIKET,0,IHOUR,-1,CTYPVAR,'PN')
+    ENDIF
+
+!_____NOW APPLY A FILTER, TRANSFORM TO A GLOBAL FIELD, AND OUTPUT
+!     TO THE OUTPUT FILE.
+    IF (QFILT) THEN
+      FACT = FACTLV(1,2)
+      IEX  = IEXLV(1,2)
+      IF (KHEM .EQ. 0) KSYM=0
+      CALL GGFILN(FLD(:,:,1),FLD(:,:,2),FACT,IEX,ILG1,NLATH,NLAT,KHEM, &
+                  KSYM,ITEMZ,QFILT,NONDES,NTRUNC)
+      ENDIF
+
+      IF(KHEM .EQ. 1) THEN
+        CALL HAGG(FLD(:,:,1), FLD(:,:,1), ILG1, NLAT, NLATG, KHEM)
+        CALL GGSYM(FLD(:,:,1), ILG1, NLAT, NLATG, 0.0, KHEM, 1)
+      ENDIF
+
+      IER = FSTECR(FLD(:,:,1),WRK,NPACK,IUOUT,ITIME,          &
+                   IVALID,NPAS,ILG1,NLATG,1,LEVMB(1),IHOUR,0,  &
+                   CTYPVAR,'PN',CETIK,CGRTYP,0,0,0,0,1,.TRUE.)
+
+      !_____DO SURFACE TEMPERATURE FIELD
+      IP1 = 12000
+      IREC = FSTINF(IUANL,ILG1,NLAT,NKX,-1,' ',IP1,NHR,-1,CTYPV,'TT')
+      IF (IREC .LT. 0) THEN
+        IP1 = IP1_ALL(1.0,5)
+        IREC = FSTINF(IUANL,ILG1,NLAT,NKX,-1,' ',IP1,NHR,-1,CTYPV,'TT')
+        IF (IREC .LT. 0) THEN
+          ISTAT=0
+          CALL SENDMSG('PREPNGG','CHAMP TT NON DISPONIBLE',1)
+          WRITE(6,600) IP1,NHR,CTYPV,CNOMVAR(ITEMT)
+          RETURN
+        ENDIF
+      ENDIF
+      IER = FSTPRM(IREC,ITIME,IVALID,NPAS,ILG1,NLAT,NKX,NBITS,DTYP,      &
+                   LEVX,IHOUR,IXX2,CTYPVAR,CNOMX,CETIKET,CGRTYP,KHEM,   &
+                   IGX2,IGX3,IGX4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+      IRR = FSTLIR(FLD(1,1,1),IUANL,ILG1,NLAT,NKX,-1,CETIKET,LEVX,IHOUR, &
+                   -1,CTYPVAR,'TT')
+      IF (QFILT) THEN
+        FACT = FACTLV(1,3)
+        IEX  = IEXLV(1,3)
+        IF (KHEM .EQ. 0) KSYM=0
+        CALL GGFILN(FLD(:,:,1),FLD(:,:,2),FACT,IEX,ILG1,NLATH,NLAT,      &
+                    KHEM,KSYM,ITEMT,QFILT,NONDES,NTRUNC)
+      ENDIF
+
+      IF(KHEM .EQ. 1) THEN
+        CALL HAGG(FLD(:,:,1),FLD(:,:,1),ILG1,NLAT,NLATG,KHEM)
+        CALL GGSYM(FLD(:,:,1), ILG1, NLAT, NLATG, 0.0, KHEM, 1)
+      ENDIF
+
+      IER = FSTECR(FLD(:,:,1),WRK,NPACK,IUOUT,ITIME,IVALID,NPAS,    &
+                   ILG1,NLATG,1,LEVMB(1),IHOUR,0,CTYPVAR,'TS',CETIK, &
+                   CGRTYP,0,0,0,0,1,.TRUE.)
+
+      !_____DO SURFACE HUMIDITY FIELD
+      IP1 = 12000
+      IREC = FSTINF(IUANL,ILG1,NLAT,NKX,-1,' ',IP1,NHR,-1,CTYPV,   &
+                    CNOMVAR(ITEMH))
+      IF (IREC .LT. 0) THEN
+        IP1 = IP1_ALL(1.0,5)
+        IREC = FSTINF(IUANL,ILG1,NLAT,NKX,-1,' ',IP1,NHR,-1,CTYPV, &
+                      CNOMVAR(ITEMH))
+        IF (IREC .LT. 0) THEN
+          ISTAT=0
+          CALL SENDMSG('PREPNGG','CHAMP ES NON DISPONIBLE',1)
+          WRITE(6,600) IP1,NHR,CTYPV,CNOMVAR(ITEMH)
+          RETURN
+        ENDIF
+      ENDIF
+      IER = FSTPRM(IREC,ITIME,IVALID,NPAS,ILG1,NLAT,NKX,NBITS,DTYP,      &
+                   LEVX,IHOUR,IXX2,CTYPVAR,CNOMX,CETIKET,CGRTYP,KHEM,   &
+                   IGX2,IGX3,IGX4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+      IRR = FSTLIR(FLD(1,1,1),IUANL,ILG1,NLAT,NKX,-1,CETIKET,LEVX,IHOUR, &
+                   -1,CTYPVAR,'ES')
+      DO I=1,ILG1
+        DO J=1,NLAT
+          FLD(I,J,1) = MAX(0.0, FLD(I,J,1))
+          FLD(I,J,1) = MIN(30.0, FLD(I,J,1))
+        end DO
+      end DO
+      IF (QFILT) THEN
+        FACT = 1.0E-8
+        IEX  = 2
+        IF (KHEM .EQ. 0) KSYM=0
+        CALL GGFILN(FLD(:,:,1),FLD(:,:,2),FACT,IEX,ILG1,NLATH,NLAT,      &
+                    KHEM,KSYM,ITEMH,QFILT,NONDES,NTRUNC)
+        IF(KHEM .EQ. 1) THEN
+          CALL HAGG(FLD(:,:,1),FLD(:,:,1),ILG1,NLAT,NLATG,KHEM)
+          CALL GGSYM(FLD(:,:,1), ILG1, NLAT, NLATG, 0.0, KHEM, 1)
+        ENDIF
+      ENDIF
+      IER = FSTECR(FLD(:,:,1),FLD(:,:,1),NPACK,IUOUT,ITIME,IVALID,NPAS, &
+                   ILG1,NLATG,1,LEVMB(1),IHOUR,0,CTYPVAR,'ES',CETIK,     &
+                   CGRTYP,0,0,0,0,1,.TRUE.)
+
+  end subroutine prepngg
+
+  !--------------------------------------------------------------------------
+  ! preunrg (private)
+  !--------------------------------------------------------------------------
+  subroutine preunrg(FLD,FLD2,XX,YY,IUIN,IUOUT,IX,IY,NLEV,ISTAT, &
+                     CETIK,NHR,NPACK,CTYPV,LEVMB,WRK,CNOMVAR)
+    !
+    !:Purpose: PREPROCESSOR FOR TWO-DIMENSIONAL ANALYSES OF A SCALAR
+    !          QUANTITY ON THE REGIONAL GRID USING A UNIVARIATE APPROACH
+    !          (IE. THE ANALYSIS REQUIRES ONLY ONE TRIAL FIELD)
+    !
+    !AUTHOR   -    B. BRASNETT, NOV. 1993
+    !
+    !OBJECT - THIS SUBROUTINE PREPARES TRIAL FIELD FOR A SURFACE ANALYSIS.
+    !         THE TRIAL FIELD IS WRITTEN TO THE I/O UNIT SPECIFIED BY IUOUT
+    !
+
+    implicit none
+
+    !Arguments:
+    INTEGER, intent(in)  :: IUIN ! UNIT NUMBER OF THE INPUT FILE
+    INTEGER, intent(in)  :: IUOUT ! UNIT NUMBER OF THE OUTPUT FILE
+    INTEGER, intent(in)  :: IX ! NUMBER OF POINTS ON A LATITUDE CIRCLE
+    INTEGER, intent(in)  :: IY ! NUMBER OF PARALLELS OF LATITUDE FOR THE GLOBE
+    INTEGER, intent(in)  :: NLEV ! NUMBER OF LEVELS
+    INTEGER, intent(out) :: ISTAT ! ERROR INDICATOR
+    INTEGER, intent(in)  :: NPACK ! COMPACTION FACTOR
+    INTEGER, intent(in)  :: NHR ! TIME DIFFERENCE IN HOURS BETWEEN SUCCESSIVE ANALYSES
+    INTEGER, intent(in)  :: LEVMB(NLEV) ! ARRAY OF PRESSURES CORRESPONDING TO LEVELS
+    REAL,    intent(in)  :: FLD(IX,IY)  ! WORK ARRAY
+    REAL,    intent(out) :: FLD2(IX,IY) ! WORK ARRAY
+    REAL,    intent(out) :: XX(IX)
+    REAL,    intent(out) :: YY(IY)
+    REAL,    intent(in)  :: WRK(IX,IY)
+    CHARACTER(len=12), intent(in) :: CETIK
+    CHARACTER(len=4),  intent(in) :: CNOMVAR
+    CHARACTER(len=1),  intent(in) :: CTYPV
+
+    !Locals:
+    INTEGER DLTF,DTYP,EXT1,EXT2,EXT3,NBITS,LNG,SWA,UBC
+    INTEGER IER,IHOUR,IGX1,IGX2,IGX3,IGX4,IREC,IXX2,LEVX,NPAS,IVALID
+    INTEGER ITIME,IRR,IG1,IG2,IG3,IG4,NI,NJ,NK,I,J
+    REAL    DGRW
+    CHARACTER(len=12) :: CETIKET
+    CHARACTER(len=1)  :: CGRTYP,CTYPVAR
+    CHARACTER(len=4)  :: CNOMX
+
+    !_____SEARCH FOR TRIAL FIELD
+    IREC = FSTINF(IUIN,NI,NJ,NK,-1,CETIK,-1,-1,-1,CTYPV,CNOMVAR)
+    IF (CNOMVAR .EQ. 'TS  ' .OR. CNOMVAR .EQ. 'TT2M' .AND. IREC .LT. 0) THEN
+      IREC = FSTINF(IUIN,NI,NJ,NK,-1,CETIK,-1,-1,-1,CTYPV,'TT')
+    ENDIF
+
+    IF (IREC .LT. 0) THEN
+      ISTAT=0
+      CALL SENDMSG('PREUNRG','CHAMP NON DISPONIBLE',1)
+      WRITE(6,630)CNOMVAR,CTYPV,CETIK
+630   FORMAT(' NO ',A4,' FIELD FOUND WITH TYPE ',A1,' AND ETIK=',A12)
+      RETURN
+    ENDIF
+
+    IER = FSTPRM(IREC,ITIME,IVALID,NPAS,NI,NJ,NK,NBITS,DTYP,        &
+                 LEVX,IHOUR,IXX2,CTYPVAR,CNOMX,CETIKET,CGRTYP,IGX1, &
+                 IGX2,IGX3,IGX4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+    IRR = FSTLIR(FLD,IUIN,NI,NJ,NK,-1,CETIKET,LEVX,IHOUR,-1,        &
+                 CTYPVAR,CNOMX)
+
+    !_____always write trial fields with a 600 second time step
+    !     recompute the time step number for consistency
+
+    IVALID = 600
+    NPAS = (NHR*3600)/IVALID
+    IER = FSTECR(FLD,FLD2,NPACK,IUOUT,ITIME,IVALID,NPAS,         &
+                 IX,IY,1,LEVMB(1),NHR,0,CTYPVAR,CNOMVAR,CETIKET, &
+                 CGRTYP,IGX1,IGX2,IGX3,IGX4,1,.TRUE.)
+    !_____LOOK FOR LA AND LO RECORDS ON THE INPUT FILE. IF THEY ARE NOT
+    !     THERE, GENERATE THEM
+    IREC = FSTINF(IUIN,NI,NJ,NK,-1,' ',-1,-1,-1,' ','LA')
+    IF (IREC .LT. 0) THEN
+      IER = FSTLIR(XX,IUIN,NI,NJ,NK,-1,' ',-1,-1,-1,' ','>>')
+      IREC= FSTINF(IUIN,NI,NJ,NK,-1,' ',-1,-1,-1,' ','^^')
+      IER = FSTPRM(IREC,ITIME,IVALID,NPAS,NI,NJ,NK,NBITS,DTYP,LEVX, &
+                   IHOUR,IXX2,CTYPVAR,CNOMX,CETIKET,CGRTYP,IG1,IG2, &
+                   IG3,IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+      IER = FSTLIR(YY,IUIN,NI,NJ,NK,-1,' ',-1,-1,-1,' ','^^')
+      DGRW = IG3*0.01
+      DO I=1, IX
+        XX(I) = XX(I)*1000.0
+      end DO
+
+      DO J=1,IY
+        YY(J) = YY(J)*1000.0
+      end DO
+
+      DO J=1,IY
+        DO  I=1,IX
+          CALL LLFXY(FLD(I,J),FLD2(I,J),XX(I), YY(J),1.0,DGRW,1)
+        end DO
+      end DO
+
+      DO J=1,IY
+        DO  I=1,IX
+          FLD2(I,J) = MOD(FLD2(I,J) + 360.0,360.0)
+        end DO
+      end DO
+
+      IER = FSTECR(FLD,WRK,NPACK,IUOUT,ITIME,IVALID,NPAS,IX,IY,NK,0,0, &
+                   0,'S','LA','REGIONAL','Z',IGX1,IGX2,IGX3,IGX4,1,    &
+                   .TRUE.)
+      IER = FSTECR(FLD2,WRK,NPACK,IUOUT,ITIME,IVALID,NPAS,IX,IY,NK,0,  &
+                   0,0,'S','LO','REGIONAL','Z',IGX1,IGX2,IGX3,IGX4,1,  &
+                   .TRUE.)
+    end IF
+
+  end subroutine preunrg
+
+  !--------------------------------------------------------------------------
+  ! ggfiln (private)
+  !--------------------------------------------------------------------------
+  subroutine ggfiln(FLD1,FLD2,FACT,IEX,ILG,ILATH,NLAT,KHEM,KSYM,IT, &
+                    QFILT,NONDES,NTRUNC)
+    !
+    !:Purpose: TRANSFORME LES CHAMPS A FILTRER DANS LE DOMAINE SPECTRAL.
+    !          APPLIQUE LE FILTRE SPECTRAL ET RETRANSFORME LE CHAMP SUR
+    !          LA GRILLE ORIGINALE.
+    !
+    !AUTEUR   - C. THIBEAULT  C. CHARETTE  JAN 86
+    !
+    !REVISION 001 - P. SARRAZIN  M. VALIN   JUIN 86
+    !               CALCUL DES COEFFICIENTS SPECTRAUX A L'EXTERIEUR DES
+    !               NIVEAUX ET ITEMS.
+    !
+    !REVISION 002 - C CHARETTE  FEV 88
+    !               OPTION DE FILTRER (QFILT= .T. ) OU DE FAIRE
+    !               LA PROJECTION SPECTRALE SEULEMENT (QFILT= .F. )
+    !
+    !REVISION 003 - C. THIBEAULT  MAI 91
+    !               DOCUMENTATION
+    !
+    !NOTES    - DANS LE CAS DE U, V LA TRANSFORMATION SE FAIT D'ABORD
+    !           A Q, D. CE SONT Q ET D QUI SONT FILTRES SPECTRALEMENT.
+    !
+    implicit none
+
+    integer, intent(in) :: ILG ! NOMBRE DE POINTS SUR CERCLE DE LATITUDE
+    integer, intent(in) :: IT ! ITEM
+    integer, intent(in) :: KHEM ! HEMISPHERE, 1=N, 2=S, 0=G
+    integer, intent(in) :: KSYM ! SYMETRIE, +1=SYMETRIQUE, -1=ANTISYMETRIQUE
+    integer, intent(in) :: ILATH ! NOMBRE DE LATITUDES DANS UNE HEMISPHERE
+    integer, intent(in) :: NLAT ! NOMBRE DE LATITUDES LU DU FICHIER
+    integer, intent(in) :: IEX  ! EXPOSANT
+    REAL,    intent(in) :: FACT ! FACTEUR POUR FILTRE
+    LOGICAL, intent(in) :: QFILT ! INDICATEUR POUR FILTRE
+    REAL,    intent(inout) :: FLD1(ILG*NLAT) ! CHAMPS D'ESSAI
+    REAL,    intent(inout) :: FLD2(ILG*NLAT) ! CHAMPS D'ESSAI
+
+    !Constants:
+    real, parameter :: RADIUS = 6.37122E6 ! RAYON DE LA TERRE EN METRES
+    real, parameter :: WCONV = 0.514791! FACTEUR DE CONVERSION M/S A NOEUDS
+
+    !Locals:
+    REAL, allocatable :: COA(:),W(:),SIA(:),RAD(:),WOCS(:)
+    REAL, allocatable :: DUM1(:),DUM2(:),DUM3(:)
+    REAL, allocatable :: EPSI(:),COEF1(:),COEF2(:),ALP(:),DALP(:),WRK1(:),WRK2(:)
+    REAL, allocatable :: WRKA(:),WRKB(:),WRKC(:)
+    INTEGER, allocatable :: LRS(:),LRA(:)
+    INTEGER IR,LM,LA,LENALP
+    INTEGER NLATG,NTRUNC,NONDES
+    INTEGER KSYM1,KSYM2
+    REAL    FACMID
+
+    allocate(COA(ILATH))
+    allocate(W(ILATH))
+    allocate(SIA(ILATH))
+    allocate(RAD(ILATH))
+    allocate(WOCS(ILATH))
+    allocate(DUM1(ILATH))
+    allocate(DUM2(ILATH))
+    allocate(DUM3(ILATH))
+
+    CALL GAUSS(ILATH,COA,W,SIA,RAD,WOCS,DUM1,DUM2,DUM3)
+
+    NLATG = ILATH*2
+
+    IF (NTRUNC.EQ.2 .AND. NONDES.EQ.-1) THEN
+      IR = MIN((NLATG*2-1)/2,(ILG-1)/2)
+    ELSE
+      IR = NONDES
+    ENDIF
+    LM = IR + 1
+    allocate(LRS(LM))
+    allocate(LRA(LM))
+    CALL DIMCAL(LRS,LRA,LM,LA,IR,KHEM,NTRUNC)
+    WRITE (6,625) IR,NTRUNC,LA
+    LENALP = LA*2
+
+    allocate(EPSI(LENALP))
+    CALL EPSIL2(EPSI,LRS,LM,KHEM)
+    allocate(COEF1(2*LA))
+    allocate(COEF2(2*LA))
+    allocate(ALP(LENALP))
+    allocate(DALP(LENALP))
+    allocate(WRK1(ILG+2))
+    allocate(WRK2(2*LA))
+    allocate(WRKA(ILG+2))
+    allocate(WRKB(ILG+2))
+    allocate(WRKC(ILG+2))
+
+625 FORMAT (' FILTER CUTOFF AT IR',I4,' NTRUNC',I4,' LA',I9)
+
+    IF (IT .EQ. ITEMU) THEN
+
+      !_______FILTER WIND COMPONENTS
+      !
+      !       WRITE(6,*) ' GGFILN-FACT-IEX-F1 ',FACT,IEX,
+      !     1              (FLD1(I,1),I=1,ILG)
+      !       WRITE(6,*) ' GGFILN-FACT-IEX-F2 ',FACT,IEX,
+      !     1              (FLD2(I,1),I=1,ILG)
+      !     1              WOCS)
+      CALL GWAQDN(COEF1,COEF2,LRA,LRS,         &
+                  LM,FLD1,FLD2,ILG,ILATH,      &
+                  COA,SIA,WOCS,KHEM,           &
+                  ALP,DALP,EPSI,LRS,           &
+                  LA,WRK1,WRK2,WRKA,WRKB,WRKC, &
+                  1.0,NLAT,1)
+
+      IF(QFILT) THEN
+        IF(KHEM.EQ.1 .OR. KHEM.EQ.2 ) THEN
+          KSYM1 = -1
+          KSYM2 =  1
+        ELSEIF(KHEM.EQ.0)             THEN
+          KSYM1 = 0
+          KSYM2 = 0
+        ENDIF
+
+        CALL SMTH2(COEF1,LRS,LRA,LM,KHEM,KSYM1,IEX,FACT,FACMID)
+        WRITE(6,*) ' GGFILN-IT-IEX-FACT-FACMID ',IT,IEX,FACT,FACMID
+        CALL SMTH2(COEF2,LRS,LRA,LM,KHEM,KSYM2,IEX,FACT,FACMID)
+
+      ENDIF
+
+      CALL QDAGWN(FLD1,FLD2,ILG,ILATH,COEF1,COEF2, &
+                  LRA,LRS,LM,COA,SIA,KHEM,         &
+                  ALP,DALP,EPSI,LRS,               &
+                  LA,WRK1,WRK2,WRKA,WRKB,WRKC,     &
+                  1.0,NLAT,1)
+      !        WRITE(6,*) ' GGFILN-FACT-IEX-F1 ',FACT,IEX,
+      !     1               (FLD1(I,1),I=1,ILG)
+      !        WRITE(6,*) ' GGFILN-FACT-IEX-F2 ',FACT,IEX,
+      !     1               (FLD2(I,1),I=1,ILG)
+      !
+      !        WRITE(6,*) ' GGFILN-FACT-IEX-F1 ',FACT,IEX,
+      !     1               (FLD1(I,1),I=1,ILG)
+      !        WRITE(6,*) ' GGFILN-FACT-IEX-F2 ',FACT,IEX,
+      !     1               (FLD2(I,1),I=1,ILG)
+      !
+      !
+    ELSE
+      CALL GGASPN(COEF1,LRS,LM,KSYM,FLD1,ILG,ILATH, &
+                  COA,W,KHEM,ALP,EPSI,              &
+                  LRS,LA,WRK1,WRK2,WRKA,NLAT,1)
+
+      IF(QFILT)  THEN
+        CALL SMTH2(COEF1,LRS,LRA,LM,KHEM,KSYM,IEX,FACT,FACMID)
+        WRITE(6,*) ' GGFILN--IT-IEX-FACT-FACMID ',IT,IEX,FACT,FACMID
+      ENDIF
+      CALL SPAGGN(FLD1,ILG,ILATH,COA,KHEM,COEF1,   &
+                  LRS,LM,KSYM,ALP,EPSI,            &
+                  LRS,LA,WRK1,WRK2,WRKA,NLAT,1)
+    ENDIF
+
+    deallocate(COA)
+    deallocate(W)
+    deallocate(SIA)
+    deallocate(RAD)
+    deallocate(WOCS)
+    deallocate(DUM1)
+    deallocate(DUM2)
+    deallocate(DUM3)
+    deallocate(LRS)
+    deallocate(LRA)
+    deallocate(EPSI)
+    deallocate(COEF1)
+    deallocate(COEF2)
+    deallocate(ALP)
+    deallocate(DALP)
+    deallocate(WRK1)
+    deallocate(WRK2)
+    deallocate(WRKA)
+    deallocate(WRKB)
+    deallocate(WRKC)
+
+  end subroutine ggfiln
+
+  !--------------------------------------------------------------------------
+  ! epsil2 (private) (this routine is also in 'rmnlib')
+  !--------------------------------------------------------------------------
+  subroutine epsil2(EPSI,LALP,LM,KHEM)
+    !
+    !:Purpose: CALCULATES EPSILON(N,M) = SQRT((N**2-M**2)/(4*N**2 - 1))
+    !           * FOR N FROM 0 TO LALP(M)-1, AND M FROM 0 TO LM-1.
+    !           * EPSILON IS A FIELD OF CONSTANTS USED IN THE SPECTRAL MODELS.
+    !
+    !     *****   OCT 1975  -  JOHN D. HENDERSON  ****
+    !
+    implicit none
+
+    !Arguments:
+    real,    intent(out) :: epsi(:)
+    integer, intent(in)  :: lalp(:)
+    integer, intent(in)  :: LM ! dimension of vectors
+    integer, intent(in)  :: KHEM ! HEMISPHERE, 1=N, 2=S, 0=G
+
+    !Locals:
+    integer :: M, MN, MR, MS, MULT
+    integer :: N, NS, N1
+    integer :: LR
+    real    :: FNUM, FDEN
+
+    MULT = 1
+    IF(KHEM.NE.0) MULT=2
+
+    MR = 0
+    DO M=1,LM
+      MS=M-1
+      N1=1
+      IF(MS.EQ.0) N1=2
+      LR = LALP(M)*MULT
+      DO N=N1,LR
+        MN = MR+N
+        NS=MS+N-1
+        FNUM=real(NS**2 - MS**2)
+        FDEN=real(4*NS**2 - 1)
+        EPSI(MN) = SQRT(FNUM/FDEN)
+      end DO
+      MR = MR+LR
+    end DO
+
+    EPSI(1) = 0.
+
+  end subroutine epsil2
+
+  !--------------------------------------------------------------------------
+  ! gwaqdn (private)
+  !--------------------------------------------------------------------------
+  subroutine gwaqdn(Q,D,LRQ,LRD,LM,UGG,VGG,ILG,ILATH,COA,SIA,  &
+                    WOCS,KHEM,ALP,DALP,EPSI,LALP,LA,WRKS,WRKL, &
+                    WRKA,WRKB,WRKC,CONV,NLAT,NKNIV)
+    !
+    !:Purpose: * CONVERTS GAUSSIAN GRIDS OF U,V IN UGG,VGG(ILG,NLAT).
+    !          * TO SPECTRAL COEFFICIENTS OF VORTICITY Q(LRQ,LM)
+    !          *  AND DIVERGENCE D(LRD,LM).
+    !          * IF GLOBAL, NLAT=2*ILATH.  IF HEMISPHERIC, NLAT=ILATH.
+    !
+    !     *****   OCT 1975  -  JOHN D. HENDERSON  ****
+    !
+    !
+    !     * REVISION 1 : C.BEAUDOIN NOV. 85
+    !     *            : UTILISATION DE FFT91A AU LIEU DE FFGFW2
+    !     * REVISION 2 : C.CHARETTE RPN MAR 86
+    !     *            : DIMENSIONS DES CHAMPS,REMPLACER LES APPELS A SCOF2
+    !     * REVISION 3   P. SARRAZIN  M. VALIN   JUIN 86
+    !                    CALCUL DES COEFFICIENTS SPECTRAUX A L'EXTERIEUR DES
+    !                    NIVEAUX ET ITEMS.
+    !
+    !     EX : SI ON VEUT Q ET D EN (1/SEC)
+    !          CONV= 1./RAYON DE LA TERRE
+    !                SI LES VENTS A L'ENTREE SONT EN (M/S)
+    !          CONV= FACTEUR DE CONVERSION DE NOEUDS A (M/S)/RAYON DE LA TER
+    !                SI LES VENTS A L'ENTREE SONT EN (NOEUDS)
+    !
+    !     * FAST FOURIER TRANSFORM REQUIRES THAT ILG>8 BE FACTORIZABLE
+    !     *                                   P    Q     R
+    !     * IN THE FORM :          ILG   =  2  * 3   * 5
+    implicit none
+
+    !Arguments:
+    real, intent(in) :: conv ! FACTEUR DE CONVERSION
+    integer, intent(in) :: NLAT  ! NOMBRE DE LATITUDE DU FICHIER
+    integer, intent(in) :: NKNIV ! NOMBRE DE NIVEAU DE L'USAGER
+    integer, intent(in) :: KHEM  ! 0 = GLOBAL,  1 = N HEM ONLY,  2 = S HEM ONLY.
+    integer, intent(in) :: LM
+    integer, intent(in) :: ILG
+    integer, intent(in) :: ILATH
+    integer, intent(in) :: LA
+    real, intent(out) :: Q(LA,NKNIV)
+    real, intent(out) :: D(LA,NKNIV)
+    real, intent(in) :: WRKL(:)
+    real, intent(in) :: WRKA(:)
+    real, intent(in) :: WRKB(:)
+    real, intent(in) :: WRKC(:)
+    real, intent(inout) :: UGG(ILG,NLAT,NKNIV)
+    real, intent(inout) :: VGG(ILG,NLAT,NKNIV)
+    real, intent(out) :: ALP(:) ! WORK FIELD FOR LEGENDRE POLYNOMIALS
+    real, intent(in) :: DALP(:) ! FOR THE N-S DERIVATIVES OF ALP
+    real, intent(in) :: EPSI(:) ! FIELD OF CONSTANTS THE SAME SIZE AS ALP.
+    real, intent(in) :: COA(ILATH) ! THE COSINES OF THE COLATITUDE (N TO S).
+    real, intent(in) :: WOCS(ILATH) ! (GAUSSIAN WEIGHTS)/COS(COLAT) (N TO S).
+    real, intent(in) :: WRKS(:) ! CHAMP DE TRAVAIL DONT LA DIMENSION DOIT ETRE: MAX(LA,ILG+2) MOTS COMPLEXES
+    real, intent(in) :: SIA(ILATH)
+    integer, intent(in) :: LALP(LM)
+    integer, intent(in) :: LRQ(LM)
+    integer, intent(in) :: LRD(LM)
+
+    !Locals:
+    integer :: I, K, IH, ILP, ILGH, IHGG, NH
+    real    :: CON, WEIGHT, SINLAT
+
+    !     * INITIAL CONSTANTS. SET Q,D TO ZERO.
+    ILGH=ILG/2
+    ILP=1
+    IF(KHEM.NE.0) ILP=LA+1
+
+    DO K=1,NKNIV
+      DO I = 1,LA
+        Q(I,K) = (0.0,0.0)
+        D(I,K) = (0.0,0.0)
+      end DO
+    end DO
+
+    !     * THE NORTHERN HEMISPHERE IS DONE FIRST, FOLLOWED BY THE
+    !     * SOUTHERN HEMISPHERE. EITHER CAN BE OMITTED IF NOT NEEDED.
+    !     * NH=1 FOR NORTHERN HEMISPHERE, NH=2 FOR SOUTHERN HEMISPHERE.
+    DO NH=1,2
+      IF(NH.EQ.1.AND.KHEM.EQ.2) cycle
+      IF(NH.EQ.2.AND.KHEM.EQ.1) cycle
+      !     * LATITUDE LOOP IN ONE HEMISPHERE.
+      !     *  IH  COUNTS FROM THE POLE TO THE EQUATOR.
+      DO IH=1,ILATH
+        !     *  IHGG  COUNTS FROM BOTTOM TO TOP OF GAUSSIAN GRID.
+        IHGG=IH
+        IF(NH.EQ.1.AND.KHEM.EQ.1)  IHGG=ILATH+1-IH
+        IF(NH.EQ.1.AND.KHEM.EQ.0)  IHGG=ILATH+1-IH+ILATH
+
+        IF(NH.EQ.1)  SINLAT= COA(IH)
+        IF(NH.EQ.2)  SINLAT=-COA(IH)
+
+        WEIGHT=WOCS(IH)
+        !     * IF GRIDS ARE HEMISPHERIC, DOUBLE ALL COEFF IN Q AND D.
+        IF(KHEM .NE. 0 ) WEIGHT = 2.0  * WEIGHT
+
+        CON=SIA(IH)*CONV
+
+        !     * COMPUTE ALP,DALP AND REORDER ROWS IF GRIDS ARE HEMISPHERIC.
+        CALL ALPNM2(ALP,LALP,LM,SINLAT,EPSI,KHEM)
+        CALL ALPDR2(DALP,ALP,LALP,LM,SINLAT,EPSI,KHEM)
+        IF(KHEM.NE.0)  CALL ALPAS2( ALP,LA,LRD,LRQ,LM,WRKL)
+        IF(KHEM.NE.0)  CALL ALPAS2(DALP,LA,LRD,LRQ,LM,WRKL)
+
+        !     * TERMS DEPENDING ON U.
+        DO K=1,NKNIV
+          DO I=1,ILG
+            UGG(I,IHGG,K)=UGG(I,IHGG,K)*CON
+          end DO
+
+          CALL MOVLEV (UGG(1,IHGG,K),WRKC,ILG)
+          CALL FFT91A (WRKC,WRKS,1,ILG,-1)
+          CALL FASP2(Q(1,K),LRQ,LM,WRKC,DALP(ILP),LALP, WEIGHT)
+          CALL EWFDR2(WRKA,WRKB     ,WRKC,ILGH,1,LM,1., 0)
+          CALL FASP2(D(1,K),LRD,LM,WRKA,ALP,LALP, WEIGHT)
+          !     * TERMS DEPENDING ON V.
+          DO I=1,ILG
+            VGG(I,IHGG,K)=VGG(I,IHGG,K)*CON
+          end DO
+
+          CALL MOVLEV (VGG(1,IHGG,K),WRKC,ILG)
+          CALL FFT91A (WRKC,WRKS,1,ILG,-1)
+          CALL FASP2(D(1,K),LRD,LM,WRKC,DALP,LALP,-WEIGHT)
+          CALL EWFDR2(WRKA,WRKB     ,WRKC,ILGH,1,LM,1., 0)
+          CALL FASP2(Q(1,K),LRQ,LM,WRKA,ALP(ILP),LALP, WEIGHT)
+        end DO
+      end DO
+    end DO
+
+  end subroutine gwaqdn
+
+  !--------------------------------------------------------------------------
+  ! smth2 (private)
+  !--------------------------------------------------------------------------
+  subroutine smth2(SC,LRS,LRA,LM,KHEM,KSYM,IEX,FACT,FACMID)
+    !
+    !:Purpose: APPLIES SPECTRAL SMOOTHER TO SPECTRAL COEFFICIENTS
+    !          FILTER IS OF THE FORM
+    !          SC(I) = SC(I)*EXP(-(CONST*(L*(L+1))**IEX))
+    !          WHERE CONST IS CALCULATED SUCH THAT THE HIGHEST WAVENUMBER
+    !          RETAINED IN THE TRUNCATION IS REDUCED TO THE RATIO FACT
+    !          OF ITS ORIGINAL VALUE.
+    !
+
+    implicit none
+
+    !Arguments:
+    real,    intent(out) :: SC(:)
+    integer, intent(in)  :: LRS(:)
+    integer, intent(in)  :: LRA(:)
+    integer, intent(in)  :: LM
+    integer, intent(in)  :: KHEM
+    integer, intent(in)  :: KSYM
+    integer, intent(in)  :: IEX
+    real,    intent(in)  :: FACT
+    real,    intent(out) :: FACMID
+
+    !Locals:
+    integer :: NSMAX, MRA, LMA, JRA,JRS, MRS, MN, N, NS, M
+    real :: FNSMAX, EXPMAX, CONST, NSMID, FNSMID, EXPMID, FNS1
+
+    IF (FACT.GE.1.0.OR.FACT.LE.1.0E-30) WRITE (6,600) FACT
+600 FORMAT (' FILTER RATIO OUT OF RANGE 0.0000001 TO 1.0, NO FILTERING DONE ',E15.5)
+
+    IF (FACT.GE.1.0.OR.FACT.LE.1.0E-30) RETURN
+
+    !   CALCULATE VALUE OF CONST
+    NSMAX = (LM-1) + (LRS(LM)-1)
+    IF (KHEM.NE.0) NSMAX = NSMAX + LRS(LM)
+    FNSMAX = REAL(NSMAX*(NSMAX+1))
+    EXPMAX = FNSMAX**IEX
+    CONST = ABS(LOG(FACT)/EXPMAX)
+    NSMID = NSMAX/2
+    FNSMID = REAL(NSMID*(NSMID+1))
+    EXPMID = FNSMID**IEX
+    FACMID = EXP(-CONST*EXPMID)
+
+    IF (KSYM.lt.0) then
+      !   ANTISYMMETRIC CASE
+      MRA = 0
+      LMA = LM
+      IF (LRA(LM).EQ.0) LMA = LM - 1
+      DO M=1,LMA
+        JRA = LRA(M)
+        DO N=1,JRA
+          MN = N + MRA
+          NS = (M-1) + (N-1)
+          IF (KHEM.NE.0) NS = NS + N
+          FNS1 = REAL(NS*(NS+1))
+          SC(MN) = SC(MN)*EXP(-CONST*FNS1**IEX)
+        end DO
+        MRA = MRA + JRA
+      end DO
+    else
+      !   SYMMETRIC CASE
+      MRS = 0
+      DO M=1,LM
+        JRS = LRS(M)
+        DO N=1,JRS
+          MN = N + MRS
+          NS = (M-1) + (N-1)
+          IF (KHEM.NE.0) NS = NS + N-1
+          FNS1 = REAL(NS*(NS+1))
+          SC(MN) = SC(MN)*EXP(-CONST*FNS1**IEX)
+        end DO
+        MRS = MRS + JRS
+      end DO
+    end IF
+
+  end subroutine smth2
+
+  !--------------------------------------------------------------------------
+  ! qdagwn (private)
+  !--------------------------------------------------------------------------
+  subroutine qdagwn(UGG,VGG,ILG,ILATH,Q,D,LRQ,LRD,LM,COA,SIA,KHEM, &
+                    ALP,DALP,EPSI,LALP,LA,WRKS,WRKL,               &
+                    WRKA,WRKB,WRKC,CONV,NLAT,NKNIV)
+    !
+    !:Purpose: CONVERTS SPECTRAL COEFFICIENTS OF VORTICITY  Q(LRQ,LM)
+    !          AND DIVERGENCE D(LRD,LM)
+    !          TO GAUSSIAN GRIDS OF U,V IN UGG,VGG(ILG,NLAT)
+    !
+    !     * EX.  SI Q, D SONT EN (1/SEC) ALORS
+    !     *      CONV = RAYON DE LA TERRE POUR OBTENIR U, V EN (M/S)
+    !     *      CONV = RAYON DE LA TERRE * FACTEUR DE CONV DE (M/S) A
+    !     *             NOEUDS POUR OBTENIR U, V EN NOEUDS
+    !
+    !     * FAST FOURIER TRANSFORM REQUIRES THAT ILG BE FACTORIZABLE
+    !     *                                   P    Q     R
+    !     * IN THE FORM :          ILG   =  2  * 3   * 5
+    !     * ILG MUST BE > 8
+    !
+    !     * WARNING - KHEM AND KSM MUST BE BOTH ZERO OR BOTH NON-ZERO.
+    !     *         - ANTISYMMETRIC FIELDS ANALYSED FROM A HEMISPHERE
+    !     *           WILL ALWAYS HAVE A MEAN OF ZERO.
+    !
+    !     * REVISION 1 : M.VALIN  C.CHARETTE RPN FEV 86
+    !     *            : UTILISATION DE FFT91A AU LIEU DE FFWFG2
+    !     * REVISION 2   P. SARRAZIN  M. VALIN   JUIN 86
+    !                    CALCUL DES COEFFICIENTS SPECTRAUX A L'EXTERIEUR DES
+    !                    NIVEAUX ET ITEMS.
+    !
+    implicit none
+
+    !Arguments:
+    real,    intent(in)  :: conv ! FACTEUR DE CONVERSION
+    integer, intent(in)  :: NLAT  ! NOMBRE DE LATITUDE DU FICHIER
+    integer, intent(in)  :: NKNIV ! NOMBRE DE NIVEAU DE L'USAGER
+    integer, intent(in)  :: KHEM  ! 0 = GLOBAL,  1 = N HEM ONLY,  2 = S HEM ONLY.
+    integer, intent(in)  :: LM
+    integer, intent(in)  :: ILG
+    integer, intent(in)  :: ILATH
+    integer, intent(in)  :: LA
+    real,    intent(in)  :: Q(LA,NKNIV)
+    real,    intent(in)  :: D(LA,NKNIV)
+    real,    intent(in)  :: WRKS(:) ! CHAMP DE TRAVAIL DONT LA DIMENSION DOIT ETRE: MAX(LA,ILG+2) MOTS COMPLEXES
+    real,    intent(in)  :: WRKL(:) ! UN CHAMP DE TRAVAIL DONT LA DIMENSION DOIT ETRE: MAX(LA,ILG+2) MOTS COMPLEXES
+    real,    intent(out) :: WRKA(:)
+    real,    intent(in)  :: WRKB(:)
+    real,    intent(in)  :: WRKC(:)
+    real,    intent(inout) :: UGG(ILG,NLAT,NKNIV)
+    real,    intent(inout) :: VGG(ILG,NLAT,NKNIV)
+    real,    intent(out) :: ALP(:)  ! WORK FIELD FOR LEGENDRE POLYNOMIALS
+    real,    intent(out) :: DALP(:) ! FOR THE N-S DERIVATIVES OF ALP
+    real,    intent(in)  :: EPSI(:) ! FIELD OF CONSTANTS THE SAME SIZE AS ALP.
+    real,    intent(in)  :: COA(ILATH) ! THE COSINES OF THE COLATITUDE (N TO S).
+    !real,    intent(in)  :: WOCS(ILATH) ! (GAUSSIAN WEIGHTS)/COS(COLAT) (N TO S).
+    real,    intent(in)  :: SIA(ILATH) ! SINUS DES COLATITUDES (N VERS S)
+    integer, intent(in)  :: LALP(LM)
+    integer, intent(in)  :: LRQ(LM)
+    integer, intent(in)  :: LRD(LM)
+
+    !Locals:
+    integer :: M, MN, MR, MULT
+    integer :: N, NH, NR, NS
+    integer :: I, K, L, ILGH, ILP, KM1, IH, IHGG
+    real    :: SINLAT, FNS1
+
+    !     * INITIAL CONSTANTS
+    ILGH=ILG/2
+    ILP=1
+    IF(KHEM.NE.0) ILP=LA+1
+    MULT=1
+    IF(KHEM.NE.0)  MULT=2
+    KM1 = ILGH + 2
+
+    !     * THE NORTHERN HEMISPHERE IS DONE FIRST, FOLLOWED BY THE
+    !     * SOUTHERN HEMISPHERE. EITHER CAN BE OMITTED IF NOT NEEDED.
+    !     * NH=1 FOR NORTHERN HEMISPHERE, NH=2 FOR SOUTHERN HEMISPHERE.
+
+    DO NH=1,2
+      IF(NH.EQ.1.AND.KHEM.EQ.2) cycle
+      IF(NH.EQ.2.AND.KHEM.EQ.1) cycle
+      !
+      !     * LATITUDE LOOP IN ONE HEMISPHERE.
+      !     *  IH  COUNTS FROM THE POLE TO THE EQUATOR.
+      !
+      DO IH=1,ILATH
+        !
+        !     *  IHGG  COUNTS FROM BOTTOM TO TOP OF GAUSSIAN GRID.
+        !
+        IHGG=IH
+        IF(NH.EQ.1.AND.KHEM.EQ.1)  IHGG=ILATH+1-IH
+        IF(NH.EQ.1.AND.KHEM.EQ.0)  IHGG=ILATH+1-IH+ILATH
+
+        IF(NH.EQ.1)  SINLAT= COA(IH)
+        IF(NH.EQ.2)  SINLAT=-COA(IH)
+
+        !     * COMPUTE ALP,DALP AND REORDER ROWS IF GRIDS ARE HEMISPHERIC.
+        CALL ALPNM2(ALP,LALP,LM,SINLAT,EPSI,KHEM)
+        CALL ALPDR2(DALP,ALP,LALP,LM,SINLAT,EPSI,KHEM)
+
+        FNS1=0.
+        MR=0
+        DO M=1,LM
+          NR=LALP(M)*MULT
+          DO N=1,NR
+            MN=MR+N
+            NS=M+N-2
+            IF(NS.NE.0)  FNS1= 1./REAL(NS*(NS+1))
+            ALP(MN)=-FNS1*ALP(MN)
+            DALP(MN)=-FNS1*DALP(MN)
+          end DO
+          MR=MR+NR
+        end DO
+
+        IF(KHEM.NE.0)  CALL ALPAS2( ALP,LA,LRD,LRQ,LM,WRKL)
+        IF(KHEM.NE.0)  CALL ALPAS2(DALP,LA,LRD,LRQ,LM,WRKL)
+
+        !     * THE  U  COMPONENT
+        DO K=1,NKNIV
+          CALL SPAF2(WRKB,Q(1,K),LRQ,LM,DALP(ILP),LALP)
+          CALL SPAF2(WRKC,D(1,K),LRD,LM, ALP     ,LALP)
+          CALL EWFDR2(WRKA,WRKB,WRKC,ILGH,1,LM,1.,-1)
+
+          DO L=LM+1,KM1-1
+            WRKA(L) = (0.0,0.0)
+          end DO
+
+          CALL FFT91A (WRKA,WRKS,1,ILG,+1)
+          CALL MOVLEV (WRKA,UGG(1,IHGG,K),ILG)
+
+          DO I=1,ILG
+            UGG(I,IHGG,K) = UGG(I,IHGG,K)*CONV/SIA(IH)
+          end DO
+
+          !     * THE  V  COMPONENT
+          CALL SPAF2(WRKB,D(1,K),LRD,LM,DALP     ,LALP)
+          CALL SPAF2(WRKC,Q(1,K),LRQ,LM, ALP(ILP),LALP)
+          CALL EWFDR2(WRKA,WRKB,WRKC,ILGH,1,LM,1.,+1)
+
+          DO L=LM+1,KM1-1
+            WRKA(L) = (0.0,0.0)
+          end DO
+
+          CALL FFT91A(WRKA,WRKS,1,ILG,+1)
+          CALL MOVLEV(WRKA,VGG(1,IHGG,K),ILG)
+
+          DO I=1,ILG
+            VGG(I,IHGG,K) = VGG(I,IHGG,K)*CONV/SIA(IH)
+          end DO
+        end DO
+      end DO
+    end DO
+
+  end subroutine qdagwn
+
+  !--------------------------------------------------------------------------
+  ! ggaspn (private)
+  !--------------------------------------------------------------------------
+  subroutine ggaspn(P,LR,LM,KSM,GG,ILG,ILATH,COA,W,KHEM,        &
+                    ALP,EPSI,LALP,LA,WRKS,WRKL,WRKA,NLAT,NKNIV)
+    !
+    !:Purpose: * SPECTRAL ANALYSIS OF GAUSSIAN GRID GG.
+    !          * PUTS SPECTRAL COEFFICIENTS INTO P(LR,LM) AS FOLLOWS
+    !          *   THERE IS LM EAST-WEST WAVES FROM M=0 TO LM-1
+    !          *   FOR EACH M THERE IS LR(M) COMPLEX COEFFICIENTS.
+    !          * IF GLOBAL GG=(ILG,ILATH*2), OTHERWISE GG=(ILG,ILATH).
+    !          * LONGITUDE IS ZERO AT LEFT OF GG AND INCREASES EASTWARD
+    !          * LATITUDE IS SOUTHERN MOST AT BOTTOM OF GG AND INCREASES NORTHWAR
+    !
+    !     *****   OCT 1975  -  JOHN D. HENDERSON  ****
+    !
+    !     * FAST FOURIER TRANSFORM REQUIRES THAT ILG BE FACTORIZABLE
+    !     *                                   P    Q     R
+    !     * IN THE FORM :          ILG   =  2  * 3   * 5
+    !     * ILG MUST BE > 8
+    !
+    !     * WARNING - KHEM AND KSM MUST BE BOTH ZERO OR BOTH NON-ZERO.
+    !     *         - ANTISYMMETRIC FIELDS ANALYSED FROM A HEMISPHERE
+    !     *           WILL ALWAYS HAVE A MEAN OF ZERO.
+    !
+    !     * REVISION 1 : C.BEAUDOIN NOV. 85
+    !     *            : UTILISATION DE FFT91A AU LIEU DE FFWFG2
+    !       REVISION 2:
+    !                   P. SARRAZIN  M. VALIN   JUIN 86
+    !                   CALCUL DES COEFFICIENTS SPECTRAUX A L'EXTERIEUR DES
+    !                   NIVEAUX ET ITEMS.
+    !
+    implicit none
+
+    !Arguments:
+    integer, intent(in) :: LA
+    integer, intent(in) :: NKNIV ! NOMBRE DE NIVEAU DE L'USAGER
+    real,    intent(out) :: P(LA,NKNIV)
+    integer, intent(in) :: LM
+    integer, intent(in) :: LR(LM)
+    integer, intent(in) :: KSM ! +1=SYMMETRIC,  0=GLOBAL,  -1=ANTISYMMETRIC
+    integer, intent(in) :: ILG
+    integer, intent(in) :: NLAT  ! NOMBRE DE LATITUDE DU FICHIER
+    real,    intent(in) :: GG(ILG,NLAT,NKNIV)
+    integer, intent(in) :: ILATH
+    real,    intent(in) :: COA(ILATH) ! COSINES OF THE COLATITUDE (N TO S).
+    real,    intent(in) :: W(ILATH) ! GAUSSIAN WEIGHTS (N HEM, N TO S).
+    integer, intent(in) :: KHEM ! 0 = GLOBAL,  1 = N HEM ONLY,  2 = S HEM ONLY.
+    real,    intent(out) :: ALP(:) ! WORK FIELD FOR LEGENDRE POLYNOMIALS.
+    real,    intent(in) :: EPSI(:) ! FIELD OF CONSTANTS THE SAME SIZE AS ALP.
+    integer, intent(in) :: LALP(LM)
+    real,    intent(in) :: WRKS(:) ! DOIT AVOIR UNE DIMENSION D'AU MOINS (ILG+1)
+    real,    intent(in) :: WRKL(:) ! WORK ARRAY OF LENGTH  LA  COMPLEX WORDS (ON DOIT S'ASSURER QUE WRKL A UNE DIMENSION D'AU MOINS (ILG+2))
+    real,    intent(in) :: WRKA(:)
+
+    !Locals:
+    integer :: I, K, ILGH, MAXF, ILP, IH, NH, IHGG
+    real    :: W2, SINLAT
+
+    !     * CALCULATE CONSTANTS AND SET P TO ZERO.
+    ILGH=ILG/2
+    MAXF=LM-1
+    ILP=1
+    IF(KSM.LT.0)  ILP=LA+1
+
+    DO K=1,NKNIV
+      DO I=1,LA
+        P(I,K)=(0.0,0.0)
+      end DO
+    end DO
+
+    IF(KHEM.EQ.0) THEN
+      W2=1.0
+    ELSE
+      W2=2.0
+    ENDIF
+
+    !     * THE NORTHERN HEMISPHERE IS DONE FIRST, FOLLOWED BY THE
+    !     * SOUTHERN HEMISPHERE. EITHER CAN BE OMITTED IF NOT NEEDED.
+    !     * NH=1 FOR NORTHERN HEMISPHERE, NH=2 FOR SOUTHERN HEMISPHERE.
+
+    DO NH=1,2
+      IF(NH.EQ.1.AND.KHEM.EQ.2) cycle
+      IF(NH.EQ.2.AND.KHEM.EQ.1) cycle
+
+      !     * LATITUDE LOOP IN ONE HEMISPHERE.
+      !     *  IH  COUNTS FROM THE POLE TO THE EQUATOR.
+      DO IH=1,ILATH
+        !     *  IHGG  COUNTS FROM BOTTOM TO TOP OF GAUSSIAN GRID.
+        IHGG=IH
+        IF(NH.EQ.1.AND.KHEM.EQ.1) IHGG=ILATH+1-IH
+        IF(NH.EQ.1.AND.KHEM.EQ.0) IHGG=ILATH+1-IH+ILATH
+
+        IF(NH.EQ.1) SINLAT= COA(IH)
+        IF(NH.EQ.2) SINLAT=-COA(IH)
+
+        CALL ALPNM2(ALP,LALP,LM,SINLAT,EPSI,KSM)
+        IF(KHEM.NE.0) CALL ALPAS2( ALP, LA, LALP, LR, LM, WRKL )
+
+        DO K=1,NKNIV
+          CALL MOVLEV(GG(1,IHGG,K),WRKA,ILG)
+          CALL FFT91A(WRKA,WRKS,1,ILG,-1)
+          CALL FASP2(P(1,K),LR,LM,WRKA,ALP(ILP),LALP,W2*W(IH))
+        end DO
+      end DO
+    end DO
+
+  end subroutine ggaspn
+
+  !--------------------------------------------------------------------------
+  ! spaggn (private)
+  !--------------------------------------------------------------------------
+  subroutine spaggn(GG,ILG,ILATH,COA,KHEM,P,LR,LM,KSM,         &
+                    ALP,EPSI,LALP,LA,WRKS,WRKL,WRKA,NLAT,NKNIV)
+    !
+    !:Purpose: PRODUCES GAUSSIAN GRID FROM SPECTRAL COEFF IN P(LR,LM).
+    !            THERE IS LM EAST-WEST WAVES FROM M=0 TO LM-1
+    !            FOR EACH M THERE IS LR(M) COMPLEX COEFFICIENTS.
+    !          IF GLOBAL GG=(ILG,ILATH*2), OTHERWISE GG=(ILG,ILATH).
+    !          LONGITUDE IS ZERO AT LEFT OF GG AND INCREASES EASTWARD
+    !          LATITUDE IS SOUTHERN MOST AT BOTTOM OF GG AND INCREASES NORTHWAR
+    !          LEFT COLUMN IS COPIED INTO THE RIGHT COLUMN.
+    !
+    !     *****   OCT 1975  -  JOHN D. HENDERSON  ****
+    !
+    !     * REVISION 1 : C.BEAUDOIN NOV. 85
+    !     *            : UTILISATION DE FFT91A AU LIEU DE FFGFW2
+    !     * REVISION 2 -  P. SARRAZIN  M. VALIN   JUIN 86
+    !                  CALCUL DES COEFFICIENTS SPECTRAUX A L'EXTERIEUR DES
+    !                  NIVEAUX ET ITEMS.
+    !
+    !     * FAST FOURIER TRANSFORM REQUIRES THAT ILG BE FACTORIZABLE
+    !     *                                   P    Q     R
+    !     * IN THE FORM :          ILG   =  2  * 3   * 5
+    !     * ILG MUST BE > 8
+    !
+    implicit none
+
+    !Arguments:
+    integer, intent(in)  :: ILG
+    integer, intent(in)  :: NLAT  ! NOMBRE DE LATITUDE DU FICHIER
+    integer, intent(in)  :: NKNIV ! NOMBRE DE NIVEAU DE L'USAGER
+    real,    intent(in)  :: GG(ILG,NLAT,NKNIV)
+    integer, intent(in)  :: ILATH
+    real,    intent(in)  :: COA(ILATH) ! COSINES OF THE COLATITUDE (N TO S).
+    integer, intent(in)  :: KHEM ! 0 = GLOBAL,  1 = N HEM ONLY,  2 = S HEM ONLY.
+    integer, intent(in)  :: LA
+    real,    intent(out) :: P(LA,NKNIV)
+    integer, intent(in)  :: LM
+    integer, intent(in)  :: LR(LM)
+    integer, intent(in)  :: KSM ! +1=SYMMETRIC,  0=GLOBAL,  -1=ANTISYMMETRIC
+    real,    intent(out) :: ALP(:) ! WORK FIELD FOR LEGENDRE POLYNOMIALS.
+    real,    intent(in)  :: EPSI(:) ! FIELD OF CONSTANTS THE SAME SIZE AS ALP.
+    integer, intent(in)  :: LALP(LM)
+    real,    intent(in)  :: WRKS(:) ! DOIT AVOIR UNE DIMENSION D'AU MOINS (ILG+1)
+    real,    intent(in)  :: WRKL(:) ! WORK ARRAY OF LENGTH  LA  COMPLEX WORDS (ON DOIT S'ASSURER QUE WRKL A UNE DIMENSION D'AU MOINS (ILG+2))
+    real,    intent(out) :: WRKA(:)
+
+    !Locals:
+    integer :: K, L, ILGH, MAXF, ILP, NH, IH, IHGG
+    real :: SINLAT
+
+    !     * CALCULATE CONSTANTS.
+    ILGH=ILG/2
+    MAXF=LM-1
+    ILP=1
+    IF(KSM.LT.0) ILP=LA+1
+
+    !     * THE NORTHERN HEMISPHERE IS DONE FIRST, FOLLOWED BY THE
+    !     * SOUTHERN HEMISPHERE. EITHER CAN BE OMITTED IF NOT NEEDED.
+    !     * NH=1 FOR NORTHERN HEMISPHERE, NH=2 FOR SOUTHERN HEMISPHERE.
+    DO NH=1,2
+      IF(NH.EQ.1.AND.KHEM.EQ.2) cycle
+      IF(NH.EQ.2.AND.KHEM.EQ.1) cycle
+
+      !     * LATITUDE LOOP IN ONE HEMISPHERE.
+      !     *  IH  COUNTS FROM THE POLE TO THE EQUATOR.
+      DO IH=1,ILATH
+
+        !     *  IHGG  COUNTS FROM BOTTOM TO TOP OF GAUSSIAN GRID.
+        IHGG=IH
+        IF(NH.EQ.1.AND.KHEM.EQ.1)  IHGG=ILATH+1-IH
+        IF(NH.EQ.1.AND.KHEM.EQ.0)  IHGG=ILATH+1-IH+ILATH
+
+        IF(NH.EQ.1)  SINLAT= COA(IH)
+        IF(NH.EQ.2)  SINLAT=-COA(IH)
+
+        CALL ALPNM2(ALP,LALP,LM,SINLAT,EPSI,KSM)
+        IF(KHEM.NE.0) CALL ALPAS2( ALP, LA, LALP, LR, LM, WRKL )
+
+        DO K=1,NKNIV
+
+          !     ON REMPLIT WRKL AVEC DES ZEROS EN PREVISION DU "CALL FFT91A"
+          DO L=2*LM+1,ILG+2
+            WRKA(L) = 0.0
+          end DO
+
+          CALL SPAF2(WRKA,P(1,K),LR,LM,ALP(ILP),LALP)
+          !     CALL FFGFW2(GG(1,IHGG,K),ILG,WRKA,ILGH,MAXF,ILG,WRKS,1)
+          CALL FFT91A (WRKA,WRKS,1,ILG,+1)
+          CALL MOVLEV (WRKA,GG(1,IHGG,K),ILG)
+        end DO
+      end DO
+    end DO
+
+  end subroutine spaggn
+
+  !--------------------------------------------------------------------------
+  ! hagg (private)
+  !--------------------------------------------------------------------------
+  subroutine hagg(gG,GGH,NLONG,ILATH,NLATG,NHEM)
+    !
+    !:Purpose: TRANSFERS ONE HEMISPHERIC GAUSSIAN GRID GG(NLONG,ILATH)
+    !          TO THE CORRESPONDING HEMISPHERE OF THE FULL GAUSSIAN GRID
+    !          GG(NLONG,ILATH*2).
+    !
+    !
+    !****   NOV 1975  -  JOHN D. HENDERSON  ****
+    !
+    ! INPUT GRID IS N HEM IF NHEM=1, S HEM IF NHEM=2.
+    ! IF NHEM=0 THE INPUT GRID IS TAKEN TO BE GLOBAL, AND BOTH
+    !  HEMISPHERES ARE TRANSFERRED TO GG.
+    !
+    implicit none
+
+    !Arguments:
+    integer, intent(in)  :: ILATH
+    integer, intent(in)  :: NLONG
+    integer, intent(in)  :: NLATG
+    real,    intent(out) :: GG(NLONG,NLATG)
+    real,    intent(in)  :: GGH(NLONG,ILATH)
+    integer, intent(in)  :: NHEM ! 0 = GLOBAL,  1 = N HEM ONLY,  2 = S HEM ONLY.
+
+    !Locals:
+    integer :: J, N, JT, JMAX
+
+    JMAX=ILATH
+    IF(NHEM.EQ.0) JMAX=ILATH*2
+
+    DO J=1,JMAX
+      JT=J
+      IF(NHEM.EQ.1) JT=ILATH+J
+
+      DO N=1,NLONG
+        GG(N,JT)=GGH(N,J)
+      end DO
+    end DO
+
+  end subroutine hagg
+
+  !--------------------------------------------------------------------------
+  ! ggsym (private)
+  !--------------------------------------------------------------------------
+  subroutine ggsym(GLL,NLONG,ILATH,NLATG,EQVAL,NHEM,KSM)
+    !
+    !:Purpose: GIVEN VALUES IN ONE HALF OF A LAT-LONG GRID GLL(NLONG,ILATH*2)
+    ! THIS SUBR FILLS THE OTHER HEMISPHERE ACCORDING TO THE SYMMETRY
+    ! ASKED FOR (KSM=+1 SYMMETRICAL, KSM=-1  ANTISYMMETRICAL).
+    ! IF KSM=0, OR NHEM=0  THE OTHER HEMISPHERE IS OMITTED.
+    !
+    ! ANTI-SYMMETRY IS COMPUTED ABOUT THE EQUATORIAL VALUE EQVAL.
+    ! (EQVAL IS NOT USED IN THE SYMMETRICAL CASE)
+    !
+    ! INPUT NHEM...1 = NORTHERN HEM,  2 = SOUTHERN HEM.
+    !
+    !****   NOV 1975  -  JOHN D. HENDERSON  ****
+    !
+    implicit none
+
+     !Arguments:
+    integer, intent(in) :: NLONG
+    integer, intent(in) :: NLATG
+    real,   intent(out) :: GLL(NLONG,NLATG)
+    integer, intent(in) :: ILATH
+    real,    intent(in) :: eqval
+    integer, intent(in) :: NHEM ! 0 = GLOBAL,  1 = N HEM ONLY,  2 = S HEM ONLY.
+    integer, intent(in) :: KSM ! +1=SYMMETRIC,  0=GLOBAL,  -1=ANTISYMMETRIC
+
+    !Locals:
+    integer :: I, J, JT, JF
+
+    IF(NHEM.EQ.0) RETURN
+    IF(KSM.EQ.0) RETURN
+
+    DO J=1,ILATH
+      JT=J
+      JF=NLATG+1-J
+      IF(NHEM.EQ.2) JT=JF
+      IF(NHEM.EQ.2) JF=J
+
+      ! OTHER HEMISPHERE SYMMETRIC.
+      IF(KSM.eq.+1) then
+        DO I=1,NLONG
+          GLL(I,JT)=GLL(I,JF)
+        end DO
+
+      ! OTHER HEMISPHERE ANTISYMMETRIC.
+      else IF(KSM.NE.-1) then
+        cycle
+      else
+        DO I=1,NLONG
+          GLL(I,JT)=EQVAL-(GLL(I,JF)-EQVAL)
+        end DO
+      end IF
+    end DO
+
+  end subroutine ggsym
+
+  !--------------------------------------------------------------------------
+  ! hapnm (private)
+  !--------------------------------------------------------------------------
+  subroutine hapnm(fLD, ILG, NLATG, LEVMB, NLEV)
+    !
+    !Purpose: SUBROUTINE HAPNM CONVERTS THE THREE HEIGHT FIELDS IT
+    !         FINDS IN THE ARRAY FLD INTO A MEAN SEA LEVEL PRESSURE
+    !         FIELD AND STORES THAT PRESSURE IN THE FIRST OF THE 3
+    !         FIELDS IN THE ARRAY FLD. THIS CODE HAS BEEN ADAPTED
+    !         FROM THE PROGRAM TRIALF.
+    !
+    implicit none
+
+    !Arguments:
+    integer, intent(in) :: ILG
+    integer, intent(in) :: NLATG
+    integer, intent(in) :: NLEV
+    real,    intent(inout) :: FLD(ILG, NLATG, 3)
+    integer, intent(in) :: LEVMB(NLEV)
+
+    !Locals:
+    integer :: I, J
+    REAL :: P1, P2, P3, Z1, Z2, Z3, ZX
+
+    P1 = LOG(real(LEVMB(2)))
+    P2 = LOG(real(LEVMB(1)))
+    P3 = LOG(real(LEVMB(3)))
+    ZX = 0
+    DO J=1, NLATG
+      DO I=1, ILG
+        Z1 = FLD(I, J, 2)
+        Z2 = FLD(I, J, 1)
+        Z3 = FLD(I, J, 3)
+        FLD(I, J, 1) = EXP(PCALC(ZX, Z1, Z2, Z3, P1, P2, P3))
+      end DO
+    end DO
+
+  end subroutine hapnm
+
+  !--------------------------------------------------------------------------
+  ! pcalc (private)
+  !--------------------------------------------------------------------------
+  function pcalc(zx,Z1,Z2,Z3,P1,P2,P3) result(calculation)
+    !
+    !:Purpose: THIS RETURNS AN ALOG(PRESSURE) AT A KNOWN HEIGHT (ZX) GIVEN TWO
+    !          LOG(PRESSURE) LEVELS (Z1,P1) AND (Z3,P3) WITH A THIRD GIVEN
+    !          INTERNAL/EXTERNAL POINT (Z2,P2) CLOSE TO THE UNKNOWN POINT.
+    !          ZX SHOULD BE INTERNAL TO P1,P2,P3 FOR BEST RESULTS.
+    !          *NOTE* ZX MUST NOT EQUAL Z1 OR Z3.
+    !
+    !     R.S.HONE JUNE 1979.
+    !
+    implicit none
+
+    !Arguments:
+    real, intent(in) :: zx
+    real, intent(in) :: Z1
+    real, intent(in) :: Z2
+    real, intent(in) :: Z3
+    real, intent(in) :: P1
+    real, intent(in) :: P2
+    real, intent(in) :: P3
+    ! Result:
+    real :: calculation
+
+    !Locals:
+    REAL :: A,B,C
+
+    A = (Z2-Z1)/(P1-P2) - (Z3-Z2)/(P2-P3)
+    B = A*(P1+P3) + Z1 - Z3
+    C = A*P1*P3 - P3*(ZX-Z1) - P1*(Z3-ZX)
+
+    calculation = (B + SQRT(ABS(B*B - 4.*A*C))) * .5 / A
+    IF ((B*B-4.*A*C).LT.0.0) then
+      calculation = LOG(999999.)
+    end IF
+
+  end function pcalc
+
+  !--------------------------------------------------------------------------
+  ! preungg (private)
+  !--------------------------------------------------------------------------
+  subroutine preungg(FLD,FACT,IEX,IUANL,IUOUT,ILG,NLATG,NLEV,       &
+                     ISTAT,NLATH,CETIK,NHR,NPACK,CTYPV,LEVMB,QFILT, &
+                     CNOMIN,CNOMOUT,WRK,NONDES,NTRUNC,IP1IN)
+    !
+    !:Purpose: THIS SUBROUTINE PREPARES TRIAL FIELD FOR A SURFACE ANALYSIS.
+    !           AN HEMISPHERIC OR GLOBAL DOMAIN MAY BE CHOSEN. THE
+    !           LOGICAL VARIABLE QFILT DETERMINES WHETHER OR NOT A SPECTRAL
+    !           FILTER WILL BE APPLIED TO THE FIELD. THE TRIAL FIELD IS
+    !           WRITTEN TO THE I/O UNIT SPECIFIED BY IUOUT (STDTRIL)
+    !
+    !AUTEUR   -    B. BRASNETT, DEC 1990
+    !
+    !REVISION 1.1  C. THIBEAULT  AVR 91
+    !              CONVERTIR AUX FICHIERS STANDARDS 1989
+    implicit none
+
+    !Arguments:
+    INTEGER, intent(in) :: IUANL ! UNIT NUMBER OF THE INPUT FILE
+    INTEGER, intent(in) :: IUOUT ! UNIT NUMBER OF THE OUTPUT FILE
+    INTEGER, intent(in) :: ILG !  NUMBER OF POINTS ON A LATITUDE CIRCLE
+    INTEGER, intent(in) :: NLATG ! NUMBER OF PARALLELS OF LATITUDE FOR THE GLOBE
+    INTEGER, intent(in) :: NLEV  ! NUMBER OF LEVELS
+    INTEGER, intent(out) :: ISTAT ! ERROR INDICATOR
+    INTEGER, intent(in) :: NLATH ! NUMBER OF PARALLELS OF LATITUDE OF A HEMISPHERE
+    INTEGER, intent(in) :: IP1IN ! STANDARD FILE IP1 TO BE USED WHEN READING RECORD
+    INTEGER, intent(in) :: NPACK ! COMPACTION FACTOR
+    INTEGER, intent(in) :: IEX ! EXPONENT FOR THE FILTER
+    INTEGER, intent(in) :: NHR ! FOR THIS APPLICATION, NHR REPRESENTS THE TIME DIFFERENCE IN HOURS BETWEEN SUCCESSIVE ANALYSES
+    INTEGER, intent(in) :: LEVMB(NLEV)
+    INTEGER, intent(in) :: NONDES
+    INTEGER, intent(in) :: NTRUNC
+    REAL,    intent(in) :: FACT ! FACTOR FOR THE FILTER
+    REAL,    intent(out) :: FLD(ILG,NLATG,2) ! WORK ARRAY
+    REAL,    intent(in) :: WRK(:)
+    CHARACTER(len=12), intent(in) :: CETIK ! ETIKET
+    CHARACTER(len=4),  intent(in) :: CNOMIN
+    CHARACTER(len=4),  intent(in) :: CNOMOUT
+    CHARACTER(len=1),  intent(in) :: CTYPV ! TYPE OF FIELD (A=ANALYSE, P=PREVISION)
+    LOGICAL, intent(in) :: QFILT ! LOGICAL KEY: SET TO TRUE IF FILTER DESIRED
+
+    !Locals:
+    INTEGER ILGX, DLTF,DTYP,EXT1,EXT2,EXT3,NBITS,LNG,SWA,UBC
+    INTEGER NLAT,IER,IHOUR,KHEM,IGX2,IGX3,IGX4,IREC
+    INTEGER IXX2,LEVX,NPAS,IVALID,ITIME,KSYM,IRR,NKX
+    CHARACTER(len=12) :: CETIKET
+    CHARACTER(len=1)  :: CGRTYP,CTYPVAR
+    CHARACTER(len=4)  :: CNOMX
+
+    KSYM = 1
+    ILGX = ILG
+    IREC = FSTINF(IUANL,ILGX,NLAT,NKX,-1,CETIK,IP1IN,-1,-1,CTYPV,CNOMIN)
+    IF (IREC .LT. 0 .AND. IP1IN .EQ. 12000) THEN
+      IREC = FSTINF(IUANL,ILGX,NLAT,NKX,-1,CETIK,IP1_ALL(1.0,5),-1,-1,CTYPV,CNOMIN)
+    ENDIF
+
+    IF (IREC .LT. 0) THEN
+      ISTAT = 0
+      CALL SENDMSG('PREUNGG','CHAMP NON DISPONIBLE',1)
+      WRITE(6,600) IP1IN,CETIK,CTYPV,CNOMIN
+600   FORMAT(' ABORTING IN PREUNGG. IP1=',I9,' CETIK=',A12,', CTYPV=',A1,', CNOMVAR=',A4)
+      RETURN
+    ENDIF
+
+    IER = FSTPRM(IREC,ITIME,IVALID,NPAS,ILGX,NLAT,NKX,NBITS,DTYP,       &
+                 LEVX,IHOUR,IXX2,CTYPVAR,CNOMX,CETIKET,CGRTYP,KHEM,     &
+                 IGX2,IGX3,IGX4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+    IRR = FSTLIR(FLD(:,:,1),IUANL,ILGX,NLAT,NKX,-1,CETIKET,LEVX,IHOUR,  &
+                 -1,CTYPVAR,CNOMIN)
+    IF (QFILT) THEN
+      IF (KHEM .EQ. 0) KSYM = 0
+      CALL GGFILN(FLD(:,:,1),FLD(:,:,2),FACT,IEX,ILGX,NLATH,NLAT,       &
+                  KHEM,KSYM,ITEMT,QFILT,NONDES,NTRUNC)
+    ENDIF
+
+    !_____USE SYMMETRY TO MAKE HEMISPHERIC TRIAL FIELDS GLOBAL
+    IF(KHEM .EQ. 1) THEN
+      CALL HAGG(FLD(:,:,1),FLD(:,:,1),ILGX,NLAT,NLATG,KHEM)
+      CALL GGSYM(FLD(:,:,1), ILGX, NLAT, NLATG, 0.0, KHEM, 1)
+    ENDIF
+
+    IVALID = 600
+    NPAS = (NHR*3600)/IVALID
+    IER = FSTECR(FLD(:,:,1),WRK,NPACK,IUOUT,ITIME,IVALID,NPAS,          &
+                 ILGX,NLATG,1,LEVMB(1),NHR,0,CTYPVAR,CNOMOUT,CETIKET,   &
+                 CGRTYP,0,0,0,0,1,.TRUE.)
+
+  end subroutine preungg
+
+  !--------------------------------------------------------------------------
+  ! prepnrg (private)
+  !--------------------------------------------------------------------------
+  subroutine prepnrg(FLD,IUANL,IUOUT,IX,IY,NLEV,ISTAT,   &
+                     CETIK,NHR,NPACK,CTYPV,LEVMB,WRK)
+    !
+    !:Purpose: THIS SUBROUTINE PREPARES TRIAL FIELDS FOR THE MSL ANALYSIS.
+    !          THERE IS NO SPECIFIC GRID ASSUMED BY THE CODE, HOWEVER THE
+    !          ROUTINE IS WRITTEN TO PROVIDE TRIAL FIELDS TO THE REGIONAL
+    !          ANALYSIS OF PN, TS AND ES AT THE SURFACE
+    !
+    !AUTHOR - B. BRASNETT, SEPTEMBER 1993
+    !
+    implicit none
+
+    !Arguments:
+    INTEGER, intent(in)  :: IX ! FIRST DIMENSION OF ARRAY FLD
+    INTEGER, intent(out) :: ISTAT ! ERROR INDICATOR
+    INTEGER, intent(in)  :: IUANL ! UNIT NUMBER OF THE INPUT FILE
+    INTEGER, intent(in)  :: IUOUT ! UNIT NUMBER OF THE OUTPUT FILE
+    INTEGER, intent(in)  :: NHR ! HOUR (IP2 KEY OF RECORDS TO BE SEARCHED FOR)
+    INTEGER, intent(in)  :: IY ! SECOND DIMENSION OF ARRAY FLD
+    INTEGER, intent(in)  :: NLEV ! NUMBER OF LEVELS
+    INTEGER, intent(in)  :: NPACK ! COMPRESSION FACTOR
+    INTEGER, intent(in)  :: LEVMB(NLEV) ! ARRAY OF PRESSURES CORRESPONDING TO LEVELS
+    REAL,    intent(out) :: FLD(IX,IY) ! WORK ARRAY FOR HOLDING FIELDS
+    REAL,    intent(out) :: WRK(:) ! WRK ARRAY FOR FSTECR
+    CHARACTER(len=12), intent(in) :: CETIK
+    CHARACTER(len=1),  intent(in) :: CTYPV ! TYPE OF FIELD (A=ANALYSE, P=PREVISION)
+
+    !Locals:
+    INTEGER IHOUR,ITIME,KHEM,IGX2,IGX3,IGX4,NI,NJ,NK,IP1
+    INTEGER IER,IREC,IVALID,IXX2,LEVX,NPAS
+    INTEGER DLTF,DTYP,EXT1,EXT2,EXT3,LNG,NBITS,SWA,UBC
+    CHARACTER(len=12) :: CETIKET
+    CHARACTER(len=1)  :: CGRTYP,CTYPVAR
+    CHARACTER(len=4)  :: CNOMX
+
+    !_____DO U AND V FIELDS FOR SIGMA=1
+    !      IP1 = IP1_ALL(1.0,1)
+    IP1 = 12000
+    IREC = FSTINF(IUANL, NI,NJ,NK,-1,' ',IP1,NHR, -1,CTYPV,'UU')
+    IF (IREC .LT. 0) THEN
+      IP1 = IP1_ALL(1.0,5)
+      IREC = FSTINF(IUANL, NI,NJ,NK,-1,' ',IP1,NHR, -1,CTYPV,'UU')
+      IF (IREC .LT. 0) THEN
+        ISTAT=0
+        CALL SENDMSG('OA', 'PREPNRG-CHAMP DESIRE NON DISPONIBLE',1)
+        WRITE(6,*) ' IT=UU,IP1-NHR-CTYPV ',IP1,NHR,CTYPV
+        RETURN
+      ENDIF
+    ENDIF
+
+    IF (NI .NE. IX .OR. NJ .NE. IY) THEN
+      ISTAT=0
+      WRITE(6,600)
+600   FORMAT(' DIMENSIONS OF TRIAL FIELDS DO NOT MATCH THE', &
+                ' DIMENSIONS OF THE LAT-LONG RECORDS.')
+      RETURN
+    ENDIF
+
+    IER = FSTPRM(IREC,ITIME,IVALID,NPAS,NI,NJ,NK,NBITS,DTYP,          &
+                 LEVX,IHOUR,IXX2,CTYPVAR,CNOMX,CETIKET,CGRTYP,        &
+                 KHEM,IGX2,IGX3,IGX4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+
+    IREC = FSTLIR(FLD(1,1),IUANL,NI,NJ,NK,-1,CETIKET,LEVX,IHOUR,-1, CTYPVAR,'UU')
+    IER = FSTECR(FLD(1,1),WRK,NPACK,IUOUT,ITIME,IVALID,NPAS,NI,NJ, &
+                 NK,LEVMB(1),IHOUR,0,CTYPVAR,'UU',CETIK,           &
+                 CGRTYP,KHEM,IGX2,IGX3,IGX4,1,.TRUE.)
+    IREC = FSTLIR(FLD(1,1),IUANL,NI,NJ,NK,-1,CETIKET,              &
+                  LEVX,IHOUR,-1,CTYPVAR,'VV')
+    IER = FSTECR(FLD(1,1),WRK,NPACK,IUOUT,ITIME,IVALID,NPAS,NI,NJ, &
+                 NK,LEVMB(1),IHOUR,0,CTYPVAR,'VV',CETIK,           &
+                 CGRTYP,KHEM,IGX2,IGX3,IGX4,1,.TRUE.)
+
+    !_____NOW DETERMINE IF THERE IS A PN FIELD AVAILABLE
+    IREC = FSTINF(IUANL,NI,NJ,NK,-1,' ',0,NHR,-1,CTYPV,'PN')
+    IF (IREC .LT. 0) THEN
+      ISTAT = 0
+      CALL SENDMSG('OA', 'PREPNRG-CHAMP DESIRE NON-DISPONIBLE',1)
+      WRITE(6,*) 'PN NOT FOUND-CTYPV-NHR  ',CTYPV,NHR
+      RETURN
+    ENDIF
+    IER = FSTPRM(IREC,ITIME,IVALID,NPAS,NI,NJ,NK,NBITS,DTYP,        &
+                 LEVX,IHOUR,IXX2,CTYPVAR,CNOMX,CETIKET,CGRTYP,KHEM, &
+                 IGX2,IGX3,IGX4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+    IREC = FSTLIR(FLD(1,1),IUANL,NI,NJ,NK,-1,CETIKET,0,IHOUR,-1,CTYPVAR,'PN')
+
+    IER = FSTECR(FLD(1,1),WRK,NPACK,IUOUT,ITIME,         &
+                 IVALID,NPAS,NI,NJ,NK,LEVMB(1),IHOUR,0,  &
+                 CTYPVAR,'PN',CETIK,CGRTYP,KHEM,IGX2,IGX3,IGX4,1,.TRUE.)
+
+    !_____DO SURFACE TEMPERATURE FIELD
+
+    !      IP1 = IP1_ALL(1.0,1)
+    IP1 = 12000
+    IREC = FSTINF(IUANL,NI,NJ,NK,-1,' ',IP1,NHR,-1,CTYPV,'TT')
+    IF (IREC .LT. 0) THEN
+      IP1 = IP1_ALL(1.0,5)
+      IREC = FSTINF(IUANL,NI,NJ,NK,-1,' ',IP1,NHR,-1,CTYPV,'TT')
+      IF (IREC .LT. 0) THEN
+        ISTAT=0
+        CALL SENDMSG('PREPNRG','CHAMP TT NON DISPONIBLE',1)
+        WRITE(6,*) 'NO TT FIELD FOUND:IP1-NHR-CTYPV',IP1,NHR,CTYPV
+        RETURN
+      ENDIF
+    ENDIF
+
+    IER = FSTPRM(IREC,ITIME,IVALID,NPAS,NI,NJ,NK,NBITS,DTYP,        &
+                 LEVX,IHOUR,IXX2,CTYPVAR,CNOMX,CETIKET,CGRTYP,KHEM, &
+                 IGX2,IGX3,IGX4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+    IREC = FSTLIR(FLD(1,1),IUANL,NI,NJ,NK,-1,CETIKET,LEVX,IHOUR,-1,CTYPVAR,'TT')
+
+    IER = FSTECR(FLD(1,1),WRK,NPACK,IUOUT,ITIME,IVALID,NPAS,   &
+                 NI,NJ,NK,LEVMB(1),IHOUR,0,CTYPVAR,'TS',CETIK, &
+                 CGRTYP,KHEM,IGX2,IGX3,IGX4,1,.TRUE.)
+
+    !_____DO SURFACE HUMIDITY FIELD
+
+    !      IP1 = IP1_ALL(1.0,1)
+    IP1 = 12000
+    IREC = FSTINF(IUANL,NI,NJ,NK,-1,' ',IP1,NHR,-1,CTYPV,'ES')
+    IF (IREC .LT. 0) THEN
+      IP1 = IP1_ALL(1.0,5)
+      IREC = FSTINF(IUANL,NI,NJ,NK,-1,' ',IP1,NHR,-1,CTYPV,'ES')
+      IF (IREC .LT. 0) THEN
+        ISTAT=0
+        CALL SENDMSG('PREPNRG','CHAMP ES NON DISPONIBLE',1)
+        WRITE(6,*) ' NO ES FIELD FOUND:IP1-NHR-CTYPV',IP1,NHR,CTYPV
+        RETURN
+      ENDIF
+    ENDIF
+
+    IER = FSTPRM(IREC,ITIME,IVALID,NPAS,NI,NJ,NK,NBITS,DTYP,        &
+                 LEVX,IHOUR,IXX2,CTYPVAR,CNOMX,CETIKET,CGRTYP,KHEM, &
+                 IGX2,IGX3,IGX4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+    IREC = FSTLIR(FLD(1,1),IUANL,NI,NJ,NK,-1,CETIKET,LEVX,IHOUR,-1,CTYPVAR,'ES')
+
+    IER = FSTECR(FLD(1,1),WRK,NPACK,IUOUT,ITIME,IVALID,NPAS,   &
+                 NI,NJ,NK,LEVMB(1),IHOUR,0,CTYPVAR,'ES',CETIK, &
+                 CGRTYP,KHEM,IGX2,IGX3,IGX4,1,.TRUE.)
+
+  end subroutine prepnrg
+
+  !--------------------------------------------------------------------------
+  ! prehrrg (private)
+  !--------------------------------------------------------------------------
+  subroutine prehrrg(FLD,FLD2,XX,YY,IUIN,IUOUT,IX,IY,NLEV,ISTAT, &
+                     CETIK,NHR,NPACK,CTYPV,LEVMB,WRK)
+    !
+    !:Purpose: PREPROCESSOR FOR ANALYSES OF RELATIVE HUMIDITY AND
+    !          SURFACE TEMPERATURE ON THE Z GRID
+    !
+    !AUTHOR   -    B. BRASNETT, April 2005
+    !
+    !OBJECT - THIS SUBROUTINE PREPARES TRIAL FIELD FOR A SURFACE ANALYSIS.
+    !         THE TRIAL FIELD IS WRITTEN TO THE I/O UNIT SPECIFIED BY IUOUT
+    !
+    !
+    implicit none
+
+    !Arguments:
+    INTEGER, intent(in)  :: IUIN ! NIT NUMBER OF THE INPUT FILE
+    INTEGER, intent(in)  :: IUOUT ! UNIT NUMBER OF THE OUTPUT FILE
+    INTEGER, intent(in)  :: IX ! NUMBER OF POINTS ON A LATITUDE CIRCLE
+    INTEGER, intent(in)  :: IY ! NUMBER OF PARALLELS OF LATITUDE FOR THE GLOBE
+    INTEGER, intent(in)  :: NLEV ! NUMBER OF LEVELS
+    INTEGER, intent(out) :: ISTAT ! ERROR INDICATOR
+    INTEGER, intent(in)  :: NPACK  ! COMPRESSION FACTOR
+    INTEGER, intent(in)  :: NHR ! THE TIME  DIFFERENCE IN HOURS BETWEEN SUCCESSIVE ANALYSES
+    INTEGER, intent(in)  :: LEVMB(NLEV) ! ARRAY OF PRESSURES CORRESPONDING TO LEVELS
+    REAL,    intent(out) :: FLD(IX,IY) ! WORK ARRAY FOR HOLDING FIELDS
+    REAL,    intent(out) :: FLD2(IX,IY) ! WORK ARRAY FOR HOLDING FIELDS
+    REAL,    intent(out) :: XX(IX) ! WORK ARRAY FOR HOLDING FIELDS
+    REAL,    intent(out) :: YY(IY) ! WORK ARRAY FOR HOLDING FIELDS
+    REAL,    intent(out) :: WRK(IX,IY) ! WORK ARRAY FOR HOLDING FIELDS
+    CHARACTER(len=12), intent(in) :: CETIK
+    CHARACTER(len=1),  intent(in) :: CTYPV ! TYPE OF FIELD (A=ANALYSE, P=PREVISION)
+
+    !Locals:
+    INTEGER DLTF,DTYP,EXT1,EXT2,EXT3,NBITS,LNG,SWA,UBC
+    INTEGER IER,IHOUR,IGX1,IGX2,IGX3,IGX4,IREC,IXX2,LEVX,NPAS,IVALID
+    INTEGER ITIME,IRR,IG1,IG2,IG3,IG4,NI,NJ,NK,I,J
+    REAL    DGRW
+    CHARACTER(len=12) :: CETIKET
+    CHARACTER(len=1)  :: CGRTYP,CTYPVAR
+    CHARACTER(len=4)  :: CNOMX
+
+    !_____SEARCH FOR TRIAL FIELD
+    IREC = FSTINF(IUIN,NI,NJ,NK,-1,CETIK,-1,-1,-1,CTYPV,'HR')
+    IF (IREC .LT. 0) THEN
+      ISTAT=0
+      CALL SENDMSG('PREHRRG','CHAMP HR NON DISPONIBLE',1)
+      WRITE(6,630)CTYPV,CETIK
+630   FORMAT(' NO HR FIELD FOUND WITH TYPE ',A1,' AND ETIK=',A12)
+      RETURN
+    ENDIF
+
+    IER = FSTPRM(IREC,ITIME,IVALID,NPAS,NI,NJ,NK,NBITS,DTYP,        &
+                 LEVX,IHOUR,IXX2,CTYPVAR,CNOMX,CETIKET,CGRTYP,IGX1, &
+                 IGX2,IGX3,IGX4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+    IRR = FSTLIR(FLD,IUIN,NI,NJ,NK,-1,CETIKET,LEVX,IHOUR,-1,CTYPVAR,'HR')
+
+    !_____always write trial fields with a 600 second time step
+    !     recompute the time step number for consistency
+    IVALID = 600
+    NPAS = (NHR*3600)/IVALID
+    IER = FSTECR(FLD,FLD2,NPACK,IUOUT,ITIME,IVALID,NPAS,      &
+                 IX,IY,1,LEVMB(1),NHR,0,CTYPVAR,'HR',CETIKET, &
+                 CGRTYP,IGX1,IGX2,IGX3,IGX4,1,.TRUE.)
+
+    !_____SEARCH FOR TS TRIAL FIELD
+    IREC = FSTINF(IUIN,NI,NJ,NK,-1,CETIK,-1,-1,-1,CTYPV,'TT')
+    IF (IREC .LT. 0) THEN
+      ISTAT=0
+      CALL SENDMSG('PREHRRG','CHAMP TT NON DISPONIBLE',1)
+      WRITE(6,635)CTYPV,CETIK
+635   FORMAT(' NO TT FIELD FOUND WITH TYPE ',A1,' AND ETIK=',A12)
+      RETURN
+    ENDIF
+
+    IER = FSTPRM(IREC,ITIME,IVALID,NPAS,NI,NJ,NK,NBITS,DTYP,        &
+                 LEVX,IHOUR,IXX2,CTYPVAR,CNOMX,CETIKET,CGRTYP,IGX1, &
+                 IGX2,IGX3,IGX4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+    IRR = FSTLIR(FLD,IUIN,NI,NJ,NK,-1,CETIKET,LEVX,IHOUR,-1,CTYPVAR,'TT')
+
+    !_____always write trial fields with a 600 second time step
+    !     recompute the time step number for consistency
+
+    IVALID = 600
+    NPAS = (NHR*3600)/IVALID
+    IER = FSTECR(FLD,FLD2,NPACK,IUOUT,ITIME,IVALID,NPAS,     &
+                IX,IY,1,LEVMB(1),NHR,0,CTYPVAR,'TS',CETIKET, &
+                CGRTYP,IGX1,IGX2,IGX3,IGX4,1,.TRUE.)
+
+    !_____LOOK FOR LA AND LO RECORDS ON THE INPUT FILE. IF THEY ARE NOT
+    !     THERE, GENERATE THEM
+    IREC = FSTINF(IUIN,NI,NJ,NK,-1,' ',-1,-1,-1,' ','LA')
+    IF (IREC .LT. 0) THEN
+      IER = FSTLIR(XX,IUIN,NI,NJ,NK,-1,' ',-1,-1,-1,' ','>>')
+      IREC= FSTINF(IUIN,NI,NJ,NK,-1,' ',-1,-1,-1,' ','^^')
+      IER = FSTPRM(IREC,ITIME,IVALID,NPAS,NI,NJ,NK,NBITS,DTYP,LEVX, &
+                   IHOUR,IXX2,CTYPVAR,CNOMX,CETIKET,CGRTYP,IG1,IG2, &
+                   IG3,IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+      IER = FSTLIR(YY,IUIN,NI,NJ,NK,-1,' ',-1,-1,-1,' ','^^')
+
+      DGRW = IG3*0.01
+
+      DO I=1, IX
+        XX(I) = XX(I)*1000.0
+      end DO
+
+      DO J=1,IY
+        YY(J) = YY(J)*1000.0
+      end DO
+
+      DO J=1,IY
+        DO I=1,IX
+          CALL LLFXY(FLD(I,J),FLD2(I,J),XX(I), YY(J),1.0,DGRW,1)
+        end DO
+      end DO
+
+      DO J=1,IY
+        DO I=1,IX
+          FLD2(I,J) = MOD(FLD2(I,J) + 360.0,360.0)
+        end DO
+      end DO
+
+      IER = FSTECR(FLD,WRK,NPACK,IUOUT,ITIME,IVALID,NPAS,IX,IY,NK,0,0, &
+                   0,'S','LA','REGIONAL','Z',IGX1,IGX2,IGX3,IGX4,1,    &
+                   .TRUE.)
+      IER = FSTECR(FLD2,WRK,NPACK,IUOUT,ITIME,IVALID,NPAS,IX,IY,NK,0,  &
+                   0,0,'S','LO','REGIONAL','Z',IGX1,IGX2,IGX3,IGX4,1,  &
+                   .TRUE.)
+    ENDIF
+
+  end subroutine prehrrg
+
+!  !--------------------------------------------------------------------------
+!  !  (private)
+!  !--------------------------------------------------------------------------
 !  subroutine
+!    !
+!    !:Purpose:
+!    !
+!
+!    implicit none
+!
+!  !Arguments:
+!
+!  !Locals:
+!
+!  end subroutine
+
+  !--------------------------------------------------------------------------
+  ! wrtlalo (private)
+  !--------------------------------------------------------------------------
+  subroutine wrtlalo(LA,LO,NIMIN,NJMIN,NITRAV,IUGRID,CGRTTAR)
+    !
+    !:Purpose: WRITES THE FILE CONTAINING THE DEFINITION OF THE WORKING
+    !          GRID FOR THE NON-GAUSSIAN GRID ANALYSES
+    !
+    !AUTHOR   - B. BRASNETT  OCTOBER 1996
+    !
+
+    implicit none
+
+    !Arguments:
+    INTEGER, intent(in) :: NIMIN
+    INTEGER, intent(in) :: NJMIN
+    INTEGER, intent(in) :: IUGRID ! NO. DU FICHIER DE SORTIE
+    CHARACTER(len=1), intent(in) :: CGRTTAR
+    INTEGER, intent(out) :: NITRAV(NIMIN) ! VECTEUR CONTENANT LE NOMBRE DE POINTS SUR CHAQUE CERCLE DE LATITUDE DE LA GRILLE D'ANALYSE
+    REAL,    intent(in) :: LA(NIMIN,NJMIN)
+    REAL,    intent(in) :: LO(NIMIN,NJMIN)
+
+    !Locals:
+    integer :: J, DIM
+
+    WRITE(IUGRID)CGRTTAR
+    WRITE(IUGRID)NJMIN
+
+    DO J=1,NIMIN
+      NITRAV(J) = NJMIN
+    end DO
+
+    WRITE(IUGRID) NITRAV
+    DIM = NIMIN*NJMIN
+    WRITE(IUGRID) DIM
+    WRITE(IUGRID) LA
+    WRITE(IUGRID) LO
+
+  end subroutine wrtlalo
+
+!  !--------------------------------------------------------------------------
+!  !  (private)
+!  !--------------------------------------------------------------------------
+!  subroutine
+!    !
+!    !:Purpose:
+!    !
+!
+!  implicit none
+!
+!  !Arguments:
+!
+!  !Locals:
+!
+!  end subroutine
+!  !--------------------------------------------------------------------------
+!  !  (private)
+!  !--------------------------------------------------------------------------
+!  subroutine
+!    !
+!    !:Purpose:
+!    !
+!
+!    implicit none
+!
+!  !Arguments:
+!
+!  !Locals:
+!
+!  end subroutine
+!  !--------------------------------------------------------------------------
+!  !  (private)
+!  !--------------------------------------------------------------------------
+!  subroutine
+!    !
+!    !:Purpose:
+!    !
+!
+!    implicit none
+!
+!  !Arguments:
+!
+!  !Locals:
+!
+!  end subroutine
+!  !--------------------------------------------------------------------------
+!  !  (private)
+!  !--------------------------------------------------------------------------
+!  subroutine
+!    !
+!    !:Purpose:
+!    !
+!
+!    implicit none
+!
+!  !Arguments:
+!
+!  !Locals:
 !
 !  end subroutine
 

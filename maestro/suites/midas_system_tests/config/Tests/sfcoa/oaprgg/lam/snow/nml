@@ -1,1 +1,4 @@
-This is an temporary empty file to make happy the 'UnitTest' maestro module
+ &namSFCoaprgg
+ trial = 'lat_lon_sd'
+ analvar = 'SD'
+/
