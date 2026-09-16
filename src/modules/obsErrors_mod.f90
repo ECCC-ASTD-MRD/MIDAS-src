@@ -3201,7 +3201,7 @@ contains
              !
              !     *        GPS profile structure:
              !
-          call gps_struct1sw_v2(ngpslev,zLat,zLon,zAzm,zMT,Rad,geo,zP0,zPP,zTT,zHU,zUU,zVV,zHeight,prf)
+          call gps_struct1sw(prf,ngpslev,zLat,zLon,zAzm,zMT,Rad,geo,zP0,zPP,zTT,zHU,zUU,zVV,alt_opt=zHeight)
              !
              !     *        Prepare the vector of all the observations:
              !

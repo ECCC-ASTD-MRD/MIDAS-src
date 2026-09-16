@@ -1216,7 +1216,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
   subroutine oop_gpsro_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, destObsColumn)
     ! :Purpose: Computation of Jo and the residuals to the GPSRO observations
     !
-    ! :Note: gps_struct1sw_v2 allows calculation of partial derivatives of refractivity
+    ! :Note: gps_struct1sw allows calculation of partial derivatives of refractivity
     !        in struct_mdl object w.r.t TT/HU/GZ/P0. The indirect dependency refractivity
     !        to TT/HU/P0 through GZ is now attributed to direct dependency of refractivity on GZ.
     implicit none
@@ -1358,7 +1358,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
        !
        ! GPS profile structure:
        !
-       call gps_struct1sw_v2(ngpslev,zLat,zLon,zAzm,zMT,Rad,geo,zP0,zPP,zTT,zHU,zUU,zVV,zHeight,prf)
+       call gps_struct1sw(prf,ngpslev,zLat,zLon,zAzm,zMT,Rad,geo,zP0,zPP,zTT,zHU,zUU,zVV,alt_opt=zHeight)
        ldsc=.not.btest(iclf,16-3)
        !
        ! Prepare the vector of all the observations:
@@ -3966,7 +3966,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
           zvv(ngpslev) = zuu(nwndlev)
 
           ! GPS profile structure:
-          call gps_struct1sw_v2(ngpslev,zlat,zlon,zazm,zmt,rad,geo,zp0,zpp,ztt,zhu,zuu,zvv,zHeight,prf)
+          call gps_struct1sw(prf,ngpslev,zlat,zlon,zazm,zmt,rad,geo,zp0,zpp,ztt,zhu,zuu,zvv,alt_opt=zHeight)
 
           ! Prepare the vector of all the observations:
           nh1 = 0

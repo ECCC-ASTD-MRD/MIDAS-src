@@ -1481,8 +1481,8 @@ module obsSpaceErrorStdDev_mod
 
             ! GPS profile structure:
 
-            call gps_struct1sw(ngpslev,zLat,zLon,zAzm,zMT,Rad,geo,zP0,zPP,zDP,zTT,zHU,zUU,zVV,prf)
-            !call gps_struct1sw_v2(ngpslev,zLat,zLon,zAzm,zMT,Rad,geo,zP0,zPP,zDP,zTT,zHU,zUU,zVV,zHT,prf)
+            call gps_struct1sw(prf,ngpslev,zLat,zLon,zAzm,zMT,Rad,geo,zP0,zPP,zTT,zHU,zUU,zVV,DP_opt=zDP)
+            !call gps_struct1sw(prf,ngpslev,zLat,zLon,zAzm,zMT,Rad,geo,zP0,zPP,zDP,zTT,zHU,zUU,zVV,alt_opt=zHT)
 
             ! Prepare the vector of all the observations:
 

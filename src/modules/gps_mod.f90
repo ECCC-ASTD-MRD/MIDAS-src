@@ -67,7 +67,7 @@ module gps_mod
   public :: gps_setNumROProfiles, gps_setROIndexPrf
   public :: gps_setupgb, gps_iztd_from_index
   public :: gps_setNumZTD, gps_setZTDIndex
-  public :: gps_struct1sw, gps_struct1sw_v2, gps_bndopv, gps_refopv, gps_structztd_v2, gps_ztdopv, gps_pw, gps_pwopv
+  public :: gps_struct1sw, gps_bndopv, gps_refopv, gps_structztd_v2, gps_ztdopv, gps_pw, gps_pwopv
 
   integer    , parameter :: gps_level_RO_Bnd       = 1
   integer    , parameter :: gps_level_RO_Ref       = 2
@@ -143,13 +143,15 @@ module gps_mod
   !--------------------------------------------------------------------------
   ! gps_struct1sw
   !--------------------------------------------------------------------------
-  pure subroutine gps_struct1sw(ngpslev, rLat, rLon, rAzm, rMT, Rad, geoid,    &
-       rP0, rPP, rDP, rTT, rHU, rUU, rVV, prf)
+  pure subroutine gps_struct1sw(prf, ngpslev, rLat, rLon, rAzm, rMT, Rad, geoid,    &
+       rP0, rPP, rTT, rHU, rUU, rVV, ALT_opt, DP_opt)
     ! :Purpose: Create a profile for GNSSRO from local model state
-    !           Version where level altitude is derived from pressure state
+    !           Version where level altitude is derived from pressure state or
+    !           can be provided explicitly with optional arguments.
     implicit none
 
     ! Arguments:
+    type(gps_profile)  , intent(out)    :: prf
     integer(i4)        , intent(in)     :: ngpslev
     real(dp)           , intent(in)     :: rLat
     real(dp)           , intent(in)     :: rLon
@@ -159,17 +161,18 @@ module gps_mod
     real(dp)           , intent(in)     :: geoid
     real(dp)           , intent(in)     :: rP0
     real(dp)           , intent(in)     :: rPP (ngpssize)
-    real(dp)           , intent(in)     :: rDP (ngpssize)
     real(dp)           , intent(in)     :: rTT (ngpssize)
     real(dp)           , intent(in)     :: rHU (ngpssize)
     real(dp)           , intent(in)     :: rUU (ngpssize)
     real(dp)           , intent(in)     :: rVV (ngpssize)
-    type(gps_profile)  , intent(out)    :: prf
+    real(dp), optional , intent(in)     :: ALT_opt (ngpssize)
+    real(dp), optional , intent(in)     :: DP_opt (ngpssize)
 
     ! Locals:
     integer(i4)                         :: levIndex
     real(dp)                            :: delta
-    real(dp)                            :: h0, dh, Rgh, Eot, Eot2, sLat, cLat, q1, q2, q3, q4, md, mw, ym2k, wa, wb
+    real(dp)                            :: h0, dh, Rgh, Eot, Eot2, sLat, cLat
+    real(dp)                            :: rALT_E(ngpssize), q1, q2, q3, q4, md, mw, ym2k, wa, wb
     type(struct_mdl)                    :: p, t, q, x
     type(struct_mdl)                    :: tr, z
     type(struct_mdl)                    :: mold, dd, dw, dx, n0, nd1, nw1, tvm
@@ -212,11 +215,19 @@ module gps_mod
     !
     prf%P0%Var               = 0.01_dp*rP0
     prf%P0%DVar              = 0._dp
-    prf%P0%DVar(2*ngpslev+1) = 0.01_dp
+    if (present(ALT_opt)) then
+      prf%P0%DVar(4*ngpslev) = 0.01_dp
+    else
+      prf%P0%DVar(2*ngpslev+1)   = 0.01_dp
+    end if
     do levIndex = 1, ngpslev
       prf%pst(levIndex)%Var                    = 0.01_dp*rPP(levIndex)
       prf%pst(levIndex)%DVar                   = 0._dp
-      prf%pst(levIndex)%DVar(2*ngpslev+1)      = 0.01_dp*rDP(levIndex)
+      if (present(ALT_opt)) then
+        prf%pst(levIndex)%DVar(3*ngpslev+levIndex) = 0.01_dp
+      else
+        prf%pst(levIndex)%DVar(2*ngpslev+1)      = 0.01_dp*DP_opt(levIndex)
+      end if
     end do
 
     !
@@ -236,6 +247,22 @@ module gps_mod
       prf%qst(levIndex)%DVar                   = 0._dp
       prf%qst(levIndex)%DVar(ngpslev+levIndex) = 1._dp
     end do
+
+    !
+    ! Fill altitude placeholders:
+    !
+    if (present(ALT_opt)) then
+      if (gps_roEotvos) then
+        call gpsro_Eotvos_dH(ngpslev, rLat, ALT_opt, rUU, rVV, rALT_E)
+      else
+        rALT_E(1:ngpslev) = ALT_opt(1:ngpslev)
+      end if
+      do levIndex = 1, ngpslev
+        prf%gst(levIndex)%Var                      = rALT_E(levIndex)
+        prf%gst(levIndex)%DVar                     = 0._dp
+        prf%gst(levIndex)%DVar(2*ngpslev+levIndex) = 1._dp
+      end do
+    end if
 
     ! Compressibility:
     do levIndex = 1, ngpslev
@@ -282,205 +309,6 @@ module gps_mod
     prf%lrmd(1) = prf%lrmd(2)+log(prf%pst(1))-log(prf%pst(2))
 
     !
-    ! Hydrostatic equation
-    !
-    do levIndex = 1, ngpslev
-      p = prf%pst(levIndex)
-      t = prf%tst(levIndex)
-      q = prf%qst(levIndex)
-      !
-      ! Log(P)
-      !
-      xi(levIndex) = log(p)
-      !
-      ! Virtual temperature (K) (corrected of compressibility)
-      !
-      tv(levIndex) = (1._dp+delta*q) * t * cmp(levIndex)
-      prf%vst(levIndex) = tv(levIndex)
-    end do
-
-    sLat=sin(rLat)
-    cLat=cos(rLat)
-    dx  = xi(ngpslev)-log(prf%P0)
-    Rgh = phf_gravitysrf(sLat)
-    z   = (-p_Rd/Rgh) * tv(ngpslev) * dx
-    prf%gst(ngpslev) = rMT + z
-    do levIndex = ngpslev-1, 1, -1
-      dx = xi(levIndex)-xi(levIndex+1)
-      tvm = 0.5_dp*(tv(levIndex)+tv(levIndex+1))
-      !
-      ! Gravity acceleration (includes 2nd-order Eotvos effect)
-      !
-      h0  = prf%gst(levIndex+1)%Var
-      Eot = 2*ec_wgs_OmegaPrime*cLat*rUU(levIndex)
-      Eot2= (rUU(levIndex)**2+rVV(levIndex)**2)/ec_wgs_a
-      Rgh = phf_gravityalt(sLat, h0)-Eot-Eot2
-      dh  = (-p_Rd/Rgh) * tvm%Var * dx%Var
-      Rgh = phf_gravityalt(sLat, h0+0.5_dp*dh)-Eot-Eot2
-      !
-      ! Height increment
-      !
-      z   = (-p_Rd/Rgh) * tvm * dx
-      prf%gst(levIndex) = prf%gst(levIndex+1) + z
-    end do
-
-  end subroutine gps_struct1sw
-
-  !--------------------------------------------------------------------------
-  ! gps_struct1sw_v2
-  !--------------------------------------------------------------------------
-  pure subroutine gps_struct1sw_v2(ngpslev, rLat, rLon, rAzm, rMT, Rad, geoid,    &
-       rP0, rPP, rTT, rHU, rUU, rVV, rALT, prf)
-    ! :Purpose: Create a profile for GNSSRO from local model state
-    !           Version where level altitude is a state variable
-    implicit none
-
-    ! Arguments:
-    integer(i4)        , intent(in)     :: ngpslev
-    real(dp)           , intent(in)     :: rLat
-    real(dp)           , intent(in)     :: rLon
-    real(dp)           , intent(in)     :: rAzm
-    real(dp)           , intent(in)     :: rMT
-    real(dp)           , intent(in)     :: Rad
-    real(dp)           , intent(in)     :: geoid
-    real(dp)           , intent(in)     :: rP0
-    real(dp)           , intent(in)     :: rPP (ngpssize)
-    real(dp)           , intent(in)     :: rTT (ngpssize)
-    real(dp)           , intent(in)     :: rHU (ngpssize)
-    real(dp)           , intent(in)     :: rUU (ngpssize)
-    real(dp)           , intent(in)     :: rVV (ngpssize)
-    real(dp)           , intent(in)     :: rALT (ngpssize)
-    type(gps_profile)  , intent(out)    :: prf
-
-    ! Locals:
-    integer(i4)                         :: levIndex
-    real(dp)                            :: rALT_E(ngpssize), q1, q2, q3, q4, md, mw, wa, wb, ym2k
-    real(dp)                            :: delta
-    type(struct_mdl)                    :: cmp(ngpssize)
-    type(struct_mdl)                    :: p, t, q, x
-    type(struct_mdl)                    :: tr, tv
-    type(struct_mdl)                    :: mold, dd, dw, n0, nd1, nw1
-
-    if (gps_roNFlavour == 0) then
-      md = MPC_gps_p_md
-      mw = MPC_gps_p_mw
-      wa = MPC_gps_p_wa
-      wb = MPC_gps_p_wb
-      delta = 0.6077686814144_dp
-      q1 =  222.682_dp
-      q2 =    0.069_dp
-      q3 = 6701.605_dp
-      q4 = 6385.886_dp
-    else
-      ym2k = gps_roYear - 2000._dp
-      md = 28.96496_dp +    1.30d-5*ym2k + 4.41d-8 * ym2k*ym2k
-      mw = 18.01525_dp
-      wa = md/mw
-      wb = (md-mw)/mw
-      delta = wb
-      q1 =  222.654_dp + 0.000259_dp*ym2k + 2.24d-6 * ym2k*ym2k
-      q2 =    0.097_dp
-      q3 = 6703.497_dp
-      q4 = 6393.484_dp
-    end if
-
-    prf%ngpslev = ngpslev
-    prf%rLat    = rLat
-    prf%rLon    = rLon
-    prf%rAzm    = rAzm
-    prf%rMT     = rMT
-    prf%Rad     = Rad
-    prf%geoid   = geoid
-    call phf_gpsRadii(rLat, prf%RadN, prf%RadM)
-
-    !
-    ! Fill pressure placeholders:
-    !
-    prf%P0%Var                                   = 0.01_dp*rP0
-    prf%P0%DVar                                  = 0._dp
-    prf%P0%DVar(4*ngpslev)                       = 0.01_dp
-    do levIndex = 1, ngpslev
-      prf%pst(levIndex)%Var                      = 0.01_dp*rPP(levIndex)
-      prf%pst(levIndex)%DVar                     = 0._dp
-      prf%pst(levIndex)%DVar(3*ngpslev+levIndex) = 0.01_dp
-    end do
-
-    !
-    ! Fill temperature placeholders:
-    !
-    do levIndex = 1, ngpslev
-      prf%tst(levIndex)%Var                      = rTT(levIndex)+MPC_K_C_DEGREE_OFFSET_R8
-      prf%tst(levIndex)%DVar                     = 0._dp
-      prf%tst(levIndex)%DVar(levIndex)           = 1._dp
-    end do
-
-    !
-    ! Fill moisture placeholders:
-    !
-    do levIndex = 1, ngpslev
-      prf%qst(levIndex)%Var                      = rHU(levIndex)
-      prf%qst(levIndex)%DVar                     = 0._dp
-      prf%qst(levIndex)%DVar(ngpslev+levIndex)   = 1._dp
-    end do
-
-    !
-    ! Fill altitude placeholders:
-    !
-    if (gps_roEotvos) then
-      call gpsro_Eotvos_dH(ngpslev, rLat, rALT, rUU, rVV, rALT_E)
-    else
-      rALT_E(1:ngpslev) = rALT(1:ngpslev)
-    end if
-    do levIndex = 1, ngpslev
-      prf%gst(levIndex)%Var                      = rALT_E(levIndex)
-      prf%gst(levIndex)%DVar                     = 0._dp
-      prf%gst(levIndex)%DVar(2*ngpslev+levIndex) = 1._dp
-    end do
-
-    ! Compressibility:
-    do levIndex = 1, ngpslev
-      cmp(levIndex)= phf_compressibility(100.0d0*prf%pst(levIndex), prf%tst(levIndex), prf%qst(levIndex))
-    end do
-
-    ! Refractivity:
-    do levIndex = 1, ngpslev
-      p  = prf%pst(levIndex)
-      t  = prf%tst(levIndex)
-      q  = prf%qst(levIndex)
-      x  = wa*q/(1._dp+wb*q)
-      ! Densities (molar, total, dry, water vapor):
-      mold  = p/t * (100._dp/(p_R*cmp(levIndex)))                            ! p in hPa
-      dd = mold * (1._dp-x) * (md/1000._dp)
-      dw = mold * x         * (mw/1000._dp)
-      ! Aparicio (2011) expression
-      tr = MPC_K_C_DEGREE_OFFSET_R8/t-1._dp
-      nd1= (q1+q2*tr) * dd
-      nw1= (q3+q4*tr) * dw
-      n0 = (nd1+nw1)
-      prf%rst(levIndex) = n0*(1._dp+(1.e-6_dp/6._dp)*n0)
-    end do
-
-    ! Midpoint refractivity between layers (2 to ngpslev)
-    do levIndex = 2, ngpslev
-      p  = exp( 0.5_dp*( log(prf%pst(levIndex-1))+log(prf%pst(levIndex)) ) )
-      t  =      0.5_dp*(     prf%tst(levIndex-1) +    prf%tst(levIndex))
-      q  = exp( 0.5_dp*( log(prf%qst(levIndex-1))+log(prf%qst(levIndex)) ) )
-      x  = wa*q/(1._dp+wb*q)
-
-      ! Densities (molar, total, dry, water vapor):
-      mold  = p/t * (100._dp/(p_R*0.5_dp*(cmp(levIndex-1)+cmp(levIndex))))   ! p in hPa
-      dd = mold * (1._dp-x) * (md/1000._dp)
-      dw = mold * x         * (mw/1000._dp)
-      ! Aparicio (2011) expression
-      tr = MPC_K_C_DEGREE_OFFSET_R8/t-1._dp
-      nd1= (q1+q2*tr) * dd
-      nw1= (q3+q4*tr) * dw
-      n0 = (nd1+nw1)
-      prf%lrmd(levIndex) = log(n0*(1._dp+(1.e-6_dp/6._dp)*n0))
-    end do
-    prf%lrmd(1) = prf%lrmd(2)+log(prf%pst(1))-log(prf%pst(2))
-
-    !
     ! Virtual temperature
     !
     do levIndex = 1, ngpslev
@@ -489,10 +317,49 @@ module gps_mod
       !
       ! Virtual temperature (K) corrected for compressibility
       !
-      tv = (1._dp+delta*q) * t * cmp(levIndex)
-      prf%vst(levIndex) = tv
+      tv(levIndex) = (1._dp+delta*q) * t * cmp(levIndex)
+      prf%vst(levIndex) = tv(levIndex)
     end do
-  end subroutine gps_struct1sw_v2
+
+    if (.not. present(ALT_opt)) then
+
+      !
+      ! Hydrostatic equation
+      !
+      do levIndex = 1, ngpslev
+        ! Log(P)
+        p = prf%pst(levIndex)
+        xi(levIndex) = log(p)
+      end do
+
+      sLat=sin(rLat)
+      cLat=cos(rLat)
+      dx  = xi(ngpslev)-log(prf%P0)
+      Rgh = phf_gravitysrf(sLat)
+      z   = (-p_Rd/Rgh) * tv(ngpslev) * dx
+      prf%gst(ngpslev) = rMT + z
+      do levIndex = ngpslev-1, 1, -1
+        dx = xi(levIndex)-xi(levIndex+1)
+        tvm = 0.5_dp*(tv(levIndex)+tv(levIndex+1))
+        !
+        ! Gravity acceleration (includes 2nd-order Eotvos effect)
+        !
+        h0  = prf%gst(levIndex+1)%Var
+        Eot = 2*ec_wgs_OmegaPrime*cLat*rUU(levIndex)
+        Eot2= (rUU(levIndex)**2+rVV(levIndex)**2)/ec_wgs_a
+        Rgh = phf_gravityalt(sLat, h0)-Eot-Eot2
+        dh  = (-p_Rd/Rgh) * tvm%Var * dx%Var
+        Rgh = phf_gravityalt(sLat, h0+0.5_dp*dh)-Eot-Eot2
+        !
+        ! Height increment
+        !
+        z   = (-p_Rd/Rgh) * tvm * dx
+        prf%gst(levIndex) = prf%gst(levIndex+1) + z
+      end do
+
+    end if
+
+  end subroutine gps_struct1sw
 
   !--------------------------------------------------------------------------
   ! gpsro_Eotvos_dH
