@@ -11,6 +11,7 @@ module physicsFunctions_mod
   use runtimeInfo_mod
   use message_mod
   use codePrecision_mod
+  use multiDual_mod
 
   implicit none
   private
@@ -26,18 +27,35 @@ module physicsFunctions_mod
   public :: phf_calcTropopause, phf_calcPBL, phf_calcDistance, phf_calcDistanceFast
   public :: phf_height2geopotential, phf_gravityalt, phf_gravitysrf, phf_getFreezingPoint
   public :: phf_gpsRadii, phf_Rad_CCoC, phf_delR
-  public :: phf_gpscompressibility, phf_gpscompressibility_TT, phf_gpscompressibility_HU
-  public :: phf_gpscompressibility_P0_1, phf_gpscompressibility_P0_2
+  public :: phf_compressibility, phf_compressibility_TT, phf_compressibility_HU
+  public :: phf_compressibility_P0_1, phf_compressibility_P0_2
 
   interface phf_convertGZtoZ
     module procedure convertGZtoZ_r8
     module procedure convertGZtoZ_r4
   end interface phf_convertGZtoZ
 
+  interface phf_compressibility
+    module procedure phf_compressibility_r8
+    module procedure phf_compressibility_mdl
+  end interface phf_compressibility
+
   logical           :: phf_initialized = .false.
 
   ! namelist variables:
   character(len=20) :: saturationCurve   ! saturationCurve must be one of 'Tetens_1930', 'Tetens_2018a', 'Tetens_2018'
+
+  ! Private module variables (parameters) used by multiple functions
+  ! for computing the compressbility of air:
+  real(8), parameter   :: cmp_a0= 1.58123D-6
+  real(8), parameter   :: cmp_a1=-2.9331D-8
+  real(8), parameter   :: cmp_a2= 1.1043D-10
+  real(8), parameter   :: cmp_b0= 5.707D-6
+  real(8), parameter   :: cmp_b1=-2.051D-8
+  real(8), parameter   :: cmp_c0= 1.9898D-4
+  real(8), parameter   :: cmp_c1=-2.376D-6
+  real(8), parameter   :: cmp_d = 1.83D-11
+  real(8), parameter   :: cmp_e =-0.765D-8
 
 contains
 
@@ -1710,46 +1728,71 @@ contains
   end function phf_getFreezingPoint
 
   !---------------------------------------------------------
-  ! phf_gpscompressibility
+  ! phf_compressibility_r8
   !---------------------------------------------------------
-  function phf_gpscompressibility(p,t,q)
+  function phf_compressibility_r8(press, temp, humidity)
+    ! :Purpose: Air compressibility factor, as a function of
+    !           pressure, temperature, and humidity.
+    !           Note that the parameters are private module variables.
     implicit none
 
     ! Arguments:
-    real(8), intent(in)  :: p
-    real(8), intent(in)  :: t
-    real(8), intent(in)  :: q
+    real(8), intent(in)  :: press
+    real(8), intent(in)  :: temp
+    real(8), intent(in)  :: humidity
     ! Result:
-    real(8)              :: phf_gpscompressibility
+    real(8)              :: phf_compressibility_r8
 
     ! Locals:
-    real(8), parameter   :: a0= 1.58123D-6
-    real(8), parameter   :: a1=-2.9331D-8
-    real(8), parameter   :: a2= 1.1043D-10
-    real(8), parameter   :: b0= 5.707D-6
-    real(8), parameter   :: b1=-2.051D-8
-    real(8), parameter   :: c0= 1.9898D-4
-    real(8), parameter   :: c1=-2.376D-6
-    real(8), parameter   :: d = 1.83D-11
-    real(8), parameter   :: e =-0.765D-8
-    real(8)         :: x,tc,pt,tc2,x2
+    real(8)              :: x,tc,pt,tc2,x2
 
-    if ( t <= 0 ) call rti_abort('phf_gpscompressibility: Temperature <= 0K')
+    if (temp <= 0) call rti_abort('phf_compressibility_r8: Temperature <= 0K')
 
-    x  = MPC_gps_p_wa * q / (1.D0 + MPC_gps_p_wb * q)
+    x  = MPC_gps_p_wa * humidity / (1.D0 + MPC_gps_p_wb * humidity)
     ! Estimate, from CIPM, Picard (2008)
-    tc = t - MPC_K_C_DEGREE_OFFSET_R8
-    pt = p / t
+    tc = temp - MPC_K_C_DEGREE_OFFSET_R8
+    pt = press / temp
     tc2= tc * tc
     x2 = x * x
-    phf_gpscompressibility = 1.D0 - pt * &
-        (a0+a1*tc+a2*tc2+(b0+b1*tc)*x+(c0+c1*tc)*x2) + pt*pt*(d+e*x2)
-  end function phf_gpscompressibility
+    phf_compressibility_r8 = 1.D0 - pt * &
+        (cmp_a0+cmp_a1*tc+cmp_a2*tc2+(cmp_b0+cmp_b1*tc)*x+(cmp_c0+cmp_c1*tc)*x2) + pt*pt*(cmp_d+cmp_e*x2)
+
+  end function phf_compressibility_r8
+
+  !--------------------------------------------------------------------------
+  ! phf_compressibility_mdl
+  !--------------------------------------------------------------------------
+  pure function phf_compressibility_mdl(press, temp, humidity)
+    ! :Purpose: Air compressibility factor, as a function of
+    !           pressure, temperature, and humidity.
+    !           Note that the parameters are private module variables.
+    implicit none
+
+    ! Arguments:
+    type(struct_mdl), intent(in)     :: press
+    type(struct_mdl), intent(in)     :: temp
+    type(struct_mdl), intent(in)     :: humidity
+    ! Result:
+    type(struct_mdl)                 :: phf_compressibility_mdl
+
+    ! Locals:
+    type(struct_mdl)                 :: x, tc, pt, tc2, x2
+
+    x  = MPC_gps_p_wa * humidity / (1.0d0 + MPC_gps_p_wb * humidity)
+    ! Estimate, from CIPM, Picard (2008)
+    tc = temp - MPC_K_C_DEGREE_OFFSET_R8
+    pt = press / temp
+    tc2= tc * tc
+    x2 = x * x
+    phf_compressibility_mdl = 1.0d0 - pt *  &
+         (cmp_a0+cmp_a1*tc+cmp_a2*tc2+(cmp_b0+cmp_b1*tc)*x+(cmp_c0+cmp_c1*tc)*x2) + pt*pt*(cmp_d+cmp_e*x2)
+
+  end function phf_compressibility_mdl
 
   !---------------------------------------------------------
-  ! phf_gpscompressibility_TT
+  ! phf_compressibility_TT
   !---------------------------------------------------------
-  function phf_gpscompressibility_TT(p,t,q)
+  function phf_compressibility_TT(p,t,q)
     implicit none
 
     ! Arguments:
@@ -1757,22 +1800,13 @@ contains
     real(8), intent(in)  :: t
     real(8), intent(in)  :: q
     ! Result:
-    real(8)              :: phf_gpscompressibility_TT
+    real(8)              :: phf_compressibility_TT
 
     ! Locals:
-    real(8), parameter   :: a0= 1.58123D-6
-    real(8), parameter   :: a1=-2.9331D-8
-    real(8), parameter   :: a2= 1.1043D-10
-    real(8), parameter   :: b0= 5.707D-6
-    real(8), parameter   :: b1=-2.051D-8
-    real(8), parameter   :: c0= 1.9898D-4
-    real(8), parameter   :: c1=-2.376D-6
-    real(8), parameter   :: d = 1.83D-11
-    real(8), parameter   :: e =-0.765D-8
     real(8)         :: x,tc,pt,tc2,x2
     real(8)         :: d_x,d_tc,d_pt,d_tc2,d_x2
 
-    if ( t <= 0 ) call rti_abort('phf_gpscompressibility_TT: t <= 0')
+    if ( t <= 0 ) call rti_abort('phf_compressibility_TT: t <= 0')
 
     x  = MPC_gps_p_wa * q / (1.D0 + MPC_gps_p_wb * q)
     d_x  = 0.0D0
@@ -1785,16 +1819,16 @@ contains
     d_tc2= 2 * tc * d_tc
     x2 = x * x
     d_x2 = 2 * x * d_x
-    phf_gpscompressibility_TT = &
-        -d_pt * (a0+a1*tc+a2*tc2+(b0+b1*tc)*x+(c0+c1*tc)*x2) - pt * &
-        (a1*d_tc + a2*d_tc2 + b1*d_tc*x + (b0+b1*tc)*d_x + c1*d_tc*x2 + &
-        (c0+c1*tc)*d_x2) + 2*pt*d_pt*(d+e*x2) + pt*pt*e*d_x2
-  end function phf_gpscompressibility_TT
+    phf_compressibility_TT = &
+        -d_pt * (cmp_a0+cmp_a1*tc+cmp_a2*tc2+(cmp_b0+cmp_b1*tc)*x+(cmp_c0+cmp_c1*tc)*x2) - pt * &
+        (cmp_a1*d_tc + cmp_a2*d_tc2 + cmp_b1*d_tc*x + (cmp_b0+cmp_b1*tc)*d_x + cmp_c1*d_tc*x2 + &
+        (cmp_c0+cmp_c1*tc)*d_x2) + 2*pt*d_pt*(cmp_d+cmp_e*x2) + pt*pt*cmp_e*d_x2
+  end function phf_compressibility_TT
 
   !---------------------------------------------------------
-  ! phf_gpscompressibility_HU
+  ! phf_compressibility_HU
   !---------------------------------------------------------
-  function phf_gpscompressibility_HU(p,t,q)
+  function phf_compressibility_HU(p,t,q)
     implicit none
 
     ! Arguments:
@@ -1802,22 +1836,13 @@ contains
     real(8), intent(in)  :: t
     real(8), intent(in)  :: q
     ! Result:
-    real(8)              :: phf_gpscompressibility_HU
+    real(8)              :: phf_compressibility_HU
 
     ! Locals:
-    real(8), parameter   :: a0= 1.58123D-6
-    real(8), parameter   :: a1=-2.9331D-8
-    real(8), parameter   :: a2= 1.1043D-10
-    real(8), parameter   :: b0= 5.707D-6
-    real(8), parameter   :: b1=-2.051D-8
-    real(8), parameter   :: c0= 1.9898D-4
-    real(8), parameter   :: c1=-2.376D-6
-    real(8), parameter   :: d = 1.83D-11
-    real(8), parameter   :: e =-0.765D-8
     real(8)         :: x,tc,pt,tc2,x2
     real(8)         :: d_x,d_tc,d_pt,d_tc2,d_x2
 
-    if ( t <= 0 ) call rti_abort('phf_gpscompressibility_HU: t <= 0')
+    if ( t <= 0 ) call rti_abort('phf_compressibility_HU: t <= 0')
 
     x  = MPC_gps_p_wa * q / (1.D0+MPC_gps_p_wb*q)
     d_x  = MPC_gps_p_wa * (1.0D0 / (1.D0+MPC_gps_p_wb*q) - q / (1.D0+MPC_gps_p_wb*q)**2 * MPC_gps_p_wb * 1.0D0)
@@ -1830,17 +1855,17 @@ contains
     d_tc2= 2 * tc * d_tc
     x2 = x * x
     d_x2 = 2 * x * d_x
-    phf_gpscompressibility_HU = &
-        -d_pt * (a0+a1*tc+a2*tc2+(b0+b1*tc)*x+(c0+c1*tc)*x2) - &
-        pt * (a1*d_tc + a2*d_tc2 + b1*d_tc*x + (b0+b1*tc)*d_x + c1*d_tc*x2 + &
-        (c0+c1*tc)*d_x2) + 2*pt*d_pt*(d+e*x2) + pt*pt*e*d_x2
-  end function phf_gpscompressibility_HU
+    phf_compressibility_HU = &
+        -d_pt * (cmp_a0+cmp_a1*tc+cmp_a2*tc2+(cmp_b0+cmp_b1*tc)*x+(cmp_c0+cmp_c1*tc)*x2) - &
+        pt * (cmp_a1*d_tc + cmp_a2*d_tc2 + cmp_b1*d_tc*x + (cmp_b0+cmp_b1*tc)*d_x + cmp_c1*d_tc*x2 + &
+        (cmp_c0+cmp_c1*tc)*d_x2) + 2*pt*d_pt*(cmp_d+cmp_e*x2) + pt*pt*cmp_e*d_x2
+  end function phf_compressibility_HU
 
   !---------------------------------------------------------
-  ! phf_gpscompressibility_P0_1
+  ! phf_compressibility_P0_1
   !---------------------------------------------------------
-  function phf_gpscompressibility_P0_1(p,t,q,dpdp0)
-    ! phf_gpscompressibility_P0_1 has dpdp0 dependency
+  function phf_compressibility_P0_1(p,t,q,dpdp0)
+    ! phf_compressibility_P0_1 has dpdp0 dependency
     implicit none
 
     ! Arguments:
@@ -1849,22 +1874,13 @@ contains
     real(8), intent(in)  :: q
     real(8), intent(in)  :: dpdp0
     ! Result:
-    real(8)              :: phf_gpscompressibility_P0_1
+    real(8)              :: phf_compressibility_P0_1
 
     ! Locals:
-    real(8), parameter   :: a0= 1.58123D-6
-    real(8), parameter   :: a1=-2.9331D-8
-    real(8), parameter   :: a2= 1.1043D-10
-    real(8), parameter   :: b0= 5.707D-6
-    real(8), parameter   :: b1=-2.051D-8
-    real(8), parameter   :: c0= 1.9898D-4
-    real(8), parameter   :: c1=-2.376D-6
-    real(8), parameter   :: d = 1.83D-11
-    real(8), parameter   :: e =-0.765D-8
     real(8)         :: x,tc,pt,tc2,x2
     real(8)         :: d_x,d_tc,d_pt,d_tc2,d_x2
 
-    if ( t <= 0 ) call rti_abort('phf_gpscompressibility_P0_1: t <= 0')
+    if ( t <= 0 ) call rti_abort('phf_compressibility_P0_1: t <= 0')
 
     x  = MPC_gps_p_wa * q / (1.D0+MPC_gps_p_wb*q)
     d_x  = 0.0D0
@@ -1877,16 +1893,16 @@ contains
     d_tc2= 2 * tc * d_tc
     x2 = x * x
     d_x2 = 2 * x * d_x
-    phf_gpscompressibility_P0_1 = &
-        -d_pt * (a0+a1*tc+a2*tc2+(b0+b1*tc)*x+(c0+c1*tc)*x2) + &
-        2*pt*d_pt*(d+e*x2)
-  end function phf_gpscompressibility_P0_1
+    phf_compressibility_P0_1 = &
+        -d_pt * (cmp_a0+cmp_a1*tc+cmp_a2*tc2+(cmp_b0+cmp_b1*tc)*x+(cmp_c0+cmp_c1*tc)*x2) + &
+        2*pt*d_pt*(cmp_d+cmp_e*x2)
+  end function phf_compressibility_P0_1
 
   !---------------------------------------------------------
-  ! phf_gpscompressibility_P0_2
+  ! phf_compressibility_P0_2
   !---------------------------------------------------------
-  function phf_gpscompressibility_P0_2(p,t,q)
-    ! phf_gpscompressibility_P0_2 has NO dpdp0 dependency
+  function phf_compressibility_P0_2(p,t,q)
+    ! phf_compressibility_P0_2 has NO dpdp0 dependency
     implicit none
 
     ! Arguments:
@@ -1894,22 +1910,13 @@ contains
     real(8), intent(in)  :: t
     real(8), intent(in)  :: q
     ! Result:
-    real(8)              :: phf_gpscompressibility_P0_2
+    real(8)              :: phf_compressibility_P0_2
 
     ! Locals:
-    ! real(8), parameter   :: a0= 1.58123D-6 ! unused
-    real(8), parameter   :: a1=-2.9331D-8
-    real(8), parameter   :: a2= 1.1043D-10
-    real(8), parameter   :: b0= 5.707D-6
-    real(8), parameter   :: b1=-2.051D-8
-    real(8), parameter   :: c0= 1.9898D-4
-    real(8), parameter   :: c1=-2.376D-6
-    ! real(8), parameter   :: d = 1.83D-11 ! unused
-    real(8), parameter   :: e =-0.765D-8
     real(8)         :: x,tc,pt,tc2,x2
     real(8)         :: d_x,d_tc,d_tc2,d_x2
 
-    if ( t <= 0 ) call rti_abort('phf_gpscompressibility_P0_2: t <= 0')
+    if ( t <= 0 ) call rti_abort('phf_compressibility_P0_2: t <= 0')
 
     x  = MPC_gps_p_wa * q / (1.D0+MPC_gps_p_wb*q)
     d_x  = 0.0D0
@@ -1921,9 +1928,9 @@ contains
     d_tc2= 2 * tc * d_tc
     x2 = x * x
     d_x2 = 2 * x * d_x
-    phf_gpscompressibility_P0_2 = &
-        -pt * (a1*d_tc + a2*d_tc2 + b1*d_tc*x + (b0+b1*tc)*d_x + c1*d_tc*x2 &
-              + (c0+c1*tc)*d_x2) + pt*pt*e*d_x2
-  end function phf_gpscompressibility_P0_2
+    phf_compressibility_P0_2 = &
+        -pt * (cmp_a1*d_tc + cmp_a2*d_tc2 + cmp_b1*d_tc*x + (cmp_b0+cmp_b1*tc)*d_x + cmp_c1*d_tc*x2 &
+              + (cmp_c0+cmp_c1*tc)*d_x2) + pt*pt*cmp_e*d_x2
+  end function phf_compressibility_P0_2
 
 end module physicsFunctions_mod

@@ -239,7 +239,7 @@ module gps_mod
 
     ! Compressibility:
     do levIndex = 1, ngpslev
-      cmp(levIndex)= gps_compressibility(prf%pst(levIndex), prf%tst(levIndex), prf%qst(levIndex))
+      cmp(levIndex)= phf_compressibility(100.0d0*prf%pst(levIndex), prf%tst(levIndex), prf%qst(levIndex))
     end do
 
     ! Refractivity:
@@ -439,7 +439,7 @@ module gps_mod
 
     ! Compressibility:
     do levIndex = 1, ngpslev
-      cmp(levIndex)= gps_compressibility(prf%pst(levIndex), prf%tst(levIndex), prf%qst(levIndex))
+      cmp(levIndex)= phf_compressibility(100.0d0*prf%pst(levIndex), prf%tst(levIndex), prf%qst(levIndex))
     end do
 
     ! Refractivity:
@@ -493,41 +493,6 @@ module gps_mod
       prf%vst(levIndex) = tv
     end do
   end subroutine gps_struct1sw_v2
-
-  !--------------------------------------------------------------------------
-  ! gps_compressibility
-  !--------------------------------------------------------------------------
-  pure function gps_compressibility(p, t, q)
-    ! :Purpose: Air compressibility factor, as a function of p, t, q
-    implicit none
-
-    ! Arguments:
-    type(struct_mdl)   , intent(in)     :: p
-    type(struct_mdl)   , intent(in)     :: t
-    type(struct_mdl)   , intent(in)     :: q
-    ! Result:
-    type(struct_mdl)                    :: gps_compressibility
-
-    ! Locals:
-    real(dp)           , parameter      :: a0 = 1.58123e-6_dp
-    real(dp)           , parameter      :: a1 =-2.9331e-8_dp
-    real(dp)           , parameter      :: a2 = 1.1043e-10_dp
-    real(dp)           , parameter      :: b0 = 5.707e-6_dp
-    real(dp)           , parameter      :: b1 =-2.051e-8_dp
-    real(dp)           , parameter      :: c0 = 1.9898e-4_dp
-    real(dp)           , parameter      :: c1 =-2.376e-6_dp
-    real(dp)           , parameter      :: d  = 1.83e-11_dp
-    real(dp)           , parameter      :: e  =-0.765e-8_dp
-    type(struct_mdl)                    :: x, tc, pt, tc2, x2
-
-    x  = MPC_gps_p_wa*q/(1._dp+MPC_gps_p_wb*q)
-    ! Estimate, from CIPM, Picard (2008)
-    tc = t-MPC_K_C_DEGREE_OFFSET_R8
-    pt = 1.e2_dp*p/t
-    tc2= tc*tc
-    x2 = x*x
-    gps_compressibility = 1._dp-pt*(a0+a1*tc+a2*tc2+(b0+b1*tc)*x+(c0+c1*tc)*x2)+pt*pt*(d+e*x2)
-  end function gps_compressibility
 
   !--------------------------------------------------------------------------
   ! gpsro_Eotvos_dH
@@ -649,7 +614,7 @@ module gps_mod
     if ( refopt == 2 ) then  ! use Aparicio & Laroche refractivity
       ! Compressibility:
       do levIndex = 1, ngpslev
-        cmp(levIndex)= gps_compressibility(prf%pst(levIndex), prf%tst(levIndex), prf%qst(levIndex))
+        cmp(levIndex)= phf_compressibility(100.0d0*prf%pst(levIndex), prf%tst(levIndex), prf%qst(levIndex))
       end do
 
       ! Refractivity:
@@ -837,7 +802,7 @@ module gps_mod
     if ( refopt == 2 ) then  ! use Aparicio & Laroche refractivity
       ! Compressibility:
       do levIndex = 1, ngpslev
-        cmp(levIndex)= gps_compressibility(prf%pst(levIndex), prf%tst(levIndex), prf%qst(levIndex))
+        cmp(levIndex)= phf_compressibility(100.0d0*prf%pst(levIndex), prf%tst(levIndex), prf%qst(levIndex))
       end do
 
       ! Refractivity:
@@ -1022,7 +987,7 @@ module gps_mod
       t  = prf%tst(levIndex)
       q  = prf%qst(levIndex)
       ! Densities (molar, water vapor):
-      cmp= gps_compressibility(p, t, q)
+      cmp= phf_compressibility(100.0d0*p, t, q)
       x  = wa*q/(1._dp+wb*q)
       mold  = p/t * (100._dp/(p_R*cmp))               ! p in hPa
       dw(levIndex) = mold * x         * (mw/1000._dp)

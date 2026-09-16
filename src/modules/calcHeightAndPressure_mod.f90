@@ -930,7 +930,7 @@ contains
               tt = tt_ptr_r8(lonIndex,latIndex,lev_T,stepIndex)
               Pr = P_T_ptr_r8(lonIndex,latIndex,lev_T,stepIndex)
             end if
-            cmp = phf_gpscompressibility(Pr,tt,hu)
+            cmp = phf_compressibility(Pr,tt,hu)
 
             tv(lev_T) = phf_fotvt8(tt,hu) * cmp
           end do
@@ -1258,7 +1258,7 @@ contains
               tt = tt_ptr_r8(lonIndex,latIndex,levIndex,stepIndex)
               Pr = Pres_ptr_r8(lonIndex,latIndex,levIndex,stepIndex)
             end if
-            cmp = phf_gpscompressibility(Pr,tt,hu)
+            cmp = phf_compressibility(Pr,tt,hu)
 
             tv(levIndex) = phf_fotvt8(tt,hu) * cmp
           end do
@@ -2384,7 +2384,7 @@ contains
           else
             Z_T = height_T_ptr_r8(lonIndex,latIndex,nlev_T,stepIndex)
           end if
-          cmp = phf_gpscompressibility(P0,tt,hu)
+          cmp = phf_compressibility(P0,tt,hu)
           tv(nlev_T) = tv0*cmp
           dh = Z_T - rMT
           Rgh = ec_rg
@@ -2421,7 +2421,7 @@ contains
             Rgh = ec_rg
 
             ! approximation of tv from pressure on previous momentum level
-            cmp = phf_gpscompressibility(pressure_M(lev_M+1),tt,hu)
+            cmp = phf_compressibility(pressure_M(lev_M+1),tt,hu)
             tv(lev_T) = tv0*cmp
             pressure_M(lev_M) = pressure_M(lev_M+1) * &
                                 exp(-Rgh*dh/MPC_RGAS_DRY_AIR_R8/tv(lev_T))
@@ -2432,7 +2432,7 @@ contains
             pressure_T(lev_T) = exp(logP)
 
             ! second iteration on tv
-            cmp = phf_gpscompressibility(pressure_T(lev_T),tt,hu)
+            cmp = phf_compressibility(pressure_T(lev_T),tt,hu)
             tv(lev_T) = tv0*cmp
             pressure_M(lev_M) = pressure_M(lev_M+1) * &
                                 exp(-Rgh*dh/MPC_RGAS_DRY_AIR_R8/tv(lev_T))
@@ -2832,7 +2832,7 @@ contains
               Z_M   = Z_M_ptr(lonIndex,latIndex,nlev_M,stepIndex)
 
               tv0 = phf_fotvt8(tt,hu)
-              cmp = phf_gpscompressibility(P0,tt,hu)
+              cmp = phf_compressibility(P0,tt,hu)
               tv  = tv0*cmp
 
               delTV0delTT = 1.0D0 + MPC_DELTA_R8*hu
@@ -2882,7 +2882,7 @@ contains
                 P_T   = P_T_ptr(lonIndex,latIndex,lev_T,stepIndex)
 
                 tv0 = phf_fotvt8(tt,hu)
-                cmp = phf_gpscompressibility(P_M1,tt,hu)
+                cmp = phf_compressibility(P_M1,tt,hu)
                 tv  = tv0*cmp
                 dh  = Z_M - Z_M1
                 Rgh = ec_rg
@@ -3235,7 +3235,7 @@ contains
                 P_T   = P_T_ptr(lonIndex,latIndex,lev_T,stepIndex)
 
                 tv0 = phf_fotvt8(tt,hu)
-                cmp = phf_gpscompressibility(P_M1,tt,hu)
+                cmp = phf_compressibility(P_M1,tt,hu)
                 tv  = tv0*cmp
                 dh  = Z_M - Z_M1
                 Rgh = ec_rg
@@ -3290,7 +3290,7 @@ contains
               Z_M   = Z_M_ptr(lonIndex,latIndex,nlev_M,stepIndex)
 
               tv0 = phf_fotvt8(tt,hu)
-              cmp = phf_gpscompressibility(P0,tt,hu)
+              cmp = phf_compressibility(P0,tt,hu)
               tv  = tv0*cmp
 
               delTV0delTT = 1.0D0 + MPC_DELTA_R8*hu
@@ -3923,7 +3923,7 @@ contains
         hu = col_getElem(column, lev_T, colIndex, 'HU')
         tt = col_getElem(column, lev_T, colIndex, 'TT')
         P_T(lev_T) = col_getPressure(column, lev_T, colIndex, 'TH')
-        cmp = phf_gpscompressibility(P_T(lev_T),tt,hu)
+        cmp = phf_compressibility(P_T(lev_T),tt,hu)
         tv(lev_T) = phf_fotvt8(tt,hu)*cmp
       end do
 
@@ -4694,7 +4694,7 @@ contains
 
       ! thermo diagnostic level
       Z_T = Z_T_ptr(nLev_T,colIndex)
-      cmp = phf_gpscompressibility(P0,tt,hu)
+      cmp = phf_compressibility(P0,tt,hu)
       tv(nlev_T) = tv0*cmp
       dh = Z_T - rMT
       Rgh = ec_rg
@@ -4729,7 +4729,7 @@ contains
         Rgh = ec_rg
 
         ! approximation of tv from pressure on previous momentum level
-        cmp = phf_gpscompressibility(P_M(lev_M+1, colIndex),tt,hu)
+        cmp = phf_compressibility(P_M(lev_M+1, colIndex),tt,hu)
         tv(lev_T) = tv0*cmp
         P_M(lev_M, colIndex) = P_M(lev_M+1, colIndex) * &
                             exp(-Rgh*dh/MPC_RGAS_DRY_AIR_R8/tv(lev_T))
@@ -4740,7 +4740,7 @@ contains
         P_T(lev_T, colIndex) = exp(logP)
 
         ! second iteration on tv
-        cmp = phf_gpscompressibility(P_T(lev_T, colIndex),tt,hu)
+        cmp = phf_compressibility(P_T(lev_T, colIndex),tt,hu)
         tv(lev_T) = tv0*cmp
         P_M(lev_M, colIndex) = P_M(lev_M+1, colIndex) * &
                             exp(-Rgh*dh/MPC_RGAS_DRY_AIR_R8/tv(lev_T))
@@ -4918,7 +4918,7 @@ contains
           Z_M = Z_M_ptr(nLev_M,colIndex)
 
           tv0 = phf_fotvt8(tt,hu)
-          cmp = phf_gpscompressibility(P0,tt,hu)
+          cmp = phf_compressibility(P0,tt,hu)
           tv  = tv0*cmp
 
           delTV0delTT = 1.0D0 + MPC_DELTA_R8*hu
@@ -4968,7 +4968,7 @@ contains
             P_T   = col_getElem(columnIncRef, lev_T  , colIndex, 'P_T')
 
             tv0 = phf_fotvt8(tt,hu)
-            cmp = phf_gpscompressibility(P_M1,tt,hu)
+            cmp = phf_compressibility(P_M1,tt,hu)
             tv  = tv0*cmp
             dh  = Z_M - Z_M1
             Rgh = ec_rg
@@ -5217,7 +5217,7 @@ contains
             P_T   = col_getElem(columnIncRef, lev_T  , colIndex, 'P_T')
 
             tv0 = phf_fotvt8(tt,hu)
-            cmp = phf_gpscompressibility(P_M1,tt,hu)
+            cmp = phf_compressibility(P_M1,tt,hu)
             tv  = tv0*cmp
             dh  = Z_M - Z_M1
             Rgh = ec_rg
@@ -5272,7 +5272,7 @@ contains
           Z_M   = Z_M_ptr(nLev_M,colIndex)
 
           tv0 = phf_fotvt8(tt,hu)
-          cmp = phf_gpscompressibility(P0,tt,hu)
+          cmp = phf_compressibility(P0,tt,hu)
           tv  = tv0*cmp
 
           delTV0delTT = 1.0D0 + MPC_DELTA_R8*hu
@@ -6005,11 +6005,11 @@ contains
                 Pr = P_T_ptr(lonIndex,latIndex,1,stepIndex)
                 height_T = height_T_ptr(lonIndex,latIndex,1,stepIndex)
 
-                cmp = phf_gpscompressibility(Pr,tt,hu)
-                cmp_TT = phf_gpscompressibility_TT(Pr,tt,hu)
-                cmp_HU = phf_gpscompressibility_HU(Pr,tt,hu)
-                cmp_P0_1 = phf_gpscompressibility_P0_1(Pr,tt,hu,1.0d0)
-                cmp_P0_2 = phf_gpscompressibility_P0_2(Pr,tt,hu)
+                cmp = phf_compressibility(Pr,tt,hu)
+                cmp_TT = phf_compressibility_TT(Pr,tt,hu)
+                cmp_HU = phf_compressibility_HU(Pr,tt,hu)
+                cmp_P0_1 = phf_compressibility_P0_1(Pr,tt,hu,1.0d0)
+                cmp_P0_2 = phf_compressibility_P0_2(Pr,tt,hu)
 
                 ! Gravity acceleration
                 lat_4 = statevector%hco%lat2d_4(lonIndex,latIndex)
@@ -6045,11 +6045,11 @@ contains
                 Pr = P_T_ptr(lonIndex,latIndex,lev_T,stepIndex)
                 height_T = height_T_ptr(lonIndex,latIndex,lev_T,stepIndex)
 
-                cmp = phf_gpscompressibility(Pr,tt,hu)
-                cmp_TT = phf_gpscompressibility_TT(Pr,tt,hu)
-                cmp_HU = phf_gpscompressibility_HU(Pr,tt,hu)
-                cmp_P0_1 = phf_gpscompressibility_P0_1(Pr,tt,hu,1.0d0)
-                cmp_P0_2 = phf_gpscompressibility_P0_2(Pr,tt,hu)
+                cmp = phf_compressibility(Pr,tt,hu)
+                cmp_TT = phf_compressibility_TT(Pr,tt,hu)
+                cmp_HU = phf_compressibility_HU(Pr,tt,hu)
+                cmp_P0_1 = phf_compressibility_P0_1(Pr,tt,hu,1.0d0)
+                cmp_P0_2 = phf_compressibility_P0_2(Pr,tt,hu)
 
                 ! Gravity acceleration
                 lat_4 = statevector%hco%lat2d_4(lonIndex,latIndex)
@@ -6096,11 +6096,11 @@ contains
               Pr = P_T_ptr(lonIndex,latIndex,lev_T,stepIndex)
               height_T = height_T_ptr(lonIndex,latIndex,lev_T,stepIndex)
 
-              cmp = phf_gpscompressibility(Pr,tt,hu)
-              cmp_TT = phf_gpscompressibility_TT(Pr,tt,hu)
-              cmp_HU = phf_gpscompressibility_HU(Pr,tt,hu)
-              cmp_P0_1 = phf_gpscompressibility_P0_1(Pr,tt,hu,1.0d0)
-              cmp_P0_2 = phf_gpscompressibility_P0_2(Pr,tt,hu)
+              cmp = phf_compressibility(Pr,tt,hu)
+              cmp_TT = phf_compressibility_TT(Pr,tt,hu)
+              cmp_HU = phf_compressibility_HU(Pr,tt,hu)
+              cmp_P0_1 = phf_compressibility_P0_1(Pr,tt,hu,1.0d0)
+              cmp_P0_2 = phf_compressibility_P0_2(Pr,tt,hu)
 
               ! Gravity acceleration
               lat_4 = statevector%hco%lat2d_4(lonIndex,latIndex)
@@ -6226,11 +6226,11 @@ contains
             Pr = P_T_ptr(1,colIndex)
             height_T = height_T_ptr(1,colIndex)
 
-            cmp = phf_gpscompressibility(Pr,tt,hu)
-            cmp_TT = phf_gpscompressibility_TT(Pr,tt,hu)
-            cmp_HU = phf_gpscompressibility_HU(Pr,tt,hu)
-            cmp_P0_1 = phf_gpscompressibility_P0_1(Pr,tt,hu,1.0d0)
-            cmp_P0_2 = phf_gpscompressibility_P0_2(Pr,tt,hu)
+            cmp = phf_compressibility(Pr,tt,hu)
+            cmp_TT = phf_compressibility_TT(Pr,tt,hu)
+            cmp_HU = phf_compressibility_HU(Pr,tt,hu)
+            cmp_P0_1 = phf_compressibility_P0_1(Pr,tt,hu,1.0d0)
+            cmp_P0_2 = phf_compressibility_P0_2(Pr,tt,hu)
 
             ! Gravity acceleration
             lat_8 = col_getLat(column, colIndex)
@@ -6262,11 +6262,11 @@ contains
             Pr = P_T_ptr(lev_T,colIndex)
             height_T = height_T_ptr(lev_T,colIndex)
 
-            cmp = phf_gpscompressibility(Pr,tt,hu)
-            cmp_TT = phf_gpscompressibility_TT(Pr,tt,hu)
-            cmp_HU = phf_gpscompressibility_HU(Pr,tt,hu)
-            cmp_P0_1 = phf_gpscompressibility_P0_1(Pr,tt,hu,1.0d0)
-            cmp_P0_2 = phf_gpscompressibility_P0_2(Pr,tt,hu)
+            cmp = phf_compressibility(Pr,tt,hu)
+            cmp_TT = phf_compressibility_TT(Pr,tt,hu)
+            cmp_HU = phf_compressibility_HU(Pr,tt,hu)
+            cmp_P0_1 = phf_compressibility_P0_1(Pr,tt,hu,1.0d0)
+            cmp_P0_2 = phf_compressibility_P0_2(Pr,tt,hu)
 
             ! Gravity acceleration
             lat_8 = col_getLat(column, colIndex)
@@ -6305,11 +6305,11 @@ contains
           Pr = P_T_ptr(lev_T,colIndex)
           height_T = height_T_ptr(lev_T,colIndex)
 
-          cmp = phf_gpscompressibility(Pr,tt,hu)
-          cmp_TT = phf_gpscompressibility_TT(Pr,tt,hu)
-          cmp_HU = phf_gpscompressibility_HU(Pr,tt,hu)
-          cmp_P0_1 = phf_gpscompressibility_P0_1(Pr,tt,hu,1.0d0)
-          cmp_P0_2 = phf_gpscompressibility_P0_2(Pr,tt,hu)
+          cmp = phf_compressibility(Pr,tt,hu)
+          cmp_TT = phf_compressibility_TT(Pr,tt,hu)
+          cmp_HU = phf_compressibility_HU(Pr,tt,hu)
+          cmp_P0_1 = phf_compressibility_P0_1(Pr,tt,hu,1.0d0)
+          cmp_P0_2 = phf_compressibility_P0_2(Pr,tt,hu)
 
           ! Gravity acceleration
           lat_8 = col_getLat(column, colIndex)
