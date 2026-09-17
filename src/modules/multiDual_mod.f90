@@ -2,8 +2,8 @@
 module multiDual_mod
   ! MODULE multiDual_mod (prefix='mdl' category='8. Low-level utilities and constants')
   !
-  ! :Purpose: Code related multiDual derived type and operator overrides. Originally
-  !           this code was in gps_mod.
+  ! :Purpose: Code related to multiDual derived type and associated operator overrides.
+  !           Originally this code was in gps_mod.
   !
   use mathPhysConstants_mod
   use runtimeInfo_mod
@@ -112,7 +112,9 @@ contains
   ! mdl_asfd
   !--------------------------------------------------------------------------
   pure subroutine mdl_asfd(gd1, d2)
+    !
     ! :Purpose: Overloaded =
+    !
     implicit none
 
     ! Arguments:
@@ -127,7 +129,9 @@ contains
   ! mdl_asff
   !--------------------------------------------------------------------------
   pure subroutine mdl_asff(gd1, gd2)
+    !
     ! :Purpose: Overloaded =
+    !
     implicit none
 
     ! Arguments:
@@ -142,7 +146,9 @@ contains
   ! mdl_smfd
   !--------------------------------------------------------------------------
   pure function mdl_smfd(gd1, d2)
+    !
     ! :Purpose: Overloaded +
+    !
     implicit none
 
     ! Arguments:
@@ -159,7 +165,9 @@ contains
   ! mdl_smdd
   !--------------------------------------------------------------------------
   pure function mdl_smdf(d1, gd2)
+    !
     ! :Purpose: Overloaded +
+    !
     implicit none
 
     ! Arguments:
@@ -176,7 +184,9 @@ contains
   ! mdl_smfi
   !--------------------------------------------------------------------------
   pure function mdl_smfi(gd1, i2)
+    !
     ! :Purpose: Overloaded +
+    !
     implicit none
 
     ! Arguments:
@@ -193,7 +203,9 @@ contains
   ! mdl_smif
   !--------------------------------------------------------------------------
   pure function mdl_smif(i1, gd2)
+    !
     ! :Purpose: Overloaded +
+    !
     implicit none
 
     ! Arguments:
@@ -210,7 +222,9 @@ contains
   ! mdl_smff
   !--------------------------------------------------------------------------
   pure function mdl_smff(gd1, gd2)
+    !
     ! :Purpose: Overloaded +
+    !
     implicit none
 
     ! Arguments:
@@ -227,7 +241,9 @@ contains
   ! mdl_sbfd
   !--------------------------------------------------------------------------
   pure function mdl_sbfd(gd1, d2)
+    !
     ! :Purpose: Overloaded -
+    !
     implicit none
 
     ! Arguments:
@@ -244,7 +260,9 @@ contains
   ! mdl_sbdf
   !--------------------------------------------------------------------------
   pure function mdl_sbdf(d1, gd2)
+    !
     ! :Purpose: Overloaded -
+    !
     implicit none
 
     ! Arguments:
@@ -261,7 +279,9 @@ contains
   ! mdl_sbfi
   !--------------------------------------------------------------------------
   pure function mdl_sbfi(gd1, i2)
+    !
     ! :Purpose: Overloaded -
+    !
     implicit none
 
     ! Arguments:
@@ -278,7 +298,9 @@ contains
   ! mdl_sbif
   !--------------------------------------------------------------------------
   pure function mdl_sbif(i1, gd2)
+    !
     ! :Purpose: Overloaded -
+    !
     implicit none
 
     ! Arguments:
@@ -295,7 +317,9 @@ contains
   ! mdl_sbff
   !--------------------------------------------------------------------------
   pure function mdl_sbff(gd1, gd2)
+    !
     ! :Purpose: Overloaded -
+    !
     implicit none
 
     ! Arguments:
@@ -312,7 +336,9 @@ contains
   ! mdl_mlfd
   !--------------------------------------------------------------------------
   pure function mdl_mlfd(gd1, d2)
+    !
     ! :Purpose: Overloaded *
+    !
     implicit none
 
     ! Arguments:
@@ -329,7 +355,9 @@ contains
   ! mdl_mldf
   !--------------------------------------------------------------------------
   pure function mdl_mldf(d1, gd2)
+    !
     ! :Purpose: Overloaded *
+    !
     implicit none
 
     ! Arguments:
@@ -346,7 +374,9 @@ contains
   ! mdl_mlfi
   !--------------------------------------------------------------------------
   pure function mdl_mlfi(gd1, i2)
+    !
     ! :Purpose: Overloaded *
+    !
     implicit none
 
     ! Arguments:
@@ -363,7 +393,9 @@ contains
   ! mdl_mlif
   !--------------------------------------------------------------------------
   pure function mdl_mlif(i1, gd2)
+    !
     ! :Purpose: Overloaded *
+    !
     implicit none
 
     ! Arguments:
@@ -380,7 +412,9 @@ contains
   ! mdl_mlff
   !--------------------------------------------------------------------------
   pure function mdl_mlff(gd1, gd2)
+    !
     ! :Purpose: Overloaded *
+    !
     implicit none
 
     ! Arguments:
@@ -397,7 +431,9 @@ contains
   ! mdl_dvfd
   !--------------------------------------------------------------------------
   pure function mdl_dvfd(gd1, d2)
+    !
     ! :Purpose: Overloaded /
+    !
     implicit none
 
     ! Arguments:
@@ -414,7 +450,9 @@ contains
   ! mdl_dvdf
   !--------------------------------------------------------------------------
   pure function mdl_dvdf(d1, gd2)
+    !
     ! :Purpose: Overloaded /
+    !
     implicit none
 
     ! Arguments:
@@ -431,7 +469,9 @@ contains
   ! mdl_dvfi
   !--------------------------------------------------------------------------
   pure function mdl_dvfi(gd1, i2)
+    !
     ! :Purpose: Overloaded /
+    !
     implicit none
 
     ! Arguments:
@@ -448,7 +488,9 @@ contains
   ! mdl_dvif
   !--------------------------------------------------------------------------
   pure function mdl_dvif(i1, gd2)
+    !
     ! :Purpose: Overloaded /
+    !
     implicit none
 
     ! Arguments:
@@ -465,7 +507,9 @@ contains
   ! mdl_dvff
   !--------------------------------------------------------------------------
   pure function mdl_dvff(gd1, gd2)
+    !
     ! :Purpose: Overloaded /
+    !
     implicit none
 
     ! Arguments:
@@ -486,7 +530,9 @@ contains
   ! mdl_pwfd
   !--------------------------------------------------------------------------
   pure function mdl_pwfd(gd1, d2)
+    !
     ! :Purpose: Overloaded **
+    !
     implicit none
 
     ! Arguments:
@@ -503,7 +549,9 @@ contains
   ! mdl_pwdf
   !--------------------------------------------------------------------------
   pure function mdl_pwdf(d1, gd2)
+    !
     ! :Purpose: Overloaded **
+    !
     implicit none
 
     ! Arguments:
@@ -520,7 +568,9 @@ contains
   ! mdl_pwfi
   !--------------------------------------------------------------------------
   pure function mdl_pwfi(gd1, i2)
+    !
     ! :Purpose: Overloaded **
+    !
     implicit none
 
     ! Arguments:
@@ -537,7 +587,9 @@ contains
   ! mdl_pwif
   !--------------------------------------------------------------------------
   pure function mdl_pwif(i1, gd2)
+    !
     ! :Purpose: Overloaded **
+    !
     implicit none
 
     ! Arguments:
@@ -554,7 +606,9 @@ contains
   ! mdl_pwff
   !--------------------------------------------------------------------------
   pure function mdl_pwff(gd1, gd2)
+    !
     ! :Purpose: Overloaded **
+    !
     implicit none
 
     ! Arguments:
@@ -572,7 +626,9 @@ contains
   ! mdl_sqr
   !--------------------------------------------------------------------------
   pure function mdl_sqr(gd1)
+    !
     ! :Purpose: Overloaded sqrt
+    !
     implicit none
 
     ! Arguments:
@@ -588,7 +644,9 @@ contains
   ! mdl_exp
   !--------------------------------------------------------------------------
   pure function mdl_exp(gd1)
+    !
     ! :Purpose: Overloaded exp
+    !
     implicit none
 
     ! Arguments:
@@ -604,7 +662,9 @@ contains
   ! mdl_log
   !--------------------------------------------------------------------------
   pure function mdl_log(gd1)
+    !
     ! :Purpose: Overloaded log
+    !
     implicit none
 
     ! Arguments:
@@ -620,7 +680,9 @@ contains
   ! mdl_cos
   !--------------------------------------------------------------------------
   pure function mdl_cos(gd1)
+    !
     ! :Purpose: Overloaded cos
+    !
     implicit none
 
     ! Arguments:
@@ -636,7 +698,9 @@ contains
   ! mdl_tan
   !--------------------------------------------------------------------------
   pure function mdl_tan(gd1)
+    !
     ! :Purpose: Overloaded tan
+    !
     implicit none
 
     ! Arguments:
@@ -652,7 +716,9 @@ contains
   ! mdl_acos
   !--------------------------------------------------------------------------
   pure function mdl_acos(gd1)
+    !
     ! :Purpose: Overloaded acos
+    !
     implicit none
 
     ! Arguments:
@@ -668,7 +734,9 @@ contains
   ! mdl_atan
   !--------------------------------------------------------------------------
   pure function mdl_atan(gd1)
+    !
     ! :Purpose: Overloaded atan
+    !
     implicit none
 
     ! Arguments:
@@ -684,7 +752,9 @@ contains
   ! mdl_erf
   !--------------------------------------------------------------------------
   pure function mdl_erf(gd1)
+    !
     ! :Purpose: Overloaded erf
+    !
     implicit none
 
     ! Arguments:
