@@ -2,3 +2,4 @@
 <NODE_RESOURCES>
   <BATCH catchup="2" cpu="2x40x2" machine="${BACKEND}" mpi="1" queue="${BACKEND_DEFAULT_Q}" wallclock="10"/>
 </NODE_RESOURCES>
+

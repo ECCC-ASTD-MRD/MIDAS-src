@@ -153,7 +153,7 @@ module sqliteRead_mod
     integer                  :: roQcFlag
     real(pre_obsReal)        :: geoidUndulation, earthLocRadCurv, obsValue, obsError
     real(8)                  :: geoidUndulation_R8, earthLocRadCurv_R8, azimuthReal_R8
-    integer                  :: trackCellNum, iceChartID
+    integer                  :: trackCellNum, iceChartID, FOV
     real(pre_obsReal)        :: modelWindSpeed
     real(8)                  :: modelWindSpeed_R8
     integer                  :: iasiImagerCollocationFlag, iasiGeneralQualityFlag
@@ -175,7 +175,7 @@ module sqliteRead_mod
     integer                  :: columnIndex
     integer, parameter :: lenSqlName    = 60
     character(len=lenSqlName), allocatable :: headSqlNames(:), bodySqlNames(:)
-    character(len=lenSqlName), parameter :: headSqlNamesToRead(32) = (/'ID_STN                  ', &
+    character(len=lenSqlName), parameter :: headSqlNamesToRead(33) = (/'ID_STN                  ', &
          'LAT                     ', 'LON                     ', 'CODTYP                  ',       &
          'DATE                    ', 'TIME                    ', 'STATUS                  ',       &
          'ELEV                    ', 'ANTENNA_ALTITUDE        ', 'LAND_SEA                ',       &
@@ -186,7 +186,7 @@ module sqliteRead_mod
          'GEOID_UNDULATION        ', 'EARTH_LOCAL_RAD_CURV    ', 'CENTER_AZIMUTH          ',       &
          'CENTER_ELEVATION        ', 'RANGE_START             ', 'RANGE_END               ',       &
          'ID_PROF                 ', 'CHARTINDEX              ', 'TRACK_CELL_NO           ',       &
-         'MOD_WIND_SPD            '/)
+         'MOD_WIND_SPD            ', 'FOV                     '/)
     real(8), allocatable :: bodyValues(:,:), codtypInFileList(:,:)
     logical :: beamRangeFound
     real(pre_obsReal)           :: missingValue
@@ -623,6 +623,11 @@ module sqliteRead_mod
               call fSQL_get_column(stmt, COL_INDEX = columnIndex, int_var   = trackCellNum)
               if (trackCellNum > 21) trackCellNum = 43 - trackCellNum
               call obs_headSet_i(obsdat, OBS_FOV, headerIndex, trackCellNum)
+            case('FOV')
+              if (obs_columnActive_IH(obsdat,OBS_FOV)) then
+                call fSQL_get_column(stmt, COL_INDEX = columnIndex, int_var   = FOV)
+                call obs_headSet_i(obsdat, OBS_FOV, headerIndex, FOV)
+              end if
             case('MOD_WIND_SPD')
               call fSQL_get_column(stmt, COL_INDEX = columnIndex, real8_var = modelWindSpeed_R8)
               modelWindSpeed = modelWindSpeed_R8
