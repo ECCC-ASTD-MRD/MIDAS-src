@@ -11,6 +11,7 @@ module physicsFunctions_mod
   use runtimeInfo_mod
   use message_mod
   use codePrecision_mod
+  use multiDual_mod
 
   implicit none
   private
@@ -26,18 +27,37 @@ module physicsFunctions_mod
   public :: phf_calcTropopause, phf_calcPBL, phf_calcDistance, phf_calcDistanceFast
   public :: phf_height2geopotential, phf_gravityalt, phf_gravitysrf, phf_getFreezingPoint
   public :: phf_gpsRadii, phf_Rad_CCoC, phf_delR
+  public :: phf_compressibility, phf_compressibility_TT, phf_compressibility_HU
+  public :: phf_compressibility_P0_1, phf_compressibility_P0_2
 
   interface phf_convertGZtoZ
     module procedure convertGZtoZ_r8
     module procedure convertGZtoZ_r4
   end interface phf_convertGZtoZ
 
+  interface phf_compressibility
+    module procedure phf_compressibility_r8
+    module procedure phf_compressibility_mdl
+  end interface phf_compressibility
+
   logical           :: phf_initialized = .false.
 
   ! namelist variables:
   character(len=20) :: saturationCurve   ! saturationCurve must be one of 'Tetens_1930', 'Tetens_2018a', 'Tetens_2018'
 
-  contains
+  ! Private module variables (parameters) used by multiple functions
+  ! for computing the compressibility of air:
+  real(8), parameter   :: cmp_a0 =  1.58123D-6
+  real(8), parameter   :: cmp_a1 = -2.9331D-8
+  real(8), parameter   :: cmp_a2 =  1.1043D-10
+  real(8), parameter   :: cmp_b0 =  5.707D-6
+  real(8), parameter   :: cmp_b1 = -2.051D-8
+  real(8), parameter   :: cmp_c0 =  1.9898D-4
+  real(8), parameter   :: cmp_c1 = -2.376D-6
+  real(8), parameter   :: cmp_d  =  1.83D-11
+  real(8), parameter   :: cmp_e  = -0.765D-8
+
+contains
 
    !--------------------------------------------------------------------------
    ! tetens_coefs_switch
@@ -1579,7 +1599,7 @@ module physicsFunctions_mod
     ! Center of Curvature
     CCoC  = xo-PRad*unitz
   end subroutine phf_Rad_CCoC
-  
+
   !--------------------------------------------------------------------------
   ! phf_gpsRadii
   !--------------------------------------------------------------------------
@@ -1629,7 +1649,7 @@ module physicsFunctions_mod
     P = 1.d0 / (cosMA2 / M + sinMA2 / N)
     Q = 1.d0 / (sinMA2 / M + cosMA2 / N)
   end subroutine phf_PathRadius
-  
+
   !--------------------------------------------------------------------------
   ! phf_WGS84Position
   !--------------------------------------------------------------------------
@@ -1653,7 +1673,7 @@ module physicsFunctions_mod
     p(2) = (    N+h) * cos(lat)*sin(lon)
     p(3) = (ba2*N+h) * sin(lat)
   end subroutine phf_WGS84Position
-  
+
   !--------------------------------------------------------------------------
   ! phf_delR
   !--------------------------------------------------------------------------
@@ -1706,5 +1726,239 @@ module physicsFunctions_mod
                                     salinity + b1 * pressure + MPC_K_C_DEGREE_OFFSET_R8, pre_obsReal)
 
   end function phf_getFreezingPoint
+
+  !---------------------------------------------------------
+  ! phf_compressibility_r8
+  !---------------------------------------------------------
+  function phf_compressibility_r8(press, temp, humidity)
+    !
+    ! :Purpose: Air compressibility factor, as a function of
+    !           pressure, temperature, and humidity.
+    !           Note that the parameters are private module variables.
+    !
+    implicit none
+
+    ! Arguments:
+    real(8), intent(in) :: press                  ! pressure
+    real(8), intent(in) :: temp                   ! temperature
+    real(8), intent(in) :: humidity               ! humidity
+    ! Result:
+    real(8)             :: phf_compressibility_r8 ! computed compressibility
+
+    ! Locals:
+    real(8)             :: x, tc, pt, tc2, x2
+
+    if (temp <= 0) call rti_abort('phf_compressibility_r8: Temperature <= 0K')
+
+    x  = MPC_gps_p_wa * humidity / (1.D0 + MPC_gps_p_wb * humidity)
+    ! Estimate, from CIPM, Picard (2008)
+    tc = temp - MPC_K_C_DEGREE_OFFSET_R8
+    pt = press / temp
+    tc2= tc * tc
+    x2 = x * x
+    phf_compressibility_r8 = 1.D0 - pt * &
+        (cmp_a0+cmp_a1*tc+cmp_a2*tc2+(cmp_b0+cmp_b1*tc)*x+(cmp_c0+cmp_c1*tc)*x2) + pt*pt*(cmp_d+cmp_e*x2)
+
+  end function phf_compressibility_r8
+
+  !--------------------------------------------------------------------------
+  ! phf_compressibility_mdl
+  !--------------------------------------------------------------------------
+  pure function phf_compressibility_mdl(press, temp, humidity)
+    !
+    ! :Purpose: Air compressibility factor, as a function of
+    !           pressure, temperature, and humidity.
+    !           Note that the parameters are private module variables.
+    !
+    implicit none
+
+    ! Arguments:
+    type(struct_mdl), intent(in) :: press                   ! pressure
+    type(struct_mdl), intent(in) :: temp                    ! temperature
+    type(struct_mdl), intent(in) :: humidity                ! humidity
+    ! Result:
+    type(struct_mdl)             :: phf_compressibility_mdl ! computed compressibility
+
+    ! Locals:
+    type(struct_mdl)             :: x, tc, pt, tc2, x2
+
+    x  = MPC_gps_p_wa * humidity / (1.0d0 + MPC_gps_p_wb * humidity)
+    ! Estimate, from CIPM, Picard (2008)
+    tc = temp - MPC_K_C_DEGREE_OFFSET_R8
+    pt = press / temp
+    tc2= tc * tc
+    x2 = x * x
+    phf_compressibility_mdl = 1.0d0 - pt *  &
+         (cmp_a0+cmp_a1*tc+cmp_a2*tc2+(cmp_b0+cmp_b1*tc)*x+(cmp_c0+cmp_c1*tc)*x2) + pt*pt*(cmp_d+cmp_e*x2)
+
+  end function phf_compressibility_mdl
+
+  !---------------------------------------------------------
+  ! phf_compressibility_TT
+  !---------------------------------------------------------
+  function phf_compressibility_TT(press, temp, humidity)
+    !
+    ! :Purpose: Derivative of air compressibility factor wrt temperature,
+    !           as a function of pressure, temperature, and humidity.
+    !           Note that the parameters are private module variables.
+    !
+    implicit none
+
+    ! Arguments:
+    real(8), intent(in) :: press                  ! pressure
+    real(8), intent(in) :: temp                   ! temperature
+    real(8), intent(in) :: humidity               ! humidity
+    ! Result:
+    real(8)             :: phf_compressibility_TT ! computed compressibility
+
+    ! Locals:
+    real(8)             :: x, tc, pt, tc2, x2
+    real(8)             :: d_x, d_tc, d_pt, d_tc2, d_x2
+
+    if ( temp <= 0 ) call rti_abort('phf_compressibility_TT: temp <= 0')
+
+    x  = MPC_gps_p_wa * humidity / (1.D0 + MPC_gps_p_wb * humidity)
+    d_x  = 0.0D0
+    ! Estimate, from CIPM, Picard (2008)
+    tc = temp - MPC_K_C_DEGREE_OFFSET_R8
+    d_tc = 1.D0
+    pt = press / temp
+    d_pt = - press / temp**2
+    tc2= tc * tc
+    d_tc2= 2 * tc * d_tc
+    x2 = x * x
+    d_x2 = 2 * x * d_x
+    phf_compressibility_TT = &
+        -d_pt * (cmp_a0+cmp_a1*tc+cmp_a2*tc2+(cmp_b0+cmp_b1*tc)*x+(cmp_c0+cmp_c1*tc)*x2) - pt * &
+        (cmp_a1*d_tc + cmp_a2*d_tc2 + cmp_b1*d_tc*x + (cmp_b0+cmp_b1*tc)*d_x + cmp_c1*d_tc*x2 + &
+        (cmp_c0+cmp_c1*tc)*d_x2) + 2*pt*d_pt*(cmp_d+cmp_e*x2) + pt*pt*cmp_e*d_x2
+
+  end function phf_compressibility_TT
+
+  !---------------------------------------------------------
+  ! phf_compressibility_HU
+  !---------------------------------------------------------
+  function phf_compressibility_HU(press, temp, humidity)
+    !
+    ! :Purpose: Derivative of air compressibility factor wrt humidity,
+    !           as a function of pressure, temperature, and humidity.
+    !           Note that the parameters are private module variables.
+    !
+    implicit none
+
+    ! Arguments:
+    real(8), intent(in)  :: press                  ! pressure
+    real(8), intent(in)  :: temp                   ! temperature
+    real(8), intent(in)  :: humidity               ! humidity
+    ! Result:
+    real(8)              :: phf_compressibility_HU ! computed compressibility
+
+    ! Locals:
+    real(8)         :: x, tc, pt, tc2, x2
+    real(8)         :: d_x, d_tc, d_pt, d_tc2, d_x2
+
+    if ( temp <= 0 ) call rti_abort('phf_compressibility_HU: t <= 0')
+
+    x  = MPC_gps_p_wa * humidity / (1.D0+MPC_gps_p_wb*humidity)
+    d_x  = MPC_gps_p_wa * (1.0D0 / (1.D0+MPC_gps_p_wb*humidity) - humidity / (1.D0+MPC_gps_p_wb*humidity)**2 * MPC_gps_p_wb * 1.0D0)
+    ! Estimate, from CIPM, Picard (2008)
+    tc = temp - MPC_K_C_DEGREE_OFFSET_R8
+    d_tc = 0.0D0
+    pt = press / temp
+    d_pt = 0.0D0
+    tc2= tc * tc
+    d_tc2= 2 * tc * d_tc
+    x2 = x * x
+    d_x2 = 2 * x * d_x
+    phf_compressibility_HU = &
+        -d_pt * (cmp_a0+cmp_a1*tc+cmp_a2*tc2+(cmp_b0+cmp_b1*tc)*x+(cmp_c0+cmp_c1*tc)*x2) - &
+        pt * (cmp_a1*d_tc + cmp_a2*d_tc2 + cmp_b1*d_tc*x + (cmp_b0+cmp_b1*tc)*d_x + cmp_c1*d_tc*x2 + &
+        (cmp_c0+cmp_c1*tc)*d_x2) + 2*pt*d_pt*(cmp_d+cmp_e*x2) + pt*pt*cmp_e*d_x2
+
+  end function phf_compressibility_HU
+
+  !---------------------------------------------------------
+  ! phf_compressibility_P0_1
+  !---------------------------------------------------------
+  function phf_compressibility_P0_1(press, temp, humidity, dpdp0)
+    !
+    ! :Purpose: Derivative of air compressibility factor wrt pressure,
+    !           as a function of pressure, temperature, and humidity.
+    !           Note that the parameters are private module variables.
+    !           Used to compute derivative wrt pressure on model level.
+    !
+    implicit none
+
+    ! Arguments:
+    real(8), intent(in) :: press                    ! pressure
+    real(8), intent(in) :: temp                     ! temperature
+    real(8), intent(in) :: humidity                 ! humidity
+    real(8), intent(in) :: dpdp0                    ! derivative press wrt Psfc
+    ! Result:
+    real(8)             :: phf_compressibility_P0_1 ! computed compressibility
+
+    ! Locals:
+    real(8)         :: x, tc, pt, tc2, x2
+    real(8)         :: d_x, d_tc, d_pt, d_tc2, d_x2
+
+    if ( temp <= 0 ) call rti_abort('phf_compressibility_P0_1: t <= 0')
+
+    x  = MPC_gps_p_wa * humidity / (1.D0+MPC_gps_p_wb*humidity)
+    d_x  = 0.0D0
+    ! Estimate, from CIPM, Picard (2008)
+    tc = temp - MPC_K_C_DEGREE_OFFSET_R8
+    d_tc = 0.0D0
+    pt = press / temp
+    d_pt = dpdp0 / temp
+    tc2= tc * tc
+    d_tc2= 2 * tc * d_tc
+    x2 = x * x
+    d_x2 = 2 * x * d_x
+    phf_compressibility_P0_1 = &
+        -d_pt * (cmp_a0+cmp_a1*tc+cmp_a2*tc2+(cmp_b0+cmp_b1*tc)*x+(cmp_c0+cmp_c1*tc)*x2) + &
+        2*pt*d_pt*(cmp_d+cmp_e*x2)
+
+  end function phf_compressibility_P0_1
+
+  !---------------------------------------------------------
+  ! phf_compressibility_P0_2
+  !---------------------------------------------------------
+  function phf_compressibility_P0_2(press, temp, humidity)
+    !
+    ! :Purpose: Derivative of air compressibility factor wrt pressure,
+    !           as a function of pressure, temperature, and humidity.
+    !           Note that the parameters are private module variables.
+    !           Used to compute derivative wrt surface pressure.
+    !
+    implicit none
+
+    ! Arguments:
+    real(8), intent(in) :: press                    ! pressure
+    real(8), intent(in) :: temp                     ! temperature
+    real(8), intent(in) :: humidity                 ! humidity
+    ! Result:
+    real(8)             :: phf_compressibility_P0_2 ! computed compressibility
+
+    ! Locals:
+    real(8)         :: x, tc, pt, tc2, x2
+    real(8)         :: d_x, d_tc, d_tc2, d_x2
+
+    if ( temp <= 0 ) call rti_abort('phf_compressibility_P0_2: t <= 0')
+
+    x  = MPC_gps_p_wa * humidity / (1.D0+MPC_gps_p_wb*humidity)
+    d_x  = 0.0D0
+    ! Estimate, from CIPM, Picard (2008)
+    tc = temp - MPC_K_C_DEGREE_OFFSET_R8
+    d_tc = 0.0D0
+    pt = press / temp
+    tc2= tc * tc
+    d_tc2= 2 * tc * d_tc
+    x2 = x * x
+    d_x2 = 2 * x * d_x
+    phf_compressibility_P0_2 = &
+        -pt * (cmp_a1*d_tc + cmp_a2*d_tc2 + cmp_b1*d_tc*x + (cmp_b0+cmp_b1*tc)*d_x + cmp_c1*d_tc*x2 &
+              + (cmp_c0+cmp_c1*tc)*d_x2) + pt*pt*cmp_e*d_x2
+
+  end function phf_compressibility_P0_2
 
 end module physicsFunctions_mod

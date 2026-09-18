@@ -1,4 +1,4 @@
-  
+
 ! This file is considered to be the source of the contained module for the
 ! assimilation code.  It can be noted, however, that it was produced with the aid
 ! of the script, thermoconsts_to_MathPhysConstants.py.  That script is simply a
@@ -71,6 +71,11 @@ MODULE mathPhysConstants_mod
    real(8), parameter :: MPC_MOLAR_MASS_HCHO_R8            =  3.002598000000000D+01 ! g/mol - Formaldehyde molar mass
    real(8), parameter :: MPC_MOLAR_MASS_SO2_R8             =  6.406380000000000D+01 ! g/mol - SO2 molar mass
    real(8), parameter :: MPC_MOLAR_MASS_NH3_R8             =  1.703052000000000D+01 ! g/mol - NH3 molar mass
+   ! Version of some variables used by gps_mod and height/pressure calculations
+   real(8), parameter :: MPC_gps_p_md                      =  28.965516d0           ! g/mol - dry-air molar mass From Aparicio(2011)
+   real(8), parameter :: MPC_gps_p_mw                      =  18.015254d0           ! g/mol - water-vapour molar mass From Aparicio(2011)
+   real(8), parameter :: MPC_gps_p_wa   =  MPC_gps_p_md/MPC_gps_p_mw                ! ratio of molar masses
+   real(8), parameter :: MPC_gps_p_wb   =  (MPC_gps_p_md-MPC_gps_p_mw)/MPC_gps_p_mw ! relative diff of molar masses
 !
 ! *** THERMODYNAMIC CONSTANTS (SPECIFIC HEATS) ***
    real(8), parameter :: MPC_CV_DRY_AIR_R8                 =  7.184100000000001D+02 ! J kg-1 K-1 - sp. heat(V) of dry air

@@ -11,13 +11,13 @@ module gps_mod
   use earthConstants_mod
   use physicsFunctions_mod
   use timeCoord_mod
+  use multiDual_mod
 
   implicit none
   save
   private
 
   ! Public derived types
-  public :: gps_diff          ! Multidual real numbers (they keep track of the derivatives)
   public :: gps_profile       ! Encapsulate vertical profiles for GPS RO
   public :: gps_profilezd     ! Encapsulate vertical profiles for GPS GB
 
@@ -59,8 +59,7 @@ module gps_mod
   logical      , public, protected :: gps_gb_lTestOp
 
   ! Public variables (parameters)
-  public :: gps_ncvmx, gps_gb_maxdata
-  public :: gps_p_md, gps_p_mw, gps_p_wa, gps_p_wb
+  public :: gps_gb_maxdata
   public :: gps_level_RO_Bnd, gps_level_RO_Ref, gps_level_RO_BndAndRef
 
   ! Public procedures
@@ -68,7 +67,7 @@ module gps_mod
   public :: gps_setNumROProfiles, gps_setROIndexPrf
   public :: gps_setupgb, gps_iztd_from_index
   public :: gps_setNumZTD, gps_setZTDIndex
-  public :: gps_struct1sw, gps_struct1sw_v2, gps_bndopv, gps_refopv, gps_structztd_v2, gps_ztdopv, gps_pw, gps_pwopv
+  public :: gps_structgpsro, gps_bndopv, gps_refopv, gps_structztd, gps_ztdopv, gps_pw, gps_pwopv
 
   integer    , parameter :: gps_level_RO_Bnd       = 1
   integer    , parameter :: gps_level_RO_Ref       = 2
@@ -84,10 +83,7 @@ module gps_mod
   integer    , parameter :: dp = selected_real_kind(12)
 
   ! Maximum number of gps levels:
-  integer(i4), parameter :: ngpssize  = 100
-
-  ! Associated maximum number of control variables:
-  integer(i4), parameter :: gps_ncvmx = 4*ngpssize
+  integer(i4), parameter :: ngpssize  = mdl_maxlev
 
   ! Avogadro constant:
   real(dp)   , parameter :: p_Avog    = 6.02214129e23_dp                    ! From CODATA
@@ -95,131 +91,39 @@ module gps_mod
   ! Boltzmann constant:
   real(dp)   , parameter :: p_Boltz   = 1.3806488e-23_dp                    ! From CODATA
 
-  ! Air properties (public):
-  real(dp)   , parameter :: gps_p_md  = 28.965516_dp                        ! From Aparicio(2011)
-  real(dp)   , parameter :: gps_p_mw  = 18.015254_dp                        ! From Aparicio(2011)
-  real(dp)   , parameter :: gps_p_wa  = gps_p_md/gps_p_mw
-  real(dp)   , parameter :: gps_p_wb  = (gps_p_md-gps_p_mw)/gps_p_mw
-
   ! Gas constants:
   real(dp)   , parameter :: p_R       = p_Avog*p_Boltz                      ! per mol
-  real(dp)   , parameter :: p_Rd      = p_Avog*p_Boltz/(1.e-3_dp*gps_p_md)  ! per air mass
-
-  ! Multiduals of real numbers, with gps_ncvmx dual units
-  type gps_diff
-    real(dp) :: Var
-    real(dp) :: DVar(gps_ncvmx)
-  end type gps_diff
-
-  ! Overloaded multidual operations =, +, -, *, /, **, sqrt, exp, log, cos, tan, acos, atan, erf
-
-  ! Assignment onto a diff multidual (of a double, and of a diff)
-  interface assignment(=)
-    module procedure gpsdiffasfd, gpsdiffasff
-  end interface assignment(=)
-
-  ! Addition involving diff multiduals (diff+double, double+diff, diff+int, int+diff, diff+diff)
-  interface operator(+)
-    module procedure gpsdiffsmfd, gpsdiffsmdf, gpsdiffsmfi, gpsdiffsmif, gpsdiffsmff
-  end interface operator(+)
-
-  ! Subtraction involving diff multiduals (diff-double, double-diff, diff-int, int-diff, diff-diff)
-  interface operator(-)
-    module procedure gpsdiffsbfd, gpsdiffsbdf, gpsdiffsbfi, gpsdiffsbif, gpsdiffsbff
-  end interface operator(-)
-
-  ! Multiplication involving diff multiduals (diff*double, double*diff, diff*int, int*diff, diff*diff)
-  interface operator(*)
-    module procedure gpsdiffmlfd, gpsdiffmldf, gpsdiffmlfi, gpsdiffmlif, gpsdiffmlff
-  end interface operator(*)
-
-  ! Division involving diff multiduals (diff/double, double/diff, diff/int, int/diff, diff/diff)
-  interface operator(/)
-    module procedure gpsdiffdvfd, gpsdiffdvdf, gpsdiffdvfi, gpsdiffdvif, gpsdiffdvff
-  end interface operator(/)
-
-  ! Power involving diff multiduals (diff^double, double^diff, diff^int, int^diff, diff^diff)
-  interface operator(**)
-    module procedure gpsdiffpwfd, gpsdiffpwdf, gpsdiffpwfi, gpsdiffpwif, gpsdiffpwff
-  end interface operator(**)
-
-  ! Square root of a diff multidual
-  interface sqrt
-    module procedure gpsdiffsqr
-  end interface sqrt
-
-  ! Exp of a diff multidual
-  interface exp
-    module procedure gpsdiffexp
-  end interface exp
-
-  ! Logarithm of a diff multidual
-  interface log
-    module procedure gpsdifflog
-  end interface log
-
-  ! Cosine of a diff multidual
-  interface cos
-    module procedure gpsdiffcos
-  end interface cos
-
-  ! Tangent of a diff multidual
-  interface tan
-    module procedure gpsdifftan
-  end interface tan
-
-  ! Arc Cosine of a diff multidual
-  interface acos
-    module procedure gpsdiffacos
-  end interface acos
-
-  ! Arc Tangent of a diff multidual
-  interface atan
-    module procedure gpsdiffatan
-  end interface atan
-
-  ! Error function of a diff multidual
-  interface erf
-    module procedure gpsdifferf
-  end interface erf
+  real(dp)   , parameter :: p_Rd      = p_Avog*p_Boltz/(1.e-3_dp*MPC_gps_p_md)  ! per air mass
 
   type gps_profile
-    integer(i4)                         :: ngpslev
-    real(dp)                            :: rLat
-    real(dp)                            :: rLon
-    real(dp)                            :: rAzm
-    real(dp)                            :: rMT
-    real(dp)                            :: Rad
-    real(dp)                            :: geoid
-    real(dp)                            :: RadN
-    real(dp)                            :: RadM
+    integer(i4)                         :: ngpslev        ! number of model/analysis levels
+    real(dp)                            :: rLat           ! latitude in radians
+    real(dp)                            :: rMT            ! height of the surface
+    real(dp)                            :: Rad            ! radius of Earth
+    real(dp)                            :: geoid          ! height of geoid
 
-    type(gps_diff)                      :: P0
-
-    type(gps_diff)                      :: pst (ngpssize)
-    type(gps_diff)                      :: tst (ngpssize)
-    type(gps_diff)                      :: qst (ngpssize)
-    type(gps_diff)                      :: rst (ngpssize)
-    type(gps_diff)                      :: gst (ngpssize)
-    type(gps_diff)                      :: vst (ngpssize)
-    type(gps_diff)                      :: lrmd(ngpssize)
+    type(struct_mdl)                    :: P0             ! surface pressure
+    type(struct_mdl)                    :: pst (ngpssize) ! 3D pressure
+    type(struct_mdl)                    :: tst (ngpssize) ! temperature
+    type(struct_mdl)                    :: qst (ngpssize) ! humidity
+    type(struct_mdl)                    :: rst (ngpssize) ! refractivity
+    type(struct_mdl)                    :: gst (ngpssize) ! height
+    type(struct_mdl)                    :: vst (ngpssize) ! virtual temperature
+    type(struct_mdl)                    :: lrmd(ngpssize) ! mid-point refractivity
   end type gps_profile
 
   type gps_profilezd
-    integer(i4)                         :: ngpslev
-    real(dp)                            :: rLat
-    real(dp)                            :: rLon
-    real(dp)                            :: rMT
+    integer(i4)                         :: ngpslev        ! number of model/analysis levels
+    real(dp)                            :: rLat           ! latitude in radians
+    real(dp)                            :: rMT            ! height of the surface
 
-    type(gps_diff)                      :: P0
-
-    type(gps_diff)                      :: pst (ngpssize)
-    type(gps_diff)                      :: tst (ngpssize)
-    type(gps_diff)                      :: qst (ngpssize)
-    type(gps_diff)                      :: rst (ngpssize)
-    type(gps_diff)                      :: gst (ngpssize)
-    type(gps_diff)                      :: ztd (ngpssize)
-    logical                             :: bpst
+    type(struct_mdl)                    :: P0             ! surface pressure
+    type(struct_mdl)                    :: pst (ngpssize) ! 3D pressure
+    type(struct_mdl)                    :: tst (ngpssize) ! temperature
+    type(struct_mdl)                    :: qst (ngpssize) ! humidity
+    type(struct_mdl)                    :: rst (ngpssize) ! d_ztd/d_pressure
+    type(struct_mdl)                    :: gst (ngpssize) ! height
+    type(struct_mdl)                    :: ztd (ngpssize) ! zenith total delay
   end type gps_profilezd
 
   integer    , parameter :: max_gps_sites  = 1200
@@ -227,637 +131,50 @@ module gps_mod
 
   contains
 
-  !--------------------------------------------------------------------------
-  ! gpsdiffasfd
-  !--------------------------------------------------------------------------
-  pure subroutine gpsdiffasfd(gd1, d2)
-    ! :Purpose: Overloaded =
-    implicit none
-
-    ! Arguments:
-    type(gps_diff)     , intent(out)    :: gd1
-    real(dp)           , intent(in)     :: d2
-
-    gd1%Var     = d2
-    gd1%DVar(:) = 0._dp
-  end subroutine gpsdiffasfd
-
-  !--------------------------------------------------------------------------
-  ! gpsdiffasff
-  !--------------------------------------------------------------------------
-  pure subroutine gpsdiffasff(gd1, gd2)
-    ! :Purpose: Overloaded =
-    implicit none
-
-    ! Arguments:
-    type(gps_diff)     , intent(out)    :: gd1
-    type(gps_diff)     , intent(in)     :: gd2
-
-    gd1%Var     = gd2%Var
-    gd1%DVar(:) = gd2%DVar(:)
-  end subroutine gpsdiffasff
-
-  !--------------------------------------------------------------------------
-  ! gpsdiffsmfd
-  !--------------------------------------------------------------------------
-  pure function gpsdiffsmfd(gd1, d2)
-    ! :Purpose: Overloaded +
-    implicit none
-
-    ! Arguments:
-    type(gps_diff)     , intent(in)     :: gd1
-    real(dp)           , intent(in)     :: d2
-    ! Result:
-    type(gps_diff)                      :: gpsdiffsmfd
-
-    gpsdiffsmfd%Var     = gd1%Var  + d2
-    gpsdiffsmfd%DVar(:) = gd1%DVar(:)
-  end function gpsdiffsmfd
-
-  !--------------------------------------------------------------------------
-  ! gpsdiffsmdd
-  !--------------------------------------------------------------------------
-  pure function gpsdiffsmdf(d1, gd2)
-    ! :Purpose: Overloaded +
-    implicit none
-
-    ! Arguments:
-    real(dp)           , intent(in)     :: d1
-    type(gps_diff)     , intent(in)     :: gd2
-    ! Result:
-    type(gps_diff)                      :: gpsdiffsmdf
-
-    gpsdiffsmdf%Var     = d1 + gd2%Var
-    gpsdiffsmdf%DVar(:) =      gd2%DVar(:)
-  end function gpsdiffsmdf
-
-  !--------------------------------------------------------------------------
-  ! gpsdiffsmfi
-  !--------------------------------------------------------------------------
-  pure function gpsdiffsmfi(gd1, i2)
-    ! :Purpose: Overloaded +
-    implicit none
-
-    ! Arguments:
-    type(gps_diff)     , intent(in)     :: gd1
-    integer(i4)        , intent(in)     :: i2
-    ! Result:
-    type(gps_diff)                      :: gpsdiffsmfi
-
-    gpsdiffsmfi%Var     = gd1%Var  + i2
-    gpsdiffsmfi%DVar(:) = gd1%DVar(:)
-  end function gpsdiffsmfi
-
-  !--------------------------------------------------------------------------
-  ! gpsdiffsmif
-  !--------------------------------------------------------------------------
-  pure function gpsdiffsmif(i1, gd2)
-    ! :Purpose: Overloaded +
-    implicit none
-
-    ! Arguments:
-    integer(i4)        , intent(in)     :: i1
-    type(gps_diff)     , intent(in)     :: gd2
-    ! Result:
-    type(gps_diff)                      :: gpsdiffsmif
-
-    gpsdiffsmif%Var     = i1 + gd2%Var
-    gpsdiffsmif%DVar(:) =      gd2%DVar(:)
-  end function gpsdiffsmif
-
-  !--------------------------------------------------------------------------
-  ! gpsdiffsmff
-  !--------------------------------------------------------------------------
-  pure function gpsdiffsmff(gd1, gd2)
-    ! :Purpose: Overloaded +
-    implicit none
-
-    ! Arguments:
-    type(gps_diff)     , intent(in)     :: gd1
-    type(gps_diff)     , intent(in)     :: gd2
-    ! Result:
-    type(gps_diff)                      :: gpsdiffsmff
-
-    gpsdiffsmff%Var     = gd1%Var     + gd2%Var
-    gpsdiffsmff%DVar(:) = gd1%DVar(:) + gd2%DVar(:)
-  end function gpsdiffsmff
-
-  !--------------------------------------------------------------------------
-  ! gpsdiffsbfd
-  !--------------------------------------------------------------------------
-  pure function gpsdiffsbfd(gd1, d2)
-    ! :Purpose: Overloaded -
-    implicit none
-
-    ! Arguments:
-    type(gps_diff)     , intent(in)     :: gd1
-    real(dp)           , intent(in)     :: d2
-    ! Result:
-    type(gps_diff)                      :: gpsdiffsbfd
-
-    gpsdiffsbfd%Var     = gd1%Var  - d2
-    gpsdiffsbfd%DVar(:) = gd1%DVar(:)
-  end function gpsdiffsbfd
-
-  !--------------------------------------------------------------------------
-  ! gpsdiffsbdf
-  !--------------------------------------------------------------------------
-  pure function gpsdiffsbdf(d1, gd2)
-    ! :Purpose: Overloaded -
-    implicit none
-
-    ! Arguments:
-    real(dp)           , intent(in)     :: d1
-    type(gps_diff)     , intent(in)     :: gd2
-    ! Result:
-    type(gps_diff)                      :: gpsdiffsbdf
-
-    gpsdiffsbdf%Var     = d1 - gd2%Var
-    gpsdiffsbdf%DVar(:) =    - gd2%DVar(:)
-  end function gpsdiffsbdf
-
-  !--------------------------------------------------------------------------
-  ! gpsdiffsbfi
-  !--------------------------------------------------------------------------
-  pure function gpsdiffsbfi(gd1, i2)
-    ! :Purpose: Overloaded -
-    implicit none
-
-    ! Arguments:
-    type(gps_diff)     , intent(in)     :: gd1
-    integer(i4)        , intent(in)     :: i2
-    ! Result:
-    type(gps_diff)                      :: gpsdiffsbfi
-
-    gpsdiffsbfi%Var     = gd1%Var  - i2
-    gpsdiffsbfi%DVar(:) = gd1%DVar(:)
-  end function gpsdiffsbfi
-
-  !--------------------------------------------------------------------------
-  ! gpsdiffsbif
-  !--------------------------------------------------------------------------
-  pure function gpsdiffsbif(i1, gd2)
-    ! :Purpose: Overloaded -
-    implicit none
-
-    ! Arguments:
-    integer(i4)        , intent(in)     :: i1
-    type(gps_diff)     , intent(in)     :: gd2
-    ! Result:
-    type(gps_diff)                      :: gpsdiffsbif
-
-    gpsdiffsbif%Var     = i1 - gd2%Var
-    gpsdiffsbif%DVar(:) =    - gd2%DVar(:)
-  end function gpsdiffsbif
-
-  !--------------------------------------------------------------------------
-  ! gpsdiffsbff
-  !--------------------------------------------------------------------------
-  pure function gpsdiffsbff(gd1, gd2)
-    ! :Purpose: Overloaded -
-    implicit none
-
-    ! Arguments:
-    type(gps_diff)     , intent(in)     :: gd1
-    type(gps_diff)     , intent(in)     :: gd2
-    ! Result:
-    type(gps_diff)                      :: gpsdiffsbff
-
-    gpsdiffsbff%Var     = gd1%Var     - gd2%Var
-    gpsdiffsbff%DVar(:) = gd1%DVar(:) - gd2%DVar(:)
-  end function gpsdiffsbff
-
-  !--------------------------------------------------------------------------
-  ! gpsdiffmlfd
-  !--------------------------------------------------------------------------
-  pure function gpsdiffmlfd(gd1, d2)
-    ! :Purpose: Overloaded *
-    implicit none
-
-    ! Arguments:
-    type(gps_diff)     , intent(in)     :: gd1
-    real(dp)           , intent(in)     :: d2
-    ! Result:
-    type(gps_diff)                      :: gpsdiffmlfd
-
-    gpsdiffmlfd%Var     = d2 * gd1%Var
-    gpsdiffmlfd%DVar(:) = d2 * gd1%DVar(:)
-  end function gpsdiffmlfd
-
-  !--------------------------------------------------------------------------
-  ! gpsdiffmldf
-  !--------------------------------------------------------------------------
-  pure function gpsdiffmldf(d1, gd2)
-    ! :Purpose: Overloaded *
-    implicit none
-
-    ! Arguments:
-    real(dp)           , intent(in)     :: d1
-    type(gps_diff)     , intent(in)     :: gd2
-    ! Result:
-    type(gps_diff)                      :: gpsdiffmldf
-
-    gpsdiffmldf%Var  = d1 * gd2%Var
-    gpsdiffmldf%DVar = d1 * gd2%DVar
-  end function gpsdiffmldf
-
-  !--------------------------------------------------------------------------
-  ! gpsdiffmlfi
-  !--------------------------------------------------------------------------
-  pure function gpsdiffmlfi(gd1, i2)
-    ! :Purpose: Overloaded *
-    implicit none
-
-    ! Arguments:
-    type(gps_diff)     , intent(in)     :: gd1
-    integer(i4)        , intent(in)     :: i2
-    ! Result:
-    type(gps_diff)                      :: gpsdiffmlfi
-
-    gpsdiffmlfi%Var     = i2 * gd1%Var
-    gpsdiffmlfi%DVar(:) = i2 * gd1%DVar(:)
-  end function gpsdiffmlfi
-
-  !--------------------------------------------------------------------------
-  ! gpsdiffmlif
-  !--------------------------------------------------------------------------
-  pure function gpsdiffmlif(i1, gd2)
-    ! :Purpose: Overloaded *
-    implicit none
-
-    ! Arguments:
-    integer(i4)        , intent(in)     :: i1
-    type(gps_diff)     , intent(in)     :: gd2
-    ! Result:
-    type(gps_diff)                      :: gpsdiffmlif
-
-    gpsdiffmlif%Var  = i1 * gd2%Var
-    gpsdiffmlif%DVar = i1 * gd2%DVar
-  end function gpsdiffmlif
-
-  !--------------------------------------------------------------------------
-  ! gpsdiffmlff
-  !--------------------------------------------------------------------------
-  pure function gpsdiffmlff(gd1, gd2)
-    ! :Purpose: Overloaded *
-    implicit none
-
-    ! Arguments:
-    type(gps_diff)     , intent(in)     :: gd1
-    type(gps_diff)     , intent(in)     :: gd2
-    ! Result:
-    type(gps_diff)                      :: gpsdiffmlff
-
-    gpsdiffmlff%Var     =  gd1%Var * gd2%Var
-    gpsdiffmlff%DVar(:) = (gd2%Var * gd1%DVar(:)) + (gd1%Var * gd2%DVar(:))
-  end function gpsdiffmlff
-
-  !--------------------------------------------------------------------------
-  ! gpsdiffdvfd
-  !--------------------------------------------------------------------------
-  pure function gpsdiffdvfd(gd1, d2)
-    ! :Purpose: Overloaded /
-    implicit none
-
-    ! Arguments:
-    type(gps_diff)     , intent(in)     :: gd1
-    real(dp)           , intent(in)     :: d2
-    ! Result:
-    type(gps_diff)                      :: gpsdiffdvfd
-
-    gpsdiffdvfd%Var     = gd1%Var     / d2
-    gpsdiffdvfd%DVar(:) = gd1%DVar(:) / d2
-  end function gpsdiffdvfd
-
-  !--------------------------------------------------------------------------
-  ! gpsdiffdvdf
-  !--------------------------------------------------------------------------
-  pure function gpsdiffdvdf(d1, gd2)
-    ! :Purpose: Overloaded /
-    implicit none
-
-    ! Arguments:
-    real(dp)           , intent(in)     :: d1
-    type(gps_diff)     , intent(in)     :: gd2
-    ! Result:
-    type(gps_diff)                      :: gpsdiffdvdf
-
-    gpsdiffdvdf%Var     =   d1 / gd2%Var
-    gpsdiffdvdf%DVar(:) = (-d1 / gd2%Var**2) * gd2%DVar(:)
-  end function gpsdiffdvdf
-
-  !--------------------------------------------------------------------------
-  ! gpsdiffdvfi
-  !--------------------------------------------------------------------------
-  pure function gpsdiffdvfi(gd1, i2)
-    ! :Purpose: Overloaded /
-    implicit none
-
-    ! Arguments:
-    type(gps_diff)     , intent(in)     :: gd1
-    integer(i4)        , intent(in)     :: i2
-    ! Result:
-    type(gps_diff)                      :: gpsdiffdvfi
-
-    gpsdiffdvfi%Var     = gd1%Var     / i2
-    gpsdiffdvfi%DVar(:) = gd1%DVar(:) / i2
-  end function gpsdiffdvfi
-
-  !--------------------------------------------------------------------------
-  ! gpsdiffdvif
-  !--------------------------------------------------------------------------
-  pure function gpsdiffdvif(i1, gd2)
-    ! :Purpose: Overloaded /
-    implicit none
-
-    ! Arguments:
-    integer(i4)        , intent(in)     :: i1
-    type(gps_diff)     , intent(in)     :: gd2
-    ! Result:
-    type(gps_diff)                      :: gpsdiffdvif
-
-    gpsdiffdvif%Var     =   i1 / gd2%Var
-    gpsdiffdvif%DVar(:) = (-i1 / gd2%Var**2) * gd2%DVar(:)
-  end function gpsdiffdvif
-
-  !--------------------------------------------------------------------------
-  ! gpsdiffdvff
-  !--------------------------------------------------------------------------
-  pure function gpsdiffdvff(gd1, gd2)
-    ! :Purpose: Overloaded /
-    implicit none
-
-    ! Arguments:
-    type(gps_diff)     , intent(in)     :: gd1
-    type(gps_diff)     , intent(in)     :: gd2
-    ! Result:
-    type(gps_diff)                      :: gpsdiffdvff
-
-    ! Locals:
-    real(dp)                            :: onegd2
-
-    onegd2 = 1._dp / gd2%Var
-    gpsdiffdvff%Var     = gd1%Var * onegd2
-    gpsdiffdvff%DVar(:) = onegd2 * gd1%DVar(:) - (gd1%Var*onegd2*onegd2) * gd2%DVar(:)
-  end function gpsdiffdvff
-
-  !--------------------------------------------------------------------------
-  ! gpsdiffpwfd
-  !--------------------------------------------------------------------------
-  pure function gpsdiffpwfd(gd1, d2)
-    ! :Purpose: Overloaded **
-    implicit none
-
-    ! Arguments:
-    type(gps_diff)     , intent(in)     :: gd1
-    real(dp)           , intent(in)     :: d2
-    ! Result:
-    type(gps_diff)                      :: gpsdiffpwfd
-
-    gpsdiffpwfd%Var     =      gd1%Var** d2
-    gpsdiffpwfd%DVar(:) = (d2*(gd1%Var**(d2-1._dp))) * gd1%DVar(:)
-  end function gpsdiffpwfd
-
-  !--------------------------------------------------------------------------
-  ! gpsdiffpwdf
-  !--------------------------------------------------------------------------
-  pure function gpsdiffpwdf(d1, gd2)
-    ! :Purpose: Overloaded **
-    implicit none
-
-    ! Arguments:
-    real(dp)           , intent(in)     :: d1
-    type(gps_diff)     , intent(in)     :: gd2
-    ! Result:
-    type(gps_diff)                      :: gpsdiffpwdf
-
-    gpsdiffpwdf%Var     =          d1**gd2%Var
-    gpsdiffpwdf%DVar(:) = (log(d1)*d1**gd2%Var) * gd2%DVar(:)
-  end function gpsdiffpwdf
-
-  !--------------------------------------------------------------------------
-  ! gpsdiffpwfi
-  !--------------------------------------------------------------------------
-  pure function gpsdiffpwfi(gd1, i2)
-    ! :Purpose: Overloaded **
-    implicit none
-
-    ! Arguments:
-    type(gps_diff)     , intent(in)     :: gd1
-    integer(i4)        , intent(in)     :: i2
-    ! Result:
-    type(gps_diff)                      :: gpsdiffpwfi
-
-    gpsdiffpwfi%Var     =      gd1%Var** i2
-    gpsdiffpwfi%DVar(:) = (i2*(gd1%Var**(i2-1))) * gd1%DVar(:)
-  end function gpsdiffpwfi
-
-  !--------------------------------------------------------------------------
-  ! gpsdiffpwif
-  !--------------------------------------------------------------------------
-  pure function gpsdiffpwif(i1, gd2)
-    ! :Purpose: Overloaded **
-    implicit none
-
-    ! Arguments:
-    integer(i4)        , intent(in)     :: i1
-    type(gps_diff)     , intent(in)     :: gd2
-    ! Result:
-    type(gps_diff)                      :: gpsdiffpwif
-
-    gpsdiffpwif%Var     =                i1**gd2%Var
-    gpsdiffpwif%DVar(:) = (log(1._dp*i1)*i1**gd2%Var) * gd2%DVar(:)
-  end function gpsdiffpwif
-
-  !--------------------------------------------------------------------------
-  ! gpsdiffpwff
-  !--------------------------------------------------------------------------
-  pure function gpsdiffpwff(gd1, gd2)
-    ! :Purpose: Overloaded **
-    implicit none
-
-    ! Arguments:
-    type(gps_diff)     , intent(in)     :: gd1
-    type(gps_diff)     , intent(in)     :: gd2
-    ! Result:
-    type(gps_diff)                      :: gpsdiffpwff
-
-    gpsdiffpwff%Var     =               gd1%Var** gd2%Var
-    gpsdiffpwff%DVar(:) = ( gd2%Var * ( gd1%Var**(gd2%Var-1) ) ) * gd1%DVar(:) + &
-         (log(gd1%Var)*(gd1%Var**gd2%Var))*gd2%DVar(:)
-  end function gpsdiffpwff
-
-  !--------------------------------------------------------------------------
-  ! gpsdiffsqr
-  !--------------------------------------------------------------------------
-  pure function gpsdiffsqr(gd1)
-    ! :Purpose: Overloaded sqrt
-    implicit none
-
-    ! Arguments:
-    type(gps_diff)     , intent(in)     :: gd1
-    ! Result:
-    type(gps_diff)                      :: gpsdiffsqr
-
-    gpsdiffsqr%Var     =           sqrt( gd1%Var )
-    gpsdiffsqr%DVar(:) = (0.5_dp / sqrt( gd1%Var )) * gd1%DVar(:)
-  end function gpsdiffsqr
-
-  !--------------------------------------------------------------------------
-  ! gpsdiffexp
-  !--------------------------------------------------------------------------
-  pure function gpsdiffexp(gd1)
-    ! :Purpose: Overloaded exp
-    implicit none
-
-    ! Arguments:
-    type(gps_diff)     , intent(in)     :: gd1
-    ! Result:
-    type(gps_diff)                      :: gpsdiffexp
-
-    gpsdiffexp%Var     = exp(gd1%Var)
-    gpsdiffexp%DVar(:) = exp(gd1%Var) * gd1%DVar(:)
-  end function gpsdiffexp
-
-  !--------------------------------------------------------------------------
-  ! gpsdifflog
-  !--------------------------------------------------------------------------
-  pure function gpsdifflog(gd1)
-    ! :Purpose: Overloaded log
-    implicit none
-
-    ! Arguments:
-    type(gps_diff)     , intent(in)     :: gd1
-    ! Result:
-    type(gps_diff)                      :: gpsdifflog
-
-    gpsdifflog%Var     =    log(gd1%Var)
-    gpsdifflog%DVar(:) = (1._dp/gd1%Var) * gd1%DVar(:)
-  end function gpsdifflog
-
-  !--------------------------------------------------------------------------
-  ! gpsdiffcos
-  !--------------------------------------------------------------------------
-  pure function gpsdiffcos(gd1)
-    ! :Purpose: Overloaded cos
-    implicit none
-
-    ! Arguments:
-    type(gps_diff)     , intent(in)     :: gd1
-    ! Result:
-    type(gps_diff)                      :: gpsdiffcos
-
-    gpsdiffcos%Var     =         cos(gd1%Var)
-    gpsdiffcos%DVar(:) = (-1._dp*sin(gd1%Var)) * gd1%DVar(:)
-  end function gpsdiffcos
-
-  !--------------------------------------------------------------------------
-  ! gpsdifftan
-  !--------------------------------------------------------------------------
-  pure function gpsdifftan(gd1)
-    ! :Purpose: Overloaded tan
-    implicit none
-
-    ! Arguments:
-    type(gps_diff)     , intent(in)     :: gd1
-    ! Result:
-    type(gps_diff)                      :: gpsdifftan
-
-    gpsdifftan%Var     =        tan(gd1%Var)
-    gpsdifftan%DVar(:) = (1._dp/cos(gd1%Var)**2) * gd1%DVar(:)
-  end function gpsdifftan
-
-  !--------------------------------------------------------------------------
-  ! gpsdiffacos
-  !--------------------------------------------------------------------------
-  pure function gpsdiffacos(gd1)
-    ! :Purpose: Overloaded acos
-    implicit none
-
-    ! Arguments:
-    type(gps_diff)     , intent(in)     :: gd1
-    ! Result:
-    type(gps_diff)                      :: gpsdiffacos
-
-    gpsdiffacos%Var     = acos(gd1%Var)
-    gpsdiffacos%DVar(:) = (-1._dp/(1._dp-gd1%Var*gd1%Var)) * gd1%DVar(:)
-  end function gpsdiffacos
-
-  !--------------------------------------------------------------------------
-  ! gpsdiffatan
-  !--------------------------------------------------------------------------
-  pure function gpsdiffatan(gd1)
-    ! :Purpose: Overloaded atan
-    implicit none
-
-    ! Arguments:
-    type(gps_diff)     , intent(in)     :: gd1
-    ! Result:
-    type(gps_diff)                      :: gpsdiffatan
-
-    gpsdiffatan%Var     = atan(gd1%Var)
-    gpsdiffatan%DVar(:) = (1._dp/(1._dp+gd1%Var**2)) * gd1%DVar(:)
-  end function gpsdiffatan
-
-  !--------------------------------------------------------------------------
-  ! gpsdifferf
-  !--------------------------------------------------------------------------
-  pure function gpsdifferf(gd1)
-    ! :Purpose: Overloaded erf
-    implicit none
-
-    ! Arguments:
-    type(gps_diff)     , intent(in)     :: gd1
-    ! Result:
-    type(gps_diff)                      :: gpsdifferf
-
-    ! Locals:
-    real(dp)           , parameter      :: pi = MPC_PI_R8
-
-    gpsdifferf%Var     =                     erf( gd1%Var   )
-    gpsdifferf%DVar(:) = ((2._dp/sqrt(pi)) * exp(-gd1%Var**2)) * gd1%DVar(:)
-  end function gpsdifferf
 
   !--------------------------------------------------------------------------
-  ! gps_struct1sw
+  ! gps_structgpsro
   !--------------------------------------------------------------------------
-  pure subroutine gps_struct1sw(ngpslev, rLat, rLon, rAzm, rMT, Rad, geoid,    &
-       rP0, rPP, rDP, rTT, rHU, rUU, rVV, prf)
+  pure subroutine gps_structgpsro(prf, ngpslev, rLat, rMT, Rad, geoid,    &
+       rP0, rPP, rTT, rHU, rUU, rVV, ALT_opt, DP_opt)
+    !
     ! :Purpose: Create a profile for GNSSRO from local model state
-    !           Version where level altitude is derived from pressure state
+    !           Version where level altitude is derived from pressure state or
+    !           can be provided explicitly with optional arguments.
+    !
     implicit none
 
     ! Arguments:
-    integer(i4)        , intent(in)     :: ngpslev
-    real(dp)           , intent(in)     :: rLat
-    real(dp)           , intent(in)     :: rLon
-    real(dp)           , intent(in)     :: rAzm
-    real(dp)           , intent(in)     :: rMT
-    real(dp)           , intent(in)     :: Rad
-    real(dp)           , intent(in)     :: geoid
-    real(dp)           , intent(in)     :: rP0
-    real(dp)           , intent(in)     :: rPP (ngpssize)
-    real(dp)           , intent(in)     :: rDP (ngpssize)
-    real(dp)           , intent(in)     :: rTT (ngpssize)
-    real(dp)           , intent(in)     :: rHU (ngpssize)
-    real(dp)           , intent(in)     :: rUU (ngpssize)
-    real(dp)           , intent(in)     :: rVV (ngpssize)
-    type(gps_profile)  , intent(out)    :: prf
+    type(gps_profile)  , intent(out)    :: prf                ! gps_profile object to initialize
+    integer(i4)        , intent(in)     :: ngpslev            ! number of vertical levels
+    real(dp)           , intent(in)     :: rLat               ! latitude in radians
+    real(dp)           , intent(in)     :: rMT                ! height (ASL) of model surface (m)
+    real(dp)           , intent(in)     :: Rad                ! radius of Earth (m)
+    real(dp)           , intent(in)     :: geoid              ! height of geoid (m)
+    real(dp)           , intent(in)     :: rP0                ! surface pressure (Pa)
+    real(dp)           , intent(in)     :: rPP (ngpssize)     ! pressure P at each level (Pa)
+    real(dp)           , intent(in)     :: rTT (ngpssize)     ! temperature T at each level (C)
+    real(dp)           , intent(in)     :: rHU (ngpssize)     ! humidity at each level
+    real(dp)           , intent(in)     :: rUU (ngpssize)     ! U-wind at each level
+    real(dp)           , intent(in)     :: rVV (ngpssize)     ! V-wind at each level
+    real(dp), optional , intent(in)     :: ALT_opt (ngpssize) ! altitude at each level
+    real(dp), optional , intent(in)     :: DP_opt (ngpssize)  ! dP/dP0 at each level (Pa/Pa)
 
     ! Locals:
     integer(i4)                         :: levIndex
     real(dp)                            :: delta
-    real(dp)                            :: h0, dh, Rgh, Eot, Eot2, sLat, cLat, q1, q2, q3, q4, md, mw, ym2k, wa, wb
-    type(gps_diff)                      :: p, t, q, x
-    type(gps_diff)                      :: tr, z
-    type(gps_diff)                      :: mold, dd, dw, dx, n0, nd1, nw1, tvm
-    type(gps_diff)                      :: cmp(ngpssize), xi(ngpssize), tv(ngpssize)
+    real(dp)                            :: h0, dh, Rgh, Eot, Eot2, sLat, cLat
+    real(dp)                            :: rALT_E(ngpssize), q1, q2, q3, q4, md, mw, ym2k, wa, wb
+    type(struct_mdl)                    :: p, t, q, x
+    type(struct_mdl)                    :: tr, z
+    type(struct_mdl)                    :: mold, dd, dw, dx, n0, nd1, nw1, tvm
+    type(struct_mdl)                    :: cmp(ngpssize), xi(ngpssize), tv(ngpssize)
 
     if (gps_roNFlavour == 0) then
-      md = gps_p_md
-      mw = gps_p_mw
-      wa = gps_p_wa
-      wb = gps_p_wb
+      md = MPC_gps_p_md
+      mw = MPC_gps_p_mw
+      wa = MPC_gps_p_wa
+      wb = MPC_gps_p_wb
       delta = 0.6077686814144_dp
       q1 =  222.682_dp
       q2 =    0.069_dp
@@ -878,23 +195,28 @@ module gps_mod
 
     prf%ngpslev = ngpslev
     prf%rLat    = rLat
-    prf%rLon    = rLon
-    prf%rAzm    = rAzm
     prf%rMT     = rMT
     prf%Rad     = Rad
     prf%geoid   = geoid
-    call phf_gpsRadii(rLat, prf%RadN, prf%RadM)
 
     !
     ! Fill pressure placeholders:
     !
     prf%P0%Var               = 0.01_dp*rP0
     prf%P0%DVar              = 0._dp
-    prf%P0%DVar(2*ngpslev+1) = 0.01_dp
+    if (present(ALT_opt)) then
+      prf%P0%DVar(4*ngpslev) = 0.01_dp
+    else
+      prf%P0%DVar(2*ngpslev+1)   = 0.01_dp
+    end if
     do levIndex = 1, ngpslev
       prf%pst(levIndex)%Var                    = 0.01_dp*rPP(levIndex)
       prf%pst(levIndex)%DVar                   = 0._dp
-      prf%pst(levIndex)%DVar(2*ngpslev+1)      = 0.01_dp*rDP(levIndex)
+      if (present(ALT_opt)) then
+        prf%pst(levIndex)%DVar(3*ngpslev+levIndex) = 0.01_dp
+      else
+        prf%pst(levIndex)%DVar(2*ngpslev+1)      = 0.01_dp*DP_opt(levIndex)
+      end if
     end do
 
     !
@@ -915,9 +237,25 @@ module gps_mod
       prf%qst(levIndex)%DVar(ngpslev+levIndex) = 1._dp
     end do
 
+    !
+    ! Fill altitude placeholders:
+    !
+    if (present(ALT_opt)) then
+      if (gps_roEotvos) then
+        call gpsro_Eotvos_dH(ngpslev, rLat, ALT_opt, rUU, rVV, rALT_E)
+      else
+        rALT_E(1:ngpslev) = ALT_opt(1:ngpslev)
+      end if
+      do levIndex = 1, ngpslev
+        prf%gst(levIndex)%Var                      = rALT_E(levIndex)
+        prf%gst(levIndex)%DVar                     = 0._dp
+        prf%gst(levIndex)%DVar(2*ngpslev+levIndex) = 1._dp
+      end do
+    end if
+
     ! Compressibility:
     do levIndex = 1, ngpslev
-      cmp(levIndex)= gps_compressibility(prf%pst(levIndex), prf%tst(levIndex), prf%qst(levIndex))
+      cmp(levIndex)= phf_compressibility(100.0d0*prf%pst(levIndex), prf%tst(levIndex), prf%qst(levIndex))
     end do
 
     ! Refractivity:
@@ -960,205 +298,6 @@ module gps_mod
     prf%lrmd(1) = prf%lrmd(2)+log(prf%pst(1))-log(prf%pst(2))
 
     !
-    ! Hydrostatic equation
-    !
-    do levIndex = 1, ngpslev
-      p = prf%pst(levIndex)
-      t = prf%tst(levIndex)
-      q = prf%qst(levIndex)
-      !
-      ! Log(P)
-      !
-      xi(levIndex) = log(p)
-      !
-      ! Virtual temperature (K) (corrected of compressibility)
-      !
-      tv(levIndex) = (1._dp+delta*q) * t * cmp(levIndex)
-      prf%vst(levIndex) = tv(levIndex)
-    end do
-
-    sLat=sin(rLat)
-    cLat=cos(rLat)
-    dx  = xi(ngpslev)-log(prf%P0)
-    Rgh = phf_gravitysrf(sLat)
-    z   = (-p_Rd/Rgh) * tv(ngpslev) * dx
-    prf%gst(ngpslev) = rMT + z
-    do levIndex = ngpslev-1, 1, -1
-      dx = xi(levIndex)-xi(levIndex+1)
-      tvm = 0.5_dp*(tv(levIndex)+tv(levIndex+1))
-      !
-      ! Gravity acceleration (includes 2nd-order Eotvos effect)
-      !
-      h0  = prf%gst(levIndex+1)%Var
-      Eot = 2*ec_wgs_OmegaPrime*cLat*rUU(levIndex)
-      Eot2= (rUU(levIndex)**2+rVV(levIndex)**2)/ec_wgs_a
-      Rgh = phf_gravityalt(sLat, h0)-Eot-Eot2
-      dh  = (-p_Rd/Rgh) * tvm%Var * dx%Var
-      Rgh = phf_gravityalt(sLat, h0+0.5_dp*dh)-Eot-Eot2
-      !
-      ! Height increment
-      !
-      z   = (-p_Rd/Rgh) * tvm * dx
-      prf%gst(levIndex) = prf%gst(levIndex+1) + z
-    end do
-
-  end subroutine gps_struct1sw
-
-  !--------------------------------------------------------------------------
-  ! gps_struct1sw_v2
-  !--------------------------------------------------------------------------
-  pure subroutine gps_struct1sw_v2(ngpslev, rLat, rLon, rAzm, rMT, Rad, geoid,    &
-       rP0, rPP, rTT, rHU, rUU, rVV, rALT, prf)
-    ! :Purpose: Create a profile for GNSSRO from local model state
-    !           Version where level altitude is a state variable
-    implicit none
-
-    ! Arguments:
-    integer(i4)        , intent(in)     :: ngpslev
-    real(dp)           , intent(in)     :: rLat
-    real(dp)           , intent(in)     :: rLon
-    real(dp)           , intent(in)     :: rAzm
-    real(dp)           , intent(in)     :: rMT
-    real(dp)           , intent(in)     :: Rad
-    real(dp)           , intent(in)     :: geoid
-    real(dp)           , intent(in)     :: rP0
-    real(dp)           , intent(in)     :: rPP (ngpssize)
-    real(dp)           , intent(in)     :: rTT (ngpssize)
-    real(dp)           , intent(in)     :: rHU (ngpssize)
-    real(dp)           , intent(in)     :: rUU (ngpssize)
-    real(dp)           , intent(in)     :: rVV (ngpssize)
-    real(dp)           , intent(in)     :: rALT (ngpssize)
-    type(gps_profile)  , intent(out)    :: prf
-
-    ! Locals:
-    integer(i4)                         :: levIndex
-    real(dp)                            :: rALT_E(ngpssize), q1, q2, q3, q4, md, mw, wa, wb, ym2k
-    real(dp)                            :: delta
-    type(gps_diff)                      :: cmp(ngpssize)
-    type(gps_diff)                      :: p, t, q, x
-    type(gps_diff)                      :: tr, tv
-    type(gps_diff)                      :: mold, dd, dw, n0, nd1, nw1
-
-    if (gps_roNFlavour == 0) then
-      md = gps_p_md
-      mw = gps_p_mw
-      wa = gps_p_wa
-      wb = gps_p_wb
-      delta = 0.6077686814144_dp
-      q1 =  222.682_dp
-      q2 =    0.069_dp
-      q3 = 6701.605_dp
-      q4 = 6385.886_dp
-    else
-      ym2k = gps_roYear - 2000._dp
-      md = 28.96496_dp +    1.30d-5*ym2k + 4.41d-8 * ym2k*ym2k
-      mw = 18.01525_dp
-      wa = md/mw
-      wb = (md-mw)/mw
-      delta = wb
-      q1 =  222.654_dp + 0.000259_dp*ym2k + 2.24d-6 * ym2k*ym2k
-      q2 =    0.097_dp
-      q3 = 6703.497_dp
-      q4 = 6393.484_dp
-    end if
-
-    prf%ngpslev = ngpslev
-    prf%rLat    = rLat
-    prf%rLon    = rLon
-    prf%rAzm    = rAzm
-    prf%rMT     = rMT
-    prf%Rad     = Rad
-    prf%geoid   = geoid
-    call phf_gpsRadii(rLat, prf%RadN, prf%RadM)
-
-    !
-    ! Fill pressure placeholders:
-    !
-    prf%P0%Var                                   = 0.01_dp*rP0
-    prf%P0%DVar                                  = 0._dp
-    prf%P0%DVar(4*ngpslev)                       = 0.01_dp
-    do levIndex = 1, ngpslev
-      prf%pst(levIndex)%Var                      = 0.01_dp*rPP(levIndex)
-      prf%pst(levIndex)%DVar                     = 0._dp
-      prf%pst(levIndex)%DVar(3*ngpslev+levIndex) = 0.01_dp
-    end do
-
-    !
-    ! Fill temperature placeholders:
-    !
-    do levIndex = 1, ngpslev
-      prf%tst(levIndex)%Var                      = rTT(levIndex)+MPC_K_C_DEGREE_OFFSET_R8
-      prf%tst(levIndex)%DVar                     = 0._dp
-      prf%tst(levIndex)%DVar(levIndex)           = 1._dp
-    end do
-
-    !
-    ! Fill moisture placeholders:
-    !
-    do levIndex = 1, ngpslev
-      prf%qst(levIndex)%Var                      = rHU(levIndex)
-      prf%qst(levIndex)%DVar                     = 0._dp
-      prf%qst(levIndex)%DVar(ngpslev+levIndex)   = 1._dp
-    end do
-
-    !
-    ! Fill altitude placeholders:
-    !
-    if (gps_roEotvos) then
-      call gpsro_Eotvos_dH(ngpslev, rLat, rALT, rUU, rVV, rALT_E)
-    else
-      rALT_E(1:ngpslev) = rALT(1:ngpslev)
-    end if
-    do levIndex = 1, ngpslev
-      prf%gst(levIndex)%Var                      = rALT_E(levIndex)
-      prf%gst(levIndex)%DVar                     = 0._dp
-      prf%gst(levIndex)%DVar(2*ngpslev+levIndex) = 1._dp
-    end do
-
-    ! Compressibility:
-    do levIndex = 1, ngpslev
-      cmp(levIndex)= gps_compressibility(prf%pst(levIndex), prf%tst(levIndex), prf%qst(levIndex))
-    end do
-
-    ! Refractivity:
-    do levIndex = 1, ngpslev
-      p  = prf%pst(levIndex)
-      t  = prf%tst(levIndex)
-      q  = prf%qst(levIndex)
-      x  = wa*q/(1._dp+wb*q)
-      ! Densities (molar, total, dry, water vapor):
-      mold  = p/t * (100._dp/(p_R*cmp(levIndex)))                            ! p in hPa
-      dd = mold * (1._dp-x) * (md/1000._dp)
-      dw = mold * x         * (mw/1000._dp)
-      ! Aparicio (2011) expression
-      tr = MPC_K_C_DEGREE_OFFSET_R8/t-1._dp
-      nd1= (q1+q2*tr) * dd
-      nw1= (q3+q4*tr) * dw
-      n0 = (nd1+nw1)
-      prf%rst(levIndex) = n0*(1._dp+(1.e-6_dp/6._dp)*n0)
-    end do
-
-    ! Midpoint refractivity between layers (2 to ngpslev)
-    do levIndex = 2, ngpslev
-      p  = exp( 0.5_dp*( log(prf%pst(levIndex-1))+log(prf%pst(levIndex)) ) )
-      t  =      0.5_dp*(     prf%tst(levIndex-1) +    prf%tst(levIndex))
-      q  = exp( 0.5_dp*( log(prf%qst(levIndex-1))+log(prf%qst(levIndex)) ) )
-      x  = wa*q/(1._dp+wb*q)
-
-      ! Densities (molar, total, dry, water vapor):
-      mold  = p/t * (100._dp/(p_R*0.5_dp*(cmp(levIndex-1)+cmp(levIndex))))   ! p in hPa
-      dd = mold * (1._dp-x) * (md/1000._dp)
-      dw = mold * x         * (mw/1000._dp)
-      ! Aparicio (2011) expression
-      tr = MPC_K_C_DEGREE_OFFSET_R8/t-1._dp
-      nd1= (q1+q2*tr) * dd
-      nw1= (q3+q4*tr) * dw
-      n0 = (nd1+nw1)
-      prf%lrmd(levIndex) = log(n0*(1._dp+(1.e-6_dp/6._dp)*n0))
-    end do
-    prf%lrmd(1) = prf%lrmd(2)+log(prf%pst(1))-log(prf%pst(2))
-
-    !
     ! Virtual temperature
     !
     do levIndex = 1, ngpslev
@@ -1167,45 +306,49 @@ module gps_mod
       !
       ! Virtual temperature (K) corrected for compressibility
       !
-      tv = (1._dp+delta*q) * t * cmp(levIndex)
-      prf%vst(levIndex) = tv
+      tv(levIndex) = (1._dp+delta*q) * t * cmp(levIndex)
+      prf%vst(levIndex) = tv(levIndex)
     end do
-  end subroutine gps_struct1sw_v2
 
-  !--------------------------------------------------------------------------
-  ! gps_compressibility
-  !--------------------------------------------------------------------------
-  pure function gps_compressibility(p, t, q)
-    ! :Purpose: Air compressibility factor, as a function of p, t, q
-    implicit none
+    if (.not. present(ALT_opt)) then
 
-    ! Arguments:
-    type(gps_diff)     , intent(in)     :: p
-    type(gps_diff)     , intent(in)     :: t
-    type(gps_diff)     , intent(in)     :: q
-    ! Result:
-    type(gps_diff)                      :: gps_compressibility
+      !
+      ! Hydrostatic equation
+      !
+      do levIndex = 1, ngpslev
+        ! Log(P)
+        p = prf%pst(levIndex)
+        xi(levIndex) = log(p)
+      end do
 
-    ! Locals:
-    real(dp)           , parameter      :: a0 = 1.58123e-6_dp
-    real(dp)           , parameter      :: a1 =-2.9331e-8_dp
-    real(dp)           , parameter      :: a2 = 1.1043e-10_dp
-    real(dp)           , parameter      :: b0 = 5.707e-6_dp
-    real(dp)           , parameter      :: b1 =-2.051e-8_dp
-    real(dp)           , parameter      :: c0 = 1.9898e-4_dp
-    real(dp)           , parameter      :: c1 =-2.376e-6_dp
-    real(dp)           , parameter      :: d  = 1.83e-11_dp
-    real(dp)           , parameter      :: e  =-0.765e-8_dp
-    type(gps_diff)                      :: x, tc, pt, tc2, x2
+      sLat=sin(rLat)
+      cLat=cos(rLat)
+      dx  = xi(ngpslev)-log(prf%P0)
+      Rgh = phf_gravitysrf(sLat)
+      z   = (-p_Rd/Rgh) * tv(ngpslev) * dx
+      prf%gst(ngpslev) = rMT + z
+      do levIndex = ngpslev-1, 1, -1
+        dx = xi(levIndex)-xi(levIndex+1)
+        tvm = 0.5_dp*(tv(levIndex)+tv(levIndex+1))
+        !
+        ! Gravity acceleration (includes 2nd-order Eotvos effect)
+        !
+        h0  = prf%gst(levIndex+1)%Var
+        Eot = 2*ec_wgs_OmegaPrime*cLat*rUU(levIndex)
+        Eot2= (rUU(levIndex)**2+rVV(levIndex)**2)/ec_wgs_a
+        Rgh = phf_gravityalt(sLat, h0)-Eot-Eot2
+        dh  = (-p_Rd/Rgh) * tvm%Var * dx%Var
+        Rgh = phf_gravityalt(sLat, h0+0.5_dp*dh)-Eot-Eot2
+        !
+        ! Height increment
+        !
+        z   = (-p_Rd/Rgh) * tvm * dx
+        prf%gst(levIndex) = prf%gst(levIndex+1) + z
+      end do
 
-    x  = gps_p_wa*q/(1._dp+gps_p_wb*q)
-    ! Estimate, from CIPM, Picard (2008)
-    tc = t-MPC_K_C_DEGREE_OFFSET_R8
-    pt = 1.e2_dp*p/t
-    tc2= tc*tc
-    x2 = x*x
-    gps_compressibility = 1._dp-pt*(a0+a1*tc+a2*tc2+(b0+b1*tc)*x+(c0+c1*tc)*x2)+pt*pt*(d+e*x2)
-  end function gps_compressibility
+    end if
+
+  end subroutine gps_structgpsro
 
   !--------------------------------------------------------------------------
   ! gpsro_Eotvos_dH
@@ -1243,184 +386,8 @@ module gps_mod
   !--------------------------------------------------------------------------
   ! gps_structztd
   !--------------------------------------------------------------------------
-  subroutine gps_structztd(ngpslev, rLat, rLon, rMT, rP0, rPP, rDP, rTT, rHU, lBevis, &
-                           refopt, prf)
-    !
-    ! :Purpose: This subroutine fills GPS profiles of type gps_profilezd (for ZTD
-    !           operator)
-    !
-    ! :Arguments:
-    !     :refopt:
-    !               =1 --> use conventional expression for refractivity N
-    !
-    !               =2 --> use new Aparicio & Laroche refractivity N
-    implicit none
-
-    ! Arguments:
-    integer(i4)        , intent(in)     :: ngpslev          ! number of profile levels
-    real(dp)           , intent(in)     :: rLat             ! radians
-    real(dp)           , intent(in)     :: rLon             ! radians
-    real(dp)           , intent(in)     :: rMT              ! height (ASL) of model surface (m)
-    real(dp)           , intent(in)     :: rP0              ! surface pressure (Pa)
-    real(dp)           , intent(in)     :: rPP (ngpssize)   ! pressure P at each level (Pa)
-    real(dp)           , intent(in)     :: rDP (ngpssize)   ! dP/dP0 at each level (Pa/Pa)
-    real(dp)           , intent(in)     :: rTT (ngpssize)   ! temperature T at each level (C)
-    real(dp)           , intent(in)     :: rHU (ngpssize)   ! q at each level
-    logical            , intent(in)     :: lBevis           ! determines refractivity constants to use (Bevis or Rueger)
-    integer(i4)        , intent(in)     :: refopt
-    type(gps_profilezd), intent(out)    :: prf
-
-    ! Locals:
-    ! ******** PARAMETERS *************
-    real(dp)           , parameter      :: delta = 0.6077686814144_dp
-    real(dp)           , parameter      :: eps   = 0.6219800221014_dp
-    ! Reuger (2002) refractivity constants (MKS units)
-    real(dp)           , parameter      :: k1r = 0.776890_dp
-    real(dp)           , parameter      :: k2r = 0.712952_dp
-    real(dp)           , parameter      :: k3r = 3754.63_dp
-    ! Bevis (1994) refractivity constants (MKS units)
-    real(dp)           , parameter      :: k1b = 0.776000_dp
-    real(dp)           , parameter      :: k2b = 0.704000_dp
-    real(dp)           , parameter      :: k3b = 3739.000_dp
-    ! ******** VARIABLES *************
-    type(gps_diff)                      :: tr
-    type(gps_diff)                      :: mold, dd, dw, dx, n0, nd1, nw1
-    integer(i4)                         :: levIndex
-    real(dp)                            :: k1, k2, k3, k2p
-    real(dp)                            :: h0, dh, Rgh, sLat, ptop
-    type(gps_diff)                      :: p, t, q, x, na, tvm, z
-    type(gps_diff)                      :: xi(ngpssize), tv(ngpssize), cmp(ngpssize), N(ngpssize)
-
-    prf%ngpslev = ngpslev
-    prf%rLat    = rLat
-    prf%rLon    = rLon
-    prf%rMT     = rMT
-    prf%bpst    = .false.
-
-    ! Fill pressure (P) placeholders (Pa):
-    prf%P0%Var               = rP0
-    prf%P0%DVar              = 0._dp
-    prf%P0%DVar(2*ngpslev+1) = 1._dp
-    do levIndex = 1, ngpslev
-      prf%pst(levIndex)%Var                    = rPP(levIndex)
-      prf%pst(levIndex)%DVar                   = 0._dp
-      prf%pst(levIndex)%DVar(2*ngpslev+1)      = rDP(levIndex)
-    end do
-    ! Pressure at model top (Pa)
-    ptop = rPP(1)
-    prf%bpst = .true.
-
-    ! Fill temperature (T) placeholders (C--> K):
-    do levIndex = 1, ngpslev
-      prf%tst(levIndex)%Var                    = rTT(levIndex)+MPC_K_C_DEGREE_OFFSET_R8
-      prf%tst(levIndex)%DVar                   = 0._dp
-      prf%tst(levIndex)%DVar(levIndex)         = 1._dp
-    end do
-
-    ! Fill moisture (Q) placeholders (kg/kg):
-    do levIndex = 1, ngpslev
-      prf%qst(levIndex)%Var                    = rHU(levIndex)
-      prf%qst(levIndex)%DVar                   = 0._dp
-      prf%qst(levIndex)%DVar(ngpslev+levIndex) = 1._dp
-    end do
-
-    if ( refopt == 2 ) then  ! use Aparicio & Laroche refractivity
-      ! Compressibility:
-      do levIndex = 1, ngpslev
-        cmp(levIndex)= gps_compressibility(prf%pst(levIndex), prf%tst(levIndex), prf%qst(levIndex))
-      end do
-
-      ! Refractivity:
-      do levIndex = 1, ngpslev
-        p  = prf%pst(levIndex)
-        t  = prf%tst(levIndex)
-        q  = prf%qst(levIndex)
-        x  = gps_p_wa*q/(1._dp+gps_p_wb*q)
-
-        ! Densities (molar, total, dry, water vapor):
-        mold  = p/(p_R*t*cmp(levIndex))
-        dd = mold * (1._dp-x) * (gps_p_md/1000._dp)
-        dw = mold * x         * (gps_p_mw/1000._dp)
-
-        ! Aparicio (2011) expression
-        tr = MPC_K_C_DEGREE_OFFSET_R8/t-1._dp
-        nd1= ( 222.682_dp+   0.069_dp*tr) * dd
-        nw1= (6701.605_dp+6385.886_dp*tr) * dw
-        n0 = (nd1+nw1)
-        na = n0*(1._dp+1.e-6_dp*n0/6._dp)
-        N(levIndex) = na
-      end do
-    end if
-
-    ! Refractivity constants
-    if ( lBevis ) then
-      k1 = k1b
-      k2 = k2b
-      k3 = k3b
-    else
-      k1 = k1r
-      k2 = k2r
-      k3 = k3r
-    end if
-    k2p = k2-(eps*k1)
-
-    ! Virtual temperature Tv and log(P) profiles
-    do levIndex = 1, ngpslev
-      p = prf%pst(levIndex)
-      t = prf%tst(levIndex)
-      q = prf%qst(levIndex)
-      xi(levIndex) = log(p)
-      tv(levIndex) = (1._dp+delta*q) * t
-    end do
-
-    ! Geometric height (m) profile from lowest model level to top  --> prf%gst
-    sLat = sin(rLat)
-    dx  = xi(ngpslev)-log(prf%P0)
-    Rgh = phf_gravitysrf(sLat)
-    z   = (-p_Rd/Rgh) * tv(ngpslev) * dx
-    prf%gst(ngpslev) = rMT + z
-    do levIndex = ngpslev-1, 1, -1
-      dx = xi(levIndex)-xi(levIndex+1)
-      tvm = 0.5_dp*(tv(levIndex)+tv(levIndex+1))
-
-      ! Gravity acceleration
-      h0  = prf%gst(levIndex+1)%Var
-      Rgh = phf_gravityalt(sLat, h0)
-      dh  = (-p_Rd/Rgh) * tvm%Var * dx%Var
-      Rgh = phf_gravityalt(sLat, h0+0.5_dp*dh)
-
-      ! Height increment (m)
-      z   = (-p_Rd/Rgh) * tvm * dx
-      prf%gst(levIndex) = prf%gst(levIndex+1) + z
-    end do
-
-    ! Profile of dZTD/dp --> prf%rst
-    do levIndex = 1, ngpslev
-      p  = prf%pst(levIndex)
-      t  = prf%tst(levIndex)
-      q  = prf%qst(levIndex)
-      if ( refopt == 1 ) then
-        na = (k1/tv(levIndex)) + (k2p*(q/(eps*t))) + (k3*(q/(eps*t**2)))
-      else
-        na = N(levIndex) / p
-      end if
-      prf%rst(levIndex) = 1.e-6_dp * na * (p_Rd*tv(levIndex))/phf_gravityalt(sLat, prf%gst(levIndex)%Var)
-    end do
-
-    ! ZTD (m) profile from model top down to lowest model level --> prf%ztd
-    prf%ztd(1) = 1.e-6_dp * ((k1*p_Rd*ptop)/(phf_gravityalt(sLat, prf%gst(1)%Var)))
-    do levIndex = 2, ngpslev
-      ! ZTD increment = Avg(dZTD/dP) * delta_P
-      z = ((prf%rst(levIndex-1) + prf%rst(levIndex))/2._dp) * (prf%pst(levIndex)-prf%pst(levIndex-1))
-      prf%ztd(levIndex) = prf%ztd(levIndex-1) + z
-    end do
-  end subroutine gps_structztd
-
-  !--------------------------------------------------------------------------
-  ! gps_structztd_v2
-  !--------------------------------------------------------------------------
-  subroutine gps_structztd_v2(ngpslev, rLat, rLon, rMT, rP0, rPP, rTT, rHU, rALT,   &
-                              lBevis, refopt, prf)
+  subroutine gps_structztd(ngpslev, rLat, rMT, rP0, rPP, rTT, rHU, rALT,   &
+                           lBevis, refopt, prf)
     !
     ! :Purpose: This subroutine fills GPS profiles of type gps_profilezd (for ZTD
     !           operator)
@@ -1434,7 +401,6 @@ module gps_mod
     ! Arguments:
     integer(i4)        , intent(in)     :: ngpslev          ! number of profile levels
     real(dp)           , intent(in)     :: rLat             ! radians
-    real(dp)           , intent(in)     :: rLon             ! radians
     real(dp)           , intent(in)     :: rMT              ! height (ASL) of model surface (m)
     real(dp)           , intent(in)     :: rP0              ! surface pressure (Pa)
     real(dp)           , intent(in)     :: rPP (ngpssize)   ! pressure P at each level (Pa)
@@ -1458,19 +424,17 @@ module gps_mod
     real(dp)           , parameter      :: k2b = 0.704000_dp
     real(dp)           , parameter      :: k3b = 3739.000_dp
     ! ******** VARIABLES *************
-    type(gps_diff)                      :: tr
-    type(gps_diff)                      :: mold, dd, dw, n0, nd1, nw1
+    type(struct_mdl)                    :: tr
+    type(struct_mdl)                    :: mold, dd, dw, n0, nd1, nw1
     integer(i4)                         :: levIndex
     real(dp)                            :: k1, k2, k3, k2p
     real(dp)                            :: sLat, ptop
-    type(gps_diff)                      :: p, t, q, x, na, z
-    type(gps_diff)                      :: tv(ngpssize), cmp(ngpssize), N(ngpssize)
+    type(struct_mdl)                    :: p, t, q, x, na, z
+    type(struct_mdl)                    :: tv(ngpssize), cmp(ngpssize), N(ngpssize)
 
     prf%ngpslev = ngpslev
     prf%rLat    = rLat
-    prf%rLon    = rLon
     prf%rMT     = rMT
-    prf%bpst    = .false.
     !
     ! Fill pressure (P) placeholders (Pa):
     !
@@ -1484,7 +448,6 @@ module gps_mod
     end do
     ! Pressure at model top (Pa)
     ptop = rPP(1)
-    prf%bpst = .true.
     !
     ! Fill temperature (T) placeholders (C--> K):
     !
@@ -1515,7 +478,7 @@ module gps_mod
     if ( refopt == 2 ) then  ! use Aparicio & Laroche refractivity
       ! Compressibility:
       do levIndex = 1, ngpslev
-        cmp(levIndex)= gps_compressibility(prf%pst(levIndex), prf%tst(levIndex), prf%qst(levIndex))
+        cmp(levIndex)= phf_compressibility(100.0d0*prf%pst(levIndex), prf%tst(levIndex), prf%qst(levIndex))
       end do
 
       ! Refractivity:
@@ -1523,12 +486,12 @@ module gps_mod
         p  = prf%pst(levIndex)
         t  = prf%tst(levIndex)
         q  = prf%qst(levIndex)
-        x  = gps_p_wa*q/(1._dp+gps_p_wb*q)
+        x  = MPC_gps_p_wa*q/(1._dp+MPC_gps_p_wb*q)
 
         ! Densities (molar, total, dry, water vapor):
         mold  = p/(p_R*t*cmp(levIndex))
-        dd = mold * (1._dp-x) * (gps_p_md/1000._dp)
-        dw = mold * x         * (gps_p_mw/1000._dp)
+        dd = mold * (1._dp-x) * (MPC_gps_p_md/1000._dp)
+        dw = mold * x         * (MPC_gps_p_mw/1000._dp)
         ! Aparicio (2011) expression
         tr = MPC_K_C_DEGREE_OFFSET_R8/t-1._dp
         nd1= ( 222.682_dp+   0.069_dp*tr) * dd
@@ -1584,7 +547,7 @@ module gps_mod
       z = ((prf%rst(levIndex-1) + prf%rst(levIndex))/2._dp) * (prf%pst(levIndex)-prf%pst(levIndex-1))
       prf%ztd(levIndex) = prf%ztd(levIndex-1) + z
     end do
-  end subroutine gps_structztd_v2
+  end subroutine gps_structztd
 
   !--------------------------------------------------------------------------
   ! gps_refopv
@@ -1599,16 +562,16 @@ module gps_mod
     real(dp)           , intent(in)     :: hv(:)     ! an array of height values
     integer(i4)        , intent(in)     :: nval      ! number of values in the array
     type(gps_profile)  , intent(in)     :: prf       ! local profile
-    type(gps_diff)     , intent(out)    :: refopv(:) ! an array of refractivity values (with derivatives)
+    type(struct_mdl)   , intent(out)    :: refopv(:) ! an array of refractivity values (with derivatives)
 
     ! Locals:
     integer(i4)                         :: iSize, iObsIndex, ngpslev
     integer(i4)                         :: levIndex, jloc
     real(dp)                            :: h
-    type(gps_diff)                      :: dz
-    type(gps_diff)                      :: dzm
-    type(gps_diff)                      :: dzp
-    type(gps_diff)                      :: m, dt, tav2
+    type(struct_mdl)                    :: dz
+    type(struct_mdl)                    :: dzm
+    type(struct_mdl)                    :: dzp
+    type(struct_mdl)                    :: m, dt, tav2
 
     ngpslev=prf%ngpslev
     iSize = size(hv)
@@ -1680,17 +643,17 @@ module gps_mod
 
     ! Arguments:
     type(gps_profile)  , intent(in)     :: prf       ! local profile
-    type(gps_diff)     , intent(out)    :: pwst      ! the PWV (with derivatives)
+    type(struct_mdl)   , intent(out)    :: pwst      ! the PWV (with derivatives)
 
     ! Locals:
     integer(i4)                         :: levIndex, ngpslev
     real(dp)                            :: mw, wa, wb
-    type(gps_diff)                      :: p, t, q, cmp, x, mold, dw(ngpssize)
-    type(gps_diff)                      :: tcwv1, tcwv2, gp, gm, dwp, dwm, k
+    type(struct_mdl)                    :: p, t, q, cmp, x, mold, dw(ngpssize)
+    type(struct_mdl)                    :: tcwv1, tcwv2, gp, gm, dwp, dwm, k
 
-    mw = gps_p_mw
-    wa = gps_p_wa
-    wb = gps_p_wb
+    mw = MPC_gps_p_mw
+    wa = MPC_gps_p_wa
+    wb = MPC_gps_p_wb
     ngpslev=prf%ngpslev
 
     ! Vertical integral
@@ -1700,7 +663,7 @@ module gps_mod
       t  = prf%tst(levIndex)
       q  = prf%qst(levIndex)
       ! Densities (molar, water vapor):
-      cmp= gps_compressibility(p, t, q)
+      cmp= phf_compressibility(100.0d0*p, t, q)
       x  = wa*q/(1._dp+wb*q)
       mold  = p/t * (100._dp/(p_R*cmp))               ! p in hPa
       dw(levIndex) = mold * x         * (mw/1000._dp)
@@ -1744,7 +707,7 @@ module gps_mod
     type(gps_profilezd), intent(in)     :: prf   ! local model profile (type gps_profilezd)
     logical            , intent(in)     :: lBevis! true/false --> use Bevis instead of Rueger k values
     real(dp)           , intent(in)     :: dzmin
-    type(gps_diff)     , intent(out)    :: ZTDopv! ZTD (m) at height of observation (with derivatives)
+    type(struct_mdl)   , intent(out)    :: ZTDopv! ZTD (m) at height of observation (with derivatives)
     real(dp)           , intent(out)    :: rPobs ! Pressure (Pa) at height of observation
     integer(i4)        , intent(in)     :: mode
 
@@ -1754,11 +717,11 @@ module gps_mod
     real(dp)                            :: h, x, lat, sLat, dh
     real(dp)                            :: k1, k2, k3, k2p
     real(dp)                            :: zcon, zcon1, zconh, zfph, zconw
-    type(gps_diff)                      :: dz, tvsfc, tobs, qobs, tvobs, naobs, Pobs
-    type(gps_diff)                      :: dztddp, dztddpm
-    type(gps_diff)                      :: zhd, tbar, qbar, qtterm, zsum, ztmobs, zqmobs
-    type(gps_diff)                      :: zpbar, ztbar, zqbar, zrmean, zwd
-    type(gps_diff)                      :: dzm, dzp
+    type(struct_mdl)                    :: dz, tvsfc, tobs, qobs, tvobs, naobs, Pobs
+    type(struct_mdl)                    :: dztddp, dztddpm
+    type(struct_mdl)                    :: zhd, tbar, qbar, qtterm, zsum, ztmobs, zqmobs
+    type(struct_mdl)                    :: zpbar, ztbar, zqbar, zrmean, zwd
+    type(struct_mdl)                    :: dzm, dzp
     real(dp)           , parameter      :: delta = 0.6077686814144_dp
     real(dp)           , parameter      :: eps   = 0.6219800221014_dp
     real(dp)           , parameter      :: kappa = (1.0_dp/eps)-1.0_dp
@@ -1931,7 +894,7 @@ module gps_mod
   !--------------------------------------------------------------------------
   ! gps_bndopv
   !--------------------------------------------------------------------------
-  pure subroutine gps_bndopv(impv, azmv, nval, prf, bstv)
+  pure subroutine gps_bndopv(impv, nval, prf, bstv)
     ! :Purpose: GPSRO Bending angle operator
     !
     ! :Note: The operator is loosely based on Fjeldbo 1971,
@@ -1940,20 +903,19 @@ module gps_mod
 
     ! Arguments:
     real(dp)           , intent(in)     :: impv(:)
-    real(dp)           , intent(in)     :: azmv(:)
     integer(i4)        , intent(in)     :: nval
     type(gps_profile)  , intent(in)     :: prf
-    type(gps_diff)     , intent(out)    :: bstv(:)
+    type(struct_mdl)   , intent(out)    :: bstv(:)
 
     ! Locals:
     integer(i4)                         :: levIndexObs, ngpslev, numLevels, levelHgh, levelLow, levIndexAnl
-    type(gps_diff)                      :: nu(ngpssize), lnu(ngpssize), n(ngpssize), z(ngpssize), dlnudz(ngpssize)
-    type(gps_diff)                      :: v(ngpssize), dtvdz(ngpssize), dzip, dsum, mvec(ngpssize), mvec1(ngpssize)
-    type(gps_diff)                      :: Ntp, alpha_top, kat, zk, lrmd0, drmd, kvec1(ngpssize)
-    real(dp)                            :: a, cazm, sazm, hi, bref, R
+    type(struct_mdl)                    :: nu(ngpssize), lnu(ngpssize), n(ngpssize), z(ngpssize), dlnudz(ngpssize)
+    type(struct_mdl)                    :: v(ngpssize), dtvdz(ngpssize), dzip, dsum, mvec(ngpssize), mvec1(ngpssize)
+    type(struct_mdl)                    :: Ntp, alpha_top, kat, zk, lrmd0, drmd, kvec1(ngpssize)
+    real(dp)                            :: a, hi, bref, R
     integer(i4)                         :: imin, imax
-    type(gps_diff)                      :: sum4, zimd, zipd, Dim, num, nm, k, m, zmin, zmax, zma, D0, D1, D2, k1, m1
-    type(gps_diff)                      :: aI00, aI10, aI01, aI02
+    type(struct_mdl)                    :: sum4, zimd, zipd, Dim, num, nm, k, m, zmin, zmax, zma, D0, D1, D2, k1, m1
+    type(struct_mdl)                    :: aI00, aI10, aI01, aI02
     logical                             :: lTooHigh, lReflection
 
     ! Model levels
@@ -2007,8 +969,6 @@ module gps_mod
       a  = impv(levIndexObs)
       hi = a-R
       bref = 0.03_dp*exp(-hi/6500._dp)
-      cazm = cos(azmv(levIndexObs))
-      sazm = sin(azmv(levIndexObs))
       !find model levels that bracket the observation (1 is the highest level)
       levelHgh = 1
       levelLow = 2
@@ -2098,9 +1058,9 @@ module gps_mod
     ! :Purpose: Integral for the bending evaluation
     implicit none
     real(dp)           , intent(in)     :: a
-    type(gps_diff)     , intent(in)     :: z2
+    type(struct_mdl)   , intent(in)     :: z2
 
-    type(gps_diff)                      :: Integral_I00_a
+    type(struct_mdl)                    :: Integral_I00_a
 
     Integral_I00_a = 2 * sqrt(z2-a)
   end function Integral_I00_a
@@ -2112,9 +1072,9 @@ module gps_mod
     ! :Purpose: Integral for the bending evaluation
     implicit none
     real(dp)           , intent(in)     :: a
-    type(gps_diff)     , intent(in)     :: z1, z2
+    type(struct_mdl)   , intent(in)     :: z1, z2
 
-    type(gps_diff)                      :: Integral_I00_b
+    type(struct_mdl)                    :: Integral_I00_b
 
     Integral_I00_b = 2 * (sqrt(z2-a) - sqrt(z1-a))
   end function Integral_I00_b
@@ -2126,9 +1086,9 @@ module gps_mod
     ! :Purpose: Integral for the bending evaluation
     implicit none
     real(dp)           , intent(in)     :: a
-    type(gps_diff)     , intent(in)     :: z2
+    type(struct_mdl)   , intent(in)     :: z2
 
-    type(gps_diff)                      :: Integral_I10_a
+    type(struct_mdl)                    :: Integral_I10_a
 
     Integral_I10_a = (2._dp/3._dp) * (z2-a)**1.5_dp
   end function Integral_I10_a
@@ -2140,9 +1100,9 @@ module gps_mod
     ! :Purpose: Integral for the bending evaluation
     implicit none
     real(dp)           , intent(in)     :: a
-    type(gps_diff)     , intent(in)     :: z1, z2
+    type(struct_mdl)   , intent(in)     :: z1, z2
 
-    type(gps_diff)                      :: Integral_I10_b
+    type(struct_mdl)                    :: Integral_I10_b
 
     Integral_I10_b = (2._dp/3._dp) * ((z2-a)**1.5_dp - (z1-a)**1.5_dp)
   end function Integral_I10_b
@@ -2153,9 +1113,9 @@ module gps_mod
   pure function Integral_I01_a(a, z2)
     implicit none
     real(dp)           , intent(in)     :: a
-    type(gps_diff)     , intent(in)     :: z2
+    type(struct_mdl)   , intent(in)     :: z2
 
-    type(gps_diff)                      :: Integral_I01_a
+    type(struct_mdl)                    :: Integral_I01_a
 
     Integral_I01_a = (2._dp/3._dp) * (z2-a)**1.5_dp
   end function Integral_I01_a
@@ -2167,9 +1127,9 @@ module gps_mod
     ! :Purpose: Integral for the bending evaluation
     implicit none
     real(dp)           , intent(in)     :: a
-    type(gps_diff)     , intent(in)     :: z1, z2
+    type(struct_mdl)   , intent(in)     :: z1, z2
 
-    type(gps_diff)                      :: Integral_I01_b
+    type(struct_mdl)                    :: Integral_I01_b
 
     Integral_I01_b = (2._dp/3._dp) * ( sqrt(z2-a) * (2*a+z2-3*z1) - sqrt(z1-a) * (2*a-2*z1) )
   end function Integral_I01_b
@@ -2181,9 +1141,9 @@ module gps_mod
     ! :Purpose: Integral for the bending evaluation
     implicit none
     real(dp)           , intent(in)     :: a
-    type(gps_diff)     , intent(in)     :: z2
+    type(struct_mdl)   , intent(in)     :: z2
 
-    type(gps_diff)                      :: Integral_I02_a
+    type(struct_mdl)                    :: Integral_I02_a
 
     Integral_I02_a = (2._dp/5._dp) * (z2-a)**2.5_dp
   end function Integral_I02_a
@@ -2195,9 +1155,9 @@ module gps_mod
     ! :Purpose: Integral for the bending evaluation
     implicit none
     real(dp)           , intent(in)     :: a
-    type(gps_diff)     , intent(in)     :: z1, z2
+    type(struct_mdl)   , intent(in)     :: z1, z2
 
-    type(gps_diff)                      :: Integral_I02_b
+    type(struct_mdl)                    :: Integral_I02_b
 
     Integral_I02_b = (2._dp/15._dp) * ( sqrt(z2-a) * (8*a*a+4*a*(z2-5*z1)+3*z2*z2-10*z1*z2+15*z1*z1) - sqrt(z1-a) * (8*a*a-16*a*z1+8*z1*z1) )
   end function Integral_I02_b

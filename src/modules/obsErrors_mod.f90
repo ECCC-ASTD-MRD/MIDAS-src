@@ -16,6 +16,7 @@ module obsErrors_mod
   use earthConstants_mod
   use physicsFunctions_mod
   use gps_mod
+  use multiDual_mod
   use horizontalCoord_mod
   use verticalCoord_mod
   use columnData_mod
@@ -3076,7 +3077,6 @@ contains
     integer headerIndex, IDATYP, bodyIndex, iProfile, varNum
     REAL(8) zLat, Lat, sLat
     REAL(8) zLon, Lon
-    REAL(8) zAzm
     REAL(8), allocatable :: ZPP(:)
     REAL(8), allocatable :: ZTT(:)
     REAL(8), allocatable :: ZHU(:)
@@ -3089,10 +3089,10 @@ contains
     integer JL, isat, JH, NGPSLEV, NWNDLEV
     LOGICAL  ASSIM, L1, L2, L3
     integer NH, NH1
-    TYPE(GPS_PROFILE)           :: prf
-    REAL(8)       , allocatable :: H   (:),AZMV(:)
-    REAL(8)       , allocatable :: ZOBS(:),ZREF(:),ZOFF(:),ZERR(:), ZMHX(:)
-    TYPE(GPS_DIFF), allocatable :: RSTV(:)
+    TYPE(GPS_PROFILE)             :: prf
+    REAL(8)         , allocatable :: H   (:)
+    REAL(8)         , allocatable :: ZOBS(:),ZREF(:),ZOFF(:),ZERR(:), ZMHX(:)
+    TYPE(STRUCT_MDL), allocatable :: RSTV(:)
 
     if (.not. beSilent) write(*,*)'ENTER SETERRGPSRO'
     !
@@ -3109,7 +3109,6 @@ contains
     allocate(ZVV (NGPSLEV))
     !
     allocate(H    (gps_RO_MAXPRFSIZE))
-    allocate(AZMV (gps_RO_MAXPRFSIZE))
     allocate(ZOBS (gps_RO_MAXPRFSIZE))
     allocate(ZREF (gps_RO_MAXPRFSIZE))
     allocate(ZOFF (gps_RO_MAXPRFSIZE))
@@ -3155,7 +3154,6 @@ contains
           isat = obs_headElem_i(obsSpaceData,OBS_SAT,headerIndex)
           Rad  = obs_headElem_r(obsSpaceData,OBS_TRAD,headerIndex)
           Geo  = obs_headElem_r(obsSpaceData,OBS_GEOI,headerIndex)
-          zAzm = obs_headElem_r(obsSpaceData,OBS_AZA,headerIndex) / MPC_DEGREES_PER_RADIAN_R8
           zMT  = col_getHeight(columnTrlOnTrlLev,0,headerIndex,'SF')
              !
              !     *        Profile at the observation location:
@@ -3200,7 +3198,7 @@ contains
              !
              !     *        GPS profile structure:
              !
-          call gps_struct1sw_v2(ngpslev,zLat,zLon,zAzm,zMT,Rad,geo,zP0,zPP,zTT,zHU,zUU,zVV,zHeight,prf)
+          call gps_structgpsro(prf,ngpslev,zLat,zMT,Rad,geo,zP0,zPP,zTT,zHU,zUU,zVV,alt_opt=zHeight)
              !
              !     *        Prepare the vector of all the observations:
              !
@@ -3216,7 +3214,6 @@ contains
             IF (obs_bodyElem_i(obsSpaceData, OBS_ASS, bodyIndex) == obs_assimilated) then
               NH1      = NH1 + 1
               H(NH1)   = obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex)
-              AZMV(NH1)= zAzm
               ZOBS(NH1)= obs_bodyElem_r(obsSpaceData, OBS_VAR, bodyIndex)
                    !     *              Reference value:
               IF (varNum == bufr_nebd) then
@@ -3230,9 +3227,9 @@ contains
              !     *        Apply the observation operator:
              !
           if (varNum == bufr_nebd) then
-            call gps_bndopv(h(1:nh)-dR(1:nh), azmv, nh, prf, rstv)
+            call gps_bndopv(h(1:nh)-dR(1:nh), nh, prf, rstv)
           else
-            call gps_refopv(h(1:nh)-dR(1:nh),       nh, prf, rstv)
+            call gps_refopv(h(1:nh)-dR(1:nh), nh, prf, rstv)
           end if
              !
              !     *        Perform the (H(x)-Y)/R operation:
@@ -3384,7 +3381,6 @@ contains
     deallocate(ZOFF)
     deallocate(ZREF)
     deallocate(ZOBS)
-    deallocate(AZMV)
     deallocate(H)
     deallocate(ZMHX)
 

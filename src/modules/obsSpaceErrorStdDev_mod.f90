@@ -23,6 +23,7 @@ module obsSpaceErrorStdDev_mod
   use bmatrixhi_mod
   use obsOperators_mod
   use gps_mod
+  use multiDual_mod
   use codtyp_mod
   use bCovarSetupChem_mod
   use timeCoord_mod
@@ -1346,7 +1347,6 @@ module obsSpaceErrorStdDev_mod
     INTEGER ISAT, JL
     REAL(8) zLat, Lat, sLat
     REAL(8) zLon, Lon
-    REAL(8) zAzm !, Azm
     REAL(8) Rad, Geo
     REAL(8), allocatable :: zPP(:)
     REAL(8), allocatable :: zDP(:)
@@ -1360,10 +1360,10 @@ module obsSpaceErrorStdDev_mod
     INTEGER JV, NGPSLEV, NWNDLEV
     LOGICAL  ASSIM, LFIRST, FIRSTHEADER
     INTEGER NH, NH1
-    REAL(8) DV (gps_ncvmx)
-    TYPE(GPS_PROFILE)           :: PRF
-    REAL(8)       , allocatable :: H   (:),AZMV(:)
-    TYPE(GPS_DIFF), allocatable :: RSTV(:)
+    REAL(8) DV (mdl_maxdim)
+    TYPE(GPS_PROFILE)             :: PRF
+    REAL(8)         , allocatable :: H   (:)
+    TYPE(STRUCT_MDL), allocatable :: RSTV(:)
     type(struct_vco), pointer  :: vco_anl
     real(8), dimension(:), pointer :: dPdPs
 
@@ -1392,7 +1392,6 @@ module obsSpaceErrorStdDev_mod
       ose_vRO_lJac2 = .False.
 
       allocate( H    (gps_RO_MAXPRFSIZE) )
-      allocate( AZMV (gps_RO_MAXPRFSIZE) )
       allocate( RSTV (gps_RO_MAXPRFSIZE) )
     endif
 
@@ -1444,11 +1443,9 @@ module obsSpaceErrorStdDev_mod
             ISAT = obs_headElem_i(lobsSpaceData,OBS_SAT,headerIndex)
             Rad  = obs_headElem_r(lobsSpaceData,OBS_TRAD,headerIndex)
             Geo  = obs_headElem_r(lobsSpaceData,OBS_GEOI,headerIndex)
-            zAzm = obs_headElem_r(lobsSpaceData,OBS_AZA,headerIndex) / MPC_DEGREES_PER_RADIAN_R8
             zMT  = col_getHeight(columnTrlOnAnlIncLev,NGPSLEV,headerIndex,'TH')
             Lat  = zLat * MPC_DEGREES_PER_RADIAN_R8
             Lon  = zLon * MPC_DEGREES_PER_RADIAN_R8
-            !Azm  = zAzm * MPC_DEGREES_PER_RADIAN_R8
             sLat = sin(zLat)
             zMT  = zMT * ec_rg / phf_gravitysrf(sLat)
             zP0  = col_getElem(columnTrlOnAnlIncLev,1,headerIndex,'P0')
@@ -1480,8 +1477,8 @@ module obsSpaceErrorStdDev_mod
 
             ! GPS profile structure:
 
-            call gps_struct1sw(ngpslev,zLat,zLon,zAzm,zMT,Rad,geo,zP0,zPP,zDP,zTT,zHU,zUU,zVV,prf)
-            !call gps_struct1sw_v2(ngpslev,zLat,zLon,zAzm,zMT,Rad,geo,zP0,zPP,zDP,zTT,zHU,zUU,zVV,zHT,prf)
+            call gps_structgpsro(prf,ngpslev,zLat,zMT,Rad,geo,zP0,zPP,zTT,zHU,zUU,zVV,DP_opt=zDP)
+            !call gps_structgpsro(prf,ngpslev,zLat,zMT,Rad,geo,zP0,zPP,zDP,zTT,zHU,zUU,zVV,alt_opt=zHT)
 
             ! Prepare the vector of all the observations:
 
@@ -1493,16 +1490,15 @@ module obsSpaceErrorStdDev_mod
               IF ( obs_bodyElem_i(lobsSpaceData,OBS_ASS,bodyIndex) == obs_assimilated ) THEN
                 NH1      = NH1 + 1
                 H(NH1)   = obs_bodyElem_r(lobsSpaceData,OBS_PPP,bodyIndex)
-                AZMV(NH1)= zAzm
               ENDIF
             ENDDO BODY_2
 
             ! Apply the observation operator:
 
             IF (varNum == bufr_nebd) THEN
-              call gps_bndopv(H(1:NH)-dR(1:NH), AZMV, NH, PRF, RSTV)
+              call gps_bndopv(H(1:NH)-dR(1:NH), NH, PRF, RSTV)
             ELSE
-              call gps_refopv(H(1:NH)-dR(1:NH),       NH, PRF, RSTV)
+              call gps_refopv(H(1:NH)-dR(1:NH), NH, PRF, RSTV)
             ENDIF
             DO NH1=1,NH
               ose_vRO_Jacobian2(iProfile, NH1, :) = RSTV(NH1)%DVAR(1:2*NGPSLEV+1)
@@ -1557,7 +1553,6 @@ module obsSpaceErrorStdDev_mod
 
     IF (LFIRST) THEN
       deallocate( RSTV )
-      deallocate( AZMV )
       deallocate( H    )
 
       deallocate(zVV)
@@ -1624,8 +1619,8 @@ module obsSpaceErrorStdDev_mod
     REAL(8) ZP0
     REAL(8) ZP0B, ZP0B_P
     REAL(8) ZMT, ZTOP, ZBOT
-    REAL(8) JAC(gps_ncvmx)
-    REAL(8) DX (gps_ncvmx)
+    REAL(8) JAC(mdl_maxdim)
+    REAL(8) DX (mdl_maxdim)
     REAL(8) ZLEV, ZTDOBS, ZPSMOD
     REAL(8) ZLSUM
     REAL(8) DELTAH_NL, DELTAH_TL
@@ -1641,7 +1636,7 @@ module obsSpaceErrorStdDev_mod
     character(len=obs_stnidLength) :: stnid
     CHARACTER(len=4) :: varLevel
     TYPE(GPS_PROFILEZD)    :: PRF, PRFP
-    TYPE(GPS_DIFF)         :: ZTDopv, ZTDopvP
+    TYPE(STRUCT_MDL)       :: ZTDopv, ZTDopvP
     real(8), dimension(:), pointer :: dPdPs
 
     IF (gps_gb_numZTD == 0) RETURN
@@ -1745,7 +1740,7 @@ module obsSpaceErrorStdDev_mod
             ZP0  = col_getElem(column,1,INDEX_HEADER,'P0')
             DX(3*NFLEV_T+1) = ZP0
             ZMT  = zHeight(NFLEV_T)
-            CALL gps_structztd_v2(NFLEV_T,Lat,Lon,ZMT,ZP0B,ZPP,ZTTB,ZHUB,zHeight,gps_gb_LBEVIS,gps_gb_IREFOPT,PRF)
+            CALL gps_structztd(NFLEV_T,Lat,ZMT,ZP0B,ZPP,ZTTB,ZHUB,zHeight,gps_gb_LBEVIS,gps_gb_IREFOPT,PRF)
             CALL gps_ztdopv(ZLEV,PRF,gps_gb_LBEVIS,ZDZMIN,ZTDopv,ZPSMOD,gps_gb_IZTDOP)
             JAC = ZTDopv%DVar
 
@@ -1880,8 +1875,8 @@ module obsSpaceErrorStdDev_mod
 
           ! Non-linear observation operator --> delta_H = H(x+delta_x) - H(x)
 
-          CALL gps_structztd_v2(NFLEV_T,Lat,Lon,ZMT,ZP0B,ZPP,ZTTB,ZQQB,zHeight,gps_gb_LBEVIS,gps_gb_IREFOPT,PRF)
-          CALL gps_structztd_v2(NFLEV_T,Lat,Lon,ZMT,ZP0B_P,ZPP_P,ZTTB_P,ZQQB_P,zHeight_P,gps_gb_LBEVIS,gps_gb_IREFOPT,PRFP)
+          CALL gps_structztd(NFLEV_T,Lat,ZMT,ZP0B,ZPP,ZTTB,ZQQB,zHeight,gps_gb_LBEVIS,gps_gb_IREFOPT,PRF)
+          CALL gps_structztd(NFLEV_T,Lat,ZMT,ZP0B_P,ZPP_P,ZTTB_P,ZQQB_P,zHeight_P,gps_gb_LBEVIS,gps_gb_IREFOPT,PRFP)
           CALL gps_ztdopv(ZLEV,PRF,gps_gb_LBEVIS,ZDZMIN,ZTDopv,ZPSMOD,gps_gb_IZTDOP)
           JAC  = ZTDopv%DVar
           ZTDM = ZTDopv%Var
