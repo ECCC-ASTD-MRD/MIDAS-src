@@ -46,7 +46,7 @@ module physicsFunctions_mod
   character(len=20) :: saturationCurve   ! saturationCurve must be one of 'Tetens_1930', 'Tetens_2018a', 'Tetens_2018'
 
   ! Private module variables (parameters) used by multiple functions
-  ! for computing the compressbility of air:
+  ! for computing the compressibility of air:
   real(8), parameter   :: cmp_a0 =  1.58123D-6
   real(8), parameter   :: cmp_a1 = -2.9331D-8
   real(8), parameter   :: cmp_a2 =  1.1043D-10

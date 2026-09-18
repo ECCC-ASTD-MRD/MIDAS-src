@@ -1,4 +1,3 @@
-
 module multiDual_mod
   ! MODULE multiDual_mod (prefix='mdl' category='8. Low-level utilities and constants')
   !
@@ -6,8 +5,6 @@ module multiDual_mod
   !           Originally this code was in gps_mod.
   !
   use mathPhysConstants_mod
-  use runtimeInfo_mod
-  use message_mod
 
   implicit none
   private
