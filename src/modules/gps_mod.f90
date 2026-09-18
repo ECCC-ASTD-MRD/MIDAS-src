@@ -96,37 +96,34 @@ module gps_mod
   real(dp)   , parameter :: p_Rd      = p_Avog*p_Boltz/(1.e-3_dp*MPC_gps_p_md)  ! per air mass
 
   type gps_profile
-    integer(i4)                         :: ngpslev
-    real(dp)                            :: rLat
-    real(dp)                            :: rMT
-    real(dp)                            :: Rad
-    real(dp)                            :: geoid
+    integer(i4)                         :: ngpslev        ! number of model/analysis levels
+    real(dp)                            :: rLat           ! latitude in radians
+    real(dp)                            :: rMT            ! height of the surface
+    real(dp)                            :: Rad            ! radius of Earth
+    real(dp)                            :: geoid          ! height of geoid
 
-    type(struct_mdl)                    :: P0
-
-    type(struct_mdl)                    :: pst (ngpssize)
-    type(struct_mdl)                    :: tst (ngpssize)
-    type(struct_mdl)                    :: qst (ngpssize)
-    type(struct_mdl)                    :: rst (ngpssize)
-    type(struct_mdl)                    :: gst (ngpssize)
-    type(struct_mdl)                    :: vst (ngpssize)
-    type(struct_mdl)                    :: lrmd(ngpssize)
+    type(struct_mdl)                    :: P0             ! surface pressure
+    type(struct_mdl)                    :: pst (ngpssize) ! 3D pressure
+    type(struct_mdl)                    :: tst (ngpssize) ! temperature
+    type(struct_mdl)                    :: qst (ngpssize) ! humidity
+    type(struct_mdl)                    :: rst (ngpssize) ! refractivity
+    type(struct_mdl)                    :: gst (ngpssize) ! height
+    type(struct_mdl)                    :: vst (ngpssize) ! virtual temperature
+    type(struct_mdl)                    :: lrmd(ngpssize) ! mid-point refractivity
   end type gps_profile
 
   type gps_profilezd
-    integer(i4)                         :: ngpslev
-    real(dp)                            :: rLat
-    real(dp)                            :: rMT
+    integer(i4)                         :: ngpslev        ! number of model/analysis levels
+    real(dp)                            :: rLat           ! latitude in radians
+    real(dp)                            :: rMT            ! height of the surface
 
-    type(struct_mdl)                    :: P0
-
-    type(struct_mdl)                    :: pst (ngpssize)
-    type(struct_mdl)                    :: tst (ngpssize)
-    type(struct_mdl)                    :: qst (ngpssize)
-    type(struct_mdl)                    :: rst (ngpssize)
-    type(struct_mdl)                    :: gst (ngpssize)
-    type(struct_mdl)                    :: ztd (ngpssize)
-    logical                             :: bpst
+    type(struct_mdl)                    :: P0             ! surface pressure
+    type(struct_mdl)                    :: pst (ngpssize) ! 3D pressure
+    type(struct_mdl)                    :: tst (ngpssize) ! temperature
+    type(struct_mdl)                    :: qst (ngpssize) ! humidity
+    type(struct_mdl)                    :: rst (ngpssize) ! d_ztd/d_pressure
+    type(struct_mdl)                    :: gst (ngpssize) ! height
+    type(struct_mdl)                    :: ztd (ngpssize) ! zenith total delay
   end type gps_profilezd
 
   integer    , parameter :: max_gps_sites  = 1200
@@ -438,7 +435,6 @@ module gps_mod
     prf%ngpslev = ngpslev
     prf%rLat    = rLat
     prf%rMT     = rMT
-    prf%bpst    = .false.
     !
     ! Fill pressure (P) placeholders (Pa):
     !
@@ -452,7 +448,6 @@ module gps_mod
     end do
     ! Pressure at model top (Pa)
     ptop = rPP(1)
-    prf%bpst = .true.
     !
     ! Fill temperature (T) placeholders (C--> K):
     !
