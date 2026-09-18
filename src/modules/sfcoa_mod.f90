@@ -4834,7 +4834,7 @@ contains
     real, parameter :: tol = 0.0002
 
     !Locals:
-    INTEGER IER,J,NIMIN,NITRL,NJMIN,NJTRL,RDCDIM
+    INTEGER IER,I,J,INDEX,NIMIN,NITRL,NJMIN,NJTRL,RDCDIM
     INTEGER IG1TAR,IG2TAR,IG3TAR,IG4TAR,DIM
     CHARACTER(len=1) :: CGRTTAR
     LOGICAL QTABLE
@@ -4904,22 +4904,26 @@ contains
         CALL SENDMSG('OA',' GGLALO- RDCDIM NON VALIDE',1)
         RETURN
       ELSE
-        WRITE(IUGRID)CGRTTAR
-        WRITE(IUGRID)NJMIN
+        WRITE(IUGRID) CGRTTAR
+        WRITE(IUGRID) NJMIN
         WRITE(IUGRID) NITRAV
         WRITE(IUGRID) RDCDIM
-        DO J=1,RDCDIM
-          FSTWRK(J,1) = FLD(J,1,1)
+        DO INDEX=1,RDCDIM
+          I = mod(INDEX-1,ILG) + 1
+          J = (INDEX-1)/ILG + 1
+          FSTWRK(I,J) = FLD(I,J,1)
         end DO
-        WRITE(IUGRID)FSTWRK
-        DO J=1,RDCDIM
-          FSTWRK(J,1) = FLD(J,1,2)
+        WRITE(IUGRID) FSTWRK
+        DO INDEX=1,RDCDIM
+          I = mod(INDEX-1,ILG) + 1
+          J = (INDEX-1)/ILG + 1
+          FSTWRK(I,J) = FLD(I,J,2)
         end DO
-        WRITE(IUGRID)FSTWRK
+        WRITE(IUGRID) FSTWRK
       ENDIF
     else
-      WRITE(IUGRID)CGRTTAR
-      WRITE(IUGRID)NJMIN
+      WRITE(IUGRID) CGRTTAR
+      WRITE(IUGRID) NJMIN
 !
       DO J=1,NJMIN
         NITRAV(J) = NIMIN
@@ -4928,9 +4932,9 @@ contains
       DIM = NIMIN*NJMIN
       WRITE(IUGRID) DIM
       FSTWRK(1:NIMIN,1:NJMIN) = FLD(1:NIMIN,1:NJMIN,1)
-      WRITE(IUGRID)FSTWRK
+      WRITE(IUGRID) FSTWRK
       FSTWRK(1:NIMIN,1:NJMIN) = FLD(1:NIMIN,1:NJMIN,2)
-      WRITE(IUGRID)FSTWRK
+      WRITE(IUGRID) FSTWRK
     ENDIF
 
   end subroutine gglalo
