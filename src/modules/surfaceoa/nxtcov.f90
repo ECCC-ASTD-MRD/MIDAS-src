@@ -59,14 +59,12 @@
       INTEGER LIST(MAXLEV),LISTNS(MAXLEV)
       INTEGER IERR,NHRS,DIMEN,LLL
       real *8 xnhrs
-      REAL    INDB1(*), INDB2(*)
-      POINTER (IPINDB1,INDB1)
-      POINTER (IPINDB2,INDB2)
+      REAL, allocatable :: INDB1(:), INDB2(:)
       LOGICAL QPRESEN
       CHARACTER *1 CGRTYP
       CHARACTER *4 CIT4(ITEMS4),CIT5(ITEMS),CZTTH(2)
       CHARACTER *40 MSG1,MSG2
-      EXTERNAL HPALLOC,HPDEALLC
+
       DATA IDTYP /1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,                      &
                   20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,                      &
                   36,37,38,39,40,41,42,43,44,45,46,47/
@@ -105,8 +103,8 @@
       NCONH =NK
       NSYMTX=NLEV*(NLEV+1)/2
       MEM   =MAX(NSYMTX*NLBAND*ITEMS4,NLEV*NLEV*NLBAND*ITEMS2)
-      CALL HPALLOC(IPINDB1,MEM,IERR,1)
-      CALL HPALLOC(IPINDB2,MEM,IERR,1)
+      allocate(INDB1(MEM))
+      allocate(INDB2(MEM))
 !
 !****************************************************************
 !
@@ -428,8 +426,8 @@
       CALL COMPRS(INDB1,NI,INDB1,NSYMTR,                                                &
                   NLBAND,4,LIST,NLEV,ICOVS,1)
 !****************************************************************
-      CALL HPDEALLC(IPINDB1,IERR,1)
-      CALL HPDEALLC(IPINDB2,IERR,1)
+      deallocate(INDB1)
+      deallocate(INDB2)
 !
   600 FORMAT(1X,'*****AVORTEMENT******'/                                                &
              5X,'ERREUR NIVEAUX DE RESIDUS')

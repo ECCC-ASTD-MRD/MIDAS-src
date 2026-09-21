@@ -34,16 +34,12 @@
       CHARACTER *1 CGRTYP,CTYP
       CHARACTER *4 CNOM
       CHARACTER *12 CETIK
-      REAL    XLAT(*),XLON(*),TAR(*),ZGEM(*)
-      POINTER (IPILAT,XLAT)
-      POINTER (IPILON,XLON)
-      POINTER (IPITAR,TAR)
-      POINTER (IPZGEM,ZGEM)
+      REAL, allocatable :: XLAT(:),XLON(:),TAR(:),ZGEM(:)
 !
       IF (NREPTOT .GT. 0) THEN
-        CALL HPALLOC(IPILAT,NREPTOT,IER,1)
-        CALL HPALLOC(IPILON,NREPTOT,IER,1)
-        CALL HPALLOC(IPITAR,NREPTOT,IER,1)
+        allocate(XLAT(NREPTOT))
+        allocate(XLON(NREPTOT))
+        allocate(TAR(NREPTOT))
       ENDIF
 !
 !_____STORE COORDINATES OF TARGET POINTS IN VECTORS XLAT, XLON
@@ -64,7 +60,7 @@
                      LEVEL,IP2,IP3,CTYP,CNOM,CETIK,CGRTYP,IG1,IG2,                      &
                      IG3,IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
         DIM = NIX*NJX
-        CALL HPALLOC(IPZGEM,DIM,IER,1)
+        allocate(ZGEM(DIM))
         IER = FSTLIR(ZGEM,IUFLD,NIX,NJX,NKX,-1,' ',-1,-1,-1,CTYP,                       &
                      CNOM)
 !
@@ -78,13 +74,13 @@
         DO 10 ISTN = 1,NREPTOT
           EMOD(ISTN) = TAR(ISTN)*TAR(ISTN)
  10     CONTINUE
-        CALL HPDEALLC(IPZGEM,IER,1)
+        deallocate(ZGEM)
       ENDIF
 !
       IF (NREPTOT .GT. 0) THEN
-        CALL HPDEALLC(IPILAT,IER,1)
-        CALL HPDEALLC(IPILON,IER,1)
-        CALL HPDEALLC(IPITAR,IER,1)
+        deallocate(XLAT)
+        deallocate(XLON)
+        deallocate(TAR)
       ENDIF
 !
       RETURN

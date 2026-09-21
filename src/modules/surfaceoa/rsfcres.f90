@@ -3,7 +3,7 @@
 !
       subroutine rsfcres (BRES,BOBS,BCOORD,IUTRL,NUMREP,QNOTRL,ISTAT,                   &
                           XLON,NITRL,NJTRL)
- 
+
 !
       include "impnone.cdk90"
       include "maxparm.cdk90"
@@ -57,13 +57,7 @@
       CHARACTER *1 CGRTYP,CTYP
       CHARACTER *4 CNOM
       CHARACTER *12 CETIK
-      REAL    XLATT(*),XLONT(*),TAR(*),ZGEM(*),TAR2(*),ZGEM2(*)
-      POINTER (IPILAT,XLATT)
-      POINTER (IPILON,XLONT)
-      POINTER (IPITAR,TAR)
-      POINTER (IPZGEM,ZGEM)
-      POINTER (IPITAR2,TAR2)
-      POINTER (IPZGEM2,ZGEM2)
+      REAL, allocatable :: XLATT(:),XLONT(:),TAR(:),ZGEM(:),TAR2(:),ZGEM2(:)
 !
       include "itmdecl.cdk90"
       include "maxres.cdk90"
@@ -74,10 +68,10 @@
       IER = FSTOPI('MSGLVL',2,0)
 !
       IF (NREPTOT .GT. 0) THEN
-        CALL HPALLOC(IPILAT,NREPTOT,IER,1)
-        CALL HPALLOC(IPILON,NREPTOT,IER,1)
-        CALL HPALLOC(IPITAR,NREPTOT,IER,1)
-        CALL HPALLOC(IPITAR2,NREPTOT,IER,1)
+        allocate(XLATT(NREPTOT))
+        allocate(XLONT(NREPTOT))
+        allocate(TAR(NREPTOT))
+        allocate(TAR2(NREPTOT))
       ENDIF
 !
 !_____STORE COORDINATES OF TARGET POINTS IN VECTORS XLATT, XLONT
@@ -107,7 +101,7 @@
                          LEVEL,IP2,IP3,CTYP,CNOM,CETIK,CGRTYP,IG1,IG2,                  &
                          IG3,IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
             DIM = NIX*NJX
-            CALL HPALLOC(IPZGEM,DIM,IER,1)
+            allocate(ZGEM(DIM))
             IER = FSTLIR(ZGEM,IUTRL,NIX,NJX,NKX,-1,' ',-1,-1,-1,CTYP,                   &
                          CNOM)
 !
@@ -231,7 +225,7 @@
                              ITEMS,LEV,LEV,MAXLEV,NUMREP)
               ENDIF
  10         CONTINUE
-            CALL HPDEALLC(IPZGEM,IER,1)
+            deallocate(ZGEM)
           ENDIF
         ENDIF
 !
@@ -257,8 +251,8 @@
                        LEVEL,IP2,IP3,CTYP,CNOM,CETIK,CGRTYP,IG1,IG2,                    &
                        IG3,IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
           DIM = NIX*NJX
-          CALL HPALLOC(IPZGEM,DIM,IER,1)
-          CALL HPALLOC(IPZGEM2,DIM,IER,1)
+          allocate(ZGEM(DIM))
+          allocate(ZGEM2(DIM))
           IER = FSTLIR(ZGEM2,IUTRL,NIX,NJX,NKX,-1,' ',-1,-1,-1,CTYP,                    &
                        'VV')
           IER = FSTLIR(ZGEM,IUTRL,NIX,NJX,NKX,-1,' ',-1,-1,-1,CTYP,                     &
@@ -275,7 +269,7 @@
             L1 = BCOORD(2,1,ISTN)
             L2 = BCOORD(3,1,ISTN)
             INITPT = BCOORD(1,1,ISTN)
- 
+
             LL1 = L1
             LL2 = L2
 !
@@ -332,16 +326,16 @@
                            ITEMS,LEV,LEV,MAXLEV,NUMREP)
             ENDIF
  20       CONTINUE
-          CALL HPDEALLC(IPZGEM,IER,1)
-          CALL HPDEALLC(IPZGEM2,IER,1)
+          deallocate(ZGEM)
+          deallocate(ZGEM2)
         ENDIF
       ENDIF
 !
       IF (NREPTOT .GT. 0) THEN
-        CALL HPDEALLC(IPILAT,IER,1)
-        CALL HPDEALLC(IPILON,IER,1)
-        CALL HPDEALLC(IPITAR,IER,1)
-        CALL HPDEALLC(IPITAR2,IER,1)
+        deallocate(XLATT)
+        deallocate(XLONT)
+        deallocate(TAR)
+        deallocate(TAR2)
       ENDIF
 !
       IER = FSTOPI('MSGLVL',6,0)

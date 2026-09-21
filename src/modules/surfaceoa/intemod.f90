@@ -117,11 +117,8 @@
 !
       INTEGER I,IH,IMAJ,JMAJ,J,K0,LAT,LON,LINK0,IER,GDGEM,RDCDDIM
       INTEGER INDEX
-      REAL    XLAT(*),XLON(*),TAR(*)
+      REAL, allocatable :: XLAT(:),XLON(:),TAR(:)
       LOGICAL QMIN,QSTN
-      POINTER (IPILAT,XLAT)
-      POINTER (IPILON,XLON)
-      POINTER (IPITAR,TAR)
       include "bitdecl.cdk90"
 !
 !
@@ -150,9 +147,9 @@
  15         CONTINUE
           ELSE
             IF (N .GT. 0) THEN
-              CALL HPALLOC(IPILAT,N,IER,1)
-              CALL HPALLOC(IPILON,N,IER,1)
-              CALL HPALLOC(IPITAR,N,IER,1)
+              allocate(XLAT(N))
+              allocate(XLON(N))
+              allocate(TAR(N))
             ENDIF
             DO 20 I=1, N
               LAT   = BMIN(1,2,I)
@@ -172,18 +169,18 @@
  30           CONTINUE
             ENDIF
             IF (N .GT. 0) THEN
-              CALL HPDEALLC(IPILAT,IER,1)
-              CALL HPDEALLC(IPILON,IER,1)
-              CALL HPDEALLC(IPITAR,IER,1)
+              deallocate(XLAT)
+              deallocate(XLON)
+              deallocate(TAR)
             ENDIF
           ENDIF
         ENDIF
       ENDIF
       IF (QSTN) THEN
         IF (N .GT. 0) THEN
-          CALL HPALLOC(IPILAT,N,IER,1)
-          CALL HPALLOC(IPILON,N,IER,1)
-          CALL HPALLOC(IPITAR,N,IER,1)
+          allocate(XLAT(N))
+          allocate(XLON(N))
+          allocate(TAR(N))
         ENDIF
         DO 40 I=1, N
           XLAT(I) = 0.01*FLOAT(BCOORD(1,2,I)/100 - 9000)
@@ -201,9 +198,9 @@
  50       CONTINUE
         ENDIF
         IF (N .GT. 0) THEN
-          CALL HPDEALLC(IPILAT,IER,1)
-          CALL HPDEALLC(IPILON,IER,1)
-          CALL HPDEALLC(IPITAR,IER,1)
+          deallocate(XLAT)
+          deallocate(XLON)
+          deallocate(TAR)
         ENDIF
       ENDIF
       RETURN
