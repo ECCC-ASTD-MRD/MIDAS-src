@@ -98,7 +98,6 @@ module gps_mod
   type gps_profile
     integer(i4)                         :: ngpslev        ! number of model/analysis levels
     real(dp)                            :: rLat           ! latitude in radians
-    real(dp)                            :: rMT            ! height of the surface
     real(dp)                            :: Rad            ! radius of Earth
     real(dp)                            :: geoid          ! height of geoid
 
@@ -115,7 +114,6 @@ module gps_mod
   type gps_profilezd
     integer(i4)                         :: ngpslev        ! number of model/analysis levels
     real(dp)                            :: rLat           ! latitude in radians
-    real(dp)                            :: rMT            ! height of the surface
 
     type(struct_mdl)                    :: P0             ! surface pressure
     type(struct_mdl)                    :: pst (ngpssize) ! 3D pressure
@@ -135,8 +133,8 @@ module gps_mod
   !--------------------------------------------------------------------------
   ! gps_structgpsro
   !--------------------------------------------------------------------------
-  pure subroutine gps_structgpsro(prf, ngpslev, rLat, rMT, Rad, geoid,    &
-       rP0, rPP, rTT, rHU, rUU, rVV, ALT_opt, DP_opt)
+  pure subroutine gps_structgpsro(prf, ngpslev, rLat, Rad, geoid,    &
+       rP0, rPP, rTT, rHU, rUU, rVV, ALT)
     !
     ! :Purpose: Create a profile for GNSSRO from local model state
     !           Version where level altitude is derived from pressure state or
@@ -145,30 +143,26 @@ module gps_mod
     implicit none
 
     ! Arguments:
-    type(gps_profile)  , intent(out)    :: prf                ! gps_profile object to initialize
-    integer(i4)        , intent(in)     :: ngpslev            ! number of vertical levels
-    real(dp)           , intent(in)     :: rLat               ! latitude in radians
-    real(dp)           , intent(in)     :: rMT                ! height (ASL) of model surface (m)
-    real(dp)           , intent(in)     :: Rad                ! radius of Earth (m)
-    real(dp)           , intent(in)     :: geoid              ! height of geoid (m)
-    real(dp)           , intent(in)     :: rP0                ! surface pressure (Pa)
-    real(dp)           , intent(in)     :: rPP (ngpssize)     ! pressure P at each level (Pa)
-    real(dp)           , intent(in)     :: rTT (ngpssize)     ! temperature T at each level (C)
-    real(dp)           , intent(in)     :: rHU (ngpssize)     ! humidity at each level
-    real(dp)           , intent(in)     :: rUU (ngpssize)     ! U-wind at each level
-    real(dp)           , intent(in)     :: rVV (ngpssize)     ! V-wind at each level
-    real(dp), optional , intent(in)     :: ALT_opt (ngpssize) ! altitude at each level
-    real(dp), optional , intent(in)     :: DP_opt (ngpssize)  ! dP/dP0 at each level (Pa/Pa)
+    type(gps_profile)  , intent(out)    :: prf             ! gps_profile object to initialize
+    integer(i4)        , intent(in)     :: ngpslev         ! number of vertical levels
+    real(dp)           , intent(in)     :: rLat            ! latitude in radians
+    real(dp)           , intent(in)     :: Rad             ! radius of Earth (m)
+    real(dp)           , intent(in)     :: geoid           ! height of geoid (m)
+    real(dp)           , intent(in)     :: rP0             ! surface pressure (Pa)
+    real(dp)           , intent(in)     :: rPP (ngpssize)  ! pressure P at each level (Pa)
+    real(dp)           , intent(in)     :: rTT (ngpssize)  ! temperature T at each level (C)
+    real(dp)           , intent(in)     :: rHU (ngpssize)  ! humidity at each level
+    real(dp)           , intent(in)     :: rUU (ngpssize)  ! U-wind at each level
+    real(dp)           , intent(in)     :: rVV (ngpssize)  ! V-wind at each level
+    real(dp)           , intent(in)     :: ALT (ngpssize)  ! altitude at each level
 
     ! Locals:
     integer(i4)                         :: levIndex
     real(dp)                            :: delta
-    real(dp)                            :: h0, dh, Rgh, Eot, Eot2, sLat, cLat
     real(dp)                            :: rALT_E(ngpssize), q1, q2, q3, q4, md, mw, ym2k, wa, wb
-    type(struct_mdl)                    :: p, t, q, x
-    type(struct_mdl)                    :: tr, z
-    type(struct_mdl)                    :: mold, dd, dw, dx, n0, nd1, nw1, tvm
-    type(struct_mdl)                    :: cmp(ngpssize), xi(ngpssize), tv(ngpssize)
+    type(struct_mdl)                    :: p, t, q, x, tr
+    type(struct_mdl)                    :: mold, dd, dw, n0, nd1, nw1
+    type(struct_mdl)                    :: cmp(ngpssize), tv
 
     if (gps_roNFlavour == 0) then
       md = MPC_gps_p_md
@@ -195,7 +189,6 @@ module gps_mod
 
     prf%ngpslev = ngpslev
     prf%rLat    = rLat
-    prf%rMT     = rMT
     prf%Rad     = Rad
     prf%geoid   = geoid
 
@@ -204,19 +197,11 @@ module gps_mod
     !
     prf%P0%Var               = 0.01_dp*rP0
     prf%P0%DVar              = 0._dp
-    if (present(ALT_opt)) then
-      prf%P0%DVar(4*ngpslev) = 0.01_dp
-    else
-      prf%P0%DVar(2*ngpslev+1)   = 0.01_dp
-    end if
+    prf%P0%DVar(4*ngpslev) = 0.01_dp
     do levIndex = 1, ngpslev
       prf%pst(levIndex)%Var                    = 0.01_dp*rPP(levIndex)
       prf%pst(levIndex)%DVar                   = 0._dp
-      if (present(ALT_opt)) then
-        prf%pst(levIndex)%DVar(3*ngpslev+levIndex) = 0.01_dp
-      else
-        prf%pst(levIndex)%DVar(2*ngpslev+1)      = 0.01_dp*DP_opt(levIndex)
-      end if
+      prf%pst(levIndex)%DVar(3*ngpslev+levIndex) = 0.01_dp
     end do
 
     !
@@ -240,18 +225,16 @@ module gps_mod
     !
     ! Fill altitude placeholders:
     !
-    if (present(ALT_opt)) then
-      if (gps_roEotvos) then
-        call gpsro_Eotvos_dH(ngpslev, rLat, ALT_opt, rUU, rVV, rALT_E)
-      else
-        rALT_E(1:ngpslev) = ALT_opt(1:ngpslev)
-      end if
-      do levIndex = 1, ngpslev
-        prf%gst(levIndex)%Var                      = rALT_E(levIndex)
-        prf%gst(levIndex)%DVar                     = 0._dp
-        prf%gst(levIndex)%DVar(2*ngpslev+levIndex) = 1._dp
-      end do
+    if (gps_roEotvos) then
+      call gpsro_Eotvos_dH(ngpslev, rLat, ALT, rUU, rVV, rALT_E)
+    else
+      rALT_E(1:ngpslev) = ALT(1:ngpslev)
     end if
+    do levIndex = 1, ngpslev
+      prf%gst(levIndex)%Var                      = rALT_E(levIndex)
+      prf%gst(levIndex)%DVar                     = 0._dp
+      prf%gst(levIndex)%DVar(2*ngpslev+levIndex) = 1._dp
+    end do
 
     ! Compressibility:
     do levIndex = 1, ngpslev
@@ -306,47 +289,9 @@ module gps_mod
       !
       ! Virtual temperature (K) corrected for compressibility
       !
-      tv(levIndex) = (1._dp+delta*q) * t * cmp(levIndex)
-      prf%vst(levIndex) = tv(levIndex)
+      tv = (1._dp+delta*q) * t * cmp(levIndex)
+      prf%vst(levIndex) = tv
     end do
-
-    if (.not. present(ALT_opt)) then
-
-      !
-      ! Hydrostatic equation
-      !
-      do levIndex = 1, ngpslev
-        ! Log(P)
-        p = prf%pst(levIndex)
-        xi(levIndex) = log(p)
-      end do
-
-      sLat=sin(rLat)
-      cLat=cos(rLat)
-      dx  = xi(ngpslev)-log(prf%P0)
-      Rgh = phf_gravitysrf(sLat)
-      z   = (-p_Rd/Rgh) * tv(ngpslev) * dx
-      prf%gst(ngpslev) = rMT + z
-      do levIndex = ngpslev-1, 1, -1
-        dx = xi(levIndex)-xi(levIndex+1)
-        tvm = 0.5_dp*(tv(levIndex)+tv(levIndex+1))
-        !
-        ! Gravity acceleration (includes 2nd-order Eotvos effect)
-        !
-        h0  = prf%gst(levIndex+1)%Var
-        Eot = 2*ec_wgs_OmegaPrime*cLat*rUU(levIndex)
-        Eot2= (rUU(levIndex)**2+rVV(levIndex)**2)/ec_wgs_a
-        Rgh = phf_gravityalt(sLat, h0)-Eot-Eot2
-        dh  = (-p_Rd/Rgh) * tvm%Var * dx%Var
-        Rgh = phf_gravityalt(sLat, h0+0.5_dp*dh)-Eot-Eot2
-        !
-        ! Height increment
-        !
-        z   = (-p_Rd/Rgh) * tvm * dx
-        prf%gst(levIndex) = prf%gst(levIndex+1) + z
-      end do
-
-    end if
 
   end subroutine gps_structgpsro
 
@@ -386,7 +331,7 @@ module gps_mod
   !--------------------------------------------------------------------------
   ! gps_structztd
   !--------------------------------------------------------------------------
-  subroutine gps_structztd(ngpslev, rLat, rMT, rP0, rPP, rTT, rHU, rALT,   &
+  subroutine gps_structztd(ngpslev, rLat, rP0, rPP, rTT, rHU, rALT,   &
                            lBevis, refopt, prf)
     !
     ! :Purpose: This subroutine fills GPS profiles of type gps_profilezd (for ZTD
@@ -401,7 +346,6 @@ module gps_mod
     ! Arguments:
     integer(i4)        , intent(in)     :: ngpslev          ! number of profile levels
     real(dp)           , intent(in)     :: rLat             ! radians
-    real(dp)           , intent(in)     :: rMT              ! height (ASL) of model surface (m)
     real(dp)           , intent(in)     :: rP0              ! surface pressure (Pa)
     real(dp)           , intent(in)     :: rPP (ngpssize)   ! pressure P at each level (Pa)
     real(dp)           , intent(in)     :: rTT (ngpssize)   ! temperature T at each level (C)
@@ -434,7 +378,6 @@ module gps_mod
 
     prf%ngpslev = ngpslev
     prf%rLat    = rLat
-    prf%rMT     = rMT
     !
     ! Fill pressure (P) placeholders (Pa):
     !

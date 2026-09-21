@@ -3075,7 +3075,7 @@ contains
 
     ! Locals:
     integer headerIndex, IDATYP, bodyIndex, iProfile, varNum
-    REAL(8) zLat, Lat, sLat
+    REAL(8) zLat, Lat
     REAL(8) zLon, Lon
     REAL(8), allocatable :: ZPP(:)
     REAL(8), allocatable :: ZTT(:)
@@ -3084,7 +3084,7 @@ contains
     REAL(8), allocatable :: ZUU(:)
     REAL(8), allocatable :: ZVV(:)
     REAL(8) DH,DDH,dR(gps_ro_maxprfsize)
-    REAL(8) zMT, Rad, Geo, zP0
+    REAL(8) Rad, Geo, zP0
     REAL(8) HNH1, HJH, SUM0, SUM1, ZMIN, WFGPS, H1, F2, F3, F4, dstSurf, astSurf
     integer JL, isat, JH, NGPSLEV, NWNDLEV
     LOGICAL  ASSIM, L1, L2, L3
@@ -3154,7 +3154,6 @@ contains
           isat = obs_headElem_i(obsSpaceData,OBS_SAT,headerIndex)
           Rad  = obs_headElem_r(obsSpaceData,OBS_TRAD,headerIndex)
           Geo  = obs_headElem_r(obsSpaceData,OBS_GEOI,headerIndex)
-          zMT  = col_getHeight(columnTrlOnTrlLev,0,headerIndex,'SF')
              !
              !     *        Profile at the observation location:
              !
@@ -3162,8 +3161,6 @@ contains
           zLon = obs_headElem_r(obsSpaceData,OBS_LON,headerIndex)
           Lat  = zLat * MPC_DEGREES_PER_RADIAN_R8
           Lon  = zLon * MPC_DEGREES_PER_RADIAN_R8
-          sLat = sin(zLat)
-          zMT  = zMT * ec_rg / phf_gravitysrf(sLat)
           zP0  = col_getElem(columnTrlOnTrlLev,1,headerIndex,'P0')
           DO JL = 1, NGPSLEV
                 !
@@ -3198,7 +3195,7 @@ contains
              !
              !     *        GPS profile structure:
              !
-          call gps_structgpsro(prf,ngpslev,zLat,zMT,Rad,geo,zP0,zPP,zTT,zHU,zUU,zVV,alt_opt=zHeight)
+          call gps_structgpsro(prf,ngpslev,zLat,Rad,geo,zP0,zPP,zTT,zHU,zUU,zVV,zHeight)
              !
              !     *        Prepare the vector of all the observations:
              !
@@ -3214,13 +3211,6 @@ contains
             IF (obs_bodyElem_i(obsSpaceData, OBS_ASS, bodyIndex) == obs_assimilated) then
               NH1      = NH1 + 1
               H(NH1)   = obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex)
-              ZOBS(NH1)= obs_bodyElem_r(obsSpaceData, OBS_VAR, bodyIndex)
-                   !     *              Reference value:
-              IF (varNum == bufr_nebd) then
-                ZREF(NH1) = 0.025d0*exp(-(H(NH1)-Rad)/6500.d0)
-              ELSE
-                ZREF(NH1) = 300.d0*exp(-H(NH1)/6500.d0)
-              end if
             end if
           end do BODY_2
              !
@@ -3231,6 +3221,30 @@ contains
           else
             call gps_refopv(h(1:nh)-dR(1:nh), nh, prf, rstv)
           end if
+
+
+          ! Inputs for remaining code?
+          ! headerIndex, obsSpaceData, prf, rstv
+
+
+          NH1 = 0
+          call obs_set_current_body_list(obsSpaceData, headerIndex)
+          BODY_3: do
+            bodyIndex = obs_getBodyIndex(obsSpaceData)
+            if (bodyIndex < 0) exit BODY_3
+            IF (obs_bodyElem_i(obsSpaceData, OBS_ASS, bodyIndex) == obs_assimilated) then
+              NH1      = NH1 + 1
+              H(NH1)   = obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex)
+              ZOBS(NH1)= obs_bodyElem_r(obsSpaceData, OBS_VAR, bodyIndex)
+                   !     *              Reference value:
+              IF (varNum == bufr_nebd) then
+                ZREF(NH1) = 0.025d0*exp(-(H(NH1)-Rad)/6500.d0)
+              ELSE
+                ZREF(NH1) = 300.d0*exp(-H(NH1)/6500.d0)
+              end if
+            end if
+          end do BODY_3
+
              !
              !     *        Perform the (H(x)-Y)/R operation:
              !

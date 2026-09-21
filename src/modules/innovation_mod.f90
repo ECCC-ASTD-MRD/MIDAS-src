@@ -618,15 +618,15 @@ contains
     ! Aladin winds
     call oop_zzz_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, 'AL', destObsColumn)
 
-    ! GPS radio occultation
+    ! GPS radio occultation (oer initialized in obs operator)
     if (obs_famExist(obsSpaceData,'RO', localMPI_opt = .true. )) then
       if ( filterObsAndInitOer ) then
         call filt_gpsro(columnTrlOnTrlLev, obsSpaceData, beSilent)
-        call oer_SETERRGPSRO(columnTrlOnTrlLev, obsSpaceData, beSilent)
-      else
-        if ( mmpi_myid == 0 .and. .not. beSilent ) write(*,*) 'inn_computeInnovation: skip filt_gpsro, and oer_SETERRGPSRO'
+      else if ( mmpi_myid == 0 .and. .not. beSilent ) then
+        write(*,*) 'inn_computeInnovation: skip filt_gpsro'
       end if
-      call oop_gpsro_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, destObsColumn)
+      call oop_gpsro_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, destObsColumn, &
+                        filterObsAndInitOer)
     end if
 
     ! Chemical constituents
