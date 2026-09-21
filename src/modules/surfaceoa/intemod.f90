@@ -134,29 +134,31 @@
       IF (QMIN) THEN
         IF (NI*NJ .EQ. N) THEN
           WRITE(6,*)'INTERPOLATION DU FACTEUR FD EST NON REQUISE'
-          DO 10 J=1,NJ
-          DO 10 I=1,NI
-            EMOD(I+(J-1)*NI) = FLD(I,J)*FLD(I,J)
- 10       CONTINUE
+          DO J=1,NJ
+            DO I=1,NI
+              EMOD(I+(J-1)*NI) = FLD(I,J)*FLD(I,J)
+            end DO
+          end DO
         ELSE
           RDCDDIM = (NI-1)*NJ
           IF (CGRTP .EQ. 'B' .AND. RDCDDIM .EQ. N) THEN
-            DO 15 J=1,NJ
-            DO 15 I=1,NI-1
-              EMOD(I+(J-1)*(NI-1)) = FLD(I,J)*FLD(I,J)
- 15         CONTINUE
+            DO J=1,NJ
+              DO I=1,NI-1
+                EMOD(I+(J-1)*(NI-1)) = FLD(I,J)*FLD(I,J)
+              end DO
+            end DO
           ELSE
             IF (N .GT. 0) THEN
               allocate(XLAT(N))
               allocate(XLON(N))
               allocate(TAR(N))
             ENDIF
-            DO 20 I=1, N
+            DO I=1, N
               LAT   = BMIN(1,2,I)
               LON   = BMIN(1,3,I)
               XLAT(I)  = 0.0001 * LAT - 90.
               XLON(I)  = LON * 0.0001
- 20         CONTINUE
+            end DO
 !
 !_________DEFINE INPUT GRID
 !
@@ -164,9 +166,9 @@
             IER = EZSETOPT('INTERP_DEGREE','LINEAR')
             IF (N .GT. 0) THEN
               IER = GDLLSVAL(GDGEM,TAR,FLD,XLAT,XLON,N)
-              DO 30 I=1, N
+              DO I=1, N
                 EMOD(I) = TAR(I)*TAR(I)
- 30           CONTINUE
+              end DO
             ENDIF
             IF (N .GT. 0) THEN
               deallocate(XLAT)
@@ -182,10 +184,10 @@
           allocate(XLON(N))
           allocate(TAR(N))
         ENDIF
-        DO 40 I=1, N
+        DO I=1, N
           XLAT(I) = 0.01*FLOAT(BCOORD(1,2,I)/100 - 9000)
           XLON(I) = 0.01*FLOAT(BCOORD(1,3,I)/100)
- 40     CONTINUE
+        end DO
 !
 !_________DEFINE INPUT GRID
 !
@@ -193,9 +195,9 @@
         IER = EZSETOPT('INTERP_DEGREE','LINEAR')
         IF (N .GT. 0) THEN
           IER = GDLLSVAL(GDGEM,TAR,FLD,XLAT,XLON,N)
-          DO 50 I=1, N
+          DO I=1, N
             EMOD(I) = TAR(I)*TAR(I)
- 50       CONTINUE
+          end DO
         ENDIF
         IF (N .GT. 0) THEN
           deallocate(XLAT)

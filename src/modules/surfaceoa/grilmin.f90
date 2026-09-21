@@ -129,7 +129,7 @@
       include "bitdecl.cdk90"
 !
 !
-      DO 50 NODE=1,NA
+      DO NODE=1,NA
 !
 !_______NORD
 !
@@ -170,7 +170,7 @@
           NOEMIN(3,2,NODE) = K1
           NOEMIN(3,3,NODE) = K0
         ENDIF
-   50 CONTINUE
+      end DO
 !
       RETURN
       END

@@ -60,12 +60,12 @@
       CLAT   = 10.0
       DGTORD = ACOS(-1.) / 180.
 !
-      DO 20 I=1,NINJ
-          DLAT = ABS(XLAT(I))
-          ALPH = ADJ(ITEM)*0.5*(1.+TANH((CLAT-DLAT)*DGTORD*7.))
+      DO I=1,NINJ
+        DLAT = ABS(XLAT(I))
+        ALPH = ADJ(ITEM)*0.5*(1.+TANH((CLAT-DLAT)*DGTORD*7.))
 !
-          FLD(I)= (1.0-ALPH)* FLD(I) + ALPH * B
-   20 CONTINUE
+        FLD(I)= (1.0-ALPH)* FLD(I) + ALPH * B
+      end DO
 !
       RETURN
 !

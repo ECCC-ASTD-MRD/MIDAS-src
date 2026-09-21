@@ -100,15 +100,16 @@
 !_____CALCULER LE NOMBRE DE NIVEAUX DE LA VARIABLE DE L'HUMIDITE
 !
       NLEVHU = 0
-      DO 10 I=1,NLRES
+      DO I=1,NLRES
         IF(LVRES(I) .GE. LIMLVHU) NLEVHU = NLEVHU + 1
-  10  CONTINUE
+      end DO
 !
-      DO 20 IT  = 1,ITEMS
-      DO 20 LEV = 1,MAXLEV
-        OBSOFF(LEV,IT) = XMISS
-        OFFNIV(LEV,IT) = 0.
-   20 CONTINUE
+      DO IT  = 1,ITEMS
+        DO LEV = 1,MAXLEV
+          OBSOFF(LEV,IT) = XMISS
+          OFFNIV(LEV,IT) = 0.
+        end DO
+      end DO
 !
 !*        IF (IHEM.EQ.2 .AND. XLAT.LT.0.0 .OR.
 !*     1      IHEM.EQ.3 .AND. XLAT.GE.0.0    ) GO TO 50
@@ -121,10 +122,10 @@
 !_____LOOP OVER ALL ITEMS  (PRESENTLY U,V,Z,T,HU)
 !     PROCESS U AND V TOGETHER
 !
-      DO 120 IHEM = 1,2
+      DO IHEM = 1,2
         QNOTRL = .FALSE.
-        DO 100 IT=2,ITEMS
-          IF (CITRES(IT) .EQ. 'YY') GO TO 100
+        DO IT=2,ITEMS
+          IF (CITRES(IT) .EQ. 'YY') cycle
           IFL1 = 1
           IFL2 = 2
           JFL1 = 3
@@ -147,7 +148,7 @@
           IF(IT .EQ. ITEMH) NLV = NLEVHU
 !
           BFLAGS2 = 0
-          DO 70 LEV = 1,NLV
+          DO LEV = 1,NLV
             IF(LEV .NE. NLV)                                                            &
               CALL TRIAL(AVG,XLAT,XLON,FLD(1,1,IFL2),FLD(1,1,JFL2),                     &
                          LVRES,IT,CITRES,IUTRL,LEV+1,NI,NJ,                             &
@@ -162,7 +163,7 @@
 !
 !___________START PROCESSING STATIONS
 !
-            DO 50 ISTN=1,NREPTOT
+            DO ISTN=1,NREPTOT
               QOFFLEV = .FALSE.
               L1 = BCOORD(2,1,ISTN)
               L2 = BCOORD(3,1,ISTN)
@@ -196,8 +197,8 @@
 !
                 K0 = BCOORD(1,2,ISTN)
                 DLAT = 0.0001*K0 - 90.0
-                IF(DLAT.LT.-0.0001 .AND. IHEM.EQ. 1) GO TO 50
-                IF(DLAT.GE.-0.0001 .AND. IHEM.EQ. 2) GO TO 50
+                IF(DLAT.LT.-0.0001 .AND. IHEM.EQ. 1) cycle
+                IF(DLAT.GE.-0.0001 .AND. IHEM.EQ. 2) cycle
                 K0 = BCOORD(1,3,ISTN)
                 DLON = 0.0001*K0
 !
@@ -307,7 +308,7 @@
 !
 !_____________NEXT  STATION
 !
-   50       CONTINUE
+            end DO
             IFL0 = IFL1
             IFL1 = IFL2
             IFL2 = IFL0
@@ -317,15 +318,15 @@
 !
 !___________NEXT LEVEL
 !
-   70     CONTINUE
+          end DO
 !
 !_________NEXT ITEM
 !
-  100   CONTINUE
+        end DO
 !
 !_______NEXT HEMISPHERE
 !
-  120 CONTINUE
+      end DO
 !
   620 FORMAT (//' WARNING, DEFAULT OBS ERRORS HAVE BEEN USED, VALUES ON                 &
       DISK MAY BE BAD OR FILE IS MISSING'//)

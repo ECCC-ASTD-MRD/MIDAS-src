@@ -40,7 +40,7 @@
       NSUP   = 0
       HANDLE = 0
 !
-      DO 100 ISTN = 1,NREPTOT
+      DO ISTN = 1,NREPTOT
         DUM1 = IDLTLO(4,ISTN) - ((IDLTLO(4,ISTN)/100)/24)*2400
         HANDLE = MRFLOC(ITEMP,HANDLE,CMOT3(ISTN),IDLTLO(1,ISTN),                        &
                         IDLTLO(2,ISTN),IDLTLO(3,ISTN),-1,                               &
@@ -78,7 +78,7 @@
 !     1               -1,-1,-1,-1,-1,-1,-1,OARS,-1,
 !     2               SUP,NSUP,XAUX,NXAUX)
         IER = MRFPUT(IOUTDER,0,BUFIN)
-  100 CONTINUE
+      end DO
 !
 !_____NOW COPY THE RESUME RECORD
 !

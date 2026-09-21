@@ -93,7 +93,7 @@
           / 213021,  213014,   13022,   7025,  10004,  13215,    22064 /
       data desmsss / 222064 /
       DATA LPROFFS, SALOFF / 1.0, 40.0 /
- 
+
 !
       include "bitdecl.cdk90"
 !
@@ -115,10 +115,10 @@
 !_____FILL ARRAY ADATA WITH MISSING INDICATOR
 !     FILL ARRAY OBSERR WITH ZERO
 !
-      DO 10 IT=1,ITEMS
+      DO IT=1,ITEMS
         ADATA(1,IT) = -1000000.
         OBSERR(1,IT) = 0.
-   10 CONTINUE
+      end DO
 !
 !_____CONSISTENCY CHECK.  SHIPS MUST BE IN WATER.
 !
@@ -131,18 +131,18 @@
 !
 !_____FIND THE INDICES OF THE DATA PERTINENT TO THE MSL ANALYSIS
 !
-          DO 20 I = 1,NELDS
+          DO I = 1,NELDS
             IF(DATAELM(I).EQ.ELEMENT(ELMPN )) IDXPN  = I
             IF(DATAELM(I).EQ.ELEMENT(ELMSDR)) IDXDR  = I
             IF(DATAELM(I).EQ.ELEMENT(ELMSVT)) IDXVT  = I
- 20       CONTINUE
+          end DO
           IF(IDXPN .NE. -1) QPN   = .TRUE.
           IF(IDXDR .NE. -1) QSDR  = .TRUE.
           IF(IDXVT .NE. -1) QSVT  = .TRUE.
-          DO 30 I=1,NELMA
+          DO I=1,NELMA
             IF (ELMARK(I) .EQ. DESMKVT) IMXVT = I
             IF (ELMARK(I) .EQ. DESMKDR) IMXDR = I
- 30       CONTINUE
+          end DO
 !
 !_______DECODER LES VENTS.
 !       CHANGER DIRECTION VITESSE EN M/S A
@@ -207,11 +207,11 @@
         IF (CITRES(ITEMT) .EQ. 'TS') THEN
           IDXTS = -1
           IDXTT = -1
-          DO 21 I=1, NELDS
+          DO I=1, NELDS
             IF(DATAELM(I).EQ.ELEMENT(ELMTS )) IDXTS  = I
             IF(DATAELM(I).EQ.ELEMENT(ELMTT))  IDXTT  = I
             IF(DATAELM(I).EQ.DSIGNIF)         IDXSI  = I
- 21       CONTINUE
+          end DO
           IF (IDXSI .NE. -1) THEN
             IF (TBVALD(IDXSI,1,1) .EQ.0) IDXTS = IDXTT
           ENDIF
@@ -230,10 +230,10 @@
         IF (CITRES(ITEMH) .EQ. 'ES') THEN
           IDXTS = -1
           IDXTD = -1
-          DO 26 I=1, NELDS
+          DO I=1, NELDS
             IF(DATAELM(I).EQ.ELEMENT(ELMTD )) IDXTD  = I
             IF(DATAELM(I).EQ.ELEMENT(ELMTS )) IDXTS  = I
- 26       CONTINUE
+          end DO
 !
           IF (IDXTD .NE. -1 .AND. IDXTS .NE. -1) THEN
             QDELETE = .FALSE.
@@ -255,9 +255,9 @@
 !
         IF (CITRES(ITEMH) .EQ. 'TD') THEN
           IDXTD = -1
-          DO 28 I=1, NELDS
+          DO I=1, NELDS
             IF(DATAELM(I).EQ.ELEMENT(ELMTD )) IDXTD  = I
- 28       CONTINUE
+          end DO
 !
           IF (IDXTD .NE. -1) THEN
             QDELETE = .FALSE.
@@ -270,11 +270,11 @@
         IF (CITRES(ITEMT) .EQ. 'TT2M') THEN
           IDXTS = -1
           IDXTT = -1
-          DO 29 I=1, NELDS
+          DO I=1, NELDS
             IF(DATAELM(I).EQ.ELEMENT(ELMTS )) IDXTS  = I
             IF(DATAELM(I).EQ.ELEMENT(ELMTT))  IDXTT  = I
             IF(DATAELM(I).EQ.DSIGNIF)         IDXSI  = I
- 29       CONTINUE
+          end DO
           IF (IDXSI .NE. -1) THEN
             IF (TBVALD(IDXSI,1,1) .EQ.0) IDXTS = IDXTT
           ENDIF
@@ -298,13 +298,13 @@
           IDXZEN = -1
           IMXANO = -1
           IMXTM = -1
-          DO 40 I=1,NELDS
+          DO I=1,NELDS
             IF(DATAELM(I).EQ. DESCTM)        IDXTM = I
             IF(DATAELM(I).EQ. DESCANO)       IDXANO= I
             IF(DATAELM(I).EQ.ELEMENT(ELMTT)) IDXTT = I
             IF(DATAELM(I).EQ.DSIGNIF)        IDXSI  = I
             IF(DATAELM(I).EQ. DESZEN)        IDXZEN = I
- 40       CONTINUE
+          end DO
           IF (IDXSI .NE. -1) THEN
             IF ((IDTYP .EQ. 7 .OR. IDTYP .EQ. 8)                                        &
                .AND. TBVALD(IDXSI,1,1) .EQ. 0) IDXTM = IDXTT
@@ -312,10 +312,10 @@
           IF(IDXTM .NE. -1) THEN
             QBLACKL = BTEST(GFLGS,BITBLAK)
             IF (.NOT. QBLACKL) THEN
-              DO 50 I = 1,NELMA
+              DO I = 1,NELMA
                 IF(ELMARK(I).EQ. DESMKAN) IMXANO = I
                 IF(ELMARK(I).EQ. DESMKTM) IMXTM = I
- 50           CONTINUE
+              end DO
               IF (IDXANO .NE. -1) THEN
                 QDELETE = .FALSE.
                 ADATA(1,ITEMT) = BDATA(IDXANO)
@@ -344,8 +344,8 @@
 !                 TYPE 17  AMSR SST
                   IDTYP = 17
                 ENDIF
-                IF (CIDENT(1:4) .EQ. 'TRMM') THEN   
-!                 TYPE 20  TRMM SST                  
+                IF (CIDENT(1:4) .EQ. 'TRMM') THEN
+!                 TYPE 20  TRMM SST
                   IDTYP = 20
                 ENDIF
                 IF (CIDENT(1:4) .EQ. 'WSAT') THEN
@@ -369,22 +369,22 @@
           IMXANO = -1
           IMXTM = -1
           IDXZEN = -1
-          DO 90 I=1,NELDS
+          DO I=1,NELDS
             IF(DATAELM(I).EQ. DESCTM)        IDXTM = I
             IF(DATAELM(I).EQ. DESCANO)       IDXANO= I
             IF(DATAELM(I).EQ.ELEMENT(ELMTT)) IDXTT = I
             IF(DATAELM(I).EQ.DSIGNIF)         IDXSI  = I
             IF(DATAELM(I).EQ. DESZEN)         IDXZEN = I
- 90       CONTINUE
+          end DO
           IF ((IDTYP .EQ. 7 .OR. IDTYP .EQ. 8)                                          &
                .AND. TBVALD(IDXSI,1,1) .EQ. 0) IDXTM = IDXTT
           IF(IDXTM .NE. -1) THEN
             QBLACKL = BTEST(GFLGS,BITBLAK)
             IF (.NOT. QBLACKL) THEN
-              DO 95 I = 1,NELMA
+              DO I = 1,NELMA
                 IF(ELMARK(I).EQ. DESMKAN) IMXANO = I
                 IF(ELMARK(I).EQ. DESMKTM) IMXTM = I
- 95           CONTINUE
+              end DO
               IF (IDXANO .NE. -1) THEN
                 QDELETE = .FALSE.
                 ADATA(1,ITEMT) = BDATA(IDXANO)
@@ -412,8 +412,8 @@
 !                 TYPE 17  AMSR SST
                   IDTYP = 17
                 ENDIF
-                IF (CIDENT(1:4) .EQ. 'TRMM') THEN   
-!                 TYPE 20  TRMM SST                  
+                IF (CIDENT(1:4) .EQ. 'TRMM') THEN
+!                 TYPE 20  TRMM SST
                   IDTYP = 20
                 ENDIF
                 IF (CIDENT(1:4) .EQ. 'WSAT') THEN
@@ -434,13 +434,13 @@
         IF (CITRES(ITEMT) .EQ. 'SSSA') THEN
           IDXANO = -1
           IMXANO = -1
-          DO 43 I=1,NELMA
+          DO I=1,NELMA
             IF (ELMARK(I).EQ. DESMSSS) IDXANO = I
- 43       CONTINUE
+          end DO
           IF ( .not. BTEST(MARKER(IDXANO),8)) THEN
-            DO 45 I=1,NELDS
+            DO I=1,NELDS
               IF(DATAELM(I).EQ. DESCSSSA) IDXANO = I
- 45         CONTINUE
+            end DO
             IF (IDXANO .NE. -1) THEN
               QDELETE = .FALSE.
               ADATA(1,ITEMT) = BDATA(IDXANO) - SALOFF
@@ -452,9 +452,9 @@
 !
         IF (CITRES(ITEMH) .EQ. 'SD') THEN
           IDXSD = -1
-          DO 60 I=1, NELDS
+          DO I=1, NELDS
             IF (DATAELM(I) .EQ. DESCSD) IDXSD = I
- 60       CONTINUE
+          end DO
           IF (IDXSD .NE. -1) THEN
             QDELETE = .FALSE.
 !
@@ -472,11 +472,11 @@
           IDXPR = -1
           IDXP12 = -1
           IDXPRT = -1
-          DO 65 I=1, NELDS
+          DO I=1, NELDS
             IF (DATAELM(I) .EQ. DESCPR6) IDXPR = I
             IF (DATAELM(I) .EQ. DESCP12) IDXP12 = I
             IF (DATAELM(I) .EQ. DESCPRT) IDXPRT = I
- 65       CONTINUE
+          end DO
           IF (IDXPR .NE. -1) THEN
             QDELETE = .FALSE.
             ADATA(1,ITEMH) = BDATA(IDXPR)
@@ -531,10 +531,10 @@
         IF (CITRES(ITEMH) .EQ. 'UV') THEN
           IF (IDTYP .NE. 5 .AND. IDTYP .NE. 7 .AND.                                     &
               IDTYP .NE. 8) THEN
-            DO 70 I=1, NELDS
+            DO I=1, NELDS
               IF (DATAELM(I) .EQ. ELEMENT(ELMSVT)) IDXVT = I
               IF (DATAELM(I) .EQ. ELEMENT(ELMPN))  IDXPN = I
- 70         CONTINUE
+            end DO
             IF (IDXVT .NE. -1) THEN
               QDELETE = .FALSE.
               ADATA(1,ITEMH) = TBVALD(IDXVT,1,1) * 0.1
@@ -555,11 +555,11 @@
           IDXPS = -1
           IDXTS = -1
           IDXTD = -1
-          DO 80 I=1, NELDS
+          DO I=1, NELDS
             IF(DATAELM(I).EQ.ELEMENT(ELMTD )) IDXTD  = I
             IF(DATAELM(I).EQ.ELEMENT(ELMTS )) IDXTS  = I
             IF(DATAELM(I).EQ.DESCPS         ) IDXPS  = I
- 80       CONTINUE
+          end DO
           IF (IDXTD .NE. -1 .AND. IDXTS .NE. -1 .AND. IDXPS .NE. -1)                    &
                                                                  THEN
             QDELETE = .FALSE.
@@ -594,7 +594,7 @@
       BFLAGS(1,1) = IITYP
 !
       BFLAGS2 = 0
-      DO 350 IT = 1,ITEMS
+      DO IT = 1,ITEMS
 !
 !_______SET INTERNAL OA FLAGS
 !       CHECK FOR OBJECTIVE BOGUS
@@ -623,7 +623,7 @@
           CALL MVBITS (BOMITED,0,7,XFLAG,7*MAX0(0,(IT-2)))
           BFLAGS2 = IOR(XFLAG,BFLAGS2)
         ENDIF
-  350 CONTINUE
+      end DO
       BFLAGS(2,1) = BFLAGS2
 !
  605  FORMAT (' FLAG WORD ',10X,O20)

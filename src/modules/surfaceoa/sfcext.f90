@@ -162,20 +162,23 @@
       WRITE(6,*)' SFCEXT-D60KM ',D60KM
       CSTAT = MRFOPC('MSGLVL','WARNING')
 !
-      DO 10 L=1,MAXLEV
-      DO 10 I=1, MAXIDTP
-      DO 10 IT =1,ITEMS
-        LSTREP(I,IT,L) = 0
-   10 CONTINUE
+      DO L=1,MAXLEV
+        DO I=1, MAXIDTP
+          DO IT =1,ITEMS
+            LSTREP(I,IT,L) = 0
+          end DO
+        end DO
+      end DO
+
 !
 !_____LEV IS THE LEVEL INDEX.  FOR THIS APPLICATION (SURFACE
 !     ANALYSIS) ALL DATA IS SINGLE LEVEL, AND THE ANALYSIS TREATS
 !     THE DATA LIKE 1000MB DATA
 !
       LEV = 0
-      DO 15 L=1,NLRES
+      DO L=1,NLRES
         IF (LVRES(L) .EQ. 1000) LEV = L
- 15   CONTINUE
+      end DO
       IF (LEV .NE. 1) THEN
         CALL SENDMSG('OA','SFCEXT - LVRES MUST BE 1000 FOR SFC OA',                     &
                      1,'NON')
@@ -331,13 +334,13 @@
 !       ASSUME QUE LES RAPPORTS SE SUIVENT SUR LE FICHIER
 !
         HANDCL   = HANDLE
-        DO 30 NR = 2,NRAPP
+        DO NR = 2,NRAPP
           HANDCL = MRFLOC(INDERV,HANDCL,'*********',-1,-1,-1,                           &
                           -1,-1,SUP,NSUP)
            IF(HANDCL .LT. 0 ) GO TO 400
            IER  = MRFPRM(HANDCL,STNID,IDBURP,LATCL(NR),LONCL(NR),                       &
                          DXX,DYX,DATEX,TEMPSX,GFLGSX,SUP,NSUP,LNGR)
-   30   CONTINUE
+         end DO
       ENDIF
 !
 !_____VERIFIER SI LE RAPPORT SIMPLE EST A L INTERIEUR DU DOMAINE.
@@ -356,7 +359,7 @@
         ENDIF
       ENDIF
 !
-      DO 300 NR = 1,NRAPP
+      NR_LOOP: DO NR = 1,NRAPP
         IF(NR.GT.1) THEN
           HANDLE = MRFLOC(INDERV,HANDLE,'*********',                                    &
                           -1,-1,-1,-1,-1,SUP,NSUP)
@@ -372,7 +375,7 @@
         LNAT   = 0
         LSTYP  = 0
 !
-        DO 210 I = 1,MXELM
+        DO I = 1,MXELM
           ELDALT(I) = -1
           ELMALT(I) = -1
           ELDOUT(I) = -1
@@ -381,7 +384,7 @@
           ELMARK(I) = -1
           BDATA(I) = XMSDATA
           MARKER (I) = 0
-  210   CONTINUE
+        end DO
 !
         IER  = MRFPRM(HANDLE,STNID,IDBURP,LATI,LONG,DX,DY,                              &
                       DATE,TEMPS,GFLGS,SUP,NSUP,LNGR)
@@ -395,14 +398,14 @@
           WRITE(6,*)' SFCEXT-**ATTN**-INVALID BURP IDTYP-',                             &
                     'STN-ID-LAT-LON ', STNID,IDBURP,LATI,LONG
           IER  = MRFPUT(IOUTDER,0,BUFIN)
-          GO TO 300
+          cycle NR_LOOP
         ENDIF
 !
         IF(BTEST(GFLGS,BITEVA)) THEN ! STATION A EVALUER
           WRITE(6,*)' SFCEXT-**ATTN**-STATION A EVALUER-',                              &
                     'STN-ID-LAT-LON ', STNID,IDBURP,LATI,LONG
           IER    = MRFPUT(IOUTDER,0,BUFIN)
-          GO TO 300
+          cycle NR_LOOP
         ENDIF
 !
 !_______USE TYPES 7 AND 8 (SATEMS AND SATOBS) ONLY IF OVER WATER AND
@@ -410,10 +413,8 @@
 !
         QLAND = BTEST(GFLGS,BITLAND)
         IF (IDTYP .EQ. 7 .OR. IDTYP .EQ. 8) THEN
-          IF (CITRES(4) .EQ. 'TS' .OR. CITRES(4) .EQ. 'TT2M') GO TO 300
-          IF (QLAND .AND. CITRES(4) .EQ. 'TM') THEN
-            GO TO 300
-          ENDIF
+          IF (CITRES(4) .EQ. 'TS' .OR. CITRES(4) .EQ. 'TT2M') cycle
+          IF (QLAND .AND. CITRES(4) .EQ. 'TM') cycle
         ENDIF
 !
         IER = MRBHDR(BUFIN,TEMPS,GFLGS,STNID,IDBURP,LATI,LONG,DX,DY,                    &
@@ -431,7 +432,7 @@
         QDATA   = .FALSE.
         DBLKNO  = 0
         MBLKNO  = 0
-        DO 270 I = 1,NBLK
+        DO I = 1,NBLK
           BLK0 = I-1
           BKNO = MRBLOC(BUFIN,-1,-1,-1,BLK0)
           IER  = MRBPRM(BUFIN,BKNO,NELMX,NVALX,NTX,BFAM,BDESC,BTYP,                     &
@@ -491,7 +492,7 @@
               ENDIF
             ENDIF
           ENDIF
- 270    CONTINUE
+        end DO
         IF (QDATA .AND. (.NOT. QPROB) .AND. (.NOT. QPROFIL)) THEN
 !
 !_________EXTRACT MARKER
@@ -521,9 +522,9 @@
 !_______VERIFIER SI TOUT L ENREGISTREMENT EST A L EXTERIEUR DES LIMITES
 !
           QRJENR = .TRUE.
-          DO 290 NP = 1,NPOP
+          DO NP = 1,NPOP
             IF(.NOT.QLIM(NP)) QRJENR = .FALSE.
- 290      CONTINUE
+          end DO
 !
           IF(QRJENR) THEN
 !
@@ -534,7 +535,7 @@
                          -1,-1,-1,-1,-1,-1,-1,-1,-1,                                    &
                          SUP,NSUP,XAUX,NXAUX)
             IER = MRFPUT(IOUTDER,0,BUFIN)
-            GO TO 300
+            cycle
           ENDIF
           YEAR = DATE/10000
           MONTH = (DATE - YEAR*10000)/100
@@ -545,7 +546,7 @@
 !
 !_______DECODE THE GROUPED REPORTS FIRST
 !
-          DO 200 NP=1,NPOP
+          NP_LOOP: DO NP=1,NPOP
             IF(QGROUP) THEN
               GFLGS = GFLENR
               CALL ALTXGRP(TBVALD,DONIALT,MARIALT,ELDALT,ELMALT,                        &
@@ -554,10 +555,10 @@
               NELDO = NELDS
               NELMA = NELDS - 1
               NVALDO = 1
-              DO 140 I = 1,MXELM
+              DO I = 1,MXELM
                 ELDOUT(I) = DATAELM(I)
                 ELMOUT(I) = ELMARK(I)
-  140         CONTINUE
+              end DO
             ELSE
               CIDENT = STNID
               DLT = FLOAT(LATI)/100.0-90.
@@ -679,7 +680,7 @@
                 IER = MRBADD(BUFOUT,BKNOUT,NELMA,NVALDS,NTDS,BFAM,BDESC,                &
                              BTYPM,NBITM,BIT0,DATYPD,LSELM,MARKER)
                 IF (NBLK .GT. 2) THEN
-                  DO 160 I=1, NBLK
+                  DO I=1, NBLK
                     IF (I .NE. DBLKNO .AND. I .NE. MBLKNO) THEN
                       IER = MRBPRM(BUFIN,I,NELDS,NVALDS,NTDS,BFAM,BDESC,                &
                                    BTYP,NBITD,BIT0,DATYP)
@@ -690,7 +691,7 @@
                                    BDESC,BTYP,NBITD,BIT0,DATYP,LSELM,                   &
                                    TBVALD)
                     ENDIF
- 160              CONTINUE
+                  end DO
                 ENDIF
                 IF(IER .LT. 0) THEN
                   WRITE(6,*)' SFCEXT- ERROR IN CODING BURP RECORD ',                    &
@@ -749,7 +750,7 @@
               IER = MRBADD(BUFOUT,BKNOUT,NELMA,NVALDS,NTDS,BFAM,BDESC,                  &
                              BTYPM,NBITM,BIT0,DATYPD,LSELM,MARKER)
               IF (NBLK .GT. 2) THEN
-                DO 170 I=1, NBLK
+                DO I=1, NBLK
                   IF (I .NE. DBLKNO .AND. I .NE. MBLKNO) THEN
                     IER = MRBPRM(BUFIN,I,NELDS,NVALDS,NTDS,BFAM,BDESC,                  &
                                  BTYP,NBITD,BIT0,DATYP)
@@ -760,7 +761,7 @@
                                  BDESC,BTYP,NBITD,BIT0,DATYP,LSELM,                     &
                                  TBVALD)
                   ENDIF
- 170            CONTINUE
+                end DO
               ENDIF
               IF(IER .LT. 0) THEN
                 WRITE(6,*)' SFCEXT- ERROR IN CODING BURP RECORD ',                      &
@@ -771,7 +772,7 @@
               IER = MRFPUT(IOUTDER,0,BUFOUT)
             ENDIF
 !                      LINE 200 ENDS LOOP NP=1, NPOP
- 200      CONTINUE
+          end DO NP_LOOP
         ELSE
           IF (QPROB) THEN
             WRITE(6,610)STNID,IDBURP,LNAT,LTYP,LSTYP
@@ -781,7 +782,7 @@
             WRITE(6,630) STNID,IDTYP,LATI,LONG,NBLK,LNAT,LTYP
           ENDIF
         ENDIF
-  300 CONTINUE
+      end DO NR_LOOP
 !
 !_____BOTTOM OF LOOP OVER RECORDS. RETURN TO READ THE NEXT RECORD
 !

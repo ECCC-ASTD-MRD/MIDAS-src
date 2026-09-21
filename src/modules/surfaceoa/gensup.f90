@@ -76,117 +76,120 @@
 !
 !  INITIALIZE QLIST.
 !
-      DO 5 I=1,NCLS
+      DO I=1,NCLS
         QCOPY(I) = QLIST(I)
         QLIST(I) = .FALSE.
-  5   CONTINUE
+      end DO
 !
 !  INITIALIZE COMPAT. START WITH THE ASSUMPTION THAT
 !  EVERY OBSERVATION IS CONSISTENT WITH EVERY OTHER OBSERVATION.
 !
-      DO 10 I=1, NCLS
-        DO 10 J=1, NCLS
+      DO I=1, NCLS
+        DO J=1, NCLS
           COMPAT(I,J) = .TRUE.
           IF (QCOPY(I) .OR. QCOPY(J)) COMPAT(I,J) = .FALSE.
-  10  CONTINUE
+        end DO
+      end DO
 !
 !  IF TWO OBSERVATIONS DO NOT AGREE, SET COMPAT TO FALSE
 !
-      DO 40 I=1, NCLS
-        DO 40 J=1, NCLS
-          DO 40 LEV=LEV1(I), LEV2(I)
+      DO I=1, NCLS
+        DO J=1, NCLS
+          DO LEV=LEV1(I), LEV2(I)
             IF (ABS(CLUS(LEV1(I),1,I)-CLUS(LEV1(J),1,J)) .GT. TOL .OR.                  &
                 LEV1(I) .NE. LEV1(J)) THEN
               COMPAT(I,J) = .FALSE.
             ELSE
-              DO 20 IT=1,ITEMS
+              DO IT=1,ITEMS
                 CUTOFF(IT) =(OBSERR(LEV,IT,I)+OBSERR(LEV,IT,J))*BUDTOL
-  20          CONTINUE
-              DO 30 IT=1,ITEMS
+              end DO
+              DO IT=1,ITEMS
                 IF ((CLUS(LEV,IT+6,I) - CLUS(LEV,IT+6,J))**2 .GT.                       &
                     CUTOFF(IT))  COMPAT(I,J) = .FALSE.
-  30          CONTINUE
+              end DO
             ENDIF
-  40  CONTINUE
+          end DO
+        end DO
+      end DO
 !
-      DO 50 I=1,NCLS
+      DO I=1,NCLS
         AGRMNTS(I) = 0
- 50   CONTINUE
+      end DO
 !
 !  FOR EACH REPORT BEING CONSIDERED, COUNT THE
 !  NUMBER OF REPORTS WITH WHICH IT IS IN AGREEMENT.
 !
-      DO 70 I=1, NCLS
-        DO 60 J=1, NCLS
+      DO I=1, NCLS
+        DO J=1, NCLS
           IF (COMPAT(I,J)) AGRMNTS(I) = AGRMNTS(I) + 1
-  60    CONTINUE
-  70  CONTINUE
+        end DO
+      end DO
 !
 !  FIND THE REPORT WHICH AGREES WITH THE MOST OTHER REPORTS
 !
       MOST = 1
-      DO 80 I=1, NCLS
+      DO I=1, NCLS
         IF (AGRMNTS(I) .GT. MOST) THEN
           MOST = AGRMNTS(I)
           ISAV = I
         ENDIF
-  80  CONTINUE
+      end DO
 !
 !  QLIST MUST CONTAIN .TRUE. FOR THOSE OBSERVATIONS
 !  USED IN THIS SUPEROBSERVATION
 !
       IF (MOST .GT. 1) THEN
         NUMUSED = NUMUSED +MOST
-        DO 90 I=1, NCLS
+        DO I=1, NCLS
           IF (COMPAT(I, ISAV)) THEN
             QLIST(I) = .TRUE.
           ENDIF
-  90    CONTINUE
+        end DO
       ENDIF
 !
 !  PROCEED TO THE AVERAGING STEP IF THERE ARE COMPATIBLE OBSERVATIONS.
 !
       IF (MOST .GT. 1) THEN
         J = 1
-        DO 100 I=1,NCLS
+        DO I=1,NCLS
           IF (QLIST(I)) THEN
             AGRMNTS(J) = I
             J = J + 1
           ENDIF
- 100    CONTINUE
+        end DO
 !
 !  CHECK FOR DUPLICATE IDENTIFIERS IN THE CLUSTER. DUPLICATES ARE
 !  NOT INDEPENDENT INFORMATION.  COUNT THE NUMBER OF INDEPENDENT
 !  DATA WITH THE VARIABLE UNIQUE
 !
         UNIQUE = MOST
-        DO 104 J=1,MOST-1
-          DO 103 I=J+1,MOST
+        DO J=1,MOST-1
+          DO I=J+1,MOST
             IF (CMOT3(AGRMNTS(J)) .EQ. CMOT3(AGRMNTS(I))) THEN
               UNIQUE = UNIQUE - 1
             ENDIF
- 103      CONTINUE
- 104    CONTINUE
-        DO 140 LEV=LEV1(AGRMNTS(1)), LEV2(AGRMNTS(1))
+          end DO
+        end DO
+        DO LEV=LEV1(AGRMNTS(1)), LEV2(AGRMNTS(1))
           SUPOBS(LEV,1) = CLUS(LEV,1,AGRMNTS(1))
           SUPOBS(LEV,12)= CLUS(LEV,12,AGRMNTS(1))
-          DO 130 IT=1,ITEMS
+          DO IT=1,ITEMS
             SUPOBS(LEV,IT+1) = 0.
             SUPOBS(LEV,IT+6) = 0.
             SUPERR(LEV,IT) = 0.
             QGO = .TRUE.
-            DO 105 J=1, MOST
+            DO J=1, MOST
               IF (OBSERR(LEV,IT,AGRMNTS(J)) .LT. 1.E-9) QGO = .FALSE.
- 105        CONTINUE
+            end DO
             IF (QGO) THEN
-              DO 110 J=1, MOST
+              DO J=1, MOST
                 SUPERR(LEV,IT) = SUPERR(LEV,IT) +                                       &
                                   1./OBSERR(LEV,IT,AGRMNTS(J))
                 SUPOBS(LEV,IT+1) = SUPOBS(LEV,IT+1) +                                   &
                     CLUS(LEV,IT+1,AGRMNTS(J))/OBSERR(LEV,IT,AGRMNTS(J))
                 SUPOBS(LEV,IT+6)=SUPOBS(LEV,IT+6) + CLUS(LEV,IT+6,                      &
                               AGRMNTS(J))/OBSERR(LEV,IT,AGRMNTS(J))
- 110          CONTINUE
+              end DO
               SUPERR(LEV,IT) = 1./SUPERR(LEV,IT)
               SUPOBS(LEV,IT+1) = SUPOBS(LEV,IT+1)*SUPERR(LEV,IT)
               SUPOBS(LEV,IT+6) = SUPOBS(LEV,IT+6)*SUPERR(LEV,IT)
@@ -197,19 +200,19 @@
 !
               IF (UNIQUE .GT. 3) THEN
                 SUPERR(LEV,IT) = 0.
-                DO 115 J=1,MOST
+                DO J=1,MOST
                   SUPERR(LEV,IT) = SUPERR(LEV,IT) +                                     &
                                    OBSERR(LEV,IT,AGRMNTS(J))
- 115            CONTINUE
+                end DO
                 SUPERR(LEV,IT) = SUPERR(LEV,IT)/(3.*MOST)
               ENDIF
               IF (UNIQUE .LT. 1) UNIQUE = 1
               IF (UNIQUE .LE. 2 .AND. UNIQUE .NE. MOST) THEN
                 SUPERR(LEV,IT) = 0.
-                DO 120 J=1,MOST
+                DO J=1,MOST
                   SUPERR(LEV,IT) = SUPERR(LEV,IT) +                                     &
                                    OBSERR(LEV,IT,AGRMNTS(J))
- 120            CONTINUE
+                end DO
                 SUPERR(LEV,IT) = SUPERR(LEV,IT)/                                        &
                                  FLOAT(MOST*UNIQUE)
               ENDIF
@@ -217,8 +220,8 @@
               SUPOBS(LEV,IT+1) = -5000.0
               SUPOBS(LEV,IT+6) = -5000.0
             ENDIF
- 130      CONTINUE
- 140    CONTINUE
+          end DO
+        end DO
 !
 !  NEXT STEP: COMPUTE THE LAT, LONG AND TIME OF THE SUPER OBSERVATION
 !
@@ -226,7 +229,7 @@
         SLAT = 0
         SLONG = 0
         TIME = 0
-        DO 150 I=1,NCLS
+        DO I=1,NCLS
           IF (QLIST(I)) THEN
             SLAT = SLAT + ICOORD(1,I)
             SLONG = SLONG + ICOORD(2,I)
@@ -236,7 +239,7 @@
             DECIMAL = NINT(100.*(FLOAT(ICOORD(3,I) - HOURS)/60.))
             TIME = TIME + HOURS + DECIMAL
           ENDIF
- 150  CONTINUE
+        end DO
 !
       LATI = NINT( FLOAT(SLAT)/FLOAT(MOST) + 0.05 )
       LONG = NINT( FLOAT(SLONG)/FLOAT(MOST) + 0.05 )
@@ -252,8 +255,8 @@
       TEMPS = SUPCOO(3)
       ENDIF
 !
-      DO 170 I=1,NCLS
+      DO I=1,NCLS
         IF (QCOPY(I)) QLIST(I) = .TRUE.
- 170  CONTINUE
+      end DO
       RETURN
       END

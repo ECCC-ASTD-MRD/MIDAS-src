@@ -1,7 +1,7 @@
 !
 !**FONCTION SGLOGG - INTERPOLATION A PARTIR D'UNE GRILLE GAUSSIENNE
- 
- 
+
+
       FUNCTION SGLOGG(G,LI,LJ,ROOTS,LAMBDA,PHI)
       REAL G(LI,LJ)
 !
@@ -39,7 +39,7 @@
 !
 !----------------------------------------------------------------
 !
- 
+
 !
 !        BLOC QQQORDR
 !        VARIABLE ORDINT, ENTIERE, CONTIENT LE DEGRE DES POLYNOMES
@@ -51,17 +51,17 @@
       REAL LAMBDA,MU
       REAL ROOTS(LJ) , T(4) , P(4)
       INTEGER IDX(4,4), JDX(4)
- 
+
        INTEGER GLOBAL,NORTH,SOUTH,NORD,SUD
        PARAMETER(GLOBAL=0,NORTH=1,NORD=1,SOUTH=2,SUD=2)
- 
+
 !
 ! RDTODG = 180/PIE, DGTORD = PIE/180
       DATA PIE    /3.1415926535898/
       DATA RDTODG /57.295779513082/
       DATA DGTORD /1.7453292519943E-2/
 !      DATA ORDINT /3/
- 
+
 !
 ! LAGRANGE CONTAINS THE BASIC STATEMENT FUNCTIONS FOR CUBIC
 ! INTERPOLATION ON A NON-UNIFORM MESH.
@@ -84,7 +84,7 @@
             V3*DELTA(Z,Z3,Z1,Z2,Z4) +                                                   &
             V4*DELTA(Z,Z4,Z1,Z2,Z3)
 !
- 
+
 !
 ! THIS IS A CUBIC FOR INTERPOLATION ON A UNIFORM MESH
 ! THE FUNCTION TAKES VALUES Z1,Z2,Z3,Z4 AT 4 POINTS UNIT
@@ -227,28 +227,29 @@
          SGLOGG = G(IDX(II,JJ),ABS(JDX(JJ)))
          IF(JDX(JJ).LT.0) SGLOGG = SGLOGG*SIGN
       ELSE IF(ORDINT.EQ.1) THEN
-         DO 90 JJ = 2 , 3
-            DO 80 II = 2 , 3
-80             P(II) = G(IDX(II,JJ),ABS(JDX(JJ)))
+         DO JJ = 2 , 3
+            DO II = 2 , 3
+              P(II) = G(IDX(II,JJ),ABS(JDX(JJ)))
+            end DO
             IF(JDX(JJ).LT.0) THEN
                T(JJ) = SIGN * ZLIN(P(2),P(3),DX)
             ELSE
                T(JJ) = ZLIN(P(2),P(3),DX)
             ENDIF
-90       CONTINUE
+          end DO
          SGLOGG = ZLIN(T(2),T(3),(MU-B)/(C-B))
       ELSE
 !
 !     FOUR INTERPOLATIONS WITH CONSTANT GRID LENGTH IN THE E-W
 !     DIRECTION, FOLLOWED BY ONE IN THE N-S DIRECTION
 !
-      DO 47 J=1,4
-         DO 45 K = 1 , 4
-            P(K) = G(IDX(K,J),IABS(JDX(J)))
-            IF(JDX(J).LT.0) P(K) = SIGN*P(K)
-   45      CONTINUE
+      DO J=1,4
+         DO K = 1 , 4
+           P(K) = G(IDX(K,J),IABS(JDX(J)))
+           IF(JDX(J).LT.0) P(K) = SIGN*P(K)
+         end DO
          T(J)=CUBIC(P(1),P(2),P(3),P(4),DX)
-   47    CONTINUE
+       end DO
 !
       SGLOGG = POLY(T(1),T(2),T(3),T(4),MU,A,B,C,D)
       ENDIF

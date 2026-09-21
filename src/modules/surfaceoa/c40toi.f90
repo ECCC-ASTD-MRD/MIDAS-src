@@ -61,13 +61,13 @@
 100   FORMAT(5X,' ******C40TOI: CHAINE DE LONGUEUR NULLE OU NEGATIVE')
 110   FORMAT(5X,' ******C40TOI: CHAINE TRONQUEE A 5 CARACTERES')
 !     PRINT*,' N == ',N
-      DO 10 I = 1,J
+      DO I = 1,J
 !        N = 40*N + MAX(0,INDEX(REF, STR(I:I)) - 1)
-         I1 = INDEX(REF,STR(I:I))
-         IF (I1.EQ.0) I1 = INDEX(REF,'/')
-         N = 40*N + (IREF(I1) - 1)
+        I1 = INDEX(REF,STR(I:I))
+        IF (I1.EQ.0) I1 = INDEX(REF,'/')
+        N = 40*N + (IREF(I1) - 1)
 !        PRINT*,'I: ',I,' str(i:i):',STR(I:I),' N: ',
 !    +    N,' I1: ',I1,' iref: ',IREF(I1)
- 10   CONTINUE
+      end DO
       RETURN
       END

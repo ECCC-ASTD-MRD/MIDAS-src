@@ -172,7 +172,7 @@
 !      IER = MRBINI(IOUTDER,BUFOUT,TEMPS,GFLGS,CIDENT,IDSUBP,LATI,LONG,
 !     1             DX,DY,ELEV,DRCV,DATE,OARS,RUNN,SUP,NSUP,XAUX,
 !     2             NXAUX)
-      DO 300 NP = 1,NPAIR
+      DO NP = 1,NPAIR
 !*
 !*_______INITIALISER LES ELEMENTS DE GROUPE
 !*
@@ -196,10 +196,10 @@
         NT     = 0
         HANDLE = 0
 !
-        DO 200 ISTN = 1,OLDTOT
-          IF(.NOT.(BTEST(MOT15(ISTN),31))) GO TO 200
+        DO ISTN = 1,OLDTOT
+          IF(.NOT.(BTEST(MOT15(ISTN),31))) cycle
           ID = IBITS(MOT15(ISTN),0,8)
-          IF(ID.NE.IDTYP1 .AND. ID.NE.IDTYP2) GO TO 200
+          IF(ID.NE.IDTYP1 .AND. ID.NE.IDTYP2) cycle
           OBSTIME = IDLTLO(4,ISTN) - ((IDLTLO(4,ISTN)/100)/24)*2400
           HANDLE = MRFLOC(IOUTDER,HANDLE,CMOT3(ISTN),IDLTLO(1,ISTN),                    &
                           IDLTLO(2,ISTN),IDLTLO(3,ISTN),-1,                             &
@@ -282,7 +282,7 @@
 !*
           IF(NP .EQ. NPAIR) IER = MRFDEL(HANDLE)
 !
-  200   CONTINUE
+        end DO
 !
 !_______INITIALISER LES TABLEAUX DE GROUPE
 !
@@ -316,7 +316,7 @@
 !        IER  = MRBADD(BUFOUT,BKNO,NELMA,MXVALL,GALUSED,BFAM,BDESC,
 !     1                BTYPMA,NBITM,BIT0,DATYP,LSELM,TBWRK)
 !
-  300 CONTINUE
+      end DO
 !      IER = MRFPUT(IOUTDER,0,BUFOUT)
 !
       RETURN

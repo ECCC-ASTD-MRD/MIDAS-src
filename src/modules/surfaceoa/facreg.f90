@@ -44,10 +44,10 @@
 !
 !_____STORE COORDINATES OF TARGET POINTS IN VECTORS XLAT, XLON
 !
-      DO 5 ISTN = 1,NREPTOT
+      DO ISTN = 1,NREPTOT
         XLAT(ISTN) = 0.01*FLOAT(BCOORD(1,2,ISTN)/100 - 9000)
         XLON(ISTN) = 0.01*FLOAT(BCOORD(1,3,ISTN)/100)
- 5    CONTINUE
+      end DO
       IREC = FSTINF(IUFLD,NI,NJ,NK,-1,' ',-1,-1,-1,' ',CNOMVAR)
       IF (IREC .LT. 0) THEN
 !
@@ -71,9 +71,9 @@
         IF (NREPTOT .GT. 0) THEN
           IER = GDLLSVAL(GDGEM,TAR,ZGEM,XLAT,XLON,NREPTOT)
         ENDIF
-        DO 10 ISTN = 1,NREPTOT
+        DO ISTN = 1,NREPTOT
           EMOD(ISTN) = TAR(ISTN)*TAR(ISTN)
- 10     CONTINUE
+        end DO
         deallocate(ZGEM)
       ENDIF
 !

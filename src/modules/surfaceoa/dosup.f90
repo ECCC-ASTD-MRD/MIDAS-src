@@ -214,7 +214,7 @@
 !
       CLUSNO = IBITS(MOT15(ISTN),8,12)
       ID = IBITS(MOT15(ISTN),0,8)
-! 
+!
       IF (CLUSNO .NE. 0 .AND. (ID .EQ. IDTYP1 .OR. ID .EQ.IDTYP2)) THEN
         NCLS = IBITS(MOT15(ISTN),20,8)
 !
@@ -224,10 +224,10 @@
 !
         NCLX  = 0
         ICLNO = 0
-        DO 200 I = 1,NCLS
+        DO I = 1,NCLS
           ICLNO = IBITS(MOT15(ISTN+I-1),8,12)
           IF(ICLNO .EQ. CLUSNO) NCLX =NCLX + 1
-  200   CONTINUE
+        end DO
 !
         IF(NCLX .EQ. 1)THEN
           ISTN = ISTN + 1
@@ -236,7 +236,7 @@
           NCLS = NCLX
         ENDIF
 !
-        DO 20 I = 1,  NCLS
+        DO I = 1,  NCLS
           INITPT = BCOORD(1,1,ISTN+I-1)
           ICOORD(1,I) = BCOORD(1,2,ISTN+I-1)/100
           ICOORD(2,I) = BCOORD(1,3,ISTN+I-1)/100
@@ -247,10 +247,10 @@
                        OBSERR(1,1,I),ITEMS,LEV1(I),LEV2(I),MAXLEV,                      &
                        NUMREP)
           IF (LEV1(I) .NE. 0 .AND. LEV2(I) .NE. 0) THEN
-            DO 15 J=LEV1(I), LEV2(I)
+            DO J=LEV1(I), LEV2(I)
               CLUS(J,1,I)  = FLOAT(LVRES(J))
               CLUS(J,12,I) = CLUS(J,1,I)
- 15         CONTINUE
+            end DO
           ELSE
             IF (LEV1(I) .EQ. 0) LEV1(I)= LEV2(I)
             IF (LEV2(I) .EQ. 0) LEV2(I) = LEV1(I)
@@ -260,7 +260,7 @@
           CALL UNPDATA (BRES(1,INITPT),CLUS(1,7,I),BFLAGS(1,1,I),                       &
                         OBSERR(1,1,I),ITEMS,LEV1(I),LEV2(I),MAXLEV,                     &
                         NUMREP)
-  20    CONTINUE
+        end DO
 !
         CALL DOCLUS(CLUSNO,NCLS,ID,CLUS,ICOORD,CMOT3(ISTN),BFLAGS,LVRES,                &
                     LEV1,LEV2,MAXLEV,ITEMS,IOUTDER,QLIST,OBSERR,COMPAT,                 &
@@ -270,21 +270,21 @@
                     BUFOUT,LNMX,BFAM,BDESC,BTYPD,BTYPM,NBITD,NBITM,                     &
                     XMSDATA,CSUP,CITRES)
 !
-        DO 30 I=1, NCLS
+        DO I=1, NCLS
           IF (QLIST(I)) THEN
             MOT15(ISTN+I-1) = IBSET(MOT15(ISTN+I-1),31)
             ID = IBITS(MOT15(ISTN+I-1),0,8)
             LSTTYP(ID) = LSTTYP(ID) - 1
-            DO 27 LEV = LEV1(I), LEV2(I)
-              DO 25 IT = 1,ITEMS
+            DO LEV = LEV1(I), LEV2(I)
+              DO IT = 1,ITEMS
                 IF (CLUS(LEV,IT+1,I) .GT. -4999.)                                       &
                 LSTREP(ID,IT,LEV) = LSTREP(ID,IT,LEV) - 1
- 25           CONTINUE
- 27         CONTINUE
+              end DO
+            end DO
           ENDIF
-  30    CONTINUE
+        end DO
 !
-        DO 90 I=1,NSUP
+        DO I=1,NSUP
           IF (NREPTOT .GT. (NUMREP-MAXREP)) THEN
             IF (.NOT. QEND) THEN
               QEND = .TRUE.
@@ -325,33 +325,33 @@
               CALL SENDMSG('DOSUP','WORK FILE LIMIT REACHED.',2,CLOGKEY)
             ENDIF
           ENDIF
-          DO 60 LEV = LV1,LV2
-            DO 50 IT =1,ITEMS
+          DO LEV = LV1,LV2
+            DO IT =1,ITEMS
               IF (SUPOBS(LEV,IT+1,I) .GT. -4999.)                                       &
               LSTREP(SUIDOA(ID),IT,LEV) = LSTREP(SUIDOA(ID),IT,LEV)+1
- 50         CONTINUE
- 60       CONTINUE
+            end DO
+          end DO
           LSTTYP(SUIDOA(ID)) = LSTTYP(SUIDOA(ID)) + 1
           CALL PACDATA(BRES(1,IPOSIT),SUPOBS(1,7,I),SUPFLG(1,1,I),                      &
                        SUPERR(1,1,I),ITEMS,SUPLEV1(I),SUPLEV2(I),MAXLEV,                &
                        NUMREP)
-          DO 70 LEV = LV1,LV2
-            DO 65 IT = 1,ITEMS
+          DO LEV = LV1,LV2
+            DO IT = 1,ITEMS
               SUPERR(LEV,IT,I) = 0.0
- 65         CONTINUE
- 70       CONTINUE
+            end DO
+          end DO
 !
           IF ((IDTYP1 .EQ. 8 .OR. IDTYP1 .EQ. 9) .AND.                                  &
             NINT(SUPOBS(LV1,1,I)) .NE. LVRES(LV1)) THEN
-            DO 80 IT=1,ITEMS
+            DO IT=1,ITEMS
               SUPERR(LV1,IT,I) = SUPOBS(LV1,1,I)
- 80         CONTINUE
+            end DO
           ENDIF
           CALL PACDATA(BOBS(1,IPOSIT),SUPOBS(1,2,I),SUPFLG(1,1,I),                      &
                        SUPERR(1,1,I),ITEMS,SUPLEV1(I),SUPLEV2(I),MAXLEV,                &
                        NUMREP)
           IPOSIT = IPOSIT + LV2 - LV1 + 1
- 90     CONTINUE
+        end DO
         ISTN = ISTN + NCLS
         GNCL = GNCL + 1
         GALLOBS = GALLOBS + NCLS

@@ -132,32 +132,32 @@
  604  FORMAT(//)
       WRITE(66,605)
  605  FORMAT(1X, 109('*'))
-      DO 10 I=1,5
+      DO I=1,5
         CUTOFF(I) = OBSERR(LEV1(1),I,1)*2.
- 10   CONTINUE
+      end DO
       WRITE(66,610) CLUSNO,(CUTOFF(KK),KK=1,5),IDTYP
  610  FORMAT(' *  #',I4,'.',17X,5(F10.1,2X),2X,'OBSERVATION TYPE',I2,                   &
              '. *')
       WRITE(66,605)
-      DO 30 I=1,NCLS
-        DO 20 LEV=LEV1(I),LEV2(I)
+      DO I=1,NCLS
+        DO LEV=LEV1(I),LEV2(I)
           ITEMP1 = ICOORD(1,I) - 9000
           ITEMP2 = (ICOORD(3,I) - (ICOORD(3,I)/2400)*2400)/100
           WRITE(66,615)I,CMOT3(I),CLUS(LEV,1,I),CLUS(LEV,12,I),                         &
                        (CLUS(LEV,KK,I),KK=7,11),ITEMP2,ITEMP1,                          &
                        ICOORD(2,I)
  615      FORMAT(' * ',I2,2X,A9,7(F8.1, 2X),I4,2X,I6,2X,I6,3X,'*')
-  20    CONTINUE
-  30  CONTINUE
+        end DO
+      end DO
       WRITE(66,605)
 !
       NSUP = 0
       LSTUSED = 0
       NUMUSED = 0
 !
-      DO 40 I=1, NCLS
+      DO I=1, NCLS
         QLIST(I) = .FALSE.
- 40   CONTINUE
+      end DO
 !
 !  TRAITER LES CLUSTERS ET FAIRE UNE 'SUPER OB'
 !
@@ -178,10 +178,10 @@
         IF (CITRES(ITEMT) .EQ. 'TM' .AND. (IDTYP .EQ. 12 .OR.                           &
             IDTYP .EQ. 13 .OR. IDTYP .EQ. 8)) CIDENT = CMOT3(NCLS)
 !
-        DO 45 I = 1,NUSED
+        DO I = 1,NUSED
           NNN = NNN + 1
           CSPUSD(NNN) = CIDENT
-   45   CONTINUE
+        end DO
         CSUP(NSUP) = CIDENT
 !
 ! HANDLE OFF LEVEL SUPEROBSERVATIONS
@@ -201,11 +201,11 @@
 !          IF (LVRES(SUPLEV1(NSUP)) .GT. LVFL) SUPLEV2(NSUP) = 0
 !          IF (LVRES(SUPLEV1(NSUP)) .LT. LVFL) SUPLEV1(NSUP) = 0
 !        ENDIF
-        DO 55 LEV=LV1, LV2
+        DO LEV=LV1, LV2
           SUPFLG(1,LEV,NSUP) = BFLAGS(1,LEV,AGRMNTS(1))
           SUPFLG(2,LEV,NSUP) = BFLAGS(2,LEV,AGRMNTS(1))
           CALL MVBITS(IDSUOA,0,6,SUPFLG(1,LEV,NSUP),0)
- 55     CONTINUE
+        end DO
 !
         ELEV   = 0
         GFLGS  = 0
@@ -213,7 +213,7 @@
 !
 !_______WRITE OUT THE SUPER OBSERVATION
 !
-        DO 120 LEV=LV1,LV2
+        DO LEV=LV1,LV2
           IDUM = LATI - 9000
           IDUM2 = (TEMPS - ((TEMPS/100)/24)*2400)/100
           WRITE(66,640) CIDENT,SUPOBS(LEV,1,NSUP),SUPOBS(LEV,12,NSUP),                  &
@@ -221,7 +221,7 @@
                        IDUM2,LATI,LONG,(AGRMNTS(J),J=1,NUSED)
  640      FORMAT(7X,A9, 7(F8.1, 2X), I4, 2X, I6, 2X, I6,2X,I2,                          &
                  12(1X,I2))
- 120    CONTINUE
+        end DO
 !
         IDUM2 = (TEMPS/100)/24
         CALL JDATEC(JUL50,1950,1,1)
@@ -233,25 +233,26 @@
                      DX,DY,ELEV,DRCV,DATE,OARS,RUNN,SUP,NNSUP,XAUX,                     &
                      NXAUX)
 !
-        DO 80 I = 1,ITEMS
+        DO I = 1,ITEMS
           QPRESEN(I) = .FALSE.
-   80   CONTINUE
+        end DO
 !
-        DO 70 LEV= LV1,LV2
-        DO 70 I  = 2,ITEMS+1
-          IF(SUPOBS(LEV,I,NSUP).GT.XMISS) THEN
-            QPRESEN(I-1) = .TRUE.
-          ENDIF
-   70   CONTINUE
+        DO LEV= LV1,LV2
+          DO I  = 2,ITEMS+1
+            IF(SUPOBS(LEV,I,NSUP).GT.XMISS) THEN
+              QPRESEN(I-1) = .TRUE.
+            ENDIF
+          end DO
+        end DO
 !
-        DO 75 I = 1,MXELM
+        DO I = 1,MXELM
           ELDALT(I) = -1
           ELMALT(I) = -1
-   75   CONTINUE
-        DO 85 I = 1,MXELM*MXVAL*MXNT
+        end DO
+        DO I = 1,MXELM*MXVAL*MXNT
           DONIALT(I) = XMSDATA
           MARIALT(I) = 0
-   85   CONTINUE
+        end DO
 !
         IF (CITRES(ITEMT) .EQ. 'TM' .OR. CITRES(ITEMT) .EQ. 'TS') THEN
           CALL SFBSUP(ELDALT,ELMALT,DONIALT,MARIALT,NELDA,                              &
@@ -263,7 +264,7 @@
           N = 1
           ELDALT(N) = ELEMENT(ELMPP)
           ELMALT(N) = ELEMENT(ELMPP) + MARCON
-          DO 90 I = 1,ITEMS
+          DO I = 1,ITEMS
             IF(QPRESEN(I)) THEN
               IF(I.EQ.1) THEN
                 N = N + 1
@@ -291,7 +292,7 @@
                 ELMALT(N) = ELEMENT(ELMES) + MARCON
               ENDIF
             ENDIF
- 90       CONTINUE
+          end DO
           NELDA  = N
           NELMA  = NELDA
           NVALDA = LV2-LV1 + 1

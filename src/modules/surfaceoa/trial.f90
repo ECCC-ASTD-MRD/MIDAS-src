@@ -140,7 +140,7 @@
 !
 !_____ADD BIAS TO OTHER TRIAL FIELDS
 !
-        DO 10 I=1,NI*NJ
+        DO I=1,NI*NJ
           DLAT = XLAT(I)
           CALL LATID (FACT,LAT1,LAT2,DLAT,NLBAND)
           AV = (1.0-FACT)*AVG(LEV,LAT1,IT)+FACT*AVG(LEV,LAT2,IT)
@@ -156,7 +156,7 @@
                  AVG(LEV,LAT2,ITEMU)
             FLD2(I) = FLD2(I) + AV
           ENDIF
-   10   CONTINUE
+        end DO
 !
         IF (QBND) CALL BNDADJ(FLD,XLAT,NI*NJ,IT,LEV)
 !

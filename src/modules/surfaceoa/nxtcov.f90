@@ -81,9 +81,9 @@
 !
 !_____INITIALISE LIST
 !
-      DO 10 I=1,MAXLEV
+      DO I=1,MAXLEV
         LIST(I)=-1
-   10 CONTINUE
+      end DO
 !****************************************************************
 !
 !_____OBTENIR NLEV, NLBAND DU CHAMP 'GZ','H'
@@ -134,22 +134,22 @@
 !
 !__________NIVEAUX DE RESIDUS = NIVEAUX DE STATISTIQUES
 !
-           DO 20 I=1,NLEV
+           DO I=1,NLEV
              LISTNR(I) = LISTNS(I)
              LIST(I)   = LISTNS(I)
-   20      CONTINUE
+           end DO
            NLEVR=NLEV
       ELSE
 !
 !__________NIVEAUX DE RESIDUS = SOUS-ENS DES NIEAUX DE STATS
 !
-           DO 40 I=1,NLEVR
-             DO 30 J=1,NLEV
+           iLoop: DO I=1,NLEVR
+             DO J=1,NLEV
                IF(LISTNR(I).EQ.LISTNS(J))THEN
-                  LIST(J) = LISTNS(J)
-                  GO TO 40
+                 LIST(J) = LISTNS(J)
+                 cycle iLoop
                ENDIF
-   30        CONTINUE
+             end DO
 !
 !____________ERREUR DANS LES NIVEAUX DE RESIDUS
 !
@@ -159,7 +159,7 @@
              WRITE(6,620)(LISTNS(K),K=1,NLEV)
              ISTAT=0
              RETURN
-   40      CONTINUE
+           end DO iLoop
 !
       ENDIF
 !
@@ -180,7 +180,7 @@
 !     AUTO COVARIANCES
 !
       INDTP = 1
-      DO 60 IT=1,ITEMS4  ! LOOP SUR (UU-GZ-TT-ES)
+      DO IT=1,ITEMS4  ! LOOP SUR (UU-GZ-TT-ES)
         DATE=ISTMPS
         CALL OAPREN(INDB1(INDTP),ICOVM,QPRESEN,NI,NJ,NK,DATE,DEET,NPAS,                 &
                     CETIKET,-1,-1,IDTYP(1),'N',CIT4(IT),CGRTYP,                         &
@@ -190,45 +190,45 @@
           MNS=NSYMTR*NLBAND*ITEMS4
           WRITE(6,*)'DE NXTCOV - NOMBRE DE STATIONS MANQUE-MIS A ZERO'
           CALL SENDMSG('OA',MSG2,2,CLOGKEY)
-          DO 50 I=1,MNS
+          DO I=1,MNS
             INDB1(INDTP+I-1)=0.0
-   50     CONTINUE
+          end DO
           NJ = NLBAND
-          GO TO 70
+          exit
         ENDIF
 !
         INDTP = INDTP + NI*NJ*NK
-   60 CONTINUE
+      end DO
 !
 !_____ECRIRE LE NOMBRE MOYEN DE STATIONS POUR STATISTIQUES (UU,GZ,TT,ES)
 !
-   70 CALL COMPRS(INDB1,NI,INDB1,NSYMTR,NJ,                                             &
+      CALL COMPRS(INDB1,NI,INDB1,NSYMTR,NJ,                                             &
                   ITEMS4,LIST,NLEV,ICOVS,1)
 !
 !_____AUTO COVARIANCES
 !
       INDTP = 1
-      DO 90 IT=1,ITEMS2    ! LOOP SUR (ZT-TH)
+      DO IT=1,ITEMS2    ! LOOP SUR (ZT-TH)
         DATE=ISTMPS
 !        CALL OAPREN(INDB1(INDTP),ICOVM,QPRESEN,NI,NJ,NK,DATE,DEET,NPAS,
 !     1              CETIKET,-1,-1,IDTYP(1),'N',CZTTH(IT),CGRTYP,
 !     2              IG1,IG2,IG3,IG4)
 !        IF(.NOT.QPRESEN)THEN
-          MNS=NLVRSQR*NLBAND*ITEMS2
+        MNS=NLVRSQR*NLBAND*ITEMS2
 !          WRITE(6,*)'DE NXTCOV - NOMBRE DE STATIONS MANQUE-MIS A ZERO'
 !          CALL SENDMSG('OA',MSG2,2,CLOGKEY)
-          DO 80 I=1,MNS
-            INDB1(INDTP+I-1)=0.0
-   80     CONTINUE
-          NJ = NLBAND
-          GO TO 100
+        DO I=1,MNS
+          INDB1(INDTP+I-1)=0.0
+        end DO
+        NJ = NLBAND
+        exit
 !        ENDIF
 !        INDTP = INDTP + NI*NJ*NK
-   90 CONTINUE
+      end DO
 !
 !_____ECRIRE LE NOMBRE MOYEN DE STATIONS POUR STATISTIQUES (ZT,TH)
 !
-  100 CALL COMPRS(INDB1,NI,INDB1,NLVRSQR,                                               &
+      CALL COMPRS(INDB1,NI,INDB1,NLVRSQR,                                               &
                   NJ,ITEMS2,LIST,NLEV,ICOVS,2)
 !
 !****************************************************************
@@ -295,7 +295,7 @@
 !_____LIRE LES ERREURS DE PREVISION MOYENNES (BIAS)
 !
       INDTP = 1
-      DO 120 IT=1,ITEMS   ! LOOP SUR (UU-VV-GZ-TT-ES)
+      DO IT=1,ITEMS   ! LOOP SUR (UU-VV-GZ-TT-ES)
 !
         IF (QBIAS) THEN
           DATE = -1
@@ -313,12 +313,12 @@
           NJ=NLBAND
           NK=1
           MMR=NI*NJ*NK
-          DO 110 I=1,MMR
+          DO I=1,MMR
             INDB1(INDTP+I-1)=0.0
-  110     CONTINUE
+          end DO
         ENDIF
         INDTP = INDTP + NI*NJ*NK
-  120 CONTINUE
+      end DO
 !
       CALL COMPRS(INDB1,NI,INDB1,NLEVR,NJ,ITEMS,                                        &
                   LIST,NLEV,ICOVS,0)
@@ -328,7 +328,7 @@
 !_____LIRE L'AUTOCOV DES ERREURS DE PREVISION
 !
       INDTP = 1
-      DO 130 IT=1,ITEMS4   ! LOOP SUR (UU-GZ-TT-ES)
+      DO IT=1,ITEMS4   ! LOOP SUR (UU-GZ-TT-ES)
         DATE=ISTMPS
         CALL OAPREN(INDB1(INDTP),ICOVM,QPRESEN,NI,NJ,NK,DATE,DEET,NPAS,                 &
                     CETIKET,-1,-1,IDTYP(1),'P',CIT4(IT),CGRTYP,                         &
@@ -340,14 +340,14 @@
           RETURN
         ENDIF
         INDTP = INDTP + NI*NJ*NK
-  130 CONTINUE
+      end DO
 !
 !****************************************************************
 !
 !_____LIRE LES ERREURS DE'OBSERVATIONS DES RADIO-SONDES
 !
       INDTP = 1
-      DO 140 IT=1,ITEMS4   ! LOOP SUR (UU-GZ-TT-ES)
+      DO IT=1,ITEMS4   ! LOOP SUR (UU-GZ-TT-ES)
         DATE=ISTMPS
         CALL OAPREN(INDB2(INDTP),ICOVM,QPRESEN,NI,NJ,NK,DATE,DEET,NPAS,                 &
                     CETIKET,-1,-1,IDTYP(1),'O',CIT4(IT),CGRTYP,                         &
@@ -359,7 +359,7 @@
           RETURN
         ENDIF
         INDTP = INDTP + NI*NJ*NK
-  140 CONTINUE
+      end DO
 !
       DATE =-1
 !
@@ -374,7 +374,7 @@
 !_____LIRE LES COV-CROISEES DES ERREURS DE PREVISION
 !
       INDTP = 1
-      DO 160 IT=1,ITEMS2   ! LOOP SUR (ZT-TH)
+      DO IT=1,ITEMS2   ! LOOP SUR (ZT-TH)
         DATE=ISTMPS
 !
 !_______turn off satem temperatures (B. Brasnett July 2000)
@@ -389,11 +389,11 @@
 !          RETURN
 !        ENDIF
          DIMEN=NLBAND*NLEVR*NLEVR
-         DO 150 LLL=1,DIMEN
+         DO LLL=1,DIMEN
            INDB1(INDTP + LLL - 1) = 0.0
- 150     CONTINUE
+         end DO
         INDTP = INDTP + NI*NJ*NK
-  160 CONTINUE
+      end DO
 !
       CALL COMPRS(INDB1,NI,INDB1,NLVRSQR,                                               &
                   NJ,ITEMS2,LIST,NLEV,ICOVS,2)
@@ -403,7 +403,7 @@
 !_____LIRE LES ERREURS D"OBSERVATION DES SATELLITES
 !
       INDTP = 1
-      DO 200 IT=1,ITEMS4   ! LOOP SUR (UU-GZ-TT-ES)
+      DO IT=1,ITEMS4   ! LOOP SUR (UU-GZ-TT-ES)
         DATE=-1
 !        CALL OAPREN(INDB1(INDTP),ICOVM,QPRESEN,NI,NJ,NK,DATE,DEET,NPAS,
 !     1              CETIKET,-1,-1,IDTYP(7),'O',CIT4(IT),CGRTYP,
@@ -418,11 +418,11 @@
 !________SATEMS NO LONGER TREATED
 !
          DIMEN=NLBAND*NLEVR*(NLEVR+1)/2
-         DO 170 LLL=1,DIMEN
+         DO LLL=1,DIMEN
            INDB1(INDTP + LLL - 1) = 999.0
- 170     CONTINUE
+         end DO
         INDTP = INDTP + NI*NJ*NK
-  200 CONTINUE
+      end DO
       CALL COMPRS(INDB1,NI,INDB1,NSYMTR,                                                &
                   NLBAND,4,LIST,NLEV,ICOVS,1)
 !****************************************************************

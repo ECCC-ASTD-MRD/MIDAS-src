@@ -88,7 +88,7 @@
 !
 !_____TROUVER LES INDEX DES ELEMENTS
 !
-      DO 10 N = 1,NELDA
+      DO N = 1,NELDA
         IF(ELDALT(N).EQ.ELEMENT(ELMPA )) IDAPA     = N
         IF(ELDALT(N).EQ.ELEMENT(ELMPP )) IDAPP     = N
         IF(ELDALT(N).EQ.ELEMENT(ELMGZ )) IDAGZ     = N
@@ -103,15 +103,15 @@
         IF(ELDALT(N).EQ.ELEMENT(ELMST1)) INDSTN(1) = N
         IF(ELDALT(N).EQ.ELEMENT(ELMST2)) INDSTN(2) = N
         IF(ELDALT(N).EQ.ELEMENT(ELMST3)) INDSTN(3) = N
-   10 CONTINUE
-      DO 15 N = 1,NELMA
+      end DO
+      DO N = 1,NELMA
         IF(ELMALT(N).EQ.ELEMENT(ELMGZ )+MARCON ) IMAGZ = N
         IF(ELMALT(N).EQ.ELEMENT(ELMPP )+MARCON ) IMAPP = N
         IF(ELMALT(N).EQ.ELEMENT(ELMTT )+MARCON ) IMATT = N
         IF(ELMALT(N).EQ.ELEMENT(ELMES )+MARCON ) IMAES = N
         IF(ELMALT(N).EQ.ELEMENT(ELMDR )+MARCON ) IMADR = N
         IF(ELMALT(N).EQ.ELEMENT(ELMVT )+MARCON ) IMAVT = N
-   15 CONTINUE
+      end DO
       IF(IDAPA.NE.-1     ) QPA   = .TRUE.
       IF(IDAPP.NE.-1     ) QPP   = .TRUE.
       IF(IDAGZ.NE.-1     ) QGZ   = .TRUE.
@@ -208,10 +208,10 @@
 !_______DECODER LE STNID
 !
         IF(QSTN)    THEN
-          DO 30 I=1,3
+          DO I=1,3
             STID(I) = '   '
             CALL ITOC40(STID(I),TBVALD(INDSTN(I),NP),3)
-   30     CONTINUE
+          end DO
           CIDENT = STID(1)//STID(2)//STID(3)
         ELSE
           CIDENT = '*INCONNU*'

@@ -152,7 +152,7 @@
       EPSIL = 0.001
       TG = 0.5 * (TX + TP)
 !
-      DO 10 ITER=1,NITER
+      DO ITER=1,NITER
          TD = TG - ES
          IF(SWPH)THEN
             E = FOEW(TD)
@@ -169,7 +169,7 @@
 !
          TG = 0.5*(TP + TG)
 !
-10    CONTINUE
+       end DO
 !
       SESAHU = HUS
 !

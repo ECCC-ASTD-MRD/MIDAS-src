@@ -27,9 +27,9 @@
         IF (LVFL .LE.   LVSTA(NLSTA)) LVASS = LVSTA(NLSTA)
         IF (LVFL .LE.   LVSTA(NLSTA)) NLASS = NLSTA
         IF (LVFL.LT.LVSTA(1) .AND. LVFL.GT.LVSTA(NLSTA)) THEN
-          DO 10 LEV =1,NLSTA
+          DO LEV =1,NLSTA
             IF (LVSTA(LEV) .LT. LVFL) GO TO 20
-   10     CONTINUE
+          end DO
           WRITE(6,*)' DECODER-BUG IN SINGLE LEVEL '
 !
    20     LVUP = LVSTA(LEV-1) - LVFL

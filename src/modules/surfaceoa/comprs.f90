@@ -35,73 +35,65 @@
       INTEGER I,J,K
 !
       IF (NA1.EQ.NB1) THEN
-        DO 10 I=1,N3
-          DO 10 J=1,N2
-            DO 10 K=1,NA1
+        DO I=1,N3
+          DO J=1,N2
+            DO K=1,NA1
               B(K,J,I)=A(K,J,I)
-  10    CONTINUE
+            end DO
+          end DO
+        end DO
         GO TO 500
       ENDIF
 !
-      DO 80 I3=1,N3
-        DO 70 I2=1,N2
+      DO I3=1,N3
+        DO I2=1,N2
           IIJJ=0
 !
 !_________LINEAIRE
 !
           IF(MTYPE.EQ.0)THEN
-            DO 20 I1=1,NLEV
+            DO I1=1,NLEV
               IF(LIST(I1).NE.-1)THEN
                 IIJJ=IIJJ+1
                 B(IIJJ,I2,I3)=A(I1,I2,I3)
-              ELSE
-                GOTO 20
               ENDIF
-  20        CONTINUE
+            end DO
           ENDIF
 !
 !_________TRIANGULAIRE
 !
           IF(MTYPE.EQ.1)THEN
-            DO 40 I1=1,NLEV
+            DO I1=1,NLEV
               IF(LIST(I1).NE.-1)THEN
-                DO 30 J1=1,I1
+                DO J1=1,I1
                   IF(LIST(J1).NE.-1)THEN
                     IIJJ=IIJJ+1
                     I1J1=J1+I1*(I1-1)/2
                     B(IIJJ,I2,I3)=A(I1J1,I2,I3)
-                  ELSE
-                    GO TO 30
                   ENDIF
-  30            CONTINUE
-              ELSE
-                GO TO 40
+                end DO
               ENDIF
-  40        CONTINUE
+            end DO
           ENDIF
 !
 !_________CARRE
 !
           IF(MTYPE.EQ.2)THEN
-            DO 60 I1=1,NLEV
+            DO I1=1,NLEV
               IF(LIST(I1).NE.-1)THEN
-                DO 50 J1=1,NLEV
+                DO J1=1,NLEV
                   IF(LIST(J1).NE.-1)THEN
                     IIJJ=IIJJ+1
                     I1J1=NLEV*(I1-1)+J1
                     B(IIJJ,I2,I3)=A(I1J1,I2,I3)
-                  ELSE
-                    GO TO 50
                   ENDIF
-   50           CONTINUE
-              ELSE
-                GO TO 60
-              ENDIF
-   60       CONTINUE
+                end DO
+              end IF
+            end DO
           ENDIF
 !
-   70   CONTINUE
-   80 CONTINUE
+        end DO
+      end DO
 !
   500 WRITE(ICOVS) B
       RETURN

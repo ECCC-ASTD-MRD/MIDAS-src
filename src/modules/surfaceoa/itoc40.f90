@@ -66,7 +66,7 @@
           STR = BLANC
           RETURN
       ENDIF
-      DO 10 I = 1,5
+      DO I = 1,5
          I1 = 1 + MOD(NN,40)
          K = IREF(I1)
          CI(I:I) = REF(K:K)
@@ -75,11 +75,11 @@
            NCI = I
            GO TO 20
          ENDIF
- 10   CONTINUE
+       end DO
  20   CONTINUE
       J = MIN(J,NCI)
-      DO 30 I = 1,J
+      DO I = 1,J
         STR(I:I) = CI((NCI-I+1):(NCI-I+1))
- 30   CONTINUE
+      end DO
       RETURN
       END

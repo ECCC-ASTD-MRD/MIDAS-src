@@ -103,18 +103,19 @@
 !
       IF (NMAJ .GT. 99) WRITE(6,*)' OAGRID-NMAJ > 99 ',NMAJ
 !
-      DO 5 J=1,NMAJ
-        DO 5 I=1,NMAJ
+      DO J=1,NMAJ
+        DO I=1,NMAJ
           NOEMAJ(I,J,1,3) = 0
           NOEMAJ(I,J,2,1) = 0
           NOEMAJ(I,J,2,2) = 0
           NOEMAJ(I,J,3,1) = 0
           NOEMAJ(I,J,3,2) = 0
- 5    CONTINUE
+        end DO
+      end DO
 !
-      DO 10 J=1,NMAJ
+      DO J=1,NMAJ
         Y = FLOAT(J) - PJ + .5
-        DO 10 I=1,NMAJ
+        DO I=1,NMAJ
           X = FLOAT(I) - PI + .5
           CALL LLFXY(DLAT,DLON,X,Y,D60,DGRW,1)
           IF(DLON.LT.0.) DLON = DLON + 360.
@@ -126,7 +127,8 @@
           K1 = NINT(Y * D60KM * 10. + 500000.)
           NOEMAJ(I,J,2,3) = K0
           NOEMAJ(I,J,3,3) = K1
-   10 CONTINUE
+        end DO
+      end DO
 !
       CALL GRILMIN(NOEMAJ,NOEMIN,XLAT,XLON,                                             &
                    NA,NMAJ,DGRW,D60KM,PI,PJ,WIDTKM)

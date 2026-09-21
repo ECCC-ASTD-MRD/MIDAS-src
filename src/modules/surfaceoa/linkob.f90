@@ -62,7 +62,7 @@
       ICOO = 0
       IBOB = 1
 !
-      DO 50 ISTN = 1,NREPTOT
+      DO ISTN = 1,NREPTOT
         IF (.NOT.BTEST(MOT15(ISTN),31)) THEN
 !
           ICOO = ICOO + 1
@@ -73,7 +73,7 @@
           IDLTLO(4,ICOO) = IDLTLO(4,ISTN)
 !
           CALL GETCOO(BCOORD,NREPTOT,ISTN,LEV1,LEV2,DLT,DLO,IPOSIT)
-          DO 20 I=1, LEV2-LEV1+1
+          DO I=1, LEV2-LEV1+1
             BOBS(1,IBOB+I-1) = BOBS(1,IPOSIT+I-1)
             BOBS(2,IBOB+I-1) = BOBS(2,IPOSIT+I-1)
             BOBS(3,IBOB+I-1) = BOBS(3,IPOSIT+I-1)
@@ -98,15 +98,16 @@
             BRES(10,IBOB+I-1) = BRES(10,IPOSIT+I-1)
             BRES(11,IBOB+I-1) = BRES(11,IPOSIT+I-1)
             BRES(12,IBOB+I-1) = BRES(12,IPOSIT+I-1)
-  20      CONTINUE
+          end DO
 !
 !_________COPY BCOORD THEN REPLACE THE INDEX IN BCOORD WITH
 !         THE NEW VALUE
 !
-          DO 30 I=1,3
-          DO 30 J=1,5
-            BCOORD(I,J,ICOO) = BCOORD(I,J,ISTN)
-  30      CONTINUE
+          DO I=1,3
+            DO J=1,5
+              BCOORD(I,J,ICOO) = BCOORD(I,J,ISTN)
+            end DO
+          end DO
           BCOORD(1,1,ICOO) = IBOB
           IBOB = IBOB + LEV2 - LEV1 + 1
           IF (DLO .GT. 180.) DLO= DLO -360.
@@ -147,7 +148,7 @@
           ENDIF
         ENDIF
 !
-  50  CONTINUE
+      end DO
       WRITE(6,600)NREPTOT, ICOO
       NREPTOT = ICOO
 !

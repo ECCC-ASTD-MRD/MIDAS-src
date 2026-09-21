@@ -76,17 +76,17 @@
 !
 !_____STORE COORDINATES OF TARGET POINTS IN VECTORS XLATT, XLONT
 !
-      DO 5 ISTN = 1,NREPTOT
+      DO ISTN = 1,NREPTOT
         XLATT(ISTN) = 0.01*FLOAT(BCOORD(1,2,ISTN)/100 - 9000)
         XLONT(ISTN) = 0.01*FLOAT(BCOORD(1,3,ISTN)/100)
- 5    CONTINUE
+      end DO
       LEV = 1
 !
 !_____LOOP OVER ALL ITEMS  (PRESENTLY U,V,Z,T,HU)
 !     PROCESS U AND V TOGETHER
 !
       QNOTRL = .FALSE.
-      DO 100 IT=3,ITEMS
+      DO IT=3,ITEMS
         IF (CITRES(IT) .NE. 'YY') THEN
           IREC = FSTINF(IUTRL,NI,NJ,NK,-1,' ',-1,-1,-1,' ',CITRES(IT))
           IF (IREC .LT. 0) THEN
@@ -112,7 +112,7 @@
             IF (NREPTOT .GT. 0) THEN
               IER = GDLLSVAL(GDGEM,TAR,ZGEM,XLATT,XLONT,NREPTOT)
             ENDIF
-            DO 10 ISTN = 1,NREPTOT
+            DO ISTN = 1,NREPTOT
               L1 = BCOORD(2,1,ISTN)
               L2 = BCOORD(3,1,ISTN)
               INITPT = BCOORD(1,1,ISTN)
@@ -224,14 +224,14 @@
                 CALL PACDATA(BRES(1,INITPT+LEV-LL1),ADATA,BFLAGS,OBSERR,                &
                              ITEMS,LEV,LEV,MAXLEV,NUMREP)
               ENDIF
- 10         CONTINUE
+            end DO
             deallocate(ZGEM)
           ENDIF
         ENDIF
 !
 !_______NEXT ITEM
 !
- 100  CONTINUE
+      end DO
 !
 !_____now do winds if required
 !
@@ -265,7 +265,7 @@
 !
           ier = gdllwdval(gdgem,tar,tar2,zgem,zgem2,xlatt,xlont,                        &
                           nreptot)
-          DO 20 ISTN = 1,NREPTOT
+          DO ISTN = 1,NREPTOT
             L1 = BCOORD(2,1,ISTN)
             L2 = BCOORD(3,1,ISTN)
             INITPT = BCOORD(1,1,ISTN)
@@ -325,7 +325,7 @@
               CALL PACDATA(BRES(1,INITPT+LEV-LL1),ADATA,BFLAGS,OBSERR,                  &
                            ITEMS,LEV,LEV,MAXLEV,NUMREP)
             ENDIF
- 20       CONTINUE
+          end DO
           deallocate(ZGEM)
           deallocate(ZGEM2)
         ENDIF

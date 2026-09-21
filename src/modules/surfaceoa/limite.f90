@@ -66,7 +66,7 @@
 !
       MXSTN = NRAPP
       IF(QGROUP) MXSTN = NPOP
-      DO 40 NP=1,MXSTN
+      DO NP=1,MXSTN
         QLIM(NP) = .FALSE.
         IF(QGROUP) THEN
           DLT = DONIALT(INDLAT,1,NP) - 90.0
@@ -84,7 +84,7 @@
           QLIM(NP) = .TRUE.
           NRJLALO  = NRJLALO + 1
           IF(QCLUST) QDCLUS   = .TRUE.
-          GO TO 40
+          cycle
         ENDIF
 !
         XSTN = 9999999.
@@ -136,7 +136,7 @@
           NRJLALO  = NRJLALO + 1
           IF(QCLUST) QDCLUS   = .TRUE.
         ENDIF
-   40 CONTINUE
+      end DO
 !
       RETURN
       END

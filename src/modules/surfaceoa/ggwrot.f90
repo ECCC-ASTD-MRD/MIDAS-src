@@ -43,18 +43,19 @@
       DGTORD = PIE / 180.
       A2     = PIE/2. + DGRW*DGTORD
 !
-      DO 100 I=1,NI
-      DO 100 J=1,NJ
-        DLON = DGTORD*XLON(I,J)
-        IF(IHEM.EQ.2) DLON = - DLON
-        DLON = DLON + A2
-        SINLON = SIN(DLON)
-        COSLON = COS(DLON)
-        UGT = UG(I,J) * COSLON - VG(I,J) * SINLON
-        VGT = UG(I,J) * SINLON + VG(I,J) * COSLON
-        UG(I,J) = UGT
-        VG(I,J) = VGT
-  100 CONTINUE
+      DO I=1,NI
+        DO J=1,NJ
+          DLON = DGTORD*XLON(I,J)
+          IF(IHEM.EQ.2) DLON = - DLON
+          DLON = DLON + A2
+          SINLON = SIN(DLON)
+          COSLON = COS(DLON)
+          UGT = UG(I,J) * COSLON - VG(I,J) * SINLON
+          VGT = UG(I,J) * SINLON + VG(I,J) * COSLON
+          UG(I,J) = UGT
+          VG(I,J) = VGT
+        end DO
+      end DO
 !
       RETURN
       END

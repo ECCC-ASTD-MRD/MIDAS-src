@@ -97,13 +97,13 @@
 !
 !_____COPIER LES VALEURS POUR LA COMPOSANTE 'VV'
 !
-      DO 50 I=1,NLEVR
-        DO 40 J=1,NLBAND
-          DO 30 K=1,NCONH
+      DO I=1,NLEVR
+        DO J=1,NLBAND
+          DO K=1,NCONH
             CFLVL(I,J,K,2) = CFLVL(I,J,K,1)
-   30     CONTINUE
-   40   CONTINUE
-   50 CONTINUE
+          end DO
+        end DO
+      end DO
 !
         READ(ICOVS,END=500) (((CFLVL(I,J,K,3),I=1,NLEVR),J=1,NLBAND),                   &
                              K=1,NCONH)
@@ -140,9 +140,9 @@
               .AND.QRE.AND.QCP.AND.QSA
       IF (QPRNTIT)  THEN
         IDLAT=180/NLBAND
-        DO 120 IT = 1,ITEMS4      ! ITEMS
+        DO IT = 1,ITEMS4      ! ITEMS
           WRITE (66,620) CNAME(IT)
-          DO 110 LAT=1,NLBAND    ! BANDES
+          DO LAT=1,NLBAND    ! BANDES
             LAT1=(LAT-1)*IDLAT
             LAT2= LAT*IDLAT
             WRITE (66,600) LAT1,LAT2
@@ -152,31 +152,31 @@
 !___________NOMBRE DE STATIONS PAR ITEMS OU PAIRES D'ITEMS
 !
             WRITE(66,*)' NUMBER OF STATIONS '
-            DO 60  LEV = 1,NLEVR
+            DO LEV = 1,NLEVR
               I = I + LEV - 1
               J = I + LEV - 1
               WRITE (66,615) LISTNR(LEV),(WGTA(II,LAT,IT),II=I,J)
-   60       CONTINUE
+            end DO
             I = 1
 !
 !___________AUTOCOV DES ERREURS DE PREVISION
 !
             WRITE(66,*)' FCST ERROR AUTO COVARIANCES '
-            DO 70  LEV = 1,NLEVR
+            DO LEV = 1,NLEVR
               I = I + LEV - 1
               J = I + LEV - 1
               ROBSPR(LEV) = RAOBER(J,LAT,IT)
               SOBSPR(LEV)=SATOBER(J,LAT,IT)
               WRITE (66,610) LISTNR(LEV),(ACOV(II,LAT,IT),II=I,J)
-   70       CONTINUE
+            end DO
 !
             I = 1
             WRITE(66,*) 'RAOB OBS ERROR VARIANCES'
-            DO 80  LEV = 1,NLEVR
+            DO LEV = 1,NLEVR
               I = I + LEV - 1
               J = I + LEV - 1
               WRITE (66,610) LISTNR(LEV),(RAOBER(II,LAT,IT),II=I,J)
-   80       CONTINUE
+            end DO
 !
 !           WRITE (66,630) (ROBSPR(LL),LL=1,NLEVR)
             WRITE (66,631) (SOBSPR(LL),LL=1,NLEVR)
@@ -192,20 +192,20 @@
             ELSE
               ITT = IT+1       ! GZ-TT-ES
             ENDIF
-            DO 100 N=1,NCONH
-              DO 90 LL=1,NLEVR
+            DO N=1,NCONH
+              DO LL=1,NLEVR
                 WK(LL) = CFLVL(LL,LAT,N,ITT) * 100000
-   90         CONTINUE
+              end DO
               WRITE(66,660) (WK(LL),LL=1,NLEVR)
-  100       CONTINUE
-  110    CONTINUE
+            end DO
+          end DO
 !
-  120   CONTINUE
+        end DO
 !
         IT = ITEMS4 + 1
         WRITE (66,620) CNAME(IT)
 !
-        DO 140 LAT = 1,NLBAND
+        DO LAT = 1,NLBAND
           LAT1=(LAT-1)*IDLAT
           LAT2= LAT*IDLAT
           WRITE (66,600) LAT1,LAT2
@@ -215,25 +215,26 @@
 !
           WRITE(66,*)' NUMBER OF STATIONS '
 !
-          DO 130 LEV1 = 1,NLEVR
+          DO LEV1 = 1,NLEVR
             II=(LEV1-1)*NLEVR+1
             JJ=II+NLEVR-1
             WRITE (66,615) LISTNR(LEV1),                                                &
                            (WGTC(LEV,LAT,ITEMS2-1),LEV=II,JJ)
-  130     CONTINUE
+          end DO
 !
           WRITE(66,*) ' FCST ERROR CROSS-COVARIANCES '
 !
-        DO 140 LEV1 = 1,NLEVR
-          II=(LEV1-1)*NLEVR+1
-          JJ=II+NLEVR-1
-          WRITE (66,610) LISTNR(LEV1),(CCOV(LEV,LAT,ITEMS2-1),LEV=II,JJ)
-  140   CONTINUE
+          DO LEV1 = 1,NLEVR
+            II=(LEV1-1)*NLEVR+1
+            JJ=II+NLEVR-1
+            WRITE (66,610) LISTNR(LEV1),(CCOV(LEV,LAT,ITEMS2-1),LEV=II,JJ)
+          end DO
+        end DO
 !
         IT = IT + 1
         WRITE (66,620) CNAME(IT)
 !
-        DO 160 LAT=1,NLBAND
+        DO LAT=1,NLBAND
           LAT1=(LAT-1)*IDLAT
           LAT2= LAT*IDLAT
           WRITE (66,600) LAT1,LAT2
@@ -243,19 +244,20 @@
 !
           WRITE(66,*) ' NUMBER OF STATIONS '
 !
-          DO 150 LEV1 = 1,NLEVR
+          DO LEV1 = 1,NLEVR
             II=(LEV1-1)*NLEVR+1
             JJ=II+NLEVR-1
             WRITE (66,615) LISTNR(LEV1),(WGTC(LEV,LAT,ITEMS2),LEV=II,JJ)
-  150     CONTINUE
+          end DO
 !
           WRITE(66,*) ' FCST ERROR CROSS COVARIANCES '
 !
-        DO 160 LEV1 = 1,NLEVR
-          II=(LEV1-1)*NLEVR+1
-          JJ=II+NLEVR-1
-          WRITE (66,610) LISTNR(LEV1),(CCOV(LEV,LAT,ITEMS2),LEV=II,JJ)
-  160   CONTINUE
+          DO LEV1 = 1,NLEVR
+            II=(LEV1-1)*NLEVR+1
+            JJ=II+NLEVR-1
+            WRITE (66,610) LISTNR(LEV1),(CCOV(LEV,LAT,ITEMS2),LEV=II,JJ)
+          end DO
+        end DO
       ENDIF
 !
   600 FORMAT('0COLATITUDE BAND',5X,I3,' - ',I3,5X,'DEGREES')

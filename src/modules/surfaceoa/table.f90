@@ -42,27 +42,29 @@
       WRITE(6,632) (LSTTYP(I),I=19,36)
       WRITE(6,633) (LSTTYP(I),I=37,MAXIDTP),NTOT
 !
-      DO 60 LEV=1,NLEV
+      DO LEV=1,NLEV
         WRITE(6,691)
         WRITE(6,692)
 !
-        DO 40 IT=2,ITEMS
+        DO IT=2,ITEMS
           ITOT(IT) = 0
-          DO 30 I=1,24
+          DO I=1,24
             ITOT(IT) = ITOT(IT) + LSTREP(I,IT,LEV)
- 30       CONTINUE
+          end DO
           WRITE(6,693) LVRES(LEV),CLSTITM(IT),                                          &
                        (LSTREP(I,IT,LEV),I=1,24)
- 40     CONTINUE
+        end DO
 !
         WRITE(6,694)
-        DO 60 IT=2,ITEMS
-          DO 50 I=25,MAXIDTP
+        DO IT=2,ITEMS
+          DO I=25,MAXIDTP
             ITOT(IT) = ITOT(IT) + LSTREP(I,IT,LEV)
- 50       CONTINUE
-          WRITE(6,693) LVRES(LEV),CLSTITM(IT),                                          &
-                       (LSTREP(I,IT,LEV),I=25,MAXIDTP),ITOT(IT)
-   60 CONTINUE
+          end DO
+        end DO
+        WRITE(6,693) LVRES(LEV),CLSTITM(IT),                                          &
+                     (LSTREP(I,IT,LEV),I=25,MAXIDTP),ITOT(IT)
+      end DO
+
 !
  630  FORMAT('1NUMBER OF REPORTS ACTUALLY FOUND BY O. A., BY TYPE',/                    &
              '0     TYPE  1 (LAND RAWINSONDE  )',I6,                                    &
