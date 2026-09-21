@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Added
 
+ * Add default QI for GOES19 AMV (#1208 and !1133)
  * Enable AMSU-A observations in SQLite file format in `midas-obsSelection` through a new `BgckAmsua_sqlite` unit test (#1205 and !1134)
  * Allow additional obs file names and families to be defined through namelist (#1197 and !1125)
 
