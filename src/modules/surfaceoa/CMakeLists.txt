@@ -1,11 +1,6 @@
 #project(surfaceoa LANGUAGES Fortran)
 
-set(PROJECT_PROGRAMS oaprgg oafyl oachk oarej oahor oapsgg)
-
-add_executable(oaprgg oaprgg.f90 gglalo.f90 grgg.f90 hapnm.f90 pcalc.f90 pqrint.f90 prepngg.f90
-  preungg.f90 rdcdgg.f90 rrlalo.f90 prepnrg.f90 preunrg.f90 wrtlalo.f90 prehrrg.f90 blalo.f90
-  rdcdb.f90 ggfiln.f90 hagg.f90 ggsym.f90 sendmsg.f90 bounds.f90 epsil2.f90 epsilo2.f90 alpnm2.f90 aslpnm2.f90
-  gwaqdn.f90 smth2.f90 qdagwn.f90 ggaspn.f90 spaggn.f90 dflerms.f90 fft91a.f90 fax.f90 fftrig.f90 vpassa.f90 vpassb.f90)
+set(PROJECT_PROGRAMS oafyl oachk oarej oahor oapsgg)
 
 add_executable(oafyl oafyl.f90 altxgrp.f90 bndadj.f90 brpused.f90
   brpsup.f90 c40toi.f90 comprs.f90 doclus.f90 dores.f90 dosup.f90 gensup.f90 ggwrot.f90 grilmin.f90 itoc40.f90

@@ -290,29 +290,6 @@ if [[   "${SEQ_NODE}" =~ ^/Tests/sfcoa         && \
 
     programName=$(echo ${SEQ_NODE%%/UnitTest/[^/]*} | cut -d/ -f4)
     case "${programName}" in
-        oaprgg)
-            if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/lam/sfc ]]; then
-                args="-IMTRIL trial_zap -AMTRIL stdtril -IMCOV scrcov -NHR 6 -OFGRID wrkgridef -QAPPLIC PN -FILTRE NON"
-                list_of_files_to_keep=stdtril
-            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/[^/]+/sfc ]]; then
-                args="-IMTRIL trial_zap -AMTRIL stdtril -IMCOV scrcov -NHR 6 -OFGRID wrkgridef -QAPPLIC PN -FILTRE NON \
-                      -QAPPLIC PN -CLIP OUI -TARGET GLOBAL -LATTAR 540"
-                list_of_files_to_keep=stdtril
-            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/[^/]+/ts4snow ]]; then
-                args="-IMTRIL forecast -AMTRIL stdtril -IMCOV scrcov -NHR 6 -OFGRID wrkgridef -QAPPLIC TS -FILTRE NON"
-            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/global/snow ]]; then
-                args="-IMTRIL lat_lon_sd -AMTRIL stdtril -IMCOV scrcov -OFGRID wrkgridef \
-                      -NHR 6 -FILTRE NON -QAPPLIC SD -CLIP NON -TARGET GLOBAL -LATTAR 540"
-                list_of_files_to_keep=stdtril
-            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/lam/snow ]]; then
-                args="-IMTRIL lat_lon_sd -AMTRIL stdtril -IMCOV scrcov -OFGRID wrkgridef \
-                      -NHR 6 -FILTRE NON -QAPPLIC SD -CLIP NON"
-                list_of_files_to_keep=stdtril
-            else
-                echo "This node '${SEQ_NODE}' for the program '${programName}' is not supported!"
-                exit 1
-            fi
-            ;;
         oafyl)
             if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/global/sfc ]]; then
                 args="-I dir_fyl -L -LD scrap -ISDER derisfc -IMCOV scrcov \
