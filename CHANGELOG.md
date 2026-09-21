@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Added
 
- * (Nothing yet)
+ * Add OSCAT-3 scatterometer for the upper-air analysis (#1211 and !1138)
 
 ### Changed
 
