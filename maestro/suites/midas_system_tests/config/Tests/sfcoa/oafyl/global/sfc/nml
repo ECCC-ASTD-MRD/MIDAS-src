@@ -1,1 +1,8 @@
-This is an temporary empty file to make happy the 'UnitTest' maestro module
+ &namSFCoafyl
+ filteredTrial = 'stdtril_topomod'
+ etiket = 'S079A21N'
+ maxplac = 15000
+ numrep = 15000
+/
+ &namTime
+/

@@ -78,6 +78,7 @@ program midas_sfcoa
   !                          ``namSFCsnow1gs``
   !                          ``namSFCoapszz``
   !                          ``namSFCoaprgg``
+  !                          ``namSFCoafyl``
   !
   !                                                 Some parameters for the pseudo-analysis procedure.
   !                                                 The defaults are the values used in assimilation systems
@@ -92,6 +93,7 @@ program midas_sfcoa
   use message_mod
   use timeCoord_mod
   use sfcoa_mod
+  use sfcoa_maxParm_mod
 
   implicit none
 
@@ -128,6 +130,8 @@ program midas_sfcoa
     call oapszz
   else if (utl_isNamelistPresent('namSFCoaprgg', './flnml')) then
     call oaprgg
+  else if (utl_isNamelistPresent('namSFCoafyl', './flnml')) then
+    call oafyl
   else
     call rti_abort('midas-sfcoa: Did not find any known namelist in flnml')
   end if
@@ -385,7 +389,7 @@ contains
     character(len=fileNameLength) :: trial            ! FICHIER DU CHAMP D'ESSAI
     character(len=fileNameLength) :: filteredTrial    ! FICHIER DU CCHAMP D'ESSAI FILTRE
     character(len=fileNameLength) :: screenCovariance ! input statistics file
-    character(len=fileNameLength) :: wrkgridef
+    character(len=fileNameLength) :: wrkgridef        ! DEFINITION OF WORKING GRID (output)
     character(len=fileNameLength) :: targetGrid       ! GRILLE DE SORTIE
     character(len=4) :: analvar ! Variable analysee
     integer :: trialLeadTime    ! NUMBER OF HOURS BETWEEN SUCCESSIVE UPDATES OF SNOW ANAL
@@ -400,7 +404,7 @@ contains
     trial = 'forecast' ! -IMTRIL
     filteredTrial = 'stdtril' ! -AMTRIL
     screenCovariance = 'scrcov'  ! -IMCOV
-    wrkgridef = 'wrkgridef'
+    wrkgridef = 'wrkgridef' ! -OFGRID
     targetGrid = 'NORD' ! -TARGET
     analvar = 'YY' ! -QAPPLIC
     trialLeadTime = 6 ! -NHR
@@ -422,5 +426,62 @@ contains
                       targetGrid, analvar, trialLeadTime, lattar, filtre, clip)
 
   end subroutine oaprgg
+
+  subroutine oafyl
+
+    integer :: ierr ! variable to store the output status when reading the namelist
+
+    ! Namelist variables
+    character(len=fileNameLength) :: derisfc ! INPUT DERIVATE FOR THE CURRENT TIME
+    character(len=fileNameLength) :: derisfcOutput    ! MODIFIED DERIVED DATA FILE
+    character(len=fileNameLength) :: directives       ! USER DIRECTIVES
+    character(len=fileNameLength) :: filteredTrial    ! FICHIER DU CCHAMP D'ESSAI FILTRE
+    character(len=fileNameLength) :: screenCovariance ! input statistics file
+    character(len=fileNameLength) :: covarianceStatistics ! output statistics file
+    character(len=fileNameLength) :: wrkgridef        ! DEFINITION OF WORKING GRID
+    character(len=fileNameLength) :: obrs  ! OBSERVED AND RESIDUAL
+    character(len=12) :: etiket ! ETIQUETTE POUR LE FICHIER DE SORTIE
+    integer :: trialLeadTime    ! NUMBER OF HOURS BETWEEN SUCCESSIVE UPDATES OF SNOW ANAL
+    integer :: numrep           ! NOMBRE MAXIMUM DE RAPPORTS A UTILISER
+    integer :: maxplac          ! ESPACE MEMOIRE (NUMREP*NOMBRE DE NIVEAUX)
+    logical :: printCovariances ! IMPRIME LES TABLEAUX DE STATISTIQUES
+    namelist /namSFCoafyl/ derisfc, derisfcOutput, directives, filteredTrial,       &
+                           screenCovariance, covarianceStatistics, wrkgridef, obrs, &
+                           etiket, trialLeadTime, numrep, maxplac, printCovariances
+
+    !- Read the namelist for sfcoa program (if it exists)
+    ! set default values for the namelist variables
+    derisfc = 'derisfc' ! -ISDER
+    derisfcOutput = 'fylder' ! -OSDER
+    directives = 'dir_fyl' ! -I
+    filteredTrial = 'stdtril' ! -AMTRIL
+    screenCovariance = 'scrcov'  ! -IMCOV
+    covarianceStatistics = 'tmpcov' ! -OSCOV
+    wrkgridef = 'wrkgridef' ! -IFGRID
+    obrs = 'obrs' ! -OWOBRS
+    trialLeadTime = 6 ! -LFCST
+    numrep = 18000 ! -NUMREP
+    maxplac = 20000 ! -MAXPLAC
+    etiket = 'XXXXXX' ! -ETIKST
+    printCovariances = .false. ! -PRCOV
+
+    if (utl_isNamelistPresent('namSFCoafyl', './flnml')) then
+      call rti_tmg_start(181,'low-level--readNML')
+      read(utl_flnml, nml = namSFCoafyl, iostat = ierr)
+      if (ierr /= 0) call rti_abort('midas-sfcoa: Error reading namelist namSFCoafyl')
+      if (mmpi_myid == 0) write(*,nml = namSFCoafyl)
+      call rti_tmg_stop(181)
+    else
+      call rti_abort('midas-sfcoa: Namelist namSFCoafyl not present in file ''flnml''')
+    end if
+
+    ! Set dateStamp from environment variable
+    call tim_setup()
+
+    call sfcoa_oafyl(derisfc, derisfcOutput, directives, filteredTrial,       &
+                     screenCovariance, covarianceStatistics, wrkgridef, obrs, &
+                     etiket, trialLeadTime, numrep, maxplac, printCovariances)
+
+  end subroutine oafyl
 
 end program midas_sfcoa

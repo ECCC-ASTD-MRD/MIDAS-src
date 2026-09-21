@@ -1,1 +1,8 @@
-This is an temporary empty file to make happy the 'UnitTest' maestro module
+ &namSFCoafyl
+ derisfc = 'tmpderi'
+ etiket = 'S079A21N'
+ maxplac = 10000
+ numrep = 9000
+/
+ &namTime
+/
