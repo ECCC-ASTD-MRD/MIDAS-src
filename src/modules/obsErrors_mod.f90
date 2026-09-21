@@ -3062,350 +3062,210 @@ contains
   !--------------------------------------------------------------------------
   ! oer_SETERRGPSRO
   !--------------------------------------------------------------------------
-  SUBROUTINE oer_SETERRGPSRO(columnTrlOnTrlLev, obsSpaceData, beSilent)
+  SUBROUTINE oer_SETERRGPSRO(headerIndex, rstv, prf, columnTrlOnTrlLev, obsSpaceData)
     !
     ! :Purpose: Compute estimated errors for GPSRO observations
     !
     IMPLICIT NONE
 
     ! Arguments:
+    integer,                 intent(in)    :: headerIndex
+    type(struct_mdl),        intent(in)    :: rstv(:)
+    type(gps_profile),       intent(in)    :: prf
     type(struct_columnData), intent(in)    :: columnTrlOnTrlLev
     type(struct_obs),        intent(inout) :: obsSpaceData
-    logical,                 intent(in)    :: beSilent
 
     ! Locals:
-    integer headerIndex, IDATYP, bodyIndex, iProfile, varNum
-    REAL(8) zLat, Lat
-    REAL(8) zLon, Lon
-    REAL(8), allocatable :: ZPP(:)
-    REAL(8), allocatable :: ZTT(:)
-    REAL(8), allocatable :: ZHU(:)
-    REAL(8), allocatable :: zHeight(:)
-    REAL(8), allocatable :: ZUU(:)
-    REAL(8), allocatable :: ZVV(:)
-    REAL(8) DH,DDH,dR(gps_ro_maxprfsize)
-    REAL(8) Rad, Geo, zP0
-    REAL(8) HNH1, HJH, SUM0, SUM1, ZMIN, WFGPS, H1, F2, F3, F4, dstSurf, astSurf
-    integer JL, isat, JH, NGPSLEV, NWNDLEV
-    LOGICAL  ASSIM, L1, L2, L3
-    integer NH, NH1
-    TYPE(GPS_PROFILE)             :: prf
-    REAL(8)         , allocatable :: H   (:)
-    REAL(8)         , allocatable :: ZOBS(:),ZREF(:),ZOFF(:),ZERR(:), ZMHX(:)
-    TYPE(STRUCT_MDL), allocatable :: RSTV(:)
+    integer IDATYP, bodyIndex, iProfile, varNum
+    real(8) :: DH, DDH, Rad
+    real(8) :: HNH1, HJH, SUM0, SUM1, ZMIN, WFGPS, H1, F2, F3, F4, dstSurf, astSurf
+    integer :: isat, JH, NGPSLEV
+    logical :: L1, L2, L3
+    integer :: NH, NH1
+    real(8) :: H(gps_RO_MAXPRFSIZE), ZOBS(gps_RO_MAXPRFSIZE),ZREF(gps_RO_MAXPRFSIZE)
+    real(8) :: ZOFF(gps_RO_MAXPRFSIZE),ZERR(gps_RO_MAXPRFSIZE), ZMHX(gps_RO_MAXPRFSIZE)
 
-    if (.not. beSilent) write(*,*)'ENTER SETERRGPSRO'
-    !
-    !     * 1.  Initializations
-    !     *     ---------------
-    !
     NGPSLEV=col_getNumLev(columnTrlOnTrlLev,'TH')
-    NWNDLEV=col_getNumLev(columnTrlOnTrlLev,'MM')
-    allocate(ZPP (NGPSLEV))
-    allocate(ZTT (NGPSLEV))
-    allocate(ZHU (NGPSLEV))
-    allocate(zHeight (NGPSLEV))
-    allocate(ZUU (NGPSLEV))
-    allocate(ZVV (NGPSLEV))
-    !
-    allocate(H    (gps_RO_MAXPRFSIZE))
-    allocate(ZOBS (gps_RO_MAXPRFSIZE))
-    allocate(ZREF (gps_RO_MAXPRFSIZE))
-    allocate(ZOFF (gps_RO_MAXPRFSIZE))
-    allocate(ZERR (gps_RO_MAXPRFSIZE))
-    allocate(RSTV (gps_RO_MAXPRFSIZE))
-    allocate(ZMHX (gps_RO_MAXPRFSIZE))
-    !
-    !     Loop over all header indices of the 'RO' family:
-    !
-    call obs_set_current_header_list(obsSpaceData,'RO')
-    HEADER: do
-      headerIndex = obs_getHeaderIndex(obsSpaceData)
-      if (headerIndex < 0) exit HEADER
-       !
-       !     *  Process only refractivity data (codtyp 169)
-       !
-      IDATYP = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
-      IF (IDATYP == 169) then
-          !
-          !     *     Scan for requested data values of the profile, and count them
-          !
-        ASSIM = .FALSE.
-        NH = 0
-        call obs_set_current_body_list(obsSpaceData, headerIndex)
-        BODY: do
-          bodyIndex = obs_getBodyIndex(obsSpaceData)
-          if (bodyIndex < 0) exit BODY
-          IF (obs_bodyElem_i(obsSpaceData, OBS_ASS, bodyIndex) == obs_assimilated) then
-            ASSIM = .TRUE.
-            NH = NH + 1
-          end if
-        end do BODY
-          !
-          !     *     If assimilations are requested, prepare and apply the observation operator
-          !
-        IF (ASSIM) then
-          iProfile=gps_iprofile_from_index(headerIndex)
-          varNum = gps_vRO_IndexPrf(iProfile, 2)
-          dR(:)  = gps_vRO_dR      (iProfile, :)
-             !
-             !     *        Basic geometric variables of the profile:
-             !
-          isat = obs_headElem_i(obsSpaceData,OBS_SAT,headerIndex)
-          Rad  = obs_headElem_r(obsSpaceData,OBS_TRAD,headerIndex)
-          Geo  = obs_headElem_r(obsSpaceData,OBS_GEOI,headerIndex)
-             !
-             !     *        Profile at the observation location:
-             !
-          zLat = obs_headElem_r(obsSpaceData,OBS_LAT,headerIndex)
-          zLon = obs_headElem_r(obsSpaceData,OBS_LON,headerIndex)
-          Lat  = zLat * MPC_DEGREES_PER_RADIAN_R8
-          Lon  = zLon * MPC_DEGREES_PER_RADIAN_R8
-          zP0  = col_getElem(columnTrlOnTrlLev,1,headerIndex,'P0')
-          DO JL = 1, NGPSLEV
-                !
-                !     *           Profile x
-                !
-            ZPP(JL) = col_getPressure(columnTrlOnTrlLev,JL,headerIndex,'TH')
-            ZTT(JL) = col_getElem(columnTrlOnTrlLev,JL,headerIndex,'TT') - MPC_K_C_DEGREE_OFFSET_R8
-            ZHU(JL) = col_getElem(columnTrlOnTrlLev,JL,headerIndex,'HU')
-            ZUU(JL) = 0.d0
-            ZVV(JL) = 0.d0
-            zHeight(jl) = col_getHeight(columnTrlOnTrlLev,jl,headerIndex,'TH')
-          end do
 
-          if((col_getPressure(columnTrlOnTrlLev,1,headerIndex,'TH') + 1.0d-4)  <  &
-               col_getPressure(columnTrlOnTrlLev,1,headerIndex,'MM')) then
-                ! case with top thermo level above top momentum level (Vcode=5002)
-            do jl = 1, nwndlev
-              zuu(jl) = col_getElem(columnTrlOnTrlLev,jl, headerIndex, 'UU')
-              zvv(jl) = col_getElem(columnTrlOnTrlLev,jl, headerIndex, 'VV')
-            end do
-          else
-                ! case without top thermo above top momentum level or unstaggered (Vcode=5001/4/5)
-            do jl = 1, nwndlev - 1
-              zuu(jl) = col_getElem(columnTrlOnTrlLev, jl + 1, headerIndex, 'UU')
-              zvv(jl) = col_getElem(columnTrlOnTrlLev, jl + 1, headerIndex, 'VV')
-            end do
-            zuu(nwndlev) = zuu(nwndlev - 1)
-            zvv(nwndlev) = zuu(nwndlev - 1)
-          end if
-          zuu(ngpslev) = zuu(nwndlev)
-          zvv(ngpslev) = zuu(nwndlev)
-             !
-             !     *        GPS profile structure:
-             !
-          call gps_structgpsro(prf,ngpslev,zLat,Rad,geo,zP0,zPP,zTT,zHU,zUU,zVV,zHeight)
-             !
-             !     *        Prepare the vector of all the observations:
-             !
-          NH1 = 0
-             !
-             !     *        Loop over all body indices for this index_header:
-             !     *        (start at the beginning of the list)
-             !
-          call obs_set_current_body_list(obsSpaceData, headerIndex)
-          BODY_2: do
-            bodyIndex = obs_getBodyIndex(obsSpaceData)
-            if (bodyIndex < 0) exit BODY_2
-            IF (obs_bodyElem_i(obsSpaceData, OBS_ASS, bodyIndex) == obs_assimilated) then
-              NH1      = NH1 + 1
-              H(NH1)   = obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex)
-            end if
-          end do BODY_2
-             !
-             !     *        Apply the observation operator:
-             !
-          if (varNum == bufr_nebd) then
-            call gps_bndopv(h(1:nh)-dR(1:nh), nh, prf, rstv)
-          else
-            call gps_refopv(h(1:nh)-dR(1:nh), nh, prf, rstv)
-          end if
+    ! Process only refractivity data (codtyp 169)
+    IDATYP = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
+    IF (IDATYP /= 169) return
 
+    ! Scan for requested data values of the profile, and count them
+    NH = 0
+    call obs_set_current_body_list(obsSpaceData, headerIndex)
+    BODY: do
+      bodyIndex = obs_getBodyIndex(obsSpaceData)
+      if (bodyIndex < 0) exit BODY
+      IF (obs_bodyElem_i(obsSpaceData, OBS_ASS, bodyIndex) == obs_assimilated) then
+        NH = NH + 1
+      end if
+    end do BODY
+    IF (NH == 0) return
 
-          ! Inputs for remaining code?
-          ! headerIndex, obsSpaceData, prf, rstv
+    iProfile=gps_iprofile_from_index(headerIndex)
+    varNum = gps_vRO_IndexPrf(iProfile, 2)
+    isat = obs_headElem_i(obsSpaceData,OBS_SAT,headerIndex)
+    Rad  = obs_headElem_r(obsSpaceData,OBS_TRAD,headerIndex)
 
-
-          NH1 = 0
-          call obs_set_current_body_list(obsSpaceData, headerIndex)
-          BODY_3: do
-            bodyIndex = obs_getBodyIndex(obsSpaceData)
-            if (bodyIndex < 0) exit BODY_3
-            IF (obs_bodyElem_i(obsSpaceData, OBS_ASS, bodyIndex) == obs_assimilated) then
-              NH1      = NH1 + 1
-              H(NH1)   = obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex)
-              ZOBS(NH1)= obs_bodyElem_r(obsSpaceData, OBS_VAR, bodyIndex)
-                   !     *              Reference value:
-              IF (varNum == bufr_nebd) then
-                ZREF(NH1) = 0.025d0*exp(-(H(NH1)-Rad)/6500.d0)
-              ELSE
-                ZREF(NH1) = 300.d0*exp(-H(NH1)/6500.d0)
-              end if
-            end if
-          end do BODY_3
-
-             !
-             !     *        Perform the (H(x)-Y)/R operation:
-             !
-          DO NH1 = 1, NH
-            ZMHX(NH1) = RSTV(NH1)%VAR
-                !
-                !     *           Normalized offset:
-                !
-            IF (.NOT.gps_roBNorm) then
-              ZOFF(NH1) = (ZOBS(NH1) - ZMHX(NH1)) / ZREF(NH1)
-            ELSE
-              ZOFF(NH1) = (ZOBS(NH1) - ZMHX(NH1)) / ZMHX(NH1)
-            end if
-          end do
-             !
-             !     *        The procedure below is well tested to collectively
-             !     *        create error profiles from the data profile, and
-             !     *        intended to be used for these data.
-             !
-          DH = 5000.d0
-          if (varNum == bufr_nebd) then
-            ZMIN=0.01D0
-          else
-            ZMIN=0.002D0
-          end if
-
-          if (varNum == bufr_nerf) then
-            if (trim(gps_roError) == 'DYNAMIC') then
-              do NH1 = 1, NH
-                SUM0=1.d-30
-                SUM1=0.d0
-                do JH = 1, NH
-                  if (H(JH) <= gps_HtpMaxEr) then
-                    DDH=H(JH)-H(NH1)
-                    SUM0=SUM0+EXP(-(DDH/DH)**2)
-                    SUM1=SUM1+EXP(-(DDH/DH)**2)*ZOFF(JH)**2
-                  end if
-                end do
-                ZERR(NH1)=(SUM1/SUM0)**0.5D0
-                if (ZERR(NH1) < ZMIN) ZERR(NH1) = ZMIN
-              end do
-            else if (trim(gps_roError) == 'STATIC_2018') then
-              ! this was introduced by Maziar in late 2018 on advice by Josep
-              do NH1 = 1, NH
-                HNH1 = H(NH1)
-                ZERR(NH1) = 0.05d0
-                L1=(HNH1 <= 10000.d0)
-                L2=(HNH1 > 10000.d0 .and. HNH1 < 30000.d0)
-                L3=(HNH1 > 30000.d0)
-                IF (L1) ZERR(NH1)=0.005d0+0.020d0*(10000.d0-HNH1)/10000.d0
-                IF (L2) ZERR(NH1)=0.005d0
-                IF (L3) ZERR(NH1)=0.005d0+0.030d0*(HNH1-30000.d0)/30000.d0
-                if (ZERR(NH1) < ZMIN) ZERR(NH1) = ZMIN
-              end do
-            else if (trim(gps_roError) == 'STATIC_2014') then
-              ! recipe used in EnKF from Josep by email on February 25 2014
-              do NH1 = 1, NH
-                HNH1 = H(NH1)
-                select case (nint(hnh1))
-                case(:10000)
-                  ZERR(NH1) = 0.005 + 0.015 * ((10000.0-hnh1)/10000.0)
-                case (10001:30000)
-                  ZERR(NH1) = 0.005
-                case (30001:)
-                  ZERR(NH1) = 0.005 + 0.010 * ((hnh1-30000.0)/10000.0)
-                end select
-              end do
-            else
-              call rti_abort('oer_setErrGPSro: Invalid value for gps_roError')
-            endif
-          else
-            if (trim(gps_roError) == 'DYNAMIC') then
-              ZMIN = 0.01D0
-              do NH1 = 1, NH
-                HNH1=H(NH1)-Rad
-                SUM0=1.d-30
-                SUM1=0.d0
-                DH = 1000.d0 + 0.1d0 * HNH1
-                do JH = 1, NH
-                  HJH=H(JH)-Rad
-                  if (HJH <= gps_HtpMaxEr) then
-                    DDH=HJH-HNH1
-                    SUM0=SUM0+EXP(-(DDH/DH)**2+(DDH/DH))
-                    SUM1=SUM1+EXP(-(DDH/DH)**2+(DDH/DH))*ZOFF(JH)**2
-                  end if
-                end do
-                ZERR(NH1)=(SUM1/SUM0)**0.5D0
-                if (ZERR(NH1) < ZMIN) ZERR(NH1) = ZMIN
-                dstSurf = prf%Rad+prf%geoid+prf%gst(ngpslev)%Var
-                astSurf = dstSurf * (1.d0+1.d-6*prf%rst(ngpslev)%Var)
-                if (h(nh1) < astSurf) ZERR(nh1) = 0.08
-              end do
-            else if (trim(gps_roError) == 'STATIC_2018') then
-              do NH1 = 1, NH
-                ZERR(NH1)=0.05d0
-                HNH1=H(NH1)-Rad
-                L1=(HNH1 <= 10000.d0)
-                L2=(HNH1 > 10000.d0 .and. HNH1 < 30000.d0)
-                L3=(HNH1 > 30000.d0)
-                IF (L1) ZERR(NH1)=0.02d0+0.08d0*(10000.d0-HNH1)/10000.d0
-                IF (L2) ZERR(NH1)=0.02d0
-                IF (L3) ZERR(NH1)=0.02d0+0.13d0*(HNH1-30000.d0)/30000.d0
-                IF (isat==3 .or. isat==4 .or. isat==5) ZERR(NH1) = 2*ZERR(NH1)
-                IF (ZERR(NH1) < ZMIN) ZERR(NH1) = ZMIN
-              end do
-            end if
-          end if
-
-          NH1 = 0
-             !
-             !     *        Loop over all body indices for this index_header:
-             !     *        (start at the beginning of the list)
-             !
-          call obs_set_current_body_list(obsSpaceData, headerIndex)
-          BODY_4: do
-            bodyIndex = obs_getBodyIndex(obsSpaceData)
-            if (bodyIndex < 0) exit BODY_4
-            IF (obs_bodyElem_i(obsSpaceData, OBS_ASS, bodyIndex) == obs_assimilated) then
-              NH1 = NH1 + 1
-              H1 = H(NH1)
-              if (varNum == bufr_nebd) then
-                 H1 = H1 - Rad
-                 F2 = 0.5d0*(erf((H1-22000.d0)/5000.d0)+1.d0)
-              else
-                 F2 = exp(0.5d0*H1/6500.d0)
-              endif
-              F3 = exp(-((H1- 6500.d0)/6500.d0)**2)
-              F4 = exp(-((H1-14500.d0)/6500.d0)**2)
-              WFGPS = gps_WGPS(ISAT,1) + gps_WGPS(ISAT,2) * F2 + gps_WGPS(ISAT,3) * F3 + gps_WGPS(ISAT,4) * F4
-              IF (WFGPS < 1.D0) WFGPS = 1.D0
-              WFGPS = sqrt(WFGPS)
-              !
-                   !     *              Observation error    S
-                   !
-              if (.NOT.gps_roBNorm) then
-                call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, ZERR(NH1)*ZREF(NH1)*WFGPS)
-              else
-                call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, ZERR(NH1)*ZMHX(NH1)*WFGPS)
-              end if
-            end if
-          end do BODY_4
+    NH1 = 0
+    call obs_set_current_body_list(obsSpaceData, headerIndex)
+    BODY_2: do
+      bodyIndex = obs_getBodyIndex(obsSpaceData)
+      if (bodyIndex < 0) exit BODY_2
+      IF (obs_bodyElem_i(obsSpaceData, OBS_ASS, bodyIndex) == obs_assimilated) then
+        NH1      = NH1 + 1
+        H(NH1)   = obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex)
+        ZOBS(NH1)= obs_bodyElem_r(obsSpaceData, OBS_VAR, bodyIndex)
+        !     *              Reference value:
+        IF (varNum == bufr_nebd) then
+          ZREF(NH1) = 0.025d0*exp(-(H(NH1)-Rad)/6500.d0)
+        ELSE
+          ZREF(NH1) = 300.d0*exp(-H(NH1)/6500.d0)
         end if
       end if
-    end do HEADER
+    end do BODY_2
 
-    deallocate(RSTV)
-    deallocate(ZERR)
-    deallocate(ZOFF)
-    deallocate(ZREF)
-    deallocate(ZOBS)
-    deallocate(H)
-    deallocate(ZMHX)
+    !
+    !     *        Perform the (H(x)-Y)/R operation:
+    !
+    DO NH1 = 1, NH
+      ZMHX(NH1) = RSTV(NH1)%VAR
+      !
+      !     *           Normalized offset:
+      !
+      IF (.NOT.gps_roBNorm) then
+        ZOFF(NH1) = (ZOBS(NH1) - ZMHX(NH1)) / ZREF(NH1)
+      ELSE
+        ZOFF(NH1) = (ZOBS(NH1) - ZMHX(NH1)) / ZMHX(NH1)
+      end if
+    end do
+    !
+    !     *        The procedure below is well tested to collectively
+    !     *        create error profiles from the data profile, and
+    !     *        intended to be used for these data.
+    !
+    DH = 5000.d0
+    if (varNum == bufr_nebd) then
+      ZMIN=0.01D0
+    else
+      ZMIN=0.002D0
+    end if
 
-    deallocate(zVV)
-    deallocate(zUU)
-    deallocate(zHU)
-    deallocate(zHeight)
-    deallocate(zTT)
-    deallocate(zPP)
+    if (varNum == bufr_nerf) then
+      if (trim(gps_roError) == 'DYNAMIC') then
+        do NH1 = 1, NH
+          SUM0=1.d-30
+          SUM1=0.d0
+          do JH = 1, NH
+            if (H(JH) <= gps_HtpMaxEr) then
+              DDH=H(JH)-H(NH1)
+              SUM0=SUM0+EXP(-(DDH/DH)**2)
+              SUM1=SUM1+EXP(-(DDH/DH)**2)*ZOFF(JH)**2
+            end if
+          end do
+          ZERR(NH1)=(SUM1/SUM0)**0.5D0
+          if (ZERR(NH1) < ZMIN) ZERR(NH1) = ZMIN
+        end do
+      else if (trim(gps_roError) == 'STATIC_2018') then
+        ! this was introduced by Maziar in late 2018 on advice by Josep
+        do NH1 = 1, NH
+          HNH1 = H(NH1)
+          ZERR(NH1) = 0.05d0
+          L1=(HNH1 <= 10000.d0)
+          L2=(HNH1 > 10000.d0 .and. HNH1 < 30000.d0)
+          L3=(HNH1 > 30000.d0)
+          IF (L1) ZERR(NH1)=0.005d0+0.020d0*(10000.d0-HNH1)/10000.d0
+          IF (L2) ZERR(NH1)=0.005d0
+          IF (L3) ZERR(NH1)=0.005d0+0.030d0*(HNH1-30000.d0)/30000.d0
+          if (ZERR(NH1) < ZMIN) ZERR(NH1) = ZMIN
+        end do
+      else if (trim(gps_roError) == 'STATIC_2014') then
+        ! recipe used in EnKF from Josep by email on February 25 2014
+        do NH1 = 1, NH
+          HNH1 = H(NH1)
+          select case (nint(hnh1))
+          case(:10000)
+            ZERR(NH1) = 0.005 + 0.015 * ((10000.0-hnh1)/10000.0)
+          case (10001:30000)
+            ZERR(NH1) = 0.005
+          case (30001:)
+            ZERR(NH1) = 0.005 + 0.010 * ((hnh1-30000.0)/10000.0)
+          end select
+        end do
+      else
+        call rti_abort('oer_setErrGPSro: Invalid value for gps_roError')
+      endif
+    else
+      if (trim(gps_roError) == 'DYNAMIC') then
+        ZMIN = 0.01D0
+        do NH1 = 1, NH
+          HNH1=H(NH1)-Rad
+          SUM0=1.d-30
+          SUM1=0.d0
+          DH = 1000.d0 + 0.1d0 * HNH1
+          do JH = 1, NH
+            HJH=H(JH)-Rad
+            if (HJH <= gps_HtpMaxEr) then
+              DDH=HJH-HNH1
+              SUM0=SUM0+EXP(-(DDH/DH)**2+(DDH/DH))
+              SUM1=SUM1+EXP(-(DDH/DH)**2+(DDH/DH))*ZOFF(JH)**2
+            end if
+          end do
+          ZERR(NH1)=(SUM1/SUM0)**0.5D0
+          if (ZERR(NH1) < ZMIN) ZERR(NH1) = ZMIN
+          dstSurf = prf%Rad+prf%geoid+prf%gst(ngpslev)%Var
+          astSurf = dstSurf * (1.d0+1.d-6*prf%rst(ngpslev)%Var)
+          if (h(nh1) < astSurf) ZERR(nh1) = 0.08
+        end do
+      else if (trim(gps_roError) == 'STATIC_2018') then
+        do NH1 = 1, NH
+          ZERR(NH1)=0.05d0
+          HNH1=H(NH1)-Rad
+          L1=(HNH1 <= 10000.d0)
+          L2=(HNH1 > 10000.d0 .and. HNH1 < 30000.d0)
+          L3=(HNH1 > 30000.d0)
+          IF (L1) ZERR(NH1)=0.02d0+0.08d0*(10000.d0-HNH1)/10000.d0
+          IF (L2) ZERR(NH1)=0.02d0
+          IF (L3) ZERR(NH1)=0.02d0+0.13d0*(HNH1-30000.d0)/30000.d0
+          IF (isat==3 .or. isat==4 .or. isat==5) ZERR(NH1) = 2*ZERR(NH1)
+          IF (ZERR(NH1) < ZMIN) ZERR(NH1) = ZMIN
+        end do
+      end if
+    end if
 
-    if (.not.beSilent) write(*,*)'oer_setErrGPSRO: done'
+    NH1 = 0
+    !
+    !     *        Loop over all body indices for this index_header:
+    !     *        (start at the beginning of the list)
+    !
+    call obs_set_current_body_list(obsSpaceData, headerIndex)
+    BODY_3: do
+      bodyIndex = obs_getBodyIndex(obsSpaceData)
+      if (bodyIndex < 0) exit BODY_3
+      IF (obs_bodyElem_i(obsSpaceData, OBS_ASS, bodyIndex) == obs_assimilated) then
+        NH1 = NH1 + 1
+        H1 = H(NH1)
+        if (varNum == bufr_nebd) then
+          H1 = H1 - Rad
+          F2 = 0.5d0*(erf((H1-22000.d0)/5000.d0)+1.d0)
+        else
+          F2 = exp(0.5d0*H1/6500.d0)
+        endif
+        F3 = exp(-((H1- 6500.d0)/6500.d0)**2)
+        F4 = exp(-((H1-14500.d0)/6500.d0)**2)
+        WFGPS = gps_WGPS(ISAT,1) + gps_WGPS(ISAT,2) * F2 + gps_WGPS(ISAT,3) * F3 + gps_WGPS(ISAT,4) * F4
+        IF (WFGPS < 1.D0) WFGPS = 1.D0
+        WFGPS = sqrt(WFGPS)
+
+        ! Set the observation error
+        if (.not.gps_roBNorm) then
+          call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, ZERR(NH1)*ZREF(NH1)*WFGPS)
+        else
+          call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, ZERR(NH1)*ZMHX(NH1)*WFGPS)
+        end if
+      end if
+    end do BODY_3
 
   END SUBROUTINE OER_SETERRGPSRO
 
