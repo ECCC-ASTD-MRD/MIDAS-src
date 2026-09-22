@@ -34,7 +34,10 @@ module obsOperators_mod
   public :: oop_ppp_nl, oop_sfc_nl, oop_zzz_nl, oop_gpsro_nl, oop_hydro_nl
   public :: oop_gpsgb_nl, oop_tovs_nl, oop_chm_nl, oop_ice_nl, oop_raDvel_nl
   public :: oop_Htl, oop_Had, oop_vobslyrs, oop_iceScaling
-  public :: oop_oceanTS_nl
+  public :: oop_oceanTS_nl, oop_calcGPSROJacobian
+
+  ! Public variables
+  public :: oop_vRO_Jacobian4, oop_vRO_lJac4
 
   real(8), parameter :: temperatureLapseRate = 0.0065D0 ! K/m (i.e. 6.5 K/km)
 

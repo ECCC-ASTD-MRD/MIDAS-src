@@ -18,6 +18,7 @@ module backgroundCheck_mod
   use obsFamilyList_mod
   use codtyp_mod
   use obsFlags_mod
+  use obsOperators_mod
 
   implicit none
   private
@@ -93,6 +94,9 @@ module backgroundCheck_mod
     write(*,*) myName//': new_bgck_sw = ',new_bgck_sw
     call rti_tmg_stop(181)
 
+    ! Set the Jacobean arrays needed for GPS-RO background check
+    call oop_calcGPSROJacobian(columnTrlOnAnlIncLev, obsSpaceData, &
+                               initializeLinearization_opt=.true.)
 
     !- Obtain or calc OmP-error std dev when requested and possible.
     !  Otherwise calc HBHT contribution (sigma_B in observation space)
