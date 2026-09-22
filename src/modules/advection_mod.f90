@@ -582,18 +582,25 @@ CONTAINS
     integer :: lonIndex_mpiglobal, latIndex_mpiglobal
     integer :: levIndexBelow, levIndexAbove
     real(8) :: uu, vv, latAdvect
+    real(8), allocatable :: uu_send_sf(:,:), vv_send_sf(:,:)
 
     nsize = lonPerPE*latPerPE
 
     if ( levTypeIndex == MMindex ) then
       ! No vertical interpolation is needed
+      allocate(uu_send_sf(lonPerPE,latPerPE))
+      allocate(vv_send_sf(lonPerPE,latPerPE))
       do stepIndexSF = 1, numStepSteeringFlow
         ! gather the winds for this level
-        call mmpi_allGather(uu_steeringFlow_ptr4d(:,:,levIndex,stepIndexSF), &
+        uu_send_sf(:,:) = uu_steeringFlow_ptr4d(:,:,levIndex,stepIndexSF)
+        vv_send_sf(:,:) = vv_steeringFlow_ptr4d(:,:,levIndex,stepIndexSF)
+        call mmpi_allGather(uu_send_sf, &
                             uu_steeringFlow_mpiGlobalTiles(stepIndexSF,:,:,:), nsize)
-        call mmpi_allGather(vv_steeringFlow_ptr4d(:,:,levIndex,stepIndexSF), &
+        call mmpi_allGather(vv_send_sf, &
                             vv_steeringFlow_mpiGlobalTiles(stepIndexSF,:,:,:), nsize)
       end do
+      deallocate(uu_send_sf)
+      deallocate(vv_send_sf)
     else if (levTypeIndex == THindex ) then
       ! Vertical interpolation is needed...
       ! The adopted approach follows the vertical interpolation for the amplitude fields in bMatrixEnsemble_mod

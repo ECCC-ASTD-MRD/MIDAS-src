@@ -3110,8 +3110,8 @@ module gridStateVectorFileIO_mod
 
     ! Arguments:
     type(struct_gsv), intent(in)    :: stateVector       ! state vector containing domain decomposition information
-    real(4)         , intent(in)    :: gd_send_r4(:,:)   ! local tile
-    real(4)         , intent(inout) :: gd_recv_r4(:,:,:) ! gathered tiles
+    real(4), contiguous, intent(in)    :: gd_send_r4(:,:)   ! local tile
+    real(4), contiguous, intent(inout) :: gd_recv_r4(:,:,:) ! gathered tiles
     real(4)         , intent(out)   :: work2d_r4(:,:)    ! global array to fill
 
     ! Locals:

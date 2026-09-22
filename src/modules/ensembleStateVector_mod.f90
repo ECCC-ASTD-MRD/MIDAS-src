@@ -2424,7 +2424,7 @@ CONTAINS
     real(4), allocatable :: gd_send_r4(:,:,:,:)
     real(4), allocatable :: gd_recv_r4(:,:,:,:)
     real(4), pointer     :: ptr3d_r4(:,:,:)
-    integer,pointer :: dateStampList(:)
+    integer,allocatable :: dateStampList(:)
     integer :: batchIndex, nsize, ierr
     integer :: yourid, youridx, youridy
     integer, allocatable :: readFilePE(:), memberIndexFromMemberStep(:), stepIndexFromMemberStep(:)
@@ -2461,7 +2461,8 @@ CONTAINS
     numStep     = ens%statevector_work%numStep
     numMembers  = ens%numMembers
 
-    dateStampList => ens%statevector_work%dateStampList
+    allocate(dateStampList(size(ens%statevector_work%dateStampList)))
+    dateStampList(:) = ens%statevector_work%dateStampList(:)
 
     ens%ensPathName = trim(ensPathName)
 

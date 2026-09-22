@@ -4449,6 +4449,7 @@ contains
     integer :: channelsb(tvs_maxChannelNumber)
     integer :: allChannelIndex, channelIndex
     integer, allocatable :: listGlobal(:)
+    integer, allocatable :: listAll_stage(:)
     logical :: found
 
     if (size(channels) > tvs_maxChannelNumber) then
@@ -4491,7 +4492,11 @@ contains
     end if
 
     call mmpi_bcast(countUniqueChannel)
-    call mmpi_bcast(listAll(1:countUniqueChannel), countUniqueChannel)
+    allocate(listAll_stage(countUniqueChannel))
+    listAll_stage(:) = listAll(1:countUniqueChannel)
+    call mmpi_bcast(listAll_stage)
+    listAll(1:countUniqueChannel) = listAll_stage(:)
+    deallocate(listAll_stage)
 
     deallocate(listGlobal)
 

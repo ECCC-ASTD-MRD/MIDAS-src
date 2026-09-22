@@ -101,21 +101,21 @@ module gridStateVector_mod
     integer             :: latPerPE, latPerPEmax, myLatBeg, myLatEnd
     integer             :: lonPerPE, lonPerPEmax, myLonBeg, myLonEnd
     integer             :: myVarLevCount, myVarLevBeg, myVarLevEnd
-    integer, pointer    :: allLatBeg(:), allLatEnd(:), allLatPerPE(:)
-    integer, pointer    :: allLonBeg(:), allLonEnd(:), allLonPerPE(:)
-    integer, pointer    :: allVarLevCount(:), allVarLevBeg(:), allVarLevEnd(:)
-    integer, pointer    :: allUVvarLevCount(:), allUVvarLevBeg(:), allUVvarLevEnd(:)
-    integer, pointer    :: dateStampList(:) => null()
-    integer, pointer    :: dateStamp3d
-    integer, pointer    :: dateOriginList(:)
-    integer, pointer    :: npasList(:), ip2List(:)
+    integer, allocatable :: allLatBeg(:), allLatEnd(:), allLatPerPE(:)
+    integer, allocatable :: allLonBeg(:), allLonEnd(:), allLonPerPE(:)
+    integer, allocatable :: allVarLevCount(:), allVarLevBeg(:), allVarLevEnd(:)
+    integer, allocatable :: allUVvarLevCount(:), allUVvarLevBeg(:), allUVvarLevEnd(:)
+    integer, pointer     :: dateStampList(:) => null()
+    integer, pointer     :: dateStamp3d
+    integer, allocatable :: dateOriginList(:)
+    integer, allocatable :: npasList(:), ip2List(:)
     integer             :: deet
     character(len=12)   :: etiket
     type(struct_vco), pointer :: vco => null()
     type(struct_hco), pointer :: hco => null()
     type(struct_hco), pointer :: hco_physics => null()
-    integer, pointer    :: varOffset(:), varNumLev(:)
-    logical, pointer    :: onPhysicsGrid(:)
+    integer, allocatable :: varOffset(:), varNumLev(:)
+    logical, allocatable :: onPhysicsGrid(:)
     logical             :: mpi_local=.false.
     character(len=8)    :: mpi_distribution='None'  ! or 'Tiles' or 'VarsLevs'
     integer             :: horizSubSample
@@ -2917,6 +2917,7 @@ module gridStateVector_mod
     deallocate(statevector%ip2List)
     deallocate(statevector%varOffset)
     deallocate(statevector%varNumLev)
+    deallocate(statevector%onPhysicsGrid)
 
     call ocm_deallocate(statevector%oceanMask)
 
@@ -3633,9 +3634,9 @@ module gridStateVector_mod
 
     ! Copy metadata
     if (associated(statevector_in%dateStampList)) statevector_out%dateStampList(:) = statevector_in%dateStampList(:)
-    if (associated(statevector_in%dateOriginList)) statevector_out%dateOriginList(:) = statevector_in%dateOriginList(:)
-    if (associated(statevector_in%npasList))      statevector_out%npasList(:) = statevector_in%npasList(:)
-    if (associated(statevector_in%ip2List))       statevector_out%ip2List(:) = statevector_in%ip2List(:)
+    if (allocated(statevector_in%dateOriginList)) statevector_out%dateOriginList(:) = statevector_in%dateOriginList(:)
+    if (allocated(statevector_in%npasList))      statevector_out%npasList(:) = statevector_in%npasList(:)
+    if (allocated(statevector_in%ip2List))       statevector_out%ip2List(:) = statevector_in%ip2List(:)
     statevector_out%deet = statevector_in%deet
     statevector_out%etiket = statevector_in%etiket
 
@@ -6166,28 +6167,28 @@ module gridStateVector_mod
     write(*,*) 'myVarLevCount = ',stateVector%myVarLevCount
     write(*,*) 'myVarLevBeg = ',stateVector%myVarLevBeg
     write(*,*) 'myVarLevEnd = ',stateVector%myVarLevEnd
-    if (associated(stateVector%allLatBeg)) write(*,*) 'allLatBeg = ',stateVector%allLatBeg
-    if (associated(stateVector%allLatEnd)) write(*,*) 'allLatEnd = ',stateVector%allLatEnd
-    if (associated(stateVector%allLatPerPE)) write(*,*) 'allLatPerPE = ',stateVector%allLatPerPE
-    if (associated(stateVector%allLonBeg)) write(*,*) 'allLonBeg = ',stateVector%allLonBeg
-    if (associated(stateVector%allLonEnd)) write(*,*) 'allLonEnd = ',stateVector%allLonEnd
-    if (associated(stateVector%allLonPerPE)) write(*,*) 'allLonPerPE = ',stateVector%allLonPerPE
-    if (associated(stateVector%allVarLevCount)) write(*,*) 'allVarLevCount = ',stateVector%allVarLevCount
-    if (associated(stateVector%allVarLevBeg)) write(*,*) 'allVarLevBeg = ',stateVector%allVarLevBeg
-    if (associated(stateVector%allVarLevEnd)) write(*,*) 'allVarLevEnd = ',stateVector%myVarLevEnd
-    if (associated(stateVector%allUVvarLevCount)) write(*,*) 'allUVvarLevCount = ',stateVector%allUVvarLevCount
-    if (associated(stateVector%allUVvarLevBeg)) write(*,*) 'allUVvarLevBeg = ',stateVector%allUVvarLevBeg
-    if (associated(stateVector%allUVvarLevEnd)) write(*,*) 'allUVvarLevEnd = ',stateVector%myUVvarLevEnd
+    if (allocated(stateVector%allLatBeg)) write(*,*) 'allLatBeg = ',stateVector%allLatBeg
+    if (allocated(stateVector%allLatEnd)) write(*,*) 'allLatEnd = ',stateVector%allLatEnd
+    if (allocated(stateVector%allLatPerPE)) write(*,*) 'allLatPerPE = ',stateVector%allLatPerPE
+    if (allocated(stateVector%allLonBeg)) write(*,*) 'allLonBeg = ',stateVector%allLonBeg
+    if (allocated(stateVector%allLonEnd)) write(*,*) 'allLonEnd = ',stateVector%allLonEnd
+    if (allocated(stateVector%allLonPerPE)) write(*,*) 'allLonPerPE = ',stateVector%allLonPerPE
+    if (allocated(stateVector%allVarLevCount)) write(*,*) 'allVarLevCount = ',stateVector%allVarLevCount
+    if (allocated(stateVector%allVarLevBeg)) write(*,*) 'allVarLevBeg = ',stateVector%allVarLevBeg
+    if (allocated(stateVector%allVarLevEnd)) write(*,*) 'allVarLevEnd = ',stateVector%myVarLevEnd
+    if (allocated(stateVector%allUVvarLevCount)) write(*,*) 'allUVvarLevCount = ',stateVector%allUVvarLevCount
+    if (allocated(stateVector%allUVvarLevBeg)) write(*,*) 'allUVvarLevBeg = ',stateVector%allUVvarLevBeg
+    if (allocated(stateVector%allUVvarLevEnd)) write(*,*) 'allUVvarLevEnd = ',stateVector%myUVvarLevEnd
     if (associated(stateVector%dateStampList)) write(*,*) 'dateStampList = ',stateVector%dateStampList
     if (associated(stateVector%dateStamp3d)) write(*,*) 'dateStamp3d = ',stateVector%dateStamp3d
-    if (associated(stateVector%dateOriginList)) write(*,*) 'dateOriginList = ',stateVector%dateOriginList
-    if (associated(stateVector%npasList)) write(*,*) 'npasList = ',stateVector%npasList
-    if (associated(stateVector%ip2List)) write(*,*) 'ip2List = ',stateVector%ip2List
+    if (allocated(stateVector%dateOriginList)) write(*,*) 'dateOriginList = ',stateVector%dateOriginList
+    if (allocated(stateVector%npasList)) write(*,*) 'npasList = ',stateVector%npasList
+    if (allocated(stateVector%ip2List)) write(*,*) 'ip2List = ',stateVector%ip2List
     write(*,*) 'deet = ',stateVector%deet
     write(*,*) 'etiket = ',stateVector%etiket
     write(*,*) 'allocated = ',stateVector%allocated
-    if (associated(stateVector%varOffset)) write(*,*) 'varOffset = ',stateVector%varOffset
-    if (associated(stateVector%varNumLev)) write(*,*) 'varNumLev = ',stateVector%varNumLev
+    if (allocated(stateVector%varOffset)) write(*,*) 'varOffset = ',stateVector%varOffset
+    if (allocated(stateVector%varNumLev)) write(*,*) 'varNumLev = ',stateVector%varNumLev
     write(*,*) 'mpi_local = ',stateVector%mpi_local
     write(*,*) 'mpi_distribution = ',stateVector%mpi_distribution
     write(*,*) 'horizSubSample = ',stateVector%horizSubSample
