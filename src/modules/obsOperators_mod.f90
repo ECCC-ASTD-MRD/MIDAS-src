@@ -25,6 +25,7 @@ module obsOperators_mod
   use obsOperatorsChem_mod
   use obserrors_mod
   use satWind_mod
+  use calcHeightAndPressure_mod
 
   implicit none
   save
@@ -34,7 +35,7 @@ module obsOperators_mod
   public :: oop_ppp_nl, oop_sfc_nl, oop_zzz_nl, oop_gpsro_nl, oop_hydro_nl
   public :: oop_gpsgb_nl, oop_tovs_nl, oop_chm_nl, oop_ice_nl, oop_raDvel_nl
   public :: oop_Htl, oop_Had, oop_vobslyrs, oop_iceScaling
-  public :: oop_oceanTS_nl, oop_calcGPSROJacobian
+  public :: oop_oceanTS_nl, oop_calcGPSROJacobian, oop_testZTDop
 
   ! Public variables
   public :: oop_vRO_Jacobian4, oop_vRO_lJac4
@@ -4174,6 +4175,208 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
 
   end subroutine oop_calcGPSGBJacobian
 
+  !--------------------------------------------------------------------------
+  ! oop_testZTDop
+  !--------------------------------------------------------------------------
+  subroutine oop_testZTDop(column,columnTrlOnAnlIncLev,obsSpaceData)
+    !
+    !:Purpose: Test ground-based GPS (ZTD) obs operator (compares H(x+dx)-H(x)
+    !          with (dH/dx)*dx when gps_gb_LTESTOP = .true.)
+    !
+    implicit none
+
+    ! Arguments:
+    type(struct_columnData), intent(in)    :: column               ! background errors
+    type(struct_columnData), intent(in)    :: columnTrlOnAnlIncLev ! trial values
+    type(struct_obs),        intent(inout) :: obsSpaceData         ! obsSpaceData object
+
+    ! Locals:
+    type(struct_vco), pointer :: vco_anl
+    real(8), pointer :: dPdPs(:)
+    real(8) :: zlat, lat
+    real(8) :: zp0, zp0b, zp0b_p, zmt, ztop, zbot
+    real(8) :: jac(mdl_maxdim), dx(mdl_maxdim)
+    real(8) :: zlev, ztdobs, zpsmod
+    real(8) :: deltah_nl, deltah_tl
+    real(8) :: pertfac, ztdm, zdzmin, zsumtest
+    real(8), allocatable :: zpp(:), zdp(:), ztt(:), zhu(:), zheight(:), zheight2(:)
+    real(8), allocatable :: zttb(:), zhub(:), zqqb(:), zqq(:), zttb_p(:), zqqb_p(:)
+    real(8), allocatable :: zHeight_P(:), zpp_p(:)
+    integer :: headerIndex, ityp, bodyIndexBeg, bodyIndexEnd, bodyIndex
+    integer :: levIndex, nflev_t, ilyr, inobs_opt, icount
+    character(len=obs_stnidLength) :: stnid
+    character(len=4) :: varLevel
+    type(gps_profilezd) :: prf, prfp
+    type(struct_mdl)    :: ZTDopv, ZTDopvP
+
+    if (gps_gb_numZTD == 0) return
+
+    ! Initializations
+
+    nullify(dPdPs)
+
+    nflev_t = col_getNumLev(columnTrlOnAnlIncLev,'TH')
+    allocate(zpp(nflev_t))
+    allocate(zdp(nflev_t))
+    allocate(ztt(nflev_t))
+    allocate(zhu(nflev_t))
+    allocate(zHeight(nflev_t))
+    allocate(zttb(nflev_t))
+    allocate(zhub(nflev_t))
+    allocate(zqqb(nflev_t))
+    allocate(zqq(nflev_t))
+    allocate(zttb_p(nflev_t))
+    allocate(zqqb_p(nflev_t))
+    allocate(zHeight2(nflev_t))
+    allocate(zHeight_P(nflev_t))
+    allocate(zpp_p(nflev_t))
+
+    ! Number of locations/sites for observation operator test
+    inobs_opt = 50
+    ! Factor to multiply background errors for perturbation vector
+    pertfac = 0.75d0
+
+    zdzmin = gps_gb_DZMIN
+
+    vco_anl => col_getVco(columnTrlOnAnlIncLev)
+
+    icount = 0
+    zsumtest = 0
+
+    ! loop over all header indices of the 'GP' family
+    call obs_set_current_header_list(obsSpaceData,'GP')
+    HEADER: do
+      headerIndex = obs_getHeaderIndex(obsSpaceData)
+      if (headerIndex < 0) exit HEADER
+      if (icount > inobs_opt ) exit HEADER
+
+      ! Loop over data in the observations
+
+      bodyIndexBeg = obs_headElem_i(obsSpaceData,OBS_RLN,headerIndex)
+      bodyIndexEnd = obs_headElem_i(obsSpaceData,OBS_NLV,headerIndex) + bodyIndexBeg - 1
+
+      ! LR background profile and background errors at the observation location x :
+
+      lat  = obs_headElem_r(obsSpaceData,OBS_LAT,headerIndex)
+      zlat = Lat * MPC_DEGREES_PER_RADIAN_R8
+      zp0b = col_getElem(columnTrlOnAnlIncLev,1,headerIndex,'P0')
+
+      ! approximation for dPdPs
+      if (associated(dPdPs)) then
+        deallocate(dPdPs)
+      end if
+      call czp_fetch1DdPdPs(vco_anl, zp0b, profT_opt=dPdPs)
+      zDP(1:nflev_t) = dPdPs(1:nflev_t)
+
+      do levIndex = 1, nflev_t
+        zpp(levIndex)  = col_getPressure(columnTrlOnAnlIncLev,levIndex,headerIndex,'TH')
+        zttb(levIndex) = col_getElem(columnTrlOnAnlIncLev,levIndex,headerIndex,'TT')- 273.15d0
+        ztt(levIndex)  = col_getElem(column,levIndex,headerIndex,'TT') * pertFac
+        zqqb(levIndex) = col_getElem(columnTrlOnAnlIncLev,levIndex,headerIndex,'HU')
+        zqq(levIndex)  = col_getElem(column,levIndex,headerIndex,'HU') * pertFac
+        zHeight(levIndex)  = col_getHeight(columnTrlOnAnlIncLev,levIndex,headerIndex,'TH')
+        zHeight2(levIndex)  = col_getHeight(column,levIndex,headerIndex,'TH') * pertFac
+      end do
+      zp0 = col_getElem(column,1,headerIndex,'P0') * pertFac
+      zmt = zHeight(nflev_t)
+
+      do levIndex = 1, nflev_t
+        dx(          levIndex) = ztt(levIndex)
+        dx(nflev_t  +levIndex) = zqq(levIndex)
+        dx(2*nflev_t+levIndex) = zheight2(levIndex)
+      end do
+      dx(3*nflev_t+1) = zp0
+
+      ztdobs = -1.0d0
+      do bodyIndex = bodyIndexBeg, bodyIndexEnd
+        ityp = obs_bodyElem_i(obsSpaceData,OBS_VNM,bodyIndex)
+        if ( obs_bodyElem_i(obsSpaceData,OBS_ASS,bodyIndex) == obs_assimilated .and. &
+             ityp == BUFR_NEZD ) then
+          varLevel = vnl_varLevelFromVarnum(ITYP)
+          ztdobs = obs_bodyElem_r(obsSpaceData,OBS_VAR,bodyIndex)
+          zlev   = obs_bodyElem_r(obsSpaceData,OBS_PPP,bodyIndex)
+          ilyr   = obs_bodyElem_i(obsSpaceData,OBS_LYR,bodyIndex)
+          ztop   = col_getHeight(columnTrlOnAnlIncLev,ilyr,headerIndex,varLevel)
+          if ( ilyr < nflev_t ) then
+            zbot = col_getHeight(columnTrlOnAnlIncLev,ilyr+1,headerIndex,varLevel)
+          else
+            zbot = ztop
+          end if
+          icount = icount + 1
+        end if
+      end do
+
+      if ( ztdobs > 0.d0 ) then
+        ! Create the pertubation control vector
+        do levIndex = 1, nflev_T
+          zpp_p(levIndex)  = zpp(levIndex)  + zdp(levIndex)*zp0
+          zttb_p(levIndex) = zttb(levIndex) + ztt(levIndex)
+          zqqb_p(levIndex) = zqqb(levIndex) + zqq(levIndex)
+          zHeight_P(levIndex) = zHeight(levIndex) + zHeight2(levIndex)
+        end do
+        zp0b_p = zp0b + zp0
+
+        ! Non-linear observation operator --> delta_H = H(x+delta_x) - H(x)
+
+        call gps_structztd(NFLEV_T,Lat,ZP0B,ZPP,ZTTB,ZQQB,zHeight,gps_gb_LBEVIS,gps_gb_IREFOPT,PRF)
+        call gps_structztd(NFLEV_T,Lat,ZP0B_P,ZPP_P,ZTTB_P,ZQQB_P,zHeight_P,gps_gb_LBEVIS,gps_gb_IREFOPT,PRFP)
+        call gps_ztdopv(ZLEV,PRF,gps_gb_LBEVIS,ZDZMIN,ZTDopv,ZPSMOD,gps_gb_IZTDOP)
+        JAC  = ZTDopv%DVar
+        ZTDM = ZTDopv%Var
+        call gps_ztdopv(ZLEV,PRFP,gps_gb_LBEVIS,ZDZMIN,ZTDopvP,ZPSMOD,gps_gb_IZTDOP)
+        deltah_nl = ZTDopvP%Var - ZTDopv%Var
+
+        ! Linear  --> delta_H = dH/dx * delta_x
+
+        deltah_tl = 0.0d0
+        do levIndex = 1, 3*nflev_t+1
+          deltah_tl = deltah_tl + jac(levIndex)*dx(levIndex)
+        end do
+
+        stnid = obs_elem_c(obsSpaceData,'STID',headerIndex)
+        write(*,*) 'SETFGEGPS: GPS ZTD OBSOP TEST FOR SITE ', stnid
+        write(*,*) ' '
+        write(*,*) '  DZ (M), MODEL LEVEL ABOVE = ', zlev-zmt, ilyr
+        write(*,*) '  ZLEV (M), ZTOP (M), ZBOT (M) = ', zlev, ztop, zbot
+        write(*,*) '  ZTD OBS (MM)            = ', ztdobs*1000.d0
+        write(*,*) '  ZTD_MOD                 = ', ztdm*1000.d0
+        write(*,*) '  DELTAH_NL, DELTAH_TL = ', deltah_nl*1000.d0, deltah_tl*1000.d0
+        write(*,*) ' '
+        write(*,*) '  DELTAH_TL/DELTAH_NL = ', deltah_tl/deltah_nl
+        write(*,*) ' '
+
+        zsumtest = zsumtest + (deltah_tl/deltah_nl)
+
+      end if
+
+    end do HEADER
+
+    write(*,*) ' '
+    write(*,*) 'SETFGEGPS: ----- GPS ZTD OBSOP TEST SUMMARY -----'
+    write(*,*) '           NUMBER OF TESTS (sites) = ', icount
+    write(*,*) '           AVG DELTAH_TL/DELTAH_NL = ', zsumtest/real(icount,4)
+    write(*,*) ' '
+
+    deallocate(zttb_p)
+    deallocate(zqqb_p)
+    deallocate(zHeight2)
+    deallocate(zHeight_P)
+    deallocate(zpp_p)
+    deallocate(zpp)
+    deallocate(zdp)
+    deallocate(ztt)
+    deallocate(zhu)
+    deallocate(zHeight)
+    deallocate(zttb)
+    deallocate(zhub)
+    deallocate(zqqb)
+    deallocate(zqq)
+
+  end subroutine oop_testZTDop
+
+  !--------------------------------------------------------------------------
+  ! oop_iceScaling
+  !--------------------------------------------------------------------------
   function oop_iceScaling(obsSpaceData, bodyIndex) result(scaling)
     !
     ! :Purpose: Calculate the scaling factor for
