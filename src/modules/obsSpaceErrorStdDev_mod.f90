@@ -1368,7 +1368,7 @@ module obsSpaceErrorStdDev_mod
 
       ! Process only refractivity data (codtyp 169)
       codtyp = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
-      IF ( codtyp == 169 ) THEN
+      IF ( codtyp == codtyp_get_codtyp('ro') ) THEN
         iProfile = gps_iprofile_from_index(headerIndex)
 
         ! Scan for requested data values of the profile, and count them

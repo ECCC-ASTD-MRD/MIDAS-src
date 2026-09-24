@@ -486,7 +486,7 @@ module backgroundCheck_mod
       type(struct_vco), pointer :: vco_trl
       real(8) :: HNH1, ZOBS, ZMHX, ZOMF, ZREF, oer, Rad
       integer :: headerIndex
-      integer :: IDATYP, iProfile, varNum
+      integer :: codeType, iProfile, varNum
       integer :: IDATA   , IDATEND, bodyIndex
       integer :: NGPSLEV
       integer :: iversion
@@ -510,8 +510,8 @@ module backgroundCheck_mod
          if (headerIndex < 0) exit HEADER
 
          ! Process only refractivity data (codtyp 169)
-         IDATYP = obs_headElem_i(obsData,OBS_ITY,headerIndex)
-         IF (IDATYP == 169) THEN
+         codeType = obs_headElem_i(obsData,OBS_ITY,headerIndex)
+         IF (codeType == codtyp_get_codtyp('ro')) THEN
             iProfile = gps_iprofile_from_index(headerIndex)
             varNum = gps_vRO_IndexPrf(iProfile, 2)
 

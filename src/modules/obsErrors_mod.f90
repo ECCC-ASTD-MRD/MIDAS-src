@@ -3076,7 +3076,7 @@ contains
     type(struct_obs),        intent(inout) :: obsSpaceData
 
     ! Locals:
-    integer IDATYP, bodyIndex, iProfile, varNum
+    integer codeType, bodyIndex, iProfile, varNum
     real(8) :: DH, DDH, Rad
     real(8) :: HNH1, HJH, SUM0, SUM1, ZMIN, WFGPS, H1, F2, F3, F4, dstSurf, astSurf
     integer :: isat, JH, NGPSLEV
@@ -3088,8 +3088,8 @@ contains
     NGPSLEV=col_getNumLev(columnTrlOnTrlLev,'TH')
 
     ! Process only refractivity data (codtyp 169)
-    IDATYP = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
-    IF (IDATYP /= 169) return
+    codeType = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
+    IF (codeType /= codtyp_get_codtyp('ro')) return
 
     ! Scan for requested data values of the profile, and count them
     NH = 0

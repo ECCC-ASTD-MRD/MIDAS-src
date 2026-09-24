@@ -26,6 +26,7 @@ module obsOperators_mod
   use obserrors_mod
   use satWind_mod
   use calcHeightAndPressure_mod
+  use codtyp_mod
 
   implicit none
   save
@@ -1246,7 +1247,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
     real(8), allocatable :: zvv(:)
     real(8) :: zp0, zmt, dR(gps_ro_maxprfsize)
     real(8) :: hnh1, zobs, zmhx, zoer, zinc
-    integer :: headerIndex, idatyp, bodyIndex
+    integer :: headerIndex, codeType, bodyIndex
     integer :: jl, ngpslev, nwndlev
     logical :: firstheader, ldsc
     integer :: nh, iProfile, varNum
@@ -1281,8 +1282,8 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
       if (headerIndex < 0) exit HEADER
 
       ! Process only refractivity data (codtyp 169)
-      idatyp = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
-      if ( idatyp /= 169 ) cycle HEADER
+      codeType = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
+      if ( codeType /= codtyp_get_codtyp('ro') ) cycle HEADER
 
       ! Scan for requested data values of the profile, and count them
       nh = 0
@@ -1464,7 +1465,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
     real(8) :: zdz, zpsobs, zpsmod, zpwmod, zpomp, zpomps
     real(8) :: ztdomp(gps_gb_maxdata)
     real(8) :: bias, std
-    integer :: headerIndex, bodyIndex, ioneobs, idatyp, bufrCode, index_ztd, iztd
+    integer :: headerIndex, bodyIndex, ioneobs, codeType, bufrCode, index_ztd, iztd
     integer :: jl, nlev_T, nobs2p
     integer :: icount1, icount2, icount3, icount, icountp
     logical  :: assim, llrej, analysisMode, lfsl
@@ -1541,8 +1542,8 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
        if (headerIndex < 0) exit HEADER
 
        ! Process only GP data (codtyp 189)
-       idatyp = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
-       if ( idatyp /= 189 ) cycle HEADER
+       codeType = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
+       if ( codeType /= codtyp_get_codtyp('gpssfc') ) cycle HEADER
 
        assim = .false.
        zpsobs = -100.0d0
@@ -1775,8 +1776,8 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
        HEADER_2: do
           headerIndex = obs_getHeaderIndex(obsSpaceData)
           if (headerIndex < 0) exit HEADER_2
-          idatyp = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
-          if ( idatyp == 189 ) then
+          codeType = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
+          if ( codeType == codtyp_get_codtyp('gpssfc') ) then
              call obs_set_current_body_list(obsSpaceData, headerIndex)
              BODY_3: do
                 bodyIndex = obs_getBodyIndex(obsSpaceData)
@@ -1829,7 +1830,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
     character(len=2) :: option
     integer :: channelIndex
     real(pre_obsReal) :: zdtb, obsPRM
-    integer :: idatyp, channelNumber
+    integer :: codeType, channelNumber
     integer :: headerIndex, bodyIndex
     logical, save :: firstCall = .true.
 
@@ -1898,9 +1899,9 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
       !      ------------------------------------------------------
 
       ! process only radiance data to be assimilated?
-      idatyp = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
-      if ( .not. tvs_isIdBurpTovs(idatyp) ) then
-        write(*,*) 'oop_tovs_nl: warning unknown radiance codtyp present check NAMTOVSINST', idatyp
+      codeType = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
+      if ( .not. tvs_isIdBurpTovs(codeType) ) then
+        write(*,*) 'oop_tovs_nl: warning unknown radiance codtyp present check NAMTOVSINST', codeType
         cycle HEADER
       end if
 
@@ -2644,7 +2645,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
       ! Locals:
       real(8) :: ZMHXL
       real(8) :: DX(mdl_maxdim)
-      integer :: IDATYP
+      integer :: codeType
       integer :: JL, JV, NGPSLEV, NWNDLEV
       integer :: headerIndex, bodyIndex, iProfile
       logical :: ASSIM
@@ -2667,8 +2668,8 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
          if (headerIndex < 0) exit HEADER
 
          ! Process only refractivity data (codtyp 169)
-         IDATYP = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
-         DATYP: if ( IDATYP == 169 ) THEN
+         codeType = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
+         DATYP: if ( codeType == codtyp_get_codtyp('ro') ) THEN
 
             ! Scan for requested data values of the profile, and count them
             ASSIM = .FALSE.
@@ -2769,7 +2770,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
             bodyIndex = obs_getBodyIndex(obsSpaceData)
             if (bodyIndex < 0) exit BODY
 
-            if (   (obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex) == 189) &
+            if (   (obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex) == codtyp_get_codtyp('gpssfc')) &
                  .and. (obs_bodyElem_i(obsSpaceData,OBS_VNM,bodyIndex) == bufr_nezd) &
                  .and. (obs_bodyElem_i(obsSpaceData,OBS_ASS,bodyIndex) == obs_assimilated) ) then
                ASSIM = .TRUE.
@@ -2806,7 +2807,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
                bodyIndex = obs_getBodyIndex(obsSpaceData)
                if (bodyIndex < 0) exit BODY_2
 
-               if (   (obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex) == 189) &
+               if (   (obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex) == codtyp_get_codtyp('gpssfc')) &
                     .and. (obs_bodyElem_i(obsSpaceData,OBS_VNM,bodyIndex) == bufr_nezd) &
                     .and. (obs_bodyElem_i(obsSpaceData,OBS_ASS,bodyIndex) == obs_assimilated) ) then
                   call obs_bodySet_r(obsSpaceData,OBS_WORK,bodyIndex, ZHX)
@@ -3365,7 +3366,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
       real(8) :: DPJO1(mdl_maxdim)
       real(8) :: ZINC
       real(8), pointer :: tt_column(:),hu_column(:),height_column(:),p_column(:)
-      integer :: IDATYP
+      integer :: codeType
       integer :: JL, NGPSLEV
       integer :: headerIndex, bodyIndex, iProfile
       logical :: ASSIM, LUSE
@@ -3388,8 +3389,8 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
          DPJO0 = 0.d0
 
          ! Process only refractivity data (codtyp 169)
-         IDATYP = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
-         DATYP: if ( IDATYP == 169 ) THEN
+         codeType = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
+         DATYP: if ( codeType == codtyp_get_codtyp('ro') ) THEN
 
             ! Scan for requested data values of the profile, and count them
             ASSIM = .FALSE.
@@ -3506,7 +3507,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
             bodyIndex = obs_getBodyIndex(obsSpaceData)
             if (bodyIndex < 0) exit BODY
 
-            if (   (obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex) == 189) &
+            if (   (obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex) == codtyp_get_codtyp('gpssfc')) &
                  .and. (obs_bodyElem_i(obsSpaceData,OBS_VNM,bodyIndex) == bufr_nezd) &
                  .and. (obs_bodyElem_i(obsSpaceData,OBS_ASS,bodyIndex) == obs_assimilated) ) then
                ASSIM = .TRUE.
@@ -3532,7 +3533,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
             BODY_2: do
                bodyIndex = obs_getBodyIndex(obsSpaceData)
                if (bodyIndex < 0) exit BODY_2
-               if (   (obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex ) == 189) &
+               if (   (obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex ) == codtyp_get_codtyp('gpssfc')) &
                     .and. (obs_bodyElem_i(obsSpaceData,OBS_VNM,bodyIndex) == bufr_nezd) &
                     .and. (obs_bodyElem_i(obsSpaceData,OBS_ASS,bodyIndex) == obs_assimilated) ) then
                   ZINC = obs_bodyElem_r(obsSpaceData,OBS_WORK,bodyIndex)
@@ -3819,7 +3820,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
     real(8) :: rad, geo, zp0
     real(8), allocatable :: zpp(:), ztt(:), zhu(:), zHeight(:), zuu(:), zvv(:)
     real(8) :: dR(gps_ro_maxprfsize)
-    integer :: IDATYP, varNum
+    integer :: codeType, varNum
     integer :: jl, ngpslev, nwndlev
     integer :: headerIndex, bodyIndex, iProfile
     logical :: ASSIM
@@ -3869,8 +3870,8 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
       if (headerIndex < 0) exit HEADER
 
       ! Process only refractivity data (codtyp 169)
-      IDATYP = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
-      DATYP: if ( IDATYP == 169 ) then
+      codeType = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
+      DATYP: if ( codeType == codtyp_get_codtyp('ro') ) then
         ! Scan for requested data values of the profile, and count them
         assim = .false.
         nh = 0
@@ -4060,7 +4061,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
       BODY_0: do
         bodyIndex = obs_getBodyIndex(obsSpaceData)
         if (bodyIndex < 0) exit BODY_0
-        if (   (obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex) == 189) &
+        if (   (obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex) == codtyp_get_codtyp('gpssfc')) &
              .and. (obs_bodyElem_i(obsSpaceData,OBS_VNM,bodyIndex) == bufr_nezd) &
              .and. (obs_bodyElem_i(obsSpaceData,OBS_ASS,bodyIndex) == obs_assimilated) ) then
           ZLEV = obs_bodyElem_r(obsSpaceData,OBS_PPP,bodyIndex)
@@ -4334,7 +4335,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
         end do
 
         stnid = obs_elem_c(obsSpaceData,'STID',headerIndex)
-        write(*,*) 'SETFGEGPS: GPS ZTD OBSOP TEST FOR SITE ', stnid
+        write(*,*) 'oop_testZTDop: GPS ZTD OBSOP TEST FOR SITE ', stnid
         write(*,*) ' '
         write(*,*) '  DZ (M), MODEL LEVEL ABOVE = ', zlev-zmt, ilyr
         write(*,*) '  ZLEV (M), ZTOP (M), ZBOT (M) = ', zlev, ztop, zbot
@@ -4352,7 +4353,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
     end do HEADER
 
     write(*,*) ' '
-    write(*,*) 'SETFGEGPS: ----- GPS ZTD OBSOP TEST SUMMARY -----'
+    write(*,*) 'oop_testZTDop: ----- GPS ZTD OBSOP TEST SUMMARY -----'
     write(*,*) '           NUMBER OF TESTS (sites) = ', icount
     write(*,*) '           AVG DELTAH_TL/DELTAH_NL = ', zsumtest/real(icount,4)
     write(*,*) ' '
