@@ -654,7 +654,7 @@ contains
 
     ! Arguments:
     real(8), contiguous, intent(in)  :: sendVector(:) ! 1-D vector to be summed over all mpi tasks
-    real(8), intent(out) :: recvVector(:) ! 1-D vector to be summed over all mpi tasks
+    real(8),             intent(out) :: recvVector(:) ! 1-D vector to be summed over all mpi tasks
 
     ! Locals:
     integer, parameter :: ROOT = 0
@@ -698,7 +698,7 @@ contains
 
     ! Arguments:
     real(8), contiguous, intent(in)  :: sendVector(:,:) ! 2-D vector to be summed over all mpi tasks
-    real(8), intent(out) :: recvVector(:,:) ! 2-D vector to be summed over all mpi tasks
+    real(8),             intent(out) :: recvVector(:,:) ! 2-D vector to be summed over all mpi tasks
 
     ! Locals:
     integer, parameter :: ROOT = 0
@@ -743,7 +743,7 @@ contains
 
     ! Arguments:
     real(8), contiguous, intent(in)  :: sendVector(:,:,:) ! 3-D vector to be summed over all mpi tasks
-    real(8), intent(out) :: recvVector(:,:,:) ! 3-D vector to be summed over all mpi tasks
+    real(8),             intent(out) :: recvVector(:,:,:) ! 3-D vector to be summed over all mpi tasks
 
     ! Locals:
     integer, parameter :: ROOT = 0

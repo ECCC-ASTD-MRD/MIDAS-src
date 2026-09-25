@@ -2424,7 +2424,7 @@ CONTAINS
     real(4), allocatable :: gd_send_r4(:,:,:,:)
     real(4), allocatable :: gd_recv_r4(:,:,:,:)
     real(4), pointer     :: ptr3d_r4(:,:,:)
-    integer,allocatable :: dateStampList(:)
+    integer, allocatable :: dateStampList(:)
     integer :: batchIndex, nsize, ierr
     integer :: yourid, youridx, youridy
     integer, allocatable :: readFilePE(:), memberIndexFromMemberStep(:), stepIndexFromMemberStep(:)

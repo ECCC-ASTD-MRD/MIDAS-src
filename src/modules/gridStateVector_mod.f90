@@ -96,11 +96,11 @@ module gridStateVector_mod
     type(struct_gdUV), pointer, private :: gdUV(:) => null()
 
     ! All the remaining extra information
-    integer             :: dataKind = 8 ! default value
-    integer             :: ni, nj, numVarLev, numStep, anltime
-    integer             :: latPerPE, latPerPEmax, myLatBeg, myLatEnd
-    integer             :: lonPerPE, lonPerPEmax, myLonBeg, myLonEnd
-    integer             :: myVarLevCount, myVarLevBeg, myVarLevEnd
+    integer              :: dataKind = 8 ! default value
+    integer              :: ni, nj, numVarLev, numStep, anltime
+    integer              :: latPerPE, latPerPEmax, myLatBeg, myLatEnd
+    integer              :: lonPerPE, lonPerPEmax, myLonBeg, myLonEnd
+    integer              :: myVarLevCount, myVarLevBeg, myVarLevEnd
     integer, allocatable :: allLatBeg(:), allLatEnd(:), allLatPerPE(:)
     integer, allocatable :: allLonBeg(:), allLonEnd(:), allLonPerPE(:)
     integer, allocatable :: allVarLevCount(:), allVarLevBeg(:), allVarLevEnd(:)
@@ -109,20 +109,20 @@ module gridStateVector_mod
     integer, pointer     :: dateStamp3d
     integer, allocatable :: dateOriginList(:)
     integer, allocatable :: npasList(:), ip2List(:)
-    integer             :: deet
-    character(len=12)   :: etiket
+    integer              :: deet
+    character(len=12)    :: etiket
     type(struct_vco), pointer :: vco => null()
     type(struct_hco), pointer :: hco => null()
     type(struct_hco), pointer :: hco_physics => null()
     integer, allocatable :: varOffset(:), varNumLev(:)
     logical, allocatable :: onPhysicsGrid(:)
-    logical             :: mpi_local=.false.
-    character(len=8)    :: mpi_distribution='None'  ! or 'Tiles' or 'VarsLevs'
-    integer             :: horizSubSample
-    logical             :: varExistList(vnl_numVarMax) = .false.
-    character(len=12)   :: hInterpolateDegree='UNSPECIFIED' ! or 'LINEAR' or 'CUBIC' or 'NEAREST'
-    character(len=12)   :: hExtrapolateDegree='MAXIMUM' ! or 'VALUE' or 'MINIMUM' or 'NEUTRAL'
-    logical             :: addHeightSfcOffset = .false.
+    logical              :: mpi_local=.false.
+    character(len=8)     :: mpi_distribution='None'  ! or 'Tiles' or 'VarsLevs'
+    integer              :: horizSubSample
+    logical              :: varExistList(vnl_numVarMax) = .false.
+    character(len=12)    :: hInterpolateDegree='UNSPECIFIED' ! or 'LINEAR' or 'CUBIC' or 'NEAREST'
+    character(len=12)    :: hExtrapolateDegree='MAXIMUM' ! or 'VALUE' or 'MINIMUM' or 'NEUTRAL'
+    logical              :: addHeightSfcOffset = .false.
   end type struct_gsv
 
   logical :: varExistList(vnl_numVarMax)
