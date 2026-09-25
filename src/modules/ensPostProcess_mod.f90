@@ -559,7 +559,9 @@ contains
     ! When we read ensemble trials we always need to transform them either for incremnets or for writing
     if (ens_isAllocated(ensembleTrl)) then
       call gvt_transform(ensembleTrl,'AllTransformedToModel',allowOverWrite_opt=.true.)
-      call gvt_transform(stateVectorCtrlTrl4D,'AllTransformedToModel',allowOverWrite_opt=.true.)
+      if (gsv_isAllocated(stateVectorCtrlTrl4D)) then
+        call gvt_transform(stateVectorCtrlTrl4D,'AllTransformedToModel',allowOverWrite_opt=.true.)
+      end if
       call gvt_transform(stateVectorMeanTrl,'AllTransformedToModel',allowOverWrite_opt=.true.)
       if (writeSubSample) then
         call gvt_transform(ensembleTrlSubSample,'AllTransformedToModel',allowOverWrite_opt=.true.)
