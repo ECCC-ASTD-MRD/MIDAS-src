@@ -119,7 +119,7 @@ module gridStateVector_mod
     logical             :: mpi_local=.false.
     character(len=8)    :: mpi_distribution='None'  ! or 'Tiles' or 'VarsLevs'
     integer             :: horizSubSample
-    logical             :: varExistList(vnl_numVarMax)
+    logical             :: varExistList(vnl_numVarMax) = .false.
     character(len=12)   :: hInterpolateDegree='UNSPECIFIED' ! or 'LINEAR' or 'CUBIC' or 'NEAREST'
     character(len=12)   :: hExtrapolateDegree='MAXIMUM' ! or 'VALUE' or 'MINIMUM' or 'NEUTRAL'
     logical             :: addHeightSfcOffset = .false.
