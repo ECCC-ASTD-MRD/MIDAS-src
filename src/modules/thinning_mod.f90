@@ -5850,9 +5850,9 @@ contains
     integer, allocatable :: stnIdInt(:,:), stnIdIntMpi(:,:)
     real(4), allocatable :: obsDistanceMpi(:)
     logical, allocatable :: valid(:), validMpi(:)
-    character(len=5)     :: stnIdTrim
+    character(len=2)     :: stnIdTrim
+    character(len=2), allocatable :: stnIdGrid(:,:,:)
     character(len=12)    :: stnId, stnidList(numStnIdMax)
-    character(len=12), allocatable :: stnIdGrid(:,:,:)
 
     write(*,*)
     write(*,*) 'thn_scatByLatLonBoxes: Starting'
@@ -5886,9 +5886,9 @@ contains
     numLon = nint(real(lonLength)/real(deltax))
 
     write(*,*)
-    write(*,*) 'Number of horizontal boxes : ', numLon
-    write(*,*) 'Number of vertical boxes   : ', numLat
-    write(*,*) 'Number of temporal bins    : ', tim_nstepobs
+    write(*,*) 'Number of horizontal boxes: ', numLon
+    write(*,*) 'Number of vertical boxes  : ', numLat
+    write(*,*) 'Number of temporal bins   : ', tim_nstepobs
     write(*,*)
 
     write(*,*) 'thn_scatByLatLonBoxes: countObs initial                   = ', &
@@ -5944,9 +5944,9 @@ contains
       distance = lonLength * cos(latInRadians)
       numGridLons(latIndex) = nint(distance/deltax)
       do lonIndex = 1, numGridLons(latIndex)
-        gridLonsMid(latIndex,lonIndex) =  &
-             (lonIndex * 36000 /  numGridLons(latIndex)) -  &
-             (18000 / numGridLons(latIndex))
+        gridLonsMid(latIndex,lonIndex) = &
+          (lonIndex * 36000 /  numGridLons(latIndex)) - &
+            (18000 / numGridLons(latIndex))
         gridLonsMid(latIndex,lonIndex) = 0.01 * gridLonsMid(latIndex,lonIndex)
       end do
     end do
@@ -5963,10 +5963,10 @@ contains
     end do HEADER1
 
     nsize = numHeaderMaxMpi
-    call rpn_comm_allgather(valid,    nsize, 'mpi_logical',  &
+    call rpn_comm_allgather(valid,    nsize, 'mpi_logical', &
                             validMpi, nsize, 'mpi_logical', 'grid', ierr)
     nsize = lenStnId * numHeaderMaxMpi
-    call rpn_comm_allgather(stnIdInt,    nsize, 'mpi_integer',  &
+    call rpn_comm_allgather(stnIdInt,    nsize, 'mpi_integer', &
                             stnIdIntMpi, nsize, 'mpi_integer', 'grid', ierr)
 
     ! build a global list of stnId over all mpi tasks
@@ -5984,7 +5984,7 @@ contains
       if (numStnId < numStnIdMax ) then
         stnIdIndexFound = -1
         do stnIdIndex = 1, numStnId
-          if ( stnidList(stnIdIndex) == stnid ) stnIdIndexFound = stnIdIndex
+          if (stnidList(stnIdIndex) == stnid) stnIdIndexFound = stnIdIndex
         end do
         if ( stnIdIndexFound == -1 ) then
           numStnId = numStnId + 1
@@ -6028,10 +6028,10 @@ contains
       else
         obsLonBurpFile = obsLonBurpFile + 18000
       end if
-      obsLonIndex(headerIndex) =  &
-           int( obsLonBurpFile /  &
-                (36000. / real(numGridLons(obsLatIndex(headerIndex)))) ) + 1
-      if ( obsLonIndex(headerIndex) > numGridLons(obsLatIndex(headerIndex)) ) then
+      obsLonIndex(headerIndex) = &
+        int(obsLonBurpFile / &
+          (36000. / real(numGridLons(obsLatIndex(headerIndex)))) ) + 1
+      if ( obsLonIndex(headerIndex) > numGridLons(obsLatIndex(headerIndex))) then
         obsLonIndex(headerIndex) = numGridLons(obsLatIndex(headerIndex))
       end if
 
@@ -6039,8 +6039,8 @@ contains
       obsLat = (obsLatBurpFile - 9000.)/100.
       obsLon = obsLonBurpFile/100.
       obsDistance(headerIndex) =  100.0 * &
-           ( ((gridLatsMid(obsLatIndex(headerIndex))-obsLat))**2 +  &
-             ((gridLonsMid(obsLatIndex(headerIndex),obsLonIndex(headerIndex))-obsLon))**2)**0.5
+        (((gridLatsMid(obsLatIndex(headerIndex))-obsLat))**2 + &
+          ((gridLonsMid(obsLatIndex(headerIndex),obsLonIndex(headerIndex))-obsLon))**2)**0.5
 
       ! calcul de la bin temporelle dans laquelle se trouve l'observation
       obsDate = obs_headElem_i(obsdat, OBS_DAT, headerIndex)
@@ -6048,7 +6048,7 @@ contains
       call tim_getStepObsIndex(obsStepIndex_r8, tim_getDatestamp(), &
                                obsDate, obsTime, tim_nstepobs)
       obsStepIndex(headerIndex) = nint(obsStepIndex_r8)
-      obsDelMinutes(headerIndex) = nint( 60.0 * tim_dstepobs *  &
+      obsDelMinutes(headerIndex) = nint( 60.0 * tim_dstepobs * &
            abs(real(obsStepIndex(headerIndex)) - obsStepIndex_r8) )
 
       ! check time window
@@ -6061,7 +6061,7 @@ contains
       uObsFlag = -1
       vObsFlag = -1
       call obs_set_current_body_list(obsdat, headerIndex)
-      BODY3: do 
+      BODY3: do
         bodyIndex = obs_getBodyIndex(obsdat)
         if (bodyIndex < 0) exit BODY3
         obsVarno = obs_bodyElem_i(obsdat, OBS_VNM, bodyIndex)
@@ -6093,19 +6093,19 @@ contains
 
     ! Gather data from all MPI tasks
     nsize = numHeaderMaxMpi
-    call rpn_comm_allgather(valid,    nsize, 'mpi_logical',  &
+    call rpn_comm_allgather(valid,    nsize, 'mpi_logical', &
                             validMpi, nsize, 'mpi_logical', 'grid', ierr)
-    call rpn_comm_allgather(obsLatIndex,    nsize, 'mpi_integer',  &
+    call rpn_comm_allgather(obsLatIndex,    nsize, 'mpi_integer', &
                             obsLatIndexMpi, nsize, 'mpi_integer', 'grid', ierr)
-    call rpn_comm_allgather(obsLonIndex,    nsize, 'mpi_integer',  &
+    call rpn_comm_allgather(obsLonIndex,    nsize, 'mpi_integer', &
                             obsLonIndexMpi, nsize, 'mpi_integer', 'grid', ierr)
-    call rpn_comm_allgather(obsStepIndex,    nsize, 'mpi_integer',  &
+    call rpn_comm_allgather(obsStepIndex,    nsize, 'mpi_integer', &
                             obsStepIndexMpi, nsize, 'mpi_integer', 'grid', ierr)
-    call rpn_comm_allgather(obsDelMinutes,    nsize, 'mpi_integer',  &
+    call rpn_comm_allgather(obsDelMinutes,    nsize, 'mpi_integer', &
                             obsDelMinutesMpi, nsize, 'mpi_integer', 'grid', ierr)
-    call rpn_comm_allgather(obsDistance,    nsize, 'mpi_real4',  &
+    call rpn_comm_allgather(obsDistance,    nsize, 'mpi_real4', &
                             obsDistanceMpi, nsize, 'mpi_real4', 'grid', ierr)
-    
+
     ! Apply thinning algorithm
     HEADER4: do headerIndex = 1, numHeaderMaxMpi*mmpi_nprocs
       if (.not. validMpi(headerIndex)) cycle HEADER4
@@ -6120,48 +6120,23 @@ contains
       do charIndex = 1, lenStnId
         stnId(charIndex:charIndex) = achar(stnIdIntMpi(charIndex,headerIndex))
       end do
-      stnIdTrim = stnId(2:6)
+      stnIdTrim = stnId(2:3)
 
-      if ( stnIdGrid(latIndex,lonIndex,stepIndex) /= '' ) then
+      if (stnIdGrid(latIndex,lonIndex,stepIndex) /= '') then
 
-        ! This is an ASCAT observation
-        if (stnIdTrim == 'METOP') then
+        ! Instrument is ASCAT (satellite METOP-1 or METOP-3)
+        if (stnIdTrim == 'ME') then
 
           ! si l'obs retenue precedemment etait un ASCAT, on poursuit l'investigation
-          if ( stnIdTrim == stnIdGrid(latIndex,lonIndex,stepIndex) ) then
-          
+          if (stnIdGrid(latIndex,lonIndex,stepIndex) == 'ME') then
+
             ! si la difference temporelle est plus grande que celle deja retenue
             if ( obsDelMinutesMpi(headerIndex) >  &
                  delMinutesGrid(latIndex,lonIndex,stepIndex) ) then
               change = .false.
             else
-              ! si la distance au centre de la boite est plus grande que celle retenue 
-              if ( (obsDelMinutesMpi(headerIndex) ==  &
-                    delMinutesGrid(latIndex,lonIndex,stepIndex)) .and. &
-                   (obsDistanceMpi(headerIndex) >=  &
-                    distanceGrid(latIndex,lonIndex,stepIndex)) ) then
-                change = .false.
-              end if                    
-            end if
 
-          else
-
-            ! si l'obs retenue precedemment etait autre que METOP
-            change = .true.
-
-          end if
-
-        else ! satellites autre que METOP
-
-          ! si l'obs retenue precedemment etait autre qu'un METOP, on poursuit l'investigation
-          if ( stnIdTrim == stnIdGrid(latIndex,lonIndex,stepIndex) ) then
-                 
-            ! si la difference temporelle est plus grande que celle deja retenue, skip it
-            if ( obsDelMinutesMpi(headerIndex) >  &
-                 delMinutesGrid(latIndex,lonIndex,stepIndex) ) then
-              change = .false.
-            else
-              ! si la distance au centre de la boite est plus grande que celle retenue, skip it 
+              ! si la distance au centre de la boite est plus grande que celle retenue
               if ( (obsDelMinutesMpi(headerIndex) ==  &
                     delMinutesGrid(latIndex,lonIndex,stepIndex)) .and. &
                    (obsDistanceMpi(headerIndex) >=  &
@@ -6170,16 +6145,72 @@ contains
               end if
             end if
 
+          ! si l'obs retenue precedemment etait autre que METOP
           else
 
-            ! si l'obs retenue precedemment etait un METOP
+            change = .true.
+
+          end if ! stnIdGrid = 'ME'
+
+        ! Instrument is HSCAT (satellite HY-2B or HY-2C)
+        else if (stnIdTrim == 'HY') then
+
+          ! si l'obs retenue precedemment etait un ASCAT
+          if (stnIdGrid(latIndex,lonIndex,stepIndex) == 'ME') then
+
             change = .false.
 
-          end if
+          ! si l'obs retenue precedemment etait un HSCAT, on poursuit l'investigation
+          else if (stnIdGrid(latIndex,lonIndex,stepIndex) == 'HY') then
 
-        end if ! METOP
+            ! si la difference temporelle est plus grande que celle deja retenue, skip it
+            if ( obsDelMinutesMpi(headerIndex) > &
+                 delMinutesGrid(latIndex,lonIndex,stepIndex) ) then
+              change = .false.
+            else
 
-      end if
+              ! si la distance au centre de la boite est plus grande que celle retenue, skip it
+              if ( (obsDelMinutesMpi(headerIndex) == &
+                    delMinutesGrid(latIndex,lonIndex,stepIndex)) .and. &
+                   (obsDistanceMpi(headerIndex) >= &
+                    distanceGrid(latIndex,lonIndex,stepIndex)) ) then
+                change = .false.
+              end if
+
+            end if
+          end if ! stnIdGrid = 'ME'
+
+        ! Instrument is OSCAT-3 (satellite OCSAT3)
+        else
+
+          ! si l'obs retenue precedemment etait un ASCAT ou HSCAT
+          if (stnIdGrid(latIndex,lonIndex,stepIndex) /= 'OC') then
+
+            change = .false.
+
+          ! si l'obs retenue precedemment etait un OSCAT-3, on poursuit l'investigation
+          else
+
+            ! si la difference temporelle est plus grande que celle deja retenue, skip it
+            if ( obsDelMinutesMpi(headerIndex) >  &
+                 delMinutesGrid(latIndex,lonIndex,stepIndex) ) then
+              change = .false.
+            else
+
+              ! si la distance au centre de la boite est plus grande que celle retenue, skip it
+              if ( (obsDelMinutesMpi(headerIndex) ==  &
+                    delMinutesGrid(latIndex,lonIndex,stepIndex)) .and. &
+                   (obsDistanceMpi(headerIndex) >=  &
+                    distanceGrid(latIndex,lonIndex,stepIndex)) ) then
+                change = .false.
+              end if
+
+            end if
+          end if ! stnIdGrid /= 'OC'
+
+        end if ! stnIdTrim = 'ME'
+
+      end if ! stnIdGrid /= ''
 
       ! update list of data to save
       if ( .not. change ) then
@@ -6218,13 +6249,13 @@ contains
     HEADER5: do
       headerIndex = obs_getHeaderIndex(obsdat)
       if (headerIndex < 0) exit HEADER5
-     
+
       if (.not. valid(headerIndex)) then
         call obs_set_current_body_list(obsdat, headerIndex)
-        BODY5: do 
+        BODY5: do
           bodyIndex = obs_getBodyIndex(obsdat)
           if (bodyIndex < 0) exit BODY5
-        
+
           obsFlag = obs_bodyElem_i(obsdat, OBS_FLG, bodyIndex)
           call obs_bodySet_i(obsdat, OBS_FLG, bodyIndex, ibset(obsFlag,11))
 
@@ -6257,18 +6288,18 @@ contains
     write(*,'(a,i6)') 'scatByLatLonBoxes: Number of obs not selected due to topo = ', &
          flagRejectCountMpi
     write(*,*)
-    
-    write(*,'(a40,i10)' ) 'Number of satellites found = ', numStnId
+
+    write(*,'(a40,i10)' ) 'Number of satellites found: ', numStnId
     write(*,*)
-  
+
     write(*,'(a40,a15)' ) 'Satellite', 'nb SCAT in'
     write(*,*)
     do stnIdIndex = 1, numStnId
       write(*,'(a40,i15)') stnidList(stnIdIndex), numObsStnIdInMpi(stnIdIndex)
     end do
     write(*,*)
-    write(*,'(a40,i15)' ) 'Total number of obs in : ', sum(numObsStnIdInMpi(:))
-  
+    write(*,'(a40,i15)' ) 'Total number of obs in: ', sum(numObsStnIdInMpi(:))
+
     write(*,*)
     write(*,'(a40,a15)' ) 'Satellite', 'nb SCAT out'
     write(*,*)
@@ -6276,7 +6307,7 @@ contains
       write(*,'(a40,i15)') stnidList(stnIdIndex), numObsStnIdOutMpi(stnIdIndex)
     end do
     write(*,*)
-    write(*,'(a40,i15)' ) 'Total number of obs out : ', sum(numObsStnIdOutMpi(:))
+    write(*,'(a40,i15)' ) 'Total number of obs out: ', sum(numObsStnIdOutMpi(:))
 
     ! Deallocations:
     deallocate(valid)
