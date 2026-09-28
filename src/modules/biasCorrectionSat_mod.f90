@@ -1756,7 +1756,7 @@ contains
         ! Height300-Height900 (dam) /1000
         predictor(iPredictor) = trialHeight300m900(headerIndex) / 1000.0d0
       else if (iPredictor == getPredictorIndex('T6')) then
-        ! Height300-Height850 (dam) /1000 
+        ! Height300-Height850 (dam) /1000
         predictor(iPredictor) = trialHeight300m850(headerIndex) / 1000.0d0
       else if (iPredictor == getPredictorIndex('WC')) then
         ! Total Water Vapor Content (aka precipitable water)
@@ -2451,7 +2451,7 @@ contains
     ! Locals:
     integer :: bodyIndex, headerIndex, instrumentIndex, sensorIndex
     integer, allocatable :: instrumentList(:)
-    integer :: flag, codtyp, channelNumber, channelNumber_WithOffset
+    integer :: flag, codtyp, channelNumber
     integer :: isatBufr, instBufr, iplatform, isat, inst, idsat, chanIndx
     logical :: lHyperIr, lGeo, lSsmis, lTovs
     logical :: condition, condition1, condition2, channelIsAllsky
@@ -2524,14 +2524,13 @@ contains
         if (bodyIndex < 0) exit BODY
 
         ! determine if instrument/channel function in all-sky mode
-        channelNumber_WithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-        channelNumber = channelNumber_WithOffset - tvs_channelOffset(idsat)
+        channelNumber = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
         channelIsAllsky = (tvs_isChanNumInAllskyNamtovList(inst,'TT',channelNumber) .or. &
                            tvs_isChanNumInAllskyNamtovList(inst,'HU',channelNumber))
 
         channelIsPassive = .false.
         if (passiveChannelNumber(instrumentList(idsat)) > 0) then
-          channelIsPassive = (utl_findloc(passiveChannelList(instrumentList(idsat),1:passiveChannelNumber(instrumentList(idsat))), channelNumber_WithOffset) > 0)
+          channelIsPassive = (utl_findloc(passiveChannelList(instrumentList(idsat),1:passiveChannelNumber(instrumentList(idsat))), channelNumber) > 0)
         end if
 
         call bcs_getChannelIndex(obsSpaceData, idsat, chanIndx, bodyIndex)
@@ -3937,7 +3936,6 @@ contains
 
     ichan = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, indexBody))
     ichan = max(0, min(ichan, tvs_maxChannelNumber + 1))
-    ichan = ichan - tvs_channelOffset(idsat)
     if (present(channelNumber_opt)) channelNumber_opt = ichan
     chanIndx = Index(idsat,ichan)
 
@@ -4030,7 +4028,7 @@ contains
   function getPredictorIndex(predictorName) result(predictorIndex)
     !
     ! :Purpose: Compute predictor index from predictor string
-    !           
+    !
     !
     implicit none
 
@@ -4039,13 +4037,13 @@ contains
 
     ! Result:
     integer :: predictorIndex
-    
+
     predictorIndex = utl_findloc(predTab(1:NumPredictors), predictorName)
-    
+
     if (predictorIndex == 0) then
       call rti_abort('getPredictorIndex: unknown predictor ' // predictorName)
     end if
-    
+
   end function getPredictorIndex
 
 end module biasCorrectionSat_mod

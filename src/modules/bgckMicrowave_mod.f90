@@ -275,7 +275,7 @@ contains
     integer,          intent(in)    :: sensorIndex  ! numero de satellite (i.e. indice)
 
     ! Locals:
-    integer :: bodyIndex, bodyIndexBeg, bodyIndexEnd, obsChanNum, obsChanNumWithOffset
+    integer :: bodyIndex, bodyIndexBeg, bodyIndexEnd, obsChanNum
     real(8) :: obsTb, ompTb, obsTbBiasCorr
 
     bodyIndexBeg = obs_headElem_i(obsSpaceData, OBS_RLN, headerIndex)
@@ -293,44 +293,43 @@ contains
     tb89FG = mwbg_realMissing
 
     BODY: do bodyIndex = bodyIndexBeg, bodyIndexEnd
-      obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-      obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
+      obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
       ompTb = obs_bodyElem_r(obsSpaceData, OBS_OMP, bodyIndex)
       obsTb = obs_bodyElem_r(obsSpaceData, OBS_VAR, bodyIndex)
       obsTbBiasCorr = obs_bodyElem_r(obsSpaceData, OBS_BCOR, bodyIndex)
 
       if ( .not. utl_isEqual(obsTb,mwbg_realMissing) ) then
         if ( .not. utl_isEqual(obsTbBiasCorr,mwbg_realMissing) ) then
-          if ( obsChanNumWithOffset == 28 ) tb23 = obsTb - obsTbBiasCorr
-          if ( obsChanNumWithOffset == 29 ) tb31 = obsTb - obsTbBiasCorr
-          if ( obsChanNumWithOffset == 30 ) tb50 = obsTb - obsTbBiasCorr
-          if ( obsChanNumWithOffset == 32 ) tb53 = obsTb - obsTbBiasCorr
-          if ( obsChanNumWithOffset == 42 ) tb89 = obsTb - obsTbBiasCorr
+          if ( obsChanNum ==  1 ) tb23 = obsTb - obsTbBiasCorr
+          if ( obsChanNum ==  2 ) tb31 = obsTb - obsTbBiasCorr
+          if ( obsChanNum ==  3 ) tb50 = obsTb - obsTbBiasCorr
+          if ( obsChanNum ==  5 ) tb53 = obsTb - obsTbBiasCorr
+          if ( obsChanNum == 15 ) tb89 = obsTb - obsTbBiasCorr
         else
-          if ( obsChanNumWithOffset == 28 ) tb23 = obsTb
-          if ( obsChanNumWithOffset == 29 ) tb31 = obsTb
-          if ( obsChanNumWithOffset == 30 ) tb50 = obsTb
-          if ( obsChanNumWithOffset == 32 ) tb53 = obsTb
-          if ( obsChanNumWithOffset == 42 ) tb89 = obsTb
+          if ( obsChanNum ==  1 ) tb23 = obsTb
+          if ( obsChanNum ==  2 ) tb31 = obsTb
+          if ( obsChanNum ==  3 ) tb50 = obsTb
+          if ( obsChanNum ==  5 ) tb53 = obsTb
+          if ( obsChanNum == 15 ) tb89 = obsTb
         end if
 
-        if ( obsChanNumWithOffset == 28 ) tb23FG = obsTb - ompTb
-        if ( obsChanNumWithOffset == 29 ) tb31FG = obsTb - ompTb
-        if ( obsChanNumWithOffset == 30 ) tb50FG = obsTb - ompTb
-        if ( obsChanNumWithOffset == 32 ) tb53FG = obsTb - ompTb
-        if ( obsChanNumWithOffset == 42 ) tb89FG = obsTb - ompTb
+        if ( obsChanNum ==  1 ) tb23FG = obsTb - ompTb
+        if ( obsChanNum ==  2 ) tb31FG = obsTb - ompTb
+        if ( obsChanNum ==  3 ) tb50FG = obsTb - ompTb
+        if ( obsChanNum ==  5 ) tb53FG = obsTb - ompTb
+        if ( obsChanNum == 15 ) tb89FG = obsTb - ompTb
       else
-        if ( obsChanNumWithOffset == 28 ) tb23 = 0.0d0
-        if ( obsChanNumWithOffset == 29 ) tb31 = 0.0d0
-        if ( obsChanNumWithOffset == 30 ) tb50 = 0.0d0
-        if ( obsChanNumWithOffset == 32 ) tb53 = 0.0d0
-        if ( obsChanNumWithOffset == 42 ) tb89 = 0.0d0
+        if ( obsChanNum ==  1 ) tb23 = 0.0d0
+        if ( obsChanNum ==  2 ) tb31 = 0.0d0
+        if ( obsChanNum ==  3 ) tb50 = 0.0d0
+        if ( obsChanNum ==  5 ) tb53 = 0.0d0
+        if ( obsChanNum == 15 ) tb89 = 0.0d0
 
-        if ( obsChanNumWithOffset == 28 ) tb23FG = 0.0d0
-        if ( obsChanNumWithOffset == 29 ) tb31FG = 0.0d0
-        if ( obsChanNumWithOffset == 30 ) tb50FG = 0.0d0
-        if ( obsChanNumWithOffset == 32 ) tb53FG = 0.0d0
-        if ( obsChanNumWithOffset == 42 ) tb89FG = 0.0d0
+        if ( obsChanNum ==  1 ) tb23FG = 0.0d0
+        if ( obsChanNum ==  2 ) tb31FG = 0.0d0
+        if ( obsChanNum ==  3 ) tb50FG = 0.0d0
+        if ( obsChanNum ==  5 ) tb53FG = 0.0d0
+        if ( obsChanNum == 15 ) tb89FG = 0.0d0
       end if
     end do BODY
 
@@ -344,7 +343,7 @@ contains
                                         headerIndex, sensorIndex, obsSpaceData)
     !
     !:Purpose: Extract Parameters required to run bennaertz for required channels:
-    !            - 89 Ghz = AMSU-B 1 = channel #43
+    !            - 89 Ghz  = AMSU-B 1 = channel #43
     !            - 150 Ghz = AMSU-B 2 = channel #44
     !
     implicit none
@@ -364,7 +363,7 @@ contains
     integer,          intent(in)    :: sensorIndex  ! numero de satellite (i.e. indice)
 
     ! Locals:
-    integer :: bodyIndex, bodyIndexBeg, bodyIndexEnd, obsChanNum, obsChanNumWithOffset, codtyp
+    integer :: bodyIndex, bodyIndexBeg, bodyIndexEnd, obsChanNum, codtyp
     real(8) :: obsTb, btClear, ompTb, obsTbBiasCorr
     logical :: instrumentIsAllskyHu
 
@@ -385,8 +384,7 @@ contains
     tb150FgClear = mwbg_realMissing
 
     BODY: do bodyIndex = bodyIndexBeg, bodyIndexEnd
-      obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-      obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
+      obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
       ompTb = obs_bodyElem_r(obsSpaceData, OBS_OMP, bodyIndex)
       obsTb = obs_bodyElem_r(obsSpaceData, OBS_VAR, bodyIndex)
       obsTbBiasCorr = obs_bodyElem_r(obsSpaceData, OBS_BCOR, bodyIndex)
@@ -398,39 +396,39 @@ contains
 
       if ( .not. utl_isEqual(obsTb, mwbg_realMissing) ) then
         if ( .not. utl_isEqual(obsTbBiasCorr, mwbg_realMissing) ) then
-          if ( obsChanNumWithOffset == 43 ) tb89 = obsTb - obsTbBiasCorr
-          if ( obsChanNumWithOffset == 44 ) tb150 = obsTb - obsTbBiasCorr
-          if ( obsChanNumWithOffset == 45 ) tb1831 = obsTb - obsTbBiasCorr
-          if ( obsChanNumWithOffset == 46 ) tb1832 = obsTb - obsTbBiasCorr
-          if ( obsChanNumWithOffset == 47 ) tb1833 = obsTb - obsTbBiasCorr
+          if ( obsChanNum ==  1 ) tb89 = obsTb - obsTbBiasCorr
+          if ( obsChanNum ==  2 ) tb150 = obsTb - obsTbBiasCorr
+          if ( obsChanNum ==  3 ) tb1831 = obsTb - obsTbBiasCorr
+          if ( obsChanNum ==  4 ) tb1832 = obsTb - obsTbBiasCorr
+          if ( obsChanNum ==  5 ) tb1833 = obsTb - obsTbBiasCorr
         else
-          if ( obsChanNumWithOffset == 43 ) tb89 = obsTb
-          if ( obsChanNumWithOffset == 44 ) tb150 = obsTb
-          if ( obsChanNumWithOffset == 45 ) tb1831 = obsTb
-          if ( obsChanNumWithOffset == 46 ) tb1832 = obsTb
-          if ( obsChanNumWithOffset == 47 ) tb1833 = obsTb
+          if ( obsChanNum ==  1 ) tb89 = obsTb
+          if ( obsChanNum ==  2 ) tb150 = obsTb
+          if ( obsChanNum ==  3 ) tb1831 = obsTb
+          if ( obsChanNum ==  4 ) tb1832 = obsTb
+          if ( obsChanNum ==  5 ) tb1833 = obsTb
         end if
 
-        if ( obsChanNumWithOffset == 43 ) tb89FG  = obsTb - ompTb
-        if ( obsChanNumWithOffset == 44 ) tb150FG = obsTb - ompTb
+        if ( obsChanNum ==  1 ) tb89FG  = obsTb - ompTb
+        if ( obsChanNum ==  2 ) tb150FG = obsTb - ompTb
 
       else
-        if ( obsChanNumWithOffset == 43 ) tb89 = 0.0d0
-        if ( obsChanNumWithOffset == 44 ) tb150 = 0.0d0
-        if ( obsChanNumWithOffset == 45 ) tb1831 = 0.0d0
-        if ( obsChanNumWithOffset == 46 ) tb1832 = 0.0d0
-        if ( obsChanNumWithOffset == 47 ) tb1833 = 0.0d0
+        if ( obsChanNum ==  1 ) tb89 = 0.0d0
+        if ( obsChanNum ==  2 ) tb150 = 0.0d0
+        if ( obsChanNum ==  3 ) tb1831 = 0.0d0
+        if ( obsChanNum ==  4 ) tb1832 = 0.0d0
+        if ( obsChanNum ==  5 ) tb1833 = 0.0d0
 
-        if ( obsChanNumWithOffset == 43 ) tb89FG = 0.0d0
-        if ( obsChanNumWithOffset == 44 ) tb150FG = 0.0d0
+        if ( obsChanNum ==  1 ) tb89FG = 0.0d0
+        if ( obsChanNum ==  2 ) tb150FG = 0.0d0
       end if
 
       if (.not. utl_isEqual(btClear, mwbg_realMissing)) then
-        if (obsChanNumWithOffset == 43) tb89FgClear = btClear
-        if (obsChanNumWithOffset == 44) tb150FgClear = btClear
+        if (obsChanNum ==  1) tb89FgClear = btClear
+        if (obsChanNum ==  2) tb150FgClear = btClear
       else
-        if (obsChanNumWithOffset == 43) tb89FgClear = 0.0d0
-        if (obsChanNumWithOffset == 44) tb150FgClear = 0.0d0
+        if (obsChanNum ==  1) tb89FgClear = 0.0d0
+        if (obsChanNum ==  2) tb150FgClear = 0.0d0
       end if
     end do BODY
 
@@ -453,7 +451,7 @@ contains
 
     ! Locals:
     integer :: testIndex, bodyIndex, bodyIndexBeg, bodyIndexEnd
-    integer :: obsChanNum, obsChanNumWithOffset
+    integer :: obsChanNum
     character(len=obs_stnidLength) :: stnId
 
     if (mwbg_resetQc) return
@@ -465,19 +463,18 @@ contains
     bodyIndexEnd = bodyIndexBeg + obs_headElem_i(obsSpaceData, OBS_NLV, headerIndex) - 1
 
     BODY: do bodyIndex = bodyIndexBeg, bodyIndexEnd
-      obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-      obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
-      if (obsChanNumWithOffset /= 20) then
+      obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
+      if (obsChanNum /= 20) then
         if (flg_flagIsOn(obsSpaceData, bodyIndex, flg_09rejBgck)) then
           mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
-          rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) = &
-                rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex)+ 1
+          rejectionCodArray(testIndex,obsChanNum,sensorIndex) = &
+                rejectionCodArray(testIndex,obsChanNum,sensorIndex)+ 1
 
           call flg_setFlag(obsSpaceData, bodyIndex, flg_07rejVarious)
 
           if ( mwbg_DEBUG ) then
             write(*,*)stnId(2:9),' RTTOV REJECT.', &
-                      'CHANNEL=', obsChanNumWithOffset, &
+                      'CHANNEL=', obsChanNum, &
                       ' obsFlags= ', obs_bodyElem_i(obsSpaceData, OBS_FLG, bodyIndex)
           end if
         end if
@@ -506,7 +503,7 @@ contains
     ! Locals:
     integer :: numFilteringTest, indexFilteringTest, testIndex
     integer :: bodyIndex, bodyIndexBeg, bodyIndexEnd
-    integer :: obsChanNum, obsChanNumWithOffset
+    integer :: obsChanNum
     character(len=obs_stnidLength) :: stnId
 
     testIndex = 1
@@ -526,18 +523,17 @@ contains
 
     do while ( indexFilteringTest <= numFilteringTest )
       BODY: do bodyIndex = bodyIndexBeg, bodyIndexEnd
-        obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-        obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
+        obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
 
-        if (obsChanNumWithOffset == mwbg_chanRejectForTopoFilter(indexFilteringTest)) then
+        if (obsChanNum == mwbg_chanRejectForTopoFilter(indexFilteringTest)) then
           if (mwbg_modelInterpTerrain >= mwbg_altitudeThreshForTopoFilter(indexFilteringTest)) then
             mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
             call flg_setFlag(obsSpaceData, bodyIndex, [flg_09rejBgck,flg_18rejOro])
-            rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) = &
-                  rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) + 1
+            rejectionCodArray(testIndex,obsChanNum,sensorIndex) = &
+                  rejectionCodArray(testIndex,obsChanNum,sensorIndex) + 1
             if ( mwbg_DEBUG ) then
               write(*,*) stnId(2:9),' TOPOGRAPHY REJECT.', &
-                         'CHANNEL=', obsChanNumWithOffset, &
+                         'CHANNEL=', obsChanNum, &
                          ' TOPO= ', mwbg_modelInterpTerrain
             end if
 
@@ -566,7 +562,7 @@ contains
 
     ! Locals:
     integer :: testIndex, landQualifierIndice, bodyIndex, bodyIndexBeg, bodyIndexEnd
-    integer :: obsChanNum, obsChanNumWithOffset
+    integer :: obsChanNum
     character(len=obs_stnidLength) :: stnId
 
     testIndex = 2
@@ -579,13 +575,12 @@ contains
 
     if (landQualifierIndice < 0  .or. landQualifierIndice > 2) then
       BODY: do bodyIndex = bodyIndexBeg, bodyIndexEnd
-        obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-        obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
+        obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
 
         mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
         call flg_setFlag(obsSpaceData, bodyIndex, [flg_09rejBgck,flg_07rejVarious])
-        rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) = &
-          rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) + 1
+        rejectionCodArray(testIndex,obsChanNum,sensorIndex) = &
+          rejectionCodArray(testIndex,obsChanNum,sensorIndex) + 1
 
       end do BODY
 
@@ -614,7 +609,7 @@ contains
 
     ! Locals:
     integer :: testIndex, terrainTypeIndice, bodyIndex, bodyIndexBeg, bodyIndexEnd
-    integer :: obsChanNum, obsChanNumWithOffset
+    integer :: obsChanNum
     character(len=obs_stnidLength) :: stnId
 
     stnId = obs_elem_c(obsSpaceData, 'STID', headerIndex)
@@ -630,13 +625,12 @@ contains
     if ( terrainTypeIndice /= mwbg_intMissing ) then
       if (terrainTypeIndice < 0 .or. terrainTypeIndice > 1) then
         BODY: do bodyIndex = bodyIndexBeg, bodyIndexEnd
-          obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-          obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
+          obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
 
           mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
           call flg_setFlag(obsSpaceData, bodyIndex, [flg_09rejBgck,flg_07rejVarious])
-          rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) = &
-            rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) + 1
+          rejectionCodArray(testIndex,obsChanNum,sensorIndex) = &
+            rejectionCodArray(testIndex,obsChanNum,sensorIndex) + 1
 
         end do BODY
         if ( mwbg_debug ) then
@@ -666,7 +660,7 @@ contains
 
     ! Locals:
     integer :: testIndex, satScanPosition, bodyIndex, bodyIndexBeg, bodyIndexEnd
-    integer :: obsChanNum, obsChanNumWithOffset
+    integer :: obsChanNum
     character(len=obs_stnidLength) :: stnId
 
     satScanPosition = obs_headElem_i(obsSpaceData, OBS_FOV , headerIndex)
@@ -677,14 +671,13 @@ contains
 
     testIndex = 4
     BODY: do bodyIndex = bodyIndexBeg, bodyIndexEnd
-      obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-      obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
+      obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
 
       if (satScanPosition < 1 .or. satScanPosition > maxScanAngleAMSU) then
         mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
         call flg_setFlag(obsSpaceData, bodyIndex, [flg_09rejBgck,flg_07rejVarious])
-        rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) = &
-          rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) + 1
+        rejectionCodArray(testIndex,obsChanNum,sensorIndex) = &
+          rejectionCodArray(testIndex,obsChanNum,sensorIndex) + 1
 
         if ( mwbg_debug ) then
           write(*,*)stnId(2:9),'FIELD OF VIEW NUMBER', &
@@ -712,7 +705,7 @@ contains
 
     ! Locals:
     integer :: testIndex, bodyIndex, bodyIndexBeg, bodyIndexEnd
-    integer :: obsChanNum, obsChanNumWithOffset
+    integer :: obsChanNum
     real(8) :: satZenithAngle
     character(len=obs_stnidLength) :: stnId
 
@@ -727,13 +720,12 @@ contains
     if ( .not. utl_isEqual(satZenithAngle, mwbg_realMissing) ) then
       if (satZenithAngle < 0.0d0 .or. satZenithAngle > 60.0d0) then
         BODY: do bodyIndex = bodyIndexBeg, bodyIndexEnd
-          obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-          obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
+          obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
 
           mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
           call flg_setFlag(obsSpaceData, bodyIndex, [flg_09rejBgck,flg_07rejVarious])
-          rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) = &
-              rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) + 1
+          rejectionCodArray(testIndex,obsChanNum,sensorIndex) = &
+              rejectionCodArray(testIndex,obsChanNum,sensorIndex) + 1
 
         end do BODY
 
@@ -766,7 +758,7 @@ contains
 
     ! Locals:
     integer :: testIndex, satScanPosition, bodyIndex, bodyIndexBeg, bodyIndexEnd
-    integer :: obsChanNum, obsChanNumWithOffset
+    integer :: obsChanNum
     real(8) :: APPROXIM, ANGDif, satZenithAngle
     real(8) :: ZANGL
     character(len=obs_stnidLength) :: stnId
@@ -786,13 +778,12 @@ contains
       ANGDif = ABS(satZenithAngle - APPROXIM)
       if ( ANGDif > 1.8d0 ) then
         BODY: do bodyIndex = bodyIndexBeg, bodyIndexEnd
-          obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-          obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
+          obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
 
           mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
           call flg_setFlag(obsSpaceData, bodyIndex, [flg_09rejBgck,flg_07rejVarious])
-          rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) = &
-              rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) + 1
+          rejectionCodArray(testIndex,obsChanNum,sensorIndex) = &
+              rejectionCodArray(testIndex,obsChanNum,sensorIndex) + 1
 
         end do BODY
 
@@ -827,7 +818,7 @@ contains
 
     ! Locals:
     integer :: testIndex, landQualifierIndice, bodyIndex, bodyIndexBeg, bodyIndexEnd
-    integer :: obsChanNum, obsChanNumWithOffset
+    integer :: obsChanNum
     character(len=obs_stnidLength) :: stnId
 
     testIndex = 7
@@ -842,13 +833,12 @@ contains
         .not. (landQualifierIndice == 1 .and. mwbg_modelInterpLandFrac < 0.20d0) .and. &
         .not. (landQualifierIndice == 0 .and. mwbg_modelInterpLandFrac > 0.50d0)) then
       BODY: do bodyIndex = bodyIndexBeg, bodyIndexEnd
-        obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-        obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
+        obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
 
         mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
         call flg_setFlag(obsSpaceData, bodyIndex, [flg_09rejBgck,flg_07rejVarious])
-        rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) = &
-            rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) + 1
+        rejectionCodArray(testIndex,obsChanNum,sensorIndex) = &
+            rejectionCodArray(testIndex,obsChanNum,sensorIndex) + 1
 
       end do BODY
 
@@ -878,7 +868,7 @@ contains
 
     ! Locals:
     integer :: testIndex, bodyIndex, bodyIndexBeg, bodyIndexEnd
-    integer :: obsChanNum, obsChanNumWithOffset
+    integer :: obsChanNum
     character(len=obs_stnidLength) :: stnId
 
     if (mwbg_resetQc) return
@@ -890,19 +880,18 @@ contains
     bodyIndexEnd = bodyIndexBeg + obs_headElem_i(obsSpaceData, OBS_NLV, headerIndex) - 1
 
     BODY: do bodyIndex = bodyIndexBeg, bodyIndexEnd
-      obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-      obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
+      obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
 
-      if (obsChanNumWithOffset /= 20) then
+      if (obsChanNum /= 20) then
         if (.not. flg_flagIsOn(obsSpaceData, bodyIndex, flg_06biasCorr)) then
           mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
           call flg_setFlag(obsSpaceData, bodyIndex, flg_11rejSelect)
-          rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) = &
-                rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex)+ 1
+          rejectionCodArray(testIndex,obsChanNum,sensorIndex) = &
+                rejectionCodArray(testIndex,obsChanNum,sensorIndex)+ 1
 
           if ( mwbg_debug ) then
             write(*,*) stnId(2:9),' UNCORRECTED TB REJECT.', &
-                       'CHANNEL = ', obsChanNumWithOffset, &
+                       'CHANNEL = ', obsChanNum, &
                        'obsFlags = ',obs_bodyElem_i(obsSpaceData, OBS_FLG, bodyIndex)
           end if
         end if
@@ -928,7 +917,7 @@ contains
 
     ! Locals:
     integer :: testIndex, actualNumChannel, bodyIndex, bodyIndexBeg, bodyIndexEnd
-    integer :: obsChanNum, obsChanNumWithOffset
+    integer :: obsChanNum
     real(8) :: obsTb
     character(len=obs_stnidLength) :: stnId
 
@@ -941,24 +930,23 @@ contains
     bodyIndexEnd = bodyIndexBeg + obs_headElem_i(obsSpaceData, OBS_NLV, headerIndex) - 1
 
     BODY: do bodyIndex = bodyIndexBeg, bodyIndexEnd
-      obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-      obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
+      obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
       obsTb = obs_bodyElem_r(obsSpaceData, OBS_VAR, bodyIndex)
 
-      if (obsChanNumWithOffset /= 20 .and. obsChanNumWithOffset >= 1 .and. &
-          obsChanNumWithOffset <= actualNumChannel) then
+      if (obsChanNum /= 20 .and. obsChanNum >= 1 .and. &
+          obsChanNum <= actualNumChannel) then
 
         if (.not. utl_isEqual(obsTb, mwbg_realMissing) .and. &
-            (obsTb < mwbg_grossValMinThresh(obsChanNumWithOffset) .or. &
-             obsTb > mwbg_grossValMaxThresh(obsChanNumWithOffset))) then
+            (obsTb < mwbg_grossValMinThresh(obsChanNum) .or. &
+             obsTb > mwbg_grossValMaxThresh(obsChanNum))) then
           mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
           call flg_setFlag(obsSpaceData, bodyIndex, [flg_09rejBgck,flg_07rejVarious])
-          rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) = &
-                  rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex)+ 1
+          rejectionCodArray(testIndex,obsChanNum,sensorIndex) = &
+                  rejectionCodArray(testIndex,obsChanNum,sensorIndex)+ 1
 
           if ( mwbg_debug ) then
             write(*,*) stnId(2:9),' GROSS CHECK REJECT.', &
-                       'CHANNEL=', obsChanNumWithOffset, ' TB= ',obsTb
+                       'CHANNEL=', obsChanNum, ' TB= ',obsTb
           end if
         end if
       end if
@@ -984,7 +972,7 @@ contains
 
     ! Locals:
     integer :: testIndex, INDXCAN, landQualifierIndice, bodyIndex, bodyIndexBeg, bodyIndexEnd
-    integer :: obsChanNum, obsChanNumWithOffset
+    integer :: obsChanNum
     real(8) :: clwUsedForQC, clwObsFGaveraged, clwDiff
     real(8) :: cloudLiquidWaterPathObs, cloudLiquidWaterPathFG
     logical :: surfTypeIsWater, cldPredMissing, obsTooCloudy
@@ -1014,15 +1002,14 @@ contains
     if (.not. cldPredMissing) then
       if (clwUsedForQC > mwbg_clwQcThreshold) then
         BODY: do bodyIndex = bodyIndexBeg, bodyIndexEnd
-          obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-          obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
+          obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
 
-          INDXCAN = utl_findloc(mwbg_chanRejectForClw(:),obsChanNumWithOffset)
+          INDXCAN = utl_findloc(mwbg_chanRejectForClw(:),obsChanNum)
           if ( INDXCAN /= 0 )  then
             mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
             call flg_setFlag(obsSpaceData, bodyIndex, [flg_09rejBgck,flg_07rejVarious])
-            rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) = &
-                      rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) + 1
+            rejectionCodArray(testIndex,obsChanNum,sensorIndex) = &
+                      rejectionCodArray(testIndex,obsChanNum,sensorIndex) + 1
           end if
         end do BODY
 
@@ -1036,14 +1023,13 @@ contains
       if (tvs_mwAllskyAssim .and. mwbg_useClwDiffForAllskyQc .and. &
           clwDiff > mwbg_clwDiffThreshQC) then
         BODY3: do bodyIndex = bodyIndexBeg, bodyIndexEnd
-          obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-          obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
+          obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
 
-          INDXCAN = utl_findloc(mwbg_chanRejectForClw(:),obsChanNumWithOffset)
+          INDXCAN = utl_findloc(mwbg_chanRejectForClw(:),obsChanNum)
           if ( INDXCAN /= 0 )  then
             mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
-            rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) = &
-                      rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) + 1
+            rejectionCodArray(testIndex,obsChanNum,sensorIndex) = &
+                      rejectionCodArray(testIndex,obsChanNum,sensorIndex) + 1
             call flg_setFlag(obsSpaceData, bodyIndex, [flg_09rejBgck,flg_07rejVarious])
           end if
         end do BODY3
@@ -1066,9 +1052,8 @@ contains
       end if
       IF (tvs_mwAllskyAssim .and. obsTooCloudy) then
         BODY2: do bodyIndex = bodyIndexBeg, bodyIndexEnd
-          obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-          obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
-          INDXCAN = utl_findloc(mwbg_chanRejectForClw(:),obsChanNumWithOffset)
+          obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
+          INDXCAN = utl_findloc(mwbg_chanRejectForClw(:),obsChanNum)
 
           if ( INDXCAN /= 0 ) then
             call flg_setFlag(obsSpaceData, bodyIndex, flg_23cloudyObs)
@@ -1086,15 +1071,14 @@ contains
     ! if CLW is not retrieved, and is needed to define obs error.
     else if (tvs_mwAllskyAssim .and. surfTypeIsWater .and. cldPredMissing) then
       loopChannel: do bodyIndex = bodyIndexBeg, bodyIndexEnd
-        obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-        obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
+        obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
 
-        INDXCAN = utl_findloc(mwbg_chanRejectForClw(:),obsChanNumWithOffset)
-        if ( INDXCAN /= 0 .and. oer_useStateDepSigmaObs(obsChanNumWithOffset,sensorIndex) ) then
+        INDXCAN = utl_findloc(mwbg_chanRejectForClw(:),obsChanNum)
+        if ( INDXCAN /= 0 .and. oer_useStateDepSigmaObs(obsChanNum,sensorIndex) ) then
           mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
           call flg_setFlag(obsSpaceData, bodyIndex, [flg_09rejBgck,flg_07rejVarious])
-          rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) = &
-                    rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) + 1
+          rejectionCodArray(testIndex,obsChanNum,sensorIndex) = &
+                    rejectionCodArray(testIndex,obsChanNum,sensorIndex) + 1
 
         end if
       end do loopChannel
@@ -1127,7 +1111,7 @@ contains
 
     ! Locals:
     integer :: testIndex, landQualifierIndice, bodyIndex, bodyIndexBeg, bodyIndexEnd
-    integer :: obsChanNum, obsChanNumWithOffset
+    integer :: obsChanNum
     real(8) :: drynessIndex
     character(len=obs_stnidLength) :: stnId
     logical, save :: firstCall = .true.
@@ -1151,44 +1135,43 @@ contains
 
     drynessIndex = tb1831 - tb1833
     BODY: do bodyIndex = bodyIndexBeg, bodyIndexEnd
-      obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-      obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
+      obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
 
       if ( .not. ((landQualifierIndice == 1) .and. &
                   (mwbg_modelInterpSeaIce < 0.01d0)) ) then
-        if (obsChanNumWithOffset == 45 .and. drynessIndex > 0.0d0) then
+        if (obsChanNum == 3 .and. drynessIndex > 0.0d0) then
           mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
           call flg_setFlag(obsSpaceData, bodyIndex, [flg_09rejBgck,flg_07rejVarious])
-          rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) = &
-            rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) + 1
+          rejectionCodArray(testIndex,obsChanNum,sensorIndex) = &
+            rejectionCodArray(testIndex,obsChanNum,sensorIndex) + 1
 
           if (mwbg_debug) then
             write(*,*) stnId(2:9),' DRYNESS INDEX REJECT.',        &
-                       'CHANNEL=', obsChanNumWithOffset, &
+                       'CHANNEL=', obsChanNum, &
                        'INDEX= ',drynessIndex
           end if
 
-        else if (obsChanNumWithOffset == 46 .and. drynessIndex > -10.0d0) then
+        else if (obsChanNum == 4 .and. drynessIndex > -10.0d0) then
           mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
           call flg_setFlag(obsSpaceData, bodyIndex, [flg_09rejBgck,flg_07rejVarious])
-          rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) =  &
-            rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) + 1
+          rejectionCodArray(testIndex,obsChanNum,sensorIndex) =  &
+            rejectionCodArray(testIndex,obsChanNum,sensorIndex) + 1
 
           if (mwbg_debug) then
             write(*,*) stnId(2:9),' DRYNESS INDEX REJECT.',       &
-                       'CHANNEL=', obsChanNumWithOffset,&
+                       'CHANNEL=', obsChanNum,&
                        'INDEX= ',drynessIndex
           end if
 
-        else if (obsChanNumWithOffset == 47 .and. drynessIndex > -20.0d0) then
+        else if (obsChanNum == 5 .and. drynessIndex > -20.0d0) then
           mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
           call flg_setFlag(obsSpaceData, bodyIndex, [flg_09rejBgck,flg_07rejVarious])
-          rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) = &
-            rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) + 1
+          rejectionCodArray(testIndex,obsChanNum,sensorIndex) = &
+            rejectionCodArray(testIndex,obsChanNum,sensorIndex) + 1
 
           if (mwbg_debug) then
             write(*,*) stnId(2:9),' DRYNESS INDEX REJECT.',       &
-                       'CHANNEL=', obsChanNumWithOffset,&
+                       'CHANNEL=', obsChanNum,&
                        'INDEX= ',drynessIndex
           end if
 
@@ -1216,7 +1199,7 @@ contains
 
     ! Locals:
     integer :: testIndex, INDXCAN, landQualifierIndice, terrainTypeIndice, bodyIndex, bodyIndexBeg, bodyIndexEnd
-    integer :: obsChanNum, obsChanNumWithOffset
+    integer :: obsChanNum
     real(8) :: ZSEUILSCAT, scatIndexOverWaterObs
     character(len=obs_stnidLength) :: stnId
 
@@ -1238,15 +1221,14 @@ contains
       if (landQualifierIndice  == 1 .and. terrainTypeIndice /= 0 .and. &
           scatIndexOverWaterObs > ZSEUILSCAT) then
         BODY: do bodyIndex = bodyIndexBeg, bodyIndexEnd
-          obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-          obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
+          obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
 
-          INDXCAN = utl_findloc(mwbg_chanRejectForScat(:),obsChanNumWithOffset)
+          INDXCAN = utl_findloc(mwbg_chanRejectForScat(:),obsChanNum)
           if ( INDXCAN /= 0 )  then
             mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
             call flg_setFlag(obsSpaceData, bodyIndex, [flg_09rejBgck,flg_07rejVarious])
-            rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) = &
-                      rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) + 1
+            rejectionCodArray(testIndex,obsChanNum,sensorIndex) = &
+                      rejectionCodArray(testIndex,obsChanNum,sensorIndex) + 1
 
           end if
         end do BODY
@@ -1283,7 +1265,7 @@ contains
 
     ! Locals:
     integer :: testIndex, chanIndex, landQualifierIndice, bodyIndex, bodyIndexBeg, bodyIndexEnd
-    integer :: obsChanNum, obsChanNumWithOffset
+    integer :: obsChanNum
     real(8) :: ZSEUILSCATICE, ZSEUILSCATL, ZSEUILSCATW
     real(8) :: scatwUsedForQcThresh, scatwObsFGaveraged, scatwUsedForQC
     real(8) :: scatIndexOverWaterObs, scatIndexOverWaterFG, scatIndexDiff
@@ -1356,13 +1338,12 @@ contains
     end if
     if ( FULLREJCT )  then
       BODY: do bodyIndex = bodyIndexBeg, bodyIndexEnd
-        obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-        obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
+        obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
 
         mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
         call flg_setFlag(obsSpaceData, bodyIndex, [flg_09rejBgck,flg_07rejVarious])
-        rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) = &
-          rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) + 1
+        rejectionCodArray(testIndex,obsChanNum,sensorIndex) = &
+          rejectionCodArray(testIndex,obsChanNum,sensorIndex) + 1
 
       end do BODY
 
@@ -1387,10 +1368,9 @@ contains
 
       if (obsTooCloudy .or. cldPredMissing) then
         BODY2: do bodyIndex = bodyIndexBeg, bodyIndexEnd
-          obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-          obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
+          obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
 
-          chanIndex = utl_findloc(mwbg_chanIgnoreInAllskyHuGenCoeff(:),obsChanNumWithOffset)
+          chanIndex = utl_findloc(mwbg_chanIgnoreInAllskyHuGenCoeff(:),obsChanNum)
           if (chanIndex == 0) cycle BODY2
           call flg_setFlag(obsSpaceData, bodyIndex, flg_23cloudyObs)
 
@@ -1418,14 +1398,13 @@ contains
           scatwObsFGaveraged > mwbg_maxSiOverWaterThreshold) then
 
         loopChannel3: do bodyIndex = bodyIndexBeg, bodyIndexEnd
-          obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-          obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
+          obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
 
-          if (oer_useStateDepSigmaObs(obsChanNumWithOffset,sensorIndex)) then
+          if (oer_useStateDepSigmaObs(obsChanNum,sensorIndex)) then
             mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
             call flg_setFlag(obsSpaceData, bodyIndex, [flg_09rejBgck,flg_07rejVarious])
-            rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) = &
-                    rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) + 1
+            rejectionCodArray(testIndex,obsChanNum,sensorIndex) = &
+                    rejectionCodArray(testIndex,obsChanNum,sensorIndex) + 1
           end if
         end do loopChannel3
       end if
@@ -1455,7 +1434,7 @@ contains
 
     ! Locals:
     integer :: testIndex, INDXCAN, landQualifierIndice, bodyIndex, bodyIndexBeg, bodyIndexEnd
-    integer :: obsChanNum, obsChanNumWithOffset
+    integer :: obsChanNum
     real(8) :: XCHECKVAL, clwThresh1, clwThresh2, errThresh1, errThresh2
     real(8) :: sigmaObsErrUsed, clwObsFGaveraged
     real(8) :: cloudLiquidWaterPathObs, cloudLiquidWaterPathFG
@@ -1476,17 +1455,16 @@ contains
 
     SFCREJCT = .FALSE.
     BODY: do bodyIndex = bodyIndexBeg, bodyIndexEnd
-      obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-      obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
-      if (obsChanNumWithOffset /= 20) then
+      obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
+      if (obsChanNum /= 20) then
         ! using state-dependent obs error only over water.
         ! obs over sea-ice will be rejected in test 15.
-        if ( tvs_mwAllskyAssim .and. oer_useStateDepSigmaObs(obsChanNumWithOffset,sensorIndex) &
+        if ( tvs_mwAllskyAssim .and. oer_useStateDepSigmaObs(obsChanNum,sensorIndex) &
              .and. surfTypeIsWater ) then
-          clwThresh1 = oer_cldPredThresh(obsChanNumWithOffset,sensorIndex,1)
-          clwThresh2 = oer_cldPredThresh(obsChanNumWithOffset,sensorIndex,2)
-          errThresh1 = oer_errThreshAllsky(obsChanNumWithOffset,sensorIndex,1)
-          errThresh2 = oer_errThreshAllsky(obsChanNumWithOffset,sensorIndex,2)
+          clwThresh1 = oer_cldPredThresh(obsChanNum,sensorIndex,1)
+          clwThresh2 = oer_cldPredThresh(obsChanNum,sensorIndex,2)
+          errThresh1 = oer_errThreshAllsky(obsChanNum,sensorIndex,1)
+          errThresh2 = oer_errThreshAllsky(obsChanNum,sensorIndex,2)
           clwObsFGaveraged = 0.5d0 * (cloudLiquidWaterPathObs + cloudLiquidWaterPathFG)
           if (utl_isEqual(cloudLiquidWaterPathObs, mwbg_realMissing) .or. utl_isEqual(cloudLiquidWaterPathFG, mwbg_realMissing)) then
             sigmaObsErrUsed = MPC_missingValue_R8
@@ -1495,11 +1473,11 @@ contains
                                                  clwObsFGaveraged)
           end if
         else
-          sigmaObsErrUsed = oer_toverrst(obsChanNumWithOffset,sensorIndex)
+          sigmaObsErrUsed = oer_toverrst(obsChanNum,sensorIndex)
         end if
         ! For sigmaObsErrUsed=MPC_missingValue_R8 (cloudLiquidWaterPathObs[FG]=mwbg_realMissing
         ! in all-sky mode), the observation is already rejected in test 12.
-        XCHECKVAL = mwbg_rogueFactor(obsChanNumWithOffset) * sigmaObsErrUsed
+        XCHECKVAL = mwbg_rogueFactor(obsChanNum) * sigmaObsErrUsed
         ompTb = obs_bodyElem_r(obsSpaceData, OBS_OMP, bodyIndex)
 
         if (.not. utl_isEqual(ompTb, mwbg_realMissing) .and. &
@@ -1507,33 +1485,32 @@ contains
             .not. utl_isEqual(sigmaObsErrUsed, MPC_missingValue_R8)) then
           mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
           call flg_setFlag(obsSpaceData, bodyIndex, [flg_09rejBgck,flg_16rejOmP])
-          rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) = &
-              rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) + 1
+          rejectionCodArray(testIndex,obsChanNum,sensorIndex) = &
+              rejectionCodArray(testIndex,obsChanNum,sensorIndex) + 1
 
           if ( mwbg_debug ) then
             write(*,*) stnId(2:9),'ROGUE CHECK REJECT.NO.', &
-                       ' CHANNEL= ',obsChanNumWithOffset, &
+                       ' CHANNEL= ',obsChanNum, &
                        ' CHECK VALUE= ',XCHECKVAL, &
                        ' TBOMP= ',ompTb
           end if
-          if (obsChanNumWithOffset == 28 .or. obsChanNumWithOffset == 29 .or. obsChanNumWithOffset == 30) SFCREJCT = .TRUE.
+          if (obsChanNum == 1 .or. obsChanNum == 2 .or. obsChanNum == 3) SFCREJCT = .TRUE.
         end if ! if (.not. utl_isEqual(ompTb, mwbg_realMissing)
 
-      end if ! if (obsChanNumWithOffset /= 20)
+      end if ! if (obsChanNum /= 20)
     end do BODY
 
     if ( SFCREJCT ) then
       BODY2: do bodyIndex = bodyIndexBeg, bodyIndexEnd
-        obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-        obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
+        obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
 
-        INDXCAN = utl_findloc(mwbg_chanRejectForSfc(:),obsChanNumWithOffset)
+        INDXCAN = utl_findloc(mwbg_chanRejectForSfc(:),obsChanNum)
         if ( INDXCAN /= 0 )  then
           if ( mwbg_qcIndicator(obsChanNum) /= testIndex ) then
             mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
             call flg_setFlag(obsSpaceData, bodyIndex, [flg_09rejBgck,flg_16rejOmP])
-            rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) = &
-                      rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) + 1
+            rejectionCodArray(testIndex,obsChanNum,sensorIndex) = &
+                      rejectionCodArray(testIndex,obsChanNum,sensorIndex) + 1
 
           end if
         end if
@@ -1561,7 +1538,7 @@ contains
 
     ! Locals:
     integer :: testIndex, INDXCAN, landQualifierIndice, terrainTypeIndice, bodyIndex, bodyIndexBeg, bodyIndexEnd
-    integer :: obsChanNum, obsChanNumWithOffset
+    integer :: obsChanNum
     real(8) :: XCHECKVAL, siThresh1, siThresh2, errThresh1, errThresh2
     real(8) :: sigmaObsErrUsed, scatwObsFGaveraged
     real(8) :: scatIndexOverWaterObs, scatIndexOverWaterFG
@@ -1599,20 +1576,19 @@ contains
     bodyIndexEnd = bodyIndexBeg + obs_headElem_i(obsSpaceData, OBS_NLV, headerIndex) - 1
 
     BODY: do bodyIndex = bodyIndexBeg, bodyIndexEnd
-      obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-      obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
+      obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
       ompTb = obs_bodyElem_r(obsSpaceData, OBS_OMP, bodyIndex)
 
-      if ( obsChanNumWithOffset /= 20 ) then
+      if ( obsChanNum /= 20 ) then
         channelIsAllsky = (tvs_mwAllskyAssim .and. &
-                           oer_useStateDepSigmaObs(obsChanNumWithOffset,sensorIndex) .and. &
+                           oer_useStateDepSigmaObs(obsChanNum,sensorIndex) .and. &
                            surfTypeIsWater)
         ! using state-dependent obs error only over water.
         if (channelIsAllsky) then
-          siThresh1 = oer_cldPredThresh(obsChanNumWithOffset,sensorIndex,1)
-          siThresh2 = oer_cldPredThresh(obsChanNumWithOffset,sensorIndex,2)
-          errThresh1 = oer_errThreshAllsky(obsChanNumWithOffset,sensorIndex,1)
-          errThresh2 = oer_errThreshAllsky(obsChanNumWithOffset,sensorIndex,2)
+          siThresh1 = oer_cldPredThresh(obsChanNum,sensorIndex,1)
+          siThresh2 = oer_cldPredThresh(obsChanNum,sensorIndex,2)
+          errThresh1 = oer_errThreshAllsky(obsChanNum,sensorIndex,1)
+          errThresh2 = oer_errThreshAllsky(obsChanNum,sensorIndex,2)
           scatwObsFGaveraged = 0.5 * (scatIndexOverWaterObs + scatIndexOverWaterFG)
           if (utl_isEqual(scatIndexOverWaterObs, MPC_missingValue_R8) .or. &
               utl_isEqual(scatIndexOverWaterFG, MPC_missingValue_R8)) then
@@ -1622,51 +1598,50 @@ contains
                                                  scatwObsFGaveraged)
           end if
         else
-          sigmaObsErrUsed = oer_toverrst(obsChanNumWithOffset,sensorIndex)
+          sigmaObsErrUsed = oer_toverrst(obsChanNum,sensorIndex)
         end if
         ! For sigmaObsErrUsed=MPC_missingValue_R8 (scatIndexOverWaterObs[FG]=mwbg_realMissing
         ! in all-sky mode), the observation is already rejected in test 13.
-        XCHECKVAL = mwbg_rogueFactor(obsChanNumWithOffset) * sigmaObsErrUsed
+        XCHECKVAL = mwbg_rogueFactor(obsChanNum) * sigmaObsErrUsed
         if (.not. utl_isEqual(ompTb, mwbg_realMissing) .and. &
             abs(ompTb) >= XCHECKVAL .and. &
             .not. utl_isEqual(sigmaObsErrUsed, MPC_missingValue_R8)) then
           mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
           call flg_setFlag(obsSpaceData, bodyIndex, [flg_09rejBgck,flg_16rejOmP])
-          rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) = &
-              rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) + 1
+          rejectionCodArray(testIndex,obsChanNum,sensorIndex) = &
+              rejectionCodArray(testIndex,obsChanNum,sensorIndex) + 1
 
-          ch2OmpRejectInAllSky = (channelIsAllsky .and. obsChanNumWithOffset == 44)
+          ch2OmpRejectInAllSky = (channelIsAllsky .and. obsChanNum == 2)
 
           if (mwbg_debug) then
             write(*,*) stnId(2:9),'ROGUE CHECK REJECT.NO.', &
-                       ' CHANNEL= ',obsChanNumWithOffset, &
+                       ' CHANNEL= ',obsChanNum, &
                        ' CHECK VALUE= ',XCHECKVAL, &
                        ' TBOMP= ',ompTb
           end if
         end if ! if (.not. utl_isEqual(ompTb, mwbg_realMissing)
 
-        if (obsChanNumWithOffset == 44 .and. .not. utl_isEqual(ompTb, mwbg_realMissing)) then
+        if (obsChanNum == 2 .and. .not. utl_isEqual(ompTb, mwbg_realMissing)) then
           if (channelIsAllsky) then
             if (ch2OmpRejectInAllSky) CH2OMPREJCT = .true.
           else
             if (abs(ompTb) >= 5.0) CH2OMPREJCT = .true.
           end if
-        end if ! if (obsChanNumWithOffset == 44
-      end if ! if ( obsChanNumWithOffset /= 20 )
+        end if ! if (obsChanNum == 2
+      end if ! if ( obsChanNum /= 20 )
     end do BODY
 
     if (CH2OMPREJCT .and. landQualifierIndice == 1 .and. terrainTypeIndice /= 0) then
       BODY2: do bodyIndex = bodyIndexBeg, bodyIndexEnd
-        obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-        obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
+        obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
 
-        INDXCAN = utl_findloc(mwbg_chanRejectForChan2Omp(:),obsChanNumWithOffset)
+        INDXCAN = utl_findloc(mwbg_chanRejectForChan2Omp(:),obsChanNum)
         if ( INDXCAN /= 0 )  then
           if ( mwbg_qcIndicator(obsChanNum) /= testIndex ) then
             mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
             call flg_setFlag(obsSpaceData, bodyIndex, [flg_09rejBgck,flg_16rejOmP])
-            rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) = &
-                  rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) + 1
+            rejectionCodArray(testIndex,obsChanNum,sensorIndex) = &
+                  rejectionCodArray(testIndex,obsChanNum,sensorIndex) + 1
 
           end if
         end if
@@ -1700,7 +1675,7 @@ contains
 
     ! Locals:
     integer :: testIndex, ITRN, INDXCAN, landQualifierIndice, bodyIndex, bodyIndexBeg, bodyIndexEnd
-    integer :: obsChanNum, obsChanNumWithOffset
+    integer :: obsChanNum
     integer :: terrainTypeIndice
     logical :: SFCREJCT
     character(len=obs_stnidLength) :: stnId
@@ -1723,18 +1698,17 @@ contains
       ITRN = 0
     end if
     BODY: do bodyIndex = bodyIndexBeg, bodyIndexEnd
-      obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-      obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
+      obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
 
-      INDXCAN = utl_findloc(mwbg_chanRejectForTovUtil(:),obsChanNumWithOffset)
+      INDXCAN = utl_findloc(mwbg_chanRejectForTovUtil(:),obsChanNum)
       if ( INDXCAN /= 0 )  then
         if (landQualifierIndice  == 0 .or. ITRN == 0)  then
           call flg_setFlag(obsSpaceData, bodyIndex, [flg_09rejBgck,flg_07rejVarious,flg_19rejLandSea])
         end if
       end if
-      if ( oer_tovutil(obsChanNumWithOffset,sensorIndex) /= 1 ) then
+      if ( oer_tovutil(obsChanNum,sensorIndex) /= 1 ) then
         SFCREJCT = .FALSE.
-        if ( oer_tovutil(obsChanNumWithOffset,sensorIndex) == 0 ) then
+        if ( oer_tovutil(obsChanNum,sensorIndex) == 0 ) then
           SFCREJCT = .TRUE.
           call flg_setFlag(obsSpaceData, bodyIndex, flg_11rejSelect)
         else
@@ -1745,12 +1719,12 @@ contains
         end if
         if ( SFCREJCT ) then
           mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
-          rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) = &
-              rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) + 1
+          rejectionCodArray(testIndex,obsChanNum,sensorIndex) = &
+              rejectionCodArray(testIndex,obsChanNum,sensorIndex) + 1
 
           if ( mwbg_debug ) then
               write(*,*)stnId(2:9),'CHANNEL REJECT: ', &
-                    ' CHANNEL= ',obsChanNumWithOffset
+                    ' CHANNEL= ',obsChanNum
           end if
         end if
       end if
@@ -1777,7 +1751,7 @@ contains
 
     ! Locals:
     integer :: testIndex, INDXCAN, landQualifierIndice, bodyIndex, bodyIndexBeg, bodyIndexEnd
-    integer :: obsChanNum, obsChanNumWithOffset, codtyp
+    integer :: obsChanNum, codtyp
     real(8) :: BTcloudy, simulatedCloudEffect, observedCloudEffect
     real(8) :: obsTb, btClear, ompTb
     logical :: surfTypeIsWater, rejectLowPeakingChannels
@@ -1799,8 +1773,7 @@ contains
 
     rejectLowPeakingChannels = .false.
     loopChannel2: do bodyIndex = bodyIndexBeg, bodyIndexEnd
-      obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-      obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
+      obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
       ompTb = obs_bodyElem_r(obsSpaceData, OBS_OMP, bodyIndex)
       obsTb = obs_bodyElem_r(obsSpaceData, OBS_VAR, bodyIndex)
       if (tvs_isInstrumAllskyTtAssim(tvs_getInstrumentId(codtyp_get_name(codtyp)))) then
@@ -1809,7 +1782,7 @@ contains
         btClear = mwbg_realMissing
       end if
 
-      if ( obsChanNumWithOffset /= 32 ) cycle loopChannel2
+      if ( obsChanNum /= 5 ) cycle loopChannel2
 
       BTcloudy = obsTb - ompTb
       simulatedCloudEffect = BTcloudy - btClear
@@ -1824,15 +1797,14 @@ contains
     ! reject channel 4-5
     if ( rejectLowPeakingChannels ) then
       BODY: do bodyIndex = bodyIndexBeg, bodyIndexEnd
-        obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-        obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
+        obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
 
-        INDXCAN = utl_findloc(lowPeakingChannelsList(:),obsChanNumWithOffset)
+        INDXCAN = utl_findloc(lowPeakingChannelsList(:),obsChanNum)
         if ( INDXCAN /= 0 )  then
           mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
           call flg_setFlag(obsSpaceData, bodyIndex, [flg_09rejBgck,flg_16rejOmP])
-          rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) = &
-              rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) + 1
+          rejectionCodArray(testIndex,obsChanNum,sensorIndex) = &
+              rejectionCodArray(testIndex,obsChanNum,sensorIndex) + 1
 
         end if
 
@@ -1898,26 +1870,18 @@ contains
     if (firstCall) then
       allocate(mwbg_qcIndicator(actualNumChannel))
 
-      allocate(mwbg_rogueFactor(actualNumChannel+tvs_channelOffset(sensorIndex)))
-      mwbg_rogueFactor(:) =(/ 4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, &
-                              4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, &
-                              4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, 2.0d0, 2.0d0, 2.0d0, &
-                              3.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, &
-                              4.0d0, 2.0d0/)
+      allocate(mwbg_rogueFactor(actualNumChannel))
+      write(*,*) 'shape(mwbg_rogueFactor) = ', shape(mwbg_rogueFactor)
+      mwbg_rogueFactor(:) =(/ 2.0d0, 2.0d0, 2.0d0, 3.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, &
+                              4.0d0, 4.0d0, 4.0d0, 4.0d0, 2.0d0/)
 
-      allocate(mwbg_grossValMinThresh(actualNumChannel+tvs_channelOffset(sensorIndex)))
-      mwbg_grossValMinThresh(:) = (/ 200.0d0, 190.0d0, 190.0d0, 180.0d0, 180.0d0, 180.0d0, 170.0d0, &
-                                     170.0d0, 180.0d0, 170.0d0, 170.0d0, 170.0d0, 180.0d0, 180.0d0, &
-                                     180.0d0, 180.0d0, 170.0d0, 180.0d0, 180.0d0, 000.0d0, 120.0d0, &
-                                     190.0d0, 180.0d0, 180.0d0, 180.0d0, 190.0d0, 200.0d0, 120.0d0, &
+      allocate(mwbg_grossValMinThresh(actualNumChannel))
+      mwbg_grossValMinThresh(:) = (/ 120.0d0, &
                                      120.0d0, 160.0d0, 190.0d0, 190.0d0, 200.0d0, 190.0d0, 180.0d0, &
                                      180.0d0, 180.0d0, 180.0d0, 190.0d0, 190.0d0, 200.0d0, 130.0d0 /)
 
-      allocate(mwbg_grossValMaxThresh(actualNumChannel+tvs_channelOffset(sensorIndex)))
-      mwbg_grossValMaxThresh(:) = (/ 270.0d0, 250.0d0, 250.0d0, 250.0d0, 260.0d0, 280.0d0, 290.0d0, &
-                                     320.0d0, 300.0d0, 320.0d0, 300.0d0, 280.0d0, 320.0d0, 300.0d0, &
-                                     290.0d0, 280.0d0, 330.0d0, 350.0d0, 350.0d0, 000.0d0, 310.0d0, &
-                                     300.0d0, 250.0d0, 250.0d0, 270.0d0, 280.0d0, 290.0d0, 310.0d0, &
+      allocate(mwbg_grossValMaxThresh(actualNumChannel))
+      mwbg_grossValMaxThresh(:) = (/ 310.0d0, &
                                      310.0d0, 310.0d0, 300.0d0, 300.0d0, 260.0d0, 250.0d0, 250.0d0, &
                                      250.0d0, 260.0d0, 260.0d0, 270.0d0, 280.0d0, 290.0d0, 330.0d0 /)
 
@@ -1925,19 +1889,19 @@ contains
       mwbg_altitudeThreshForTopoFilter(:) = (/ 250.0d0, 2000.0d0/)
 
       allocate(mwbg_chanRejectForSfc(6))
-      mwbg_chanRejectForSfc(:) = (/ 28, 29, 30, 31, 32, 42 /)
+      mwbg_chanRejectForSfc(:) = (/ 1, 2, 3, 4, 5, 15 /)
 
       allocate(mwbg_chanRejectForScat(7))
-      mwbg_chanRejectForScat(:) = (/ 28, 29, 30, 31, 32, 33, 42 /)
+      mwbg_chanRejectForScat(:) = (/ 1, 2, 3, 4, 5, 6, 15 /)
 
       allocate(mwbg_chanRejectForClw(6))
-      mwbg_chanRejectForClw(:) = (/ 28, 29, 30, 31, 32, 42 /)
+      mwbg_chanRejectForClw(:) = (/ 1, 2, 3, 4, 5, 15 /)
 
       allocate(mwbg_chanRejectForTopoFilter(2))
-      mwbg_chanRejectForTopoFilter(:) = (/ 33, 34 /)
+      mwbg_chanRejectForTopoFilter(:) = (/ 6, 7 /)
 
       allocate(mwbg_chanRejectForTovUtil(4))
-      mwbg_chanRejectForTovUtil(:) = (/ 28, 29, 30, 42 /)
+      mwbg_chanRejectForTovUtil(:) = (/ 1, 2, 3, 15 /)
 
       rejectionCodArray(:,:,:) = 0
 
@@ -2121,46 +2085,30 @@ contains
     if (firstCall) then
       allocate(mwbg_qcIndicator(actualNumChannel))
 
-      allocate(mwbg_rogueFactor(actualNumChannel+tvs_channelOffset(sensorIndex)))
-      mwbg_rogueFactor(:) =(/ 4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, &
-                              4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, &
-                              4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, 2.0d0, 2.0d0, 2.0d0, &
-                              3.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, &
-                              4.0d0, 2.0d0, 2.0d0, 2.0d0, 4.0d0, 4.0d0, 4.0d0 /)
+      allocate(mwbg_rogueFactor(actualNumChannel))
+      mwbg_rogueFactor(:) =(/ 2.0d0, 2.0d0, 4.0d0, 4.0d0, 4.0d0 /)
 
-      allocate(mwbg_grossValMinThresh(actualNumChannel+tvs_channelOffset(sensorIndex)))
-      mwbg_grossValMinThresh(:) = (/ 200.0d0, 190.0d0, 190.0d0, 180.0d0, 180.0d0, 180.0d0, 170.0d0, &
-                                     170.0d0, 180.0d0, 170.0d0, 170.0d0, 170.0d0, 180.0d0, 180.0d0, &
-                                     180.0d0, 180.0d0, 170.0d0, 180.0d0, 180.0d0, 000.0d0, 120.0d0, &
-                                     190.0d0, 180.0d0, 180.0d0, 180.0d0, 190.0d0, 200.0d0, 120.0d0, &
-                                     120.0d0, 160.0d0, 190.0d0, 190.0d0, 200.0d0, 190.0d0, 180.0d0, &
-                                     180.0d0, 180.0d0, 180.0d0, 190.0d0, 190.0d0, 200.0d0, 130.0d0, &
-                                     130.0d0, 130.0d0, 130.0d0, 130.0d0, 130.0d0 /)
+      allocate(mwbg_grossValMinThresh(actualNumChannel))
+      mwbg_grossValMinThresh(:) = (/ 130.0d0, 130.0d0, 130.0d0, 130.0d0, 130.0d0 /)
 
-      allocate(mwbg_grossValMaxThresh(actualNumChannel+tvs_channelOffset(sensorIndex)))
-      mwbg_grossValMaxThresh(:) = (/ 270.0d0, 250.0d0, 250.0d0, 250.0d0, 260.0d0, 280.0d0, 290.0d0, &
-                                     320.0d0, 300.0d0, 320.0d0, 300.0d0, 280.0d0, 320.0d0, 300.0d0, &
-                                     290.0d0, 280.0d0, 330.0d0, 350.0d0, 350.0d0, 000.0d0, 310.0d0, &
-                                     300.0d0, 250.0d0, 250.0d0, 270.0d0, 280.0d0, 290.0d0, 310.0d0, &
-                                     310.0d0, 310.0d0, 300.0d0, 300.0d0, 260.0d0, 250.0d0, 250.0d0, &
-                                     250.0d0, 260.0d0, 260.0d0, 270.0d0, 280.0d0, 290.0d0, 330.0d0, &
-                                     330.0d0, 330.0d0, 330.0d0, 330.0d0, 330.0d0 /)
+      allocate(mwbg_grossValMaxThresh(actualNumChannel))
+      mwbg_grossValMaxThresh(:) = (/ 330.0d0, 330.0d0, 330.0d0, 330.0d0, 330.0d0 /)
 
       allocate(mwbg_chanRejectForChan2Omp(4))
-      mwbg_chanRejectForChan2Omp(:) = (/ 44, 45, 46, 47 /)
+      mwbg_chanRejectForChan2Omp(:) = (/ 2, 3, 4, 5 /)
 
       allocate(mwbg_altitudeThreshForTopoFilter(3))
       mwbg_altitudeThreshForTopoFilter(:) = (/ 2500.0d0, 2000.0d0, 1000.0d0 /)
 
       allocate(mwbg_chanRejectForTopoFilter(3))
-      mwbg_chanRejectForTopoFilter(:) = (/ 45, 46, 47 /)
+      mwbg_chanRejectForTopoFilter(:) = (/ 3, 4, 5 /)
 
       allocate(mwbg_chanRejectForTovUtil(1))
-      mwbg_chanRejectForTovUtil(:) = (/ 43 /)
+      mwbg_chanRejectForTovUtil(:) = (/ 1 /)
 
       ! Channels excluded from genCoeff in all-sky mode
       allocate(mwbg_chanIgnoreInAllskyHuGenCoeff(5))
-      mwbg_chanIgnoreInAllskyHuGenCoeff(:) = (/43, 44, 45, 46, 47/)
+      mwbg_chanIgnoreInAllskyHuGenCoeff(:) = (/1, 2, 3, 4, 5/)
 
       rejectionCodArray(:,:,:) = 0
 
@@ -2189,7 +2137,7 @@ contains
     call amsuABTest10RttovRejectCheck(sensorIndex, headerIndex, obsSpaceData)
 
     ! 1) test 1: Topography check (partial)
-    ! Channel 3- 45 is rejected for topography >  2500m.
+    ! Channel 3-  45 is rejected for topography >  2500m.
     ! Channel 4 - 46 is rejected for topography > 2000m.
     ! Channel 5 - 47 is rejected for topography > 1000m.
     call amsuABTest1TopographyCheck(sensorIndex, headerIndex, obsSpaceData)
@@ -2338,7 +2286,7 @@ contains
     actualNumChannel = tvs_coefs(sensorIndex)%coef%fmv_ori_nchn
     allocate(obsChannels(actualNumChannel))
     do channelIndex = 1, actualNumChannel
-      obsChannels(channelIndex) = channelIndex + tvs_channelOffset(sensorIndex)
+      obsChannels(channelIndex) = channelIndex
     end do
 
     if (.not. LDprint ) then
@@ -2403,7 +2351,7 @@ contains
           write(*,'(" CHANNEL",t10,"|",105("-"))')
           write(*,'(t10,"|",16i7)') (JI,JI=1,mwbg_maxNumTest)
           write(*,'(1x,"--------|",105("-"))')
-          do JJ = 1+tvs_channelOffset(sensorIndex), actualNumChannel+tvs_channelOffset(sensorIndex) 
+          do JJ = 1, actualNumChannel
              write(*,'(3X,I2,t10,"|",16I7)') JJ,(rejectionCodArray(JI,JJ,JK), &
                                       JI=1,mwbg_maxNumTest)
           end do
@@ -2931,7 +2879,7 @@ contains
 
     ! Locals:
     integer :: testIndex, bodyIndex, bodyIndexBeg, bodyIndexEnd
-    integer :: obsChanNum, obsChanNumWithOffset
+    integer :: obsChanNum
     character(len=obs_stnidLength) :: stnId
     logical :: ibit
     logical, save :: firstCall = .true.
@@ -2953,20 +2901,19 @@ contains
     bodyIndexEnd = bodyIndexBeg + obs_headElem_i(obsSpaceData, OBS_NLV, headerIndex) - 1
 
     BODY: do bodyIndex = bodyIndexBeg, bodyIndexEnd
-      obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-      obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
+      obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
 
       ibit = flg_flagIsOn(obsSpaceData, bodyIndex, flg_07rejVarious)
       if (ibit) then
         mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
         mwbg_bit7(obsChanNum) = 1
         call flg_setFlag(obsSpaceData, bodyIndex, flg_09rejBgck)
-        rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) = &
-              rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) + 1
+        rejectionCodArray(testIndex,obsChanNum,sensorIndex) = &
+              rejectionCodArray(testIndex,obsChanNum,sensorIndex) + 1
 
         if ( mwbg_debug ) then
           write(*,*)stnId(2:9),' first bgckAtms/bgckMwhs2 program REJECT.', &
-                    'CHANNEL=', obsChanNumWithOffset, &
+                    'CHANNEL=', obsChanNum, &
                     ' obsFlags= ', obs_bodyElem_i(obsSpaceData, OBS_FLG, bodyIndex)
         end if
       end if
@@ -2992,7 +2939,7 @@ contains
 
     ! Locals:
     integer :: testIndex, INDXTOPO, bodyIndex, bodyIndexBeg, bodyIndexEnd
-    integer :: obsChanNum, obsChanNumWithOffset
+    integer :: obsChanNum
     character(len=obs_stnidLength) :: stnId
     logical, save :: firstCall = .true.
 
@@ -3013,24 +2960,23 @@ contains
     bodyIndexEnd = bodyIndexBeg + obs_headElem_i(obsSpaceData, OBS_NLV, headerIndex) - 1
 
     BODY: do bodyIndex = bodyIndexBeg, bodyIndexEnd
-      obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-      obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
+      obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
 
-      INDXTOPO = utl_findloc(mwbg_chanRejectForTopoFilter(:),obsChanNumWithOffset)
+      INDXTOPO = utl_findloc(mwbg_chanRejectForTopoFilter(:),obsChanNum)
       if ( INDXTOPO > 0 ) then
         if (mwbg_modelInterpTerrain >= mwbg_altitudeThreshForTopoFilter(INDXTOPO)) then
           mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
           call flg_setFlag(obsSpaceData, bodyIndex, [flg_09rejBgck,flg_18rejOro])
-          rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) = &
-                rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) + 1
+          rejectionCodArray(testIndex,obsChanNum,sensorIndex) = &
+                rejectionCodArray(testIndex,obsChanNum,sensorIndex) + 1
           if (mwbg_bit7(obsChanNum) == 0) then
-            rejectionCodArray2(testIndex,obsChanNumWithOffset,sensorIndex) = &
-                rejectionCodArray2(testIndex,obsChanNumWithOffset,sensorIndex) + 1
+            rejectionCodArray2(testIndex,obsChanNum,sensorIndex) = &
+                rejectionCodArray2(testIndex,obsChanNum,sensorIndex) + 1
           end if
 
           if ( mwbg_debug ) then
             write(*,*) stnId(2:9),' TOPOGRAPHY REJECT.', &
-                       'CHANNEL=', obsChanNumWithOffset, &
+                       'CHANNEL=', obsChanNum, &
                        ' TOPO= ', mwbg_modelInterpTerrain
           end if
         end if
@@ -3059,7 +3005,7 @@ contains
 
     ! Locals:
     integer :: testIndex, bodyIndex, bodyIndexBeg, bodyIndexEnd
-    integer :: obsChanNum, obsChanNumWithOffset
+    integer :: obsChanNum
     character(len=obs_stnidLength) :: stnId
     logical :: ibit
     logical, save :: firstCall = .true.
@@ -3082,23 +3028,22 @@ contains
     bodyIndexEnd = bodyIndexBeg + obs_headElem_i(obsSpaceData, OBS_NLV, headerIndex) - 1
 
     BODY: do bodyIndex = bodyIndexBeg, bodyIndexEnd
-      obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-      obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
+      obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
 
       ibit = flg_flagIsOn(obsSpaceData, bodyIndex, flg_06biasCorr)
       if (.not. ibit) then
         mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
         call flg_setFlag(obsSpaceData, bodyIndex, flg_11rejSelect)
-        rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) = &
-            rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) + 1
+        rejectionCodArray(testIndex,obsChanNum,sensorIndex) = &
+            rejectionCodArray(testIndex,obsChanNum,sensorIndex) + 1
         if (mwbg_bit7(obsChanNum) == 0) then
-          rejectionCodArray2(testIndex,obsChanNumWithOffset,sensorIndex) = &
-              rejectionCodArray2(testIndex,obsChanNumWithOffset,sensorIndex) + 1
+          rejectionCodArray2(testIndex,obsChanNum,sensorIndex) = &
+              rejectionCodArray2(testIndex,obsChanNum,sensorIndex) + 1
         end if
 
         if ( mwbg_debug ) then
           write(*,*) stnId(2:9),' UNCORRECTED TB REJECT.', &
-                     'CHANNEL=', obsChanNumWithOffset, &
+                     'CHANNEL=', obsChanNum, &
                      ' obsFlags= ', obs_bodyElem_i(obsSpaceData, OBS_FLG, bodyIndex)
         end if
       end if
@@ -3133,7 +3078,7 @@ contains
 
     ! Locals:
     integer :: testIndex, INDXCAN, newInformationFlag, bodyIndex, bodyIndexBeg, bodyIndexEnd
-    integer :: obsChanNum, obsChanNumWithOffset
+    integer :: obsChanNum
     real(8) :: XCHECKVAL, cldPredThresh1, cldPredThresh2, errThresh1, errThresh2
     real(8) :: sigmaObsErrUsed, clwObsFGaveraged, scatwObsFGaveraged
     real(8) :: cloudLiquidWaterPathObs, cloudLiquidWaterPathFG, ompTb
@@ -3169,17 +3114,16 @@ contains
     ch2OmpRejectInAllsky = .false.
 
     BODY: do bodyIndex = bodyIndexBeg, bodyIndexEnd
-      obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-      obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
+      obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
       call oer_chanIsAllsky(obsSpaceData, bodyIndex, chanIsAllskyTt, chanIsAllskyHu)
 
       ! using state-dependent obs error only over water.
       ! obs over sea-ice will be rejected in test 15.
       if ((chanIsAllskyTt .or. chanIsAllskyHu) .and. waterobs) then
-        cldPredThresh1 = oer_cldPredThresh(obsChanNumWithOffset,sensorIndex,1)
-        cldPredThresh2 = oer_cldPredThresh(obsChanNumWithOffset,sensorIndex,2)
-        errThresh1 = oer_errThreshAllsky(obsChanNumWithOffset,sensorIndex,1)
-        errThresh2 = oer_errThreshAllsky(obsChanNumWithOffset,sensorIndex,2)
+        cldPredThresh1 = oer_cldPredThresh(obsChanNum,sensorIndex,1)
+        cldPredThresh2 = oer_cldPredThresh(obsChanNum,sensorIndex,2)
+        errThresh1 = oer_errThreshAllsky(obsChanNum,sensorIndex,1)
+        errThresh2 = oer_errThreshAllsky(obsChanNum,sensorIndex,2)
 
         ! all-sky TT
         if (chanIsAllskyTt) then
@@ -3204,42 +3148,42 @@ contains
           end if
         end if
       else
-        sigmaObsErrUsed = oer_toverrst(obsChanNumWithOffset,sensorIndex)
+        sigmaObsErrUsed = oer_toverrst(obsChanNum,sensorIndex)
       end if
       ! For sigmaObsErrUsed=MPC_missingValue_R8 (cloudLiquidWaterPathObs[FG]=mwbg_realMissing
       ! or scatIndexOverWaterObs[FG] in all-sky mode), the observation is flagged for rejection in
       ! mwbg_reviewAllCritforFinalFlagsAtms.
-      XCHECKVAL = mwbg_rogueFactor(obsChanNumWithOffset) * sigmaObsErrUsed
+      XCHECKVAL = mwbg_rogueFactor(obsChanNum) * sigmaObsErrUsed
       ompTb = obs_bodyElem_r(obsSpaceData, OBS_OMP, bodyIndex)
 
       if (.not. utl_isEqual(ompTb, mwbg_realMissing) .and. ABS(ompTb) >= XCHECKVAL .and. &
           .not. utl_isEqual(sigmaObsErrUsed, MPC_missingValue_R8)) then
         mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
         call flg_setFlag(obsSpaceData, bodyIndex, [flg_09rejBgck,flg_16rejOmP])
-        rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) =  &
-            rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) + 1
+        rejectionCodArray(testIndex,obsChanNum,sensorIndex) =  &
+            rejectionCodArray(testIndex,obsChanNum,sensorIndex) + 1
         if (mwbg_bit7(obsChanNum) == 0) then
-          rejectionCodArray2(testIndex,obsChanNumWithOffset,sensorIndex) = &
-              rejectionCodArray2(testIndex,obsChanNumWithOffset,sensorIndex) + 1
+          rejectionCodArray2(testIndex,obsChanNum,sensorIndex) = &
+              rejectionCodArray2(testIndex,obsChanNum,sensorIndex) + 1
         end if
 
-        ch2OmpRejectInAllSky = (chanIsAllskyHu .and. obsChanNumWithOffset == 17)
+        ch2OmpRejectInAllSky = (chanIsAllskyHu .and. obsChanNum == 17)
 
         if ( mwbg_debug ) then
           write(*,*) stnId(2:9),'ROGUE CHECK REJECT.NO.', &
-                     ' CHANNEL= ',obsChanNumWithOffset, &
+                     ' CHANNEL= ',obsChanNum, &
                      ' CHECK VALUE= ',XCHECKVAL, &
                      ' TBOMP= ',ompTb, &
-                     ' TOVERRST= ',oer_toverrst(obsChanNumWithOffset,sensorIndex)
+                     ' TOVERRST= ',oer_toverrst(obsChanNum,sensorIndex)
         end if
 
-        if (obsChanNumWithOffset == 1 .or. obsChanNumWithOffset == 2 .or. &
-            obsChanNumWithOffset == 3) then
+        if (obsChanNum == 1 .or. obsChanNum == 2 .or. &
+            obsChanNum == 3) then
           SFCREJCT = .TRUE.
         end if
       end if ! if (.not. utl_isEqual(ompTb, mwbg_realMissing)
 
-      if (obsChanNumWithOffset == 17 .and. .not. utl_isEqual(ompTb, mwbg_realMissing)) then
+      if (obsChanNum == 17 .and. .not. utl_isEqual(ompTb, mwbg_realMissing)) then
         if (chanIsAllskyHu) then
           if (mwbg_useAtmsCh17OmpThreshRogueCheck) then
             if (abs(ompTb) > mwbg_atmsCh17OmpThreshRogueCheck) CH2OMPREJCT = .TRUE.
@@ -3254,19 +3198,18 @@ contains
 
     if (SFCREJCT) then
       BODY2: do bodyIndex = bodyIndexBeg, bodyIndexEnd
-        obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-        obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
+        obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
 
-        INDXCAN = utl_findloc(mwbg_chanRejectForSfc(:),obsChanNumWithOffset)
+        INDXCAN = utl_findloc(mwbg_chanRejectForSfc(:),obsChanNum)
         if ( INDXCAN /= 0 ) then
           if ( mwbg_qcIndicator(obsChanNum) /= testIndex ) then
             mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
             call flg_setFlag(obsSpaceData, bodyIndex, [flg_09rejBgck,flg_16rejOmP])
-            rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) = &
-                    rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) + 1
+            rejectionCodArray(testIndex,obsChanNum,sensorIndex) = &
+                    rejectionCodArray(testIndex,obsChanNum,sensorIndex) + 1
             if (mwbg_bit7(obsChanNum) == 0) then
-              rejectionCodArray2(testIndex,obsChanNumWithOffset,sensorIndex) = &
-                  rejectionCodArray2(testIndex,obsChanNumWithOffset,sensorIndex) + 1
+              rejectionCodArray2(testIndex,obsChanNum,sensorIndex) = &
+                  rejectionCodArray2(testIndex,obsChanNum,sensorIndex) + 1
             end if
 
           end if ! if ( mwbg_qcIndicator(obsChanNum)
@@ -3280,20 +3223,19 @@ contains
     ibit = btest(newInformationFlag, 0)
     if (CH2OMPREJCT .and. ibit) then
       BODY3: do bodyIndex = bodyIndexBeg, bodyIndexEnd
-        obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-        obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
+        obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
 
-        INDXCAN = utl_findloc(mwbg_chanRejectForChan2Omp(:),obsChanNumWithOffset)
+        INDXCAN = utl_findloc(mwbg_chanRejectForChan2Omp(:),obsChanNum)
         if (INDXCAN /= 0)  then
           if (mwbg_qcIndicator(obsChanNum) /= testIndex) then
             mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
             call flg_setFlag(obsSpaceData, bodyIndex, [flg_09rejBgck,flg_16rejOmP])
 
-            rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) = &
-                    rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) + 1
+            rejectionCodArray(testIndex,obsChanNum,sensorIndex) = &
+                    rejectionCodArray(testIndex,obsChanNum,sensorIndex) + 1
             if (mwbg_bit7(obsChanNum) == 0) then
-              rejectionCodArray2(testIndex,obsChanNumWithOffset,sensorIndex) = &
-                  rejectionCodArray2(testIndex,obsChanNumWithOffset,sensorIndex) + 1
+              rejectionCodArray2(testIndex,obsChanNum,sensorIndex) = &
+                  rejectionCodArray2(testIndex,obsChanNum,sensorIndex) + 1
             end if
 
           end if ! if ( mwbg_qcIndicator(obsChanNum)
@@ -3328,7 +3270,7 @@ contains
 
     ! Locals:
     integer :: testIndex, INDXCAN, newInformationFlag, bodyIndex, bodyIndexBeg, bodyIndexEnd
-    integer :: obsChanNum, obsChanNumWithOffset, codtyp
+    integer :: obsChanNum, codtyp
     real(8) :: XCHECKVAL, cldPredThresh1, cldPredThresh2, errThresh1, errThresh2
     real(8) :: sigmaObsErrUsed, scatwObsFGaveraged
     real(8) :: scatIndexOverWaterObs, scatIndexOverWaterFG, ompTb
@@ -3359,8 +3301,7 @@ contains
     CH2OMPREJCT = .FALSE.
     ch2OmpRejectInAllsky = .false.
     BODY: do bodyIndex = bodyIndexBeg, bodyIndexEnd
-      obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-      obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
+      obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
       call oer_chanIsAllsky(obsSpaceData, bodyIndex, chanIsAllskyTt, chanIsAllskyHu)
 
       if (chanIsAllskyTt) call rti_abort('Mwhs2Test4RogueCheck: all-sky TT does not exist for MWHS2.')
@@ -3368,10 +3309,10 @@ contains
       ! using state-dependent obs error only over water.
       ! obs over sea-ice will be rejected in test 15.
       if (chanIsAllskyHu .and. waterobs) then
-        cldPredThresh1 = oer_cldPredThresh(obsChanNumWithOffset,sensorIndex,1)
-        cldPredThresh2 = oer_cldPredThresh(obsChanNumWithOffset,sensorIndex,2)
-        errThresh1 = oer_errThreshAllsky(obsChanNumWithOffset,sensorIndex,1)
-        errThresh2 = oer_errThreshAllsky(obsChanNumWithOffset,sensorIndex,2)
+        cldPredThresh1 = oer_cldPredThresh(obsChanNum,sensorIndex,1)
+        cldPredThresh2 = oer_cldPredThresh(obsChanNum,sensorIndex,2)
+        errThresh1 = oer_errThreshAllsky(obsChanNum,sensorIndex,1)
+        errThresh2 = oer_errThreshAllsky(obsChanNum,sensorIndex,2)
 
         scatwObsFGaveraged = 0.5 * (scatIndexOverWaterObs + scatIndexOverWaterFG)
         if (utl_isEqual(scatIndexOverWaterObs, MPC_missingValue_R8) .or. &
@@ -3382,12 +3323,12 @@ contains
                                                scatwObsFGaveraged)
         end if
       else
-        sigmaObsErrUsed = oer_toverrst(obsChanNumWithOffset,sensorIndex)
+        sigmaObsErrUsed = oer_toverrst(obsChanNum,sensorIndex)
       end if
       ! For sigmaObsErrUsed=MPC_missingValue_R8 (cloudLiquidWaterPathObs=mwbg_realMissing
       ! in all-sky mode), the observation is flagged for rejection in
       ! mwbg_reviewAllCritforFinalFlagsMwhs2.
-      XCHECKVAL = mwbg_rogueFactor(obsChanNumWithOffset) * sigmaObsErrUsed
+      XCHECKVAL = mwbg_rogueFactor(obsChanNum) * sigmaObsErrUsed
       ompTb = obs_bodyElem_r(obsSpaceData, OBS_OMP, bodyIndex)
 
       if (.not. utl_isEqual(ompTb, mwbg_realMissing) .and. ABS(ompTb) >= XCHECKVAL .and. &
@@ -3395,25 +3336,25 @@ contains
         mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
         call flg_setFlag(obsSpaceData, bodyIndex, [flg_09rejBgck,flg_16rejOmP])
 
-        rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) =  &
-            rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) + 1
+        rejectionCodArray(testIndex,obsChanNum,sensorIndex) =  &
+            rejectionCodArray(testIndex,obsChanNum,sensorIndex) + 1
         if (mwbg_bit7(obsChanNum) == 0) then
-          rejectionCodArray2(testIndex,obsChanNumWithOffset,sensorIndex) = &
-              rejectionCodArray2(testIndex,obsChanNumWithOffset,sensorIndex) + 1
+          rejectionCodArray2(testIndex,obsChanNum,sensorIndex) = &
+              rejectionCodArray2(testIndex,obsChanNum,sensorIndex) + 1
         end if
 
-        ch2OmpRejectInAllSky = (chanIsAllskyHu .and. obsChanNumWithOffset == 10)
+        ch2OmpRejectInAllSky = (chanIsAllskyHu .and. obsChanNum == 10)
 
         if ( mwbg_debug ) then
           write(*,*) stnId(2:9),'ROGUE CHECK REJECT.NO.', &
-                     ' CHANNEL= ',obsChanNumWithOffset, &
+                     ' CHANNEL= ',obsChanNum, &
                      ' CHECK VALUE= ',XCHECKVAL, &
                      ' TBOMP= ',ompTb, &
-                     ' TOVERRST= ',oer_toverrst(obsChanNumWithOffset,sensorIndex)
+                     ' TOVERRST= ',oer_toverrst(obsChanNum,sensorIndex)
         end if
       end if ! if (.not. utl_isEqual(ompTb, mwbg_realMissing)
 
-      if (obsChanNumWithOffset == 10 .and. .not. utl_isEqual(ompTb, mwbg_realMissing)) then
+      if (obsChanNum == 10 .and. .not. utl_isEqual(ompTb, mwbg_realMissing)) then
         if (chanIsAllskyHu) then
           if (mwbg_useMwhs2Ch10OmpThreshRogueCheck) then
             if (abs(ompTb) > mwbg_mwhs2Ch10OmpThreshRogueCheck) CH2OMPREJCT = .TRUE.
@@ -3432,19 +3373,18 @@ contains
     ibit = btest(newInformationFlag, 0)
     if ( CH2OMPREJCT .and. ibit ) then
       BODY2: do bodyIndex = bodyIndexBeg, bodyIndexEnd
-        obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-        obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
+        obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
 
-        INDXCAN = utl_findloc(mwbg_chanRejectForChan2Omp(:),obsChanNumWithOffset)
+        INDXCAN = utl_findloc(mwbg_chanRejectForChan2Omp(:),obsChanNum)
         if ( INDXCAN /= 0 )  then
           if ( mwbg_qcIndicator(obsChanNum) /= testIndex ) then
             mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
             call flg_setFlag(obsSpaceData, bodyIndex, [flg_09rejBgck,flg_16rejOmP])
-            rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) = &
-                    rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) + 1
+            rejectionCodArray(testIndex,obsChanNum,sensorIndex) = &
+                    rejectionCodArray(testIndex,obsChanNum,sensorIndex) + 1
             if (mwbg_bit7(obsChanNum) == 0) then
-              rejectionCodArray2(testIndex,obsChanNumWithOffset,sensorIndex) = &
-                  rejectionCodArray2(testIndex,obsChanNumWithOffset,sensorIndex) + 1
+              rejectionCodArray2(testIndex,obsChanNum,sensorIndex) = &
+                  rejectionCodArray2(testIndex,obsChanNum,sensorIndex) + 1
             end if
 
           end if
@@ -3474,7 +3414,7 @@ contains
 
     ! Locals:
     integer :: testIndex, bodyIndex, bodyIndexBeg, bodyIndexEnd
-    integer :: obsChanNum, obsChanNumWithOffset
+    integer :: obsChanNum
     character(len=obs_stnidLength) :: stnId
     logical, save :: firstCall = .true.
 
@@ -3495,17 +3435,16 @@ contains
     stnId = obs_elem_c(obsSpaceData, 'STID', headerIndex)
 
     BODY: do bodyIndex = bodyIndexBeg, bodyIndexEnd
-      obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-      obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
+      obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
 
-      if ( oer_tovutil(obsChanNumWithOffset,sensorIndex) == 0 ) then
+      if ( oer_tovutil(obsChanNum,sensorIndex) == 0 ) then
         call flg_setFlag(obsSpaceData, bodyIndex, flg_11rejSelect)
-        rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) = &
-              rejectionCodArray(testIndex,obsChanNumWithOffset,sensorIndex) + 1
+        rejectionCodArray(testIndex,obsChanNum,sensorIndex) = &
+              rejectionCodArray(testIndex,obsChanNum,sensorIndex) + 1
 
         if ( mwbg_debug ) then
           write(*,*) stnId(2:9),'CHANNEL REJECT: ', &
-                     ' CHANNEL= ',obsChanNumWithOffset
+                     ' CHANNEL= ',obsChanNum
         end if
       end if ! if ( oer_tovutil
     end do BODY
@@ -3561,13 +3500,13 @@ contains
 
     ! Initialisation, la premiere fois seulement!
     if (firstCall) then
-      allocate(mwbg_rogueFactor(actualNumChannel+tvs_channelOffset(sensorIndex)))
+      allocate(mwbg_rogueFactor(actualNumChannel))
       mwbg_rogueFactor(:) = (/2.0d0, 2.0d0, 2.0d0, 3.0d0, 3.0d0, 4.0d0, 4.0d0, 4.0d0, &
                               4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, 2.0d0, &
                               2.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0/)
       if (tvs_isInstrumAllskyTtAssim(tvs_getInstrumentId(codtyp_get_name(codtyp)))) mwbg_rogueFactor(1:3) = 3.0
       if (tvs_isInstrumAllskyHuAssim(tvs_getInstrumentId(codtyp_get_name(codtyp)))) then
-        do channelIndex = 1, actualNumChannel+tvs_channelOffset(sensorIndex)
+        do channelIndex = 1, actualNumChannel
           if (.not. utl_isEqual(mwbg_atmsRogueFactor(channelIndex),-1.0) ) then
             mwbg_rogueFactor(channelIndex) = real(mwbg_atmsRogueFactor(channelIndex),8)
           end if
@@ -3846,11 +3785,11 @@ contains
 
     ! Initialisation, la premiere fois seulement!
     if (firstCall) then
-      allocate(mwbg_rogueFactor(actualNumChannel+tvs_channelOffset(sensorIndex)))
+      allocate(mwbg_rogueFactor(actualNumChannel))
       mwbg_rogueFactor(:) = (/2.0d0, 9.9d0, 9.9d0, 9.9d0, 9.9d0, 9.9d0, 9.9d0, 9.9d0, &
                               9.9d0, 2.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0, 4.0d0/)
       if (tvs_isInstrumAllskyHuAssim(tvs_getInstrumentId(codtyp_get_name(codtyp)))) then
-        do channelIndex = 1, actualNumChannel+tvs_channelOffset(sensorIndex)
+        do channelIndex = 1, actualNumChannel
           if (.not. utl_isEqual(mwbg_mwhs2RogueFactor(channelIndex),-1.0) ) then
             mwbg_rogueFactor(channelIndex) = real(mwbg_mwhs2RogueFactor(channelIndex),8)
           end if
@@ -4641,7 +4580,7 @@ contains
 
     ! Locals:
     integer :: actualNumChannel, bodyIndex, bodyIndexBeg, bodyIndexEnd
-    integer :: obsChanNum, obsChanNumWithOffset
+    integer :: obsChanNum
     real(8) :: obsTb, obsTbBiasCorr
     real(8), allocatable :: ztb(:) ! biased or unbiased radiances
 
@@ -4655,16 +4594,14 @@ contains
     grossrej = .true.
     if ( mwbg_useUnbiasedObsForClw ) then
       BODY: do bodyIndex = bodyIndexBeg, bodyIndexEnd
-        obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-        obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
+        obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
         obsTb = obs_bodyElem_r(obsSpaceData, OBS_VAR, bodyIndex)
 
         ztb(obsChanNum) = obsTb
       end do BODY
     else
       BODY2: do bodyIndex = bodyIndexBeg, bodyIndexEnd
-        obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-        obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
+        obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
         obsTb = obs_bodyElem_r(obsSpaceData, OBS_VAR, bodyIndex)
         obsTbBiasCorr = obs_bodyElem_r(obsSpaceData, OBS_BCOR, bodyIndex)
 
@@ -4725,7 +4662,7 @@ contains
 
     ! Locals:
     integer :: indx1, icount, landQualifierIndice, terrainTypeIndice, satScanPosition, actualNumChannel
-    integer :: bodyIndex, bodyIndexBeg, bodyIndexEnd, obsChanNum, obsChanNumWithOffset, channelIndex
+    integer :: bodyIndex, bodyIndexBeg, bodyIndexEnd, obsChanNum, channelIndex
     integer :: obsQcFlag1(3), obsQcFlag2, codtyp
     integer, allocatable :: obsChannels(:)
     real(8) :: obsLat, obsLon, satZenithAngle, obsTb
@@ -4770,7 +4707,7 @@ contains
 
     allocate(obsChannels(actualNumChannel))
     do channelIndex = 1, actualNumChannel
-      obsChannels(channelIndex) = channelIndex + tvs_channelOffset(sensorIndex)
+      obsChannels(channelIndex) = channelIndex
     end do
 
     ! Global rejection checks
@@ -4923,8 +4860,7 @@ contains
     end if
 
     do bodyIndex = bodyIndexBeg, bodyIndexEnd
-      obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-      obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
+      obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
       obsQcFlag2 = obs_bodyElem_i(obsSpaceData, OBS_QCF2, bodyIndex)
 
       fail2 = .false.
@@ -5025,7 +4961,7 @@ contains
 
     allocate(obsChannels(actualNumChannel))
     do channelIndex = 1, actualNumChannel
-      obsChannels(channelIndex) = channelIndex + tvs_channelOffset(sensorIndex)
+      obsChannels(channelIndex) = channelIndex
     end do
 
     ! Global rejection checks
@@ -5214,7 +5150,7 @@ contains
     integer,          intent(in)    :: sensorIndex    ! numero de satellite (i.e. indice)
 
     ! Locals:
-    integer :: bodyIndex, bodyIndexBeg, bodyIndexEnd, obsChanNum, obsChanNumWithOffset
+    integer :: bodyIndex, bodyIndexBeg, bodyIndexEnd, obsChanNum
     integer :: ier, actualNumChannel, codtyp
     real(8) :: ice, tb23, tb23FG, tb31, tb31FG, tb50, tb89, tb165
     real(8) :: tb89FG, tb89FgClear, tb165FG, tb165FgClear
@@ -5259,8 +5195,7 @@ contains
       btClear(:) = mwbg_realMissing
       obsTbBiasCorr(:) = mwbg_realMissing
       do bodyIndex = bodyIndexBeg, bodyIndexEnd
-        obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-        obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
+        obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
 
         ompTb(obsChanNum) = obs_bodyElem_r(obsSpaceData, OBS_OMP, bodyIndex)
         obsTb(obsChanNum) = obs_bodyElem_r(obsSpaceData, OBS_VAR, bodyIndex)
@@ -5474,7 +5409,7 @@ contains
     integer,          intent(in)    :: sensorIndex  ! numero de satellite (i.e. indice)
 
     ! Locals:
-    integer :: bodyIndex, bodyIndexBeg, bodyIndexEnd, obsChanNum, obsChanNumWithOffset
+    integer :: bodyIndex, bodyIndexBeg, bodyIndexEnd, obsChanNum
     integer :: ier, actualNumChannel, codtyp
     real(8) :: ice, tb89, tb165, bcor89, bcor165
     real(8) :: tb89FG, tb89FgClear, tb165FG, tb165FgClear
@@ -5517,8 +5452,7 @@ contains
       btClear(:) = mwbg_realMissing
       obsTbBiasCorr(:) = mwbg_realMissing
       do bodyIndex = bodyIndexBeg, bodyIndexEnd
-        obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-        obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
+        obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
 
         ompTb(obsChanNum) = obs_bodyElem_r(obsSpaceData, OBS_OMP, bodyIndex)
         obsTb(obsChanNum) = obs_bodyElem_r(obsSpaceData, OBS_VAR, bodyIndex)
@@ -5677,7 +5611,7 @@ contains
 
     ! Locals:
     integer :: indx, n_cld, newInformationFlag, actualNumChannel, codtyp
-    integer :: bodyIndex, bodyIndexBeg, bodyIndexEnd, obsChanNum, obsChanNumWithOffset
+    integer :: bodyIndex, bodyIndexBeg, bodyIndexEnd, obsChanNum
     real(8) :: ztb_amsub3, bcor_amsub3, ztb_amsub5, bcor_amsub5, ztb183(5)
     real(8) :: cloudLiquidWaterPathObs, scatIndexOverWaterObs, scatIndexOverWaterObsUsed
     real(8), allocatable :: obsTb(:), obsTbBiasCorr(:)
@@ -5713,8 +5647,7 @@ contains
       obsTb(:) = mwbg_realMissing
       obsTbBiasCorr(:) = mwbg_realMissing
       do bodyIndex = bodyIndexBeg, bodyIndexEnd
-        obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-        obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
+        obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
 
         obsTb(obsChanNum) = obs_bodyElem_r(obsSpaceData, OBS_VAR, bodyIndex)
         obsTbBiasCorr(obsChanNum) = obs_bodyElem_r(obsSpaceData, OBS_BCOR, bodyIndex)
@@ -5832,7 +5765,7 @@ contains
 
     ! Locals:
     integer :: indx, n_cld, newInformationFlag, actualNumChannel, codtyp
-    integer :: bodyIndex, bodyIndexBeg, bodyIndexEnd, obsChanNum, obsChanNumWithOffset
+    integer :: bodyIndex, bodyIndexBeg, bodyIndexEnd, obsChanNum
     real(8) :: ztb_amsub3, bcor_amsub3, ztb_amsub5, bcor_amsub5,  ztb183(5)
     real(8) :: cloudLiquidWaterPathObs
     real(8), allocatable :: obsTb(:), obsTbBiasCorr(:)
@@ -5862,8 +5795,7 @@ contains
       obsTb(:) = mwbg_realMissing
       obsTbBiasCorr(:) = mwbg_realMissing
       do bodyIndex = bodyIndexBeg, bodyIndexEnd
-        obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-        obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
+        obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
 
         obsTb(obsChanNum) = obs_bodyElem_r(obsSpaceData, OBS_VAR, bodyIndex)
         obsTbBiasCorr(obsChanNum) = obs_bodyElem_r(obsSpaceData, OBS_BCOR, bodyIndex)
@@ -5984,7 +5916,7 @@ contains
 
     ! Locals:
     integer :: channelIndex, codtyp, obsGlobalMarker, newInformationFlag, actualNumChannel
-    integer :: bodyIndex, bodyIndexBeg, bodyIndexEnd, obsChanNum, obsChanNumWithOffset
+    integer :: bodyIndex, bodyIndexBeg, bodyIndexEnd, obsChanNum
     real(8) :: clwObsFGaveraged, cloudLiquidWaterPathObs, cloudLiquidWaterPathFG
     real(8) :: scatIndexOverWaterObs, scatIndexOverWaterFG, scatwObsFGaveraged
     real(8) :: scatIndexOverWaterObsUsed, clwDiff, scatIndexDiff
@@ -6153,14 +6085,13 @@ contains
     clwObsFGaveraged = 0.5d0 * (cloudLiquidWaterPathObs + cloudLiquidWaterPathFG)
     scatwObsFGaveraged = 0.5d0 * (scatIndexOverWaterObs + scatIndexOverWaterFG)
     BODY: do bodyIndex = bodyIndexBeg, bodyIndexEnd
-      obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-      obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
+      obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
 
       if (lflagchn(obsChanNum)) then
         call flg_setFlag(obsSpaceData, bodyIndex, flg_07rejVarious)
       end if
 
-      channelIndex = utl_findloc(mwbg_chanIgnoreInAllskyTtGenCoeff(:),obsChanNumWithOffset)
+      channelIndex = utl_findloc(mwbg_chanIgnoreInAllskyTtGenCoeff(:),obsChanNum)
       if ((.not. waterobs) .and. &
         ((obsChanNum >= 1 .and. obsChanNum <= mwbg_atmsNumSfcSensitiveChannel) .or. &
         (obsChanNum >= 16 .and. obsChanNum <= 19))) then
@@ -6179,7 +6110,7 @@ contains
         call flg_setFlag(obsSpaceData, bodyIndex, flg_23cloudyObs)
       end if
 
-      channelIndex = utl_findloc(mwbg_chanIgnoreInAllskyHuGenCoeff(:),obsChanNumWithOffset)
+      channelIndex = utl_findloc(mwbg_chanIgnoreInAllskyHuGenCoeff(:),obsChanNum)
       if (mwbg_useSiDiffForAllskyBcorr) then
         scatIndexDiff = abs(scatIndexOverWaterObs - scatIndexOverWaterFG)
         obsTooCloudy = (scatIndexDiff > mwbg_siDiffThreshBcorr)
@@ -6235,7 +6166,7 @@ contains
     logical,          intent(in)    :: waterobs         ! if obs over open-water
     logical,          intent(in)    :: iwvreject        ! .true. if Mean 183 Ghz [ch. 18-22] Tb < 240K (too dry for ch.20-22 over land)
     logical,          intent(in)    :: precipobs        ! .true. if precip. detected through NRL scattering indices
-    real(8),          intent(in)    :: zdi              ! simple AMSU-B Dryness Index Tb(ch.3)-Tb(ch.5) 
+    real(8),          intent(in)    :: zdi              ! simple AMSU-B Dryness Index Tb(ch.3)-Tb(ch.5)
     real(8),          intent(in)    :: riwv             ! Mean 183 Ghz [ch. 18-22] Tb
     integer,          intent(inout) :: allcnt           ! total number of obs
     integer,          intent(inout) :: drycnt           ! Number of pts flagged for AMSU-B Dryness Index
@@ -6251,7 +6182,7 @@ contains
 
     ! Locals:
     integer :: channelIndex, codtyp, obsGlobalMarker, newInformationFlag, actualNumChannel
-    integer :: bodyIndex, bodyIndexBeg, bodyIndexEnd, obsChanNum, obsChanNumWithOffset
+    integer :: bodyIndex, bodyIndexBeg, bodyIndexEnd, obsChanNum
     real(8) :: cloudLiquidWaterPathObs, cloudLiquidWaterPathFG
     real(8) :: scatbg_rej, scatIndexOverWaterObs, scatIndexOverWaterFG, scatwObsFGaveraged
     real(8) :: scatIndexOverWaterObsUsed
@@ -6404,8 +6335,7 @@ contains
     bodyIndexEnd = bodyIndexBeg + obs_headElem_i(obsSpaceData, OBS_NLV, headerIndex) - 1
     scatwObsFGaveraged = 0.5d0 * (scatIndexOverWaterObs + scatIndexOverWaterFG)
     BODY: do bodyIndex = bodyIndexBeg, bodyIndexEnd
-      obsChanNumWithOffset = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-      obsChanNum = obsChanNumWithOffset - tvs_channelOffset(sensorIndex)
+      obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
 
       if (lflagchn(obsChanNum)) then
         call flg_setFlag(obsSpaceData, bodyIndex, flg_07rejVarious)
@@ -6415,7 +6345,7 @@ contains
         call flg_setFlag(obsSpaceData, bodyIndex, flg_19rejLandSea)
       end if
 
-      channelIndex = utl_findloc(mwbg_chanIgnoreInAllskyHuGenCoeff(:),obsChanNumWithOffset)
+      channelIndex = utl_findloc(mwbg_chanIgnoreInAllskyHuGenCoeff(:),obsChanNum)
       if (instrumentIsAllskyHu .and. waterobs .and. channelIndex /= 0 .and. &
           (scatwObsFGaveraged > mwbg_cloudySiThresholdBcorr .or. &
            utl_isEqual(scatIndexOverWaterObs, MPC_missingValue_R8) .or. &

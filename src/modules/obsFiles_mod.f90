@@ -221,7 +221,7 @@ contains
   !--------------------------------------------------------------------------
   ! obsf_writeFiles
   !--------------------------------------------------------------------------
-  subroutine obsf_writeFiles( obsSpaceData, HXens_mpiglobal_opt, asciDumpObs_opt, writeDiagFiles_opt, ensObs_opt)
+  subroutine obsf_writeFiles(obsSpaceData, HXens_mpiglobal_opt, asciDumpObs_opt, writeDiagFiles_opt, ensObs_opt)
     implicit none
 
     ! Arguments:
@@ -278,6 +278,9 @@ contains
       end if
       if (trim(obsFileMode) /= 'prepcma') call ovt_transformResiduals(obsSpaceData, obs_omp)
       if (trim(obsFileMode) /= 'prepcma') call obsu_updateSourceVariablesFlag(obsSpaceData)
+
+      ! Add channel offset again to radiance observations in obsSpaceData to allow file update
+      call tvs_removeAddChanOffset(obsSpaceData, addOffset=.true.)
 
       do fileIndex = 1, obsf_nfiles
         call obsf_determineSplitFileType( obsFileType, obsf_fileName(fileIndex) )

@@ -276,8 +276,7 @@ contains
     bodyIndexbeg        = obs_headElem_i( obsSpaceData, OBS_RLN, headerIndex )
 
     BODY: do bodyIndex =  bodyIndexbeg, bodyIndexbeg + obs_headElem_i( obsSpaceData, OBS_NLV, headerIndex ) - 1
-      currentChannelNumber = nint(obs_bodyElem_r( obsSpaceData,  OBS_PPP, bodyIndex )) - &
-                             tvs_channelOffset(sensorIndex)
+      currentChannelNumber = nint(obs_bodyElem_r( obsSpaceData,  OBS_PPP, bodyIndex ))
       obsFlags(currentChannelNumber)       =      obs_bodyElem_i( obsSpaceData, OBS_FLG, bodyIndex)
       cloudAmount(currentChannelNumber)    =      obs_bodyElem_i( obsSpaceData, OBS_CLA, bodyIndex)
       obsTb(currentChannelNumber)          = real(obs_bodyElem_r( obsSpaceData, OBS_VAR, bodyIndex),4)
@@ -286,7 +285,7 @@ contains
     end do BODY
 
     do channelIndex=1, actualNumChannel
-      obsChannels(channelIndex)    = channelIndex+tvs_channelOffset(sensorIndex)
+      obsChannels(channelIndex)    = channelIndex
     end do
 
 
@@ -476,7 +475,7 @@ contains
     bodyIndexbeg        = obs_headElem_i( obsSpaceData, OBS_RLN, headerIndex )
 
     BODY: do bodyIndex =  bodyIndexbeg, bodyIndexbeg + obs_headElem_i( obsSpaceData, OBS_NLV, headerIndex ) - 1
-      currentChannelNumber=nint(obs_bodyElem_r( obsSpaceData,  OBS_PPP, bodyIndex ))-tvs_channelOffset(sensorIndex)
+      currentChannelNumber=nint(obs_bodyElem_r( obsSpaceData,  OBS_PPP, bodyIndex ))
       call obs_bodySet_i(obsSpaceData, OBS_FLG, bodyIndex, obsFlags(currentChannelNumber))
     end do BODY
 

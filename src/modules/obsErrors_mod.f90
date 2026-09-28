@@ -367,25 +367,31 @@ contains
     integer, parameter :: bgckColumnIndex = 1
     integer, parameter :: analysisColumnIndex = 2
     integer :: IER, ILUTOV, ILUTOV2, JI, obsErrorColumnIndex, JL, JM
-    integer :: INUMSAT, INUMSAT2, ISAT, IPLF
+    integer :: INUMSAT, INUMSAT2, ISAT, IPLF, sensorIndex
     integer :: IPLATFORM(tvs_maxNumberOfSensors), ISATID(tvs_maxNumberOfSensors)
     integer :: IINSTRUMENT(tvs_maxNumberOfSensors), NUMCHN(tvs_maxNumberOfSensors)
     integer :: NUMCHNIN(tvs_maxNumberOfSensors)
     integer :: IPLATFORM2, ISATID2, IINSTRUMENT2, NUMCHNIN2
-    integer :: IUTILST(tvs_maxChannelNumber,tvs_maxNumberOfSensors)
+    integer :: IUTILST(tvs_maxChannelNumber,tvs_maxNumberOfSensors), IUTILST_TMP
     integer :: ICHN(tvs_maxChannelNumber,tvs_maxNumberOfSensors)
-    integer :: ICHNIN(tvs_maxChannelNumber,tvs_maxNumberOfSensors)
+    integer :: ICHNIN(tvs_maxChannelNumber,tvs_maxNumberOfSensors), ICHNIN_TMP, ICHNIN2_TMP
     integer :: ICHNIN2(tvs_maxChannelNumber)
     real(8) :: TOVERRIN(tvs_maxChannelNumber,2,tvs_maxNumberOfSensors)
+    real(8) :: TOVERRIN1_TMP, TOVERRIN2_TMP
     real(8) :: cldPredThreshInput(tvs_maxChannelNumber,tvs_maxNumberOfSensors,2)
+    real(8) :: cldPredThreshInput1_TMP, cldPredThreshInput2_TMP
     real(8) :: errThreshAllskyInput(tvs_maxChannelNumber,tvs_maxNumberOfSensors,2)
+    real(8) :: errThreshAllskyInput1_TMP, errThreshAllskyInput2_TMP
     real(8) :: tovsObsInflation(tvs_maxChannelNumber,tvs_maxNumberOfSensors)
+    real(8) :: tovsObsInflation_TMP
     real(8) :: clearCldPredThreshInput(tvs_maxChannelNumber,tvs_maxNumberOfSensors)
+    real(8) :: clearCldPredThreshInput_tmp
     real(8) :: inflateErrAllskyTtCoeffInput(tvs_maxNumberOfSensors)
     real(8) :: inflateErrAllskyHuCoeffInput(tvs_maxNumberOfSensors)
     integer :: useStateDepSigmaObsInput(tvs_maxChannelNumber,tvs_maxNumberOfSensors)
-    integer :: amsuaChannelOffset, amsuaChannelNum, instrumId, wordCount
-    character (len=132) :: CLDUM,CPLATF,CINSTR
+    integer :: useStateDepSigmaObsInput_TMP
+    integer :: amsuaChannelOffset, amsuaChannelNum, instrumId, wordCount, channelOffset
+    character (len=132) :: CLDUM,CPLATF,CINSTR, CSATNAME(tvs_maxNumberOfSensors)
     character (len=256) :: lineRead
 
     write(*,*) 'oer_readObsErrorsTOVS: reading observation error statistics required for TOVS processing'
@@ -452,11 +458,11 @@ contains
 
       read(ILUTOV,*)
       read(ILUTOV,'(A)') CLDUM
-      write(*,'(A)') CLDUM
+      write(*,'(A)') trim(CLDUM)
       CINSTR=CLDUM
       call split(CINSTR," ",CPLATF)
-      write(*,*) "CINSTR: ",CINSTR
-      write(*,*) "CPLATF: ",CPLATF
+      write(*,*) "CINSTR: ", trim(CINSTR)
+      write(*,*) "CPLATF: ", trim(CPLATF)
       read(ILUTOV,*)
       read(ILUTOV,*) ISATID(JL), NUMCHNIN(JL)
 
@@ -475,6 +481,9 @@ contains
          CINSTR = 'MWHS2'
       end if
 
+      ! store complete satellite name (e.g. NOAA19, METOP-2)
+      CSATNAME(JL) = CPLATF
+
       IPLATFORM(JL) =  tvs_getPlatformId(CPLATF)
 
       if (IPLATFORM(JL) == -1) call rti_abort ('oer_readObsErrorsTOVS: Unknown platform!')
@@ -483,8 +492,23 @@ contains
 
       if (IINSTRUMENT(JL) == -1) call rti_abort ('oer_readObsErrorsTOVS: Unknown instrument!')
 
+      sensorIndex = tvs_sensorIndexFromInstSatNames(  &
+           trim(tvs_inst_name(IINSTRUMENT(JL))), trim(CSATNAME(JL)) )
+      if (sensorIndex /= -1) then
+        channelOffset = tvs_channelOffset(sensorIndex)
+      else
+        channelOffset = 0
+      end if
+      write(*,*) 'oer_readObsErrorsTOVS: sensorIndex, channelOffset, cinstr, iinstrument = ', &
+                 sensorIndex, channelOffset, trim(cinstr), trim(cplatf), iinstrument(jl)
+
       do JI = 1, NUMCHNIN(JL)
-        read(ILUTOV,*) ICHNIN(JI,JL), TOVERRIN(ICHNIN(JI,JL),1,JL), TOVERRIN(ICHNIN(JI,JL),2,JL), IUTILST(ICHNIN(JI,JL),JL), tovsObsInflation(ICHNIN(JI,JL),JL)
+        read(ILUTOV,*) ICHNIN_TMP, TOVERRIN1_TMP, TOVERRIN2_TMP, IUTILST_TMP, tovsObsInflation_TMP
+        ICHNIN(JI,JL) = ICHNIN_TMP - channelOffset
+        TOVERRIN(ICHNIN(JI,JL),1,JL) = TOVERRIN1_TMP
+        TOVERRIN(ICHNIN(JI,JL),2,JL) = TOVERRIN2_TMP
+        IUTILST(ICHNIN(JI,JL),JL) = IUTILST_TMP
+        tovsObsInflation(ICHNIN(JI,JL),JL) = tovsObsInflation_TMP
       end do
       read(ILUTOV,*)
 
@@ -504,13 +528,21 @@ contains
 
       DO JL = 1, INUMSAT2
 
+        sensorIndex = tvs_sensorIndexFromInstSatNames(  &
+             trim(tvs_inst_name(IINSTRUMENT(JL))), trim(CSATNAME(JL)) )
+        if (sensorIndex /= -1) then
+          channelOffset = tvs_channelOffset(sensorIndex)
+        else
+          channelOffset = 0
+        end if
+
         read(ILUTOV2,*)
         read(ILUTOV2,'(A)') CLDUM
         write(*,'(A)') CLDUM
         CINSTR = CLDUM
         call split(CINSTR," ",CPLATF)
-        write(*,*) "CINSTR: ",CINSTR
-        write(*,*) "CPLATF: ",CPLATF
+        write(*,*) "CINSTR: ", trim(CINSTR)
+        write(*,*) "CPLATF: ", trim(CPLATF)
         read(ILUTOV2,*)
 
         ! If reading the old style stats_tovs_symmetricObsErr, the the all-sky parameters are available only for AMSUA.
@@ -550,23 +582,32 @@ contains
         do JI = 1, NUMCHNIN2
           ! If reading the old style stats_tovs_symmetricObsErr, then the all-sky parameters are available only for AMSUA.
           if (readOldSymmetricObsErrFile) then
-            read(ILUTOV2,*) ICHNIN2(JI), &
-                  cldPredThreshInput(ICHNIN2(JI),JL,1), cldPredThreshInput(ICHNIN2(JI),JL,2), &
-                  errThreshAllskyInput(ICHNIN2(JI),JL,1), errThreshAllskyInput(ICHNIN2(JI),JL,2), &
-                  useStateDepSigmaObsInput(ICHNIN2(JI),JL)
+            read(ILUTOV2,*) ICHNIN2_TMP, cldPredThreshInput1_TMP, cldPredThreshInput2_TMP, &
+                  errThreshAllskyInput1_TMP, errThreshAllskyInput2_TMP, &
+                  useStateDepSigmaObsInput_TMP
+            ICHNIN2(JI) = ICHNIN2_TMP - channelOffset
+            cldPredThreshInput(ICHNIN2(JI),JL,1) = cldPredThreshInput1_tmp
+            cldPredThreshInput(ICHNIN2(JI),JL,2) = cldPredThreshInput2_tmp
+            errThreshAllskyInput(ICHNIN2(JI),JL,1) = errThreshAllskyInput1_tmp
+            errThreshAllskyInput(ICHNIN2(JI),JL,2) = errThreshAllskyInput2_tmp
+            useStateDepSigmaObsInput(ICHNIN2(JI),JL) = useStateDepSigmaObsInput_tmp
             if (CINSTR == "AMSUA") then
-              amsuaChannelOffset = 27
-              amsuaChannelNum = ICHNIN2(JI) - amsuaChannelOffset
-              if (amsuaChannelNum >= 1 .and.  amsuaChannelNum <= 5) then
-                clearCldPredThreshInput(ICHNIN2(JI),JL) = amsuaClearCldPredThresh(amsuaChannelNum)
+              if (ICHNIN2(JI) >= 1 .and. ICHNIN2(JI) <= 5) then
+                clearCldPredThreshInput(ICHNIN2(JI),JL) = amsuaClearCldPredThresh(ICHNIN2(JI))
               end if
             end if
           else
-            read(ILUTOV2,*) ICHNIN2(JI), &
-                  cldPredThreshInput(ICHNIN2(JI),JL,1), cldPredThreshInput(ICHNIN2(JI),JL,2), &
-                  errThreshAllskyInput(ICHNIN2(JI),JL,1), errThreshAllskyInput(ICHNIN2(JI),JL,2), &
-                  clearCldPredThreshInput(ICHNIN2(JI),JL), &
-                  useStateDepSigmaObsInput(ICHNIN2(JI),JL)
+            read(ILUTOV2,*) ICHNIN2_tmp, cldPredThreshInput1_tmp, cldPredThreshInput2_tmp, &
+                  errThreshAllskyInput1_tmp, errThreshAllskyInput2_tmp, &
+                  clearCldPredThreshInput_tmp, &
+                  useStateDepSigmaObsInput_tmp
+            ICHNIN2(JI) = ICHNIN2_TMP - channelOffset
+            cldPredThreshInput(ICHNIN2(JI),JL,1) = cldPredThreshInput1_tmp
+            cldPredThreshInput(ICHNIN2(JI),JL,2) = cldPredThreshInput2_tmp
+            errThreshAllskyInput(ICHNIN2(JI),JL,1) = errThreshAllskyInput1_tmp
+            errThreshAllskyInput(ICHNIN2(JI),JL,2) = errThreshAllskyInput2_tmp
+            clearCldPredThreshInput(ICHNIN2(JI),JL) = clearCldPredThreshInput_tmp
+            useStateDepSigmaObsInput(ICHNIN2(JI),JL) = useStateDepSigmaObsInput_tmp
           end if
 
           if (ICHNIN2(JI) /= ICHNIN(JI,JL)) &
@@ -939,7 +980,7 @@ contains
 
     do jlev = 1,3
       read(nulstat, '(A)') ligne
-      write(*, '(A)') ligne
+      write(*, '(A)') trim(ligne)
     end do
 
     do jlev = 1, 19
@@ -949,7 +990,7 @@ contains
 
     do jlev = 1,5
       read(nulstat, '(A)') ligne
-      write(*, '(A)') ligne
+      write(*, '(A)') trim(ligne)
     end do
 
     read(nulstat, *) xstd_pr(1),xstd_pr(2)
@@ -957,19 +998,19 @@ contains
 
     do jlev = 1,5
       read(nulstat, '(A)') ligne
-      write(*, '(A)') ligne
+      write(*, '(A)') trim(ligne)
     end do
 
     read(nulstat, *) xstd_sc(1)
     write(*, '(f8.3)')  xstd_sc(1)
 
     read(nulstat, '(A)') ligne
-    write(*, '(A)') ligne
+    write(*, '(A)') trim(ligne)
 
     do icodtyp = 1,9
       do jlev = 1,4
         read(nulstat, '(A)') ligne
-        write(*, '(A)') ligne
+        write(*, '(A)') trim(ligne)
       end do
       read(nulstat, *) (xstd_sf(icodtyp,jelm), jelm=1,surfaceObsTypeNumber)
       write(*, '(f6.2,2f6.1,f8.3)')  (xstd_sf(icodtyp,jelm), jelm=1,surfaceObsTypeNumber)
@@ -984,7 +1025,7 @@ contains
 
       do jlev = 1,5
         read(nulstat, '(A)') ligne
-        write(*, '(A)') ligne
+        write(*, '(A)') trim(ligne)
       end do
 
       read(nulstat, *) (LVLVALUE(jelm), jelm=1,9)
@@ -992,7 +1033,7 @@ contains
 
       do jlev = 1,2
         read(nulstat, '(A)') ligne
-        write(*, '(A)') ligne
+        write(*, '(A)') trim(ligne)
       end do
 
       read(nulstat, '(i10)') n_sat_type
@@ -1003,7 +1044,7 @@ contains
       end do
 
       read(nulstat, '(A)') ligne
-      write(*, '(A)') ligne
+      write(*, '(A)') trim(ligne)
 
       tbl_m(:) = 0
       tbl_h(:) = 0
@@ -1080,7 +1121,7 @@ contains
 
       do jlev = 1, 3
         read(nulstat, '(A)') ligne
-        if (mmpi_myid == 0) write(*, '(A)') ligne
+        if (mmpi_myid == 0) write(*, '(A)') trim(ligne)
       end do
 
       read(nulstat, *) xstd_sic(jelm)
@@ -1088,7 +1129,7 @@ contains
 
       do jlev = 1, 2
         read(nulstat, '(A)') ligne
-        if (mmpi_myid == 0) write(*, '(A)') ligne
+        if (mmpi_myid == 0) write(*, '(A)') trim(ligne)
       end do
 
     end do
@@ -1096,13 +1137,13 @@ contains
     ! Read coefficients for ASCAT backscatter anisotropy
     do jlev = 1, 5
       read(nulstat, '(A)') ligne
-      if (mmpi_myid == 0) write(*, '(A)') ligne
+      if (mmpi_myid == 0) write(*, '(A)') trim(ligne)
     end do
 
     do imonth = 1, 12
       do jlev = 1, 3
         read(nulstat, '(A)') ligne
-        if (mmpi_myid == 0) write(*, '(A)') ligne
+        if (mmpi_myid == 0) write(*, '(A)') trim(ligne)
       end do
       do jcell_no = 1, ncells
          read(nulstat, *) icell_no, tiePoint12, tiePoint13, tiePoint23, &
@@ -1837,14 +1878,13 @@ contains
 
           call tvs_getChannelNumIndexFromPPP(obsSpaceData, headerIndex, bodyIndex, &
                                              channelNumber, channelIndex)
-          channelNumber_withOffset = channelNumber + tvs_channelOffset(sensorIndex)
 
           write(*,*) 'This observation should have been rejected ', &
                      'for all-sky temperature in background check!'
           write(*,*) 'computeCloudPredictor: platformId=', platformId, &
                      ', satelliteId=', satelliteId, ', instrumId=', instrumId
           write(*,*) 'computeCloudPredictor: clwObs=', clwObs, &
-                    ', clwFG=', clwFG, ', channelNumber=', channelNumber_withOffset
+                    ', clwFG=', clwFG, ', channelNumber=', channelNumber
           call rti_abort('computeCloudPredictor: not usable to define obs error with CLW')
         end if
 
@@ -1860,14 +1900,13 @@ contains
 
           call tvs_getChannelNumIndexFromPPP(obsSpaceData, headerIndex, bodyIndex, &
                                              channelNumber, channelIndex)
-          channelNumber_withOffset = channelNumber + tvs_channelOffset(sensorIndex)
 
           write(*,*) 'This observation should have been rejected ', &
                      'for all-sky humidity in background check!'
           write(*,*) 'computeCloudPredictor: platformId=', platformId, &
                      ', satelliteId=', satelliteId, ', instrumId=', instrumId
           write(*,*) 'computeCloudPredictor: siObs=', siObs, &
-                    ', siFG=', siFG, ', channelNumber=', channelNumber_withOffset
+                    ', siFG=', siFG, ', channelNumber=', channelNumber
           call rti_abort('computeCloudPredictor: not usable to define obs error with SI')
         end if
       end if
@@ -1922,7 +1961,7 @@ contains
 
     call tvs_getChannelNumIndexFromPPP(obsSpaceData, headerIndex, bodyIndex, &
                                         channelNumber, channelIndex)
-    channelNumber_withOffset = channelNumber + tvs_channelOffset(sensorIndex)
+    channelNumber_withOffset = channelNumber !+ tvs_channelOffset(sensorIndex)
 
     surfTypeIsWater = (tvs_ChangedStypValue(obsSpaceData,headerIndex) == surftype_sea)
 
@@ -2110,7 +2149,7 @@ contains
 
     call tvs_getChannelNumIndexFromPPP(obsSpaceData, headerIndex, bodyIndex, &
                                        channelNumber, channelIndex)
-    channelNumber_withOffset = channelNumber + tvs_channelOffset(sensorIndex)
+    channelNumber_withOffset = channelNumber !+ tvs_channelOffset(sensorIndex)
 
     chanIsAllskyTt = .false.
     chanIsAllskyHu = .false.

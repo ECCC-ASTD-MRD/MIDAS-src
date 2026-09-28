@@ -1191,7 +1191,7 @@ contains
                       bodyIndexList(bodyCount) = lk
                     end do
                     if (associated(tree)) call kdtree2_destroy(tree)
-                      tree => kdtree2_create(PPPandVNM, sort=.true., rearrange=.true.)
+                    tree => kdtree2_create(PPPandVNM, sort=.true., rearrange=.true.)
                   end if
                 end if
 

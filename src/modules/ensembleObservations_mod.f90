@@ -1854,7 +1854,6 @@ CONTAINS
         numTovsLevels   = size(tvs_transmission(headerIndex)%tau_levels,1)
         channelIndex = nint(obsPPP(obsIndex))
         channelIndex = max(0,min(channelIndex,tvs_maxChannelNumber+1))
-        channelIndex = channelIndex - tvs_channelOffset(sensorIndex)
         channelIndex = utl_findloc(tvs_ichan(:,sensorIndex), channelIndex)
         ensObs%channel(obsIndex) = channelIndex
         if (channelIndex > 0 .and. ensObs%assFlag(obsIndex)==1) then

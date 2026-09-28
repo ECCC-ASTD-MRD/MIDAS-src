@@ -41,7 +41,7 @@ contains
 
     ! Arguments:
     type(struct_obs),        intent(in)    :: obsSpaceData            ! ObsSpacedata object
-    type(rttov_emis_refl),   intent(inout) :: updatedEmissivity       ! Update emissivity 
+    type(rttov_emis_refl),   intent(inout) :: updatedEmissivity       ! Update emissivity
     integer,                 intent(in)    :: bodyIndexFromBtIndex(:) ! Provides the bodyIndex in ObsSpaceData based on btIndex
     type(rttov_chanprof),    intent(in)    :: chanprof(:)             ! Profile and channel index object
     integer,                 intent(in)    :: headerIndex             ! Sensor obsSpaceDate header Index
@@ -56,7 +56,7 @@ contains
     write(*,*) 'sse_emissFromObsSpace: Use emissivity from obsSpaceData'
 
     btCount = size(chanprof)
-    
+
     do btIndex = 1, btCount !loop on channels
       bodyIndex = bodyIndexFromBtIndex(btIndex)
       emissObsSpace = obs_bodyElem_r(obsspacedata, OBS_SEM, bodyIndex)
@@ -254,10 +254,10 @@ contains
   !--------------------------------------------------------------------------
   !  sse_setupEmissivityfromState
   !--------------------------------------------------------------------------
-  subroutine sse_setupEmissivityfromState(emissivity_inout, obsSpaceData, bodyIndexFromBtIndex, & 
+  subroutine sse_setupEmissivityfromState(emissivity_inout, obsSpaceData, bodyIndexFromBtIndex, &
                                    chanprof, headerIndex, &
                                    nSensor, sensorList, instrumentName, tovsMaxChanneNum, &
-                                   tovsChannelOffset, tovsIChan, surftype, &
+                                   tovsIChan, surftype, &
                                    columProfTl_opt, columProfAd_opt, emissivityProfDt_opt)
     !
     !:Purpose: Setup emissivity for the rttov direct, tangent linear and adjoint computation when emissivity is included
@@ -278,7 +278,6 @@ contains
     integer,                                   intent(in)    :: sensorList(:)               ! Sensor number for each profile (tvs_lsensor)
     character(len=15),                         intent(in)    :: instrumentName(:)           ! Satellite name (tvs_instrumentName)
     integer,                                   intent(in)    :: tovsMaxChanneNum            ! Max. value for channel number (tvs_maxChannelNumber)
-    integer,                                   intent(in)    :: tovsChannelOffset(:)        ! RTTOV channel mapping offset (tvs_channelOffset)
     integer,                                   intent(in)    :: tovsIChan(:,:)              ! List of channels per instrument (tvs_ichan)
     integer,                                   intent(in)    :: surftype                    ! Surface type of the profile (land/sea)
     type(struct_columnData), target, optional, intent(inout) :: columProfAd_opt             ! Column object for rttov adjoint computation
@@ -335,7 +334,7 @@ contains
       bodyIndex = bodyIndexFromBtIndex(btIndex)
       call sse_getChannelNumIndexFromPPP(obsSpaceData, headerIndex, bodyIndex, &
                                          channelNumber, channelIndex, &
-                                         sensorList, tovsMaxChanneNum, tovsChannelOffset, &
+                                         sensorList, tovsMaxChanneNum, &
                                          tovsIChan)
 
       if (profType == 'tl') then
@@ -389,7 +388,7 @@ contains
   !--------------------------------------------------------------------------
   subroutine sse_getChannelNumIndexFromPPP(obsSpaceData, headerIndex, bodyIndex, &
                                            channelNumber, channelIndex, &
-                                           sensorList, tovsMaxChanneNum, tovsChannelOffset, &
+                                           sensorList, tovsMaxChanneNum, &
                                            tovsIChan)
     !
     !:Purpose: Get channel number/index from obs_ppp for TO observations.
@@ -403,7 +402,6 @@ contains
     integer,          intent(in)  :: bodyIndex               ! Body Index
     integer,          intent(in)  :: sensorList(:)           ! Sensor number for each profile (tvs_lsensor)
     integer,          intent(in)  :: tovsMaxChanneNum        ! Max. value for channel number (tvs_maxChannelNumber)
-    integer,          intent(in)  :: tovsChannelOffset(:)    ! RTTOV channel mapping offset (tvs_channelOffset)
     integer,          intent(in)  :: tovsIChan(:,:)          ! List of channels per instrument (local)
     integer,          intent(out) :: channelNumber           ! Channel Number
     integer,          intent(out) :: channelIndex            ! Channel Index
@@ -415,7 +413,6 @@ contains
 
     channelNumber = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
     channelNumber = max(0, min(channelNumber, tovsMaxChanneNum + 1))
-    channelNumber = channelNumber - tovsChannelOffset(sensorIndex)
     channelIndex = utl_findloc(tovsIChan(:, sensorIndex), channelNumber)
 
   end subroutine sse_getChannelNumIndexFromPPP
