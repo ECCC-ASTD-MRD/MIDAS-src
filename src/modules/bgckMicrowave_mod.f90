@@ -1739,7 +1739,7 @@ contains
   !--------------------------------------------------------------------------
   subroutine amsuaTest16ExcludeExtremeScattering(sensorIndex, headerIndex, obsSpaceData)
     !
-    !:Purpose: Exclude radiances affected extreme scattering in deep convective region.
+    !:Purpose: Exclude radiances affected by extreme scattering in deep convective region.
     !          For channel 5, if BT_cld-BT_clr < -0.5 OR O-BT_clr < -0.5, reject channels 4-5.
     !
     implicit none
@@ -1757,7 +1757,7 @@ contains
     logical :: surfTypeIsWater, rejectLowPeakingChannels
     character(len=obs_stnidLength) :: stnId
 
-    integer, dimension(2), parameter :: lowPeakingChannelsList = (/ 31, 32 /)
+    integer, dimension(2), parameter :: lowPeakingChannelsList = (/ 4, 5 /)
 
     testIndex = 16
 
@@ -2377,6 +2377,7 @@ contains
           print *, ' 13 - scattering index reject'
           print *, ' 14 - radiance residual rogue check failure'
           print *, ' 15 - rejection by channel selection'
+          print *, ' 16 - rejection due to extreme scattering'
           print *, ' -----------------------------------------------------'
           print *, ' '
 

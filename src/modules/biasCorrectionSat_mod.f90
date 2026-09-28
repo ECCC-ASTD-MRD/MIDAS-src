@@ -880,7 +880,6 @@ contains
         if (fSQL_error(stat) /= FSQL_OK) call handleError(stat, 'fSQL_prepare 2: ')
         first(fileIndex) = .false.
       end if
-      call obs_set_current_body_list(obsSpaceData, headerIndex)
       iFov = obs_headElem_i(obsSpaceData, OBS_FOV, headerIndex)
       sunzen = obs_headElem_r(obsSpaceData, OBS_SUN, headerIndex)
       sunaz = obs_headElem_r(obsSpaceData, OBS_SAZ, headerIndex)
@@ -891,6 +890,8 @@ contains
       else
         iScan = 1
       end if
+
+      call obs_set_current_body_list(obsSpaceData, headerIndex)
       BODY: do
         bodyIndex = obs_getBodyIndex(obsSpaceData)
         if (bodyIndex < 0) exit BODY
@@ -907,7 +908,7 @@ contains
             call bcs_getPredictors(predictor, headerIndex, chanIndx, obsSpaceData)
             biasCor = bias(sensorIndex)%chans(chanIndx)%coeff_fov(iScan) + &
                  bias(sensorIndex)%chans(chanIndx)%coeff(1)
-            burpChanIndex = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
+            burpChanIndex = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex)) + tvs_channelOffset(sensorIndex)
             call fSQL_bind_param(stmtCoeffs(fileIndex), param_index=1, int_var=0)
             call fSQL_bind_param(stmtCoeffs(fileIndex), param_index=2, real8_var=bias(sensorIndex)%chans(chanIndx)%coeff_fov(iScan))
             call fSQL_bind_param(stmtCoeffs(fileIndex), param_index=3, char_var=trim(tvs_instrumentName(sensorIndex)))
@@ -3916,16 +3917,16 @@ contains
     ! Locals:
     logical, save :: first =.true.
     integer :: ichan, isensor, indx
-    integer, allocatable, save :: Index(:,:)
+    integer, allocatable, save :: channelIndexMap(:,:)
 
     if (first) then
-      allocate(Index(tvs_nsensors,tvs_maxChannelNumber))
-      Index(:,:) = -1
+      allocate(channelIndexMap(tvs_nsensors,tvs_maxChannelNumber))
+      channelIndexMap(:,:) = -1
       do isensor = 1, tvs_nsensors
         channels:do ichan = 1,  tvs_maxChannelNumber
           indexes: do indx =1, bias(isensor)%numChannels
             if (ichan == bias(isensor)%chans(indx)%channelNum) then
-              Index(isensor,ichan) = indx
+              channelIndexMap(isensor,ichan) = indx
               exit indexes
             end if
           end do indexes
@@ -3937,7 +3938,7 @@ contains
     ichan = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, indexBody))
     ichan = max(0, min(ichan, tvs_maxChannelNumber + 1))
     if (present(channelNumber_opt)) channelNumber_opt = ichan
-    chanIndx = Index(idsat,ichan)
+    chanIndx = channelIndexMap(idsat,ichan)
 
   end subroutine bcs_getChannelIndex
 

@@ -354,6 +354,9 @@ contains
 
     call rti_tmg_stop(10)
 
+    ! Remove channel offset again to radiance observations in obsSpaceData for any subsequent processing
+    call tvs_removeAddChanOffset(obsSpaceData, addOffset=.false.)
+
   end subroutine obsf_writeFiles
 
   !--------------------------------------------------------------------------
