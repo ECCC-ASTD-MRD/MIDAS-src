@@ -1045,6 +1045,11 @@ contains
     integer       :: channelNumberWithOffset, channelNumber
     logical, save :: offSetPresent = .true.
 
+    if (.not. allocated(tvs_lsensor)) then
+      if (mmpi_myid == 0) write(*,*) 'tvs_removeAddChanOffset: Cannot add/remove offset, tvs_setupAlloc not previously called'
+      return
+    end if
+
     if (addOffset .and. offSetPresent) then
       if (mmpi_myid == 0) write(*,*) 'tvs_removeAddChanOffset: Cannot add offset, since already present'
       return
