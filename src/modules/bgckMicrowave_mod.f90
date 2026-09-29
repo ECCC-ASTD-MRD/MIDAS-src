@@ -934,7 +934,7 @@ contains
       obsTb = obs_bodyElem_r(obsSpaceData, OBS_VAR, bodyIndex)
 
       if (obsChanNum /= 20 .and. obsChanNum >= 1 .and. &
-          obsChanNum <= actualNumChannel) then
+          obsChanNum + tvs_channelOffset(sensorIndex) <= actualNumChannel) then
 
         if (.not. utl_isEqual(obsTb, mwbg_realMissing) .and. &
             (obsTb < mwbg_grossValMinThresh(obsChanNum) .or. &
