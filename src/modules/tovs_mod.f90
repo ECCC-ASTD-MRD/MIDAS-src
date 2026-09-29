@@ -3265,7 +3265,6 @@ contains
 
         end if
 
-        write(*,*) 'before rttov_direct...', headerIndex, sensorIndex, btCount, myThread, chanProf(1) %prof, chanProf(1) %chan
         call rttov_direct(                           &
             errorStatus,                             & ! out
             myOpts(myThread),                        & ! in
@@ -3275,7 +3274,6 @@ contains
             emissivity,                              & ! inout
             transmission(myThread),                  & ! inout
             radiances(myThread)  )
-        if (.not. beSilent) write(*,*) 'after rttov_direct...'
         if (errorStatus /= errorStatus_success) then
           write(*,*) 'Error in rttov_direct',errorStatus
           call rti_abort('tvs_rttov')
@@ -3433,10 +3431,10 @@ contains
         if (atmsStyle) myOpts(myThread) % clw_absorption % clw_data = .true.
       end if ! if (btCountHydro > 0)
 
-      if (.not. beSilent) call msg_memUsage('tvs_rttov')
     end do obs_loop
     !$omp end parallel do
 
+    if (.not. beSilent) call msg_memUsage('tvs_rttov')
     write(*,*) 'tvs_rttov: Finished'
 
   end subroutine tvs_rttov
