@@ -954,6 +954,7 @@ contains
         end if
       end do BODY
     end do HEADER
+
     do fileIndex = 1, tovsFileNameListSize
       if (.not. first(fileIndex)) then
         call fSQL_finalize(stmtCoeffs(fileIndex))
@@ -2453,7 +2454,7 @@ contains
     integer :: bodyIndex, headerIndex, instrumentIndex, sensorIndex
     integer, allocatable :: instrumentList(:)
     integer :: flag, codtyp, channelNumber
-    integer :: isatBufr, instBufr, iplatform, isat, inst, idsat, chanIndx
+    integer :: instBufr, inst, chanIndx
     logical :: lHyperIr, lGeo, lSsmis, lTovs
     logical :: condition, condition1, condition2, channelIsAllsky
     logical :: channelIsPassive
@@ -2501,22 +2502,11 @@ contains
         lTovs = .true.
       end select
 
-      isatBufr = obs_headElem_i(obsSpaceData, OBS_SAT, headerIndex) !BUFR element 1007
       instBufr = obs_headElem_i(obsSpaceData, OBS_INS, headerIndex) !BUFR element 2019
-
-      call tvs_mapSat(isatBufr, iplatform, isat)
       call tvs_mapInstrum(instBufr, inst)
 
-      idsat = -1
-      do sensorIndex = 1, tvs_nsensors
-        if (tvs_platforms(sensorIndex) == iplatform .and.  &
-            tvs_satellites(sensorIndex) == isat     .and.  &
-            tvs_instruments(sensorIndex) == inst)   then
-          idsat = sensorIndex
-          exit
-        end if
-      end do
-      if (idsat == -1) cycle HEADER
+      sensorIndex = tvs_lsensor(headerIndex)
+      if (sensorIndex == -1) cycle HEADER
 
       call obs_set_current_body_list(obsSpaceData, headerIndex)
 
@@ -2530,11 +2520,14 @@ contains
                            tvs_isChanNumInAllskyNamtovList(inst,'HU',channelNumber))
 
         channelIsPassive = .false.
-        if (passiveChannelNumber(instrumentList(idsat)) > 0) then
-          channelIsPassive = (utl_findloc(passiveChannelList(instrumentList(idsat),1:passiveChannelNumber(instrumentList(idsat))), channelNumber) > 0)
+        if (passiveChannelNumber(instrumentList(sensorIndex)) > 0) then
+          channelIsPassive =  &
+               (utl_findloc(passiveChannelList(instrumentList(sensorIndex), &
+                                               1:passiveChannelNumber(instrumentList(sensorIndex))), &
+                            channelNumber) > 0)
         end if
 
-        call bcs_getChannelIndex(obsSpaceData, idsat, chanIndx, bodyIndex)
+        call bcs_getChannelIndex(obsSpaceData, sensorIndex, chanIndx, bodyIndex)
         if (chanIndx <= 0) cycle BODY
 
         flag = obs_bodyElem_i(obsSpaceData, OBS_FLG, bodyIndex)
@@ -3901,14 +3894,14 @@ contains
   !-----------------------------------------
   ! bcs_getChannelIndex
   !-----------------------------------------
-  subroutine bcs_getChannelIndex(obsSpaceData, idsat, chanIndx, indexBody, channelNumber_opt)
+  subroutine bcs_getChannelIndex(obsSpaceData, sensorIndex, chanIndx, indexBody, channelNumber_opt)
     !
     ! :Purpose: to get the channel index (wrt bcif channels)
     !
     implicit none
 
     ! Arguments:
-    integer,          intent(in)    :: idsat
+    integer,          intent(in)    :: sensorIndex
     integer,          intent(in)    :: indexBody
     integer,          intent(out)   :: chanIndx
     type(struct_obs), intent(inout) :: obsSpaceData
@@ -3931,6 +3924,7 @@ contains
             end if
           end do indexes
         end do channels
+        write(*,*) 'sensorIndex, channelIndexMap = ', isensor, channelIndexMap(isensor,1:50)
       end do
       first = .false.
     end if
@@ -3938,7 +3932,7 @@ contains
     ichan = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, indexBody))
     ichan = max(0, min(ichan, tvs_maxChannelNumber + 1))
     if (present(channelNumber_opt)) channelNumber_opt = ichan
-    chanIndx = channelIndexMap(idsat,ichan)
+    chanIndx = channelIndexMap(sensorIndex,ichan)
 
   end subroutine bcs_getChannelIndex
 

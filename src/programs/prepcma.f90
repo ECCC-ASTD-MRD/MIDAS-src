@@ -254,8 +254,14 @@ program midas_prepcma
   !- Select the elements to assimilate and apply rejection flags
   if (suprep) call filt_suprep(obsSpaceData)
 
-  !- Allocation for TOVS
-  if (obs_famExist(obsSpaceData,'TO')) call tvs_setupAlloc(obsSpaceData)
+  if (obs_famExist(obsSpaceData,'TO')) then
+    !- Setup the TOVS array tvs_lsensor(headerIndex)
+    call tvs_setupSensorIndex(obsSpaceData)
+    ! Remove channel offset for some radiance observations
+    call tvs_removeAddChanOffset(obsSpaceData,addOffset=.false.)
+    !- Allocation for TOVS
+    call tvs_setupAlloc(obsSpaceData)
+  end if
 
   !- Initialize obs error covariances and set flag using 'util' column of stats_tovs
   call oer_setObsErrors(obsSpaceData, 'analysis', useTovsUtil_opt=applySatUtil) ! IN

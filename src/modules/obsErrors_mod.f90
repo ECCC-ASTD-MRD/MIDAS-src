@@ -390,7 +390,7 @@ contains
     real(8) :: inflateErrAllskyHuCoeffInput(tvs_maxNumberOfSensors)
     integer :: useStateDepSigmaObsInput(tvs_maxChannelNumber,tvs_maxNumberOfSensors)
     integer :: useStateDepSigmaObsInput_TMP
-    integer :: amsuaChannelOffset, amsuaChannelNum, instrumId, wordCount, channelOffset
+    integer :: instrumId, wordCount, channelOffset
     character (len=132) :: CLDUM,CPLATF,CINSTR, CSATNAME(tvs_maxNumberOfSensors)
     character (len=256) :: lineRead
 

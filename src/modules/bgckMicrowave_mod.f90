@@ -248,7 +248,7 @@ contains
   !--------------------------------------------------------------------------
   subroutine extractParamForGrodyRun(tb23,   tb31,   tb50,   tb53,   tb89, &
                                      tb23FG, tb31FG, tb50FG, tb53FG, tb89FG, &
-                                     headerIndex, sensorIndex, obsSpaceData)
+                                     headerIndex, obsSpaceData)
     !
     !:Purpose: Compute  Grody parameters by extracting tb for required channels:
     !            - 23 Ghz = AMSU-A 1 = channel #28
@@ -272,7 +272,6 @@ contains
     real(8),          intent(out)   :: tb89FG                  ! radiance frequence 89 Ghz
     type(struct_obs), intent(inout) :: obsSpaceData ! obspaceData Object
     integer,          intent(in)    :: headerIndex  ! current header Index
-    integer,          intent(in)    :: sensorIndex  ! numero de satellite (i.e. indice)
 
     ! Locals:
     integer :: bodyIndex, bodyIndexBeg, bodyIndexEnd, obsChanNum
@@ -340,7 +339,7 @@ contains
   !--------------------------------------------------------------------------
   subroutine extractParamForBennartzRun(tb89, tb150, tb1831, tb1832, tb1833, &
                                         tb89FG, tb150FG, tb89FgClear, tb150FgClear, &
-                                        headerIndex, sensorIndex, obsSpaceData)
+                                        headerIndex, obsSpaceData)
     !
     !:Purpose: Extract Parameters required to run bennaertz for required channels:
     !            - 89 Ghz  = AMSU-B 1 = channel #43
@@ -360,7 +359,6 @@ contains
     real(8),          intent(out)   :: tb150FgClear            ! 150GHz clear-sky radiance from background
     type(struct_obs), intent(inout) :: obsSpaceData ! obspaceData Object
     integer,          intent(in)    :: headerIndex  ! current header Index
-    integer,          intent(in)    :: sensorIndex  ! numero de satellite (i.e. indice)
 
     ! Locals:
     integer :: bodyIndex, bodyIndexBeg, bodyIndexEnd, obsChanNum, codtyp
@@ -1919,7 +1917,7 @@ contains
     ! Grody parameters are   extract required channels:
     call extractParamForGrodyRun(tb23,   tb31,   tb50,   tb53,   tb89, &
                                  tb23FG, tb31FG, tb50FG, tb53FG, tb89FG, &
-                                 headerIndex, sensorIndex, obsSpaceData)
+                                 headerIndex, obsSpaceData)
 
     !  Run Grody AMSU-A algorithms.
     call grody(tb23, tb31, tb50, tb53, tb89, tb23FG, tb31FG, &
@@ -2126,7 +2124,7 @@ contains
     ! Bennartz parameters are   extract required channels:
     call extractParamForBennartzRun(tb89, tb150, tb1831, tb1832, tb1833, &
                                     tb89FG, tb150FG, tb89FgClear, tb150FgClear, &
-                                    headerIndex, sensorIndex, obsSpaceData)
+                                    headerIndex, obsSpaceData)
 
     !  Run Bennartz AMSU-B algorithms.
     call bennartz(tb89, tb150, tb89FG, tb150FG, tb89FgClear, tb150FgClear, &

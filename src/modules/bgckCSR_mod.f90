@@ -145,7 +145,7 @@ contains
       ! STEP 3) Update Flags and obs in obsspace data
       !###############################################################################
 
-      call csrbg_updateObsSpaceAfterQc(obsSpaceData, obsFlags, headerIndex, sensorIndex)
+      call csrbg_updateObsSpaceAfterQc(obsSpaceData, obsFlags, headerIndex)
 
     end do HEADER
     write(*,*) "Nombre de donnees rejetees"
@@ -455,7 +455,7 @@ contains
   !--------------------------------------------------------------------------
   ! csrbg_updateObsSpaceAfterQc
   !--------------------------------------------------------------------------
-  subroutine csrbg_updateObsSpaceAfterQc(obsSpaceData, obsFlags, headerIndex, sensorIndex)
+  subroutine csrbg_updateObsSpaceAfterQc(obsSpaceData, obsFlags, headerIndex)
     !
     !:Purpose:      Update obspacedata variables (obstTB and obs flags) after QC
     !
@@ -464,7 +464,6 @@ contains
     ! Arguments:
     type(struct_obs), intent(inout) :: obsSpaceData           ! obspaceData Object
     integer,          intent(in)    :: obsFlags(:)            ! data flags
-    integer,          intent(in)    :: sensorIndex            ! sensor Index
     integer,          intent(in)    :: headerIndex            ! sensor Index
 
     ! Locals:

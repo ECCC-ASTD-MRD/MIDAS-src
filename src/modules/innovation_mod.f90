@@ -136,6 +136,13 @@ contains
     !
     call filt_suprep(obsSpaceData)
 
+    if (obs_famExist(obsSpaceData,'TO')) then
+      ! Setup the array tvs_lsensor(headerIndex)
+      call tvs_setupSensorIndex(obsSpaceData)
+      ! Remove channel offset for some radiance observations
+      call tvs_removeAddChanOffset(obsSpaceData,addOffset=.false.)
+    end if
+
     ! Additional filtering for bias correction if requested
     if (trim(innovationMode) /= 'thinning') then
       call bcs_setup()
