@@ -292,7 +292,7 @@ if [ "${__run_cmake}" != stop ]; then
         __original_ordenv_plat__=${ORDENV_PLAT}
 
         echo "... loading gnu 15.2.0 compiler"
-        . r.load.dot rpn/code-tools/20260219/env/exp/gnu-15.2.0
+        . r.load.dot rpn/code-tools/20260916/env/exp/gnu-15.2.0
         echo "... unloading OpenMPI 5.0.9"
         module unload openmpi/gcc-15.2.0/5.0.9
         echo "... loading OpenMPI 5.0.10"
@@ -301,8 +301,8 @@ if [ "${__run_cmake}" != stop ]; then
         export MIDAS_COMPILE_EXTLIBS="f90sqlite,udfsqlite,perftools"
 
     else
-        echo "... loading rpn/code-tools/20251217/env/${__compiler}"
-        . r.load.dot rpn/code-tools/20260219/env/${__compiler}
+        echo "... loading rpn/code-tools/20260916/env/${__compiler}"
+        . r.load.dot rpn/code-tools/20260916/env/${__compiler}
     fi
 
     echo "... loading eccc/mrd/rpn/libs/20260401-beta"

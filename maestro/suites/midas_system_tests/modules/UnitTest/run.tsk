@@ -72,11 +72,11 @@ echo "tty -s || set +x" >> load_env.dot
 if [ "${ORDENV_PLAT}" = rhel-9-graniterapids-64 ]; then
     if [[ "${UnitTest_compiler}" == *'GNU'* ]]; then
         echo echo ... loading gnu 15.2.0 compiler >> load_env.dot
-        echo . r.load.dot rpn/code-tools/20260219/env/exp/gnu-15.2.0 >> load_env.dot
+        echo . r.load.dot rpn/code-tools/20260916/env/exp/gnu-15.2.0 >> load_env.dot
     else
         ## Intel compiler
-        echo echo loading rpn/code-tools/20260219/env/inteloneapi-2025.1.0  >> load_env.dot
-        echo . r.load.dot rpn/code-tools/20260219/env/inteloneapi-2025.1.0  >> load_env.dot
+        echo echo loading rpn/code-tools/20260916/env/inteloneapi-2025.1.0  >> load_env.dot
+        echo . r.load.dot rpn/code-tools/20260916/env/inteloneapi-2025.1.0  >> load_env.dot
     fi
 
     echo echo loading eccc/mrd/rpn/libs/20260316-beta  >> load_env.dot
