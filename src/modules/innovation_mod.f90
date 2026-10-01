@@ -139,7 +139,7 @@ contains
     if (obs_famExist(obsSpaceData,'TO')) then
       ! Setup the array tvs_lsensor(headerIndex)
       call tvs_setupSensorIndex(obsSpaceData)
-      ! Remove channel offset for some radiance observations
+      ! Remove channel offset for radiance observations
       call tvs_removeAddChanOffset(obsSpaceData,addOffset=.false.)
     end if
 

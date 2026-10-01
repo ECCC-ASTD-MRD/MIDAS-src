@@ -462,19 +462,17 @@ contains
 
     BODY: do bodyIndex = bodyIndexBeg, bodyIndexEnd
       obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-      if (obsChanNum /= 20) then
-        if (flg_flagIsOn(obsSpaceData, bodyIndex, flg_09rejBgck)) then
-          mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
-          rejectionCodArray(testIndex,obsChanNum,sensorIndex) = &
-                rejectionCodArray(testIndex,obsChanNum,sensorIndex)+ 1
+      if (flg_flagIsOn(obsSpaceData, bodyIndex, flg_09rejBgck)) then
+        mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
+        rejectionCodArray(testIndex,obsChanNum,sensorIndex) = &
+             rejectionCodArray(testIndex,obsChanNum,sensorIndex)+ 1
 
-          call flg_setFlag(obsSpaceData, bodyIndex, flg_07rejVarious)
+        call flg_setFlag(obsSpaceData, bodyIndex, flg_07rejVarious)
 
-          if ( mwbg_DEBUG ) then
-            write(*,*)stnId(2:9),' RTTOV REJECT.', &
-                      'CHANNEL=', obsChanNum, &
-                      ' obsFlags= ', obs_bodyElem_i(obsSpaceData, OBS_FLG, bodyIndex)
-          end if
+        if ( mwbg_DEBUG ) then
+          write(*,*)stnId(2:9),' RTTOV REJECT.', &
+               'CHANNEL=', obsChanNum, &
+               ' obsFlags= ', obs_bodyElem_i(obsSpaceData, OBS_FLG, bodyIndex)
         end if
 
       end if
@@ -880,19 +878,18 @@ contains
     BODY: do bodyIndex = bodyIndexBeg, bodyIndexEnd
       obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
 
-      if (obsChanNum /= 20) then
-        if (.not. flg_flagIsOn(obsSpaceData, bodyIndex, flg_06biasCorr)) then
-          mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
-          call flg_setFlag(obsSpaceData, bodyIndex, flg_11rejSelect)
-          rejectionCodArray(testIndex,obsChanNum,sensorIndex) = &
-                rejectionCodArray(testIndex,obsChanNum,sensorIndex)+ 1
+      if (.not. flg_flagIsOn(obsSpaceData, bodyIndex, flg_06biasCorr)) then
+        mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
+        call flg_setFlag(obsSpaceData, bodyIndex, flg_11rejSelect)
+        rejectionCodArray(testIndex,obsChanNum,sensorIndex) = &
+             rejectionCodArray(testIndex,obsChanNum,sensorIndex)+ 1
 
-          if ( mwbg_debug ) then
-            write(*,*) stnId(2:9),' UNCORRECTED TB REJECT.', &
-                       'CHANNEL = ', obsChanNum, &
-                       'obsFlags = ',obs_bodyElem_i(obsSpaceData, OBS_FLG, bodyIndex)
-          end if
+        if ( mwbg_debug ) then
+          write(*,*) stnId(2:9),' UNCORRECTED TB REJECT.', &
+                     'CHANNEL = ', obsChanNum, &
+                     'obsFlags = ',obs_bodyElem_i(obsSpaceData, OBS_FLG, bodyIndex)
         end if
+
       end if
     end do BODY
 
@@ -931,7 +928,8 @@ contains
       obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
       obsTb = obs_bodyElem_r(obsSpaceData, OBS_VAR, bodyIndex)
 
-      if (obsChanNum /= 20 .and. obsChanNum >= 1 .and. &
+      ! NOTE: the use of tvs_channelOffset is there to reproduce a bug in the original code
+      if (obsChanNum >= 1 .and. &
           obsChanNum + tvs_channelOffset(sensorIndex) <= actualNumChannel) then
 
         if (.not. utl_isEqual(obsTb, mwbg_realMissing) .and. &
@@ -1454,48 +1452,47 @@ contains
     SFCREJCT = .FALSE.
     BODY: do bodyIndex = bodyIndexBeg, bodyIndexEnd
       obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
-      if (obsChanNum /= 20) then
-        ! using state-dependent obs error only over water.
-        ! obs over sea-ice will be rejected in test 15.
-        if ( tvs_mwAllskyAssim .and. oer_useStateDepSigmaObs(obsChanNum,sensorIndex) &
-             .and. surfTypeIsWater ) then
-          clwThresh1 = oer_cldPredThresh(obsChanNum,sensorIndex,1)
-          clwThresh2 = oer_cldPredThresh(obsChanNum,sensorIndex,2)
-          errThresh1 = oer_errThreshAllsky(obsChanNum,sensorIndex,1)
-          errThresh2 = oer_errThreshAllsky(obsChanNum,sensorIndex,2)
-          clwObsFGaveraged = 0.5d0 * (cloudLiquidWaterPathObs + cloudLiquidWaterPathFG)
-          if (utl_isEqual(cloudLiquidWaterPathObs, mwbg_realMissing) .or. utl_isEqual(cloudLiquidWaterPathFG, mwbg_realMissing)) then
-            sigmaObsErrUsed = MPC_missingValue_R8
-          else
-            sigmaObsErrUsed = calcStateDepObsErr(clwThresh1, clwThresh2, errThresh1, errThresh2, &
-                                                 clwObsFGaveraged)
-          end if
+
+      ! using state-dependent obs error only over water.
+      ! obs over sea-ice will be rejected in test 15.
+      if ( tvs_mwAllskyAssim .and. oer_useStateDepSigmaObs(obsChanNum,sensorIndex) &
+           .and. surfTypeIsWater ) then
+        clwThresh1 = oer_cldPredThresh(obsChanNum,sensorIndex,1)
+        clwThresh2 = oer_cldPredThresh(obsChanNum,sensorIndex,2)
+        errThresh1 = oer_errThreshAllsky(obsChanNum,sensorIndex,1)
+        errThresh2 = oer_errThreshAllsky(obsChanNum,sensorIndex,2)
+        clwObsFGaveraged = 0.5d0 * (cloudLiquidWaterPathObs + cloudLiquidWaterPathFG)
+        if (utl_isEqual(cloudLiquidWaterPathObs, mwbg_realMissing) .or. utl_isEqual(cloudLiquidWaterPathFG, mwbg_realMissing)) then
+          sigmaObsErrUsed = MPC_missingValue_R8
         else
-          sigmaObsErrUsed = oer_toverrst(obsChanNum,sensorIndex)
+          sigmaObsErrUsed = calcStateDepObsErr(clwThresh1, clwThresh2, errThresh1, errThresh2, &
+                                               clwObsFGaveraged)
         end if
-        ! For sigmaObsErrUsed=MPC_missingValue_R8 (cloudLiquidWaterPathObs[FG]=mwbg_realMissing
-        ! in all-sky mode), the observation is already rejected in test 12.
-        XCHECKVAL = mwbg_rogueFactor(obsChanNum) * sigmaObsErrUsed
-        ompTb = obs_bodyElem_r(obsSpaceData, OBS_OMP, bodyIndex)
+      else
+        sigmaObsErrUsed = oer_toverrst(obsChanNum,sensorIndex)
+      end if
+      ! For sigmaObsErrUsed=MPC_missingValue_R8 (cloudLiquidWaterPathObs[FG]=mwbg_realMissing
+      ! in all-sky mode), the observation is already rejected in test 12.
+      XCHECKVAL = mwbg_rogueFactor(obsChanNum) * sigmaObsErrUsed
+      ompTb = obs_bodyElem_r(obsSpaceData, OBS_OMP, bodyIndex)
 
-        if (.not. utl_isEqual(ompTb, mwbg_realMissing) .and. &
-            ABS(ompTb) >= XCHECKVAL .and. &
-            .not. utl_isEqual(sigmaObsErrUsed, MPC_missingValue_R8)) then
-          mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
-          call flg_setFlag(obsSpaceData, bodyIndex, [flg_09rejBgck,flg_16rejOmP])
-          rejectionCodArray(testIndex,obsChanNum,sensorIndex) = &
-              rejectionCodArray(testIndex,obsChanNum,sensorIndex) + 1
+      if (.not. utl_isEqual(ompTb, mwbg_realMissing) .and. &
+          ABS(ompTb) >= XCHECKVAL .and. &
+          .not. utl_isEqual(sigmaObsErrUsed, MPC_missingValue_R8)) then
+        mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
+        call flg_setFlag(obsSpaceData, bodyIndex, [flg_09rejBgck,flg_16rejOmP])
+        rejectionCodArray(testIndex,obsChanNum,sensorIndex) = &
+             rejectionCodArray(testIndex,obsChanNum,sensorIndex) + 1
 
-          if ( mwbg_debug ) then
-            write(*,*) stnId(2:9),'ROGUE CHECK REJECT.NO.', &
-                       ' CHANNEL= ',obsChanNum, &
-                       ' CHECK VALUE= ',XCHECKVAL, &
-                       ' TBOMP= ',ompTb
-          end if
-          if (obsChanNum == 1 .or. obsChanNum == 2 .or. obsChanNum == 3) SFCREJCT = .TRUE.
-        end if ! if (.not. utl_isEqual(ompTb, mwbg_realMissing)
+        if ( mwbg_debug ) then
+          write(*,*) stnId(2:9),'ROGUE CHECK REJECT.NO.', &
+                     ' CHANNEL= ',obsChanNum, &
+                     ' CHECK VALUE= ',XCHECKVAL, &
+                     ' TBOMP= ',ompTb
+        end if
+        if (obsChanNum == 1 .or. obsChanNum == 2 .or. obsChanNum == 3) SFCREJCT = .TRUE.
+      end if ! if (.not. utl_isEqual(ompTb, mwbg_realMissing)
 
-      end if ! if (obsChanNum /= 20)
     end do BODY
 
     if ( SFCREJCT ) then
@@ -1577,56 +1574,55 @@ contains
       obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
       ompTb = obs_bodyElem_r(obsSpaceData, OBS_OMP, bodyIndex)
 
-      if ( obsChanNum /= 20 ) then
-        channelIsAllsky = (tvs_mwAllskyAssim .and. &
-                           oer_useStateDepSigmaObs(obsChanNum,sensorIndex) .and. &
-                           surfTypeIsWater)
-        ! using state-dependent obs error only over water.
-        if (channelIsAllsky) then
-          siThresh1 = oer_cldPredThresh(obsChanNum,sensorIndex,1)
-          siThresh2 = oer_cldPredThresh(obsChanNum,sensorIndex,2)
-          errThresh1 = oer_errThreshAllsky(obsChanNum,sensorIndex,1)
-          errThresh2 = oer_errThreshAllsky(obsChanNum,sensorIndex,2)
-          scatwObsFGaveraged = 0.5 * (scatIndexOverWaterObs + scatIndexOverWaterFG)
-          if (utl_isEqual(scatIndexOverWaterObs, MPC_missingValue_R8) .or. &
-              utl_isEqual(scatIndexOverWaterFG, MPC_missingValue_R8)) then
-            sigmaObsErrUsed = MPC_missingValue_R8
-          else
-            sigmaObsErrUsed = calcStateDepObsErr(siThresh1, siThresh2, errThresh1, errThresh2, &
-                                                 scatwObsFGaveraged)
-          end if
+      channelIsAllsky = (tvs_mwAllskyAssim .and. &
+                         oer_useStateDepSigmaObs(obsChanNum,sensorIndex) .and. &
+                         surfTypeIsWater)
+      ! using state-dependent obs error only over water.
+      if (channelIsAllsky) then
+        siThresh1 = oer_cldPredThresh(obsChanNum,sensorIndex,1)
+        siThresh2 = oer_cldPredThresh(obsChanNum,sensorIndex,2)
+        errThresh1 = oer_errThreshAllsky(obsChanNum,sensorIndex,1)
+        errThresh2 = oer_errThreshAllsky(obsChanNum,sensorIndex,2)
+        scatwObsFGaveraged = 0.5 * (scatIndexOverWaterObs + scatIndexOverWaterFG)
+        if (utl_isEqual(scatIndexOverWaterObs, MPC_missingValue_R8) .or. &
+            utl_isEqual(scatIndexOverWaterFG, MPC_missingValue_R8)) then
+          sigmaObsErrUsed = MPC_missingValue_R8
         else
-          sigmaObsErrUsed = oer_toverrst(obsChanNum,sensorIndex)
+          sigmaObsErrUsed = calcStateDepObsErr(siThresh1, siThresh2, errThresh1, errThresh2, &
+                                               scatwObsFGaveraged)
         end if
-        ! For sigmaObsErrUsed=MPC_missingValue_R8 (scatIndexOverWaterObs[FG]=mwbg_realMissing
-        ! in all-sky mode), the observation is already rejected in test 13.
-        XCHECKVAL = mwbg_rogueFactor(obsChanNum) * sigmaObsErrUsed
-        if (.not. utl_isEqual(ompTb, mwbg_realMissing) .and. &
-            abs(ompTb) >= XCHECKVAL .and. &
-            .not. utl_isEqual(sigmaObsErrUsed, MPC_missingValue_R8)) then
-          mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
-          call flg_setFlag(obsSpaceData, bodyIndex, [flg_09rejBgck,flg_16rejOmP])
-          rejectionCodArray(testIndex,obsChanNum,sensorIndex) = &
-              rejectionCodArray(testIndex,obsChanNum,sensorIndex) + 1
+      else
+        sigmaObsErrUsed = oer_toverrst(obsChanNum,sensorIndex)
+      end if
+      ! For sigmaObsErrUsed=MPC_missingValue_R8 (scatIndexOverWaterObs[FG]=mwbg_realMissing
+      ! in all-sky mode), the observation is already rejected in test 13.
+      XCHECKVAL = mwbg_rogueFactor(obsChanNum) * sigmaObsErrUsed
+      if (.not. utl_isEqual(ompTb, mwbg_realMissing) .and. &
+          abs(ompTb) >= XCHECKVAL .and. &
+          .not. utl_isEqual(sigmaObsErrUsed, MPC_missingValue_R8)) then
+        mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
+        call flg_setFlag(obsSpaceData, bodyIndex, [flg_09rejBgck,flg_16rejOmP])
+        rejectionCodArray(testIndex,obsChanNum,sensorIndex) = &
+             rejectionCodArray(testIndex,obsChanNum,sensorIndex) + 1
 
-          ch2OmpRejectInAllSky = (channelIsAllsky .and. obsChanNum == 2)
+        ch2OmpRejectInAllSky = (channelIsAllsky .and. obsChanNum == 2)
 
-          if (mwbg_debug) then
-            write(*,*) stnId(2:9),'ROGUE CHECK REJECT.NO.', &
-                       ' CHANNEL= ',obsChanNum, &
-                       ' CHECK VALUE= ',XCHECKVAL, &
-                       ' TBOMP= ',ompTb
-          end if
-        end if ! if (.not. utl_isEqual(ompTb, mwbg_realMissing)
+        if (mwbg_debug) then
+          write(*,*) stnId(2:9),'ROGUE CHECK REJECT.NO.', &
+                     ' CHANNEL= ',obsChanNum, &
+                     ' CHECK VALUE= ',XCHECKVAL, &
+                     ' TBOMP= ',ompTb
+        end if
+      end if ! if (.not. utl_isEqual(ompTb, mwbg_realMissing)
 
-        if (obsChanNum == 2 .and. .not. utl_isEqual(ompTb, mwbg_realMissing)) then
-          if (channelIsAllsky) then
-            if (ch2OmpRejectInAllSky) CH2OMPREJCT = .true.
-          else
-            if (abs(ompTb) >= 5.0) CH2OMPREJCT = .true.
-          end if
-        end if ! if (obsChanNum == 2
-      end if ! if ( obsChanNum /= 20 )
+      if (obsChanNum == 2 .and. .not. utl_isEqual(ompTb, mwbg_realMissing)) then
+        if (channelIsAllsky) then
+          if (ch2OmpRejectInAllSky) CH2OMPREJCT = .true.
+        else
+          if (abs(ompTb) >= 5.0) CH2OMPREJCT = .true.
+        end if
+      end if ! if (obsChanNum == 2
+
     end do BODY
 
     if (CH2OMPREJCT .and. landQualifierIndice == 1 .and. terrainTypeIndice /= 0) then
@@ -2295,12 +2291,10 @@ contains
       FULLACCPT = .true.
       if (instName == "AMSUA") then
         do JI = 1, actualNumChannel
-          if ( obsChannels(JI) /= 20 ) then
-            if ( mwbg_qcIndicator(JI) /= 0 ) then
-              FULLACCPT = .false.
-            else
-              FULLREJCT = .false.
-            end if
+          if ( mwbg_qcIndicator(JI) /= 0 ) then
+            FULLACCPT = .false.
+          else
+            FULLREJCT = .false.
           end if
         end do
         if (FULLREJCT) then

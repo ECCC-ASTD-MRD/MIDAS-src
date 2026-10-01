@@ -348,6 +348,12 @@ contains
   ! tvs_setupSensorIndex
   !--------------------------------------------------------------------------
   subroutine tvs_setupSensorIndex(obsSpaceData)
+    !
+    ! :Purpose: Allocate and initialized the tvs_lsensor array that is needed
+    !           early on so that the channel offset can be removed/added before
+    !           any processing/filtering of radiance observations. This array
+    !           is the sensorIndex for each headerIndex.
+    !
     implicit none
 
     ! Arguments:
@@ -355,8 +361,7 @@ contains
 
     ! Locals:
     integer :: satelliteCode, instrumentCode, iplatform, isat, instrum
-    integer :: idatyp, sensorIndex
-    integer :: headerIndex
+    integer :: codtyp, sensorIndex, headerIndex
 
     if (tvs_nsensors == 0) return
 
@@ -371,10 +376,10 @@ contains
       headerIndex = obs_getHeaderIndex(obsSpaceData)
       if (headerIndex < 0) exit HEADER
 
-      idatyp = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
+      codtyp = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
 
-      if (.not. tvs_isIdBurpTovs(idatyp)) then
-        write(*,*) 'tvs_setupSensorIndex: warning unknown radiance codtyp present check NAMTOVSINST', idatyp
+      if (.not. tvs_isIdBurpTovs(codtyp)) then
+        write(*,*) 'tvs_setupSensorIndex: warning unknown radiance codtyp present check NAMTOVSINST', codtyp
         call rejectObs(obsSpaceData, headerIndex)
         cycle HEADER
       end if
@@ -428,9 +433,8 @@ contains
     type(struct_obs), intent(inout) :: obsSpaceData  ! obsSpaceData structure
 
     ! Locals:
-    integer :: idatyp, sensorIndex
-    integer :: channelNumber, nosensor, channelIndex
-    integer :: errorStatus
+    integer :: codtyp, sensorIndex, extensionIndex
+    integer :: channelNumber, channelIndex, errorStatus
     integer :: headerIndex, bodyIndex, taskIndex
     logical :: runObsOperatorWithClw
     logical :: runObsOperatorWithHydrometeors
@@ -440,9 +444,7 @@ contains
     character(len=300) :: filePrefix
     character(len=400) :: fileName
     character(len=512) :: fullNameWithPath1, fullNamewithPath2, path
-    logical :: fileExists
-    logical :: atmsStyle
-    integer :: extensionIndex
+    logical :: fileExists, atmsStyle
     integer, parameter :: nExtensions = 3
     character(len=4), parameter :: extensionList(nExtensions) = ['.bin', '.dat', '.nc ']
 
@@ -450,7 +452,6 @@ contains
 
     !  1. Determine the number of radiances to be assimilated.
     !      Construct a list of channels for each sensor.
-    !      Construct a list of sensor number for each profile
 
     write(*,*) 'tvs_setupAlloc: Starting'
 
@@ -472,41 +473,40 @@ contains
       headerIndex = obs_getHeaderIndex(obsSpaceData)
       if (headerIndex < 0) exit HEADER
 
-      idatyp = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
+      codtyp = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
 
-      if (.not. tvs_isIdBurpTovs(idatyp)) then
-        write(*,*) 'tvs_setupAlloc: warning unknown radiance codtyp present check NAMTOVSINST', idatyp
+      if (.not. tvs_isIdBurpTovs(codtyp)) then
+        write(*,*) 'tvs_setupAlloc: warning unknown radiance codtyp present check NAMTOVSINST', codtyp
         call rejectObs(obsSpaceData, headerIndex)
         cycle HEADER   ! Proceed to the next headerIndex
       end if
       tvs_headerEnd = headerIndex
 
       !    find sensor number for this obs.
-      nosensor = tvs_lsensor(headerIndex)
+      sensorIndex = tvs_lsensor(headerIndex)
 
       if (tvs_lsensor(headerIndex) > 0) then
-        sensorTotalNumberOfProfiles(nosensor) = sensorTotalNumberOfProfiles(nosensor) + 1
+        sensorTotalNumberOfProfiles(sensorIndex) = sensorTotalNumberOfProfiles(sensorIndex) + 1
       end if
 
-      ! Loop over all body indices (still in the 'TO' family)
       ! Set the body list & start at the beginning of the list
       call obs_set_current_body_list(obsSpaceData, headerIndex)
       BODY: do
         bodyIndex = obs_getBodyIndex(obsSpaceData)
         if (bodyIndex < 0) exit BODY
-        if (nosensor > 0) then
+        if (sensorIndex > 0) then
           if (obs_bodyElem_i(obsSpaceData,OBS_ASS,bodyIndex) == obs_assimilated) then
             call tvs_getChannelNumIndexFromPPP( obsSpaceData, headerIndex, bodyIndex, &
                                                 channelNumber, channelIndex )
             if (channelIndex == 0) then
-              tvs_nchan(nosensor) = tvs_nchan(nosensor) + 1
-              tvs_ichan(tvs_nchan(nosensor),nosensor) = channelNumber
+              tvs_nchan(sensorIndex) = tvs_nchan(sensorIndex) + 1
+              tvs_ichan(tvs_nchan(sensorIndex),sensorIndex) = channelNumber
             end if
 
             if (tvs_debug .and. mmpi_myid == 0 .and. &
-                 trim(tvs_instrumentName(nosensor)) == 'AMSUA') then
-              write(*,*) 'test channelNumber:', headerIndex, bodyIndex, nosensor, &
-                   tvs_satelliteName(nosensor), channelNumber, channelIndex
+                 trim(tvs_instrumentName(sensorIndex)) == 'AMSUA') then
+              write(*,*) 'test channelNumber:', headerIndex, bodyIndex, sensorIndex, &
+                   tvs_satelliteName(sensorIndex), channelNumber, channelIndex
             end if
           end if
         else
@@ -561,7 +561,8 @@ contains
     allocate(ichanMpiGlobal(tvs_maxNumberOfChannels,tvs_nsensors))
     do sensorIndex = 1, tvs_nsensors
       call tvs_getCommonChannelSet(tvs_ichan(:,sensorIndex),tvs_nchanMpiGlobal(sensorIndex), ichanMpiGlobal(:,sensorIndex))
-      write(*,*) 'sensorIndex,tvs_nchan(sensorIndex),tvs_nchanMpiGlobal(sensorIndex)', sensorIndex, tvs_nchan(sensorIndex),tvs_nchanMpiGlobal(sensorIndex)
+      write(*,*) 'sensorIndex, tvs_nchan(sensorIndex), tvs_nchanMpiGlobal(sensorIndex)',  &
+                  sensorIndex, tvs_nchan(sensorIndex), tvs_nchanMpiGlobal(sensorIndex)
     end do
     deallocate(ichanMpiGlobal)
 
@@ -1353,17 +1354,6 @@ contains
       write(*,*) 'tvs_sensorIndexFromInstSatNames: inst/sat name combination not found: ', &
            trim(instrumentNameLow), ' / ', trim(satelliteNameLow)
       write(*,*)
-      write(*,*) 'this is the full list that was searched: '
-      do sensorIndex = 1, tvs_nsensors
-        call up2low(tvs_instrumentName(sensorIndex),instrumentNameLow2)
-        call up2low(tvs_satelliteName(sensorIndex) ,satelliteNameLow2)
-
-        ! Remove '-' from satellite name
-        satelliteNameLow2 = utl_removeCharFromString(satelliteNameLow2,'-')
-
-        write(*,*) sensorIndex, instrumentNameLow2, satelliteNameLow2
-      end do
-      write(*,*)
     end if
 
   end function tvs_sensorIndexFromInstSatNames
@@ -1371,16 +1361,16 @@ contains
   !--------------------------------------------------------------------------
   !  tvs_getAllIdBurpTovs
   !--------------------------------------------------------------------------
-  subroutine tvs_getAllIdBurpTovs(idatypListSize, idatypList)
+  subroutine tvs_getAllIdBurpTovs(codtypListSize, codtypList)
     !
-    ! :Purpose: Function to return a list of all idatyp (a.k.a. codtyp) values
+    ! :Purpose: Function to return a list of all codtyp values
     !           for all possible radiance observations (according to the namelist)
     !
     implicit none
 
     ! Argument:
-    integer, intent(out) :: idatypListSize ! number of BUFR codtyp in the list
-    integer, intent(out) :: idatypList(:)  ! list of radiance BUFR codtyp
+    integer, intent(out) :: codtypListSize ! number of BUFR codtyp in the list
+    integer, intent(out) :: codtypList(:)  ! list of radiance BUFR codtyp
 
     ! Locals:
     logical, save :: firstCall=.true.
@@ -1392,10 +1382,10 @@ contains
     character(len=22) :: inst_names(ninst) ! List of instrument names for all radiance types
     namelist /namtovsinst/ inst_names
 
-    idatypList(:) = MPC_missingValue_int
+    codtypList(:) = MPC_missingValue_int
     if (tvs_nsensors == 0) then
       ! no tovs data will be read, therefore false
-      idatypListSize = 0
+      codtypListSize = 0
       return
     end if
 
@@ -1427,23 +1417,23 @@ contains
       firstCall = .false.
     end if
 
-    idatypList(1:ninst_tovs) = list_inst(1:ninst_tovs)
-    idatypListSize = ninst_tovs
+    codtypList(1:ninst_tovs) = list_inst(1:ninst_tovs)
+    codtypListSize = ninst_tovs
 
   end subroutine tvs_getAllIdBurpTovs
 
   !--------------------------------------------------------------------------
   !  tvs_isIdBurpTovs
   !--------------------------------------------------------------------------
-  logical function tvs_isIdBurpTovs(idatyp)
+  logical function tvs_isIdBurpTovs(codtyp)
     !
-    ! :Purpose: Function to check if the given idatyp (a.k.a. codtyp)
+    ! :Purpose: Function to check if the given codtyp
     !           corresponds to a radiance
     !
     implicit none
 
     ! Arguments:
-    integer, intent(in) :: idatyp  ! BUFR codtyp
+    integer, intent(in) :: codtyp  ! BUFR codtyp
 
     ! Locals:
     logical, save :: firstCall=.true.
@@ -1492,7 +1482,7 @@ contains
     tvs_isIdBurpTovs = .false.
 
     do instrumentIndex = 1, ninst_tovs
-      if (idatyp == list_inst(instrumentIndex)) then
+      if (codtyp == list_inst(instrumentIndex)) then
         tvs_isIdBurpTovs = .true.
         exit
       end if
@@ -1503,15 +1493,15 @@ contains
   !--------------------------------------------------------------------------
   !  tvs_isIdBurpHyperSpectral
   !--------------------------------------------------------------------------
-  logical function tvs_isIdBurpHyperSpectral(idatyp)
+  logical function tvs_isIdBurpHyperSpectral(codtyp)
     !
-    ! :Purpose: Function to check if the given idatyp (a.k.a. codtyp)
+    ! :Purpose: Function to check if the given codtyp
     !           corresponds to a hyper-spectral infrared radiance
     !
     implicit none
 
     ! Argument:
-    integer, intent(in) :: idatyp ! BUFR codtyp
+    integer, intent(in) :: codtyp ! BUFR codtyp
 
     ! Locals:
     logical, save :: firstCall=.true.
@@ -1560,7 +1550,7 @@ contains
     tvs_isIdBurpHyperSpectral = .false.
 
     do instrumentIndex = 1, ninst_hyper
-      if (idatyp == list_inst(instrumentIndex)) then
+      if (codtyp == list_inst(instrumentIndex)) then
         tvs_isIdBurpHyperSpectral = .true.
         exit
       end if
@@ -1571,14 +1561,14 @@ contains
   !--------------------------------------------------------------------------
   !  tvs_isIdBurpInst
   !--------------------------------------------------------------------------
-  logical function tvs_isIdBurpInst(idburp,cinst)
+  logical function tvs_isIdBurpInst(codtyp,cinst)
     !
-    ! :Purpose: function to check if the provided idburp (a.k.a. codtyp) corresponds to instrument cinst
+    ! :Purpose: function to check if the provided codtyp corresponds to instrument cinst
     !
     implicit none
 
     ! Arguments:
-    integer,          intent(in) :: idburp ! Input BURP codtyp
+    integer,          intent(in) :: codtyp ! Input BURP codtyp
     character(len=*), intent(in) :: cinst  ! Input instrument name
 
     if (tvs_nsensors == 0) then
@@ -1587,7 +1577,7 @@ contains
       return
     end if
 
-    tvs_isIdBurpInst = ( idburp == codtyp_get_codtyp(cinst) )
+    tvs_isIdBurpInst = ( codtyp == codtyp_get_codtyp(cinst) )
 
   end function tvs_isIdBurpInst
 
@@ -4519,9 +4509,7 @@ contains
     real(8) :: zavgnrm(0:tvs_maxChannelNumber,tvs_maxNumberOfSensors)
     real(pre_obsReal) :: zdtb, obsPRM
     integer :: nchanperline, startChannel, endChannel
-    integer :: count, incanjo
-    integer :: idatyp
-    integer :: channelNumber
+    integer :: count, incanjo, codtyp, channelNumber
     integer :: inobsch(0:tvs_maxChannelNumber, tvs_maxNumberOfSensors)
     integer :: lcanjo(tvs_maxChannelNumber)
     integer :: headerIndex, bodyIndex
@@ -4547,17 +4535,16 @@ contains
       ! 1.1  Extract general information for this observation point
       !      ------------------------------------------------------
 
-      ! process only radiance data to be assimilated?
-      idatyp = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
-      if (.not. tvs_isIdBurpTovs(idatyp)) then
-        write(*,*) 'tvs_printDetailledOmfStatistics: warning unknown radiance codtyp present check NAMTOVSINST', idatyp
+      ! process only radiance data
+      codtyp = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
+      if (.not. tvs_isIdBurpTovs(codtyp)) then
+        write(*,*) 'tvs_printDetailledOmfStatistics: warning unknown radiance codtyp present check NAMTOVSINST', codtyp
         cycle HEADER
       end if
 
       sensorIndex = tvs_lsensor(headerIndex)
 
       ! Set the body list
-      ! (& start at the beginning of the list)
       call obs_set_current_body_list(obsSpaceData, headerIndex)
       count = 0
       BODY: do

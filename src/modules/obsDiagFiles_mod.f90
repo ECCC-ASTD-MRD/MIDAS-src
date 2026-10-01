@@ -118,7 +118,7 @@ module obsDiagFiles_mod
 
     if (.not. lwritediagsql) return
 
-    ! Add channel offset for some radiances for the purpose of file output
+    ! Add channel offset again for radiances for the purpose of file output
     call tvs_removeAddChanOffset(obsdat,addOffset=.true.)
 
     ! ensure all mpi tasks have same list of common obs family names
@@ -179,7 +179,7 @@ module obsDiagFiles_mod
 
     end do
 
-    ! Remove again channel offset
+    ! Remove again channel offset for radiances for any subsequent processing
     call tvs_removeAddChanOffset(obsdat,addOffset=.false.)
 
   end subroutine diaf_writeAllSqlDiagFiles

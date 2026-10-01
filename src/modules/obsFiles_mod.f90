@@ -279,7 +279,7 @@ contains
       if (trim(obsFileMode) /= 'prepcma') call ovt_transformResiduals(obsSpaceData, obs_omp)
       if (trim(obsFileMode) /= 'prepcma') call obsu_updateSourceVariablesFlag(obsSpaceData)
 
-      ! Add channel offset again to radiance observations in obsSpaceData to allow file update
+      ! Add channel offset again to radiance observations to allow file update
       call tvs_removeAddChanOffset(obsSpaceData, addOffset=.true.)
 
       do fileIndex = 1, obsf_nfiles
@@ -354,7 +354,7 @@ contains
 
     call rti_tmg_stop(10)
 
-    ! Remove channel offset again to radiance observations in obsSpaceData for any subsequent processing
+    ! Remove channel offset again to radiance observations for any subsequent processing
     call tvs_removeAddChanOffset(obsSpaceData, addOffset=.false.)
 
   end subroutine obsf_writeFiles

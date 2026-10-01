@@ -542,7 +542,7 @@ contains
     ! Locals:
     real(8) :: predictor(NumPredictors)
     integer :: i, j, npred
-    integer :: headerIndex, idatyp
+    integer :: headerIndex, codtyp
     integer :: iSensor, iFov, iPredictor
     integer :: bodyIndex, jpred, chanIndx
     real(8), allocatable ::  temp_offset(:,:)
@@ -567,9 +567,9 @@ contains
         if (headerIndex < 0) exit HEADER
 
         ! process only radiance data to be assimilated?
-        idatyp = obs_headElem_i(obsSpaceData, OBS_ITY, headerIndex)
-        if (.not. tvs_isIdBurpTovs(idatyp)) then
-          write(*,*) 'bcs_computePredictorBiases: warning unknown radiance codtyp present check NAMTOVSINST', idatyp
+        codtyp = obs_headElem_i(obsSpaceData, OBS_ITY, headerIndex)
+        if (.not. tvs_isIdBurpTovs(codtyp)) then
+          write(*,*) 'bcs_computePredictorBiases: warning unknown radiance codtyp present check NAMTOVSINST', codtyp
           cycle HEADER
         end if
 
@@ -647,7 +647,7 @@ contains
     type(struct_columnData), intent(inout) :: columnTrlOnTrlLev
 
     ! Locals:
-    integer :: headerIndex, bodyIndex, idatyp
+    integer :: headerIndex, bodyIndex, codtyp
     integer :: iSensor, iPredictor, chanIndx
     integer :: iScan, iFov, jPred, numActivePredictors
     real(8) :: predictor(NumPredictors)
@@ -667,9 +667,9 @@ contains
       if (headerIndex < 0) exit HEADER
 
       ! process only radiance data to be assimilated?
-      idatyp = obs_headElem_i(obsSpaceData, OBS_ITY, headerIndex)
-      if (.not. tvs_isIdBurpTovs(idatyp)) then
-        write(*,*) 'bcs_calBias: warning unknown radiance codtyp present check NAMTOVSINST', idatyp
+      codtyp = obs_headElem_i(obsSpaceData, OBS_ITY, headerIndex)
+      if (.not. tvs_isIdBurpTovs(codtyp)) then
+        write(*,*) 'bcs_calBias: warning unknown radiance codtyp present check NAMTOVSINST', codtyp
         cycle HEADER
       end if
 
@@ -729,7 +729,7 @@ contains
     logical, optional, intent(in)    :: fromGenCoeff_opt
 
     ! Locals:
-    integer  :: headerIndex, bodyIndex, idatyp
+    integer  :: headerIndex, bodyIndex, codtyp
     integer  :: sensorIndex, iPredictor, chanIndx, codeTypeIndex, fileIndex, searchIndex
     integer  :: iScan, iFov, jPred, burpChanIndex
     integer  :: status
@@ -823,9 +823,9 @@ contains
       headerIndex = obs_getHeaderIndex(obsSpaceData)
       if (headerIndex < 0) exit HEADER
       ! process only radiance data to be assimilated?
-      idatyp = obs_headElem_i(obsSpaceData, OBS_ITY, headerIndex)
-      if (.not. tvs_isIdBurpTovs(idatyp)) then
-        write(*,*) 'bcs_dumpBiasToSqliteAfterThinning: warning unknown radiance codtyp present check NAMTOVSINST', idatyp
+      codtyp = obs_headElem_i(obsSpaceData, OBS_ITY, headerIndex)
+      if (.not. tvs_isIdBurpTovs(codtyp)) then
+        write(*,*) 'bcs_dumpBiasToSqliteAfterThinning: warning unknown radiance codtyp present check NAMTOVSINST', codtyp
         cycle HEADER
       end if
       fileIndex = fileIndexes(obs_headElem_i(obsSpaceData, OBS_IDF, headerIndex))
@@ -1296,7 +1296,7 @@ contains
     type(struct_columnData), intent(inout) :: columnTrlOnTrlLev
 
     ! Locals:
-    integer  :: headerIndex, bodyIndex, idatyp
+    integer  :: headerIndex, bodyIndex, codtyp
     integer  :: iSensor, iPredictor, chanIndx
     integer  :: iScan, iFov, jPred
     real(8)  :: predictor(NumPredictors)
@@ -1335,9 +1335,9 @@ contains
       if (headerIndex < 0) exit HEADER
 
       ! process only radiance data to be assimilated?
-      idatyp = obs_headElem_i(obsSpaceData, OBS_ITY, headerIndex)
-      if (.not. tvs_isIdBurpTovs(idatyp)) then
-        write(*,*) 'bcs_calBias_tl: warning unknown radiance codtyp present check NAMTOVSINST', idatyp
+      codtyp = obs_headElem_i(obsSpaceData, OBS_ITY, headerIndex)
+      if (.not. tvs_isIdBurpTovs(codtyp)) then
+        write(*,*) 'bcs_calBias_tl: warning unknown radiance codtyp present check NAMTOVSINST', codtyp
         cycle HEADER
       end if
 
@@ -1395,7 +1395,7 @@ contains
     type(struct_obs),        intent(inout) :: obsSpaceData
 
     ! Locals:
-    integer :: headerIndex, idatyp, channelIndex, bodyIndex
+    integer :: headerIndex, codtyp, channelIndex, bodyIndex
     integer :: channelNumber
     integer :: sensorIndex, bcifChannelIndex, maxChans
     real(8)  :: height1, height2
@@ -1425,9 +1425,9 @@ contains
     HEADER: do
       headerIndex = obs_getHeaderIndex(obsSpaceData)
       if (headerIndex < 0) exit HEADER
-      idatyp = obs_headElem_i(obsSpaceData, OBS_ITY, headerIndex)
-      if (.not.  tvs_isIdBurpTovs(idatyp)) then
-        write(*,*) 'bcs_getTrialPredictors: warning unknown radiance codtyp present check NAMTOVSINST', idatyp
+      codtyp = obs_headElem_i(obsSpaceData, OBS_ITY, headerIndex)
+      if (.not.  tvs_isIdBurpTovs(codtyp)) then
+        write(*,*) 'bcs_getTrialPredictors: warning unknown radiance codtyp present check NAMTOVSINST', codtyp
         cycle HEADER
       end if
 
@@ -1812,7 +1812,7 @@ contains
     type(struct_obs), intent(inout) :: obsSpaceData
 
     ! Locals:
-    integer  :: headerIndex, bodyIndex, idatyp
+    integer  :: headerIndex, bodyIndex, codtyp
     integer  :: iSensor, iChannel, iPredictor, chanIndx
     integer  :: iScan, iFOV, jPred
     real(8)  :: predictor(NumPredictors)
@@ -1852,9 +1852,9 @@ contains
     HEADER: do
       headerIndex = obs_getHeaderIndex(obsSpaceData)
       if (headerIndex < 0) exit HEADER
-      idatyp = obs_headElem_i(obsSpaceData, OBS_ITY, headerIndex)
-      if (.not.  tvs_isIdBurpTovs(idatyp)) then
-        write(*,*) 'bcs_calcBias_ad: warning unknown radiance codtyp present check NAMTOVSINST', idatyp
+      codtyp = obs_headElem_i(obsSpaceData, OBS_ITY, headerIndex)
+      if (.not.  tvs_isIdBurpTovs(codtyp)) then
+        write(*,*) 'bcs_calcBias_ad: warning unknown radiance codtyp present check NAMTOVSINST', codtyp
         cycle HEADER
       end if
 
@@ -2754,7 +2754,7 @@ contains
     logical, optional, intent(in)    :: lmodify_obserror_opt
 
     ! Locals:
-    integer :: headerIndex, idatyp, nobs, bodyIndex, stepIndex
+    integer :: headerIndex, codtyp, nobs, bodyIndex, stepIndex
     logical :: lmodify_obserror
     real(8) :: sigmaObs
     type(struct_gsv)      :: stateVector_mask, stateVector_mask_4d
@@ -2793,9 +2793,9 @@ contains
         if (headerIndex < 0) exit HEADER
 
         ! process only radiance data to be assimilated?
-        idatyp = obs_headElem_i(obsSpaceData, OBS_ITY, headerIndex)
-        if (.not. tvs_isIdBurpTovs(idatyp)) then
-          write(*,*) 'bcs_getRadiosondeWeight: warning unknown radiance codtyp present check NAMTOVSINST', idatyp
+        codtyp = obs_headElem_i(obsSpaceData, OBS_ITY, headerIndex)
+        if (.not. tvs_isIdBurpTovs(codtyp)) then
+          write(*,*) 'bcs_getRadiosondeWeight: warning unknown radiance codtyp present check NAMTOVSINST', codtyp
           cycle HEADER
         end if
 
@@ -2842,7 +2842,7 @@ contains
     ! Locals:
     integer    :: iSensor, iChannel, npred, nchans, nscan, ndim, ndimmax
     integer    :: sensorIndex, iPred1, jPred1
-    integer    :: headerIndex, idatyp, nPredMax, iFov, iScan, idim
+    integer    :: headerIndex, codtyp, nPredMax, iFov, iScan, idim
     integer    :: bodyIndex, chanIndx, predstart, ntot
     real(8)    :: OmF, sigmaObs, lambda, norm
     real(8)    :: predictor(NumPredictors)
@@ -2901,9 +2901,9 @@ contains
         if (headerIndex < 0) exit HEADER1
 
         ! process only radiance data to be assimilated?
-        idatyp = obs_headElem_i(obsSpaceData, OBS_ITY, headerIndex)
-        if (.not. tvs_isIdBurpTovs(idatyp)) then
-          write(*,*) 'bcs_do_regression: warning unknown radiance codtyp present check NAMTOVSINST', idatyp
+        codtyp = obs_headElem_i(obsSpaceData, OBS_ITY, headerIndex)
+        if (.not. tvs_isIdBurpTovs(codtyp)) then
+          write(*,*) 'bcs_do_regression: warning unknown radiance codtyp present check NAMTOVSINST', codtyp
           cycle HEADER1
         end if
 
@@ -2961,9 +2961,9 @@ contains
         if (headerIndex < 0) exit HEADER2
 
         ! process only radiance data to be assimilated?
-        idatyp = obs_headElem_i(obsSpaceData, OBS_ITY, headerIndex)
-        if (.not. tvs_isIdBurpTovs(idatyp)) then
-          write(*,*) 'bcs_do_regression: warning unknown radiance codtyp present check NAMTOVSINST', idatyp
+        codtyp = obs_headElem_i(obsSpaceData, OBS_ITY, headerIndex)
+        if (.not. tvs_isIdBurpTovs(codtyp)) then
+          write(*,*) 'bcs_do_regression: warning unknown radiance codtyp present check NAMTOVSINST', codtyp
           cycle HEADER2
         end if
 
@@ -3114,7 +3114,7 @@ contains
 
     ! Locals:
     integer :: sensorIndex, headerIndex, bodyIndex, channelIndex, predictorIndex,predictorIndex2,nchans
-    integer :: idatyp, iSensor, chanIndx, ierr
+    integer :: codtyp, iSensor, chanIndx, ierr
     real(8):: OmF
     real(8), allocatable :: OmFBias(:), Matrix(:,:,:), PredBias(:,:)
     integer, allocatable :: tcount(:), countMpiGlobal(:)
@@ -3147,9 +3147,9 @@ contains
         headerIndex = obs_getHeaderIndex(obsSpaceData)
         if (headerIndex < 0) exit HEADER1
         ! process only radiance data to be assimilated?
-        idatyp = obs_headElem_i(obsSpaceData, OBS_ITY, headerIndex)
-        if (.not. tvs_isIdBurpTovs(idatyp)) then
-          write(*,*) 'bcs_outputCvOmPPred: warning unknown radiance codtyp present check NAMTOVSINST', idatyp
+        codtyp = obs_headElem_i(obsSpaceData, OBS_ITY, headerIndex)
+        if (.not. tvs_isIdBurpTovs(codtyp)) then
+          write(*,*) 'bcs_outputCvOmPPred: warning unknown radiance codtyp present check NAMTOVSINST', codtyp
           cycle HEADER1
         end if
         iSensor = tvs_lsensor(headerIndex)
@@ -3204,9 +3204,9 @@ contains
         if (headerIndex < 0) exit HEADER2
 
         ! process only radiance data to be assimilated?
-        idatyp = obs_headElem_i(obsSpaceData, OBS_ITY, headerIndex)
-        if (.not. tvs_isIdBurpTovs(idatyp)) then
-          write(*,*) 'bcs_outputCvOmPPred: warning unknown radiance codtyp present check NAMTOVSINST', idatyp
+        codtyp = obs_headElem_i(obsSpaceData, OBS_ITY, headerIndex)
+        if (.not. tvs_isIdBurpTovs(codtyp)) then
+          write(*,*) 'bcs_outputCvOmPPred: warning unknown radiance codtyp present check NAMTOVSINST', codtyp
           cycle HEADER2
         end if
 
