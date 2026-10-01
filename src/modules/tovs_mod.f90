@@ -405,7 +405,8 @@ contains
       end do
 
       if (tvs_lsensor(headerIndex) == -1) then
-        write(*,*) ' tvs_setupSensorIndex: Warning Invalid Sensor ', iplatform, isat, instrum, ' skipping ...'
+        write(*,*) ' tvs_setupSensorIndex: Warning Invalid Sensor ', &
+             iplatform, isat, instrum, instrumentCode, ' skipping ...'
       end if
 
     end do HEADER
@@ -1094,6 +1095,9 @@ contains
       if (headerIndex < 0) exit HEADER
 
       sensorIndex = tvs_lsensor(headerIndex)
+      if (sensorIndex <= 0) then
+        call rti_abort('tvs_removeAddChanOffset: tvs_lsensor not initialized for a radiance observation')
+      end if
       bodyIndexBeg = obs_headElem_i(obsSpaceData,OBS_RLN,headerIndex)
       bodyIndexEnd = obs_headElem_i(obsSpaceData,OBS_NLV,headerIndex) + bodyIndexBeg - 1
 
