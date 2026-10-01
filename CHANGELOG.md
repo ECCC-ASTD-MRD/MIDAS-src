@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Changed
 
+ * Update RMNLib to `20.1.0-b9` (#1215 and !1143)
  * Move compressibility calculation to `physicsFunctions_mod` and new module `multiDual_mod` (#993 and !1136)
  * Remove duplicated Gaspari-Cohn function implementations (#1189 and !1135)
  * Modify method for managing configurations of `globalSpectralTransform_mod` (#1190 and !1132)
