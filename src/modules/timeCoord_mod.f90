@@ -651,7 +651,7 @@ contains
 
     ! Locals:
     character(len=8) :: yyyymmdd
-    integer          :: mode, ierr, prntdate(2)
+    integer          :: mode, ierr, dateStamp4newdate, prntdate(2)
     logical          :: verbose
 
     if (present(verbose_opt)) then
@@ -661,7 +661,8 @@ contains
     end if
 
     mode = -3 ! stamp to printable
-    ierr = newdate(dateStamp, prntdate, printableTime, mode)
+    dateStamp4newdate = dateStamp
+    ierr = newdate(dateStamp4newdate, prntdate, printableTime, mode)
     if ( ierr < 0 ) then
       call rti_abort('tim_dateStampToYYYYMMDDHHPrintable: Invalid datestamp when calling ''newdate'' with mode=-3: ' // trim(utl_str(datestamp)))
     end if
@@ -783,13 +784,14 @@ contains
     integer :: currentDateStamp ! datetimestamp in CMC format computed from 'date' and 'time'
 
     ! Locals:
-    integer :: mode, ierr
+    integer :: mode, time4newdate, ierr
     integer :: date_array(2)
 
     date_array(:) = date
 
     mode = 3
-    ierr = newdate(currentDateStamp, date_array, time, mode)
+    time4newdate = time
+    ierr = newdate(currentDateStamp, date_array, time4newdate, mode)
     if ( ierr < 0 ) then
       call rti_abort('tim_yyyymmddhhToDatestampWithDateTime: Invalid datestamp when calling ''newdate'' with mode=3: ' // trim(utl_str(currentDateStamp)))
     end if
