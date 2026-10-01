@@ -46,14 +46,14 @@
    NLISTFLG(2)=4,
    NLISTFLG(3)=5,
    list_topoFilt(1) = 'SF'
-   list_topoFilt(2) = 'UA'	
+   list_topoFilt(2) = 'UA'
    list_topoFilt(3) = 'AI'
    list_topoFilt(4) = 'SW'
    list_topoFilt(5) = 'PR'
    list_topoFilt(6) = 'TO'
    RLIMLVHU=70.D0,
 /
- &NAMTOV   
+ &NAMTOV
    CSATID(1)        = 'AQUA',
    CINSTRUMENTID(1) = 'AIRS',
    CSATID(2)        = 'METOP-2',
@@ -114,6 +114,12 @@
    CINSTRUMENTID(29) = 'CRIS',
    CSATID(30)        = 'HMWARI-8',
    CINSTRUMENTID(30) = 'AHI',
+   CSATID(31)        = 'METOP-3',
+   CINSTRUMENTID(31) = 'AMSUA',
+   CSATID(32)        = 'METOP-3',
+   CINSTRUMENTID(32) = 'MHS',
+   CSATID(33)        = 'NOAA20',
+   CINSTRUMENTID(33) = 'ATMS',
    LDBGTOV    = .FALSE.,
    CRTMODL    = 'RTTOV',
 /

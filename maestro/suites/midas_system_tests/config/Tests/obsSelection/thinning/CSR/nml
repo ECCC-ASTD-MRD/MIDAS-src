@@ -39,7 +39,7 @@
    NMXOBS =200000,
    NDATAMX=2000000,
 /
- &NAMTOV   
+ &NAMTOV
    CSATID(1)        = 'AQUA',
    CINSTRUMENTID(1) = 'AIRS',
    CSATID(2)        = 'METOP-2',
@@ -100,6 +100,12 @@
    CINSTRUMENTID(29) = 'CRIS',
    CSATID(30)        = 'HMWARI-8',
    CINSTRUMENTID(30) = 'AHI',
+   CSATID(31)        = 'GOES16',
+   CINSTRUMENTID(31) = 'ABI',
+   CSATID(32)        = 'MSG4',
+   CINSTRUMENTID(32) = 'SEVIRI',
+   CSATID(33)        = 'MSG1',
+   CINSTRUMENTID(33) = 'SEVIRI',
    LDBGTOV    = .FALSE.,
    CRTMODL    = 'RTTOV',
 /
