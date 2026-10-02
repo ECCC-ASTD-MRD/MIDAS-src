@@ -2609,6 +2609,7 @@ contains
      else if (columnIndex >= NBDY_REAL_BEG .and. columnIndex <= NBDY_REAL_END) then
        dataType = 'real'
      else
+       write(*,*) 'Column index: ', columnIndex
        call obs_abort('obs_columnDataType: invalid value of column index')
      end if
 

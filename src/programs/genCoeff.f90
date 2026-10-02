@@ -190,8 +190,7 @@ program midas_genCoeff
   ! output O-F statistics befor bias correction
   call bcs_computeResidualsStatistics(obsSpaceData,"_raw")
 
-  call diaf_writeAllSqlDiagFiles(obsSpaceData, "SFC", onlyAssimObs=.false., &
-      addFSOdiag=.false.,addFSRdiag=.false.)
+  call diaf_writeAllSqlDiagFiles(obsSpaceData, "SFC")
 
   ! fill OBS_BCOR with computed bias correction
   call bcs_calcBias(obsSpaceData,columnTrlOnAnlIncLev)
