@@ -1097,7 +1097,8 @@ contains
 
       sensorIndex = tvs_lsensor(headerIndex)
       if (sensorIndex <= 0) then
-        call rti_abort('tvs_removeAddChanOffset: tvs_lsensor not initialized for a radiance observation')
+        ! Skip observations that are not defined in tvs_lsensor
+        cycle HEADER
       end if
       bodyIndexBeg = obs_headElem_i(obsSpaceData,OBS_RLN,headerIndex)
       bodyIndexEnd = obs_headElem_i(obsSpaceData,OBS_NLV,headerIndex) + bodyIndexBeg - 1

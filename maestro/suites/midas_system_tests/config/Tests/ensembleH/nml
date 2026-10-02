@@ -114,12 +114,6 @@
    CINSTRUMENTID(29) = 'CRIS',
    CSATID(30)        = 'HMWARI-8',
    CINSTRUMENTID(30) = 'AHI',
-   CSATID(31)        = 'METOP-3',
-   CINSTRUMENTID(31) = 'AMSUA',
-   CSATID(32)        = 'METOP-3',
-   CINSTRUMENTID(32) = 'MHS',
-   CSATID(33)        = 'NOAA20',
-   CINSTRUMENTID(33) = 'ATMS',
    LDBGTOV    = .FALSE.,
    CRTMODL    = 'RTTOV',
 /
