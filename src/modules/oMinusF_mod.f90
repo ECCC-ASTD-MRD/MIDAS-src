@@ -105,15 +105,15 @@ module oMinusF_mod
 
       !- 1.8 Set the horizontal domain
       if ( addHBHT ) then
-        call hco_SetupFromFile(hco_anl, './analysisgrid', 'ANALYSIS') ! IN
+        call hco_SetupFromFile(hco_anl, './analysisgrid', 'ANALYSIS')
         if ( hco_anl % global ) then
           hco_core => hco_anl
         else
           !- Iniatilized the core (Non-Exteded) analysis grid
-          call hco_SetupFromFile( hco_core, './analysisgrid', 'COREGRID') ! IN
+          call hco_SetupFromFile( hco_core, './analysisgrid', 'COREGRID')
         end if
       else
-        call hco_SetupFromFile(hco_anl, trim(trialFileName), ' ') ! IN
+        call hco_SetupFromFile(hco_anl, trim(trialFileName), ' ')
         hco_core => hco_anl
       end if
 
@@ -125,7 +125,7 @@ module oMinusF_mod
       end if
 
       !- 1.10 Setup and read observations
-      call inn_setupObs(obsSpaceData, hco_anl, obsColumnMode, obsMpiStrategy,trim(midasMode))!IN
+      call inn_setupObs(obsSpaceData, hco_anl, obsColumnMode, obsMpiStrategy, trim(midasMode))
 
       ! Apply optional bias corrections when namelist logicals {fam}BiasActive are TRUE
       ! (Only reverse existing corrections when namelist logicals {fam}RevOnly are TRUE)
@@ -277,12 +277,12 @@ module oMinusF_mod
 
       !- 1.8 Set the horizontal domain
       if ( addHBHT ) then
-        call hco_SetupFromFile(hco_anl, './analysisgrid', 'ANALYSIS') ! IN
+        call hco_SetupFromFile(hco_anl, './analysisgrid', 'ANALYSIS')
         if ( hco_anl % global ) then
           hco_core => hco_anl
         else
           !- Iniatilized the core (Non-Exteded) analysis grid
-          call hco_SetupFromFile( hco_core, './analysisgrid', 'COREGRID') ! IN
+          call hco_SetupFromFile( hco_core, './analysisgrid', 'COREGRID')
         end if
       else
         hco_core => hco_ens
@@ -296,7 +296,7 @@ module oMinusF_mod
       end if
 
       !- 1.10 Setup and read observations
-      call inn_setupObs(obsSpaceData, hco_core, obsColumnMode, obsMpiStrategy, trim(midasMode)) !IN
+      call inn_setupObs(obsSpaceData, hco_core, obsColumnMode, obsMpiStrategy, trim(midasMode))
 
       ! Apply optional bias corrections when namelist logicals {fam}BiasActive are TRUE
       ! (Only reverse existing corrections when namelist logicals {fam}RevOnly are TRUE)

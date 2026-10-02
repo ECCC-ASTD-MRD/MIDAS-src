@@ -526,7 +526,7 @@ contains
     if ( filterObsAndInitOer .and. callFiltTopo ) then
       call filt_topo(columnTrlOnTrlLev,obsSpaceData,beSilent)
     else
-      if ( mmpi_myid == 0 .and. .not. beSilent ) write(*,*) 'inn_computeInnovation: skip filt_topo'
+      call msg('inn_computeInnovation', 'skip filt_gpsro', verb_opt=.not.beSilent, mpiAll_opt=.false.)
     end if
 
     ! Remove surface station wind observations
@@ -534,7 +534,7 @@ contains
       if ( filterObsAndInitOer ) then
         call filt_surfaceWind(obsSpaceData, beSilent)
       else
-        if ( mmpi_myid == 0 .and. .not. beSilent ) write(*,*) 'inn_computeInnovation: skip filt_surfaceWind'
+         call msg('inn_computeInnovation', 'skip filt_surfaceWind', verb_opt=.not.beSilent, mpiAll_opt=.false.)
       end if
     end if
 
