@@ -928,9 +928,8 @@ contains
       obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
       obsTb = obs_bodyElem_r(obsSpaceData, OBS_VAR, bodyIndex)
 
-      ! NOTE: the use of tvs_channelOffset is there to reproduce a bug in the original code
       if (obsChanNum >= 1 .and. &
-          obsChanNum + tvs_channelOffset(sensorIndex) <= actualNumChannel) then
+          obsChanNum <= actualNumChannel) then
 
         if (.not. utl_isEqual(obsTb, mwbg_realMissing) .and. &
             (obsTb < mwbg_grossValMinThresh(obsChanNum) .or. &
