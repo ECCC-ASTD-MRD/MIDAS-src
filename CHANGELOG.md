@@ -379,6 +379,12 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
  * Fixed directory creation bug in midas.launch (#860 and !767)
  * Introduced some missing `deallocates` to reduce memory usage of 4D-EnVar (#845 and !759)
 
+## [3.10.6]
+
+### Added
+
+ * Add OSCAT-3 scatterometer for the upper-air analysis (#1211 and !1138)
+
 ## [3.10.5]
 
 ### Added
