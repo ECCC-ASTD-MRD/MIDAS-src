@@ -8,6 +8,24 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Added
 
+ * (Nothing yet)
+
+### Changed
+
+ * (Nothing yet)
+
+### Fixed
+
+ * (Nothing yet)
+
+### Removed
+
+ * (Nothing yet)
+
+## [4.2.2]
+
+### Added
+
  * Add default QI for GOES19 AMV (#1208 and !1133)
  * Enable AMSU-A observations in SQLite file format in `midas-obsSelection` through a new `BgckAmsua_sqlite` unit test (#1205 and !1134)
  * Allow additional obs file names and families to be defined through namelist (#1197 and !1125)
@@ -18,10 +36,6 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
  * Move compressibility calculation to `physicsFunctions_mod` and new module `multiDual_mod` (#993 and !1136)
  * Remove duplicated Gaspari-Cohn function implementations (#1189 and !1135)
  * Modify method for managing configurations of `globalSpectralTransform_mod` (#1190 and !1132)
-
-### Fixed
-
- * (Nothing yet)
 
 ### Removed
 
