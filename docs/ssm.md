@@ -44,6 +44,14 @@ by replacing `[Unreleased]` by the version name and reintroduce the
 on the commit 6136c4241b5016f5241bf868f73a10d2b84d3504 which did this
 change for version `v_3.6.6`.
 
+Mind that you need to link the new section by adding a markdown reference
+at the end of the CHANGELOG and update the `[Unreleased]` reference as well,
+such as for `v_3.6.6`:
+```md
+[Unreleased]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.6.6...main
+[3.6.6]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.6.5...v_3.6.6
+```
+
 Once this changelog is done, commit with the command
 ```bash
 git add -v CHANGELOG.md

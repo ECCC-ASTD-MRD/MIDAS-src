@@ -1764,7 +1764,8 @@ network.
 Some other `v_2.2.*` subsequent versions have been published but we
 are not documenting them here.
 
-[Unreleased]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.2.1...main
+[Unreleased]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.2.2...main
+[4.2.2]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.2.1...v_4.2.2
 [4.2.1]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.2.0...v_4.2.1
 [4.2.0]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.1.7...v_4.2.0
 [4.1.7]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.1.6...v_4.1.7
