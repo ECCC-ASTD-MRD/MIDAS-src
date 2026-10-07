@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Added
 
- * (Nothing yet)
+ * Add a section describing the cascade process to propagate changes between release branches (#1218 and !1146).
 
 ### Changed
 
