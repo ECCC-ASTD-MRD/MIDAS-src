@@ -499,8 +499,8 @@ contains
     implicit none
 
     ! Locals:
-    type(struct_obsFilenameFamily)             :: arrayFilenameFamily(maxNumObsfiles)
-    type(struct_obsFilenameFamily)             :: appendFilenameFamily(maxNumAppendObsfiles)
+    type(struct_obsFilenameFamily)    :: arrayFilenameFamily(maxNumObsfiles)
+    type(struct_obsFilenameFamily)    :: appendFilenameFamily(maxNumAppendObsfiles)
     character(len=4)                  :: myIdxStr, myIdyStr
     character(len=256)                :: obsDirectory
     character(len=maxLengthFilename)  :: fileName, baseFileName  ! the length should be more than
@@ -793,7 +793,7 @@ contains
                mpiAll_opt=.false.)
     else
       ! count the number of elements
-      do fileIndex = 1, maxNumObsfiles
+      do fileIndex = 1, maxNumAppendObsfiles
         if (appendFilenameFamily(fileIndex)%basename /= '') then
           numToAppend = numToAppend + 1
         else

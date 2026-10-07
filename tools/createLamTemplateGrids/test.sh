@@ -12,8 +12,8 @@ referenceFile=${3:-${CREATELAMGRIDS_UNITTEST_DATABASE}/analysisgrid}
 
 echo "Testing program '${createLAMgrids_PGM}'"
 
-. r.load.dot eccc/mrd/rpn/utils/20260401-beta
-. r.load.dot rpn/code-tools/20251217/env/inteloneapi-2025.1.0
+. r.load.dot eccc/mrd/rpn/utils/20260922-beta
+. r.load.dot rpn/code-tools/20260916/env/inteloneapi-2025.1.0
 . ssmuse-sh -d main/opt/hdf5-netcdf4/parallel/intelmpi-2025.1.0/alllib/inteloneapi-2025.1.0/01
 
 ${createLAMgrids_PGM} ${inputFile} -grd_ext_x 280 -grd_ext_y 280
