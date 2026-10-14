@@ -161,6 +161,6 @@
  &NAMOER
   readOldSymmetricObsErrFile = .false.,
 /
- &NAMWRITEDIAG
+ &NAMOBSWRITE
   writeObsDb = .true.
 /
