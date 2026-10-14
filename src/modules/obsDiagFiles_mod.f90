@@ -221,7 +221,7 @@ module obsDiagFiles_mod
     integer                        :: numHeaders
     integer                        :: numberUpdateBodyItems, numberUpdateHeaderItems
     integer                        :: numberNonDuplicateBody, numberNonDuplicateHeader
-    integer                        :: updateBodyList(maxNumberUpdate-numberBodyDefault)
+    integer                        :: updateBodyList(maxNumberUpdate+numberBodyDefault)
     integer                        :: updateHeaderList(maxNumberUpdate+numberHeaderDefault)
     integer                        :: dbDataInt, dbHeaderInt, scaleFactorInt
     real(4)                        :: dbDataReal, dbHeaderReal, scaleFactorReal
@@ -462,10 +462,12 @@ module obsDiagFiles_mod
     insertDataQuery = trim(insertDataQuery) // ');'
 
     ! Create Header table in db file
+    if (mmpi_myid == 0) write(*,*) 'diaf_writeSqlDiagFile: create header query --->  ', insertHeaderQuery
     call fSQL_do_many(db, createHeaderQuery, stat)
     call sqlu_handleError(stat, 'diaf_writeSqlDiagFile: fSQL_do_many with query: '//trim(createHeaderQuery))
 
     ! Create body table in db file
+    if (mmpi_myid == 0) write(*,*) 'diaf_writeSqlDiagFile: create body query --->  ', createBodyQuery
     call fSQL_do_many(db, createBodyQuery, stat)
     call sqlu_handleError(stat, 'diaf_writeSqlDiagFile: fSQL_do_many with query: '//trim(createBodyQuery))
 
@@ -473,12 +475,13 @@ module obsDiagFiles_mod
     if ( present(ensObs_opt) ) then
       ! Create
       queryCreateEnsObs = 'create table ensobs (id_data integer, id_obs integer, id_member integer, obstrl real, obsanl real);'
+      if (mmpi_myid == 0) write(*,*) 'diaf_writeSqlDiagFile: create ensobs query --->  ', queryCreateEnsObs
       call fSQL_do_many(db, queryCreateEnsObs, stat)
       call sqlu_handleError(stat, 'diaf_writeSqlDiagFile: fSQL_do_many with query: '//trim(queryCreateEnsObs))
     end if
 
     ! Insert into header table
-    write(*,*) 'diaf_writeSqlDiagFile: insert header query --->  ', insertHeaderQuery
+    if (mmpi_myid == 0) write(*,*) 'diaf_writeSqlDiagFile: insert header query --->  ', insertHeaderQuery
     call fSQL_do_many(db, 'PRAGMA  synchronous = OFF; PRAGMA journal_mode = OFF;')
     call fSQL_prepare(db, insertHeaderQuery , stmt, stat)
     call sqlu_handleError(stat, 'fSQL_prepare : ')
@@ -567,7 +570,7 @@ module obsDiagFiles_mod
     call fSQL_commit(db)
 
     ! Insert into data table
-    write(*,*) 'diaf_writeSqlDiagFile: insert data query --->  ', insertDataQuery
+    if (mmpi_myid == 0) write(*,*) 'diaf_writeSqlDiagFile: insert data query --->  ', insertDataQuery
     call fSQL_do_many(db, 'PRAGMA  synchronous = OFF; PRAGMA journal_mode = OFF;')
     call fSQL_prepare(db, insertDataQuery , stmt, stat)
     call sqlu_handleError(stat, 'fSQL_prepare : ')
@@ -699,7 +702,7 @@ module obsDiagFiles_mod
       end if
 
       insertEnsQuery = 'insert into ensobs (id_data, id_obs, id_member, obstrl, obsanl) values(?,?,?,?,?);'
-      write(*,*) 'diaf_writeSqlDiagFile: Insert query EnsObs   = ', trim(insertEnsQuery)
+      if (mmpi_myid == 0)  write(*,*) 'diaf_writeSqlDiagFile: Insert query EnsObs   = ', trim(insertEnsQuery)
       call fSQL_do_many(db, 'PRAGMA  synchronous = OFF; PRAGMA journal_mode = OFF;')
       call fSQL_prepare(db, insertEnsQuery , stmt, stat)
       call sqlu_handleError(stat, 'fSQL_prepare : ')
