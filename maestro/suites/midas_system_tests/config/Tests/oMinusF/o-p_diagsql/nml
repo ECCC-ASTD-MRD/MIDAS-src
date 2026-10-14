@@ -159,4 +159,7 @@
 /
  &NAMWRITEDIAG
   lwritediagsql=.TRUE.
+  itemUpdateDiagBodyList(1)='HPHT',
+  itemUpdateDiagBodyList(2)='OER',
+  itemUpdateDiagHeaderList(1)='ALT'
 /

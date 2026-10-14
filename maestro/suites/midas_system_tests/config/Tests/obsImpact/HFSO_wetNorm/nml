@@ -242,5 +242,7 @@
 /
 &NAMWRITEDIAG
   lwritediagsql=.TRUE.
-  addFSOdiag=.TRUE.
+  itemUpdateDiagBodyList(1)='HPHT',
+  itemUpdateDiagBodyList(2)='OER',
+  itemUpdateDiagBodyList(3)='FSO',
 /
