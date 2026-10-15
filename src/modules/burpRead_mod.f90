@@ -4116,9 +4116,10 @@ contains
     integer                :: btyp10, btyp, bfam, error
     integer                :: btyp10des, btyp10inf, btyp10obs, btyp10flg, btyp10omp
     integer                :: nb_rpts, ref_rpt, ref_blk, count
-    integer, allocatable   :: address(:), goodprof(:)
+    integer, allocatable   :: address(:)
+    logical, allocatable   :: goodprof(:)
     logical, allocatable   :: reportsToUpdate(:)
-    real(8), allocatable   :: btobs(:,:)
+    real(4)                :: btobs
     real(8)                :: emisfc
     integer                :: nbele,nvale,nte
     integer, allocatable   :: glbflag(:)
@@ -4132,7 +4133,7 @@ contains
     integer                :: flag_passage1,flag_passage2,flag_passage3
     integer                :: flag_passage4,flag_passage5
     integer                :: idatyp, val
-    real                   :: valBurpMissing_r4, val_r4
+    real                   :: val_r4
     character(len=9)       :: station_id
     
     write(*,*) '----------------------------------------------------------'
@@ -4148,11 +4149,9 @@ contains
     flag_passage5 = 0
     
     opt_missing = 'MISSING'
-    valBurpMissing_r4 = -7777.77
-
-    call BURP_Set_Options(                       &                
-         REAL_OPTNAME       = opt_missing,       &
-         REAL_OPTNAME_VALUE = valBurpMissing_r4, &
+    call BURP_Set_Options(                         &                
+         REAL_OPTNAME       = opt_missing,         &
+         REAL_OPTNAME_VALUE = MPC_missingValue_R4, &
          iostat             = error )
     call handle_error(error, "brpr_addCloudParametersandEmissivity: BURP_Set_Options")
 
@@ -4288,21 +4287,20 @@ contains
           btyp10obs = 291
            
           if ( btyp10 == btyp10obs .and. bfam == 0 ) then
-            allocate(goodprof(nte), btobs(nvale,nte))
+            allocate(goodprof(nte))
 
-            goodprof(:) = 0
-            btobs(:,:)  = 0.
+            goodprof(:) = .false.
 
             ind012163  = BURP_Find_Element(inputBlock, ELEMENT=012163)
             if (ind012163 == -1) call handle_error(ind012163, "brpr_addCloudParametersandEmissivity: cannot find element 12163 in inputBlock")
 
             do tIndex=1,nte
               do valIndex=1,nvale
-                btobs(valIndex,tIndex) = BURP_Get_Rval(inputBlock, &
-                     NELE_IND = ind012163,                         &
-                     NVAL_IND = valIndex,                          &
-                     NT_IND   = tIndex )
-                if ( btobs(valIndex,tIndex) > 0. ) goodprof(tIndex) = 1
+                btobs = BURP_Get_Rval(inputBlock, &
+                      NELE_IND = ind012163,       &
+                      NVAL_IND = valIndex,        &
+                      NT_IND   = tIndex )
+                if ( btobs /= MPC_missingValue_R4 ) goodprof(tIndex) = .true.
               end do
             end do
             
@@ -4367,7 +4365,7 @@ contains
             end do
 
             do tIndex = 1, nte
-              if (goodprof(tIndex)/= 1) glbflag(tIndex) = ibset(glbflag(tIndex),6)            
+              if (.not. goodprof(tIndex)) glbflag(tIndex) = ibset(glbflag(tIndex),6)            
             end do
 
             do tIndex = 1, nte
@@ -4448,7 +4446,7 @@ contains
 
               do tIndex = 1, nte
 
-                if ( goodprof(tIndex) == 1 ) then
+                if ( goodprof(tIndex) ) then
 
                   if ( obs_headElem_i(obsSpaceData,OBS_IDF,idata2)  /= fileIndex) then
                     headElem_i = obs_headElem_i(obsSpaceData,OBS_IDF,idata2)
@@ -4530,7 +4528,7 @@ contains
                   call Insert_into_burp_i(-1,indEmis,valIndex,tIndex)
                 end do
 
-                if ( goodprof(tIndex) == 1 ) then
+                if ( goodprof(tIndex) ) then
 
                   if ( obs_headElem_i(obsSpaceData,OBS_IDF,idata3)  /= fileIndex) then
                     headElem_i = obs_headElem_i(obsSpaceData,OBS_IDF,idata3)
@@ -4591,7 +4589,7 @@ contains
                        NELE_IND = indEmis,         &
                        NVAL_IND = valIndex,        &
                        NT_IND   = tIndex,          &
-                       TBLVAL   = 0, &
+                       TBLVAL   = 0,               &
                        iostat   = error)
                   call handle_error(error, "brpr_addCloudParametersandEmissivity: BURP_Set_Tblval 255043")
                 end do
@@ -4686,7 +4684,7 @@ contains
 
               do tIndex = 1, nte
 
-                if ( goodprof(tIndex) == 1 ) then
+                if ( goodprof(tIndex) ) then
 
                   if ( obs_headElem_i(obsSpaceData,OBS_IDF,idata2)  /= fileIndex) then
                     headElem_i = obs_headElem_i(obsSpaceData,OBS_IDF,idata2)
@@ -4778,7 +4776,7 @@ contains
 
               do tIndex = 1, nte
 
-                if ( goodprof(tIndex) == 1 ) then
+                if ( goodprof(tIndex) ) then
 
                   if ( obs_headElem_i(obsSpaceData,OBS_IDF,idata2)  /= fileIndex) then
                     headElem_i = obs_headElem_i(obsSpaceData,OBS_IDF,idata2)
@@ -4932,7 +4930,7 @@ contains
 
               do tIndex = 1, nte
 
-                if ( goodprof(tIndex) == 1 ) then
+                if ( goodprof(tIndex) ) then
 
                   if ( obs_headElem_i(obsSpaceData,OBS_IDF,idata2)  /= fileIndex) then
                     headElem_i = obs_headElem_i(obsSpaceData,OBS_IDF,idata2)
@@ -5087,7 +5085,7 @@ contains
 
               do tIndex = 1, nte
 
-                if ( goodprof(tIndex) == 1 ) then
+                if ( goodprof(tIndex) ) then
 
                   if ( obs_headElem_i(obsSpaceData,OBS_IDF,idata2)  /= fileIndex) then
                     headElem_i = obs_headElem_i(obsSpaceData,OBS_IDF,idata2)
@@ -5159,9 +5157,8 @@ contains
           call handle_error(error, "brpr_addCloudParametersandEmissivity: BURP_Write_Block")
         end do BLOCKS2
 
-        if ( allocated(goodprof) ) then
-          deallocate (goodprof,btobs)
-        end if
+        if ( allocated(goodprof) ) deallocate (goodprof)
+        
         ! Write new report into file        
         call BURP_Delete_Report(inputFile, inputReport, iostat=error)
         call handle_error(error, "brpr_addCloudParametersandEmissivity: BURP_Delete_Report")
@@ -5262,18 +5259,18 @@ contains
       integer :: error
       
       if (valueIsMissing) then
-        call BURP_Set_Rval(inputBlock, &
-             NELE_IND = pele, &
-             NVAL_IND = pval, &
-             NT_IND   = pt, &
-             RVAL     = valBurpMissing_r4, &
+        call BURP_Set_Rval(inputBlock,       &
+             NELE_IND = pele,                &
+             NVAL_IND = pval,                &
+             NT_IND   = pt,                  &
+             RVAL     = MPC_missingValue_R4, &
              iostat   = error)
       else
         call BURP_Set_Rval(inputBlock, &
-             NELE_IND = pele, &
-             NVAL_IND = pval, &
-             NT_IND   = pt, &
-             RVAL     = r4val, &
+             NELE_IND = pele,          &
+             NVAL_IND = pval,          &
+             NT_IND   = pt,            &
+             RVAL     = r4val,         &
              iostat   = error)
       end if
       if (error/=burp_noerr) then
@@ -5300,17 +5297,17 @@ contains
 
       if ( ival >= 0 ) then
         call BURP_Set_Rval(inputBlock, &
-             NELE_IND = pele, &
-             NVAL_IND = pval, &
-             NT_IND   = pt, &
-             RVAL     = real(ival), &
+             NELE_IND = pele,          &
+             NVAL_IND = pval,          &
+             NT_IND   = pt,            &
+             RVAL     = real(ival),    &
              iostat   = error)
       else
-        call BURP_Set_Rval(inputBlock, &
-             NELE_IND = pele, &
-             NVAL_IND = pval, &
-             NT_IND   = pt, &
-             RVAL     = valBurpMissing_r4, &
+        call BURP_Set_Rval(inputBlock,       &
+             NELE_IND = pele,                &
+             NVAL_IND = pval,                &
+             NT_IND   = pt,                  &
+             RVAL     = MPC_missingValue_R4, &
              iostat   = error)
       end if
       
