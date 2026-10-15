@@ -1,5 +1,7 @@
 # SSM
 
+[[_TOC_]]
+
 The [CI](CI.md) has been configured to produce a SSM domain under
 ```bash
 /fs/ssm/eccc/mrd/rpn/anl/midas
@@ -83,64 +85,6 @@ See CHANGELOG for more details.
 EOF
 ```
 
-## Cascading changes to other release branches
-
-When a bug is detected in an official release of MIDAS, a new version with the
-bugfix need to be released.  This may as well happen if an addition is needed on
-the fly, new observations for instance, in the official release.
-When this happens, the modification often has to be propagated or _cascaded_ down
-to other supported release branches derivating from the one in which the modification 
-was applied.
-
-In this section, to describe the process, we'll note the branch toward which the
-modification is cascaded to `${DOWN}` and the one from which it originates `${UP}`;
-those can be tags or release branches, when they are tags, we'll explicitely identify
-them as such with the format `tag 'v_X.Y.Z'`.
-
-1. Checkout from `${DOWN}` into a work branch named `merge-${UP}-into-${DOWN}` to
-   proceed with the cascade and push it upstream:
-   ```sh
-   git checkout -b merge-${UP}-into-${DOWN} origin/${DOWN}
-   git push origin merge-${UP}-into-${DOWN}
-   ```
-   if either is a tag, mention it, such as `merge-tag-v_X.Y.Z-into-v_A.B`
-   (here `v_A.B` is __a branch__).
-2. Open a merge request on Gitlab `"Merge '${UP}' into '${DOWN}'"`.  Again, if either
-   is a tag, mention it outside of the quotes: `"Merge tag 'v_X.Y.Z' into 'v_A.B'"`.
-3. Make sure your local image of `${UP}` is up-to-date:
-   ```sh
-   git switch ${UP} && git pull origin ${UP}
-   ```
-4. Proceed with the merge and conflict resolution, but we'll change the commit
-   message at the end:
-   ```sh
-   git switch merge-${UP}-into-${DOWN}
-   git merge --edit ${UP}
-   ```
-   The commit message shall read
-   ```
-   Merge branch 'merge-${UP}-into-${DOWN}' into '${DOWN}'
-
-   Resolve "Merge '${UP}' into '${DOWN}'"
-
-   See merge request !${MR-number}
-   ```
-   As previously, for tags, mention it before the single quotes.
-5. Once all conflicts are dealt with, build and test both in release and debug mode.
-   Validation of results (`check` maestro tasks) are not mandatory or even expected
-   in debug mode.
-6. Push upstream and ask for the MR to be reviewed.
-
-Note that while cascading down, the name of the work branch as well as the commit
-message will get longer to include the whole propagation path, such as
-```
-Merge branch 'merge-tag-v_3-10-5-v_3-10-randd-into-v_4-1' into 'v_4.1' 
-
-Resolve "Merge tag 'v_3.10.5' and 'v_3.10-RandD' into 'v_4.1"
-
-See merge request !1122
-```
-
 ### Create the SSM domain
 
 Then you push the tag:
@@ -202,6 +146,64 @@ cd ..  ## current directory is now '${HOME}/ssm'
 echo "Removing ${PWD}/ssm_publish which is now pointing to $(true_path ssm_publish)"
 rm -v ssm_publish
 ln -svi midas/${VERSION}/ssm_publish .
+```
+
+## Cascading changes to other release branches
+
+When a bug is detected in an official release of MIDAS, a new version with the
+bugfix need to be released.  This may as well happen if an addition is needed on
+the fly, new observations for instance, in the official release.
+When this happens, the modification often has to be propagated or _cascaded_ down
+to other supported release branches derivating from the one in which the modification
+was applied.
+
+In this section, to describe the process, we'll note the branch toward which the
+modification is cascaded to `${DOWN}` and the one from which it originates `${UP}`;
+those can be tags or release branches, when they are tags, we'll explicitely identify
+them as such with the format `tag 'v_X.Y.Z'`.
+
+1. Checkout from `${DOWN}` into a work branch named `merge-${UP}-into-${DOWN}` to
+   proceed with the cascade and push it upstream:
+   ```sh
+   git checkout -b merge-${UP}-into-${DOWN} origin/${DOWN}
+   git push origin merge-${UP}-into-${DOWN}
+   ```
+   if either is a tag, mention it, such as `merge-tag-v_X.Y.Z-into-v_A.B`
+   (here `v_A.B` is __a branch__).
+2. Open a merge request on Gitlab `"Merge '${UP}' into '${DOWN}'"`.  Again, if either
+   is a tag, mention it outside of the quotes: `"Merge tag 'v_X.Y.Z' into 'v_A.B'"`.
+3. Make sure your local image of `${UP}` is up-to-date:
+   ```sh
+   git switch ${UP} && git pull origin ${UP}
+   ```
+4. Proceed with the merge and conflict resolution, but we'll change the commit
+   message at the end:
+   ```sh
+   git switch merge-${UP}-into-${DOWN}
+   git merge --edit ${UP}
+   ```
+   The commit message shall read
+   ```
+   Merge branch 'merge-${UP}-into-${DOWN}' into '${DOWN}'
+
+   Resolve "Merge '${UP}' into '${DOWN}'"
+
+   See merge request !${MR-number}
+   ```
+   As previously, for tags, mention it before the single quotes.
+5. Once all conflicts are dealt with, build and test both in release and debug mode.
+   Validation of results (`check` maestro tasks) are not mandatory or even expected
+   in debug mode.
+6. Push upstream and ask for the MR to be reviewed.
+
+Note that while cascading down, the name of the work branch as well as the commit
+message will get longer to include the whole propagation path, such as
+```
+Merge branch 'merge-tag-v_3-10-5-v_3-10-randd-into-v_4-1' into 'v_4.1'
+
+Resolve "Merge tag 'v_3.10.5' and 'v_3.10-RandD' into 'v_4.1"
+
+See merge request !1122
 ```
 
 ## Create your own SSM domain
