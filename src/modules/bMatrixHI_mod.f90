@@ -96,8 +96,8 @@ MODULE bMatrixHI_mod
   integer             :: mynBeg,mynEnd,mynSkip,mynCount
   integer             :: myLatBeg,myLatEnd
   integer             :: myLonBeg,myLonEnd
-  integer, pointer    :: ilaList_mpiglobal(:)
-  integer, pointer    :: ilaList_mpilocal(:)
+  integer, allocatable  :: ilaList_mpiglobal(:)
+  integer, allocatable  :: ilaList_mpilocal(:)
 
 CONTAINS
 

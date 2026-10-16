@@ -37,8 +37,8 @@ MODULE localizationSpectral_mod
      type(struct_lst)    :: lst    ! Spectral transform Parameters
      real(8)             :: dlon
      type(struct_gst)    :: gst
-     integer, pointer    :: ilaList_mpiglobal(:)
-     integer, pointer    :: ilaList_mpilocal(:)
+     integer, allocatable  :: ilaList_mpiglobal(:)
+     integer, allocatable  :: ilaList_mpilocal(:)
      integer             :: cvDim_mpilocal
      integer             :: cvDim_mpiglobal
      integer             :: nla_mpilocal

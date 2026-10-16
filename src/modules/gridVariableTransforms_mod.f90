@@ -1550,7 +1550,7 @@ CONTAINS
     integer, save :: nla_mpilocal, maxMyNla, ntrunc
     integer, save :: mymBeg,mymEnd,mymSkip,mymCount
     integer, save :: mynBeg,mynEnd,mynSkip,mynCount
-    integer, save, pointer :: ilaList_mpiglobal(:), ilaList_mpilocal(:)
+    integer, save, allocatable :: ilaList_mpiglobal(:), ilaList_mpilocal(:)
 
     write(*,*) 'UVtoPsiChi_gsv: starting'
 
