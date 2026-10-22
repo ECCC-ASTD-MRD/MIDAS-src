@@ -941,7 +941,6 @@ contains
 
     if (.not. obs_columnActive_RH(obsSpaceData, OBS_ELEV)) return
 
-
     do headerIndex = 1, obs_numHeader(obsSpaceData)
       elevation = col_getHeight(column, MPC_missingValue_INT, headerIndex, 'SF')
       call obs_headSet_r(obsSpaceData, OBS_ELEV, headerIndex, elevation)
