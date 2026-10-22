@@ -38,6 +38,12 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
  * (Nothing yet)
 
+## [3.10.7]
+
+### Fixed
+
+ * Bug fix in brightness temperatures missing values detection in `brpr_addClouidParametersandEmissivity` (#1219 and !1147)
+
 ## [3.10.6]
 
 ### Added
@@ -1295,7 +1301,9 @@ network.
 Some other `v_2.2.*` subsequent versions have been published but we
 are not documenting them here.
 
-[Unreleased]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.10.5...HEAD
+[Unreleased]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.10.7...HEAD
+[3.10.7]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.10.6...v_3.10.7
+[3.10.6]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.10.5...v_3.10.6
 [3.10.5]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.10.4...v_3.10.5
 [3.10.4]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.10.3...v_3.10.4
 [3.10.3]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_3.10.2...v_3.10.3
