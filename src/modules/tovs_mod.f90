@@ -5625,7 +5625,7 @@ contains
       uu_column(ilowlvl_M) = profiles_ad(myThread) % near_surface(1) % wind_u10m
       vv_column(ilowlvl_M) = profiles_ad(myThread) % near_surface(1) % wind_v10m
 
-      if (tvs_useO3FromTrials) then
+      if (tvs_useO3FromTrials_tl) then
         if (tvs_coefs(sensorIndex) % coef % nozone > 0) then
           ozone_ad(:) =  profiles_ad(myThread) % o3(:)
         end if
