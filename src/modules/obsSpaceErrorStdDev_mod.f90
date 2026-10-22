@@ -32,6 +32,7 @@ module obsSpaceErrorStdDev_mod
   use varNameList_mod
   use obsOperatorsChem_mod
   use obsFamilyList_mod
+  use message_mod
 
   implicit none
   private
@@ -1349,7 +1350,7 @@ module obsSpaceErrorStdDev_mod
     REAL(8) :: DV(mdl_maxdim)
     LOGICAL :: firstHeader
 
-    WRITE(*,*) 'ENTER SETFGEDIF'
+    call msg('setfgedif', 'ENTER')
 
     ! Ensure required Jacobean arrays are allocated:
     if (.not. allocated(oop_vRO_Jacobian4)) then
@@ -1424,7 +1425,7 @@ module obsSpaceErrorStdDev_mod
       firstHeader = .FALSE.
     END DO HEADER
 
-    WRITE(*,*)'EXIT SETFGEDIF'
+    call msg('setfgedif', 'EXIT')
 
   end subroutine setfgedif
 
