@@ -26,9 +26,13 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Fixed
 
- * Fixed bug in tvs_rttov_ad: use of tvs_useO3FromtTrials instead of tvs_useO3FromtTrials_tl (#1221 and !1149)
- * Fixed bug in temperature interpolation in multiIRbgck_mod.f90 with minor impact on results (#1193 and !1114)
- * Use a new version of RTTOV14 library (`1.1.2`) which supports the debug mode (#1195 and !1115)
+ * Fixed bug in `tvs_rttov_ad`: should use of
+   `tvs_useO3FromtTrials_tl` instead of `tvs_useO3FromtTrials` (#1221
+   and !1149)
+ * Fixed bug in temperature interpolation in `multiIRbgck_mod.f90`
+   with minor impact on results (#1193 and !1114)
+ * Use a new version of RTTOV14 library (`1.1.2`) which supports the
+   debug mode (#1195 and !1115)
  * Fix memory allocation bug in rttov adjoint affecting allsky mode
    when both temperature and humidity sounding channels are
    assimilated (#1170 and !1095)
