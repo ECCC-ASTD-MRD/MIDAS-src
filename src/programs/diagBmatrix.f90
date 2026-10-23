@@ -449,13 +449,13 @@ program midas_diagBmatrix
 
         if (numLoc > 1) then
           write(locIndexString,'(i1)') locIndex
-          filename = 'columnL_' // trim(loc%locType) // '_' // locIndexString // '_' // datestr // '.fst'
+          filename = 'columnL_' // trim(loc%hLocModel) // '_' // locIndexString // '_' // datestr // '.fst'
         else
           if (numBensInstance > 1) then
             write(instanceIndexString,'(I2.2)') instanceIndex
-            filename = 'columnL_i' // trim(instanceIndexString) // '_' // trim(loc%locType) // '_' // datestr // '.fst'
+            filename = 'columnL_i' // trim(instanceIndexString) // '_' // trim(loc%hLocModel) // '_' // datestr // '.fst'
           else
-            filename = 'columnL_' // trim(loc%locType) // '_' // datestr // '.fst'
+            filename = 'columnL_' // trim(loc%hLocModel) // '_' // datestr // '.fst'
           end if
         end if
 

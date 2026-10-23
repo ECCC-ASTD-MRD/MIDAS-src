@@ -119,7 +119,9 @@ module bMatrixEnsemble_mod
     integer             :: ntrunc
     character(len=256)  :: enspathname
     real(8)             :: hLocalize(maxNumLocalLength)
+    real(8)             :: hLocalizeTop(maxNumLocalLength)
     real(8)             :: vLocalize(maxNumLocalLength)
+    real(8)             :: vLocalizeTop(maxNumLocalLength)
     character(len=256)  :: horizLocalizationType
     character(len=256)  :: vertLocalizationType
     integer             :: horizWaveBandPeaks(maxNumLocalLength)
@@ -200,9 +202,11 @@ CONTAINS
     integer             :: ntrunc                                 ! spectral truncation used for horizontal localization function
     character(len=256)  :: enspathname                            ! path where ensemble members are located (usually ./ensemble)
     real(8)             :: hLocalize(maxNumLocalLength)           ! horiz. localization length scale for each waveband (in km)
-    real(8)             :: vLocalize(maxNumLocalLength)           ! vert. localization length scale for each waveband (in scale heights)
-    character(len=256)  :: horizLocalizationType                  ! "LevelDependent", "ScaleDependent" or "ScaleDependentWithSpectralLoc"
-    character(len=256)  :: vertLocalizationType                   ! "OneSize" or "ScaleDependent"
+    real(8)             :: vLocalize(maxNumLocalLength)           ! vert.  localization length scale for each waveband (in scale heights)
+    real(8)             :: hLocalizeTop(maxNumLocalLength)        ! horiz. localization length scale at model top (for level-dependent option)
+    real(8)             :: vLocalizeTop(maxNumLocalLength)        ! vert.  localization length scale at model top (for level-dependent option)
+    character(len=256)  :: horizLocalizationType                  ! "OneSize", "LevelDependent", "ScaleDependent" or "ScaleDependentWithSpectralLoc"
+    character(len=256)  :: vertLocalizationType                   ! "OneSize", "LevelDependent" or "ScaleDependent"
     integer             :: horizWaveBandPeaks(maxNumLocalLength)  ! total wavenumber corresponding to peak of each waveband for SDL in the horizontal
     integer             :: horizWaveBandIndexSelected             ! for multiple NAMBEN blocks, horizontal waveband index of this block
     integer             :: vertWaveBandPeaks(maxNumLocalLength)   ! mode corresponding to peak of each waveband for SDL in the vertical
@@ -231,13 +235,13 @@ CONTAINS
     character(len=20)   :: transformVarKindCH                     ! name of transform performed on chemistry-related variables in ens.
 
     ! Namelist
-    NAMELIST /NAMBEN/nEns, scaleFactor, scaleFactorHumidity, ntrunc, enspathname,                       &
-         hLocalize, vLocalize, horizLocalizationType, horizWaveBandPeaks, ensDiagnostic, advDiagnostic, &
-         ctrlVarHumidity, advectFactorFSOFcst, advectFactorAssimWindow, removeSubEnsMeans,              &
-         keepAmplitude, advectTypeAssimWindow, advectStartTimeIndexAssimWindow, IncludeAnlVar,          &
-         ensContainsFullField, varianceSmoothing, footprintRadius, footprintTopoThreshold,              &
-         useCmatrixOnly, horizWaveBandIndexSelected, ensDateOfValidity, transformVarKindCH,             &
-         huMinValue, hInterpolationDegree, vertLocalizationType, vertWaveBandPeaks,                     &
+    NAMELIST /NAMBEN/nEns, scaleFactor, scaleFactorHumidity, ntrunc, enspathname,                         &
+         hLocalize, hLocalizeTop, vLocalize, vLocalizeTop, horizLocalizationType, horizWaveBandPeaks,     &
+         ensDiagnostic, advDiagnostic, ctrlVarHumidity, advectFactorFSOFcst, advectFactorAssimWindow,     &
+         removeSubEnsMeans, keepAmplitude, advectTypeAssimWindow, advectStartTimeIndexAssimWindow,        &
+         IncludeAnlVar, ensContainsFullField, varianceSmoothing, footprintRadius, footprintTopoThreshold, &
+         useCmatrixOnly, horizWaveBandIndexSelected, ensDateOfValidity, transformVarKindCH,               &
+         huMinValue, hInterpolationDegree, vertLocalizationType, vertWaveBandPeaks,                       &
          vertModesLengthScale, vertDecompositionType, vertDecompositionTGhandling
 
     if (verbose) write(*,*) 'Entering ben_Setup'
@@ -272,7 +276,7 @@ CONTAINS
       nEns                  =   10
       ntrunc                =   30
       enspathname           = 'ensemble'
-      horizLocalizationType      = 'LevelDependent'
+      horizLocalizationType      = 'OneSize'
       horizWaveBandPeaks(:)      =   -1.0d0
       horizWaveBandIndexSelected =   -1
       vertLocalizationType       = 'OneSize'
@@ -285,8 +289,10 @@ CONTAINS
       advDiagnostic         = .false.
       hLocalize(:)          =   -1.0d0
       hLocalize(1)          = 2800.0d0
+      hLocalizeTop(:)       =   -1.0d0
       vLocalize(:)          =   -1.0d0
       vLocalize(1)          =    2.0d0
+      vLocalizeTop(:)       =   -1.0d0
       ctrlVarHumidity       = 'LQ'
       advectFactorFSOFcst(:)=   0.0D0
       advectTypeAssimWindow = 'amplitude'
@@ -351,7 +357,9 @@ CONTAINS
       bEns(nInstance)%nTrunc                     = nTrunc
       bEns(nInstance)%ensPathName                = ensPathName
       bEns(nInstance)%hLocalize(:)               = hLocalize(:)
+      bEns(nInstance)%hLocalizeTop(:)            = hLocalizeTop(:)
       bEns(nInstance)%vLocalize(:)               = vLocalize(:)
+      bEns(nInstance)%vLocalizeTop(:)            = vLocalizeTop(:)
       bEns(nInstance)%horizLocalizationType      = horizLocalizationType
       bEns(nInstance)%horizWaveBandPeaks(:)      = horizWaveBandPeaks(:)
       bEns(nInstance)%horizWaveBandIndexSelected = horizWaveBandIndexSelected
@@ -678,11 +686,19 @@ CONTAINS
 
       !- Horizontal Localization
       select case(trim(bEns(instanceIndex)%horizLocalizationType))
+      case('OneSize')
+        if (mmpi_myid == 0) write(*,*)
+        if (mmpi_myid == 0) write(*,*) 'ben_setupOneInstance: One Size (Standard) horizontal localization will be used'
+        bEns(instanceIndex)%nHorizWaveBand = 1
+        
       case('LevelDependent')
         if (mmpi_myid == 0) write(*,*)
-        if (mmpi_myid == 0) write(*,*) 'ben_setupOneInstance: Level-Dependent (Standard) horizontal localization will be used'
+        if (mmpi_myid == 0) write(*,*) 'ben_setupOneInstance: Level-Dependent horizontal localization will be used'
         bEns(instanceIndex)%nHorizWaveBand = 1
-
+        if ( bEns(instanceIndex)%hLocalizeTop(1) == -1.0d0 ) then
+          call rti_abort('ben_setupOneInstance: hLocalizeTop is not setup')
+        end if
+        
       case('ScaleDependent','ScaleDependentWithSpectralLoc')
         scaleDecompositionNeeded = .true.
         if (mmpi_myid == 0) write(*,*)
@@ -760,6 +776,14 @@ CONTAINS
         if (mmpi_myid == 0) write(*,*) 'ben_setupOneInstance: One Size (Standard) localization will be used in the vertical'
         bEns(instanceIndex)%nVertWaveBand = 1
 
+      case('LevelDependent')
+        if (mmpi_myid == 0) write(*,*)
+        if (mmpi_myid == 0) write(*,*) 'ben_setupOneInstance: Level-Dependent localization will be used in the vertical'
+        bEns(instanceIndex)%nVertWaveBand = 1
+        if ( bEns(instanceIndex)%vLocalizeTop(1) == -1.0d0 ) then
+          call rti_abort('ben_setupOneInstance: vLocalizeTop is not setup')
+        end if
+        
       case('ScaleDependent')
         scaleDecompositionNeeded = .true.
         if (mmpi_myid == 0) write(*,*)
@@ -788,12 +812,6 @@ CONTAINS
           if ( bEns(instanceIndex)%vLocalize(vertWaveBandIndex) <= 0.0d0 ) then
             call utl_abort('ben_setupOneInstance: Invalid VERTICAL localization length scale')
           end if
-          !if (trim(bEns(instanceIndex)%horizLocalizationType) /= 'ScaleDependent') then
-          !  if ( bEns(instanceIndex)%hLocalize(vertWaveBandIndex) <= 0.0d0 .and. &
-          !       (bEns(instanceIndex)%nLevInc_M > 1 .or. bEns(instanceIndex)%nLevInc_T > 1) ) then
-          !    call utl_abort('ben_setupOneInstance: Invalid HORIZONTAL localization length scale')
-          !  end if
-          !end if
         end do
 
         ! Make sure that the bottom lengthscale is appropriately set
@@ -851,12 +869,13 @@ CONTAINS
             vLocalizeIndex=vertWaveBandIndex
           end if
 
-          call loc_setup(bEns(instanceIndex)%locStorage(horizWaveBandIndex,vertWaveBandIndex),                         & ! OUT
-                         bEns(instanceIndex)%cvDim_mpilocal,                                                           & ! OUT
-                         bEns(instanceIndex)%hco_ens, bEns(instanceIndex)%vco_ens, bEns(instanceIndex)%nEns,           & ! IN
-                         vertLocationEns, bEns(instanceIndex)%nTrunc, 'spectral',                                      & ! IN
-                         bEns(instanceIndex)%horizLocalizationType, bEns(instanceIndex)%hLocalize(hLocalizeIndex),     & ! IN
-                         bEns(instanceIndex)%hLocalize(hLocalizeIndex+1), bEns(instanceIndex)%vLocalize(vLocalizeIndex)) ! IN
+          call loc_setup(bEns(instanceIndex)%locStorage(horizWaveBandIndex,vertWaveBandIndex),                            & ! OUT
+                         bEns(instanceIndex)%cvDim_mpilocal,                                                              & ! OUT
+                         bEns(instanceIndex)%hco_ens, bEns(instanceIndex)%vco_ens, bEns(instanceIndex)%nEns,              & ! IN
+                         vertLocationEns, bEns(instanceIndex)%nTrunc, 'spectral',                                         & ! IN
+                         bEns(instanceIndex)%horizLocalizationType, bEns(instanceIndex)%hLocalize(hLocalizeIndex),        & ! IN
+                         bEns(instanceIndex)%hLocalizeTop(hLocalizeIndex), bEns(instanceIndex)%vertLocalizationType,      & ! IN
+                         bEns(instanceIndex)%vLocalize(vLocalizeIndex), bEns(instanceIndex)%vLocalizeTop(vLocalizeIndex))   ! IN
 
         end do
       end do
