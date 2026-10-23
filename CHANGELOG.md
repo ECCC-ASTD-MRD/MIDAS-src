@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Added
 
- * (Nothing yet)
+ * Added level-dependent vertical localization capability in bMatrixEnsemble_mod (#1233 and !1153)
 
 ### Changed
 
