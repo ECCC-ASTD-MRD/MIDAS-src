@@ -74,11 +74,16 @@ module message_mod
     logical,          optional, intent(in) :: mpiAll_opt    ! choose to prints to all MPI tasks (default), otherwise only task 0
     character(len=*), optional, intent(in) :: separator_opt ! separator string between origin and message
 
+    ! Locals:
+    integer :: verbosityLevel
+
     if (verb_opt) then
-      call msg_verbInt(origin, message, msg_ALWAYS, mpiAll_opt, separator_opt)
+      verbosityLevel = msg_ALWAYS
     else
-      call msg_verbInt(origin, message, msg_NEVER, mpiAll_opt, separator_opt)
+      verbosityLevel = msg_NEVER
     end if
+
+    call msg_verbInt(origin, message, verbosityLevel, mpiAll_opt, separator_opt)
 
   end subroutine msg_verbLogical
 
