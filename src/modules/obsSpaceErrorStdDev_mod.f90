@@ -32,7 +32,7 @@ module obsSpaceErrorStdDev_mod
   use varNameList_mod
   use obsOperatorsChem_mod
   use obsFamilyList_mod
-  use calcHeightAndPressure_mod
+  use message_mod
 
   implicit none
   private
@@ -84,8 +84,6 @@ module obsSpaceErrorStdDev_mod
 
   type(struct_OmPStdDevCH)  :: OmPstdCH
   type(struct_hco), pointer :: hco_anl => null()
-  real(8) , allocatable :: ose_vRO_Jacobian2(:, :, :)
-  logical , allocatable :: ose_vRO_lJac2(:)
 
   contains
 
@@ -285,7 +283,7 @@ module obsSpaceErrorStdDev_mod
   !--------------------------------------------------------------------------
   ! ose_compute_hbht_static
   !--------------------------------------------------------------------------
-  subroutine ose_compute_hbht_static(columnTrlOnAnlIncLev,lobsSpaceData,active)
+  subroutine ose_compute_hbht_static(columnTrlOnAnlIncLev,obsSpaceData,active)
     !
     !:Purpose: To compute background-error stddev in observation space using
     !          fixed statistics specific in stats file.
@@ -293,7 +291,7 @@ module obsSpaceErrorStdDev_mod
     implicit none
 
     ! Arguments:
-    type(struct_obs),        intent(inout) :: lobsSpaceData
+    type(struct_obs),        intent(inout) :: obsSpaceData
     type(struct_columnData), intent(in)    :: columnTrlOnAnlIncLev
     logical,                 intent(out)   :: active
 
@@ -367,7 +365,7 @@ module obsSpaceErrorStdDev_mod
 
     ! Set the value of OBS_LYR required by setfge routines
 
-    call oop_vobslyrs(columnTrlOnAnlIncLev,lobsSpaceData,beSilent=.false.)
+    call oop_vobslyrs(columnTrlOnAnlIncLev,obsSpaceData,beSilent=.false.)
 
     ! 1. Opening the statistics file
 
@@ -379,7 +377,7 @@ module obsSpaceErrorStdDev_mod
       ierr =  fstouv(iulssf,'RND+OLD')
     ELSE
       CALL rti_abort('HBHT_static:NO BACKGROUND STAT FILE!!')
-    ENDIF
+    END IF
 
     ! 2.1 Background error standard deviations
 
@@ -487,7 +485,7 @@ module obsSpaceErrorStdDev_mod
       end do
     end do
 
-    call s2c_bgcheck_bilin(column,statevector,lobsSpaceData)
+    call s2c_bgcheck_bilin(column,statevector,obsSpaceData)
 
     ! copy height data from TT to height slot in columnData
     do jobs= 1, col_getNumCol(column)
@@ -495,25 +493,25 @@ module obsSpaceErrorStdDev_mod
       tt_column => col_getColumn(column,jobs,'TT')
       do jlev = 1,col_getNumLev(column,'TH')
         height_column(jlev)=tt_column(jlev)
-      enddo
-    enddo
+      end do
+    end do
 
     ! SET THE FIRST-GUESS ERRORS FOR CONVENTIONAL DATA ON PRESSURE LEVELS
     ! --------------------------------------------------------------------
 
-    call setfgefam('AI',column,columnTrlOnAnlIncLev,lobsSpaceData)
-    call setfgefam('SW',column,columnTrlOnAnlIncLev,lobsSpaceData)
-    call setfgefam('UA',column,columnTrlOnAnlIncLev,lobsSpaceData)
-    call setfgefam('SF',column,columnTrlOnAnlIncLev,lobsSpaceData)
-    call setfgefam('HU',column,columnTrlOnAnlIncLev,lobsSpaceData)
-    call setfgefamz('PR',column,columnTrlOnAnlIncLev,lobsSpaceData)
-    call setfgefamz('AL',column,columnTrlOnAnlIncLev,lobsSpaceData)
-    call setfgefamz('RA',column,columnTrlOnAnlIncLev,lobsSpaceData)
+    call setfgefam('AI',column,columnTrlOnAnlIncLev,obsSpaceData)
+    call setfgefam('SW',column,columnTrlOnAnlIncLev,obsSpaceData)
+    call setfgefam('UA',column,columnTrlOnAnlIncLev,obsSpaceData)
+    call setfgefam('SF',column,columnTrlOnAnlIncLev,obsSpaceData)
+    call setfgefam('HU',column,columnTrlOnAnlIncLev,obsSpaceData)
+    call setfgefamz('PR',column,columnTrlOnAnlIncLev,obsSpaceData)
+    call setfgefamz('AL',column,columnTrlOnAnlIncLev,obsSpaceData)
+    call setfgefamz('RA',column,columnTrlOnAnlIncLev,obsSpaceData)
 
     ! SET THE FIRST-GUESS ERRORS FOR RADIO OCCULTATION DATA
     ! -----------------------------------------------------
 
-    call setfgedif('RO',columnTrlOnAnlIncLev,lobsSpaceData)
+    call setfgedif('RO',columnTrlOnAnlIncLev,obsSpaceData)
 
     ! DO TEMPERATURE FIRST-GUESS ERROR
     ! ---------------------------------
@@ -540,8 +538,8 @@ module obsSpaceErrorStdDev_mod
       end do
     end do
 
-    call s2c_bgcheck_bilin(column,statevector,lobsSpaceData)
-    call setfgett(column,columnTrlOnAnlIncLev,lobsSpaceData)
+    call s2c_bgcheck_bilin(column,statevector,obsSpaceData)
+    call setfgett(column,columnTrlOnAnlIncLev,obsSpaceData)
 
     ! RELOAD DATA TO DO SURFACE FIRST-GUESS ERRORS
     ! ---------------------------------------------
@@ -704,15 +702,15 @@ module obsSpaceErrorStdDev_mod
       end do
     end if
 
-    call s2c_bgcheck_bilin(column,statevector,lobsSpaceData)
+    call s2c_bgcheck_bilin(column,statevector,obsSpaceData)
 
     ! SET THE FIRST-GUESS ERRORS FOR THE SURFACE DATA
     ! ------------------------------------------------
 
-    call setfgesurf(column,columnTrlOnAnlIncLev,lobsSpaceData)
+    call setfgesurf(column,columnTrlOnAnlIncLev,obsSpaceData)
 
-    ! READ IN LN Q FIRST-GUESS ERRORS FOR SETFGEGPS
-    ! ---------------------------------------------
+    ! READ IN LN Q FIRST-GUESS ERRORS FOR oop_testZTDop
+    ! -------------------------------------------------
 
     clnomvar = 'LQ'
     write(*,*) clnomvar
@@ -736,12 +734,12 @@ module obsSpaceErrorStdDev_mod
       end do
     end do
 
-    call s2c_bgcheck_bilin(column,statevector,lobsSpaceData)
+    call s2c_bgcheck_bilin(column,statevector,obsSpaceData)
 
     ! OPTIONAL TEST OF THE GB-GPS ZTD OPERATOR JACOBIAN
     ! -------------------------------------------------
 
-    if (gps_gb_ltestop) call setfgegps(column,columnTrlOnAnlIncLev,lobsSpaceData)
+    if (gps_gb_ltestop) call oop_testZTDop(column,columnTrlOnAnlIncLev,obsSpaceData)
 
     deallocate(scaleFactor)
     call col_deallocate(column)
@@ -913,7 +911,7 @@ module obsSpaceErrorStdDev_mod
   !--------------------------------------------------------------------------
   ! setfgefam
   !--------------------------------------------------------------------------
-  subroutine setfgefam(cdfam,column,columnTrlOnAnlIncLev,lobsSpaceData)
+  subroutine setfgefam(cdfam,column,columnTrlOnAnlIncLev,obsSpaceData)
     !
     !:Purpose: To interpolate vertically the contents of "column" to
     !          the pressure levels of the observations. Then to compute
@@ -926,7 +924,7 @@ module obsSpaceErrorStdDev_mod
     character(len=2),        intent(in)    :: cdfam
     type(struct_columnData), intent(in)    :: column
     type(struct_columnData), intent(in)    :: columnTrlOnAnlIncLev
-    type(struct_obs),        intent(inout) :: lobsSpaceData
+    type(struct_obs),        intent(inout) :: obsSpaceData
 
     ! Locals:
     INTEGER IPB,IPT
@@ -937,37 +935,37 @@ module obsSpaceErrorStdDev_mod
     character(len=4) :: varLevel
 
     ! loop over all header indices of the CDFAM family
-    call obs_set_current_header_list(lobsSpaceData,CDFAM)
+    call obs_set_current_header_list(obsSpaceData,CDFAM)
     HEADER: do
-      index_header = obs_getHeaderIndex(lobsSpaceData)
+      index_header = obs_getHeaderIndex(obsSpaceData)
       if (index_header < 0) exit HEADER
 
       ! loop over all body indices for this index_header
-      call obs_set_current_body_list(lobsSpaceData, index_header)
+      call obs_set_current_body_list(obsSpaceData, index_header)
       BODY: do
-        index_body = obs_getBodyIndex(lobsSpaceData)
+        index_body = obs_getBodyIndex(obsSpaceData)
         if (index_body < 0) exit BODY
         !
         !*    1. Computation of sigmap
         !     .  -----------------------------
         !
-        IF ( obs_bodyElem_i(lobsSpaceData,OBS_ASS,index_body) == obs_assimilated .AND.   &
-             obs_bodyElem_i(lobsSpaceData,OBS_VCO,index_body) == obs_vcoPressure ) then
-          IF  (obs_bodyElem_i(lobsSpaceData,OBS_XTR,index_body) /= obs_xtrInside) THEN
-            ITYP = obs_bodyElem_i(lobsSpaceData,OBS_VNM,index_body)
+        IF ( obs_bodyElem_i(obsSpaceData,OBS_ASS,index_body) == obs_assimilated .AND.   &
+             obs_bodyElem_i(obsSpaceData,OBS_VCO,index_body) == obs_vcoPressure ) then
+          IF  (obs_bodyElem_i(obsSpaceData,OBS_XTR,index_body) /= obs_xtrInside) THEN
+            ITYP = obs_bodyElem_i(obsSpaceData,OBS_VNM,index_body)
             varLevel = vnl_varLevelFromVarnum(ityp)
             IK   = col_getNumLev(columnTrlOnAnlIncLev,varLevel)
             IPB  = IK + col_getOffsetFromVarno(columnTrlOnAnlIncLev,ityp)
             if(ITYP /= BUFR_NEGZ) then
-              call obs_bodySet_r(lobsSpaceData,OBS_HPHT,index_body,col_getElem(column,IPB,INDEX_HEADER))
+              call obs_bodySet_r(obsSpaceData,OBS_HPHT,index_body,col_getElem(column,IPB,INDEX_HEADER))
             else
-              call obs_bodySet_r(lobsSpaceData,OBS_HPHT,index_body,col_getHeight(column,IK,INDEX_HEADER,'TH'))
-            endif
+              call obs_bodySet_r(obsSpaceData,OBS_HPHT,index_body,col_getHeight(column,IK,INDEX_HEADER,'TH'))
+            end if
           ELSE
-            ITYP = obs_bodyElem_i(lobsSpaceData,OBS_VNM,index_body)
+            ITYP = obs_bodyElem_i(obsSpaceData,OBS_VNM,index_body)
             varLevel = vnl_varLevelFromVarnum(ityp)
-            ZLEV = obs_bodyElem_r(lobsSpaceData,OBS_PPP,index_body)
-            IK   = obs_bodyElem_i(lobsSpaceData,OBS_LYR,index_body)
+            ZLEV = obs_bodyElem_r(obsSpaceData,OBS_PPP,index_body)
+            IK   = obs_bodyElem_i(obsSpaceData,OBS_LYR,index_body)
             IPT  = IK + col_getOffsetFromVarno(columnTrlOnAnlIncLev,ityp)
             IPB  = IPT+1
             ZPT  = col_getPressure(columnTrlOnAnlIncLev,IK,INDEX_HEADER,varLevel)
@@ -978,13 +976,13 @@ module obsSpaceErrorStdDev_mod
             ! FIRST GUESS ERROR VARIANCE
 
             if(ITYP /= BUFR_NEGZ) then
-              call obs_bodySet_r(lobsSpaceData,OBS_HPHT,index_body,   &
+              call obs_bodySet_r(obsSpaceData,OBS_HPHT,index_body,   &
                    (ZWB*col_getElem(column,IPB,INDEX_HEADER) + ZWT*col_getElem(column,IPT,INDEX_HEADER)))
             else
-              call obs_bodySet_r(lobsSpaceData,OBS_HPHT,index_body,   &
+              call obs_bodySet_r(obsSpaceData,OBS_HPHT,index_body,   &
                    (ZWB*col_getHeight(column,IK+1,INDEX_HEADER,'TH') + ZWT*col_getHeight(column,IK,INDEX_HEADER,'TH')))
-            endif
-            if(obs_bodyElem_r(lobsSpaceData,OBS_HPHT,index_body).le.0.d0) then
+            end if
+            if(obs_bodyElem_r(obsSpaceData,OBS_HPHT,index_body).le.0.d0) then
               write(*,*) 'SETFGEFAM: CDFAM = ',CDFAM
               write(*,*) 'SETFGEFAM: IPB,IPT,ZWB,ZWT,ITYP,ZLEV=',IPB,IPT,ZWB,ZWT,ITYP,ZLEV
               columnElem = col_getElem(column,IPB,INDEX_HEADER)
@@ -996,9 +994,9 @@ module obsSpaceErrorStdDev_mod
               columnElem = col_getHeight(column,IK  ,INDEX_HEADER,'TH')
               write(*,*) 'SETFGEFAM: get_height(IK  ,INDEX_HEADER)=',columnElem
               CALL rti_abort('SETFGEFAM: First-guess stdev bad value')
-            endif
-          ENDIF
-        ENDIF
+            end if
+          END IF
+        END IF
 
       END DO BODY
 
@@ -1140,7 +1138,7 @@ module obsSpaceErrorStdDev_mod
   !--------------------------------------------------------------------------
   ! setfgett
   !--------------------------------------------------------------------------
-  subroutine setfgett(column,columnTrlOnAnlIncLev,lobsSpaceData)
+  subroutine setfgett(column,columnTrlOnAnlIncLev,obsSpaceData)
     !
     !:Purpose: To interpolate vertically the contents of "column" to the
     !          pressure levels of the observations. Then to compute THE FIRST
@@ -1152,7 +1150,7 @@ module obsSpaceErrorStdDev_mod
     ! Arguments:
     type(struct_columnData), intent(in)    :: column
     type(struct_columnData), intent(in)    :: columnTrlOnAnlIncLev
-    type(struct_obs),        intent(inout) :: lobsSpaceData
+    type(struct_obs),        intent(inout) :: obsSpaceData
 
     ! Locals:
     INTEGER IPB,IPT
@@ -1163,30 +1161,30 @@ module obsSpaceErrorStdDev_mod
     character(len=4) :: varLevel
 
     ! loop over all body rows
-    BODY: do index_body=1,obs_numbody(lobsSpaceData)
+    BODY: do index_body=1,obs_numbody(obsSpaceData)
 
       ! 1. Computation of sigmap
       !    ---------------------
 
-      IF ( (obs_bodyElem_i(lobsSpaceData,OBS_ASS,index_body) == obs_assimilated) .and.    &
-           (obs_bodyElem_i(lobsSpaceData,OBS_VNM,index_body) == BUFR_NETT) ) THEN
+      IF ( (obs_bodyElem_i(obsSpaceData,OBS_ASS,index_body) == obs_assimilated) .and.    &
+           (obs_bodyElem_i(obsSpaceData,OBS_VNM,index_body) == BUFR_NETT) ) THEN
 
-        IF ( (obs_bodyElem_i(lobsSpaceData,OBS_XTR,index_body) /= obs_xtrInside) .and.    &
-             (obs_bodyElem_i(lobsSpaceData,OBS_VCO,index_body) == obs_vcoPressure) ) THEN
-          ITYP = obs_bodyElem_i(lobsSpaceData,OBS_VNM,index_body)
+        IF ( (obs_bodyElem_i(obsSpaceData,OBS_XTR,index_body) /= obs_xtrInside) .and.    &
+             (obs_bodyElem_i(obsSpaceData,OBS_VCO,index_body) == obs_vcoPressure) ) THEN
+          ITYP = obs_bodyElem_i(obsSpaceData,OBS_VNM,index_body)
           varLevel = vnl_varLevelFromVarnum(ityp)
           IK=col_getNumLev(columnTrlOnAnlIncLev,varLevel)-1
-          INDEX_HEADER = obs_bodyElem_i(lobsSpaceData,OBS_HIND,index_body)
+          INDEX_HEADER = obs_bodyElem_i(obsSpaceData,OBS_HIND,index_body)
           IPT  = IK + col_getOffsetFromVarno(columnTrlOnAnlIncLev,ityp)
           IPB  = IPT +1
-          call obs_bodySet_r(lobsSpaceData,OBS_HPHT,index_body,col_getElem(column,IPB,INDEX_HEADER))
+          call obs_bodySet_r(obsSpaceData,OBS_HPHT,index_body,col_getElem(column,IPB,INDEX_HEADER))
         ELSE
-          INDEX_HEADER = obs_bodyElem_i(lobsSpaceData,OBS_HIND,index_body)
-          ZLEV = obs_bodyElem_r(lobsSpaceData,OBS_PPP,index_body)
-          IK   = obs_bodyElem_i(lobsSpaceData,OBS_LYR,index_body)
+          INDEX_HEADER = obs_bodyElem_i(obsSpaceData,OBS_HIND,index_body)
+          ZLEV = obs_bodyElem_r(obsSpaceData,OBS_PPP,index_body)
+          IK   = obs_bodyElem_i(obsSpaceData,OBS_LYR,index_body)
           IPT  = IK
           IPB  = IPT+1
-          ITYP = obs_bodyElem_i(lobsSpaceData,OBS_VNM,index_body)
+          ITYP = obs_bodyElem_i(obsSpaceData,OBS_VNM,index_body)
           varLevel = vnl_varLevelFromVarnum(ityp)
           ZPT  = col_getPressure(columnTrlOnAnlIncLev,IK,INDEX_HEADER,varLevel)
           ZPB  = col_getPressure(columnTrlOnAnlIncLev,IK+1,INDEX_HEADER,varLevel)
@@ -1195,11 +1193,11 @@ module obsSpaceErrorStdDev_mod
 
           ! FIRST GUESS ERROR VARIANCE
 
-          call obs_bodySet_r(lobsSpaceData,OBS_HPHT,index_body,   &
+          call obs_bodySet_r(obsSpaceData,OBS_HPHT,index_body,   &
                (ZWB*col_getElem(column,IPB,INDEX_HEADER,'TT') + ZWT*col_getElem(column,IPT,INDEX_HEADER,'TT')))
-        ENDIF
+        END IF
 
-      ENDIF
+      END IF
 
     END DO BODY
 
@@ -1208,7 +1206,7 @@ module obsSpaceErrorStdDev_mod
   !--------------------------------------------------------------------------
   ! setfgeSurf
   !--------------------------------------------------------------------------
-  subroutine setfgeSurf(column, columnTrlOnAnlIncLev, lobsSpaceData)
+  subroutine setfgeSurf(column, columnTrlOnAnlIncLev, obsSpaceData)
     !
     !:Purpose: To interpolate vertically the contents of "column" to the
     !          pressure levels of the observations. A linear interpolation in
@@ -1219,7 +1217,7 @@ module obsSpaceErrorStdDev_mod
     ! Arguments:
     type(struct_columnData), intent(in)    :: column
     type(struct_columnData), intent(in)    :: columnTrlOnAnlIncLev
-    type(struct_obs)       , intent(inout) :: lobsSpaceData
+    type(struct_obs)       , intent(inout) :: obsSpaceData
 
     ! Locals:
     integer          :: ipb, ipt, idim, headerIndex, ik, bodyIndex, ityp, bodyElem_i
@@ -1230,23 +1228,23 @@ module obsSpaceErrorStdDev_mod
     logical          :: ok
 
     ! loop over all body rows
-    BODY: do bodyIndex = 1, obs_numbody( lobsSpaceData )
+    BODY: do bodyIndex = 1, obs_numbody( obsSpaceData )
 
-      cfam = obs_getFamily( lobsSpaceData, bodyIndex_opt = bodyIndex )
+      cfam = obs_getFamily( obsSpaceData, bodyIndex_opt = bodyIndex )
       if( cfam == 'SF' .or. cfam == 'UA' .or. cfam  == 'SC' .or. cfam == 'GP' .or. cfam == 'GL' ) then
 
         ! Process all data within the domain of the model (excluding GB-GPS ZTD data)
         ok = .false.
 
-        if ( obs_bodyElem_i(lobsSpaceData, OBS_VCO, bodyIndex) == obs_vcoHeight ) then
+        if ( obs_bodyElem_i(obsSpaceData, OBS_VCO, bodyIndex) == obs_vcoHeight ) then
 
-          ityp = obs_bodyElem_i( lobsSpaceData, OBS_VNM, bodyIndex )
+          ityp = obs_bodyElem_i( obsSpaceData, OBS_VNM, bodyIndex )
           if (ityp == BUFR_NETS .or. ityp == BUFR_NEPS .or. ityp == BUFR_NEPN .or. ityp == BUFR_NESS .or. &
               ityp == BUFR_NEUS .or. ityp == BUFR_NEVS .or. ityp == BUFR_NEFS .or. ityp == BUFR_NEDS .or. &
               ityp == BUFR_ICEC .or. ityp == bufr_logVis .or. ityp == bufr_gust .or. &
               ityp == bufr_riverFlow) then
 
-            ok = ( obs_bodyElem_i( lobsSpaceData, OBS_ASS, bodyIndex ) == obs_assimilated )
+            ok = ( obs_bodyElem_i( obsSpaceData, OBS_ASS, bodyIndex ) == obs_assimilated )
 
           else if ( ityp == BUFR_NEZD ) then
 
@@ -1255,8 +1253,8 @@ module obsSpaceErrorStdDev_mod
 
           else
 
-            ok=(obs_bodyElem_i( lobsSpaceData, OBS_ASS, bodyIndex ) == obs_assimilated .and. &
-                obs_bodyElem_i( lobsSpaceData, OBS_XTR, bodyIndex ) >= obs_xtrInside)
+            ok=(obs_bodyElem_i( obsSpaceData, OBS_ASS, bodyIndex ) == obs_assimilated .and. &
+                obs_bodyElem_i( obsSpaceData, OBS_XTR, bodyIndex ) >= obs_xtrInside)
             if ( ok ) write(*,*) 'setfgesurf: WARNING!!! unknown obs seen'
             if ( ok ) write(*,*) 'setfgesurf: ityp=',ityp,', cfam=',cfam
 
@@ -1264,13 +1262,13 @@ module obsSpaceErrorStdDev_mod
 
           if ( ok ) then
 
-            headerIndex = obs_bodyElem_i( lobsSpaceData, OBS_HIND, bodyIndex )
-            ityp         = obs_bodyElem_i( lobsSpaceData, OBS_VNM , bodyIndex )
+            headerIndex = obs_bodyElem_i( obsSpaceData, OBS_HIND, bodyIndex )
+            ityp         = obs_bodyElem_i( obsSpaceData, OBS_VNM , bodyIndex )
             varLevel     = vnl_varLevelFromVarnum( ityp )
             idim = 1
             if ( varLevel == 'SF') idim = 0
-            ik   = obs_bodyElem_i( lobsSpaceData, OBS_LYR, bodyIndex )
-            zlev = obs_bodyElem_r( lobsSpaceData, OBS_PPP, bodyIndex )
+            ik   = obs_bodyElem_i( obsSpaceData, OBS_LYR, bodyIndex )
+            zlev = obs_bodyElem_r( obsSpaceData, OBS_PPP, bodyIndex )
             zhhh = zlev
 
             if ( ityp == BUFR_NETS .or. ityp == BUFR_NEPS .or. ityp == BUFR_NEPN .or. &
@@ -1279,7 +1277,7 @@ module obsSpaceErrorStdDev_mod
 
               ipt  = ik + col_getOffsetFromVarno(columnTrlOnAnlIncLev,ityp)
               ipb  = ipt+1
-              call obs_bodySet_r( lobsSpaceData, OBS_HPHT, bodyIndex, col_getElem( column, ipb, headerIndex ) )
+              call obs_bodySet_r( obsSpaceData, OBS_HPHT, bodyIndex, col_getElem( column, ipb, headerIndex ) )
 
             else
 
@@ -1290,32 +1288,32 @@ module obsSpaceErrorStdDev_mod
               zwb  = idim*(zpt-zhhh)/(zpt-zpb)
               zwt  = 1.d0 - zwb
 
-              if ( obs_bodyElem_i( lobsSpaceData, OBS_XTR, bodyIndex ) == obs_xtrInside ) then
+              if ( obs_bodyElem_i( obsSpaceData, OBS_XTR, bodyIndex ) == obs_xtrInside ) then
 
-                call obs_bodySet_r( lobsSpaceData, OBS_HPHT, bodyIndex,   &
+                call obs_bodySet_r( obsSpaceData, OBS_HPHT, bodyIndex,   &
                 zwb * col_getElem( column, ipb, headerIndex ) + zwt * col_getElem( column, ipt, headerIndex ))
 
               else
 
-                call obs_bodySet_r( lobsSpaceData, OBS_HPHT, bodyIndex,   &
+                call obs_bodySet_r( obsSpaceData, OBS_HPHT, bodyIndex,   &
                   col_getElem( column, ik + col_getOffsetFromVarno( columnTrlOnAnlIncLev, ityp ), headerIndex ))
 
               end if
 
-              stnid = obs_elem_c( lobsSpaceData, 'STID', headerIndex )
+              stnid = obs_elem_c( obsSpaceData, 'STID', headerIndex )
               if(stnid == '99999999' ) then
 
-                bodyElem_i = obs_bodyElem_i( lobsSpaceData, OBS_XTR, bodyIndex )
+                bodyElem_i = obs_bodyElem_i( obsSpaceData, OBS_XTR, bodyIndex )
                 write(*,*) 'setfgesurf: stn, ityp, xtr, ipt, ipb, zwt, zwb',  &
                    stnid, ityp, &
                    bodyElem_i, ipt, ipb, zwt, zwb
-                bodyElem_r = obs_bodyElem_i( lobsSpaceData, OBS_HPHT, bodyIndex )
+                bodyElem_r = obs_bodyElem_i( obsSpaceData, OBS_HPHT, bodyIndex )
                 colElem1 = col_getElem( column, ipb, headerIndex )
                 colElem2 = col_getElem( column, ipt, headerIndex )
                 write(*,*) 'setfgesurf: gobs(ipb), gobs(ipt), fge',   &
                     colElem1, colElem2, bodyElem_r
 
-              endif
+              end if
 
             end if
           end if
@@ -1330,610 +1328,106 @@ module obsSpaceErrorStdDev_mod
   !--------------------------------------------------------------------------
   ! setfgedif
   !--------------------------------------------------------------------------
-  subroutine setfgedif(cdfam,columnTrlOnAnlIncLev,lobsSpaceData)
+  subroutine setfgedif(cdfam,columnTrlOnAnlIncLev,obsSpaceData)
     !
     !:Purpose: To construct the FIRST GUESS ERROR VARIANCES from the
     !          diff-calculated dependencies and the primary errors.
+    !          *NOTE:* this subroutine assumes that the subroutine oop_calcGPSROJacobian
+    !          has already been called so that the public arrays oop_vRO_Jacobian4,
+    !          oop_vRO_lJac4 have been allocated and initialized.
     !
     implicit none
 
     ! Arguments:
-    character(len=2),        intent(in)    :: cdfam
-    type(struct_columnData), intent(in)    :: columnTrlOnAnlIncLev
-    type(struct_obs),        intent(inout) :: lobsSpaceData
+    character(len=2),        intent(in)    :: cdfam                ! MIDAS observation family
+    type(struct_columnData), intent(in)    :: columnTrlOnAnlIncLev ! column data object
+    type(struct_obs),        intent(inout) :: obsSpaceData         ! obsSpaceData object
 
     ! Locals:
-    INTEGER headerIndex, IDATYP, bodyIndex, iProfile, varNum
-    INTEGER ISAT, JL
-    REAL(8) zLat, Lat, sLat
-    REAL(8) zLon, Lon
-    REAL(8) Rad, Geo
-    REAL(8), allocatable :: zPP(:)
-    REAL(8), allocatable :: zDP(:)
-    REAL(8), allocatable :: zTT(:)
-    REAL(8), allocatable :: zHU(:)
-    REAL(8), allocatable :: zHT(:)
-    REAL(8), allocatable :: zUU(:)
-    REAL(8), allocatable :: zVV(:)
-    REAL(8) ZP0, ZMT, dR(gps_ro_maxprfsize)
-    REAL(8) ZFGE, ZERR
-    INTEGER JV, NGPSLEV, NWNDLEV
-    LOGICAL  ASSIM, LFIRST, FIRSTHEADER
-    INTEGER NH, NH1
-    REAL(8) DV (mdl_maxdim)
-    TYPE(GPS_PROFILE)             :: PRF
-    REAL(8)         , allocatable :: H   (:)
-    TYPE(STRUCT_MDL), allocatable :: RSTV(:)
-    type(struct_vco), pointer  :: vco_anl
-    real(8), dimension(:), pointer :: dPdPs
+    INTEGER :: headerIndex, codtyp, bodyIndex, iProfile, levIndex
+    INTEGER :: JV, NGPSLEV, NH, NH1
+    REAL(8) :: ZFGE, ZERR, obsPPP
+    REAL(8) :: DV(mdl_maxdim)
+    LOGICAL :: firstHeader
 
-    WRITE(*,*)'ENTER SETFGEDIFF'
+    call msg('setfgedif', 'ENTER')
 
-    ! Initializations
-
-    nullify(dPdPs)
+    ! Ensure required Jacobean arrays are allocated:
+    if (.not. allocated(oop_vRO_Jacobian4)) then
+      call rti_abort('setfgedif (ose): Jacobeans are not allocated. Must first call oop_calcGPSROJacobian.')
+    end if
 
     NGPSLEV=col_getNumLev(columnTrlOnAnlIncLev,'TH')
-    NWNDLEV=col_getNumLev(columnTrlOnAnlIncLev,'MM')
-    LFIRST=.FALSE.
-    if ( .NOT.allocated(ose_vRO_Jacobian2) ) then
-      LFIRST = .TRUE.
-      allocate(zPP (NGPSLEV))
-      allocate(zDP (NGPSLEV))
-      allocate(zTT (NGPSLEV))
-      allocate(zHU (NGPSLEV))
-      allocate(zHT (NGPSLEV))
-      allocate(zUU (NGPSLEV))
-      allocate(zVV (NGPSLEV))
-
-      allocate(ose_vRO_Jacobian2(gps_numROProfiles, gps_RO_MAXPRFSIZE, 2*NGPSLEV+1))
-      allocate(ose_vRO_lJac2    (gps_numROProfiles))
-      ose_vRO_Jacobian2 = 0.d0
-      ose_vRO_lJac2 = .False.
-
-      allocate( H    (gps_RO_MAXPRFSIZE) )
-      allocate( RSTV (gps_RO_MAXPRFSIZE) )
-    endif
-
-    vco_anl => col_getVco(columnTrlOnAnlIncLev)
 
     ! Loop over all header indices of the 'RO' family:
 
-    call obs_set_current_header_list(lobsSpaceData,CDFAM)
-    FIRSTHEADER=.TRUE.
+    call obs_set_current_header_list(obsSpaceData,CDFAM)
+    firstHeader=.TRUE.
     HEADER: do
-      headerIndex = obs_getHeaderIndex(lobsSpaceData)
+      headerIndex = obs_getHeaderIndex(obsSpaceData)
       if (headerIndex < 0) exit HEADER
 
       ! Process only refractivity data (codtyp 169)
-
-      IDATYP = obs_headElem_i(lobsSpaceData,OBS_ITY,headerIndex)
-      IF ( IDATYP == 169 ) THEN
+      codtyp = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
+      IF ( codtyp == codtyp_get_codtyp('ro') ) THEN
         iProfile = gps_iprofile_from_index(headerIndex)
-        varNum = gps_vRO_IndexPrf(iProfile, 2)
-        dR(:)  = gps_vRO_dR      (iProfile, :)
 
         ! Scan for requested data values of the profile, and count them
-
-        ASSIM = .FALSE.
         NH = 0
-        call obs_set_current_body_list(lobsSpaceData, headerIndex)
+        call obs_set_current_body_list(obsSpaceData, headerIndex)
         BODY: do
-          bodyIndex = obs_getBodyIndex(lobsSpaceData)
+          bodyIndex = obs_getBodyIndex(obsSpaceData)
           if (bodyIndex < 0) exit BODY
-          IF ( obs_bodyElem_i(lobsSpaceData,OBS_ASS,bodyIndex) == obs_assimilated ) THEN
-            ASSIM = .TRUE.
+          IF ( obs_bodyElem_i(obsSpaceData,OBS_ASS,bodyIndex) == obs_assimilated ) THEN
             NH = NH + 1
-          ENDIF
-        ENDDO BODY
+          END IF
+        END DO BODY
 
-        ! If assimilations are requested, prepare and apply the observation operator
-
-        IF (ASSIM) THEN
+        IF (NH > 0) THEN
           iProfile=gps_iprofile_from_index(headerIndex)
 
-          ! Profile at the observation location:
-
-          if (.not.ose_vRO_lJac2(iProfile)) then
-
-            ! Basic geometric variables of the profile:
-
-            zLat = obs_headElem_r(lobsSpaceData,OBS_LAT,headerIndex)
-            zLon = obs_headElem_r(lobsSpaceData,OBS_LON,headerIndex)
-            ISAT = obs_headElem_i(lobsSpaceData,OBS_SAT,headerIndex)
-            Rad  = obs_headElem_r(lobsSpaceData,OBS_TRAD,headerIndex)
-            Geo  = obs_headElem_r(lobsSpaceData,OBS_GEOI,headerIndex)
-            zMT  = col_getHeight(columnTrlOnAnlIncLev,NGPSLEV,headerIndex,'TH')
-            Lat  = zLat * MPC_DEGREES_PER_RADIAN_R8
-            Lon  = zLon * MPC_DEGREES_PER_RADIAN_R8
-            sLat = sin(zLat)
-            zMT  = zMT * ec_rg / phf_gravitysrf(sLat)
-            zP0  = col_getElem(columnTrlOnAnlIncLev,1,headerIndex,'P0')
-
-            ! approximation for dPdPs
-            if (associated(dPdPs)) then
-              deallocate(dPdPs)
-            end if
-            call czp_fetch1DdPdPs(vco_anl, zP0, profT_opt=dPdPs)
-            zDP(1:NGPSLEV) = dPdPs(1:NGPSLEV)
-
-            DO JL = 1, NGPSLEV
-
-              ! Profile x
-
-              zPP(JL) = col_getPressure(columnTrlOnAnlIncLev,JL,headerIndex,'TH')
-              zTT(JL) = col_getElem(columnTrlOnAnlIncLev,JL,headerIndex,'TT') - MPC_K_C_DEGREE_OFFSET_R8
-              zHU(JL) = col_getElem(columnTrlOnAnlIncLev,JL,headerIndex,'HU')
-              zHT(JL) = col_getHeight(columnTrlOnAnlIncLev,JL,headerIndex,'TH')
-              zUU(JL) = 0.d0
-              zVV(JL) = 0.d0
-            ENDDO
-            DO JL = 1, NWNDLEV
-              zUU(JL) = col_getElem(columnTrlOnAnlIncLev,JL,headerIndex,'UU')
-              zVV(JL) = col_getElem(columnTrlOnAnlIncLev,JL,headerIndex,'VV')
-            ENDDO
-            zUU(NGPSLEV) = zUU(NWNDLEV)
-            zVV(NGPSLEV) = zUU(NWNDLEV)
-
-            ! GPS profile structure:
-
-            call gps_structgpsro(prf,ngpslev,zLat,zMT,Rad,geo,zP0,zPP,zTT,zHU,zUU,zVV,DP_opt=zDP)
-            !call gps_structgpsro(prf,ngpslev,zLat,zMT,Rad,geo,zP0,zPP,zDP,zTT,zHU,zUU,zVV,alt_opt=zHT)
-
-            ! Prepare the vector of all the observations:
-
-            NH1 = 0
-            call obs_set_current_body_list(lobsSpaceData, headerIndex)
-            BODY_2: do
-              bodyIndex = obs_getBodyIndex(lobsSpaceData)
-              if (bodyIndex < 0) exit BODY_2
-              IF ( obs_bodyElem_i(lobsSpaceData,OBS_ASS,bodyIndex) == obs_assimilated ) THEN
-                NH1      = NH1 + 1
-                H(NH1)   = obs_bodyElem_r(lobsSpaceData,OBS_PPP,bodyIndex)
-              ENDIF
-            ENDDO BODY_2
-
-            ! Apply the observation operator:
-
-            IF (varNum == bufr_nebd) THEN
-              call gps_bndopv(H(1:NH)-dR(1:NH), NH, PRF, RSTV)
-            ELSE
-              call gps_refopv(H(1:NH)-dR(1:NH), NH, PRF, RSTV)
-            ENDIF
-            DO NH1=1,NH
-              ose_vRO_Jacobian2(iProfile, NH1, :) = RSTV(NH1)%DVAR(1:2*NGPSLEV+1)
-            ENDDO
-            ose_vRO_lJac2(iProfile) = .True.
-          endif
-
           ! Local error
-
-          DO JL = 1, NGPSLEV
-            DV (        JL) = 1.d0
-            DV (NGPSLEV+JL) = 1.d0
-          ENDDO
+          DO levIndex = 1, NGPSLEV
+            DV (        levIndex) = 1.d0
+            DV (NGPSLEV+levIndex) = 1.d0
+          END DO
           DV (2*NGPSLEV+1)   = 2.d0
 
-          ! Perform the H(xb)DV operation:
-
           NH1 = 0
-          call obs_set_current_body_list(lobsSpaceData, headerIndex)
+          call obs_set_current_body_list(obsSpaceData, headerIndex)
           BODY_3: do
-            bodyIndex = obs_getBodyIndex(lobsSpaceData)
+            bodyIndex = obs_getBodyIndex(obsSpaceData)
             if (bodyIndex < 0) exit BODY_3
-            IF ( obs_bodyElem_i(lobsSpaceData,OBS_ASS,bodyIndex) == obs_assimilated ) THEN
+            if (obs_bodyElem_i(obsSpaceData,OBS_ASS,bodyIndex) == obs_assimilated) THEN
               NH1 = NH1 + 1
-
-              ! Observation jacobian
-
-              !                     JAC = RSTV(NH1)%DVAR
+              obsPPP = obs_bodyElem_r(obsSpaceData,OBS_PPP,bodyIndex)
 
               ! Evaluate sqrt( H(xb)DV **2 )
-
               ZFGE = 0.d0
-              DO JV = 1, 2*PRF%NGPSLEV+1
-                ZFGE = ZFGE + (ose_vRO_Jacobian2(iProfile, NH1, JV) * DV(JV))**2
-              ENDDO
+              DO JV = 1, 2*NGPSLEV+1
+                ZFGE = ZFGE + (oop_vRO_Jacobian4(iProfile, NH1, JV) * DV(JV))**2
+              END DO
               ZFGE = SQRT(ZFGE)
-              ZERR = obs_bodyElem_r(lobsSpaceData,OBS_OER,bodyIndex)
+              ZERR = obs_bodyElem_r(obsSpaceData,OBS_OER,bodyIndex)
 
-              ! FIRST GUESS ERROR VARIANCE
+              ! FIRST GUESS ERROR standard deviation
+              call obs_bodySet_r(obsSpaceData,OBS_HPHT,bodyIndex,ZFGE)
 
-              call obs_bodySet_r(lobsSpaceData,OBS_HPHT,bodyIndex,ZFGE)
-              IF (FIRSTHEADER) THEN
-11              FORMAT(A12,2I5,F12.2,3F16.8)
-                WRITE(*,11)'SETFGEDIFFGE',NH1,NH,H(NH1),RSTV(NH1)%VAR,ZFGE,ZERR
-              ENDIF
-            ENDIF
-          ENDDO BODY_3
-        ENDIF
-      ENDIF
-      FIRSTHEADER = .FALSE.
-    ENDDO HEADER
+              IF (firstHeader) THEN
+11              FORMAT(A12,2I5,F12.2,2F16.8)
+                WRITE(*,11)'SETFGEDIFFGE',NH1,NH,obsPPP,ZFGE,ZERR
+              END IF
+            END IF
+          END DO BODY_3
+        END IF
+      END IF
 
-    IF (LFIRST) THEN
-      deallocate( RSTV )
-      deallocate( H    )
+      firstHeader = .FALSE.
+    END DO HEADER
 
-      deallocate(zVV)
-      deallocate(zUU)
-      deallocate(zHT)
-      deallocate(zHU)
-      deallocate(zTT)
-      deallocate(zDP)
-      deallocate(zPP)
-    ENDIF
+    call msg('setfgedif', 'EXIT')
 
-    WRITE(*,*)'EXIT SETFGEDIFF'
   end subroutine setfgedif
-
-  !--------------------------------------------------------------------------
-  ! setfgegps
-  !--------------------------------------------------------------------------
-  subroutine setfgegps(column,columnTrlOnAnlIncLev,lobsSpaceData)
-    !
-    !:Purpose: To set FGE for all GPS ZTD observations using Jacobians from ZTD
-    !          observation operator
-    !
-    !:Option: Test ZTD operators (compares H(x+dx)-H(x) with (dH/dx)*dx
-    !         when gps_gb_LTESTOP = .true.)
-    !
-    !:Note:
-    !      _/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/
-    !                             9 October 2015
-    !
-    !          :NOTE: Effective Rev644M, this routine is no longer used!
-    !                 FGE for ZTD is no longer needed for background check.
-    !                 Routine is called only when gps_gb_LTESTOP=.true., in which
-    !                 case the operator test only is done.
-    !
-    !      _/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/
-    !
-    implicit none
-
-    ! Arguments:
-    type(struct_columnData), intent(in)    :: column
-    type(struct_columnData), intent(in)    :: columnTrlOnAnlIncLev
-    type(struct_obs),        intent(inout) :: lobsSpaceData
-
-    ! Locals:
-    ! column  contains background errors for control variables on model levels
-    ! columnTrlOnAnlIncLev contains lo-res first guess profiles at obs locations
-    type(struct_vco), pointer :: vco_anl
-    REAL(8) ZLAT, Lat
-    REAL(8) ZLON, Lon
-    REAL(8), allocatable :: ZPP(:)
-    REAL(8), allocatable :: ZDP(:)
-    REAL(8), allocatable :: ZTT(:)
-    REAL(8), allocatable :: ZHU(:)
-    REAL(8), allocatable :: zHeight(:)
-    REAL(8), allocatable :: zHeight2(:)
-    REAL(8), allocatable :: ZTTB(:)
-    REAL(8), allocatable :: ZHUB(:)
-    REAL(8), allocatable :: ZQQB(:)
-    REAL(8), allocatable :: ZQQ(:)
-    REAL(8), allocatable :: ZTTB_P(:)
-    REAL(8), allocatable :: ZQQB_P(:)
-    REAL(8), allocatable :: zHeight_P(:)
-    REAL(8), allocatable :: ZPP_P(:)
-    REAL(8) ZP0
-    REAL(8) ZP0B, ZP0B_P
-    REAL(8) ZMT, ZTOP, ZBOT
-    REAL(8) JAC(mdl_maxdim)
-    REAL(8) DX (mdl_maxdim)
-    REAL(8) ZLEV, ZTDOBS, ZPSMOD
-    REAL(8) ZLSUM
-    REAL(8) DELTAH_NL, DELTAH_TL
-    REAL(8) PERTFAC, ZTDM
-    REAL(8) ZDZMIN, ZSUMTEST
-    INTEGER INDEX_HEADER, FIRST_HEADER
-    INTEGER IDATYP, ITYP
-    INTEGER IDATA, IDATEND, INDEX_BODY
-    INTEGER JL, NFLEV_T, ILYR, IOBS
-    INTEGER INOBS_OPT, INOBS_JAC, icount, iversion
-    LOGICAL  ASSIM, OK, LSTAG
-    CHARACTER(9)  STN_JAC
-    character(len=obs_stnidLength) :: stnid
-    CHARACTER(len=4) :: varLevel
-    TYPE(GPS_PROFILEZD)    :: PRF, PRFP
-    TYPE(STRUCT_MDL)       :: ZTDopv, ZTDopvP
-    real(8), dimension(:), pointer :: dPdPs
-
-    IF (gps_gb_numZTD == 0) RETURN
-
-    ! Initializations
-
-    nullify(dPdPs)
-
-    NFLEV_T = col_getNumLev(columnTrlOnAnlIncLev,'TH')
-    allocate(ZPP(NFLEV_T))
-    allocate(ZDP(NFLEV_T))
-    allocate(ZTT(NFLEV_T))
-    allocate(ZHU(NFLEV_T))
-    allocate(zHeight(NFLEV_T))
-    allocate(ZTTB(NFLEV_T))
-    allocate(ZHUB(NFLEV_T))
-    allocate(ZQQB(NFLEV_T))
-    allocate(ZQQ(NFLEV_T))
-
-    ! Number of locations/sites for observation operator test
-    INOBS_OPT = 50
-    ! Number of locations/sites for Jacobian printout
-    INOBS_JAC  = 5
-    ! Factor to multiply background errors for perturbation vector
-    PERTFAC = 0.75d0
-
-    STN_JAC = 'FSL_BRFT '
-
-    ZDZMIN = gps_gb_DZMIN
-
-    vco_anl => col_getVco(columnTrlOnAnlIncLev)
-    iversion = vco_anl%Vcode
-    if (iversion == 5002) then
-      LSTAG = .TRUE.
-      WRITE(*,*)'VERTICAL COORD OF ANALYSIS FIELDS IS STAGGERED'
-      WRITE(*,*)'VCODE= ',iversion,' LSTAG= ',LSTAG
-    else
-      LSTAG = .FALSE.
-      WRITE(*,*)'VERTICAL COORD OF ANALYSIS FIELDS IS NOT STAGGERED'
-      WRITE(*,*)'VCODE= ',iversion,' LSTAG= ',LSTAG
-    endif
-
-    IF ( .NOT.gps_gb_LTESTOP ) THEN
-
-      first_header=-1
-      icount = 0
-
-      ! loop over all header indices of the 'GP' family
-      call obs_set_current_header_list(lobsSpaceData,'GP')
-      HEADER: do
-        index_header = obs_getHeaderIndex(lobsSpaceData)
-        if (index_header < 0) exit HEADER
-        if (first_header == -1) first_header = index_header
-
-        ! Process only zenith delay data (codtyp 189 and BUFR_NEZD)
-
-        IDATYP = obs_headElem_i(lobsSpaceData,OBS_ITY,INDEX_HEADER)
-        IF ( IDATYP == 189 ) THEN
-
-          ! Loop over data in the observations
-
-          IDATA   = obs_headElem_i(lobsSpaceData,OBS_RLN,INDEX_HEADER)
-          IDATEND = obs_headElem_i(lobsSpaceData,OBS_NLV,INDEX_HEADER) + IDATA - 1
-          ASSIM = .FALSE.
-
-          ! Scan for requested assimilations, and count them.
-
-          DO INDEX_BODY= IDATA, IDATEND
-            ITYP = obs_bodyElem_i(lobsSpaceData,OBS_VNM,INDEX_BODY)
-            OK = ( (ITYP == BUFR_NEZD) .AND. (obs_bodyElem_i(lobsSpaceData,OBS_ASS,INDEX_BODY) == obs_assimilated) )
-            IF ( OK ) THEN
-              ASSIM = .TRUE.
-              ZLEV = obs_bodyElem_r(lobsSpaceData,OBS_PPP,INDEX_BODY)
-              icount = icount + 1
-            ENDIF
-          ENDDO
-
-          ! If assimilations are requested, apply the AD observation operator
-
-          IF (ASSIM) THEN
-
-            ! LR background profile and background errors at the observation location x :
-
-            Lat  = obs_headElem_r(lobsSpaceData,OBS_LAT,INDEX_HEADER)
-            Lon  = obs_headElem_r(lobsSpaceData,OBS_LON,INDEX_HEADER)
-            ZLAT = Lat * MPC_DEGREES_PER_RADIAN_R8
-            ZLON = Lon * MPC_DEGREES_PER_RADIAN_R8
-            ZP0B = col_getElem(columnTrlOnAnlIncLev,1,INDEX_HEADER,'P0')
-            DO JL = 1, NFLEV_T
-              ZPP(JL)  = col_getPressure(columnTrlOnAnlIncLev,JL,INDEX_HEADER,'TH')
-              ZTTB(JL) = col_getElem(columnTrlOnAnlIncLev,JL,INDEX_HEADER,'TT')- 273.15d0
-              ZTT(JL)  = col_getElem(column,JL,INDEX_HEADER,'TT')
-              DX(JL)   = ZTT(JL)
-              ZHUB(JL) = col_getElem(columnTrlOnAnlIncLev,JL,INDEX_HEADER,'HU')
-              ZQQB(JL) = ZHUB(JL)
-              ZHU(JL)  = col_getElem(column,JL,INDEX_HEADER,'HU')
-              DX(NFLEV_T+JL) = ZHU(JL)
-              zHeight(JL)  = col_getHeight(columnTrlOnAnlIncLev,JL,INDEX_HEADER,'TH')
-              DX(2*NFLEV_T+JL) = col_getHeight(column,JL,INDEX_HEADER,'TH')
-            ENDDO
-            ZP0  = col_getElem(column,1,INDEX_HEADER,'P0')
-            DX(3*NFLEV_T+1) = ZP0
-            ZMT  = zHeight(NFLEV_T)
-            CALL gps_structztd(NFLEV_T,Lat,ZMT,ZP0B,ZPP,ZTTB,ZHUB,zHeight,gps_gb_LBEVIS,gps_gb_IREFOPT,PRF)
-            CALL gps_ztdopv(ZLEV,PRF,gps_gb_LBEVIS,ZDZMIN,ZTDopv,ZPSMOD,gps_gb_IZTDOP)
-            JAC = ZTDopv%DVar
-
-            DO INDEX_BODY= IDATA, IDATEND
-              ITYP = obs_bodyElem_i(lobsSpaceData,OBS_VNM,INDEX_BODY)
-              IF ( obs_bodyElem_i(lobsSpaceData,OBS_ASS,INDEX_BODY) == obs_assimilated .AND. ITYP == BUFR_NEZD ) THEN
-
-                ! Observation error    SDERR
-                !                           ZOER = obs_bodyElem_r(lobsSpaceData,OBS_PPP,INDEX_BODY)
-
-                ! Observation height (m)
-                ZLEV = obs_bodyElem_r(lobsSpaceData,OBS_PPP,INDEX_BODY)
-
-                ZLSUM  = 0.0d0
-
-                DO JL = 1, 3*NFLEV_T+1
-                  ZLSUM = ZLSUM + (JAC(JL)*DX(JL))**2
-                ENDDO
-                call obs_bodySet_r(lobsSpaceData,OBS_HPHT,index_body,SQRT(ZLSUM))
-
-                IF (icount .LE. INOBS_JAC) THEN
-                  !                           IF ( obs_elem_c(lobsSpaceData,'STID',INDEX_HEADER) == STN_JAC ) THEN
-                  stnid = obs_elem_c(lobsSpaceData,'STID',INDEX_HEADER)
-                  WRITE(*,'(A11,A9)') 'SETFGEGPS: ', stnid
-                  WRITE(*,*) '  ZTD, ZTD FGE = ', ZTDopv%Var, SQRT(ZLSUM)
-                  WRITE(*,'(A11,A9,3(1x,f7.2))')   &
-                       'SETFGEGPS: ',stnid,ZLAT,ZLON,ZLEV
-                  WRITE(*,*) 'JL JACT JACQ FGE_T FGE_LQ QQ'
-                  DO JL = 1, NFLEV_T
-                    WRITE(*,'(1X,I2,5(1x,E13.6))') JL,JAC(JL),JAC(JL+NFLEV_T)/ZQQB(JL),ZTT(JL),ZHU(JL),ZQQB(JL)
-                  ENDDO
-                  WRITE(*,*) 'JACPS FGE_PS'
-                  WRITE(*,'(2(1x,E13.6))') JAC(3*NFLEV_T+1), ZP0
-                ENDIF
-
-              ENDIF
-            ENDDO
-          ENDIF
-        ENDIF
-
-      ENDDO HEADER
-
-    ENDIF
-
-    !-------------------------------------------------------------------------
-
-    IF ( gps_gb_LTESTOP ) THEN
-
-      allocate(ZTTB_P(NFLEV_T))
-      allocate(ZQQB_P(NFLEV_T))
-      allocate(zHeight2(NFLEV_T))
-      allocate(zHeight_P(NFLEV_T))
-      allocate(ZPP_P(NFLEV_T))
-
-      icount = 0
-      ZSUMTEST = 0
-
-      ! loop over all header indices of the 'GP' family
-      call obs_set_current_header_list(lobsSpaceData,'GP')
-      HEADER2: DO
-        index_header = obs_getHeaderIndex(lobsSpaceData)
-        if (index_header < 0) exit HEADER2
-        if (icount > INOBS_OPT ) exit HEADER2
-
-        ! Loop over data in the observations
-
-        IDATA   = obs_headElem_i(lobsSpaceData,OBS_RLN,INDEX_HEADER)
-        IDATEND = obs_headElem_i(lobsSpaceData,OBS_NLV,INDEX_HEADER) + IDATA - 1
-
-        ! LR background profile and background errors at the observation location x :
-
-        Lat  = obs_headElem_r(lobsSpaceData,OBS_LAT,INDEX_HEADER)
-        Lon  = obs_headElem_r(lobsSpaceData,OBS_LON,INDEX_HEADER)
-        ZLAT = Lat * MPC_DEGREES_PER_RADIAN_R8
-        ZLON = Lon * MPC_DEGREES_PER_RADIAN_R8
-        ZP0B = col_getElem(columnTrlOnAnlIncLev,1,INDEX_HEADER,'P0')
-
-        ! approximation for dPdPs
-        if (associated(dPdPs)) then
-          deallocate(dPdPs)
-        end if
-        call czp_fetch1DdPdPs(vco_anl, ZP0B, profT_opt=dPdPs)
-        zDP(1:NFLEV_T) = dPdPs(1:NFLEV_T)
-
-        DO JL = 1, NFLEV_T
-          ZPP(JL)  = col_getPressure(columnTrlOnAnlIncLev,JL,INDEX_HEADER,'TH')
-          ZTTB(JL) = col_getElem(columnTrlOnAnlIncLev,JL,INDEX_HEADER,'TT')- 273.15d0
-          ZTT(JL)  = col_getElem(column,JL,INDEX_HEADER,'TT') * PERTFAC
-          ZQQB(JL) = col_getElem(columnTrlOnAnlIncLev,JL,INDEX_HEADER,'HU')
-          ZQQ(JL)  = col_getElem(column,JL,INDEX_HEADER,'HU') * PERTFAC
-          zHeight(JL)  = col_getHeight(columnTrlOnAnlIncLev,JL,INDEX_HEADER,'TH')
-          zHeight2(JL)  = col_getHeight(column,JL,INDEX_HEADER,'TH') * PERTFAC
-        ENDDO
-        ZP0  = col_getElem(column,1,INDEX_HEADER,'P0') * PERTFAC
-        ZMT  = zHeight(NFLEV_T)
-
-        DO JL = 1, NFLEV_T
-          DX (      JL) = ZTT(JL)
-          DX (NFLEV_T+JL) = ZQQ(JL)
-          DX (2*NFLEV_T+JL) = zHeight2(JL)
-        ENDDO
-        DX (3*NFLEV_T+1) = ZP0
-
-        ZTDOBS = -1.0d0
-        DO INDEX_BODY = IDATA, IDATEND
-          ITYP = obs_bodyElem_i(lobsSpaceData,OBS_VNM,INDEX_BODY)
-          IOBS = obs_bodyElem_i(lobsSpaceData,OBS_HIND,INDEX_BODY)
-          IF ( obs_bodyElem_i(lobsSpaceData,OBS_ASS,INDEX_BODY) == obs_assimilated .AND. ITYP == BUFR_NEZD ) THEN
-            varLevel = vnl_varLevelFromVarnum(ITYP)
-            ZTDOBS  = obs_bodyElem_r(lobsSpaceData,OBS_VAR,INDEX_BODY)
-            ZLEV    = obs_bodyElem_r(lobsSpaceData,OBS_PPP,INDEX_BODY)
-            ILYR    = obs_bodyElem_i(lobsSpaceData,OBS_LYR,INDEX_BODY)
-            ZTOP    = col_getHeight(columnTrlOnAnlIncLev,ILYR,IOBS,varLevel)
-            if ( ILYR .LT. NFLEV_T ) then
-              ZBOT    = col_getHeight(columnTrlOnAnlIncLev,ILYR+1,IOBS,varLevel)
-            else
-              ZBOT    = ZTOP
-            endif
-            icount  = icount + 1
-          ENDIF
-        ENDDO
-
-        IF ( ZTDOBS .GT. 0.d0 ) THEN
-          ! Create the pertubation control vector
-          DO JL = 1, NFLEV_T
-            ZPP_P(JL)  = ZPP(JL)  + ZDP(JL)*ZP0
-            ZTTB_P(JL) = ZTTB(JL) + ZTT(JL)
-            ZQQB_P(JL) = ZQQB(JL) + ZQQ(JL)
-            zHeight_P(JL) = zHeight(JL) + zHeight2(JL)
-          ENDDO
-          ZP0B_P = ZP0B + ZP0
-
-          ! Non-linear observation operator --> delta_H = H(x+delta_x) - H(x)
-
-          CALL gps_structztd(NFLEV_T,Lat,ZMT,ZP0B,ZPP,ZTTB,ZQQB,zHeight,gps_gb_LBEVIS,gps_gb_IREFOPT,PRF)
-          CALL gps_structztd(NFLEV_T,Lat,ZMT,ZP0B_P,ZPP_P,ZTTB_P,ZQQB_P,zHeight_P,gps_gb_LBEVIS,gps_gb_IREFOPT,PRFP)
-          CALL gps_ztdopv(ZLEV,PRF,gps_gb_LBEVIS,ZDZMIN,ZTDopv,ZPSMOD,gps_gb_IZTDOP)
-          JAC  = ZTDopv%DVar
-          ZTDM = ZTDopv%Var
-          CALL gps_ztdopv(ZLEV,PRFP,gps_gb_LBEVIS,ZDZMIN,ZTDopvP,ZPSMOD,gps_gb_IZTDOP)
-          DELTAH_NL = ZTDopvP%Var - ZTDopv%Var
-
-          ! Linear  --> delta_H = dH/dx * delta_x
-
-          DELTAH_TL = 0.0d0
-          DO JL = 1, 3*NFLEV_T+1
-            DELTAH_TL = DELTAH_TL + JAC(JL)*DX(JL)
-          ENDDO
-
-          stnid = obs_elem_c(lobsSpaceData,'STID',INDEX_HEADER)
-          WRITE(*,*) 'SETFGEGPS: GPS ZTD OBSOP TEST FOR SITE ', stnid
-          WRITE(*,*) ' '
-          WRITE(*,*) '  DZ (M), MODEL LEVEL ABOVE = ', ZLEV-ZMT, ILYR
-          WRITE(*,*) '  ZLEV (M), ZTOP (M), ZBOT (M) = ', ZLEV, ZTOP, ZBOT
-          WRITE(*,*) '  ZTD OBS (MM)            = ', ZTDOBS*1000.d0
-          WRITE(*,*) '  ZTD_MOD                 = ', ZTDM*1000.d0
-          WRITE(*,*) '  DELTAH_NL, DELTAH_TL = ', DELTAH_NL*1000.d0, DELTAH_TL*1000.d0
-          WRITE(*,*) ' '
-          WRITE(*,*) '  DELTAH_TL/DELTAH_NL = ', DELTAH_TL/DELTAH_NL
-          WRITE(*,*) ' '
-
-          ZSUMTEST = ZSUMTEST + (DELTAH_TL/DELTAH_NL)
-
-        ENDIF
-
-      ENDDO HEADER2
-
-      WRITE(*,*) ' '
-      WRITE(*,*) 'SETFGEGPS: ----- GPS ZTD OBSOP TEST SUMMARY -----'
-      WRITE(*,*) '           NUMBER OF TESTS (sites) = ', icount
-      WRITE(*,*) '           AVG DELTAH_TL/DELTAH_NL = ', ZSUMTEST/real(icount,4)
-      WRITE(*,*) ' '
-
-      deallocate(ZTTB_P)
-      deallocate(ZQQB_P)
-      deallocate(zHeight2)
-      deallocate(zHeight_P)
-      deallocate(ZPP_P)
-
-    ENDIF
-    !-------------------------------------------------------------------------
-
-    deallocate(ZPP)
-    deallocate(ZDP)
-    deallocate(ZTT)
-    deallocate(ZHU)
-    deallocate(zHeight)
-    deallocate(ZTTB)
-    deallocate(ZHUB)
-    deallocate(ZQQB)
-    deallocate(ZQQ)
-
-  end subroutine setfgegps
 
   !------------------ CH obs family OmP error std dev routines --------------
 

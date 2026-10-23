@@ -514,7 +514,7 @@ contains
       analysisMode = .true.
     end if
 
-    if ( .not.beSilent ) write(*,*) 'oti_timeBinning: Before filtering done in inn_computeInnovation'
+    call msg('inn_computeInnovation', 'Before filtering done', verb_opt=.not.beSilent)
     if ( .not.beSilent ) call oti_timeBinning(obsSpaceData,tim_nstepobs)
 
     ! Reject observed elements too far below the surface. Pressure values
@@ -526,7 +526,7 @@ contains
     if ( filterObsAndInitOer .and. callFiltTopo ) then
       call filt_topo(columnTrlOnTrlLev,obsSpaceData,beSilent)
     else
-      if ( mmpi_myid == 0 .and. .not. beSilent ) write(*,*) 'inn_computeInnovation: skip filt_topo'
+      call msg('inn_computeInnovation', 'skip filt_gpsro', verb_opt=.not.beSilent, mpiAll_opt=.false.)
     end if
 
     ! Remove surface station wind observations
@@ -534,7 +534,7 @@ contains
       if ( filterObsAndInitOer ) then
         call filt_surfaceWind(obsSpaceData, beSilent)
       else
-        if ( mmpi_myid == 0 .and. .not. beSilent ) write(*,*) 'inn_computeInnovation: skip filt_surfaceWind'
+         call msg('inn_computeInnovation', 'skip filt_surfaceWind', verb_opt=.not.beSilent, mpiAll_opt=.false.)
       end if
     end if
 
@@ -560,7 +560,7 @@ contains
       call swd_detectModelCloud(columnTrlOnTrlLev,obsSpaceData)
       call oer_sw(columnTrlOnTrlLev,obsSpaceData)
     else
-      if ( mmpi_myid == 0 .and. .not. beSilent ) write(*,*) 'inn_computeInnovation: skip oer_sw'
+      call msg('inn_computeInnovation', 'skip oer_sw', verb_opt=.not.beSilent, mpiAll_opt=.false.)
     end if
 
     call oop_ppp_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, 'SW', destObsColumn)
@@ -581,7 +581,7 @@ contains
      ! Filter Radar for Doppler velocity
       call filt_radvel(columnTrlOnTrlLev, obsSpaceData, beSilent)
     else
-      if ( mmpi_myid == 0 .and. .not. beSilent ) write(*,*) 'inn_computeInnovation: skip filt_radvel'
+      call msg('inn_computeInnovation', 'skip filt_radvel', verb_opt=.not.beSilent, mpiAll_opt=.false.)
     end if
 
     call oop_raDvel_nl(columnTrlOnTrlLev,obsSpaceData, beSilent, 'RA', destObsColumn)
@@ -595,7 +595,8 @@ contains
       call filt_backScatAnisIce(obsSpaceData, beSilent)
       call oer_setErrBackScatAnisIce(obsSpaceData, beSilent, columnTrlOnTrlLev_opt=columnTrlOnTrlLev)
     else
-      if ( mmpi_myid == 0 .and. .not. beSilent ) write(*,*) 'inn_computeInnovation: skip filt_iceConcentration, filt_backScatAnisIce, and oer_setErrBackScatAnisIce'
+      call msg('inn_computeInnovation', 'skip filt_iceConcentration, filt_backScatAnisIce, and oer_setErrBackScatAnisIce', &
+               verb_opt=.not.beSilent, mpiAll_opt=.false.)
     end if
 
     call oop_ice_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, 'GL', destObsColumn)
@@ -618,15 +619,15 @@ contains
     ! Aladin winds
     call oop_zzz_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, 'AL', destObsColumn)
 
-    ! GPS radio occultation
+    ! GPS radio occultation (oer initialized in obs operator)
     if (obs_famExist(obsSpaceData,'RO', localMPI_opt = .true. )) then
       if ( filterObsAndInitOer ) then
         call filt_gpsro(columnTrlOnTrlLev, obsSpaceData, beSilent)
-        call oer_SETERRGPSRO(columnTrlOnTrlLev, obsSpaceData, beSilent)
       else
-        if ( mmpi_myid == 0 .and. .not. beSilent ) write(*,*) 'inn_computeInnovation: skip filt_gpsro, and oer_SETERRGPSRO'
+        call msg('inn_computeInnovation', 'skip filt_gpsro', verb_opt=.not.beSilent, mpiAll_opt=.false.)
       end if
-      call oop_gpsro_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, destObsColumn)
+      call oop_gpsro_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, destObsColumn, &
+                        filterObsAndInitOer)
     end if
 
     ! Chemical constituents
@@ -637,7 +638,7 @@ contains
       if ( CallSetErrGpsgb ) then
         call oer_SETERRGPSGB(columnTrlOnTrlLev, obsSpaceData, beSilent, lgpdata, analysisMode)
       else
-        if ( mmpi_myid == 0 .and. .not. beSilent ) write(*,*) 'inn_computeInnovation: skip oer_SETERRGPSGB'
+        call msg('inn_computeInnovation', 'skip oer_SETERRGPSGB', verb_opt=.not.beSilent, mpiAll_opt=.false.)
       end if
       if (lgpdata) call oop_gpsgb_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, &
                                      destObsColumn, analysisMode_opt=analysisMode)
@@ -663,7 +664,7 @@ contains
     call cfn_sumJo(obsSpaceData, Jo, beSilent_opt = beSilent)
     if (mmpi_myid == 0 .and. .not. beSilent) write(*,'(a15,e25.15e3)') 'Total Jo = ', Jo
 
-    if (.not.beSilent) write(*,*) 'oti_timeBinning: After filtering done in inn_computeInnovation'
+    call msg('inn_computeInnovation', 'After filtering done', verb_opt=.not.beSilent)
     if (.not.beSilent) call oti_timeBinning(obsSpaceData,tim_nstepobs)
 
     if ( .not. beSilent ) then

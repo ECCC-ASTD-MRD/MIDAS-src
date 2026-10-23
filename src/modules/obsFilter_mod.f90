@@ -307,7 +307,7 @@ contains
       ! If gps_gb_LASSMET = .FALSE. don't want to assimilate Ps (BUFR_NEPS),
       ! Ts (BUFR_NETS), or (T-Td)s (BUFR_NESS)
       !
-      if ( idburp == 189 ) then
+      if ( idburp == codtyp_get_codtyp('gpssfc') ) then
         if (.not.gps_gb_lassmet .and. ( ivnm == BUFR_NEPS .or.  &
                                         ivnm == BUFR_NETS .or.  &
                                         ivnm == BUFR_NESS )) then
@@ -1473,7 +1473,7 @@ end subroutine filt_topoAISW
       ! Process only refractivity data (codtyp 169):
       !
       IDATYP = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
-      if ( IDATYP == 169 ) then
+      if ( IDATYP == codtyp_get_codtyp('ro') ) then
         numROProfiles=numROProfiles+1
         !
         ! Basic variables of the profile:
@@ -1572,7 +1572,7 @@ end subroutine filt_topoAISW
         ! Process only refractivity data (codtyp 169):
         !
         IDATYP = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
-        if ( IDATYP == 169 ) then
+        if ( IDATYP == codtyp_get_codtyp('ro') ) then
           iProfile=iProfile+1
           LAT  = obs_headElem_r(obsSpaceData,OBS_LAT ,headerIndex)
           LON  = obs_headElem_r(obsSpaceData,OBS_LON ,headerIndex)

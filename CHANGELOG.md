@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Changed
 
+ * Remove calls to GPS observation operators from modules other than `obsOperators_mod` (#1161 and !1140)
  * Update RMNLib to `20.1.0-b9` (#1215 and !1143)
  * Move compressibility calculation to `physicsFunctions_mod` and new module `multiDual_mod` (#993 and !1136)
  * Remove duplicated Gaspari-Cohn function implementations (#1189 and !1135)

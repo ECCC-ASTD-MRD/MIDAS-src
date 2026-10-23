@@ -25,6 +25,8 @@ module obsOperators_mod
   use obsOperatorsChem_mod
   use obserrors_mod
   use satWind_mod
+  use calcHeightAndPressure_mod
+  use codtyp_mod
 
   implicit none
   save
@@ -34,7 +36,10 @@ module obsOperators_mod
   public :: oop_ppp_nl, oop_sfc_nl, oop_zzz_nl, oop_gpsro_nl, oop_hydro_nl
   public :: oop_gpsgb_nl, oop_tovs_nl, oop_chm_nl, oop_ice_nl, oop_raDvel_nl
   public :: oop_Htl, oop_Had, oop_vobslyrs, oop_iceScaling
-  public :: oop_oceanTS_nl
+  public :: oop_oceanTS_nl, oop_calcGPSROJacobian, oop_testZTDop
+
+  ! Public variables
+  public :: oop_vRO_Jacobian4, oop_vRO_lJac4
 
   real(8), parameter :: temperatureLapseRate = 0.0065D0 ! K/m (i.e. 6.5 K/km)
 
@@ -1213,7 +1218,8 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
   !--------------------------------------------------------------------------
   ! oop_gpsro_nl
   !--------------------------------------------------------------------------
-  subroutine oop_gpsro_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, destObsColumn)
+  subroutine oop_gpsro_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, destObsColumn, &
+                          filterObsAndInitOer)
     ! :Purpose: Computation of Jo and the residuals to the GPSRO observations
     !
     ! :Note: gps_structgpsro allows calculation of partial derivatives of refractivity
@@ -1222,16 +1228,15 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
     implicit none
 
     ! Arguments:
-    type(struct_columnData)  , intent(in)    :: columnTrlOnTrlLev
-    type(struct_obs)         , intent(inout) :: obsSpaceData
-    logical                  , intent(in)    :: beSilent
-    integer                  , intent(in)    :: destObsColumn
+    type(struct_columnData), intent(in)    :: columnTrlOnTrlLev
+    type(struct_obs)       , intent(inout) :: obsSpaceData
+    logical                , intent(in)    :: beSilent
+    integer                , intent(in)    :: destObsColumn
+    logical                , intent(in)    :: filterObsAndInitOer
 
     ! Locals:
     type(struct_vco), pointer :: vco_hr
-    real(8) :: pjob, pjo1
-    real(8) :: zlat, lat
-    real(8) :: zlon, lon
+    real(8) :: pjob, pjo1, zlat, lat, zlon, lon
     integer :: isat, iclf
     real(8) :: rad, geo
     real(8), allocatable :: zpp(:)
@@ -1242,10 +1247,10 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
     real(8), allocatable :: zvv(:)
     real(8) :: zp0, zmt, dR(gps_ro_maxprfsize)
     real(8) :: hnh1, zobs, zmhx, zoer, zinc
-    integer headerIndex, idatyp, bodyIndex
-    integer jl, ngpslev, nwndlev
-    logical  assim, firstheader, ldsc
-    integer :: nh, nh1, iProfile, varNum
+    integer :: headerIndex, codeType, bodyIndex
+    integer :: jl, ngpslev, nwndlev
+    logical :: firstheader, ldsc
+    integer :: nh, iProfile, varNum
     type(gps_profile)             :: prf
     real(8)         , allocatable :: h   (:)
     type(struct_mdl), allocatable :: rstv(:)
@@ -1256,9 +1261,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
     vco_hr => col_getVco(columnTrlOnTrlLev)
     vcode = vco_hr%vcode
 
-    !
     ! Initializations
-    !
     ngpslev=col_getNumLev(columnTrlOnTrlLev,'TH')
     nwndlev=col_getNumLev(columnTrlOnTrlLev,'MM')
     allocate(zpp(ngpslev))
@@ -1267,187 +1270,162 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
     allocate(zHeight(ngpslev))
     allocate(zuu(ngpslev))
     allocate(zvv(ngpslev))
+    allocate(h    (gps_ro_maxprfsize))
+    allocate(rstv (gps_ro_maxprfsize))
 
-    allocate( h    (gps_ro_maxprfsize) )
-    allocate( rstv (gps_ro_maxprfsize) )
-
-    !
     ! Loop over all header indices of the 'RO' family:
-    !
     call obs_set_current_header_list(obsSpaceData,'RO')
     firstheader = .true.
 
     HEADER: do
-       headerIndex = obs_getHeaderIndex(obsSpaceData)
-       if (headerIndex < 0) exit HEADER
-       !
-       ! Process only refractivity data (codtyp 169)
-       !
-       idatyp = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
-       if ( idatyp /= 169 ) cycle HEADER
-       !
-       ! Scan for requested data values of the profile, and count them
-       !
-       assim = .false.
-       nh = 0
-       call obs_set_current_body_list(obsSpaceData, headerIndex)
-       BODY: do
-          bodyIndex = obs_getBodyIndex(obsSpaceData)
-          if (bodyIndex < 0) exit BODY
-          if ( obs_bodyElem_i(obsSpaceData,OBS_ASS,bodyIndex) == obs_assimilated ) then
-             assim = .true.
-             nh = nh + 1
-          end if
-       end do BODY
-       !
-       ! If no assimilations are requested, skip to next header
-       !
-       if (.not.assim) cycle HEADER
-       iProfile = gps_iprofile_from_index(headerIndex)
-       varNum   = gps_vRO_IndexPrf(iProfile, 2)
-       dR(:)    = gps_vRO_dR      (iProfile, :)
-       !
-       ! Basic geometric variables of the profile:
-       !
-       isat = obs_headElem_i(obsSpaceData,OBS_SAT,headerIndex)
-       iclf = obs_headElem_i(obsSpaceData,OBS_ROQF,headerIndex)
-       rad  = obs_headElem_r(obsSpaceData,OBS_TRAD,headerIndex)
-       geo  = obs_headElem_r(obsSpaceData,OBS_GEOI,headerIndex)
-       zmt  = col_getHeight(columnTrlOnTrlLev,0,headerIndex,'SF')
-       !
-       ! Profile at the observation location:
-       !
-       zlat = obs_headElem_r(obsSpaceData,OBS_LAT,headerIndex)
-       zlon = obs_headElem_r(obsSpaceData,OBS_LON,headerIndex)
-       lat  = zlat * MPC_DEGREES_PER_RADIAN_R8
-       lon  = zlon * MPC_DEGREES_PER_RADIAN_R8
-       zp0  = col_getElem(columnTrlOnTrlLev,1,headerIndex,'P0')
-       do jl = 1, ngpslev
-          !
-          ! Profile x
-          !
-          zpp(jl) = col_getPressure(columnTrlOnTrlLev,jl,headerIndex,'TH')
-          ztt(jl) = col_getElem(columnTrlOnTrlLev,jl,headerIndex,'TT') - MPC_K_C_DEGREE_OFFSET_R8
-          zhu(jl) = col_getElem(columnTrlOnTrlLev,jl,headerIndex,'HU')
-          zHeight(jl) = col_getHeight(columnTrlOnTrlLev,jl,headerIndex,'TH')
-       end do
+      headerIndex = obs_getHeaderIndex(obsSpaceData)
+      if (headerIndex < 0) exit HEADER
 
-       if (Vcode == 5002) then
-          ! case with top thermo level above top momentum level
-          do jl = 1, nwndlev
-             zuu(jl) = col_getElem(columnTrlOnTrlLev,jl  ,headerIndex,'UU')
-             zvv(jl) = col_getElem(columnTrlOnTrlLev,jl  ,headerIndex,'VV')
-          end do
-       elseif (Vcode == 5005 .or. Vcode == 21001) then
-          ! case without top thermo above top momentum level or unstaggered
-          do jl = 1, nwndlev-1
-             zuu(jl) = col_getElem(columnTrlOnTrlLev,jl+1,headerIndex,'UU')
-             zvv(jl) = col_getElem(columnTrlOnTrlLev,jl+1,headerIndex,'VV')
-          end do
-          zuu(nwndlev) = zuu(nwndlev-1)
-          zvv(nwndlev) = zuu(nwndlev-1)
-       else
-          call rti_abort('oop_gpsro_nl: invalid vertical coord!')
-       end if
-       zuu(ngpslev) = zuu(nwndlev)
-       zvv(ngpslev) = zuu(nwndlev)
-       !
-       ! GPS profile structure:
-       !
-       call gps_structgpsro(prf,ngpslev,zLat,zMT,Rad,geo,zP0,zPP,zTT,zHU,zUU,zVV,alt_opt=zHeight)
-       ldsc=.not.btest(iclf,16-3)
-       !
-       ! Prepare the vector of all the observations:
-       !
-       nh1 = 0
-       !
-       ! Loop over all body indices for this headerIndex:
-       ! (start at the beginning of the list)
-       !
-       call obs_set_current_body_list(obsSpaceData, headerIndex)
-       BODY_2: do
-          bodyIndex = obs_getBodyIndex(obsSpaceData)
-          if (bodyIndex < 0) exit BODY_2
-          if ( obs_bodyElem_i(obsSpaceData,OBS_ASS,bodyIndex) == obs_assimilated ) then
-             nh1      = nh1 + 1
-             h(nh1)   = obs_bodyElem_r(obsSpaceData,OBS_PPP,bodyIndex)
-          end if
-       end do BODY_2
-       !
-       ! Apply the observation operator:
-       !
-       ! varNum = bufr_nebd (15037) or varNum = bufr_nerf (15036) for GPS-RO
-       iProfile = gps_iprofile_from_index(headerIndex)
-       if (varNum == bufr_nebd) then
-         call gps_bndopv(h(1:nh)-dR(1:nh), nh, prf, rstv)
-       else
-         call gps_refopv(h(1:nh)-dR(1:nh), nh, prf, rstv)
-       end if
-       !
-       ! Perform the (H(x)-Y)/S operation:
-       !
-       nh1 = 0
-       pjob = 0.d0
-       !
-       ! Loop over all body indices for this headerIndex:
-       ! (start at the beginning of the list)
-       !
-       call obs_set_current_body_list(obsSpaceData, headerIndex)
-       BODY_3: do
-          bodyIndex = obs_getBodyIndex(obsSpaceData)
-          if (bodyIndex < 0) exit BODY_3
-          if ( obs_bodyElem_i(obsSpaceData,OBS_ASS,bodyIndex) == obs_assimilated ) then
-             nh1 = nh1 + 1
-             !
-             ! Altitude:
-             !
-             hnh1= obs_bodyElem_r(obsSpaceData,OBS_PPP,bodyIndex)
-             if (varNum == bufr_nebd) hnh1=hnh1-rad
-             !
-             ! Observation operator H(x)
-             !
-             zmhx = rstv(nh1)%var
-             !
-             ! Observation value    Y
-             !
-             zobs = obs_bodyElem_r(obsSpaceData,OBS_VAR,bodyIndex)
-             !
-             ! Observation error    S
-             !
-             zoer = obs_bodyElem_r(obsSpaceData,OBS_OER,bodyIndex)
-             !
-             ! Normalized increment
-             !
-             zinc = (zmhx - zobs) / zoer
-             !
-             ! Datum contribution to Jo:
-             !
-             pjo1 = 0.5d0 * zinc * zinc
-             !
-             ! Per profile (PJOB) cumulatives:
-             !
-             pjob= pjob + pjo1
-             !
-             if (firstheader .and. .not.beSilent) then
-               write(*,  &
+      ! Process only refractivity data (codtyp 169)
+      codeType = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
+      if ( codeType /= codtyp_get_codtyp('ro') ) cycle HEADER
+
+      ! Scan for requested data values of the profile, and count them
+      nh = 0
+      call obs_set_current_body_list(obsSpaceData, headerIndex)
+      BODY: do
+        bodyIndex = obs_getBodyIndex(obsSpaceData)
+        if (bodyIndex < 0) exit BODY
+        if ( obs_bodyElem_i(obsSpaceData,OBS_ASS,bodyIndex) == obs_assimilated ) then
+          nh = nh + 1
+        end if
+      end do BODY
+
+      ! If no assimilations are requested, skip to next header
+      if (nh == 0) cycle HEADER
+
+      iProfile = gps_iprofile_from_index(headerIndex)
+      varNum   = gps_vRO_IndexPrf(iProfile, 2)
+      dR(:)    = gps_vRO_dR      (iProfile, :)
+
+      ! Basic geometric variables of the profile:
+      isat = obs_headElem_i(obsSpaceData,OBS_SAT,headerIndex)
+      iclf = obs_headElem_i(obsSpaceData,OBS_ROQF,headerIndex)
+      rad  = obs_headElem_r(obsSpaceData,OBS_TRAD,headerIndex)
+      geo  = obs_headElem_r(obsSpaceData,OBS_GEOI,headerIndex)
+      zmt  = col_getHeight(columnTrlOnTrlLev,0,headerIndex,'SF')
+
+      ! Profile at the observation location:
+      zlat = obs_headElem_r(obsSpaceData,OBS_LAT,headerIndex)
+      zlon = obs_headElem_r(obsSpaceData,OBS_LON,headerIndex)
+      lat  = zlat * MPC_DEGREES_PER_RADIAN_R8
+      lon  = zlon * MPC_DEGREES_PER_RADIAN_R8
+      zp0  = col_getElem(columnTrlOnTrlLev,1,headerIndex,'P0')
+      do jl = 1, ngpslev
+        zpp(jl) = col_getPressure(columnTrlOnTrlLev,jl,headerIndex,'TH')
+        ztt(jl) = col_getElem(columnTrlOnTrlLev,jl,headerIndex,'TT') - MPC_K_C_DEGREE_OFFSET_R8
+        zhu(jl) = col_getElem(columnTrlOnTrlLev,jl,headerIndex,'HU')
+        zHeight(jl) = col_getHeight(columnTrlOnTrlLev,jl,headerIndex,'TH')
+      end do
+
+      if (Vcode == 5002) then
+        ! case with top thermo level above top momentum level
+        do jl = 1, nwndlev
+          zuu(jl) = col_getElem(columnTrlOnTrlLev,jl  ,headerIndex,'UU')
+          zvv(jl) = col_getElem(columnTrlOnTrlLev,jl  ,headerIndex,'VV')
+        end do
+      elseif (Vcode == 5005 .or. Vcode == 21001) then
+        ! case without top thermo above top momentum level or unstaggered
+        do jl = 1, nwndlev-1
+          zuu(jl) = col_getElem(columnTrlOnTrlLev,jl+1,headerIndex,'UU')
+          zvv(jl) = col_getElem(columnTrlOnTrlLev,jl+1,headerIndex,'VV')
+        end do
+        zuu(nwndlev) = zuu(nwndlev-1)
+        zvv(nwndlev) = zuu(nwndlev-1)
+      else
+        call rti_abort('oop_gpsro_nl: invalid vertical coord!')
+      end if
+      zuu(ngpslev) = zuu(nwndlev)
+      zvv(ngpslev) = zuu(nwndlev)
+
+      ! GPS profile structure:
+      call gps_structgpsro(prf,ngpslev,zLat,Rad,geo,zP0,zPP,zTT,zHU,zUU,zVV,zHeight)
+      ldsc=.not.btest(iclf,16-3)
+
+      ! Loop over all body indices for this headerIndex:
+      nh = 0
+      call obs_set_current_body_list(obsSpaceData, headerIndex)
+      BODY_2: do
+        bodyIndex = obs_getBodyIndex(obsSpaceData)
+        if (bodyIndex < 0) exit BODY_2
+        if ( obs_bodyElem_i(obsSpaceData,OBS_ASS,bodyIndex) == obs_assimilated ) then
+          nh      = nh + 1
+          h(nh)   = obs_bodyElem_r(obsSpaceData,OBS_PPP,bodyIndex)
+        end if
+      end do BODY_2
+      !
+      ! Apply the observation operator:
+      !
+      ! varNum = bufr_nebd (15037) or varNum = bufr_nerf (15036) for GPS-RO
+      iProfile = gps_iprofile_from_index(headerIndex)
+      if (varNum == bufr_nebd) then
+        call gps_bndopv(h(1:nh)-dR(1:nh), nh, prf, rstv)
+      else
+        call gps_refopv(h(1:nh)-dR(1:nh), nh, prf, rstv)
+      end if
+
+      ! Set the observation error for this headerIndex
+      if (filterObsAndInitOer) then
+        call oer_setErrGPSro(headerIndex, rstv, prf, columnTrlOnTrlLev, obsSpaceData)
+      end if
+
+      nh = 0
+      pjob = 0.d0
+      call obs_set_current_body_list(obsSpaceData, headerIndex)
+      BODY_3: do
+        bodyIndex = obs_getBodyIndex(obsSpaceData)
+        if (bodyIndex < 0) exit BODY_3
+        if ( obs_bodyElem_i(obsSpaceData,OBS_ASS,bodyIndex) == obs_assimilated ) then
+          nh = nh + 1
+
+          ! Altitude:
+          hnh1= obs_bodyElem_r(obsSpaceData,OBS_PPP,bodyIndex)
+          if (varNum == bufr_nebd) hnh1=hnh1-rad
+
+          ! Observation operator H(x)
+          zmhx = rstv(nh)%var
+
+          ! Observation value    Y
+          zobs = obs_bodyElem_r(obsSpaceData,OBS_VAR,bodyIndex)
+
+          ! Observation error    S
+          zoer = obs_bodyElem_r(obsSpaceData,OBS_OER,bodyIndex)
+
+          ! Normalized increment
+          zinc = (zobs - zmhx) / zoer
+
+          ! Datum contribution to Jo and cumulative:
+          pjo1 = 0.5d0 * zinc * zinc
+          pjob= pjob + pjo1
+
+          ! Set the innovation Y - H(x)
+          call obs_bodySet_r(obsSpaceData, destObsColumn, bodyIndex, zobs - zmhx)
+
+          if (firstheader .and. .not.beSilent) then
+            write(*,  &
                     '(A9,i10,2f7.2,f11.1,4f12.6,15f12.4)') 'DOBSGPSRO',  &
                     headerIndex,lat,lon,hnh1,zobs,zoer,  &
-                    zmhx,zinc,pjob,prf%gst(ngpslev)%var,dR(nh1), &
+                    zmhx,zinc,pjo1,prf%gst(ngpslev)%var,dR(nh), &
                     obs_bodyElem_r(obsSpaceData,OBS_LATD,bodyIndex)*MPC_DEGREES_PER_RADIAN_R8, &
                     obs_bodyElem_r(obsSpaceData,OBS_LOND,bodyIndex)*MPC_DEGREES_PER_RADIAN_R8
-             end if
-             call obs_bodySet_r(obsSpaceData,destObsColumn,bodyIndex, zobs - zmhx)
           end if
-       end do BODY_3
+        end if
+      end do BODY_3
 
-       if ( .not.beSilent ) write(*,'(A9,i10,2f7.2,f18.10,f12.4,2L6)')  &
-            'GPSRO_JO',headerIndex,lat,lon,pjob,zmt,isat,ldsc
-       firstheader = .false.
+      if ( .not.beSilent ) write(*,'(A9,i10,2f7.2,f18.10,f12.4,2L6)')  &
+           'GPSRO_JO',headerIndex,lat,lon,pjob,zmt,isat,ldsc
+
+      firstheader = .false.
+
     end do HEADER
 
-    deallocate( rstv )
-    deallocate( h    )
-
+    deallocate(rstv)
+    deallocate(h)
     deallocate(zvv)
     deallocate(zuu)
     deallocate(zhu)
@@ -1455,7 +1433,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
     deallocate(ztt)
     deallocate(zpp)
 
-    if (.not.beSilent) write(*,*)'EXIT oop_gpsro_nl'
+    if (.not.beSilent) write(*,*) 'EXIT oop_gpsro_nl'
 
   end subroutine oop_gpsro_nl
 
@@ -1487,7 +1465,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
     real(8) :: zdz, zpsobs, zpsmod, zpwmod, zpomp, zpomps
     real(8) :: ztdomp(gps_gb_maxdata)
     real(8) :: bias, std
-    integer :: headerIndex, bodyIndex, ioneobs, idatyp, bufrCode, index_ztd, iztd
+    integer :: headerIndex, bodyIndex, ioneobs, codeType, bufrCode, index_ztd, iztd
     integer :: jl, nlev_T, nobs2p
     integer :: icount1, icount2, icount3, icount, icountp
     logical  :: assim, llrej, analysisMode, lfsl
@@ -1564,8 +1542,8 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
        if (headerIndex < 0) exit HEADER
 
        ! Process only GP data (codtyp 189)
-       idatyp = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
-       if ( idatyp /= 189 ) cycle HEADER
+       codeType = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
+       if ( codeType /= codtyp_get_codtyp('gpssfc') ) cycle HEADER
 
        assim = .false.
        zpsobs = -100.0d0
@@ -1617,7 +1595,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
        zdz = zlev - zmt
 
        ! Fill GPS ZTD profile structure (PRF):
-       call gps_structztd(nlev_T,lat,zmt,zp0,zpp,ztt,zhu,zHeight,gps_gb_lbevis,gps_gb_irefopt,prf)
+       call gps_structztd(nlev_T,lat,zp0,zpp,ztt,zhu,zHeight,gps_gb_lbevis,gps_gb_irefopt,prf)
 
        ! Apply the GPS ZTD observation operator
        ! --> output is model ZTD (type struct_mdl) and P at obs height ZLEV
@@ -1798,8 +1776,8 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
        HEADER_2: do
           headerIndex = obs_getHeaderIndex(obsSpaceData)
           if (headerIndex < 0) exit HEADER_2
-          idatyp = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
-          if ( idatyp == 189 ) then
+          codeType = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
+          if ( codeType == codtyp_get_codtyp('gpssfc') ) then
              call obs_set_current_body_list(obsSpaceData, headerIndex)
              BODY_3: do
                 bodyIndex = obs_getBodyIndex(obsSpaceData)
@@ -1852,7 +1830,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
     character(len=2) :: option
     integer :: channelIndex
     real(pre_obsReal) :: zdtb, obsPRM
-    integer :: idatyp, channelNumber
+    integer :: codeType, channelNumber
     integer :: headerIndex, bodyIndex
     logical, save :: firstCall = .true.
 
@@ -1921,9 +1899,9 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
       !      ------------------------------------------------------
 
       ! process only radiance data to be assimilated?
-      idatyp = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
-      if ( .not. tvs_isIdBurpTovs(idatyp) ) then
-        write(*,*) 'oop_tovs_nl: warning unknown radiance codtyp present check NAMTOVSINST', idatyp
+      codeType = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
+      if ( .not. tvs_isIdBurpTovs(codeType) ) then
+        write(*,*) 'oop_tovs_nl: warning unknown radiance codtyp present check NAMTOVSINST', codeType
         cycle HEADER
       end if
 
@@ -2667,7 +2645,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
       ! Locals:
       real(8) :: ZMHXL
       real(8) :: DX(mdl_maxdim)
-      integer :: IDATYP
+      integer :: codeType
       integer :: JL, JV, NGPSLEV, NWNDLEV
       integer :: headerIndex, bodyIndex, iProfile
       logical :: ASSIM
@@ -2690,8 +2668,8 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
          if (headerIndex < 0) exit HEADER
 
          ! Process only refractivity data (codtyp 169)
-         IDATYP = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
-         DATYP: if ( IDATYP == 169 ) THEN
+         codeType = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
+         DATYP: if ( codeType == codtyp_get_codtyp('ro') ) THEN
 
             ! Scan for requested data values of the profile, and count them
             ASSIM = .FALSE.
@@ -2792,7 +2770,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
             bodyIndex = obs_getBodyIndex(obsSpaceData)
             if (bodyIndex < 0) exit BODY
 
-            if (   (obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex) == 189) &
+            if (   (obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex) == codtyp_get_codtyp('gpssfc')) &
                  .and. (obs_bodyElem_i(obsSpaceData,OBS_VNM,bodyIndex) == bufr_nezd) &
                  .and. (obs_bodyElem_i(obsSpaceData,OBS_ASS,bodyIndex) == obs_assimilated) ) then
                ASSIM = .TRUE.
@@ -2829,7 +2807,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
                bodyIndex = obs_getBodyIndex(obsSpaceData)
                if (bodyIndex < 0) exit BODY_2
 
-               if (   (obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex) == 189) &
+               if (   (obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex) == codtyp_get_codtyp('gpssfc')) &
                     .and. (obs_bodyElem_i(obsSpaceData,OBS_VNM,bodyIndex) == bufr_nezd) &
                     .and. (obs_bodyElem_i(obsSpaceData,OBS_ASS,bodyIndex) == obs_assimilated) ) then
                   call obs_bodySet_r(obsSpaceData,OBS_WORK,bodyIndex, ZHX)
@@ -3388,7 +3366,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
       real(8) :: DPJO1(mdl_maxdim)
       real(8) :: ZINC
       real(8), pointer :: tt_column(:),hu_column(:),height_column(:),p_column(:)
-      integer :: IDATYP
+      integer :: codeType
       integer :: JL, NGPSLEV
       integer :: headerIndex, bodyIndex, iProfile
       logical :: ASSIM, LUSE
@@ -3411,8 +3389,8 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
          DPJO0 = 0.d0
 
          ! Process only refractivity data (codtyp 169)
-         IDATYP = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
-         DATYP: if ( IDATYP == 169 ) THEN
+         codeType = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
+         DATYP: if ( codeType == codtyp_get_codtyp('ro') ) THEN
 
             ! Scan for requested data values of the profile, and count them
             ASSIM = .FALSE.
@@ -3529,7 +3507,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
             bodyIndex = obs_getBodyIndex(obsSpaceData)
             if (bodyIndex < 0) exit BODY
 
-            if (   (obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex) == 189) &
+            if (   (obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex) == codtyp_get_codtyp('gpssfc')) &
                  .and. (obs_bodyElem_i(obsSpaceData,OBS_VNM,bodyIndex) == bufr_nezd) &
                  .and. (obs_bodyElem_i(obsSpaceData,OBS_ASS,bodyIndex) == obs_assimilated) ) then
                ASSIM = .TRUE.
@@ -3555,7 +3533,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
             BODY_2: do
                bodyIndex = obs_getBodyIndex(obsSpaceData)
                if (bodyIndex < 0) exit BODY_2
-               if (   (obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex ) == 189) &
+               if (   (obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex ) == codtyp_get_codtyp('gpssfc')) &
                     .and. (obs_bodyElem_i(obsSpaceData,OBS_VNM,bodyIndex) == bufr_nezd) &
                     .and. (obs_bodyElem_i(obsSpaceData,OBS_ASS,bodyIndex) == obs_assimilated) ) then
                   ZINC = obs_bodyElem_r(obsSpaceData,OBS_WORK,bodyIndex)
@@ -3841,8 +3819,8 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
     integer :: isat
     real(8) :: rad, geo, zp0
     real(8), allocatable :: zpp(:), ztt(:), zhu(:), zHeight(:), zuu(:), zvv(:)
-    real(8) :: zmt, dR(gps_ro_maxprfsize)
-    integer :: IDATYP, varNum
+    real(8) :: dR(gps_ro_maxprfsize)
+    integer :: codeType, varNum
     integer :: jl, ngpslev, nwndlev
     integer :: headerIndex, bodyIndex, iProfile
     logical :: ASSIM
@@ -3892,8 +3870,8 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
       if (headerIndex < 0) exit HEADER
 
       ! Process only refractivity data (codtyp 169)
-      IDATYP = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
-      DATYP: if ( IDATYP == 169 ) then
+      codeType = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
+      DATYP: if ( codeType == codtyp_get_codtyp('ro') ) then
         ! Scan for requested data values of the profile, and count them
         assim = .false.
         nh = 0
@@ -3924,7 +3902,6 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
           isat = obs_headElem_i(obsSpaceData,OBS_SAT,headerIndex)
           rad  = obs_headElem_r(obsSpaceData,OBS_TRAD,headerIndex)
           geo  = obs_headElem_r(obsSpaceData,OBS_GEOI,headerIndex)
-          zmt  = col_getHeight(columnTrlOnAnlIncLev,0,headerIndex,'SF')
           lat  = zlat * MPC_DEGREES_PER_RADIAN_R8
           lon  = zlon * MPC_DEGREES_PER_RADIAN_R8
           zp0  = col_getElem(columnTrlOnAnlIncLev,1,headerIndex,'P0')
@@ -3956,7 +3933,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
           zvv(ngpslev) = zuu(nwndlev)
 
           ! GPS profile structure:
-          call gps_structgpsro(prf,ngpslev,zlat,zmt,rad,geo,zp0,zpp,ztt,zhu,zuu,zvv,alt_opt=zHeight)
+          call gps_structgpsro(prf,ngpslev,zlat,rad,geo,zp0,zpp,ztt,zhu,zuu,zvv,zHeight)
 
           ! Prepare the vector of all the observations:
           nh1 = 0
@@ -4021,7 +3998,6 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
     real(8), allocatable :: zHeight(:)
     real(8), allocatable :: ZPPB(:)
     real(8) :: ZP0B, ZPSMOD, ZPWMOD, ZPWMOD2, dZTD
-    real(8) :: ZMT
     real(8) :: sfcfield
     real(8) :: dxq1, dxq2, dxq3
     real(8) :: ZLEV, ZDZMIN
@@ -4085,7 +4061,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
       BODY_0: do
         bodyIndex = obs_getBodyIndex(obsSpaceData)
         if (bodyIndex < 0) exit BODY_0
-        if (   (obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex) == 189) &
+        if (   (obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex) == codtyp_get_codtyp('gpssfc')) &
              .and. (obs_bodyElem_i(obsSpaceData,OBS_VNM,bodyIndex) == bufr_nezd) &
              .and. (obs_bodyElem_i(obsSpaceData,OBS_ASS,bodyIndex) == obs_assimilated) ) then
           ZLEV = obs_bodyElem_r(obsSpaceData,OBS_PPP,bodyIndex)
@@ -4111,9 +4087,8 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
           write(*,*) ' oop_calcGPSGBJacobian: ERROR: |ZPPB(NFLEV)-ZP0B| > 0.1'
           write(*,*) '          ZPPB(NFLEV), ZP0B =', ZPPB(NFLEV), ZP0B
         end if
-        ZMT = col_getHeight(columnTrlOnAnlIncLev,0,headerIndex,'SF')
 
-        call gps_structztd(NFLEV,Lat,ZMT,ZP0B,ZPPB,ZTTB,ZHUB,zHeight,gps_gb_LBEVIS,gps_gb_IREFOPT,PRF)
+        call gps_structztd(NFLEV,Lat,ZP0B,ZPPB,ZTTB,ZHUB,zHeight,gps_gb_LBEVIS,gps_gb_IREFOPT,PRF)
         call gps_ztdopv(ZLEV,PRF,gps_gb_LBEVIS,ZDZMIN,ZTDopv,ZPSMOD,gps_gb_IZTDOP)
 
         ! Observation Jacobian H'(xb)
@@ -4130,7 +4105,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
           call gps_pw(PRF,ZPWMOD)
 
           sfcfield = ZP0B + 50.0d0
-          call gps_structztd(NFLEV,Lat,ZMT,sfcfield,ZPPB,ZTTB,ZHUB,zHeight,gps_gb_LBEVIS,gps_gb_IREFOPT,PRF2)
+          call gps_structztd(NFLEV,Lat,sfcfield,ZPPB,ZTTB,ZHUB,zHeight,gps_gb_LBEVIS,gps_gb_IREFOPT,PRF2)
           call gps_ztdopv(ZLEV,PRF2,gps_gb_LBEVIS,ZDZMIN,ZTDopv2,ZPSMOD,gps_gb_IZTDOP)
           write(*,*) ' ZTD Operator Test:  dP0 = +50 Pa'
           write(*,*) ' dZTD NL     = ', ZTDopv2%Var - ZTDopv%Var
@@ -4144,7 +4119,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
           ZHUB(64) = ZHUB(64) - dxq1
           ZHUB(65) = ZHUB(65) - dxq2
           ZHUB(66) = ZHUB(66) - dxq3
-          call gps_structztd(NFLEV,Lat,ZMT,ZP0B,ZPPB,ZTTB,ZHUB,zHeight,gps_gb_LBEVIS,gps_gb_IREFOPT,PRF2)
+          call gps_structztd(NFLEV,Lat,ZP0B,ZPPB,ZTTB,ZHUB,zHeight,gps_gb_LBEVIS,gps_gb_IREFOPT,PRF2)
           call gps_ztdopv(ZLEV,PRF2,gps_gb_LBEVIS,ZDZMIN,ZTDopv2,ZPSMOD,gps_gb_IZTDOP)
           call gps_pw(PRF2,ZPWMOD2)
           write(*,*) ' ZTD Operator Test:  dQ = -0.44E-01*Q JL = 64,65,66'
@@ -4162,7 +4137,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
           ZTTB(64) = ZTTB(64) + 2.0d0
           ZTTB(65) = ZTTB(65) + 2.0d0
           ZTTB(66) = ZTTB(66) + 2.0d0
-          call gps_structztd(NFLEV,Lat,ZMT,ZP0B,ZPPB,ZTTB,ZHUB,zHeight,gps_gb_LBEVIS,gps_gb_IREFOPT,PRF2)
+          call gps_structztd(NFLEV,Lat,ZP0B,ZPPB,ZTTB,ZHUB,zHeight,gps_gb_LBEVIS,gps_gb_IREFOPT,PRF2)
           call gps_ztdopv(ZLEV,PRF2,gps_gb_LBEVIS,ZDZMIN,ZTDopv2,ZPSMOD,gps_gb_IZTDOP)
           write(*,*) ' ZTD Operator Test:  dTT = +2.0K JL = 64,65,66'
           write(*,*) ' dZTD NL     = ', ZTDopv2%Var - ZTDopv%Var
@@ -4201,6 +4176,208 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
 
   end subroutine oop_calcGPSGBJacobian
 
+  !--------------------------------------------------------------------------
+  ! oop_testZTDop
+  !--------------------------------------------------------------------------
+  subroutine oop_testZTDop(column,columnTrlOnAnlIncLev,obsSpaceData)
+    !
+    !:Purpose: Test ground-based GPS (ZTD) obs operator (compares H(x+dx)-H(x)
+    !          with (dH/dx)*dx when gps_gb_LTESTOP = .true.)
+    !
+    implicit none
+
+    ! Arguments:
+    type(struct_columnData), intent(in)    :: column               ! background errors
+    type(struct_columnData), intent(in)    :: columnTrlOnAnlIncLev ! trial values
+    type(struct_obs),        intent(inout) :: obsSpaceData         ! obsSpaceData object
+
+    ! Locals:
+    type(struct_vco), pointer :: vco_anl
+    real(8), pointer :: dPdPs(:)
+    real(8) :: zlat, lat
+    real(8) :: zp0, zp0b, zp0b_p, zmt, ztop, zbot
+    real(8) :: jac(mdl_maxdim), dx(mdl_maxdim)
+    real(8) :: zlev, ztdobs, zpsmod
+    real(8) :: deltah_nl, deltah_tl
+    real(8) :: pertfac, ztdm, zdzmin, zsumtest
+    real(8), allocatable :: zpp(:), zdp(:), ztt(:), zhu(:), zheight(:), zheight2(:)
+    real(8), allocatable :: zttb(:), zhub(:), zqqb(:), zqq(:), zttb_p(:), zqqb_p(:)
+    real(8), allocatable :: zHeight_P(:), zpp_p(:)
+    integer :: headerIndex, ityp, bodyIndexBeg, bodyIndexEnd, bodyIndex
+    integer :: levIndex, nflev_t, ilyr, inobs_opt, icount
+    character(len=obs_stnidLength) :: stnid
+    character(len=4) :: varLevel
+    type(gps_profilezd) :: prf, prfp
+    type(struct_mdl)    :: ZTDopv, ZTDopvP
+
+    if (gps_gb_numZTD == 0) return
+
+    ! Initializations
+
+    nullify(dPdPs)
+
+    nflev_t = col_getNumLev(columnTrlOnAnlIncLev,'TH')
+    allocate(zpp(nflev_t))
+    allocate(zdp(nflev_t))
+    allocate(ztt(nflev_t))
+    allocate(zhu(nflev_t))
+    allocate(zHeight(nflev_t))
+    allocate(zttb(nflev_t))
+    allocate(zhub(nflev_t))
+    allocate(zqqb(nflev_t))
+    allocate(zqq(nflev_t))
+    allocate(zttb_p(nflev_t))
+    allocate(zqqb_p(nflev_t))
+    allocate(zHeight2(nflev_t))
+    allocate(zHeight_P(nflev_t))
+    allocate(zpp_p(nflev_t))
+
+    ! Number of locations/sites for observation operator test
+    inobs_opt = 50
+    ! Factor to multiply background errors for perturbation vector
+    pertfac = 0.75d0
+
+    zdzmin = gps_gb_DZMIN
+
+    vco_anl => col_getVco(columnTrlOnAnlIncLev)
+
+    icount = 0
+    zsumtest = 0
+
+    ! loop over all header indices of the 'GP' family
+    call obs_set_current_header_list(obsSpaceData,'GP')
+    HEADER: do
+      headerIndex = obs_getHeaderIndex(obsSpaceData)
+      if (headerIndex < 0) exit HEADER
+      if (icount > inobs_opt ) exit HEADER
+
+      ! Loop over data in the observations
+
+      bodyIndexBeg = obs_headElem_i(obsSpaceData,OBS_RLN,headerIndex)
+      bodyIndexEnd = obs_headElem_i(obsSpaceData,OBS_NLV,headerIndex) + bodyIndexBeg - 1
+
+      ! LR background profile and background errors at the observation location x :
+
+      lat  = obs_headElem_r(obsSpaceData,OBS_LAT,headerIndex)
+      zlat = Lat * MPC_DEGREES_PER_RADIAN_R8
+      zp0b = col_getElem(columnTrlOnAnlIncLev,1,headerIndex,'P0')
+
+      ! approximation for dPdPs
+      if (associated(dPdPs)) then
+        deallocate(dPdPs)
+      end if
+      call czp_fetch1DdPdPs(vco_anl, zp0b, profT_opt=dPdPs)
+      zDP(1:nflev_t) = dPdPs(1:nflev_t)
+
+      do levIndex = 1, nflev_t
+        zpp(levIndex)  = col_getPressure(columnTrlOnAnlIncLev,levIndex,headerIndex,'TH')
+        zttb(levIndex) = col_getElem(columnTrlOnAnlIncLev,levIndex,headerIndex,'TT')- 273.15d0
+        ztt(levIndex)  = col_getElem(column,levIndex,headerIndex,'TT') * pertFac
+        zqqb(levIndex) = col_getElem(columnTrlOnAnlIncLev,levIndex,headerIndex,'HU')
+        zqq(levIndex)  = col_getElem(column,levIndex,headerIndex,'HU') * pertFac
+        zHeight(levIndex)  = col_getHeight(columnTrlOnAnlIncLev,levIndex,headerIndex,'TH')
+        zHeight2(levIndex)  = col_getHeight(column,levIndex,headerIndex,'TH') * pertFac
+      end do
+      zp0 = col_getElem(column,1,headerIndex,'P0') * pertFac
+      zmt = zHeight(nflev_t)
+
+      do levIndex = 1, nflev_t
+        dx(          levIndex) = ztt(levIndex)
+        dx(nflev_t  +levIndex) = zqq(levIndex)
+        dx(2*nflev_t+levIndex) = zheight2(levIndex)
+      end do
+      dx(3*nflev_t+1) = zp0
+
+      ztdobs = -1.0d0
+      do bodyIndex = bodyIndexBeg, bodyIndexEnd
+        ityp = obs_bodyElem_i(obsSpaceData,OBS_VNM,bodyIndex)
+        if ( obs_bodyElem_i(obsSpaceData,OBS_ASS,bodyIndex) == obs_assimilated .and. &
+             ityp == BUFR_NEZD ) then
+          varLevel = vnl_varLevelFromVarnum(ITYP)
+          ztdobs = obs_bodyElem_r(obsSpaceData,OBS_VAR,bodyIndex)
+          zlev   = obs_bodyElem_r(obsSpaceData,OBS_PPP,bodyIndex)
+          ilyr   = obs_bodyElem_i(obsSpaceData,OBS_LYR,bodyIndex)
+          ztop   = col_getHeight(columnTrlOnAnlIncLev,ilyr,headerIndex,varLevel)
+          if ( ilyr < nflev_t ) then
+            zbot = col_getHeight(columnTrlOnAnlIncLev,ilyr+1,headerIndex,varLevel)
+          else
+            zbot = ztop
+          end if
+          icount = icount + 1
+        end if
+      end do
+
+      if ( ztdobs > 0.d0 ) then
+        ! Create the pertubation control vector
+        do levIndex = 1, nflev_T
+          zpp_p(levIndex)  = zpp(levIndex)  + zdp(levIndex)*zp0
+          zttb_p(levIndex) = zttb(levIndex) + ztt(levIndex)
+          zqqb_p(levIndex) = zqqb(levIndex) + zqq(levIndex)
+          zHeight_P(levIndex) = zHeight(levIndex) + zHeight2(levIndex)
+        end do
+        zp0b_p = zp0b + zp0
+
+        ! Non-linear observation operator --> delta_H = H(x+delta_x) - H(x)
+
+        call gps_structztd(NFLEV_T,Lat,ZP0B,ZPP,ZTTB,ZQQB,zHeight,gps_gb_LBEVIS,gps_gb_IREFOPT,PRF)
+        call gps_structztd(NFLEV_T,Lat,ZP0B_P,ZPP_P,ZTTB_P,ZQQB_P,zHeight_P,gps_gb_LBEVIS,gps_gb_IREFOPT,PRFP)
+        call gps_ztdopv(ZLEV,PRF,gps_gb_LBEVIS,ZDZMIN,ZTDopv,ZPSMOD,gps_gb_IZTDOP)
+        JAC  = ZTDopv%DVar
+        ZTDM = ZTDopv%Var
+        call gps_ztdopv(ZLEV,PRFP,gps_gb_LBEVIS,ZDZMIN,ZTDopvP,ZPSMOD,gps_gb_IZTDOP)
+        deltah_nl = ZTDopvP%Var - ZTDopv%Var
+
+        ! Linear  --> delta_H = dH/dx * delta_x
+
+        deltah_tl = 0.0d0
+        do levIndex = 1, 3*nflev_t+1
+          deltah_tl = deltah_tl + jac(levIndex)*dx(levIndex)
+        end do
+
+        stnid = obs_elem_c(obsSpaceData,'STID',headerIndex)
+        write(*,*) 'oop_testZTDop: GPS ZTD OBSOP TEST FOR SITE ', stnid
+        write(*,*) ' '
+        write(*,*) '  DZ (M), MODEL LEVEL ABOVE = ', zlev-zmt, ilyr
+        write(*,*) '  ZLEV (M), ZTOP (M), ZBOT (M) = ', zlev, ztop, zbot
+        write(*,*) '  ZTD OBS (MM)            = ', ztdobs*1000.d0
+        write(*,*) '  ZTD_MOD                 = ', ztdm*1000.d0
+        write(*,*) '  DELTAH_NL, DELTAH_TL = ', deltah_nl*1000.d0, deltah_tl*1000.d0
+        write(*,*) ' '
+        write(*,*) '  DELTAH_TL/DELTAH_NL = ', deltah_tl/deltah_nl
+        write(*,*) ' '
+
+        zsumtest = zsumtest + (deltah_tl/deltah_nl)
+
+      end if
+
+    end do HEADER
+
+    write(*,*) ' '
+    write(*,*) 'oop_testZTDop: ----- GPS ZTD OBSOP TEST SUMMARY -----'
+    write(*,*) '           NUMBER OF TESTS (sites) = ', icount
+    write(*,*) '           AVG DELTAH_TL/DELTAH_NL = ', zsumtest/real(icount,4)
+    write(*,*) ' '
+
+    deallocate(zttb_p)
+    deallocate(zqqb_p)
+    deallocate(zHeight2)
+    deallocate(zHeight_P)
+    deallocate(zpp_p)
+    deallocate(zpp)
+    deallocate(zdp)
+    deallocate(ztt)
+    deallocate(zhu)
+    deallocate(zHeight)
+    deallocate(zttb)
+    deallocate(zhub)
+    deallocate(zqqb)
+    deallocate(zqq)
+
+  end subroutine oop_testZTDop
+
+  !--------------------------------------------------------------------------
+  ! oop_iceScaling
+  !--------------------------------------------------------------------------
   function oop_iceScaling(obsSpaceData, bodyIndex) result(scaling)
     !
     ! :Purpose: Calculate the scaling factor for

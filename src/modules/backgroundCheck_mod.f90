@@ -18,6 +18,7 @@ module backgroundCheck_mod
   use obsFamilyList_mod
   use codtyp_mod
   use obsFlags_mod
+  use obsOperators_mod
 
   implicit none
   private
@@ -93,6 +94,9 @@ module backgroundCheck_mod
     write(*,*) myName//': new_bgck_sw = ',new_bgck_sw
     call rti_tmg_stop(181)
 
+    ! Set the Jacobean arrays needed for GPS-RO background check
+    call oop_calcGPSROJacobian(columnTrlOnAnlIncLev, obsSpaceData, &
+                               initializeLinearization_opt=.true.)
 
     !- Obtain or calc OmP-error std dev when requested and possible.
     !  Otherwise calc HBHT contribution (sigma_B in observation space)
@@ -482,7 +486,7 @@ module backgroundCheck_mod
       type(struct_vco), pointer :: vco_trl
       real(8) :: HNH1, ZOBS, ZMHX, ZOMF, ZREF, oer, Rad
       integer :: headerIndex
-      integer :: IDATYP, iProfile, varNum
+      integer :: codeType, iProfile, varNum
       integer :: IDATA   , IDATEND, bodyIndex
       integer :: NGPSLEV
       integer :: iversion
@@ -506,8 +510,8 @@ module backgroundCheck_mod
          if (headerIndex < 0) exit HEADER
 
          ! Process only refractivity data (codtyp 169)
-         IDATYP = obs_headElem_i(obsData,OBS_ITY,headerIndex)
-         IF (IDATYP == 169) THEN
+         codeType = obs_headElem_i(obsData,OBS_ITY,headerIndex)
+         IF (codeType == codtyp_get_codtyp('ro')) THEN
             iProfile = gps_iprofile_from_index(headerIndex)
             varNum = gps_vRO_IndexPrf(iProfile, 2)
 

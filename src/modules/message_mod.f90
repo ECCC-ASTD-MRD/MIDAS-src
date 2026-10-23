@@ -43,6 +43,11 @@ module message_mod
     module procedure msg_real8Array2str
   end interface
 
+  interface msg
+    module procedure msg_verbInt
+    module procedure msg_verbLogical
+  end interface msg
+
   ! private module variables
   integer, parameter    :: msg_lineLen = 100
   integer, parameter    :: msg_num2strBufferLen = 200
@@ -54,9 +59,38 @@ module message_mod
   contains
 
   !--------------------------------------------------------------------------
-  ! msg
+  ! msg_verbLogical
   !--------------------------------------------------------------------------
-  subroutine msg(origin, message, verb_opt, mpiAll_opt, separator_opt)
+  subroutine msg_verbLogical(origin, message, verb_opt, mpiAll_opt, separator_opt)
+    !
+    ! :Purpose: Output message if logical argument verb_opt is true, otherwise do not.
+    !
+    implicit none
+
+    ! Arguments:
+    character(len=*),           intent(in) :: origin        ! originating subroutine, function or program
+    character(len=*),           intent(in) :: message       ! message to be printed
+    logical,                    intent(in) :: verb_opt      ! logical verbosity switch (not actually optional in this version)
+    logical,          optional, intent(in) :: mpiAll_opt    ! choose to prints to all MPI tasks (default), otherwise only task 0
+    character(len=*), optional, intent(in) :: separator_opt ! separator string between origin and message
+
+    ! Locals:
+    integer :: verbosityLevel
+
+    if (verb_opt) then
+      verbosityLevel = msg_ALWAYS
+    else
+      verbosityLevel = msg_NEVER
+    end if
+
+    call msg_verbInt(origin, message, verbosityLevel, mpiAll_opt, separator_opt)
+
+  end subroutine msg_verbLogical
+
+  !--------------------------------------------------------------------------
+  ! msg_verbInt
+  !--------------------------------------------------------------------------
+  subroutine msg_verbInt(origin, message, verb_opt, mpiAll_opt, separator_opt)
     !
     ! :Purpose: Output message if its verbosity level is less than or equal to
     !           the user provided verbosity threshold (see `msg_readNml()`).
@@ -115,7 +149,7 @@ module message_mod
       end if
     end if ! fin du if (verbLevel == msg_ALWAYS)
 
-  end subroutine msg
+  end subroutine msg_verbInt
 
   !--------------------------------------------------------------------------
   ! msg_memUsage
