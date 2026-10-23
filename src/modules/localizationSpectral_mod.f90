@@ -256,7 +256,7 @@ CONTAINS
     if (trim(hLocMode) == 'LevelDependent') then
        ! vertically varying horizontal localization (linear in log P)
       if (horizLengthScaleTop <= 0.0d0 ) then
-        call rti_abort('setupLocalizationMatrices: invalid horizLengthScaleTop')
+        call utl_abort('setupLocalizationMatrices: invalid horizLengthScaleTop')
       end if
       
       horizLengthScaleBot = horizLengthScale
@@ -291,7 +291,7 @@ CONTAINS
       if (trim(vLocMode) == 'LevelDependent') then       
         ! vertically varying vertical localization (linear in log P)
         if (vertLengthScaleTop <= 0.0d0 ) then
-          call rti_abort('setupLocalizationMatrices: invalid vertLengthScaleTop')
+          call utl_abort('setupLocalizationMatrices: invalid vertLengthScaleTop')
         end if
         
         vertLengthScaleBot = vertLengthScale
@@ -345,7 +345,7 @@ CONTAINS
 
       if (negEigenValuesFound) then
         ! The matrix is not positive semi-definite
-        call rti_abort('setupLocalizationMatrices: Some eigen values are negative in the vertical localization correlation matrix')
+        call utl_abort('setupLocalizationMatrices: Some eigen values are negative in the vertical localization correlation matrix')
       end if
       
     else

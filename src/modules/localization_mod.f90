@@ -99,7 +99,7 @@ CONTAINS
     case default
        write(*,*)
        write(*,*) 'hLocModel = ', trim(hLocModel)
-       call rti_abort('loc_setup: unknown hLocModel')
+       call utl_abort('loc_setup: unknown hLocModel')
     end select
 
     loc%cvDim = cvDim_out
@@ -132,7 +132,7 @@ CONTAINS
                      ensAmplitude,           & ! OUT
                      stepIndex)                ! IN
     case default
-       call rti_abort('loc_Lsqrt: unknown hLocModel')
+       call utl_abort('loc_Lsqrt: unknown hLocModel')
     end select
 
   end subroutine loc_Lsqrt
@@ -158,7 +158,7 @@ CONTAINS
                         controlVector, & ! OUT
                         stepIndex )      ! IN
     case default
-       call rti_abort('loc_LsqrtAd: unknown hLocModel')
+       call utl_abort('loc_LsqrtAd: unknown hLocModel')
     end select
 
   end subroutine loc_LsqrtAd
@@ -178,7 +178,7 @@ CONTAINS
     case('spectral')
       call lsp_finalize(loc%lsp)
     case default
-      call rti_abort('loc_finalize: unknown hLocModel')
+      call utl_abort('loc_finalize: unknown hLocModel')
     end select
 
   end subroutine loc_finalize
@@ -202,7 +202,7 @@ CONTAINS
                                 cv_mpilocal, & ! OUT
                                 cv_mpiglobal)  ! IN
     case default
-      call rti_abort('loc_reduceToMPILocal: unknown hLocModel')
+      call utl_abort('loc_reduceToMPILocal: unknown hLocModel')
     end select
 
   end subroutine loc_reduceToMPILocal
@@ -226,7 +226,7 @@ CONTAINS
                                    cv_mpilocal,  & ! OUT
                                    cv_mpiglobal)   ! IN
     case default
-      call rti_abort('loc_reduceToMPILocal_r4: unknown hLocModel')
+      call utl_abort('loc_reduceToMPILocal_r4: unknown hLocModel')
     end select
 
   end subroutine loc_reduceToMPILocal_r4
@@ -249,7 +249,7 @@ CONTAINS
       call lsp_expandToMPIGlobal(loc%lsp, cv_mpilocal,  & ! IN
                                  cv_mpiglobal)           ! OUT
     case default
-      call rti_abort('loc_expandToMPIGlobal: unknown hLocModel')
+      call utl_abort('loc_expandToMPIGlobal: unknown hLocModel')
     end select
 
   end subroutine loc_expandToMPIGlobal
@@ -271,7 +271,7 @@ CONTAINS
       call lsp_expandToMPIGlobal_r4(loc%lsp, cv_mpilocal, & ! IN
                                     cv_mpiglobal)          ! OUT
     case default
-      call rti_abort('loc_expandToMPIGlobal_r4: unknown hLocModel')
+      call utl_abort('loc_expandToMPIGlobal_r4: unknown hLocModel')
     end select
 
   end subroutine  loc_expandToMPIGlobal_r4

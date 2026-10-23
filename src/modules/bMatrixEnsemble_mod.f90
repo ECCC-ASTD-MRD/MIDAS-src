@@ -696,7 +696,7 @@ CONTAINS
         if (mmpi_myid == 0) write(*,*) 'ben_setupOneInstance: Level-Dependent horizontal localization will be used'
         bEns(instanceIndex)%nHorizWaveBand = 1
         if ( bEns(instanceIndex)%hLocalizeTop(1) == -1.0d0 ) then
-          call rti_abort('ben_setupOneInstance: hLocalizeTop is not setup')
+          call utl_abort('ben_setupOneInstance: hLocalizeTop is not setup')
         end if
         
       case('ScaleDependent','ScaleDependentWithSpectralLoc')
@@ -781,7 +781,7 @@ CONTAINS
         if (mmpi_myid == 0) write(*,*) 'ben_setupOneInstance: Level-Dependent localization will be used in the vertical'
         bEns(instanceIndex)%nVertWaveBand = 1
         if ( bEns(instanceIndex)%vLocalizeTop(1) == -1.0d0 ) then
-          call rti_abort('ben_setupOneInstance: vLocalizeTop is not setup')
+          call utl_abort('ben_setupOneInstance: vLocalizeTop is not setup')
         end if
         
       case('ScaleDependent')

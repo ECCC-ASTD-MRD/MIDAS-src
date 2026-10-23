@@ -658,7 +658,7 @@ contains
     if ( info /= 0 ) then
       write(*,*)
       write(*,*) 'dsyev: ',info
-      call rti_abort('utl_matSqrt: DSYEV failed!')
+      call utl_abort('utl_matSqrt: DSYEV failed!')
     end if
 
     if (printInformation) then
