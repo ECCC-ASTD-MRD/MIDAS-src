@@ -335,13 +335,8 @@ contains
     end if
 
     call rti_tmg_start(15,'----WriteDiagFiles')
-    if (present(writeDiagFiles_opt)) then
-      call diaf_writeAllSqlDiagFiles(obsSpaceData, sfFileName, &
-                                    ensObs_opt=ensObs_opt, writeDiagFiles_opt=writeDiagFiles_opt)
-    else
-      call diaf_writeAllSqlDiagFiles(obsSpaceData, sfFileName, &
-                                    ensObs_opt=ensObs_opt)
-    end if
+    call diaf_writeAllSqlDiagFiles(obsSpaceData, sfFileName, &
+                                   ensObs_opt=ensObs_opt, writeDiagFiles_opt=writeDiagFiles_opt)
     call rti_tmg_stop(15)
 
     if ( present(asciDumpObs_opt) ) then
