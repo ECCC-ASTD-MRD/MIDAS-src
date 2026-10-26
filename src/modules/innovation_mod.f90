@@ -927,7 +927,7 @@ contains
   !--------------------------------------------------------------------------
   subroutine inn_updateModelSfcElev(column, obsSpaceData)
     !
-    !:Purpose: Extract model surface eleveation from column into ObsSpaceData
+    !:Purpose: Extract model surface elevation from column into ObsSpaceData
     !
     implicit none
 
