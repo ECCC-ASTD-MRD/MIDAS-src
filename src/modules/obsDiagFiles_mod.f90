@@ -69,7 +69,7 @@ module obsDiagFiles_mod
       call rti_tmg_start(181,'low-level--readNML')
       read(utl_flnml,nml=namwritediag,iostat=ierr)
       if (ierr /= 0) then
-        write(*,*) 'Note: the of use "AddFSR" and "AddFSOI" namelist variables is no longer supported'
+        write(*,*) 'Note: the use of "AddFSR" and "AddFSOI" namelist variables is no longer supported'
         write(*,*) 'Please use add "FSR" and "FSO" into "itemUpdateDiagBodyList" namelist variable'
         call rti_abort('diaf_readNML: Error reading namelist')
       end if
