@@ -69,7 +69,7 @@ module obsDiagFiles_mod
       call rti_tmg_start(181,'low-level--readNML')
       read(utl_flnml,nml=namwritediag,iostat=ierr)
       if (ierr /= 0) then
-        write(*,*) 'Note: the use "AddFSR" and "AddFSOI" namelist variables are no longer support'
+        write(*,*) 'Note: the of use "AddFSR" and "AddFSOI" namelist variables is no longer supported'
         write(*,*) 'Please use add "FSR" and "FSO" into "itemUpdateDiagBodyList" namelist variable'
         call rti_abort('diaf_readNML: Error reading namelist')
       end if
@@ -162,21 +162,17 @@ module obsDiagFiles_mod
           write(*,*) 'tovsCodeTypeListSize = ', tovsCodeTypeListSize
           write(*,*) 'tovsCodeTypeList = ', tovsCodeTypeList(1:tovsCodeTypeListSize)
 
-          call diaf_writeSqlDiagFile(obsdat, 'TO', onlyAssimObs, &
-                                     tovsFileNameList(fileIndex), &
-                                     itemUpdateDiagHeaderList, itemUpdateDiagBodyList, &
-                                     tovsCodeTypeList(1:tovsCodeTypeListSize), &
-                                     ensObs_opt=ensObs_opt )
+          call diaf_writeSqlDiagFile(obsdat, 'TO', tovsFileNameList(fileIndex), &
+                                     codeTypeList_opt=tovsCodeTypeList(1:tovsCodeTypeListSize), &
+                                     ensObs_opt=ensObs_opt)
         end do
 
       else
 
         fileName = diaf_getObsFileName(obsFamilyList(familyIndex), sfFileName_opt=sfFileName)
 
-        call diaf_writeSqlDiagFile(obsdat, obsFamilyList(familyIndex), &
-                                   onlyAssimObs, fileName, &
-                                   itemUpdateDiagHeaderList, itemUpdateDiagBodyList, &
-                                   ensObs_opt=ensObs_opt )
+        call diaf_writeSqlDiagFile(obsdat, obsFamilyList(familyIndex), fileName, &
+                                   ensObs_opt=ensObs_opt)
       end if
 
     end do
@@ -186,9 +182,8 @@ module obsDiagFiles_mod
   !--------------------------------------------------------------------------
   ! diaf_writeSqlDiagFile
   !--------------------------------------------------------------------------
-  subroutine diaf_writeSqlDiagFile(obsdat, obsFamily, onlyAssimObs, &
-                                      instrumentFileName, itemUpdateDiagHeaderList, itemUpdateDiagBodyList, &
-                                      codeTypeList_opt, ensObs_opt)
+  subroutine diaf_writeSqlDiagFile(obsdat, obsFamily, instrumentFileName, &
+                                   codeTypeList_opt, ensObs_opt)
     !
     ! :Purpose: To write the obsSpaceData content into Diag SQLite files
     !
@@ -197,11 +192,8 @@ module obsDiagFiles_mod
     ! Arguments:
     type(struct_obs)           , intent(inout) :: obsdat                         ! ObsSpaceData object
     character(len=*)           , intent(in)    :: obsFamily                      ! Observation family name
-    logical                    , intent(in)    :: onlyAssimObs                   ! Option to only include assimilated obs in sqlite files
     character(len=*)           , intent(in)    :: instrumentFileName             ! Instrument file name
     integer          , optional, intent(in)    :: codeTypeList_opt(:)            ! list of codetypes
-    character(len = 4)         , intent(in)    :: itemUpdateDiagHeaderList(:)    ! List of header columns to be updated in diag file 
-    character(len = 4)         , intent(in)    :: itemUpdateDiagBodyList(:)      ! List of body columns to be updated in diag file
     type(struct_eob) , optional, intent(in)    :: ensObs_opt                     ! Option to write ensemble related information into SQLIte
 
     ! Constants:
@@ -450,7 +442,7 @@ module obsDiagFiles_mod
     end do
     createBodyQuery = trim(createBodyQuery) // ')'
 
-      ! Create the query to insert into data table
+    ! Create the query to insert into data table
     do itemIndex = 1, numberNonDuplicateBody + 2
       if (itemIndex == 1) then
         insertDataQuery = trim(insertDataQuery) // ') values('
