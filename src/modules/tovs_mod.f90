@@ -3440,7 +3440,7 @@ contains
             
           if (returnCode /= 0) then
             write(*,*) 'Error in rttov_setup_emis_atlas', returnCode
-            call utl_abort('tvs_initIRAtlasEmissivity')
+            call rti_abort('tvs_initIRAtlasEmissivity')
           end if
         end if
       end do
