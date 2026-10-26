@@ -20,6 +20,7 @@ public
 #include "rttov_alloc_tl.interface"
 #include "rttov_alloc_ad.interface"
 #include "rttov_alloc_k.interface"
+#include "rttov_calc_emis_ir.interface"
 #include "rttov_print_profile.interface"
 #include "rttov_print_opts.interface"
 #include "rttov_get_emis.interface"
