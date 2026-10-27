@@ -66,14 +66,14 @@
       ELSE
          IUX = 3
       ENDIF
- 
+
       IF(ITM1.LT.1 .OR. ITM1.GT.5) THEN
          WRITE(IULIST,*)' COVAR1 - BAD VALUE OF ITEM1 ',ITM1
          RETURN
       ENDIF
       GOTO (10,30,50,70,90),ITM1
- 
-10    DO 20 I = 1 , M
+
+10    DO I = 1 , M
         CR   = C(1,LEV)*SQRT(XD(I)*XD(I)+YD(I)*YD(I))
         ECR3 = EXP(-CR/3.)
         ECR  = ECR3*ECR3*ECR3
@@ -90,10 +90,10 @@
             COV(I) = V(1,IUX,LEV)*RATIO3*C(1,LEV)*YD(I)*COMFAC       !UZ/UT
           ENDIF
         ENDIF
-20    CONTINUE
+      end DO
       RETURN
- 
-30    DO 40 I = 1 , M
+
+30    DO I = 1 , M
         CR   = C(2,LEV)*SQRT(XD(I)*XD(I)+YD(I)*YD(I))
         ECR3 = EXP(-CR/3.)
         ECR  = ECR3*ECR3*ECR3
@@ -109,10 +109,10 @@
             COV(I) = V(2,IUX,LEV)*RATIO3*C(2,LEV)*XD(I)*COMFAC        !VZ/VT
           ENDIF
         ENDIF
-40    CONTINUE
+      end DO
       RETURN
- 
-50    DO 60 I = 1 , M
+
+50    DO I = 1 , M
         CR   = C(3,LEV)*SQRT(XD(I)*XD(I)+YD(I)*YD(I))
         ECR3 = EXP(-CR/3.)
         ECR  = ECR3*ECR3*ECR3
@@ -129,10 +129,10 @@
                      V(3,2,LEV)*RATIO3*C(3,LEV)*XD(I)             !ZV
           ENDIF
         ENDIF
-60    CONTINUE
- 
+      end DO
+
       RETURN
-70    DO 80 I = 1 , M
+70    DO I = 1 , M
         CR   = C(4,LEV)*SQRT(XD(I)*XD(I)+YD(I)*YD(I))
         ECR3 = EXP(-CR/3.)
         ECR  = ECR3*ECR3*ECR3
@@ -165,29 +165,29 @@
                      V(4,2,LEV)*RATIO3*C(4,LEV)*XD(I)             !TV
           ENDIF
         ENDIF
-80    CONTINUE
+      end DO
       RETURN
 !
 90    IF (.NOT. (CITANL(5) .EQ. 'SD' .or. CITANL(5) .EQ. 'TD')) THEN
-        DO 100 I = 1 , M
+        DO I = 1 , M
           CR     = C(5,LEV)*SQRT(XD(I)*XD(I)+YD(I)*YD(I))
           COV(I) = V(5,5,LEV)*(1.0+CR)*EXP(-CR)                      !DD
-100     CONTINUE
+        end DO
       ELSE
         IF (CITANL(5) .EQ. 'SD') THEN
-          DO 110 I = 1 , M
+          DO I = 1 , M
             CR     = C(5,LEV)*SQRT(XD(I)*XD(I)+YD(I)*YD(I))
             COV(I) = V(5,5,LEV)*(1.0+CR)*EXP(-CR)*                                      &
                      EXP(-1.*(ED(I)*0.00125)**2)                      !DD
-110       CONTINUE
+          end DO
         ELSE
-          DO 120 I = 1 , M
+          DO I = 1 , M
             CR     = C(5,LEV)*SQRT(XD(I)*XD(I)+YD(I)*YD(I))
             COV(I) = V(5,5,LEV)*(1.0+CR)*EXP(-CR)*                                      &
                      EXP(-1.*(ED(I)*0.005)**2)                        !DD
-120       CONTINUE
+          end DO
         ENDIF
       ENDIF
       RETURN
- 
+
       END

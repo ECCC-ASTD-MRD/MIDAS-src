@@ -163,7 +163,7 @@
 !_____SET DATA REJECTION CRITERIA SQUARED FOR TEMPERATURE AND ES
 !     ADJUST REJECTION CRITIRIA FOR HEIGHT
 !
-      DO 3 I=1,MAXLEV
+      DO I=1,MAXLEV
         REJC(4,I) = 12.
         IF (LVRES(I) .EQ. 850) REJC(4,I) = 20.
         REJC(5,I) = 24.
@@ -183,24 +183,24 @@
         IF (LVRES(I).EQ. 30) REJC(ITEMZ,I) = 6.
         IF (LVRES(I).EQ. 20) REJC(ITEMZ,I) = 5.
         IF (LVRES(I).LE. 10) REJC(ITEMZ,I) = 4.
- 3    CONTINUE
+      end DO
 !
       QPASS1 = IPASS .EQ. 1             ! USE REJECTED ONLY DURING PASS 1
       QPASS2 = IPASS .EQ. 2
 !
 !_____INITIALISER LES TABLEAUX 'PRES' ET 'ESQ' A ZERO
 !
-      DO 20 ITEM = 1,ITEMS
-        DO 10 LV = 1,NLRES
+      DO ITEM = 1,ITEMS
+        DO LV = 1,NLRES
           PRES(LV,ITEM) = 0.
           ESQ(LV,ITEM)  = 0.
-   10   CONTINUE
-   20 CONTINUE
+        end DO
+      end DO
 !
       IFIN = MAXNEIG*NLRES*ITEMS
-      DO 30 I=1,IFIN
+      DO I=1,IFIN
         SCALE(I) = 1.
-   30 CONTINUE
+      end DO
 !
    50 CONTINUE
 !
@@ -290,15 +290,15 @@
 !
         CALL LATID (FACTOR,LAT1,LAT2,XLAT,NLBAND)
 !
-        DO 80 LV=1,NLRES
-          DO 70 ITEM=1,ITEMS4
+        DO LV=1,NLRES
+          DO ITEM=1,ITEMS4
             BT(ITEM,LV) = CONB*((1.0-FACTOR)*B(LV,LAT1,ITEM) +                          &
                                  FACTOR*B(LV,LAT2,ITEM))
-   70     CONTINUE
+          end DO
           BT(ITEMS,LV) = CONBHU*((1.0-FACTOR)*B(LV,LAT1,ITEMS) +                        &
                                  FACTOR*B(LV,LAT2,ITEMS))
 !
-   80   CONTINUE
+        end DO
 !       GO TO 50
 !
         CALL STNGTHR(RDATA,BFLGS,RANVAR,SCALE,                                          &
@@ -313,7 +313,7 @@
 !
 !_______IGNORE RESIDUALS LARGER THAN THESE IN DATA CHECKING
 !
-        DO 90 LEV = LL1 , LL2
+        DO LEV = LL1 , LL2
           XIGNOR(1,LEV) =  8.0*SQRT(C(1,1,LEV))
           XIGNOR(2,LEV) =  XIGNOR(1,LEV)
           IF (CITRES(ITEMZ) .EQ. 'PN' .OR. CITRES(ITEMT) .EQ. 'TS'                      &
@@ -360,17 +360,17 @@
 !
             XIGNOR(5,LEV)= 6.
           ENDIF
-   90   CONTINUE
+        end DO
 !
-        DO 110  ITEM = 1, ITEMS   ! BOUCLE SUR LES ITEMS
-          IF (CITRES(ITEM) .EQ. 'YY') GO TO 110
+        itemLoop: DO ITEM = 1, ITEMS   ! BOUCLE SUR LES ITEMS
+          IF (CITRES(ITEM) .EQ. 'YY') cycle itemLoop
 !
 !_________CALCULER LES COVARIANCES
 !
           CALL COVARN(COVS,BT,C,DX,DY,NSTX,ITEM,NLRES,LL1,LL2,ALPHA,                    &
                       CITRES,DELEV,CGRTMIN)
 !
-          DO 100 LEV = LL1 , LL2              ! BOUCLE SUR LES NIVEAUX
+          DO LEV = LL1 , LL2              ! BOUCLE SUR LES NIVEAUX
 !
             PRES(LEV,ITEM) = 0.
             ESQ(LEV,ITEM) = 0.
@@ -380,8 +380,8 @@
 !
             IBIT1 =                                                                     &
               IAND(IBITS(BFLAGS(2,LEV),7*MAX0(0,(ITEM-2)),7),BOMITED)
-            IF (IBIT1 .EQ. BOMITED) GO TO 100
-            IF (LVRES(LEV).LT.LIMLVHU .AND. ITEM.EQ.ITEMH) GO TO 100
+            IF (IBIT1 .EQ. BOMITED) cycle
+            IF (LVRES(LEV).LT.LIMLVHU .AND. ITEM.EQ.ITEMH) cycle
 !
 !___________CHECK GLOBAL BIT INDICATING ASYMMETRIC TEST TO BE APPLIED
 !
@@ -442,7 +442,7 @@
 !
 !___________CHECK U, V COMPONENTS TOGETHER
 !
-            IF (ITEM .EQ. ITEMU) GO TO 100
+            IF (ITEM .EQ. ITEMU) cycle
             IF (ITEM .EQ. ITEMV) THEN
 !
 !___________NE PAS UTILISER UNE VALEUR DE ESQ PLUS GRANDE QUE PFOIS
@@ -577,7 +577,7 @@
             QHREACC  = QPASS2 .AND. .NOT. QHREJCT
 !
             ELSE
-              GO TO 100
+              cycle
             ENDIF
 !#if defined(sxmulti)
 !!            CALL LOCKON(LOCK2)
@@ -603,7 +603,7 @@
                 NUMACC(ITEM,LEV) = NUMACC(ITEM,LEV) + 1
                 SSQACC(ITEM,LEV) = SSQACC(ITEM,LEV) + ADATA(LEV,ITEM)                   &
                                                     * ADATA(LEV,ITEM)
-                ASSQACC(ITEM,LEV) = ASSQACC(ITEM,LEV) +                                 & 
+                ASSQACC(ITEM,LEV) = ASSQACC(ITEM,LEV) +                                 &
                  (ADATA(LEV,ITEM)-PRES(LEV,ITEM))*(ADATA(LEV,ITEM)-PRES(LEV,ITEM))
                 SUMACC(ITEM,LEV) = SUMACC(ITEM,LEV) + ADATA(LEV,ITEM)
                 ASUMACC(ITEM,LEV) = ASUMACC(ITEM,LEV) +                                 &
@@ -634,18 +634,18 @@
 !
 !___________RESET MODIFIED FLAGS
 !
-  100     CONTINUE
-  110   CONTINUE
+          end DO ! LEV
+        end DO itemLoop
 !
         IF (QPASS2) THEN
-          DO 140 ITEM = 1,ITEMS
-            DO 130 LV = 1,NLRES
+          DO ITEM = 1,ITEMS
+            DO LV = 1,NLRES
               IF (ESQ(LV,ITEM) .EQ. 0.) THEN
                 PRES(LV,ITEM) = HO_PRES(LV,ITEM)
                 ESQ(LV,ITEM)  = HO_ESQ(LV,ITEM)
               ENDIF
- 130        CONTINUE
- 140      CONTINUE
+            end DO
+          end DO
         ENDIF
         CALL PACDATA(BRES(1,INX0),ADATA,BFLAGS,OBSERR,ITEMS,                            &
                      LL1,LL2,MAXLEV,NREP)

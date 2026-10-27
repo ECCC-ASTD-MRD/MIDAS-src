@@ -73,9 +73,9 @@
       INTEGER ITMFLG,K,N,LAT,LL,IDTYP
       REAL    XLAT, XLON
 !
-      DO 50 INDX = 1 , NSTX
+      DO INDX = 1 , NSTX
          ISTN = LIST(INDX)
-         IF (ISTN .EQ. 0) GO TO 50
+         IF (ISTN .EQ. 0) cycle
          INX0 = BCORD(1,1,ISTN)
          L1 = BCORD(2,1,ISTN)
          L2 = BCORD(3,1,ISTN)
@@ -86,10 +86,10 @@
             L2 = L1
          ENDIF
 !
-         DO 10 LEV=1,NLEV
-            BFLAGS(1,LEV,INDX) = 0
-            BFLAGS(2,LEV,INDX) = 0
-   10    CONTINUE
+         DO LEV=1,NLEV
+           BFLAGS(1,LEV,INDX) = 0
+           BFLAGS(2,LEV,INDX) = 0
+         end DO
 !
 !________(1) DE-COMPACTE LES DONNEES DES NSTX VOISINS
 !
@@ -111,23 +111,21 @@
 !________(3) DEFINIT LES VARIABLES RANVAR ET SCALE DEPENDANT SI LA
 !        DONNEE EST OBSERVEE OU CALCULEE.
 !
-         DO 40 IT=1,ITEMS
-           DO 30 LEV=L1,L2
-!               WRITE(6,*)' STNGTHR-ISTN-IT-LEV-INDX-RANVAR ', &
-!                           ISTN,IT,LEV,INDX,RANVAR(LEV,IT,INDX)
+         DO IT=1,ITEMS
+           DO LEV=L1,L2
 	     ITMFLG = IBITS(BFLAGS(2,LEV,INDX),7*MAX0(0,(IT-2)),7)
-             ITMFLG = IAND(ITMFLG,BVTERP)
-	     IF (ITMFLG.EQ.0) THEN
-             SCALE(LEV,IT,INDX) = 1.0
-             RANVAR(LEV,IT,INDX) = RANVAR(LEV,IT,INDX)
-	     ELSE
-             SCALE(LEV,IT,INDX) = 1.0-0.01*RANVAR(LEV,IT,INDX)
-             RANVAR(LEV,IT,INDX) = 0.0
-	     ENDIF
-   30      CONTINUE
+      ITMFLG = IAND(ITMFLG,BVTERP)
+      IF (ITMFLG.EQ.0) THEN
+        SCALE(LEV,IT,INDX) = 1.0
+        RANVAR(LEV,IT,INDX) = RANVAR(LEV,IT,INDX)
+      ELSE
+        SCALE(LEV,IT,INDX) = 1.0-0.01*RANVAR(LEV,IT,INDX)
+        RANVAR(LEV,IT,INDX) = 0.0
+      ENDIF
+    END DO
 !
-   40    CONTINUE
+  END DO
 !
-   50 CONTINUE
+END DO ! INDX
       RETURN
       END

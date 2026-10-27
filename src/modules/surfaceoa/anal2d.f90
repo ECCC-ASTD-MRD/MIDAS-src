@@ -176,20 +176,20 @@
       NCNT   = 1
       WORST  = 0.0
 !
-      DO 40 IT=1,NITSCAN
+      ITLoop: DO IT=1,NITSCAN
          ITEM2 = ITBL(IT,ITEM1)
-         DO 10 I=I0,NNEAR
+         DO I=I0,NNEAR
             XCOV(IT,I)  = 0.
             XDNOM2(IT,I)= 1.
             XCORLN(IT,I)= 0.
-   10    CONTINUE
+          end DO
 !
 !________ENSURE ANALYSES OF TS, TM AND BIAS ARE UNIVARIATE
 !
          IF ((CITANL(ITEMT) .EQ. 'TS' .OR. CITANL(ITEMT) .EQ. 'TM' .OR.                 &
               CITANL(ITEMT) .EQ. 'BIAS' .OR. CITANL(ITEMT) .EQ. 'TT2M')                 &
-              .AND. ITEM1 .EQ. ITEMT .AND. ITEM2 .NE. ITEMT) GO TO 40
-         DO 30 I=I0,NNEAR
+              .AND. ITEM1 .EQ. ITEMT .AND. ITEM2 .NE. ITEMT) cycle ITLoop
+         DO I=I0,NNEAR
             BFLG  = BFLAGS(1,LEV,I)
             IDTYP = IBITS(BFLG,0,6)
 !#if defined (dbug2)
@@ -240,11 +240,11 @@
             XCOV(IT,I)  = COVS(I,LEV,IT)*SCALE1*SCL
             XDNOM2(IT,I)= V(ITEM2,ITEM2,LEV)*SCL + RNV
             XCORLN(IT,I)= XCOV(IT,I)*XCOV(IT,I)/(DENOM1*XDNOM2(IT,I))
-   30    CONTINUE
-   40 CONTINUE
+          end DO ! I
+        end DO ITLoop
 !
-      DO 50 I=I0,NNEAR
-      DO 50 IT=1,NITSCAN
+      DO I=I0,NNEAR
+        DO IT=1,NITSCAN
 !           if (itbl(it,item2) .eq. item2) WRITE(6,798)ITEM2,  &
 !                                          ADATA(LEV,ITEM2,I), &
 !                   REJC(ITEM2),XCOV(IT,I),XCORLN(IT,I),XDNOM2(IT,I)
@@ -272,15 +272,16 @@
                WORST  = CORLN(IWORST)
             ENDIF
          ENDIF
-   50 CONTINUE
-      NCNT = MIN0(NCNT-1,NUMPRED)
+       end DO ! IT
+     end DO ! I
+     NCNT = MIN0(NCNT-1,NUMPRED)
 !
-      DO 60 I=1,NCNT
+      DO I=1,NCNT
         SIG2(I) = 1.0 / SQRT(DNOM2(I))
         BB(I)   = COV(I)*SIG*SIG2(I)
         BX(I)   = BB(I)
         R(I)    = 0.0
-   60 CONTINUE
+      end DO
 !#if defined (dbug2)
 !      IF (IPRNT) THEN
 !        WRITE(6,707) LEV,ITEM1,NCNT,NITSCAN,NNEAR
@@ -289,12 +290,12 @@
 !      ENDIF
 !#endif
       IF (NCNT .GT. 1) THEN
-        DO 100 IT=1,NITSCAN
+        DO IT=1,NITSCAN
           J0    = 0
           ITEM2 = ITBL(IT,ITEM1)
-          DO 80 J=1,NCNT-1
+          DO J=1,NCNT-1
             IF(ITEM2.EQ.ITM2(J)) THEN
-              DO 70 I=J+1,NCNT
+              DO I=J+1,NCNT
                 LS(J0+I-J) = I + (J-1)*MAXPRED
                 L2(J0+I-J) = ITM2(I)
                 GMPBAR     = 1. / ((GMS(ISTN(I))+GMS(ISTN(J)))*0.5)
@@ -313,28 +314,29 @@
 ! 709              FORMAT('ANAL2D SCALEI=',e12.5,', SCALEJ=',e12.5)
 !                ENDIF
 !#endif
-   70         CONTINUE
+              end DO ! I
               J0 = J0 + NCNT - J
             ENDIF
-   80     CONTINUE
+          end DO ! J
           IF(J0.GT.0) THEN
             CALL COVAR1(COV0,C,V,XD,YD,L2,J0,ITEM2,LEV,ITEM1,ALPHA,                     &
                         CITANL,ED,CGRTMIN)
-            DO 90 I=1,J0
+            DO I=1,J0
               A(LS(I),1) = COV0(I)
-   90       CONTINUE
+            end DO
           ENDIF
-  100   CONTINUE
-        DO 110 J=1,NCNT-1
+        end DO
+        DO J=1,NCNT-1
 !DIR$ IVDEP
-        DO 110 I=J+1,NCNT
-          A(I,J) = A(I,J)*SCALE(LEV,ITM2(I),ISTN(I))*SIG2(I)                            &
-                         *SCALE(LEV,ITM2(J),ISTN(J))*SIG2(J)
-          A(J,I) = A(I,J)
-  110   CONTINUE
-        DO 120 I=1,NCNT
+          DO I=J+1,NCNT
+            A(I,J) = A(I,J)*SCALE(LEV,ITM2(I),ISTN(I))*SIG2(I)                            &
+                           *SCALE(LEV,ITM2(J),ISTN(J))*SIG2(J)
+            A(J,I) = A(I,J)
+          end DO
+        end DO
+        DO I=1,NCNT
           A(I,I) = 1.0
-  120   CONTINUE
+        end DO
 !#if defined (dbug2)
 !        IF (IPRNT) THEN
 !          WRITE(6,700)((A(I,J),I=1,NCNT),J=1,NCNT)
@@ -374,7 +376,7 @@
 !     OF THE BACKGROUND AT THE OBSERVATION LOCATION (SIG1*SIG2)
 !
       REI = 1.
-      DO 130 I=1,NCNT
+      DO I=1,NCNT
         REI   = REI - BX(I) * (BB(I)+R(I))
         BX(I) = BX(I) * (SIG1*SIG2(I))
         PRES  = PRES + BX(I) * ADATA(LEV,ITM2(I),ISTN(I))
@@ -385,7 +387,7 @@
 !      ENDIF
 !#endif
 
-  130 CONTINUE
+      end DO
 !
       ESQ = ESQ * REI
 !

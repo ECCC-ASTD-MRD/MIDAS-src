@@ -86,7 +86,7 @@
 !
       ENDIF
 !
-      DO 100 LEV = L1, L2
+      DO LEV = L1, L2
 !
         IF(U(LEV) .GT. XMISS) THEN
             UL = -U(LEV)*SIN(RLON) + V(LEV)*COS(RLON)
@@ -101,7 +101,7 @@
             ENDIF
         ENDIF
 !
-  100 CONTINUE
+      end DO
 !
       RETURN
       END

@@ -19,21 +19,21 @@
       if (incx .le. 0) ix = (-n+1)*incx + 1
       smin = sx(ix)
       ix = ix + incx
-      do 10 i = 2,n,1
+      do i = 2,n,1
         if (sx(ix) .ge. smin) go to 5
         ismin = i
         smin = sx(ix)
     5   ix = ix + incx
-   10 continue
+      end do
       return
 !
 !        CODE FOR INCREMENT EQUAL TO 1
 !
    20 smin = sx(1)
-      do 30 i = 2,n,1
-        if (sx(i) .ge. smin) go to 30
+      do i = 2,n,1
+        if (sx(i) .ge. smin) cycle
         ismin = i
         smin = sx(i)
-   30 continue
+      end do
       return
       end

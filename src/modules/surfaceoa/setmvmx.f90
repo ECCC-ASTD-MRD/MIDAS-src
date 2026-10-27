@@ -66,7 +66,7 @@
         XMU = SIGN(1.,XLAT)
       ENDIF
 !
-      DO 100 LEV=1,NLEV
+      DO LEV=1,NLEV
         LEVLEV = LEV*(LEV+1)/2
         VCOV11 = (1.0-FACTOR)*TABLES(LEVLEV,LAT1,1) +                                   &
                   FACTOR * TABLES(LEVLEV,LAT2,1)
@@ -109,7 +109,7 @@
         COEFMX(4,3,LEV) =  VCOV34
         COEFMX(4,4,LEV) =  VCOV44
         COEFMX(5,5,LEV) =  VCOV55
-  100 CONTINUE
+      end DO
 !
       RETURN
       END

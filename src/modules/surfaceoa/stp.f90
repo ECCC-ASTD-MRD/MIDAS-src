@@ -47,43 +47,45 @@
 !
       IF(N.EQ.1) RETURN
 !
-      DO 10 I=1,N
+      DO I=1,N
         R(I) = B(I)
-   10 CONTINUE
+      end DO
 !
-      DO 20 J=1,N
-      DO 20 I=1,N
-        R(I) = R(I) - A(I,J) * X(J)
-   20 CONTINUE
+      DO J=1,N
+        DO I=1,N
+          R(I) = R(I) - A(I,J) * X(J)
+        end DO
+      end DO
 !
-      DO 70 K=1,MIN(MAX(N/2,4),12)
+      DO K=1,MIN(MAX(N/2,4),12)
         IF (ABS(R(ISAMAX(N,R,1))) .LE. .01) RETURN
 !
-        DO 30 I=1,N
+        DO I=1,N
           S(I) = A(I,1) * R(1)
-   30   CONTINUE
+        end DO
 !
-        DO 40 J=2,N
-        DO 40 I=1,N
-          S(I) = S(I) + A(I,J) * R(J)
-   40   CONTINUE
+        DO J=2,N
+          DO I=1,N
+            S(I) = S(I) + A(I,J) * R(J)
+          end DO
+        end DO
 !
         SUM1 = 0.
         SUM2 = 0.
 !
-        DO 50 I=1,N
+        DO I=1,N
           SUM1 = SUM1 + R(I) * S(I)
           SUM2 = SUM2 + S(I) * S(I)
-   50   CONTINUE
+        end DO
 !
         ALPHA = SUM1 / SUM2
 !
-        DO 60 I=1,N
+        DO I=1,N
           X(I) = X(I) + ALPHA * R(I)
           R(I) = R(I) - ALPHA * S(I)
-   60   CONTINUE
+        end DO
 !
-   70 CONTINUE
+      end DO ! K
 !
       RETURN
       END

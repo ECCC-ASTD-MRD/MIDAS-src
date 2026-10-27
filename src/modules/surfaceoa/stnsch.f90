@@ -1,5 +1,5 @@
 !S/P STNSCH - FIND NEAREST NEIGHBOURS
- 
+
       SUBROUTINE STNSCH(BMAJ,BCORD,BRES,NREP,RANGE,X0,Y0,IHEM,NSTX0,                    &
                          NSTN,IDX,IDCOUNT,ELEV0)
 !
@@ -86,7 +86,7 @@
 !
 !
       include "bitdecl.cdk90"
- 
+
       INTEGER DISTMAX, I, J, JJ, IX, IX01, IY, IY01, LINK, DIST2
       INTEGER IDTYP,INDEX,KKK
       INTEGER IX02, IY02
@@ -111,9 +111,9 @@
       IY02 = IFIX( (Y0+RANGEP) / D60KM+0.999999+PJ )
 !
 !
-      DO 40 I=MAX(1,IX01),MIN(NMAJ,IX02)
+      DO I=MAX(1,IX01),MIN(NMAJ,IX02)
 !
-         DO 30 J=MAX(1,IY01),MIN(NMAJ,IY02)
+         DO J=MAX(1,IY01),MIN(NMAJ,IY02)
             IF(IHEM.EQ.2) IBITNO = 1
             IF(IHEM.EQ.3) IBITNO = 3
             IF(BTEST(BMAJ(I,J,1,3),IBITNO)) THEN
@@ -149,10 +149,10 @@
               GOTO 10
             ENDIF
          ENDIF
-   30    CONTINUE
-   40 CONTINUE
+       end DO
+     end DO
 !
-      DO 80 I=1 , NSTX
+      DO I=1 , NSTX
          LINK = LIST(I)
          IF (LINK .NE. 0) THEN
            IY = BCORD(IHEM,4,LINK)
@@ -176,7 +176,7 @@
 !       WRITE(6,702)X0,Y0,GMP0,GMS(I),GMPBAR
 ! 702   FORMAT('STNSCH X0=',e12.5,', Y0=',e12.5,', GMP0=',e12.5,', GMS=', &
 !              e12.5,', GMPBAR=',e12.5)
-   80 CONTINUE
+       end DO
 !        WRITE(6,703)(RSQ(kkk),kkk=1,maxneig)
 ! 703    FORMAT('STNSCH RSQ ',5(e13.6,1x))
 !

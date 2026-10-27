@@ -164,11 +164,11 @@
 !
 !_____INITIALIZE COUNTERS
 !
-      DO 30 LEV = 1 , NLRES
-        DO 20  I= 1, ITEMS
+      DO LEV = 1 , NLRES
+        DO I= 1, ITEMS
           RMS(I,LEV) = 0.0
           BIAS(I,LEV) = 0.0
-          DO 10 NCP=0,MAXCPU
+          DO NCP=0,MAXCPU
             NUMACC(I,LEV,NCP)  = 0
             NUMREJ(I,LEV,NCP)  = 0
             NUMREAC(I,LEV,NCP) = 0
@@ -176,9 +176,9 @@
             SUMACC(I,LEV,NCP)  = 0.0
             ASSQACC(I,LEV,NCP)  = 0.0
             ASUMACC(I,LEV,NCP)  = 0.0
-   10     CONTINUE
-   20   CONTINUE
-   30 CONTINUE
+          end DO
+        end DO
+      end DO
 !
 !_____READ COORDINATE TABLES, RESIDUALS
 !
@@ -187,7 +187,7 @@
       allocate(IRESID(NSRES*512))
       allocate(IACHK(NSCHK*512))
 !*            CALL HPCHECK(IERR)
- 
+
       CALL READDA(IURESD,ICOORD,NSCOO,ISCOO)
       CALL CHECDA(IURESD)                    ! STATION COORDINATES
 !
@@ -238,10 +238,10 @@
 !#endif
 !
       WRITE(IULIST,600)
-      DO 150 IPASS = 1 , 2                ! TWO PASSES OVER DATA
-        DO 60 IHEM  = 2 , 3               ! NORTH AND SOUTH HEMISPHERE
+      DO IPASS = 1 , 2                ! TWO PASSES OVER DATA
+        DO IHEM  = 2 , 3               ! NORTH AND SOUTH HEMISPHERE
           IJMAJ0 = 0
-          DO 40 NCP=2,NCPU
+          DO NCP=2,NCPU
 !*            CALL HPCHECK(IERR)
             PRINT *,' OACHK-IPASS-IHEM-NCP-IERR ',IPASS,IHEM,NCP,IERR
           iword3 = ncp
@@ -262,7 +262,7 @@
 !                          DGRW,IPASS1,IEMOD,QVCORR,CGRTMIN,QSUPCOL)
 !#endif
           tskar(2,ncp) = iword2
-   40     CONTINUE
+        end DO
 !
           CALL DOPASS(ICOORD,INMAJR,IRESID,                                             &
                       IACHK,LVRES,NLRES,CITRES,LIMLVHU,                                 &
@@ -281,33 +281,36 @@
 !            CALL PTJOIN(TSKAR(2,NCP))
 !   50     CONTINUE
 !#endif
-   60   CONTINUE
+        end DO
 !
 !_______SUM ALL COUNTERS
 !
-        DO 80  LEV=1,NLRES
-        DO 80 ITEM=1,ITEMS
-          NUMACC(ITEM,LEV,0)  = NUMACC(ITEM,LEV,1)
-          NUMREJ(ITEM,LEV,0)  = NUMREJ(ITEM,LEV,1)
-          NUMREAC(ITEM,LEV,0) = NUMREAC(ITEM,LEV,1)
-          SSQACC(ITEM,LEV,0)  = SSQACC(ITEM,LEV,1)
-          ASSQACC(ITEM,LEV,0) = ASSQACC(ITEM,LEV,1)
-          SUMACC(ITEM,LEV,0)  = SUMACC(ITEM,LEV,1)
-          ASUMACC(ITEM,LEV,0) = ASUMACC(ITEM,LEV,1)
-   80   CONTINUE
+        DO LEV=1,NLRES
+          DO ITEM=1,ITEMS
+            NUMACC(ITEM,LEV,0)  = NUMACC(ITEM,LEV,1)
+            NUMREJ(ITEM,LEV,0)  = NUMREJ(ITEM,LEV,1)
+            NUMREAC(ITEM,LEV,0) = NUMREAC(ITEM,LEV,1)
+            SSQACC(ITEM,LEV,0)  = SSQACC(ITEM,LEV,1)
+            ASSQACC(ITEM,LEV,0) = ASSQACC(ITEM,LEV,1)
+            SUMACC(ITEM,LEV,0)  = SUMACC(ITEM,LEV,1)
+            ASUMACC(ITEM,LEV,0) = ASUMACC(ITEM,LEV,1)
+          end DO
+        end DO
 !
-        DO 100 NCP =2,NCPU
-        DO 100 LEV =1,NLRES
-        DO 100 ITEM=1,ITEMS
-          NUMACC(ITEM,LEV,0)  = NUMACC(ITEM,LEV,0)+NUMACC(ITEM,LEV,NCP)
-          NUMREJ(ITEM,LEV,0)  = NUMREJ(ITEM,LEV,0)+NUMREJ(ITEM,LEV,NCP)
-          NUMREAC(ITEM,LEV,0) = NUMREAC(ITEM,LEV,0)+                                    &
-                                NUMREAC(ITEM,LEV,NCP)
-          SSQACC(ITEM,LEV,0)  = SSQACC(ITEM,LEV,0)+SSQACC(ITEM,LEV,NCP)
-          ASSQACC(ITEM,LEV,0) = ASSQACC(ITEM,LEV,0)+ASSQACC(ITEM,LEV,NCP)
-          SUMACC(ITEM,LEV,0)  = SUMACC(ITEM,LEV,0)+SUMACC(ITEM,LEV,NCP)
-          ASUMACC(ITEM,LEV,0) = ASUMACC(ITEM,LEV,0)+ASUMACC(ITEM,LEV,NCP)
-  100   CONTINUE
+        DO NCP =2,NCPU
+          DO LEV =1,NLRES
+            DO ITEM=1,ITEMS
+              NUMACC(ITEM,LEV,0)  = NUMACC(ITEM,LEV,0)+NUMACC(ITEM,LEV,NCP)
+              NUMREJ(ITEM,LEV,0)  = NUMREJ(ITEM,LEV,0)+NUMREJ(ITEM,LEV,NCP)
+              NUMREAC(ITEM,LEV,0) = NUMREAC(ITEM,LEV,0)+                                    &
+                                    NUMREAC(ITEM,LEV,NCP)
+              SSQACC(ITEM,LEV,0)  = SSQACC(ITEM,LEV,0)+SSQACC(ITEM,LEV,NCP)
+              ASSQACC(ITEM,LEV,0) = ASSQACC(ITEM,LEV,0)+ASSQACC(ITEM,LEV,NCP)
+              SUMACC(ITEM,LEV,0)  = SUMACC(ITEM,LEV,0)+SUMACC(ITEM,LEV,NCP)
+              ASUMACC(ITEM,LEV,0) = ASUMACC(ITEM,LEV,0)+ASUMACC(ITEM,LEV,NCP)
+            end DO
+          end DO
+        end DO
 !
 !*            CALL HPCHECK(IERR)
 !_______PRINT STATISTICS AT ALL LEVELS
@@ -318,50 +321,51 @@
         WRITE(6,606) IPASS
         WRITE(IULIST,602)
 !
-        DO 130 LEV=1,NLRES
-          DO 120  ITEM = 2,ITEMS
-            IF(SSQACC(ITEM,LEV,0) .EQ. 0.0)  GO TO 120
+        DO LEV=1,NLRES
+          DO ITEM = 2,ITEMS
+            IF(SSQACC(ITEM,LEV,0) .EQ. 0.0) cycle
             RMS(ITEM,LEV) = SQRT(SSQACC(ITEM,LEV,0)/NUMACC(ITEM,LEV,0))
             BIAS(ITEM,LEV) = SUMACC(ITEM,LEV,0)/NUMACC(ITEM,LEV,0)
-  120     CONTINUE
+          end DO
 !
- 
+
           WRITE(IULIST,604) LVRES(LEV),(NUMREJ(IT,LEV,0),IT=2,ITEMS),                   &
                             (NUMACC(IT,LEV,0),IT=2,ITEMS),                              &
                             (NUMREAC(IT,LEV,0),IT=2,ITEMS),                             &
                             (RMS(IT,LEV),IT=2,ITEMS),                                   &
                             (BIAS(IT,LEV),IT=3,ITEMS)
-  130   CONTINUE
+        end DO
+
         if (ipass .eq. 1) then
           WRITE(IULIST,612)
-          DO 180 LEV=1,NLRES
-            DO 170  ITEM = 2,ITEMS
+          DO LEV=1,NLRES
+            DO ITEM = 2,ITEMS
               IF(NUMACC(ITEM,LEV,0) .NE. 0) THEN
                 RMS(ITEM,LEV) = SQRT(ASSQACC(ITEM,LEV,0)/NUMACC(ITEM,LEV,0))
                 BIAS(ITEM,LEV) = ASUMACC(ITEM,LEV,0)/NUMACC(ITEM,LEV,0)
               ENDIF
-  170       CONTINUE
+            end DO
 !
- 
+
             WRITE(IULIST,604) LVRES(LEV),(NUMREJ(IT,LEV,0),IT=2,ITEMS),                 &
                               (NUMACC(IT,LEV,0),IT=2,ITEMS),                            &
                               (NUMREAC(IT,LEV,0),IT=2,ITEMS),                           &
                               (RMS(IT,LEV),IT=2,ITEMS),                                 &
                               (BIAS(IT,LEV),IT=3,ITEMS)
-  180     CONTINUE
+          end DO
         endif
 !
-  150 CONTINUE
+      end DO ! IPASS
 !
       WRITE(IULIST,630)
       CALL WRITDA(IURESD,IRESID,NSRES,ISRES)
       CALL CHECDA(IURESD)               ! WRITE RESIDUALS BACK
- 
+
       CALL WRITDA(IURESD,IACHK,NSCHK,ISCHK)
       CALL CHECDA(IURESD)               ! WRITE ANALYSED CHECK VALUES
- 
+
       CALL WRITLBL(IURESD)              ! WRITE LABEL BACK
-! 
+!
       CALL CLOSDA(IURESD)
 !
   160 JUNK = EXFIN('OACHK',CSTATUS,'OACHK')
@@ -370,7 +374,7 @@
       IER = FCLOS(IULIST)
       IER = FCLOS(IULISTD)
       CLOSE(IUCOV)
- 
+
   600 FORMAT(/'STATISTICS FOR INNOVATIONS REJECTED AND ACCEPTED, ',                     &
               'BY LEVEL')
   602 format(' LEVEL      NUMBER REJECTED          NUMBER ACCEPTED',                    &

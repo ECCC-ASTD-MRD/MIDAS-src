@@ -68,101 +68,107 @@
 !_____UU UV UZ
 !
    10 IF (M .GT. N) THEN
-        DO 20 K=N1,N2
-        DO 20 I=1,M
-          CR   = C(1,K)*R(I)
-          ECR3 = EXP(-CR/3.)
-          ECR  = ECR3*ECR3*ECR3
-          CO(I,K,3) = (1.+CR)*ECR + ALFN2*(1.+THIRD*CR)*ECR3
-          CO(I,K,1) = ECR + ALFN4 * ECR3
-          CO(I,K,2) = V(1,2,K)*RATIO2*C(1,K)*C(1,K)                                     &
-                                         *DX(I)*DY(I)*CO(I,K,1)     ! UV
-          CO(I,K,1) = V(1,1,K)*RATIO2*(CO(I,K,3)                                        &
-                          - C(1,K)*C(1,K)*DY(I)*DY(I)*CO(I,K,1))    ! UU
-          CO(I,K,3) = V(1,3,K)*RATIO3*C(1,K)*DY(I)*CO(I,K,3)        ! UZ
-   20   CONTINUE
+        DO K=N1,N2
+          DO I=1,M
+            CR   = C(1,K)*R(I)
+            ECR3 = EXP(-CR/3.)
+            ECR  = ECR3*ECR3*ECR3
+            CO(I,K,3) = (1.+CR)*ECR + ALFN2*(1.+THIRD*CR)*ECR3
+            CO(I,K,1) = ECR + ALFN4 * ECR3
+            CO(I,K,2) = V(1,2,K)*RATIO2*C(1,K)*C(1,K)                                     &
+                                              *DX(I)*DY(I)*CO(I,K,1)  ! UV
+            CO(I,K,1) = V(1,1,K)*RATIO2*(CO(I,K,3)                                        &
+                               - C(1,K)*C(1,K)*DY(I)*DY(I)*CO(I,K,1)) ! UU
+            CO(I,K,3) = V(1,3,K)*RATIO3*C(1,K)*DY(I)*CO(I,K,3)        ! UZ
+          end DO
+        end DO
       ELSE
-        DO 30 I=1,M
-        DO 30 K=N1,N2
-          CR   = C(1,K)*R(I)
-          ECR3 = EXP(-CR/3.)
-          ECR  = ECR3*ECR3*ECR3
-          CO(I,K,3) = (1.+CR)*ECR + ALFN2*(1.+THIRD*CR)*ECR3
-          CO(I,K,1) = ECR + ALFN4 * ECR3
-          CO(I,K,2) = V(1,2,K)*RATIO2*C(1,K)*C(1,K)                                     &
-                                         *DX(I)*DY(I)*CO(I,K,1)     ! UV
-          CO(I,K,1) = V(1,1,K)*RATIO2*(CO(I,K,3)                                        &
-                          - C(1,K)*C(1,K)*DY(I)*DY(I)*CO(I,K,1))    ! UU
-          CO(I,K,3) = V(1,3,K)*RATIO3*C(1,K)*DY(I)*CO(I,K,3)        ! UZ
-   30   CONTINUE
+        DO I=1,M
+          DO K=N1,N2
+            CR   = C(1,K)*R(I)
+            ECR3 = EXP(-CR/3.)
+            ECR  = ECR3*ECR3*ECR3
+            CO(I,K,3) = (1.+CR)*ECR + ALFN2*(1.+THIRD*CR)*ECR3
+            CO(I,K,1) = ECR + ALFN4 * ECR3
+            CO(I,K,2) = V(1,2,K)*RATIO2*C(1,K)*C(1,K)                                     &
+                                              *DX(I)*DY(I)*CO(I,K,1)  ! UV
+            CO(I,K,1) = V(1,1,K)*RATIO2*(CO(I,K,3)                                        &
+                               - C(1,K)*C(1,K)*DY(I)*DY(I)*CO(I,K,1)) ! UU
+            CO(I,K,3) = V(1,3,K)*RATIO3*C(1,K)*DY(I)*CO(I,K,3)        ! UZ
+          end DO
+        end DO
       ENDIF
       RETURN
 !
 !_____VU VV VZ
 !
    40 IF (M .GT. N) THEN
-        DO 50 K=N1,N2
-        DO 50 I=1,M
-          CR   = C(2,K)*R(I)
-          ECR3 = EXP(-CR/3.)
-          ECR  = ECR3*ECR3*ECR3
-          CO(I,K,3) = (1.+CR)*ECR + ALFN2*(1.+THIRD*CR)*ECR3
-          CO(I,K,1) = ECR + ALFN4 * ECR3
-          CO(I,K,2) = V(2,2,K)*RATIO2*(CO(I,K,3) -                                      &
+        DO K=N1,N2
+          DO I=1,M
+            CR   = C(2,K)*R(I)
+            ECR3 = EXP(-CR/3.)
+            ECR  = ECR3*ECR3*ECR3
+            CO(I,K,3) = (1.+CR)*ECR + ALFN2*(1.+THIRD*CR)*ECR3
+            CO(I,K,1) = ECR + ALFN4 * ECR3
+            CO(I,K,2) = V(2,2,K)*RATIO2*(CO(I,K,3) -                                      &
                              C(2,K)*C(2,K)*DX(I)*DX(I)*CO(I,K,1))   ! VV
-          CO(I,K,1) = V(2,1,K)*RATIO2*C(2,K)*C(2,K)*DX(I)*DY(I)*                        &
+            CO(I,K,1) = V(2,1,K)*RATIO2*C(2,K)*C(2,K)*DX(I)*DY(I)*                        &
                         CO(I,K,1)                                   ! VU
-          CO(I,K,3) = V(2,3,K)*RATIO3*C(2,K)*DX(I)*CO(I,K,3)        ! VZ
-   50     CONTINUE
+            CO(I,K,3) = V(2,3,K)*RATIO3*C(2,K)*DX(I)*CO(I,K,3)        ! VZ
+          end DO
+        end DO
       ELSE
-        DO 60 I=1,M
-        DO 60 K=N1,N2
-          CR   = C(2,K)*R(I)
-          ECR3 = EXP(-CR/3.)
-          ECR  = ECR3*ECR3*ECR3
-          CO(I,K,3) = (1.+CR)*ECR + ALFN2*(1.+THIRD*CR)*ECR3
-          CO(I,K,1) = ECR + ALFN4 * ECR3
-          CO(I,K,2) = V(2,2,K)*RATIO2*(CO(I,K,3) -                                      &
+        DO I=1,M
+          DO K=N1,N2
+            CR   = C(2,K)*R(I)
+            ECR3 = EXP(-CR/3.)
+            ECR  = ECR3*ECR3*ECR3
+            CO(I,K,3) = (1.+CR)*ECR + ALFN2*(1.+THIRD*CR)*ECR3
+            CO(I,K,1) = ECR + ALFN4 * ECR3
+            CO(I,K,2) = V(2,2,K)*RATIO2*(CO(I,K,3) -                                      &
                              C(2,K)*C(2,K)*DX(I)*DX(I)*CO(I,K,1))   ! VV
-          CO(I,K,1) = V(2,1,K)*RATIO2*C(2,K)*C(2,K)*DX(I)*DY(I)*                        &
+            CO(I,K,1) = V(2,1,K)*RATIO2*C(2,K)*C(2,K)*DX(I)*DY(I)*                        &
                         CO(I,K,1)                                   ! VU
-          CO(I,K,3) = V(2,3,K)*RATIO3*C(2,K)*DX(I)*CO(I,K,3)        ! VZ
-   60   CONTINUE
+            CO(I,K,3) = V(2,3,K)*RATIO3*C(2,K)*DX(I)*CO(I,K,3)        ! VZ
+          end DO
+        end DO
       ENDIF
       RETURN
 !
 !_____ZU ZV ZZ
 !
    70 IF (M .GT. N) THEN
-        DO 80 K=N1,N2
-        DO 80 I=1,M
-          CR   = C(3,K)*R(I)
-          ECR3 = EXP(-CR/3.)
-          ECR  = ECR3*ECR3*ECR3
-          CO(I,K,1) = (1. + CR)*ECR
-          CO(I,K,3) = (1.+THIRD*CR)*ECR3
-          CO(I,K,2) = CO(I,K,1) + ALFN2*CO(I,K,3)
-          CO(I,K,3) = CO(I,K,1) + ALPHA*CO(I,K,3)
-          CO(I,K,1) = V(3,1,K)*RATIO3*C(3,K)*DY(I)*CO(I,K,2)        ! ZU
-          CO(I,K,2) = V(3,2,K)*RATIO3*C(3,K)*DX(I)*CO(I,K,2)        ! ZV
-          CO(I,K,3) = V(3,3,K)*RATIO1*(CO(I,K,3) + CR*CR*(ECR                           &
-                      + ALFN2*ECR3)*THIRD)                          !ZZ
-   80   CONTINUE
+        DO K=N1,N2
+          DO I=1,M
+            CR   = C(3,K)*R(I)
+            ECR3 = EXP(-CR/3.)
+            ECR  = ECR3*ECR3*ECR3
+            CO(I,K,1) = (1. + CR)*ECR
+            CO(I,K,3) = (1.+THIRD*CR)*ECR3
+            CO(I,K,2) = CO(I,K,1) + ALFN2*CO(I,K,3)
+            CO(I,K,3) = CO(I,K,1) + ALPHA*CO(I,K,3)
+            CO(I,K,1) = V(3,1,K)*RATIO3*C(3,K)*DY(I)*CO(I,K,2)        ! ZU
+            CO(I,K,2) = V(3,2,K)*RATIO3*C(3,K)*DX(I)*CO(I,K,2)        ! ZV
+            CO(I,K,3) = V(3,3,K)*RATIO1*(CO(I,K,3) + CR*CR*(ECR                           &
+                         + ALFN2*ECR3)*THIRD)                          !ZZ
+          end DO
+        end DO
       ELSE
-        DO 90 I=1,M
-        DO 90 K=N1,N2
-          CR   = C(3,K)*R(I)
-          ECR3 = EXP(-CR/3.)
-          ECR  = ECR3*ECR3*ECR3
-          CO(I,K,1) = (1. + CR)*ECR
-          CO(I,K,3) = (1.+THIRD*CR)*ECR3
-          CO(I,K,2) = CO(I,K,1) + ALFN2*CO(I,K,3)
-          CO(I,K,3) = CO(I,K,1) + ALPHA*CO(I,K,3)
-          CO(I,K,1) = V(3,1,K)*RATIO3*C(3,K)*DY(I)*CO(I,K,2)        ! ZU
-          CO(I,K,2) = V(3,2,K)*RATIO3*C(3,K)*DX(I)*CO(I,K,2)        ! ZV
-          CO(I,K,3) = V(3,3,K)*RATIO1*(CO(I,K,3) + CR*CR*(ECR                           &
-                      + ALFN2*ECR3)*THIRD)                          !ZZ
-   90   CONTINUE
+        DO I=1,M
+          DO K=N1,N2
+            CR   = C(3,K)*R(I)
+            ECR3 = EXP(-CR/3.)
+            ECR  = ECR3*ECR3*ECR3
+            CO(I,K,1) = (1. + CR)*ECR
+            CO(I,K,3) = (1.+THIRD*CR)*ECR3
+            CO(I,K,2) = CO(I,K,1) + ALFN2*CO(I,K,3)
+            CO(I,K,3) = CO(I,K,1) + ALPHA*CO(I,K,3)
+            CO(I,K,1) = V(3,1,K)*RATIO3*C(3,K)*DY(I)*CO(I,K,2)        ! ZU
+            CO(I,K,2) = V(3,2,K)*RATIO3*C(3,K)*DX(I)*CO(I,K,2)        ! ZV
+            CO(I,K,3) = V(3,3,K)*RATIO1*(CO(I,K,3) + CR*CR*(ECR                           &
+                        + ALFN2*ECR3)*THIRD)                          !ZZ
+          end DO
+        end DO
       ENDIF
       RETURN
 !
@@ -170,38 +176,40 @@
 !
  100  IF ( .NOT. (CITANL(4) .EQ. 'TS' .or. CITANL(4) .EQ. 'TT2M')) THEN
         IF (M .GT. N) THEN
-          DO 110 K=N1,N2
-          DO 110 I=1,M
-            CR   = C(4,K)*R(I)
-            ECR3 = EXP(-CR/3.)
-            ECR  = ECR3*ECR3*ECR3
-            CO(I,K,1) = (1. + CR)*ECR
-            CO(I,K,3) = (1.+THIRD*CR)*ECR3
-            CO(I,K,2) = CO(I,K,1) + ALFN2*CO(I,K,3)
-            CO(I,K,3) = CO(I,K,1) + ALPHA*CO(I,K,3)
-            CO(I,K,1) = V(4,1,K)*RATIO3*C(4,K)*DY(I)*CO(I,K,2)       ! TU
-            CO(I,K,2) = V(4,2,K)*RATIO3*C(4,K)*DX(I)*CO(I,K,2)       ! TV
-            CO(I,K,3) = V(4,4,K)*RATIO1*(CO(I,K,3) + CR*CR*(ECR +                       &
-                          ALFN2*ECR3)*THIRD)                         !TT
-  110     CONTINUE
+          DO K=N1,N2
+            DO I=1,M
+              CR   = C(4,K)*R(I)
+              ECR3 = EXP(-CR/3.)
+              ECR  = ECR3*ECR3*ECR3
+              CO(I,K,1) = (1. + CR)*ECR
+              CO(I,K,3) = (1.+THIRD*CR)*ECR3
+              CO(I,K,2) = CO(I,K,1) + ALFN2*CO(I,K,3)
+              CO(I,K,3) = CO(I,K,1) + ALPHA*CO(I,K,3)
+              CO(I,K,1) = V(4,1,K)*RATIO3*C(4,K)*DY(I)*CO(I,K,2)       ! TU
+              CO(I,K,2) = V(4,2,K)*RATIO3*C(4,K)*DX(I)*CO(I,K,2)       ! TV
+              CO(I,K,3) = V(4,4,K)*RATIO1*(CO(I,K,3) + CR*CR*(ECR +                       &
+                            ALFN2*ECR3)*THIRD)                         !TT
+            end DO
+          end DO
         ELSE
-          DO 120 I=1,M
-          DO 120 K=N1,N2
-            CR   = C(4,K)*R(I)
-            ECR3 = EXP(-CR/3.)
-            ECR  = ECR3*ECR3*ECR3
-            CO(I,K,1) = (1. + CR)*ECR
-            CO(I,K,3) = (1.+THIRD*CR)*ECR3
-            CO(I,K,2) = CO(I,K,1) + ALFN2*CO(I,K,3)
-            CO(I,K,3) = CO(I,K,1) + ALPHA*CO(I,K,3)
-            CO(I,K,1) = V(4,1,K)*RATIO3*C(4,K)*DY(I)*CO(I,K,2)       ! TU
-            CO(I,K,2) = V(4,2,K)*RATIO3*C(4,K)*DX(I)*CO(I,K,2)       ! TV
-            CO(I,K,3) = V(4,4,K)*RATIO1*(CO(I,K,3) + CR*CR*(ECR +                       &
-                          ALFN2*ECR3)*THIRD)                         !TT
-  120     CONTINUE
+          DO I=1,M
+            DO K=N1,N2
+              CR   = C(4,K)*R(I)
+              ECR3 = EXP(-CR/3.)
+              ECR  = ECR3*ECR3*ECR3
+              CO(I,K,1) = (1. + CR)*ECR
+              CO(I,K,3) = (1.+THIRD*CR)*ECR3
+              CO(I,K,2) = CO(I,K,1) + ALFN2*CO(I,K,3)
+              CO(I,K,3) = CO(I,K,1) + ALPHA*CO(I,K,3)
+              CO(I,K,1) = V(4,1,K)*RATIO3*C(4,K)*DY(I)*CO(I,K,2)       ! TU
+              CO(I,K,2) = V(4,2,K)*RATIO3*C(4,K)*DX(I)*CO(I,K,2)       ! TV
+              CO(I,K,3) = V(4,4,K)*RATIO1*(CO(I,K,3) + CR*CR*(ECR +                       &
+                             ALFN2*ECR3)*THIRD)                         !TT
+            end DO
+          end DO
         ENDIF
       ELSE
-        DO 125 I=1,M
+        DO I=1,M
           CR   = C(4,1)*R(I)
           ECR3 = EXP(-CR/3.)
           ECR  = ECR3*ECR3*ECR3
@@ -219,7 +227,7 @@
                         ALFN2*ECR3)*THIRD)*                                             &
                         EXP(-1.*(DELEV(I)*0.00125)**2)              !TT
           ENDIF
-  125   CONTINUE
+        end DO
       ENDIF
       RETURN
 !
@@ -227,29 +235,34 @@
 !
  130  IF ( .NOT. (CITANL(5) .EQ. 'SD' .or. CITANL(5) .EQ. 'TD')) THEN
         IF (M .GT. N) THEN
-          DO 140 K=N1,N2
-          DO 140 I=1,M
-            CO(I,K,1) = V(5,5,K)*(1.0+C(5,K)*R(I))*EXP(-C(5,K)*R(I)) !DD
-  140     CONTINUE
+          DO K=N1,N2
+            DO I=1,M
+              CO(I,K,1) = V(5,5,K)*(1.0+C(5,K)*R(I))*EXP(-C(5,K)*R(I)) !DD
+            end DO
+          end DO
         ELSE
-          DO 150 I=1,M
-          DO 150 K=N1,N2
-            CO(I,K,1) = V(5,5,K)*(1.0+C(5,K)*R(I))*EXP(-C(5,K)*R(I)) !DD
-  150     CONTINUE
+          DO I=1,M
+            DO K=N1,N2
+              CO(I,K,1) = V(5,5,K)*(1.0+C(5,K)*R(I))*EXP(-C(5,K)*R(I)) !DD
+            end DO
+          end DO
         ENDIF
       ELSE
         IF ( CITANL(5) .EQ. 'SD' ) THEN
-          DO 160 K=N1,N2
-          DO 160 I=1,M
-            CO(I,K,1) = V(5,5,K)*(1.0+C(5,K)*R(I))*EXP(-C(5,K)*R(I))                    &
-                        *EXP(-1.*(DELEV(I)*0.00125)**2)
+          DO K=N1,N2
+            DO I=1,M
+              CO(I,K,1) = V(5,5,K)*(1.0+C(5,K)*R(I))*EXP(-C(5,K)*R(I))                    &
+                          *EXP(-1.*(DELEV(I)*0.00125)**2)
   160     CONTINUE
+            end DO
+          end DO
         ELSE
-          DO 170 K=N1,N2
-          DO 170 I=1,M
-            CO(I,K,1) = V(5,5,K)*(1.0+C(5,K)*R(I))*EXP(-C(5,K)*R(I))                    &
-                        *EXP(-1.*(DELEV(I)*0.005)**2)
-  170     CONTINUE
+          DO K=N1,N2
+            DO I=1,M
+              CO(I,K,1) = V(5,5,K)*(1.0+C(5,K)*R(I))*EXP(-C(5,K)*R(I))                    &
+                          *EXP(-1.*(DELEV(I)*0.005)**2)
+            end DO
+          end DO
         ENDIF
       ENDIF
 !
