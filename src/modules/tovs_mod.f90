@@ -67,7 +67,8 @@ module tovs_mod
        hydro_index_ciw             ,&
        flux_conv_none              ,&
        flux_conv_rain              ,&
-       flux_conv_snow
+       flux_conv_snow              ,&
+       ir_emis_model_iremis
 
   use rttov_kinds, only : jpim, jplm, jprv
   use rttov_emis_atlas_mod
@@ -596,8 +597,7 @@ contains
         !< VIS/IR RT options
         tvs_opts(sensorIndex) % rt_all % solar = .false.  ! to model solar component in the near IR (2000 cm-1 et plus)
         !tvs_opts(sensorIndex) % rt_ir % addclouds = .false. ! to account for scattering due to clouds
-        tvs_opts(sensorIndex) % surface % ir_sea_emis_model = 2 ! ISEM (ir_sea_emis_model 1) useful for GEORAD
-                                                                ! 2 selects IREMIS which is more sophisticated
+        tvs_opts(sensorIndex) % surface % ir_sea_emis_model = ir_emis_model_iremis ! IREMIS  is more sophisticated
         tvs_opts(sensorIndex) % pcrttov % enable_pcrttov = .false. ! to carry out principal component calculations
         tvs_opts(sensorIndex) % pcrttov % rec_rad = .false. ! to reconstruct radiances from principal components
         !< MW RT options
@@ -3770,7 +3770,7 @@ contains
               tvs_opts(sensorIndex),  &
               direct=.true.,          &
               init=.true.)
-      
+      emissivity(1) % tskin_eff(:) = tvs_profiles_nl(headerIndex)% skin(1) % t
       thermal(:) = .true.
       geometry(1) % normzen = tvs_profiles_nl(headerIndex)%zenangle / 60.0_jprv
       internalProfile(1) % nsurfaces = tvs_profiles_nl(headerIndex) % nsurfaces
