@@ -291,36 +291,6 @@ if [[   "${SEQ_NODE}" =~ ^/Tests/sfcoa         && \
 
     programName=$(echo ${SEQ_NODE%%/UnitTest/[^/]*} | cut -d/ -f4)
     case "${programName}" in
-        oafyl)
-            if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/global/sfc ]]; then
-                args="-I dir_fyl -L -LD scrap -ISDER derisfc -IMCOV scrcov \
-                       -PRCOV NON -OSCOV tmpcov -OSDER fylder -OWOBRS obrs \
-                       -LFCST 6 -ETIKST S079A21N -IFGRID wrkgridef         \
-                       -AMTRL stdtril_topomod -DATE 490767200 -NUMREP 15000 -MAXPLAC 15000"
-                list_of_files_to_keep=stdtril_topomod
-            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/lam/sfc ]]; then
-                args="-I dir_fyl -L -LD scrap -ISDER derisfc -IMCOV scrcov \
-                       -PRCOV NON -OSCOV tmpcov -OSDER fylder -OWOBRS obrs \
-                       -LFCST 6 -ETIKST S079A21N -IFGRID wrkgridef         \
-                       -AMTRL stdtril_topomod -DATE 457913600 -NUMREP 15000 -MAXPLAC 15000"
-                list_of_files_to_keep=stdtril_topomod
-             elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/[^/]+/ts4snow ]]; then
-                args="-I dir_fyl -L -LD scrap -ISDER screened \
-                      -IMCOV scrcov -AMTRL stdtril -IFGRID wrkgridef \
-                      -PRCOV NON -OSCOV tmpcov -OSDER fylder \
-                      -OWOBRS obrs -DATE NON -NUMREP 18000 \
-                      -MAXPLAC 20000 -LFCST 6 -ETIKST S079A21N"
-                list_of_files_to_keep=stdtril
-            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/[^/]+/snow ]]; then
-                args="-I dir_fyl -L -LD scrap -ISDER tmpderi -IMCOV scrcov                    \
-                      -AMTRL stdtril -IFGRID wrkgridef -PRCOV NON -OSCOV tmpcov -OSDER fylder \
-                      -OWOBRS obrs -DATE NON -NUMREP 9000 -MAXPLAC 10000 -LFCST 6 -ETIKST S079A21N"
-                list_of_files_to_keep=stdtril
-            else
-                echo "This node '${SEQ_NODE}' for the program '${programName}' is not supported!"
-                exit 1
-            fi
-           ;;
         oachk)
             if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/[^/]+/sfc ]]; then
                 args="-L -LD scrap  -AWRES obrs -ISCOV tmpcov -DATE NON -CPU 1"
