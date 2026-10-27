@@ -79,6 +79,7 @@ program midas_sfcoa
   !                          ``namSFCoapszz``
   !                          ``namSFCoaprgg``
   !                          ``namSFCoafyl``
+  !                          ``namSFCoachk``
   !
   !                                                 Some parameters for the pseudo-analysis procedure.
   !                                                 The defaults are the values used in assimilation systems
@@ -132,6 +133,8 @@ program midas_sfcoa
     call oaprgg
   else if (utl_isNamelistPresent('namSFCoafyl', './flnml')) then
     call oafyl
+  else if (utl_isNamelistPresent('namSFCoachk', './flnml')) then
+    call oachk
   else
     call rti_abort('midas-sfcoa: Did not find any known namelist in flnml')
   end if
@@ -435,7 +438,7 @@ contains
     character(len=fileNameLength) :: derisfc ! INPUT DERIVATE FOR THE CURRENT TIME
     character(len=fileNameLength) :: derisfcOutput    ! MODIFIED DERIVED DATA FILE
     character(len=fileNameLength) :: directives       ! USER DIRECTIVES
-    character(len=fileNameLength) :: filteredTrial    ! FICHIER DU CCHAMP D'ESSAI FILTRE
+    character(len=fileNameLength) :: filteredTrial    ! FICHIER DU CHAMP D'ESSAI FILTRE
     character(len=fileNameLength) :: screenCovariance ! input statistics file
     character(len=fileNameLength) :: covarianceStatistics ! output statistics file
     character(len=fileNameLength) :: wrkgridef        ! DEFINITION OF WORKING GRID
@@ -483,5 +486,35 @@ contains
                      etiket, trialLeadTime, numrep, maxplac, printCovariances)
 
   end subroutine oafyl
+
+  subroutine oachk
+
+    integer :: ierr ! variable to store the output status when reading the namelist
+
+    ! Namelist variables
+    character(len=fileNameLength) :: covarianceStatistics ! input statistics file
+    character(len=fileNameLength) :: obrs  ! RESIDUAL FILE
+    logical :: verticalCorrelations
+    namelist /namSFCoachk/ covarianceStatistics, obrs, verticalCorrelations
+
+    !- Read the namelist for sfcoa program (if it exists)
+    ! set default values for the namelist variables
+    covarianceStatistics = 'tmpcov' ! -ISCOV
+    obrs = 'obrs' ! -AWRES
+    verticalCorrelations = .true. ! -VCORR
+
+    if (utl_isNamelistPresent('namSFCoachk', './flnml')) then
+      call rti_tmg_start(181,'low-level--readNML')
+      read(utl_flnml, nml = namSFCoachk, iostat = ierr)
+      if (ierr /= 0) call rti_abort('midas-sfcoa: Error reading namelist namSFCoachk')
+      if (mmpi_myid == 0) write(*,nml = namSFCoachk)
+      call rti_tmg_stop(181)
+    else
+      call rti_abort('midas-sfcoa: Namelist namSFCoachk not present in file ''flnml''')
+    end if
+
+    call sfcoa_oachk(covarianceStatistics, obrs, verticalCorrelations)
+
+  end subroutine oachk
 
 end program midas_sfcoa
