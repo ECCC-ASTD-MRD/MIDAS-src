@@ -1,9 +1,6 @@
 #project(surfaceoa LANGUAGES Fortran)
 
-set(PROJECT_PROGRAMS oachk oarej oahor oapsgg)
-
-add_executable(oachk oachk.f90 dopass.f90 pacdata.f90 unpdata.f90 stnsch.f90 latid.f90 stngthr.f90 setmvmx.f90
-  covarn.f90 anal2d.f90 readlbl.f90 writlbl.f90 nrdcov.f90 ismin.f90 covar1.f90 stp.f90 uvtran.f90 isamax.f90)
+set(PROJECT_PROGRAMS oarej oahor oapsgg)
 
 add_executable(oarej oarej.f90 dorej.f90 dsfuv.f90 msktrf.f90 rejcoa.f90 readlbl.f90 writlbl.f90 pacdata.f90 unpdata.f90
   getcoo.f90 idtypoa.f90 readelm.f90 sendmsg.f90 dflerms.f90)

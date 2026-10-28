@@ -292,17 +292,6 @@ if [[   "${SEQ_NODE}" =~ ^/Tests/sfcoa         && \
 
     programName=$(echo ${SEQ_NODE%%/UnitTest/[^/]*} | cut -d/ -f4)
     case "${programName}" in
-        oachk)
-            if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/[^/]+/sfc ]]; then
-                args="-L -LD scrap  -AWRES obrs -ISCOV tmpcov -DATE NON -CPU 1"
-            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/[^/]+/ts4snow || "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/[^/]+/snow ]]; then
-                args="-L -LD scrap  -AWRES obrs -ISCOV tmpcov -DATE NON -CPU 1 -VCORR YES"
-            else
-                echo "This node '${SEQ_NODE}' for the program '${programName}' is not supported!"
-                exit 1
-            fi
-            list_of_files_to_keep=obrs
-            ;;
         oarej)
             if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/[^/]+/sfc ]]; then
                 oareg_args="-ISDER derfyl -OSDER postsfc"
