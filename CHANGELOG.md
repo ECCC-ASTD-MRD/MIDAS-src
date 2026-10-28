@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Added
 
+ * Add ability to write model surface elevation in obs diag files and generalize selection of columns (#1212 and !1152)
  * Add a section describing the cascade process to propagate changes between release branches (#1218 and !1146).
 
 ### Changed
