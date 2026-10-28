@@ -7,7 +7,7 @@ grep -irh 'call utl_tmg_start' |grep -v grep| sed 's/^.*tmg_start\(.*\)/\1/gI' |
   2, '--ReadEnsemble'
   3, '--WriteEnsemble'
   4, '--AddEnsRandomPert'
-  5, '--WriteEnsMeanRms'
+  5, '--WriteEnsMeanStdDev'
 
  10, '--Observations'
  11, '----ReadObsFiles'
