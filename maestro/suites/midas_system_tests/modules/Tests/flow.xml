@@ -583,18 +583,18 @@
       <SUBMITS sub_name="UnitTest"/>
       <MODULE  name="UnitTest"/>
     </FAMILY>
-    <SUBMITS sub_name="trialMeanRms"/>
-    <FAMILY  name="trialMeanRms">
+    <SUBMITS sub_name="trialMeanStdDev"/>
+    <FAMILY  name="trialMeanStdDev">
       <SUBMITS sub_name="UnitTest"/>
       <MODULE  name="UnitTest"/>
     </FAMILY>
-    <SUBMITS sub_name="trialMeanRmsGemhSleve"/>
-    <FAMILY  name="trialMeanRmsGemhSleve">
+    <SUBMITS sub_name="trialMeanStdDevGemhSleve"/>
+    <FAMILY  name="trialMeanStdDevGemhSleve">
       <SUBMITS sub_name="UnitTest"/>
       <MODULE  name="UnitTest"/>
     </FAMILY>
-    <SUBMITS sub_name="trialMeanRmsLAM"/>
-    <FAMILY  name="trialMeanRmsLAM">
+    <SUBMITS sub_name="trialMeanStdDevLAM"/>
+    <FAMILY  name="trialMeanStdDevLAM">
       <SUBMITS sub_name="UnitTest"/>
       <MODULE  name="UnitTest"/>
     </FAMILY>
@@ -818,8 +818,8 @@
      <SUBMITS sub_name="UnitTest"/>
      <MODULE  name="UnitTest"/>
    </FAMILY>
-   <SUBMITS sub_name="analrms"/>
-   <FAMILY  name="analrms">
+   <SUBMITS sub_name="analstddev"/>
+   <FAMILY  name="analstddev">
      <SUBMITS sub_name="UnitTest"/>
      <MODULE  name="UnitTest"/>
    </FAMILY>
