@@ -17,6 +17,7 @@ module verticalModes_mod
   use calcHeightAndPressure_mod
   use ensembleStatevector_mod
   use midasMpi_mod
+  use message_mod
 
   implicit none
   save
@@ -317,17 +318,17 @@ contains
                  lengthScaleBot
             lengthScaleAvg = (lengthScaleLev1+lengthScaleLev2)/2.d0
 
-            if (levIndex1 == levIndex2 .and. mmpi_myid == 0) then
-              write(*,*) 'vms_computeModesFromFunction: function length scale ( l1=l2= ', &
-                         levIndex2,') = ', lengthScaleAvg
+            if (levIndex1 == levIndex2) then
+              call msg('vms_computeModesFromFunction', 'function length scale ( l1=l2= ' &
+                         //str(levIndex2)//') = '//str(lengthScaleAvg), mpiAll_opt=.false.)
             end if
-            if (levIndex1 == 1 .and. mmpi_myid == 0) then
-              write(*,*) 'vms_computeModesFromFunction: function length scale ( l1=top, l2= ', &
-                         levIndex2,') = ', lengthScaleAvg
+            if (levIndex1 == 1) then
+              call msg('vms_computeModesFromFunction', 'function length scale ( l1=top, l2= ' &
+                         //str(levIndex2)//') = '//str(lengthScaleAvg), mpiAll_opt=.false.)
             end if
-            if (levIndex1 == vModes%allVar3d(var3dIndex)%nLev .and. mmpi_myid == 0) then
-              write(*,*) 'vms_computeModesFromFunction: function length scale ( l1=bot, l2= ', &
-                         levIndex2,') = ', lengthScaleAvg
+            if (levIndex1 == vModes%allVar3d(var3dIndex)%nLev) then
+              call msg('vms_computeModesFromFunction', 'function length scale ( l1=bot, l2= ' &
+                         //str(levIndex2)//') = '//str(lengthScaleAvg), mpiAll_opt=.false.)
             end if
             
             correl = lfn_response(distance,lengthScaleAvg)

@@ -10,6 +10,7 @@ module utilities_mod
   use netcdf
   use mathPhysConstants_mod
   use omp_lib
+  use message_mod
 
   implicit none
   save
@@ -635,8 +636,7 @@ contains
     end if
 
     if (printInformation) then
-      write(*,*)
-      write(*,*) 'utl_matSqrt: Starting...'
+      call msg_section('utl_matSqrt', 'START')
     end if
 
     sizework = 64 * rank
@@ -680,10 +680,10 @@ contains
     if (any(eigenValues(:) < 0.d0)) then
       tolerance = real(rank,8) * maxval(eigenValues) * epsilon(1.d0)
       if (abs(minval(eigenValues)) > tolerance) then
-        write(*,*)
-        write(*,*) 'utl_matSqrt: Warning! Some eigen values are negative. Setting them to zero'
-        write(*,*) '     min value = ', minval(eigenValues)
-        write(*,*) '     tolreance = ', tolerance
+        
+        call msg('utl_matSqrt', 'Warning! Some eigen values are negative. Setting them to zero' &
+            //new_line('')//'min value = '//str(minval(eigenValues)) &
+            //new_line('')//'tolreance = '//str(tolerance))
         if (present(negEigenValuesFound_opt)) then
           negEigenValuesFound_opt = .true.
         end if
@@ -709,8 +709,7 @@ contains
     deallocate(work)
 
     if (printInformation) then
-      write(*,*)
-      write(*,*) 'utl_matSqrt: Ending...'
+      call msg_section('utl_matSqrt', 'END')
     end if
 
   end subroutine utl_matSqrt

@@ -12,6 +12,7 @@ module localization_mod
   use horizontalCoord_mod
   use verticalCoord_mod
   use ensembleStatevector_mod
+  use message_mod
 
   implicit none
   save
@@ -35,8 +36,6 @@ module localization_mod
      type(struct_vco), pointer :: vco => null()
      type(struct_hco), pointer :: hco => null()
   end type struct_loc
-
-  logical, parameter :: verbose = .false.
 
 CONTAINS
 
@@ -67,7 +66,7 @@ CONTAINS
     ! Locals:
     integer :: nEnsOverDimension, nLev
 
-    if (verbose) write(*,*) 'Entering loc_Setup'
+    call msg_section('loc_Setup', verb_opt=2)
 
     !
     !- 2.  Setup
@@ -90,14 +89,12 @@ CONTAINS
 
     select case (trim(loc%hLocModel))
     case('spectral')
-       if (mmpi_myid == 0) write(*,*)
-       if (mmpi_myid == 0) write(*,*) 'loc_setup: LocType = ', trim(hLocModel)
+       call msg('loc_setup', 'LocType = '//trim(hLocModel), mpiAll_opt=.false.)
        call lsp_setup(hco_loc, nEns, nLev, vertLocation, ntrunc, hLocMode,     & ! IN
                       horizLengthScale, horizLengthScaleTop, vLocMode,         & ! IN
                       vertLengthScale, vertLengthScaleTop, cvDim_out, loc%lsp, & ! IN
                       nEnsOverDimension)                                         ! OUT
     case default
-       write(*,*)
        call utl_abort('loc_setup: unknown hLocModel = ' // trim(hLocModel))
     end select
 
@@ -123,7 +120,7 @@ CONTAINS
     real(8),          intent(in)    :: controlVector(:)
     type(struct_ens), intent(inout) :: ensAmplitude
 
-    if (verbose) write(*,*) 'Entering loc_Lsqrt'
+    call msg_section('loc_Lsqrt', verb_opt=2)
 
     select case (trim(loc%hLocModel))
     case('spectral')
@@ -148,7 +145,7 @@ CONTAINS
     real(8),          intent(out)   :: controlVector(:)
     type(struct_ens), intent(inout) :: ensAmplitude
 
-    if (verbose) write(*,*) 'Entering loc_LsqrtAd'
+    call msg_section('loc_LsqrtAd', verb_opt=2)
 
     select case (trim(loc%hLocModel))
     case('spectral')
@@ -171,7 +168,7 @@ CONTAINS
     ! Arguments:
     type(struct_loc), intent(inout) :: loc
 
-    if (verbose) write(*,*) 'Entering loc_finalize'
+    call msg_section('loc_finalize', verb_opt=2)
 
     select case (trim(loc%hLocModel))
     case('spectral')
@@ -193,7 +190,7 @@ CONTAINS
     real(8),          intent(out) :: cv_mpilocal(:)
     real(8),          intent(in)  :: cv_mpiglobal(:)
 
-    if (verbose) write(*,*) 'Entering loc_reduceToMPILocal'
+    call msg_section('loc_reduceToMPILocal', verb_opt=2)
 
     select case (trim(loc%hLocModel))
     case('spectral')
@@ -217,7 +214,7 @@ CONTAINS
     real(4),          intent(out) :: cv_mpilocal(:)
     real(4),          intent(in)  :: cv_mpiglobal(:)
 
-    if (verbose) write(*,*) 'Entering loc_reduceToMPILocal_r4'
+    call msg_section('loc_reduceToMPILocal_r4', verb_opt=2)
 
     select case (trim(loc%hLocModel))
     case('spectral')
@@ -241,7 +238,7 @@ CONTAINS
     real(8),          intent(in)  :: cv_mpilocal(:)
     real(8),          intent(out) :: cv_mpiglobal(:)
 
-    if (verbose) write(*,*) 'Entering loc_expandToMPIGlobal'
+    call msg_section('loc_expandToMPIGlobal', verb_opt=2)
 
     select case (trim(loc%hLocModel))
     case('spectral')
@@ -264,7 +261,7 @@ CONTAINS
     real(4),          intent(in)  :: cv_mpilocal(:)
     real(4),          intent(out) :: cv_mpiglobal(:)
 
-    if (verbose) write(*,*) 'Entering loc_expandToMPIGlobal_r4'
+    call msg_section('loc_expandToMPIGlobal_r4', verb_opt=2)
     select case (trim(loc%hLocModel))
     case('spectral')
       call lsp_expandToMPIGlobal_r4(loc%lsp, cv_mpilocal, & ! IN

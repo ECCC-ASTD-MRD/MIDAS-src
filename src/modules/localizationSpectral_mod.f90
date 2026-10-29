@@ -15,6 +15,7 @@ MODULE localizationSpectral_mod
   use horizontalCoord_mod
   use earthConstants_mod
   use ensembleStatevector_mod
+  use message_mod
 
   implicit none
   save
@@ -119,7 +120,7 @@ CONTAINS
       if (mmpi_myid == 0) write(*,*) 'lsp_setup: GLOBAL mode activated'
     else
       if (mmpi_myid == 0) write(*,*)
-      if (mmpi_myid == 0) write(*,*) 'lsp_setup: LAM mode activated'
+      call msg('lsp_setup', 'LAM mode activated', mpiAll_opt=.false.)
     end if
 
     !- 2.3 Spectral Transform
@@ -266,9 +267,9 @@ CONTAINS
                                           horizLengthScaleTop*( vertLocation(lsp%nLev   ) - &
                                                                 vertLocation(levIndex) ) ) /  &
                                          ( vertLocation(lsp%nLev)-vertLocation(1) )
-        if (mmpi_myid == 0) then
-          write(*,*) 'setupLocalizationMatrices: horiz length scale (',levIndex,') = ',horizLengthScaleAll(levIndex)
-        end if
+        call msg('setupLocalizationMatrices', 'horiz length scale (' &
+                 //str(levIndex)//') = '//str(horizLengthScaleAll(levIndex)), &
+                 mpiAll_opt=.false.)
       end do
     else
       ! vertically constant horizontal localization
@@ -310,17 +311,17 @@ CONTAINS
                  vertLengthScaleBot
             vertLengthScaleAvg = (vertLengthScaleLev1+vertLengthScaleLev2)/2.d0
             
-            if (levIndex1 == levIndex2 .and. mmpi_myid == 0) then
-              write(*,*) 'setupLocalizationMatrices: vert length scale ( l1=l2= ', &
-                          levIndex2,') = ', vertLengthScaleAvg
+            if (levIndex1 == levIndex2) then
+              call msg('setupLocalizationMatrices', 'vert length scale ( l1=l2= ' &
+                       //str(levIndex2)//') = '//str(vertLengthScaleAvg), mpiAll_opt=.false.)
             end if
-            if (levIndex1 == 1 .and. mmpi_myid == 0) then
-              write(*,*) 'setupLocalizationMatrices: vert length scale ( l1=top, l2= ', &
-                          levIndex2,') = ', vertLengthScaleAvg
+            if (levIndex1 == 1) then
+              call msg('setupLocalizationMatrices', 'vert length scale ( l1=top, l2= ' &
+                       //str(levIndex2)//') = '//str(vertLengthScaleAvg), mpiAll_opt=.false)
             end if
-            if (levIndex1 == lsp%nLev .and. mmpi_myid == 0) then
-              write(*,*) 'setupLocalizationMatrices: vert length scale ( l1=bot, l2= ', &
-                          levIndex2,') = ', vertLengthScaleAvg
+            if (levIndex1 == lsp%nLev) then
+              call msg('setupLocalizationMatrices', 'vert length scale ( l1=bot, l2= ' &
+                       //str(levIndex2)//') = '//str(vertLengthScaleAvg), mpiAll_opt=.false.)
             end if
             
             correl = lfn_response(distance,vertLengthScaleAvg)

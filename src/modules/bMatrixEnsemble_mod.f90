@@ -166,7 +166,6 @@ module bMatrixEnsemble_mod
   character(len=4), parameter  :: varNameALFAsfc(1)   = (/ 'ALFS' /)
   character(len=4), parameter  :: varNameALFAocean(1) = (/ 'ALFO' /)
 
-  logical, parameter :: verbose = .false. ! Control parameter for the level of listing output
 
   integer, external    :: omp_get_thread_num
 
@@ -687,13 +686,11 @@ CONTAINS
       !- Horizontal Localization
       select case(trim(bEns(instanceIndex)%horizLocalizationType))
       case('OneSize')
-        if (mmpi_myid == 0) write(*,*)
-        if (mmpi_myid == 0) write(*,*) 'ben_setupOneInstance: One Size (Standard) horizontal localization will be used'
+        call msg('ben_setupOneInstance', 'One Size (Standard) horizontal localization will be used', mpiAll_opt=.false.)
         bEns(instanceIndex)%nHorizWaveBand = 1
         
       case('LevelDependent')
-        if (mmpi_myid == 0) write(*,*)
-        if (mmpi_myid == 0) write(*,*) 'ben_setupOneInstance: Level-Dependent horizontal localization will be used'
+        call msg('ben_setupOneInstance', 'Level-Dependent horizontal localization will be used', mpiAll_opt=.false.)
         bEns(instanceIndex)%nHorizWaveBand = 1
         if ( bEns(instanceIndex)%hLocalizeTop(1) == -1.0d0 ) then
           call utl_abort('ben_setupOneInstance: hLocalizeTop is not setup')
@@ -773,12 +770,11 @@ CONTAINS
       select case(trim(bEns(instanceIndex)%vertLocalizationType))
       case('OneSize')
         if (mmpi_myid == 0) write(*,*)
-        if (mmpi_myid == 0) write(*,*) 'ben_setupOneInstance: One Size (Standard) localization will be used in the vertical'
+        call msg('ben_setupOneInstance', 'One Size (Standard) localization will be used in the vertical', mpiAll_opt=.false.)
         bEns(instanceIndex)%nVertWaveBand = 1
 
       case('LevelDependent')
-        if (mmpi_myid == 0) write(*,*)
-        if (mmpi_myid == 0) write(*,*) 'ben_setupOneInstance: Level-Dependent localization will be used in the vertical'
+        call msg('ben_setupOneInstance', 'Level-Dependent localization will be used in the vertical', mpiAll_opt=.false.)
         bEns(instanceIndex)%nVertWaveBand = 1
         if ( bEns(instanceIndex)%vLocalizeTop(1) == -1.0d0 ) then
           call utl_abort('ben_setupOneInstance: vLocalizeTop is not setup')
@@ -1848,7 +1844,7 @@ CONTAINS
     !
     !- 2.  Compute the analysis increment from Bens
     !
-    if (verbose) write(*,*) 'ben_bsqrt: allocating ensAmplitude'
+    call msg('ben_bsqrt', 'allocating ensAmplitude', verb_opt=2)
     if (useFSOFcst) then
       numStepAmplitude = bEns(instanceIndex)%numStepAmplitudeFSOFcst
       amp3dStepIndex   = bEns(instanceIndex)%amp3dStepIndexFSOFcst
@@ -1998,7 +1994,7 @@ CONTAINS
                             statevector)                                 ! INOUT 
     end if
 
-    if (verbose) write(*,*) 'ben_bsqrtAd: allocating ensAmplitude'
+    call msg('ben_bsqrtAd', 'allocating ensAmplitude', verb_opt=2)
     if (useFSOFcst) then
       numStepAmplitude = bEns(instanceIndex)%numStepAmplitudeFSOFcst
       amp3dStepIndex   = bEns(instanceIndex)%amp3dStepIndexFSOFcst
