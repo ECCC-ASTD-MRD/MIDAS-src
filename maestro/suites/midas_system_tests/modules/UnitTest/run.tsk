@@ -293,19 +293,6 @@ if [[   "${SEQ_NODE}" =~ ^/Tests/sfcoa         && \
 
     programName=$(echo ${SEQ_NODE%%/UnitTest/[^/]*} | cut -d/ -f4)
     case "${programName}" in
-        oarej)
-            if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/[^/]+/sfc ]]; then
-                oareg_args="-ISDER derfyl -OSDER postsfc"
-            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/[^/]+/ts4snow ]]; then
-                oareg_args="-ISDER rejderi -OSDER wrk_post"
-            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/[^/]+/snow ]]; then
-                oareg_args="-ISDER derfyl -OSDER post"
-            else
-                echo "This node '${SEQ_NODE}' for the program '${programName}' is not supported!"
-                exit 1
-            fi
-            args="-L -IWOBRS obrs ${oareg_args} -DATE NON"
-            ;;
         oahor)
             if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/[^/]+/sfc ]]; then
                 schrad=1500
