@@ -267,6 +267,7 @@ module sfcoa_mod
   public :: sfcoa_oafyl
   public :: sfcoa_oachk
   public :: sfcoa_oarej
+  public :: sfcoa_oahor
 
   !private module variables
   integer :: N1MIN
@@ -17404,8 +17405,8 @@ contains
     CALL NRDCOV(IDUMMY, IDUMMY, .FALSE., CF,     .TRUE.,  &
                 RDUMMY,         .FALSE., AP,     .TRUE.,  &
                 CP,             .TRUE.,  RDUMMY, .FALSE., &
-                RDUMMY ,        .FALSE., LVRES,           &
-                NLRES, NLBAND, 1, QPRNT, IUCOV, ISTAT)
+                RDUMMY,         .FALSE., LVRES,   NLRES,  &
+                NLBAND, 1,      QPRNT,   IUCOV,   ISTAT)
 
     !_____INITIALIZE COUNTERS
     DO LEV = 1 , NLRES
@@ -21161,6 +21162,1034 @@ contains
     ENDIF
 
   end subroutine dsfuv
+
+  !--------------------------------------------------------------------------
+  ! sfcoa_oahor (private)
+  !--------------------------------------------------------------------------
+  subroutine sfcoa_oahor(covarianceStatistics, obrs, resisfc, analysisError, &
+                         bgErrorStatistics, topography, schrad)
+    !
+    !:Purpose: OBJECTIVE ANALYSIS, HORIZONTAL O.I.
+    !          TO PERFORM A HORIZONTAL ANALYSIS AT A GIVEN POINT THE NSTNEAR CLOSEST
+    !          REPORTS TO THE POINT WILL INITIALLY BE SELECTED. OF THESE THE NSTUSED
+    !          REPORTS THOUGHT TO BE MOST HIGHLY CORRELATED WITH THE UNKNOWN VALUE
+    !          WILL ACTUALLY BE USED TO OBTAIN THE ESTIMATE.
+    !
+    !          TO PERFORM A HORIZONTAL ANALYSIS AT A GIVEN POINT THE NSTNEAR CLOSEST
+    !          REPORTS TO THE POINT WILL INITIALLY BE SELECTED. OF THESE THE NSTUSED
+    !          REPORTS THOUGHT TO BE MOST HIGHLY CORRELATED WITH THE UNKNOWN VALUE
+    !          WILL ACTUALLY BE USED TO OBTAIN THE ESTIMATE.
+    !
+    !REVISION 001 - C.CHARETTE, H.MITCHELL, B.BRASNETT OCT 87
+    !               INTRODUCTION DE NSTNSCH. POSSIBILITE DE COMPTER
+    !               LES OBSERVATIONS D'UN TYPE DONNE EN SPECIFIANT
+    !               DEF,COUNT, ET *C OAHOR,DOHOR,NSTNSCH
+    !
+    !REVISION 002 - C CHARETTE FEV 88
+    !               MODIFICATIONS POUR ANALYSE GLOBALE
+    !REVISION 003 - C.CHARETTE DEC 88
+    !               APPEL A NRDCOV ET A DOHOR
+    !
+    !REVISION 004 - M. VALIN  C. THIBEAULT  MAR 90
+    !               AJOUTER LE CODE MULTITASKING
+    !
+    !REVISION 005 - C. THIBEAULT  MAI 91
+    !               CONVERTION AUX FICHIERS STANDARDS 1989
+    !
+    !REVISION 006 - J. HALLE  MAI 92
+    !               CONVERSION AU NEC.
+    !
+    !REVISION 007 - C. CHARETTE M. VALIN FEV 93
+    !               MULTITASKING SUR LA SX. REMPLACER LE FORMAT
+    !               DES FICHIERS DE TRAVAIL DE SEQ FTN A TYPE WA
+    !
+    implicit none
+
+    !Arguments:
+    character(len=*), intent(in) :: resisfc              ! FICHIER DE RESIDUS (ENTREE)
+    character(len=*), intent(in) :: covarianceStatistics ! COVARIANCE STATISTICS
+    character(len=*), intent(in) :: obrs                 ! RESIDUAL FILE
+    character(len=*), intent(in) :: analysisError        ! FICHIER D'ERREUR D'ANALYSE
+    character(len=*), intent(in) :: bgErrorStatistics    ! BACKGROUND ERROR FACTOR
+    character(len=*), intent(in) :: topography           ! TOPOGRAPHY FIELD (METRES)
+    real,             intent(in) :: schrad               ! USER SPECIFIED SEARCH RADIUS
+
+    !Constants:
+    integer, parameter :: IUCOV  = 2 ! MIXED INTERFACE FILE  (DA)
+    integer, parameter :: IURESF = 69 ! RESIDUAL FLDS
+    integer, parameter :: IUESQF = 70
+    integer, parameter :: NPACK  = -32
+    integer, parameter :: OABUFSZ = 64*1024
+    integer, parameter :: NCPU = 1
+    character(len=4), parameter :: NMEMOD(2) = (/'FD' , 'FH'/)
+
+    !External:
+    integer, external :: fretour
+
+    !Locals:
+    INTEGER DATYP,DLTF,EXT1,EXT2,EXT3,LNG,NBITS,SWA,UBC,DIM
+    integer, allocatable :: MINPOS(:),ICOORD(:)
+    real,    allocatable :: EMOD(:),WRK(:,:),AP(:),CF(:),CP(:),LV(:),TOPO(:)
+    real,    allocatable :: RES(:),COVS(:),VCOVS(:),RDATA(:),OBSERR(:),RSCALE(:)
+    integer, allocatable :: INMAJR(:),INMINR(:,:,:),IRESID(:,:)
+    integer, allocatable :: IBFLGS(:)
+    INTEGER DATE,DEET,IG1,IG2,IG3,IG4,IHEM
+    INTEGER IP1,IP2,IP3,IREC,IURESD,J,LENGTH
+    INTEGER N,NI,NJ,NK,NPAS,NREPTOT,NLRES
+    INTEGER ISTAMP2,ISTAT,ITEM,NLANL2
+    INTEGER NCP,NMIN,NW1,NW2,NW3,NW4,IUTOPO,IREC_MF,IREC_ME
+    INTEGER NLBAND,NSYMTX,IER,IUFAC,NRECTOPO
+    INTEGER IJMAJ0,IWORD2,IWORD3,TSKAR(3,8)
+    INTEGER IUNITM(sfcoa_ITEMS),IUNESQ(sfcoa_ITEMS)
+    integer :: NSCOO,NSMAJ,NSRES,NSCHK,ISCHK,ISCOO,ISMAJ,ISRES,NSEMOD,ISEMOD
+    integer :: NITANL,NITRES,LVANL(MAXLEV),LVRES(MAXLEV),ITANL(sfcoa_ITEMS),ITRES(sfcoa_ITEMS)
+    integer :: ICUTOFF,ISTAMP,ISMIN,NSMIN,ISOBS,NSOBS,ISVER,NSVER,NFHRS
+    integer :: IG1MIN,IG2MIN,IG3MIN,IG4MIN
+    integer :: IDUMMY(1)
+    real    :: RDUMMY(1)
+    REAL    DGRW
+    LOGICAL QPRNT
+    INTEGER IFPTR,IWPTR
+    real BUFF(OABUFSZ,2,sfcoa_ITEMS)
+    CHARACTER(len=12) :: CETIK,CETIKET
+    CHARACTER(len=1)  :: CGRTP,CTYPV,CGRTMIN
+    CHARACTER(len=4)  :: CNOMV,CITANL(sfcoa_ITEMS),CITRES(sfcoa_ITEMS)
+
+    !     TASK COMMON, SHARED ONLY WITHIN ONE TASK INVOCATION,
+    !     DIFFERENT TASKS DO NOT SHARE THIS BLOCK.
+    !     CONTIENT LA LISTE DES VOISINS ET LES DISTANCES
+    !
+    !     * DX-DY  DISTANCE ENTRE LE VOISIN ET LE RAPPORT ANALYSE
+    !     * GMS    FACTEUR D'ECHELLE
+    !     * LIST   LISTE DES VOISINS
+    !     * NSTX   NOMBRE DE VOISINS
+    !     * X-Y    POSITION D'UN VOISIN
+    !
+    integer :: LIST(MAXNEIG), NSTX
+    real :: DX(MAXNEIG), DY(MAXNEIG), GMS(MAXNEIG)
+    real :: X(MAXNEIG), Y(MAXNEIG), DELEV(MAXNEIG), ELEV(MAXNEIG)
+
+    IUNITM(1)= 0
+    IUNITM(2)= 0
+    IUNITM(3)= 0
+    IUNITM(4)= 0
+    IUNITM(5)= 0
+    IUNESQ(1)= 0
+    IUNESQ(2)= 0
+    IUNESQ(3)= 0
+    IUNESQ(4)= 0
+    IUNESQ(5)= 0
+
+    IFPTR = 1
+    IWPTR = 0
+
+    OPEN(UNIT=IUCOV,FILE=covarianceStatistics,ACCESS='SEQUENTIAL', &
+         STATUS='OLD',FORM='UNFORMATTED',IOSTAT=IER)
+    OPEN(UNIT=IURESF,FILE=resisfc,ACCESS='SEQUENTIAL', &
+         STATUS='NEW',FORM='UNFORMATTED',IOSTAT=IER)
+    OPEN(UNIT=IUESQF,FILE=analysisError,ACCESS='SEQUENTIAL', &
+         STATUS='NEW',FORM='UNFORMATTED',IOSTAT=IER)
+
+    IURESD = 0
+    IER = FNOM(IURESD,obrs,'RND+R/O',0)
+    if (trim(bgErrorStatistics) /= 'undefined' ) then
+      IUFAC = 0
+      IER = FNOM(IUFAC,bgErrorStatistics ,'RND'    ,0)
+      IER = FSTOUV(IUFAC,'RND')
+    else
+      IUFAC = -1
+    end if
+    if (trim(topography) /= 'undefined' ) then
+      IUTOPO = 0
+      IER = FNOM(IUTOPO,topography,'RND',0)
+      IER = FSTOUV(IUTOPO,'RND')
+      NRECTOPO = IER
+    else
+      IUTOPO = -1
+      NRECTOPO = -1
+    end if
+
+    IER = FNOM(IUNITM(1),'xxxx001','RND',0)
+    IER = FNOM(IUNITM(2),'xxxx002','RND',0)
+    IER = FNOM(IUNITM(3),'xxxx003','RND',0)
+    IER = FNOM(IUNITM(4),'xxxx004','RND',0)
+    IER = FNOM(IUNITM(5),'xxxx005','RND',0)
+    IER = FNOM(IUNESQ(1),'xxxx011','RND',0)
+    IER = FNOM(IUNESQ(2),'xxxx012','RND',0)
+    IER = FNOM(IUNESQ(3),'xxxx013','RND',0)
+    IER = FNOM(IUNESQ(4),'xxxx014','RND',0)
+    IER = FNOM(IUNESQ(5),'xxxx015','RND',0)
+
+    !_____OPEN FAC AND TOPOGRAPHICAL FILES
+
+    !_____READ OALABEL
+    CALL OPENDA(IURESD)
+    CALL READLBL(IURESD,CETIKET,CGRTMIN,CITANL,ITANL,NITANL,CITRES,ITRES,NITRES,  &
+                 DGRW,ICUTOFF,ISTAMP,ISMAJ,NSMAJ,ISMIN,NSMIN,ISCOO,NSCOO,         &
+                 ISOBS,NSOBS,ISRES,NSRES,ISCHK,NSCHK,ISVER,NSVER,ISEMOD,NSEMOD,   &
+                 LVANL,NFHRS,NREPTOT,LVRES,NLRES,IG1MIN,IG2MIN,IG3MIN,IG4MIN)
+
+    allocate(LV(N1MIN*N2MIN))
+    allocate(MINPOS(N1MIN*N2MIN))
+
+    !-----OUVRIR LES FICHIERS DE TRAVAIL
+    DO ITEM = 1,sfcoa_ITEMS
+      CALL WAOPEN(IUNITM(ITEM))
+      CALL WAOPEN(IUNESQ(ITEM))
+    end DO
+
+    !_____READ COVARIANCES
+    REWIND IUCOV
+    READ(IUCOV)NLANL2,NLBAND,ISTAMP2
+    WRITE(6,*)' OAHOR-NLANL2-NLBAND-ISTAMP2 ',NLANL2,NLBAND,ISTAMP2
+
+    QPRNT  = .FALSE.
+    NSYMTX = NLRES*(NLRES + 1)/2
+    allocate(CF(NLRES*NLBAND*sfcoa_ITEMS))
+    allocate(AP(NSYMTX*NLBAND*ITEMS4))
+    allocate(CP(NLRES*NLRES*NLBAND*ITEMS2))
+
+    !_____READ COVARIANCE TABLES
+    CALL NRDCOV(IDUMMY, IDUMMY, .FALSE., CF,     .TRUE.,  &
+                RDUMMY,         .FALSE., AP,     .TRUE.,  &
+                CP,             .TRUE.,  RDUMMY, .FALSE., &
+                RDUMMY,         .FALSE., LVRES,   NLRES,  &
+                NLBAND, 1,      QPRNT,   IUCOV,   ISTAT)
+
+    !_____READ COORDINATE TABLES, RESIDUALS
+    IF(NREPTOT .NE. 0) THEN
+      allocate(ICOORD(NSCOO*512))
+      allocate(IRESID(12,NSRES*512/12))
+    ENDIF
+
+    allocate(INMAJR(NSMAJ*512))
+    allocate(INMINR(3,3,NSMIN*512/9))
+
+    CALL READDA(IURESD,INMAJR,NSMAJ,ISMAJ)
+    CALL CHECDA(IURESD)                    ! MAJOR NODES
+
+    CALL READDA(IURESD,INMINR,NSMIN,ISMIN)
+    CALL CHECDA(IURESD)                    ! MINOR NODES
+
+    IF (NREPTOT .NE. 0) THEN
+      ICOORD(1) = 99999
+    ENDIF
+
+    LENGTH = N1MIN * N2MIN
+    allocate(EMOD(LENGTH*2))
+    allocate(TOPO(LENGTH))
+
+    if (IUTOPO >= 0) then
+      IREC_ME = FSTINF(IUTOPO,NI,NJ,NK,-1,' ',-1,-1,-1,' ','ME')
+      IREC_MF = FSTINF(IUTOPO,NI,NJ,NK,-1,' ',-1,-1,-1,' ','MF')
+      IF (irec_me .lt. 0 .and. irec_mf .lt. 0) THEN
+        WRITE(6,670)
+670     FORMAT(' FIELD MF ABSENT FROM IMTOPO FILE')
+        TOPO(:) = -1000.0
+      ELSE
+        if (irec_mf .lt. 0) irec_mf = irec_me
+        IER = FSTPRM(IREC_MF,DATE,DEET,NPAS,NI,NJ,NK,NBITS,DATYP,IP1, &
+                     IP2,IP3,CTYPV,CNOMV,CETIK,CGRTP,IG1,IG2,IG3,IG4, &
+                     SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+        DIM = NI*NJ
+        allocate(WRK(NI,NJ))
+        !        now that ME comes from model, date of validity is computed from
+        !        date of origin, deet and npas
+        !        IREC = FSTLIR(WRK,IUTOPO,NI,NJ,NK,-1,CETIK,IP1,
+        IREC = FSTLIR(WRK,IUTOPO,NI,NJ,NK,DATE,CETIK,IP1,IP2,IP3,CTYPV,CNOMV)
+        CALL INTOPO(TOPO,LENGTH,WRK,NI,NJ,INMINR,CGRTP, &
+                    IG1,IG2,IG3,IG4,IUTOPO,N1MIN,DIM)
+        deallocate(WRK)
+      end IF
+      ier = fstfrm(IUTOPO)
+      ier = fclos(IUTOPO)
+    else
+      WRITE(6,*) 'oahor: No topography field was provided'
+      TOPO(:) = -1000.0
+    end if
+
+    !_____INITIALISER LES FACTEURS A 1
+    EMOD(:) = 1.0
+
+    !_____BOUCLE SUR LE NOMBRE DE FACTEURS (2)
+    if (IUFAC >= 0) then
+      DO N=1,2
+        IREC = FSTINF(IUFAC,NI,NJ,NK,-1,' ',-1,-1,-1,' ',NMEMOD(N))
+        IF (IREC .LT. 0) THEN     ! FACTEUR ABSENT
+          WRITE(6,630) NMEMOD(N)
+          WRITE(6,640) NMEMOD(N)
+          cycle
+        ENDIF
+
+        IER = FSTPRM(IREC,DATE,DEET,NPAS,NI,NJ,NK,NBITS,DATYP,IP1,IP2,  &
+                     IP3,CTYPV,CNOMV,CETIK,CGRTP,IG1,IG2,IG3,IG4,       &
+                     SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+        IF (CGRTMIN.NE.CGRTP .OR. IG1MIN.NE.IG1 .OR. IG2MIN.NE.IG2 .OR. &
+             IG3MIN.NE.IG3.OR.IG4MIN.NE.IG4) THEN ! GRILLE NON COMPATIBLE
+          WRITE(6,650) NMEMOD(N)
+          WRITE(6,640) NMEMOD(N)
+          cycle
+        ELSE     ! COMPATIBLE
+          WRITE(6,660) NMEMOD(N)
+          DIM = NI*NJ
+          allocate(WRK(NI,NJ))
+          IREC = FSTLIR(WRK,IUFAC,NI,NJ,NK,-1,CETIK,IP1,IP2,IP3,CTYPV,CNOMV)
+          J = 1 + (N-1) * LENGTH
+          IF (NREPTOT .GT. 0) THEN
+            CALL INTEMOD(EMOD(J),LENGTH,WRK,NI,NJ,INMAJR, &
+                         ICOORD,CGRTP,IG1,IG2,IG3,IG4,IUFAC)
+          ENDIF
+          deallocate(WRK)
+        ENDIF
+      end DO
+      IER = FSTFRM(IUFAC)
+      IER = fclos(iufac)
+    else
+      DO N=1,2
+        WRITE(6,630) NMEMOD(N)
+        WRITE(6,640) NMEMOD(N)
+      end DO
+    end if
+
+
+30  NMIN = 0
+    IF (NREPTOT .EQ. 0) THEN
+      allocate(RES(NLANL*N1MIN*N2MIN))
+      CALL INIT0(LV,INMAJR,INMINR,AP,CP,MINPOS,IURESF,N1MIN, &
+                 N2MIN,CITANL,LVANL,NLANL,NLRES,NLBAND,NMIN, &
+                 EMOD,IUNESQ)
+
+      RES(1:NLANL*N1MIN*N2MIN) = 0.
+      CALL ECRRES(RES,LV,MINPOS,IUESQF,N1MIN,N2MIN,LVANL,NLANL, &
+                  CITANL,ISTAMP,'E',IUNESQ,IFPTR,IWPTR,OABUFSZ,BUFF)
+      WRITE(*,620)
+      GO TO 80
+    ENDIF
+
+    CALL READDA(IURESD,ICOORD,NSCOO,ISCOO)
+    CALL CHECDA(IURESD)                    ! STATION COORDINATES
+
+    CALL READDA(IURESD,IRESID,NSRES,ISRES)
+    CALL CHECDA(IURESD)                    ! RESIDUALS
+
+    NW1 = NLRES*NLRES*8
+    NW2 = MAXNEIG*NLRES*3
+    NW3 = MAXNEIG*NLRES*sfcoa_ITEMS
+    NW4 = MAXNEIG*NLRES*2
+    allocate(VCOVS(NW1*NCPU))
+    allocate(COVS(NW2*NCPU))
+    allocate(RDATA(NW3*NCPU))
+    allocate(IBFLGS(NW4*NCPU))
+    allocate(OBSERR(NW3*NCPU))
+    allocate(RSCALE(NW3*NCPU))
+
+    TSKAR(1,1) = 3
+    TSKAR(1,2) = 3
+    TSKAR(1,3) = 3
+    TSKAR(1,4) = 3
+    TSKAR(3,1) = 1
+    TSKAR(3,2) = 2
+    TSKAR(3,3) = 3
+    TSKAR(3,4) = 4
+
+    !_____PERFORMS THE ANALYSIS AT ALL GRID-POINTS
+    DO IHEM  = 2 , 3               ! NORTH AND SOUTH HEMISPHERE
+      IJMAJ0 = 0
+      DO NCP=2,NCPU
+        IWORD3 = NCP
+        TSKAR(2,NCP) = IWORD2
+      end DO
+
+      CALL DOHOR(ICOORD,INMAJR,INMINR,IRESID,NSRES,NLRES,               &
+                 LVRES,LVANL,NLANL,CITANL,LIMLVHU,NREPTOT,NLBAND,       &
+                 CF,CP,AP,IHEM,COVS,RDATA,IBFLGS,OBSERR,RSCALE,         &
+                 MINPOS,NMIN,N1MIN,N2MIN,DGRW,EMOD,SCHRAD,TOPO,         &
+                 CGRTMIN,IJMAJ0,IUNITM,IUNESQ,IFPTR,IWPTR,OABUFSZ,BUFF, &
+                 NSTX,LIST,X,Y,DX,DY,GMS,DELEV,ELEV)
+    end DO
+
+    CALL CLOSDA(IURESD)
+    deallocate(CF)
+    deallocate(CP)
+    deallocate(AP)
+    allocate(RES(NLANL*N1MIN*N2MIN))
+
+    CALL ECRRES(RES,LV,MINPOS,IURESF,N1MIN,N2MIN,LVANL, &
+                NLANL,CITANL,ISTAMP,'R',IUNITM,         &
+                IFPTR,IWPTR,OABUFSZ,BUFF)
+
+    CALL ECRRES(RES,LV,MINPOS,IUESQF,N1MIN,N2MIN,LVANL, &
+                NLANL,CITANL,ISTAMP,'E',IUNESQ,         &
+                IFPTR,IWPTR,OABUFSZ,BUFF)
+80  CONTINUE
+
+    deallocate(RES)
+
+    CLOSE(IUCOV)
+    CLOSE(IURESF)
+    CLOSE(IUESQF)
+
+    DO ITEM=1,sfcoa_ITEMS
+      CALL WACLOS(IUNITM(ITEM))
+      CALL WACLOS(IUNESQ(ITEM))
+    end DO
+
+    IER = FRETOUR('xxxx001')
+    IER = FRETOUR('xxxx002')
+    IER = FRETOUR('xxxx003')
+    IER = FRETOUR('xxxx004')
+    IER = FRETOUR('xxxx005')
+    IER = FRETOUR('xxxx011')
+    IER = FRETOUR('xxxx012')
+    IER = FRETOUR('xxxx013')
+    IER = FRETOUR('xxxx014')
+    IER = FRETOUR('xxxx015')
+
+620 FORMAT (/////' NO REPORTS     NO REJECTS')
+630 FORMAT('0','FACTEUR D AMPLIFICATION ',A4,' N EST PAS SUR LE ','FICHIER')
+640 FORMAT(' FACTEUR ',A4,' = 1')
+650 FORMAT(' LA GRILLE DU FACTEUR D AMPLIFICATION ',A4,' N EST ',                     &
+           'PAS COMPATIBLE AVEC CELLE DU LABEL')
+660 FORMAT(' FACTEUR D AMPLIFICATION ',A4,' LU DU FICHIER')
+
+  end subroutine sfcoa_oahor
+
+  !--------------------------------------------------------------------------
+  ! intopo (private)
+  !--------------------------------------------------------------------------
+  subroutine intopo(ELEV,N,FLD,NI,NJ,BMIN,          &
+                    CGRTP,IG1,IG2,IG3,IG4,IUTOPO,N1MIN, &
+                    TOT)
+    !
+    !:Purpose: TO PUT THE GRIDDED TOPOGRAPHY HEIGHTS IN THE CORRECT ORDER
+    !          TO BE USED IN DOHOR (AND INTERPOLATE THE TOPOGRAPHY FIELD
+    !          IF NECESSARY)
+    !
+    !AUTHOR   - B. BRASNETT  MARCH 1997
+    !
+    !LAYOUT OF NOEMAJ
+    !
+    ! NOEMAJ(1,1,1,1)   (LATITUDE+90.) * 10000.
+    ! NOEMAJ(1,1,1,2)   LONGITUDE * 10000.
+    ! NOEMAJ(1,1,1,3)   FLAG FOR X AND Y (BITS 0,1,2,3)
+    !
+    ! NOEMAJ(1,1,2,1)   LNKN2
+    ! NOEMAJ(1,1,2,2)   LNKN1
+    ! NOEMAJ(1,1,2,3)   X COORD * 10. + 500000.
+    !
+    ! NOEMAJ(1,1,3,1)   LNKS2
+    ! NOEMAJ(1,1,3,2)   LNKS1
+    ! NOEMAJ(1,1,3,3)   Y COORD * 10. + 500000.
+    !
+    ! LAYOUT OF (NOEMIN(N,M,1),N=1,3, M=1,3)
+    !
+    ! NOEMIN(1,1,1)   NODE NUMBER
+    ! NOEMIN(1,2,1)   (LATITUDE+90.) * 10000.
+    ! NOEMIN(1,3,1)   LONGITUDE * 10000.
+    !
+    ! NOEMIN(2,1,1)   LNKN2
+    ! NOEMIN(2,2,1)   YN COORD * 10. + 500000.
+    ! NOEMIN(2,3,1)   XN COORD * 10. + 500000.
+    !
+    ! NOEMIN(3,1,1)   LNKS2
+    ! NOEMIN(3,2,1)   YS COORD * 10. + 500000.
+    ! NOEMIN(3,3,1)   XS COORD * 10. + 500000.
+    !
+    implicit none
+
+    !Arguments:
+    integer, intent(in) :: IG1 ! DESCRIPTORS FOR INPUT GRID
+    integer, intent(in) :: IG2 ! DESCRIPTORS FOR INPUT GRID
+    integer, intent(in) :: IG3 ! DESCRIPTORS FOR INPUT GRID
+    integer, intent(in) :: IG4 ! DESCRIPTORS FOR INPUT GRID
+    integer, intent(in) :: IUTOPO ! UNIT NUMBER OF INPUT FILE (TOPO)
+    integer, intent(in) :: N ! NUMBER OF TARGET POINTS
+    integer, intent(in) :: NI ! DIMENSION OF INPUT GRID
+    integer, intent(in) :: NJ ! DIMENSION OF INPUT GRID
+    integer, intent(in) :: TOT ! NI*NJ
+    integer, intent(in) :: N1MIN ! FIRST DIMENSION OF MINOR GRID
+    integer, intent(in) :: BMIN(:,:,:) ! DESCRIPTION OF MINOR GRID
+    real,    intent(in) :: FLD(TOT) ! TOPOGRAPHICAL FIELD ON INPUT GRID
+    real,    intent(out) :: ELEV(N) ! TOPOGRAPHICAL FIELD (CLIMATOLOGY) INTERPOLATED TO THE TARGET POINTS
+    character(len=1), intent(in) :: CGRTP ! STANDARD FILES GRID TYPE FOR INPUT (TOPO) GRID
+
+    !Externals:
+    integer, external :: ezqkdef,ezsetopt,gdllsval
+
+    !Locals:
+    INTEGER I,LAT,LON,IFACTR,GDGEM,IER
+    real, allocatable :: XLAT(:),XLON(:)
+
+    IF (N1MIN.EQ.TOT) THEN
+      WRITE(6,600)
+600   FORMAT(' NO INTERPOLATION OF TOPOGRAPHY NECESSARY.')
+      DO I=1,TOT
+        IFACTR = 0
+        IF (CGRTP .EQ. 'G') IFACTR = TOT - (2*((I-1)/NI) + 1)*NI
+        ELEV(I) = FLD(I + IG2*IFACTR)
+      end DO
+      RETURN
+    ENDIF
+
+    IF (N .GT. 0) THEN
+      allocate(XLAT(N))
+      allocate(XLON(N))
+    ENDIF
+
+    DO I=1,N
+      LAT = BMIN(1,2,I)
+      LON = BMIN(1,3,I)
+      XLAT(I) = 0.0001*LAT - 90.
+      XLON(I) = 0.0001*LON
+    end DO
+
+    !_____DEFINE INPUT GRID
+    GDGEM = EZQKDEF(NI,NJ,CGRTP,IG1,IG2,IG3,IG4,IUTOPO)
+    IER = EZSETOPT('INTERP_DEGREE','LINEAR')
+    IF (N .GT. 0) THEN
+      IER = GDLLSVAL(GDGEM,ELEV,FLD,XLAT,XLON,N)
+      deallocate(XLAT)
+      deallocate(XLON)
+    ENDIF
+
+  end subroutine intopo
+
+  !--------------------------------------------------------------------------
+  ! init0 (private)
+  !--------------------------------------------------------------------------
+  subroutine init0(RESLV,BMAJ,BMIN,TABL,ZTTD,MINPOS,IURESF,        &
+                   N1MIN,N2MIN,CITANL, &
+                   LVANL,NLANL,NLRES,NLBAND,NMIN,   &
+                   EMOD,IUNESQ)
+    !
+    !:Purpose: ECRIT DES CHAMPS DE RESIDUS DE ZERO
+    !          MET LES RESIDUS DE CHAQUE VARIABLE A ANALYSER A ZERO
+    !          ET LES ECRIT SUR LE FICHIER.
+    !
+    !AUTEUR   - C THIBEAULT  RPN OCT 84
+    !
+    !REVISION 001 - C. CHARETTE, C. CHOUINARD, H. MITCHELL JAN. 87
+    !               AJOUTER QUELQUES PARAMETRES POUR RENDRE
+    !               PLUS FLEXIBLE LA S/R.
+    !
+    !REVISION 002 - C. CHARETTE, C. THIBEAULT  JAN 90
+    !
+    !REVISION 003 - C. THIBEAULT  MAI 91
+    !               CONVERSION AUX FICHIERS STANDARDS 1989
+    !
+    !NOTE     - APPELEE PAR OAHOR LORSQU'IL N'Y A AUCUNE DE DONNEE
+    !           A ANALYSER
+    !
+    implicit none
+
+    !Arguments:
+    integer, intent(in) :: IURESF ! NO. D'UNITE
+    integer, intent(in) :: N1MIN ! PREMIERE DIMENSION DE LA GRILLE MINEURE
+    integer, intent(in) :: N2MIN ! DEUXIEME DIMENSION DE LA GRILLE MINEURE
+    integer, intent(in) :: NLANL !
+    integer, intent(in) :: NLRES ! NOMBRE DE NIVEAUX DE RESIDUS
+    integer, intent(in) :: NLBAND ! NOMBRE DE BANDES
+    integer, intent(inout) :: NMIN ! COMPTEUR
+    integer, intent(in) :: BMAJ(NMAJ,NMAJ,3,3) ! GRILLE MAJEURE
+    integer, intent(in) :: BMIN(:,:,:) ! GRILLE MINEURE
+    integer, intent(in) :: LVANL(NLANL) ! LISTE DES NIVEAUX D'ANALYSE
+    integer, intent(out) :: MINPOS(:) ! LISTE DES POINTS DE LA GRILLE MINEURE DANS L'ORDRE ANALYSE
+    integer, intent(in) :: IUNESQ(sfcoa_ITEMS) !
+    real,    intent(in) :: EMOD(N1MIN*N2MIN,2) ! FACTEUR D'AMPLIFICATION DE L'ERREUR DE PREVISION
+    real,    intent(out) :: RESLV(N1MIN*N2MIN) ! TABLEAU DE RESIDUS
+    real,    intent(in) :: TABL(NLRES*(NLRES+1)/2,NLBAND,4) ! TABLEAUX DE STATISTIQUES AUTO-COV
+    real,    intent(in) :: ZTTD(NLRES,NLRES,NLBAND,2) ! COV-CROISEES
+    character(len=4), intent(in) :: CITANL(sfcoa_ITEMS) ! LISTE DES ITEMS
+
+    !Contants:
+    integer, parameter :: NPACK = -32
+
+    !Locals:
+    INTEGER N,IHEM,IMAJ,IT,JMAJ,LAT,LAT1,LAT2,LINK0,LV
+    REAL    FACTOR,XLAT,XLATT
+    REAL    C(sfcoa_ITEMS,sfcoa_ITEMS,MAXLEV), ESQ(MAXLEV,sfcoa_ITEMS)
+
+    DO IHEM=2,3
+      XLATT = 99999.
+
+      !_______ERREURS D'ANALYSE
+      !       LOOP OVER MAJOR NODES
+      DO IMAJ = 1,NMAJ
+        DO JMAJ = 1,NMAJ
+          !_________GET POINTER TO ASSOCIATED MINOR NODE.
+          LINK0 = BMAJ(IMAJ,JMAJ,IHEM,1)
+
+          !_________THE END OF THE LINKED LIST HAS BEEN REACHED WHEN LINK0=0.
+40        IF(LINK0.EQ.0) cycle
+
+          !_________EXTRAIRE LAT, NIVEAUX, ETC..
+          LAT = BMIN(1,2,LINK0)
+          XLAT = .0001*LAT - 90.
+
+          !_________SET C FOR THIS DATA POINT.
+          IF (XLAT .NE. XLATT) THEN
+            CALL LATID (FACTOR,LAT1,LAT2,XLAT,NLBAND)
+          ENDIF
+          CALL SETMVMX(C,TABL,ZTTD,FACTOR,LAT1,LAT2,sfcoa_ITEMS,   &
+                       ITEMS4,NLBAND,NLRES,NLRES*(NLRES+1)/2,XLAT, &
+                       EMOD(LINK0,1),EMOD(LINK0,2),CITANL)
+          XLATT = XLAT
+
+          DO IT=1,sfcoa_ITEMS
+            DO LV=1,NLANL
+              ESQ(LV,IT) = C(IT,IT,LV)
+            end DO
+
+            WRITE(IUNESQ(IT)) (ESQ(LV,IT),LV=1,NLANL)
+          end DO
+          NMIN = NMIN + 1
+          MINPOS(NMIN) = LINK0
+          LINK0 = BMIN(IHEM,1,LINK0)
+          GO TO 40
+        end DO
+      end DO
+    end DO
+
+    !_____WRITE OUT RESIDUALS
+    DO N=1,N1MIN*N2MIN
+      RESLV(N) = 0.
+    end DO
+
+    DO IT=1,sfcoa_ITEMS
+      IF(CITANL(IT) .EQ. 'YY') cycle
+      DO LV=1,NLANL   ! BOUCLE SUR LES NIVEAUX (NLANL)
+        WRITE(IURESF) CITANL(IT),LVANL(LV)
+        WRITE(IURESF) RESLV
+      end DO
+    end DO
+
+  end subroutine init0
+
+  !--------------------------------------------------------------------------
+  ! dohor (private)
+  !--------------------------------------------------------------------------
+  subroutine dohor(BCORD,BMAJ,BMIN,BRES,NSRES,NLRES,LVRES,LVANL,NLANL,    &
+                   CITANL,LIMLVHU,NREP,NLBAND,B,ZTTD,TABL,IHEM,           &
+                   COVS,RDATA,BFLGS,RANVAR,RSCALE,MINPOS,                 &
+                   NMIN,N1MIN,N2MIN,DGRW,EMOD,SCHRAD,TOPO,                &
+                   CGRTMIN,IJMAJ0,IUNITM,IUNESQ,IFPTR,IWPTR,OABUFSZ,BUFF, &
+                   NSTX,LIST,X,Y,DX,DY,GMS,DELEV,ELEV)
+    !
+    !:Purpose: ANALYSE HORIZONTALE DES RESIDUS SUR LA GRILLE DE TRAVAIL
+    !
+    !AUTEUR   - M. VALIN  DEC 84
+    !
+    !REVISION 001 - B. BRASNETT,C.CHARETTE OCT.86
+    !               FONCTION VARIABLE POUR LE PNM
+    !
+    !REVISION 002 - B.BRASNETT, C.CHARETTE, H.MITCHELL OCT. 87. NOUVEAU
+    !               STNSCH. CAN DISPLAY OBSERVATION COUNT FOR A GIVEN IDTYP
+    !
+    !REVISION 003 - C.CHARTTE, H.MITCHELL OCT. 87
+    !               DEUX APPELS A NSTNSCH - EXCLURE UN IDTYP (IDTYPX)
+    !
+    !REVISION 004 - C CHARETTE  FEV 88
+    !               CHANGER APPEL A 'STNGTHR' ET A 'SETMVMX'
+    !
+    !REVISION 005 - C.CHARETTE B.BRASNETT DEC 88
+    !               CHANGEMENT DE NOM DES VARIABLES ASSOCIEES AUX
+    !               STATISTIQUES. CHANGEMENT DE LA DEFINITION DE 'CONB'
+    !               A CAUSE DES NOUVELLES FONCTIONS.(PNM)
+    !
+    !REVISION 006 - M. VALIN  C. THIBEAULT  MAR 90
+    !               AJOUTER LE CODE MULTITASKING
+    !
+    !REVISION 007 - C CHARETTE  AVR 90
+    !               FACTEUR D AMPLIFICATION DES ERREURS
+    !
+    !REVISION 008 - C. THIBEAULT  MAI 91
+    !               CONVERSION UNIX
+    !
+    !REVISION 009 - J. HALLE C. CHARETTE JANVIER 93
+    !               (JH) DONNEES HUMSAT ET POINTEUR FICHIER PIVOT
+    !               (CC) MULTITASKING.
+    !
+    !REVISION 010 - B. BRASNETT APRIL 93
+    !               REMOVAL OF VARIABLE FUNCTION WIDTHS FOR
+    !               ANALYSIS OF PN, TS, AND ES
+    !
+    !REVISION 011 - B. BRASNETT NOV 06
+    !               REVERT TO STNSCH INSTEAD OF NSTNSCH
+    !
+    implicit none
+
+    !Arguments:
+    integer, intent(in) :: IHEM ! HEMISPHERE, 2=NORD, SUD=3
+    integer, intent(in) :: LIMLVHU ! DERNIER NIVEAU D'HUMIDITE
+    integer, intent(in) :: NLANL !
+    integer, intent(in) :: NSRES !
+    integer, intent(in) :: NLRES ! NOMBRE DE NIVEAUX
+    integer, intent(inout) :: NMIN ! COMPTEUR
+    integer, intent(in) :: NREP ! NOMBRE DE RAPPORTS
+    integer, intent(in) :: NLBAND ! NOMBRE DE BANDES
+    integer, intent(in) :: N1MIN ! DIMENSION DE LA GRILLE DE TRAVAIL
+    integer, intent(in) :: N2MIN ! DIMENSION DE LA GRILLE DE TRAVAIL
+    integer, intent(inout) :: IJMAJ0
+    integer, intent(in) :: BCORD(3,5,NREP) ! TABLE DECRIVANT LES STATIONS
+    integer, intent(in) :: LVANL(NLANL) ! NIVEAUX A ANALYSER
+    integer, intent(out) :: BFLGS(2,MAXNEIG*NLRES) ! CHAMP D'INDICATEUR
+    integer, intent(in) :: BMAJ(NMAJ,NMAJ,3,3) ! GRILLE MAJEURE
+    integer, intent(in) :: BMIN(:,:,:) ! GRILLE MINEURE
+    integer, intent(in) :: BRES(:,:) ! RESIDUS
+    integer, intent(in) :: LVRES(NLRES) ! NIVEAUX DE RESIDUS
+    integer, intent(out) :: MINPOS(:) ! LISTE DES POINTS DE LA GRILLE MINEURE DANS L'ORDRE ANALYSE
+    integer, intent(in) :: IUNITM(sfcoa_ITEMS)
+    integer, intent(in) :: IUNESQ(sfcoa_ITEMS)
+    integer, intent(out) :: IFPTR
+    integer, intent(out) :: IWPTR
+    integer, intent(in) :: OABUFSZ
+    real,    intent(out) :: BUFF(OABUFSZ,2,sfcoa_ITEMS)
+    real,    intent(in) :: DGRW !  ORIENTATION DE LA GRILLE MAJEURE P.S.
+    real,    intent(in) :: SCHRAD ! RADIUS OF SEARCH FOR PREDICTORS
+    real,    intent(in) :: B(NLRES,NLBAND,sfcoa_ITEMS) ! LARGEUR DES FONCTIONS
+    real,    intent(in) :: EMOD(N1MIN*N2MIN,2) ! FACTEUR D AMPLIFICATION DES ERR DE PREVISION
+    real,    intent(in) :: TOPO(N1MIN*N2MIN) !
+    real,    intent(out) :: COVS(MAXNEIG*NLRES*3) ! TABLEAUX DE STAT DES MAXNEIG VOISINS
+    real,    intent(out) :: RDATA(MAXNEIG*NLRES*sfcoa_ITEMS) ! VOISINS DU POINT A ANALYSER
+    real,    intent(out) :: RANVAR(MAXNEIG*NLRES*sfcoa_ITEMS) ! ERREURS D'OBSERVATIONS POUR RESIDUS OBSERVES, 0 POUR RESIDUS INTERPOLES
+    real,    intent(out) :: RSCALE(MAXNEIG*NLRES*sfcoa_ITEMS) ! = 1, POUR UN RESIDUS OBSERVE (QVTRP = .F.), = ERREUR D'ANALYSE, POUR UN RESIDUS INTERPOLE A, L'Etape VERTICALE DE L'OA (OAVER, VRTFILL, QVTRP=.T.)
+    real,    intent(in) :: TABL(NLRES*(NLRES+1)/2,NLBAND,4) ! TABLEAUX DE STAT AUTO - COV
+    real,    intent(in) :: ZTTD(NLRES,NLRES,NLBAND,2) ! COV-CROISEES Z-T ET T-D
+    integer, intent(out) :: NSTX ! NOMBRE DE VOISINS
+    integer, intent(out) :: LIST(MAXNEIG) ! LISTE DES VOISINS
+    real,    intent(out) :: X(MAXNEIG) ! POSITION D'UN VOISIN
+    real,    intent(out) :: Y(MAXNEIG) ! POSITION D'UN VOISIN
+    real,    intent(out) :: DX(MAXNEIG) ! DISTANCE ENTRE LE VOISIN ET LE RAPPORT ANALYSE
+    real,    intent(out) :: DY(MAXNEIG) ! DISTANCE ENTRE LE VOISIN ET LE RAPPORT ANALYSE
+    real,    intent(out) :: GMS(MAXNEIG) ! FACTEUR D'ECHELLE
+    real,    intent(out) :: DELEV(MAXNEIG) !
+    real,    intent(out) :: ELEV(MAXNEIG) !
+    character(len=4), intent(in) :: CITANL(sfcoa_ITEMS) ! TABLEAU D'ITEMS A ANALYSER
+    character(len=1), intent(in) :: CGRTMIN !
+
+    !Constants:
+    real,    parameter :: ALPHA = 0.2
+
+    !Locals:
+    INTEGER ITEM,IX0,IY0,LAT,LAT1,LAT2,LEV,LEVR,LON,LV
+    INTEGER I,IFIN,IJMAJ,IMAJ,JMAJ,LINK0
+    INTEGER NLEV,NLVHUA,NLVHUR,ITST
+    INTEGER NCOP,NCOP0
+    REAL    CONB,CONBHU,FACTOR
+    REAL    RADIUS,XLAT,XLATT,XLON,X0,Y0,TOPO0
+    REAL    BT(sfcoa_ITEMS,MAXLEV)
+    REAL    C(sfcoa_ITEMS,sfcoa_ITEMS,MAXLEV)
+    REAL    ESQ(MAXLEV,sfcoa_ITEMS), PRES(MAXLEV,sfcoa_ITEMS)
+    REAL    XIGNOR(sfcoa_ITEMS,MAXLEV)
+    LOGICAL IPRNT,QSUPCOL
+    LOGICAL QFILL
+
+    !_____INITIALISER LES TABLEAUX 'PRES' ET 'ESQ' A ZERO
+    ITST = -1
+
+    DO I = 1,sfcoa_ITEMS
+      DO LEV = 1,NLRES
+        PRES(LEV,I) = 0.
+        ESQ(LEV,I)  = 0.
+      end DO
+    end DO
+
+    IFIN = MAXNEIG*NLRES*sfcoa_ITEMS
+    DO I=1,IFIN
+      RSCALE(I) = 1.
+    end DO
+
+    !_____DETERMINE LE NOMBRE DE NIVEAUX D'ANALYSE D'HUMIDITE
+    NLVHUA = -1
+    DO LEV=1,NLANL
+      IF (LVANL(LEV) .GE. LIMLVHU) NLVHUA = LEV
+    end DO
+
+    !_____DETERMINE LE NOMBRE DE NIVEAUX DE RESIDUS D'HUMIDITE
+    DO LEV=1,NLRES
+      IF (LVRES(LEV) .GE. LIMLVHU) NLVHUR = LEV
+    end DO
+
+    !_____DO NOT IGNORE ANY RESIDUALS
+60  DO LEV = 1,NLANL
+      DO I   = 1,sfcoa_ITEMS
+        XIGNOR(I,LEV) =  999999.
+        PRES(LEV,I)   = 0.
+        ESQ(LEV,I)    = 0.
+      end DO
+    end DO
+    XLATT = 99999.
+
+    !_____LOOP OVER MAJOR NODES
+
+90  CONTINUE
+
+    IJMAJ  = IJMAJ0
+    IJMAJ0 = IJMAJ0 + 1
+
+    IF (IJMAJ .LT. NMAJ*NMAJ) THEN
+      IMAJ = 1 + IJMAJ / NMAJ
+      JMAJ = 1 + MOD(IJMAJ,NMAJ)
+
+      !_______GET POINTER TO ASSOCIATED MINOR NODE.
+      LINK0 = BMAJ(IMAJ,JMAJ,IHEM,1)
+      IPRNT = .FALSE.
+
+      !_______THE END OF THE LINKED LIST HAS BEEN REACHED WHEN LINK0=0.
+100   IF(LINK0 .NE. 0) THEN
+
+        !_________EXTRAIRE LAT, NIVEAUX, ETC..
+        LAT = BMIN(1,2,LINK0)
+        IX0 = BMIN(IHEM,3,LINK0)
+        IY0 = BMIN(IHEM,2,LINK0)
+        TOPO0 = TOPO(LINK0)
+        IF (IPRNT) THEN
+          WRITE(6,*)' DOHOR-IX0-IY0 ',IX0,IY0
+        ENDIF
+
+        LON  = BMIN(1,3,LINK0)
+        XLON = LON * 0.0001
+        XLAT = .0001*LAT - 90.
+
+        IF (IPRNT) THEN
+          WRITE(6,*)' DOHOR-XLAT-XLON-IHEM ',XLAT,XLON,IHEM
+        ENDIF
+        X0   = .1*real(IX0 - 500000)
+        Y0   = .1*real(IY0 - 500000)
+
+        IF (IPRNT) THEN
+          WRITE(6,*)' DOHOR-X0-Y0 ',X0,Y0
+        ENDIF
+
+        LIST(1) = 0
+        X(1)    = X0
+        Y(1)    = Y0
+        RADIUS  = SCHRAD
+
+        CALL STNSCH(BMAJ,BCORD,NREP,RADIUS,X0,Y0,IHEM,2,0,TOPO0, &
+                    NSTX,LIST,X,Y,DX,DY,GMS,DELEV,ELEV)
+
+        CONB = 1.0
+
+        CONBHU = 1.
+
+        IF(XLAT .NE. XLATT)CALL LATID (FACTOR,LAT1,LAT2,XLAT,NLBAND)
+
+        DO LV=1,NLRES
+          DO ITEM=1,ITEMS4
+            BT(ITEM,LV) = CONB*((1.0-FACTOR)*B(LV,LAT1,ITEM)   + &
+                          FACTOR*B(LV,LAT2,ITEM))
+          end DO
+
+          BT(sfcoa_ITEMS,LV) = CONBHU*((1.0-FACTOR)*B(LV,LAT1,sfcoa_ITEMS) + &
+                         FACTOR*B(LV,LAT2,sfcoa_ITEMS))
+        end DO
+
+        !_________SET C FOR THIS DATA POINT.
+        CALL SETMVMX(C,TABL,ZTTD,FACTOR,LAT1,LAT2,sfcoa_ITEMS,         &
+                     ITEMS4,NLBAND,NLRES,NLRES*(NLRES+1)/2,XLAT, &
+                     EMOD(LINK0,1),EMOD(LINK0,2),CITANL)
+
+        QFILL = .FALSE.
+
+        CALL STNGTHR(RDATA,BFLGS,RANVAR,RSCALE,               &
+                     NLRES,sfcoa_ITEMS,NSTX,BCORD,BRES,NREP, &
+                     NSRES,LIST,DGRW,IHEM)
+
+        DO ITEM = 1,sfcoa_ITEMS   ! BOUCLE SUR LES ITEMS
+          IF (CITANL(ITEM) .EQ. 'YY') cycle
+
+          NLEV = NLANL
+          IF (ITEM.EQ.ITEMH .AND. NLVHUA.EQ.-1) cycle ! NIVEAU D'HUMIDITE PAS VALIDE
+          IF(ITEM .EQ. ITEMH) NLEV = NLVHUA
+
+          !___________CALCULER LES COVARIANCES
+          CALL COVARN(COVS,BT,C,DX,DY,NSTX,ITEM,NLRES,1,NLRES, &
+                      ALPHA,CITANL,DELEV,CGRTMIN)
+
+          DO LEV = 1,NLEV ! BOUCLE SUR LES NIVEAUX (NLEV)
+            !_____________DETERMINE LE NIVEAU DE RESIDUS QUI CORRESPOND
+            !             AU NIVEAU A ANALYSER
+            LEVR = 0
+            DO LV=1,NLRES
+              IF (LVANL(LEV) .EQ. LVRES(LV)) LEVR = LV
+            end DO
+
+            QSUPCOL = .FALSE.
+            CALL ANAL2D(PRES(LEV,ITEM),ESQ(LEV,ITEM),BT,C,COVS, &
+                        RANVAR,RSCALE,RDATA,BFLGS,CITANL,       &
+                        XIGNOR(1,LEV),3,NSTX,ITEM,LEVR,         &
+                        NLRES,2,ALPHA,CGRTMIN,QSUPCOL,X,Y,DX,DY,GMS,ELEV)
+            IF (IPRNT) THEN
+              WRITE(6,*)' DOHOR-PRES-ESQ-NSTX-ITEM-LEV-NLANL-X0-Y0- ', &
+                   PRES(LEV,ITEM),ESQ(LEV,ITEM),NSTX,ITEM,LEV,NLANL,X0,Y0
+            ENDIF
+          end DO
+        end DO
+
+        NMIN = NMIN+1
+        MINPOS(NMIN) = LINK0
+        NCOP  = MIN(NLANL,OABUFSZ-IWPTR)
+        NCOP0 = 0
+170     CONTINUE
+!
+        DO ITEM = 1,sfcoa_ITEMS
+          DO I    = 1,NCOP
+            BUFF(IWPTR+I,1,ITEM) = PRES(I+NCOP0,ITEM)
+            BUFF(IWPTR+I,2,ITEM) =  ESQ(I+NCOP0,ITEM)
+          end DO
+        end DO
+
+        NCOP0 = NCOP
+        IWPTR = IWPTR + NCOP
+        IF(IWPTR .EQ.OABUFSZ) THEN
+          DO ITEM = 1,sfcoa_ITEMS
+            CALL WAWRIT(IUNITM(ITEM),BUFF(1,1,ITEM),IFPTR,IWPTR)
+            CALL WAWRIT(IUNESQ(ITEM),BUFF(1,2,ITEM),IFPTR,IWPTR)
+          end DO
+
+          IFPTR = IFPTR + IWPTR
+          IWPTR = 0
+          NCOP  = NLANL - NCOP
+          GO TO 170
+        ENDIF
+
+        LINK0 = BMIN(IHEM,1,LINK0)
+        XLATT = XLAT
+        GO TO 100
+      ENDIF
+
+      GO TO 90
+    ENDIF
+
+  end subroutine dohor
+
+  !--------------------------------------------------------------------------
+  ! ecrres (private)
+  !--------------------------------------------------------------------------
+  subroutine ecrres(RESALL,RESLV,MINPOS,IURESF,N1MIN,N2MIN, &
+                    LVANL,NLANL,CITANL,ISTAMP,CTYPV,IUNITM, &
+                    IFPTR,IWPTR,OABUFSZ,BUFF)
+    !
+    !:Purpose: ECRIRE LES RESIDUES ANALYSES
+    !
+    !AUTEUR   - C THIBEAULT  RPN OCT 84
+    !
+    !REVISION 001 - C. CHARETTE, C. CHOUINARD, H. MITCHELL JAN. 87
+    !               AJOUTER QUELQUES PARAMETRES POUR  RENDRE
+    !               PLUS FLEXIBLE LA S/R.
+    !
+    !REVISION 002 - C. THIBEAULT  MAI 91
+    !               CONVERSION AUX FICHIERS STANDARDS 91
+    !
+    !REVISION 003 - C. CHARETTE M. VALIN FEV 93
+    !               COMDECK OABUFF. FICHIERS DE TYPE 'WA'
+    !
+    implicit none
+
+    !Arguments:
+    integer, intent(in) :: ISTAMP ! DATE DE L'ANALYSE
+    integer, intent(in) :: IURESF ! UNITE DU FICHIER DE SORTIE
+    integer, intent(in) :: NLANL ! NOMBRE DE NIVEAUX
+    integer, intent(in) :: N1MIN ! DIMENSION DE LA GRILLE MINEURE
+    integer, intent(in) :: N2MIN ! DIMENSION DE LA GRILLE MINEURE
+    integer, intent(in) :: LVANL(NLANL) ! NIVEAUX A ANALYSER
+    integer, intent(in) :: MINPOS(N1MIN*N2MIN) ! LISTE DES POINTS DE LA GRILLE MINEURE DANS L'ORDRE ANALYSE
+    integer, intent(in) :: IUNITM(sfcoa_ITEMS) ! UNITE DES FICHIERS D'ENTREE PAR ITEM
+    real,    intent(out) :: RESALL(NLANL*N1MIN*N2MIN) ! RESIDUS ANALYSES PAR COLONNES DE LA GRILLE MINEURE
+    real,    intent(out) :: RESLV(N1MIN*N2MIN) ! RESIDUS ANALYSES POUR UN NIVEAU DE LA GRILLE MINEURE
+    character(len=4),  intent(in) :: CITANL(sfcoa_ITEMS) ! ITEMS A ANALYSER
+    character(len=1),  intent(in) :: CTYPV ! TYPE DE VARIABLE
+    integer, intent(in) :: IFPTR
+    integer, intent(in) :: IWPTR
+    integer, intent(in) :: OABUFSZ
+    real,    intent(in) :: BUFF(OABUFSZ,2,sfcoa_ITEMS)
+
+    !Locals:
+    INTEGER IER,INDX,IP3,ITEM,LEV,N,LEVX
+    INTEGER IDAT(14)
+    character(len=4) :: CNOM
+
+    REWIND IURESF
+    IP3=0
+    IF(CITANL(3).EQ.'PN' .OR.CITANL(4) .EQ.'TS') THEN
+      IDAT(14) = ISTAMP
+      CALL DATMGP(IDAT)
+      IP3 = IDAT(5)
+    ENDIF
+
+    INDX = 1
+    IF(CTYPV .EQ. 'E') INDX = 2
+    DO ITEM=1,sfcoa_ITEMS
+      IF (CITANL(ITEM) .EQ. 'YY') cycle
+      CALL WAREAD(IUNITM(ITEM),RESALL,1,IFPTR-1)
+      DO N=1,IWPTR
+        RESALL(IFPTR-1+N) = BUFF(N,INDX,ITEM)
+      end DO
+
+      DO LEV=1,NLANL   ! BOUCLE SUR LES NIVEAUX (NLANL)
+        DO N=1,N1MIN*N2MIN
+          IER = (N-1)*NLANL + LEV
+          RESLV(MINPOS(N)) = RESALL(IER)
+        end DO
+
+        CNOM = CITANL(ITEM)
+        LEVX = LVANL(LEV)
+        WRITE(IURESF)CNOM,LEVX
+        WRITE(IURESF)RESLV
+      end DO
+
+    end DO
+
+  end subroutine ecrres
+
+!  !--------------------------------------------------------------------------
+!  !  (private)
+!  !--------------------------------------------------------------------------
+!  subroutine
+!    !
+!    !:Purpose:
+!    !
+!
+!    implicit none
+!
+!    !Arguments:
+!
+!    !Locals:
+!
+!  end subroutine
+
+!  !--------------------------------------------------------------------------
+!  !  (private)
+!  !--------------------------------------------------------------------------
+!  subroutine
+!    !
+!    !:Purpose:
+!    !
+!
+!    implicit none
+!
+!    !Arguments:
+!
+!    !Locals:
+!
+!  end subroutine
+
+!  !--------------------------------------------------------------------------
+!  !  (private)
+!  !--------------------------------------------------------------------------
+!  subroutine
+!    !
+!    !:Purpose:
+!    !
+!
+!    implicit none
+!
+!    !Arguments:
+!
+!    !Locals:
+!
+!  end subroutine
 
 !  !--------------------------------------------------------------------------
 !  !  (private)

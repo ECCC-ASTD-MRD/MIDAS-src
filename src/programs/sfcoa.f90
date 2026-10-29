@@ -81,14 +81,12 @@ program midas_sfcoa
   !                          ``namSFCoafyl``
   !                          ``namSFCoachk``
   !                          ``namSFCoarej``
-  !
+  !                          ``namSFCoahor``
   !                                                 Some parameters for the pseudo-analysis procedure.
-  !                          ``namSFCoarej``
   !                                                 The defaults are the values used in assimilation systems
   !                                                 since ages.
   !========================= ====================== =============================================================
-  !
-  !
+
   use version_mod
   use midasMpi_mod
   use runtimeInfo_mod
@@ -139,6 +137,8 @@ program midas_sfcoa
     call oachk
   else if (utl_isNamelistPresent('namSFCoarej', './flnml')) then
     call oarej
+  else if (utl_isNamelistPresent('namSFCoahor', './flnml')) then
+    call oahor
   else
     call rti_abort('midas-sfcoa: Did not find any known namelist in flnml')
   end if
@@ -573,5 +573,48 @@ contains
     call sfcoa_oarej(derisfc, obrs, postsfc, qcobs)
 
   end subroutine oarej
+
+  subroutine oahor
+    implicit none
+
+    !Locals:
+    integer :: ierr ! variable to store the output status when reading the namelist
+
+    ! Namelist variables
+    character(len=fileNameLength) :: resisfc ! FICHIER DE RESIDUS (ENTREE)
+    character(len=fileNameLength) :: covarianceStatistics ! COVARIANCE STATISTICS
+    character(len=fileNameLength) :: obrs    ! RESIDUAL FILE
+    character(len=fileNameLength) :: analysisError       ! FICHIER D'ERREUR D'ANALYSE
+    character(len=fileNameLength) :: bgErrorStatistics ! BACKGROUND ERROR FACTOR
+    character(len=fileNameLength) :: topography ! TOPOGRAPHY FIELD (METRES)
+    real                          :: schrad ! USER SPECIFIED SEARCH RADIUS
+
+    namelist /namSFCoahor/ covarianceStatistics, obrs, resisfc, analysisError, &
+                           bgErrorStatistics, topography, schrad
+
+    !- Read the namelist for sfcoa program (if it exists)
+    ! set default values for the namelist variables
+    covarianceStatistics = 'tmpcov' ! -ISCOV
+    obrs = 'obrs' ! -IWRES
+    resisfc = 'tmp5' ! -OFRESI
+    analysisError = 'xyxyxy' ! -AFERAN
+    bgErrorStatistics = 'undefined' ! -IMFAC
+    topography = 'undefined' ! -IMTOPO
+    schrad = 500 ! -SCHRAD
+
+    if (utl_isNamelistPresent('namSFCoahor', './flnml')) then
+      call rti_tmg_start(181,'low-level--readNML')
+      read(utl_flnml, nml = namSFCoahor, iostat = ierr)
+      if (ierr /= 0) call rti_abort('midas-sfcoa: Error reading namelist namSFCoahor')
+      if (mmpi_myid == 0) write(*,nml = namSFCoahor)
+      call rti_tmg_stop(181)
+    else
+      call rti_abort('midas-sfcoa: Namelist namSFCoahor not present in file ''flnml''')
+    end if
+
+    call sfcoa_oahor(covarianceStatistics, obrs, resisfc, analysisError, &
+                     bgErrorStatistics, topography, schrad)
+
+  end subroutine oahor
 
 end program midas_sfcoa
