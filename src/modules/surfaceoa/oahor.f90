@@ -72,7 +72,7 @@
 !  REPORTS THOUGHT TO BE MOST HIGHLY CORRELATED WITH THE UNKNOWN VALUE
 !  WILL ACTUALLY BE USED TO OBTAIN THE ESTIMATE.
 !
- 
+
       include "maxparm.cdk90"
       include "oalabe2.cdk90"
 !
@@ -81,29 +81,10 @@
       include "dxdyrsq.cdk90"
       include "oabuff.cdk90"
       INTEGER DATYP,DLTF,EXT1,EXT2,EXT3,LNG,NBITS,SWA,UBC,DIM
-      INTEGER IEMOD(*),MINPOS(*),IWRK(*)
-      INTEGER IALL(*),ILV(*),IAP(*),ICF(*),ICOORD(*),ICP(*)
-      INTEGER INMAJR(*),INMINR(*),IRESID(*),TOPO(*)
-      INTEGER IBFLGS(*),ICOVS(*),IDATA(*),IOBSER(*),ISCALE(*),IVCOVS(*)
-      POINTER(IPIALL,IALL)
-      POINTER(IPILV,ILV)
-      POINTER(IPIAP,IAP)
-      POINTER(IPICF,ICF)
-      POINTER(IPICOO,ICOORD)
-      POINTER(IPIRES,IRESID)
-      POINTER(IPICP,ICP)
-      POINTER(IPMINPO,MINPOS)
-      POINTER(IPINMAJ,INMAJR)
-      POINTER(IPINMIN,INMINR)
-      POINTER(IPIEMOD,IEMOD)
-      POINTER(IPIWRK,IWRK)
-      POINTER(IPIBFLG,IBFLGS)
-      POINTER(IPICOVS,ICOVS)
-      POINTER(IPIDATA,IDATA)
-      POINTER(IPIOBSE,IOBSER)
-      POINTER(IPISCAL,ISCALE)
-      POINTER(IPIVCOV,IVCOVS)
-      POINTER(IPITOPO,TOPO)
+      integer, allocatable :: IEMOD(:),MINPOS(:),IWRK(:)
+      integer, allocatable :: IALL(:),ILV(:),IAP(:),ICF(:),ICOORD(:),ICP(:)
+      integer, allocatable :: INMAJR(:),INMINR(:),IRESID(:),TOPO(:)
+      integer, allocatable :: IBFLGS(:),ICOVS(:),IDATA(:),IOBSER(:),ISCALE(:),IVCOVS(:)
       INTEGER DATE,DEET,IDX,IG1,IG2,IG3,IG4,IHEM
       INTEGER IP1,IP2,IP3,IREC,IUESQF,IURESD,J,LENGTH
       INTEGER IERR,N,NI,NJ,NK,NPAS
@@ -206,8 +187,8 @@
       CALL OPENDA(IURESD)
       CALL READLBL(IURESD)
 !
-      CALL HPALLOC(IPILV,N1MIN*N2MIN,IERR,1)
-      CALL HPALLOC(IPMINPO,N1MIN*N2MIN,IERR,1)
+      allocate(ILV(N1MIN*N2MIN))
+      allocate(MINPOS(N1MIN*N2MIN))
 !
 !-----OUVRIR LES FICHIERS DE TRAVAIL
 !
@@ -224,9 +205,9 @@
 !
       QPRNT  = .FALSE.
       NSYMTX = NLRES*(NLRES + 1)/2
-      CALL HPALLOC(IPICF,NLRES*NLBAND*ITEMS,IERR,1)
-      CALL HPALLOC(IPIAP,NSYMTX*NLBAND*ITEMS4,IERR,1)
-      CALL HPALLOC(IPICP,NLRES*NLRES*NLBAND*ITEMS2,IERR,1)
+      allocate(ICF(NLRES*NLBAND*ITEMS))
+      allocate(IAP(NSYMTX*NLBAND*ITEMS4))
+      allocate(ICP(NLRES*NLRES*NLBAND*ITEMS2))
 !
 !          CALL HPCHECK(IERR)
 !          PRINT*,' IERR AFTER IPICP ',IERR
@@ -242,12 +223,12 @@
 !_____READ COORDINATE TABLES, RESIDUALS
 !
       IF(NREPTOT .NE. 0) THEN
-        CALL HPALLOC(IPICOO,NSCOO*512,IERR,1)
-        CALL HPALLOC(IPIRES,NSRES*512,IERR,1)
+        allocate(ICOORD(NSCOO*512))
+        allocate(IRESID(NSRES*512))
       ENDIF
 !
-      CALL HPALLOC(IPINMAJ,NSMAJ*512,IERR,1)
-      CALL HPALLOC(IPINMIN,NSMIN*512,IERR,1)
+      allocate(INMAJR(NSMAJ*512))
+      allocate(INMINR(NSMIN*512))
 !          CALL HPCHECK(IERR)
 !          PRINT*,' IERR AFTER IPINMIN ',IERR
 !
@@ -262,8 +243,8 @@
         ICOORD(1) = 99999
       ENDIF
       LENGTH = N1MIN * N2MIN
-      CALL HPALLOC(IPIEMOD,LENGTH*2,IERR,1)
-      CALL HPALLOC(IPITOPO,LENGTH,IERR,1)
+      allocate(IEMOD(LENGTH*2))
+      allocate(TOPO(LENGTH))
       IREC_ME = FSTINF(IUTOPO,NI,NJ,NK,-1,' ',-1,-1,-1,' ','ME')
       IREC_MF = FSTINF(IUTOPO,NI,NJ,NK,-1,' ',-1,-1,-1,' ','MF')
       IF (irec_me .lt. 0 .and. irec_mf .lt. 0) THEN
@@ -276,7 +257,7 @@
                      IP2,IP3,CTYPV,CNOMV,CETIK,CGRTP,IG1,IG2,IG3,IG4,                   &
                      SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
         DIM = NI*NJ
-        CALL HPALLOC(IPIWRK,DIM,IERR,1)
+        allocate(IWRK(DIM))
 !        now that ME comes from model, date of validity is computed from
 !        date of origin, deet and npas
 !        IREC = FSTLIR(IWRK,IUTOPO,NI,NJ,NK,-1,CETIK,IP1,
@@ -284,7 +265,7 @@
                       IP2,IP3,CTYPV,CNOMV)
         CALL INTOPO(TOPO,LENGTH,IWRK,NI,NJ,INMAJR,NMAJ,INMINR,CGRTP,                    &
                     IG1,IG2,IG3,IG4,IUTOPO,N1MIN,N2MIN,DIM,ISTAT)
-        CALL HPDEALLC(IPIWRK,IERR,1)
+        deallocate(IWRK)
       ENDIF
 !
 !_____INITIALISER LES FACTEURS A 1
@@ -313,7 +294,7 @@
         ELSE     ! COMPATIBLE
           WRITE(6,660) NMEMOD(N)
           DIM = NI*NJ
-          CALL HPALLOC(IPIWRK,DIM,IERR,1)
+          allocate(IWRK(DIM))
 !          CALL HPCHECK(IERR)
 !          PRINT*,' IERR AFTER IPIWRK ',IERR
           IREC = FSTLIR(IWRK,IUFAC,NI,NJ,NK,-1,CETIK,IP1,                               &
@@ -324,7 +305,7 @@
                          NMAJ,INMINR,ICOORD,CGRTP,IG1,IG2,                              &
                          IG3,IG4,IUFAC,N1MIN,N2MIN,ISTAT)
           ENDIF
-          CALL HPDEALLC(IPIWRK,IERR,1)
+          deallocate(IWRK)
           IF (ISTAT .EQ. 0) THEN
              CSTATUS = 'ABORT'
              GO TO 20
@@ -335,7 +316,7 @@
    30 NMIN = 0
       IF (NREPTOT .EQ. 0) THEN
         CSTATUS = 'ANORMAL'
-        CALL HPALLOC(IPIALL,NLANL*N1MIN*N2MIN,IERR,1)
+        allocate(IALL(NLANL*N1MIN*N2MIN))
 !          CALL HPCHECK(IERR)
 !          PRINT*,' IERR AFTER IPIALL ',IERR
         CALL INIT0(ILV,INMAJR,INMINR,IAP,                                               &
@@ -364,12 +345,12 @@
       NW2 = MAXNEIG*NLRES*3
       NW3 = MAXNEIG*NLRES*ITEMS
       NW4 = MAXNEIG*NLRES*2
-      CALL HPALLOC(IPIVCOV,NW1*NCPU,IERR,1)
-      CALL HPALLOC(IPICOVS,NW2*NCPU,IERR,1)
-      CALL HPALLOC(IPIDATA,NW3*NCPU,IERR,1)
-      CALL HPALLOC(IPIBFLG,NW4*NCPU,IERR,1)
-      CALL HPALLOC(IPIOBSE,NW3*NCPU,IERR,1)
-      CALL HPALLOC(IPISCAL,NW3*NCPU,IERR,1)
+      allocate(IVCOVS(NW1*NCPU))
+      allocate(ICOVS(NW2*NCPU))
+      allocate(IDATA(NW3*NCPU))
+      allocate(IBFLGS(NW4*NCPU))
+      allocate(IOBSER(NW3*NCPU))
+      allocate(ISCALE(NW3*NCPU))
 !          CALL HPCHECK(IERR)
 !          PRINT*,' IERR AFTER IPISCAL ',IERR
 !
@@ -434,10 +415,10 @@
    60 CONTINUE
 !
       CALL CLOSDA(IURESD)
-      CALL HPDEALLC(IPICF,IERR,1)
-      CALL HPDEALLC(IPICP,IERR,1)
-      CALL HPDEALLC(IPIAP,IERR,1)
-      CALL HPALLOC(IPIALL,NLANL*N1MIN*N2MIN,IERR,1)
+      deallocate(ICF)
+      deallocate(ICP)
+      deallocate(IAP)
+      allocate(IALL(NLANL*N1MIN*N2MIN))
 !          CALL HPCHECK(IERR)
 !          PRINT *,' IERR AFTER IPIALL ',IERR
 !
@@ -450,7 +431,7 @@
                   NLANL,CITANL,ISTAMP,'ESQANAL','E',IUNESQ,NPACK)
   80  CONTINUE
 !
-      CALL HPDEALLC(IPIALL,IERR,1)
+      deallocate(IALL)
 !
       CLOSE(IUCOV)
       CLOSE(IURESF)
@@ -472,7 +453,7 @@
       IER = FRETOUR('xxxx013')
       IER = FRETOUR('xxxx014')
       IER = FRETOUR('xxxx015')
- 
+
       JUNK = EXFIN('OAHOR',CSTATUS,'UPRAIR')
       IF (CSTATUS .EQ. 'ABORT') CALL ABORT
 !
