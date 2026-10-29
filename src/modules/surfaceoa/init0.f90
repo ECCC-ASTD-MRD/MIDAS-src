@@ -82,14 +82,14 @@
 !
       NPACK = -32
 !
-      DO 100 IHEM=2,3
+      DO IHEM=2,3
         XLATT = 99999.
 !
 !_______ERREURS D'ANALYSE
 !       LOOP OVER MAJOR NODES
 !
-        DO 90 IMAJ = 1,NMAJ
-        DO 90 JMAJ = 1,NMAJ
+        DO IMAJ = 1,NMAJ
+          DO JMAJ = 1,NMAJ
 !
 !_________GET POINTER TO ASSOCIATED MINOR NODE.
 !
@@ -97,7 +97,7 @@
 !
 !_________THE END OF THE LINKED LIST HAS BEEN REACHED WHEN LINK0=0.
 !
-   40     IF(LINK0.EQ.0) GO TO 90
+   40     IF(LINK0.EQ.0) cycle
 !
 !_________EXTRAIRE LAT, NIVEAUX, ETC..
 !
@@ -114,38 +114,39 @@
                         EMOD(LINK0,1),EMOD(LINK0,2),CITANL)
           XLATT = XLAT
 !
-          DO 80 IT=1,ITEMS
+          DO IT=1,ITEMS
 !
-            DO 50 LV=1,NLANL
+            DO LV=1,NLANL
               ESQ(LV,IT) = C(IT,IT,LV)
-   50       CONTINUE
+            end DO
 !
             WRITE(IUNESQ(IT)) (ESQ(LV,IT),LV=1,NLANL)
-   80     CONTINUE
+          end DO
           NMIN = NMIN + 1
           MINPOS(NMIN) = LINK0
           LINK0 = BMIN(IHEM,1,LINK0)
           GO TO 40
 !
-   90   CONTINUE
-  100 CONTINUE
+        end DO
+      end DO
+    end DO
 !
 !_____WRITE OUT RESIDUALS
 !
-      DO 120 N=1,N1MIN*N2MIN
+      DO N=1,N1MIN*N2MIN
         RESLV(N) = 0.
-  120 CONTINUE
+      end DO
 !
-      DO 140 IT=1,ITEMS
+      DO IT=1,ITEMS
 !
-        IF(CITANL(IT) .EQ. 'YY') GO TO 140
+        IF(CITANL(IT) .EQ. 'YY') cycle
 !
-        DO 130 LV=1,NLANL   ! BOUCLE SUR LES NIVEAUX (NLANL)
+        DO LV=1,NLANL   ! BOUCLE SUR LES NIVEAUX (NLANL)
           WRITE(IURESF)CITANL(IT),LVANL(LV)
           WRITE(IURESF)RESLV
-  130   CONTINUE
+        end DO
 !
-  140 CONTINUE
+        end DO
 !
       RETURN
       END

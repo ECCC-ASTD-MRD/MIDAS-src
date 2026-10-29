@@ -83,11 +83,11 @@
       IF (N1MIN.EQ.TOT) THEN
         WRITE(6,600)
  600    FORMAT(' NO INTERPOLATION OF TOPOGRAPHY NECESSARY.')
-        DO 10 I=1,TOT
+        DO I=1,TOT
           IFACTR = 0
           IF (CGRTP .EQ. 'G') IFACTR = TOT - (2*((I-1)/NI) + 1)*NI
           ELEV(I) = FLD(I + IG2*IFACTR)
-   10   CONTINUE
+        end DO
         RETURN
       ENDIF
 !
@@ -95,12 +95,12 @@
         CALL HPALLOC(IPILAT,N,IER,1)
         CALL HPALLOC(IPILON,N,IER,1)
       ENDIF
-      DO 20 I=1,N
+      DO I=1,N
         LAT = BMIN(1,2,I)
         LON = BMIN(1,3,I)
         XLAT(I) = 0.0001*LAT - 90.
         XLON(I) = 0.0001*LON
- 20   CONTINUE
+      end DO
 !
 !_____DEFINE INPUT GRID
 !

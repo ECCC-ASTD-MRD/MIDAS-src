@@ -192,10 +192,10 @@
 !
 !-----OUVRIR LES FICHIERS DE TRAVAIL
 !
-      DO 10 ITEM = 1,ITEMS
+      DO ITEM = 1,ITEMS
         CALL WAOPEN(IUNITM(ITEM))
         CALL WAOPEN(IUNESQ(ITEM))
-   10 CONTINUE
+      end DO
 !
 !_____READ COVARIANCES
 !
@@ -275,12 +275,12 @@
 !
 !_____BOUCLE SUR LE NOMBRE DE FACTEURS (2)
 !
-      DO 20 N=1,2
+      DO N=1,2
         IREC = FSTINF(IUFAC,NI,NJ,NK,-1,' ',-1,-1,-1,' ',NMEMOD(N))
         IF (IREC .LT. 0) THEN     ! FACTEUR ABSENT
           WRITE(6,630) NMEMOD(N)
           WRITE(6,640) NMEMOD(N)
-          GO TO 20
+          cycle
         ENDIF
 !
         IER = FSTPRM(IREC,DATE,DEET,NPAS,NI,NJ,NK,NBITS,DATYP,IP1,IP2,                  &
@@ -290,7 +290,7 @@
             IG3MIN.NE.IG3.OR.IG4MIN.NE.IG4) THEN ! GRILLE NON COMPATIBLE
           WRITE(6,650) NMEMOD(N)
           WRITE(6,640) NMEMOD(N)
-          GO TO 20
+          cycle
         ELSE     ! COMPATIBLE
           WRITE(6,660) NMEMOD(N)
           DIM = NI*NJ
@@ -308,10 +308,10 @@
           deallocate(IWRK)
           IF (ISTAT .EQ. 0) THEN
              CSTATUS = 'ABORT'
-             GO TO 20
+             cycle
           ENDIF
         ENDIF
-   20 CONTINUE
+      end DO
 !
    30 NMIN = 0
       IF (NREPTOT .EQ. 0) THEN
@@ -371,9 +371,9 @@
 !
 !_____PERFORMS THE ANALYSIS AT ALL GRID-POINTS
 !
-      DO 60 IHEM  = 2 , 3               ! NORTH AND SOUTH HEMISPHERE
+      DO IHEM  = 2 , 3               ! NORTH AND SOUTH HEMISPHERE
         IJMAJ0 = 0
-        DO 40 NCP=2,NCPU
+        DO NCP=2,NCPU
 !          CALL HPCHECK(IERR)
 !          PRINT *,' IHEM-NCP-IERR = ',IHEM,NCP,IERR
           IWORD3 = NCP
@@ -393,7 +393,7 @@
 !                        CGRTMIN)
 !#endif
           TSKAR(2,NCP) = IWORD2
-   40   CONTINUE
+        end DO
 !
         CALL DOHOR(ICOORD,INMAJR,INMINR,                                                &
                    IRESID,NLRES,LVRES,LVANL,NLANL,CITANL,                               &
@@ -412,7 +412,7 @@
 !   50   CONTINUE
 !#endif
 !
-   60 CONTINUE
+      end DO
 !
       CALL CLOSDA(IURESD)
       deallocate(ICF)

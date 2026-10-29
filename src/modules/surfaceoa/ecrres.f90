@@ -74,26 +74,26 @@
 !
       INDX = 1
       IF(CTYPV .EQ. 'E') INDX = 2
-      DO 90 ITEM=1,ITEMS
-        IF (CITANL(ITEM) .EQ. 'YY') GO TO 90
+      DO ITEM=1,ITEMS
+        IF (CITANL(ITEM) .EQ. 'YY') cycle
         CALL WAREAD(IUNITM(ITEM),RESALL,1,IFPTR-1)
-        DO 60 N=1,IWPTR
+        DO N=1,IWPTR
           RESALL(IFPTR-1+N) = BUFF(N,INDX,ITEM)
-   60   CONTINUE
+        end DO
 !
-        DO 80 LEV=1,NLANL   ! BOUCLE SUR LES NIVEAUX (NLANL)
+        DO LEV=1,NLANL   ! BOUCLE SUR LES NIVEAUX (NLANL)
 !
-          DO 70 N=1,N1MIN*N2MIN
+          DO N=1,N1MIN*N2MIN
             IER = (N-1)*NLANL + LEV
             RESLV(MINPOS(N)) = RESALL(IER)
-   70     CONTINUE
+          end DO
 !
           CNOM = CITANL(ITEM)
           LEVX = LVANL(LEV)
           WRITE(IURESF)CNOM,LEVX
           WRITE(IURESF)RESLV
-   80   CONTINUE
+        end DO
 !
-   90 CONTINUE
+      end DO
       RETURN
       END

@@ -146,39 +146,40 @@
 !      WRITE(6,*) ' DOHOR: TSKVALUE-ITST ',ITST
 !#endif
 !
-      DO 20 I = 1,ITEMS
-        DO 10 LEV = 1,NLRES
+      DO I = 1,ITEMS
+        DO LEV = 1,NLRES
           PRES(LEV,I) = 0.
           ESQ(LEV,I)  = 0.
-   10   CONTINUE
-   20 CONTINUE
+        end DO
+      end DO
 !
       IFIN = MAXNEIG*NLRES*ITEMS
-      DO 30 I=1,IFIN
+      DO I=1,IFIN
         SCALE(I) = 1.
-   30 CONTINUE
+      end DO
 !
 !_____DETERMINE LE NOMBRE DE NIVEAUX D'ANALYSE D'HUMIDITE
 !
       NLVHUA = -1
-      DO 40 LEV=1,NLANL
+      DO LEV=1,NLANL
         IF (LVANL(LEV) .GE. LIMLVHU) NLVHUA = LEV
-   40 CONTINUE
+      end DO
 !
 !_____DETERMINE LE NOMBRE DE NIVEAUX DE RESIDUS D'HUMIDITE
 !
-      DO 50 LEV=1,NLRES
+      DO LEV=1,NLRES
         IF (LVRES(LEV) .GE. LIMLVHU) NLVHUR = LEV
-   50 CONTINUE
+      end DO
 !
 !_____DO NOT IGNORE ANY RESIDUALS
 !
-   60 DO 70 LEV = 1,NLANL
-      DO 70 I   = 1,ITEMS
-         XIGNOR(I,LEV) =  999999.
-         PRES(LEV,I)   = 0.
-         ESQ(LEV,I)    = 0.
-   70 CONTINUE
+   60 DO LEV = 1,NLANL
+        DO I   = 1,ITEMS
+          XIGNOR(I,LEV) =  999999.
+          PRES(LEV,I)   = 0.
+          ESQ(LEV,I)    = 0.
+        end DO
+      end DO
       XLATT = 99999.
 !
 !_____LOOP OVER MAJOR NODES
@@ -207,7 +208,6 @@
 !_______THE END OF THE LINKED LIST HAS BEEN REACHED WHEN LINK0=0.
 !
   100   IF(LINK0 .NE. 0) THEN
-!         IF (LINK0 .NE. 451191) GO TO 165
 !          iprnt = .true.
 !
 !_________EXTRAIRE LAT, NIVEAUX, ETC..
@@ -259,15 +259,15 @@
 !
           IF(XLAT .NE. XLATT)CALL LATID (FACTOR,LAT1,LAT2,XLAT,NLBAND)
 !
-          DO 130 LV=1,NLRES
-            DO 120 ITEM=1,ITEMS4
+          DO LV=1,NLRES
+            DO ITEM=1,ITEMS4
               BT(ITEM,LV) = CONB*((1.0-FACTOR)*B(LV,LAT1,ITEM) +                        &
                             FACTOR*B(LV,LAT2,ITEM))
-  120       CONTINUE
+            end DO
             BT(ITEMS,LV) = CONBHU*((1.0-FACTOR)*B(LV,LAT1,ITEMS) +                      &
                            FACTOR*B(LV,LAT2,ITEMS))
 !
-  130     CONTINUE
+          end DO
 !
 !_________SET C FOR THIS DATA POINT.
 !
@@ -281,12 +281,12 @@
                        NLRES,ITEMS,NSTX,BCORD,BRES,VCOVS,NREP,                          &
                        LIST,MAXNEIG,QFILL,NLVHUR,DGRW,IHEM)
 !
-          DO 160  ITEM = 1,ITEMS   ! BOUCLE SUR LES ITEMS
-            IF (CITANL(ITEM) .EQ. 'YY') GO TO 160
+          DO ITEM = 1,ITEMS   ! BOUCLE SUR LES ITEMS
+            IF (CITANL(ITEM) .EQ. 'YY') cycle
 !
             NLEV = NLANL
             IF (ITEM.EQ.ITEMH .AND. NLVHUA.EQ.-1)                                       &
-                GO TO 160     ! NIVEAU D'HUMIDITE PAS VALIDE
+                cycle     ! NIVEAU D'HUMIDITE PAS VALIDE
             IF(ITEM .EQ. ITEMH) NLEV = NLVHUA
 !
 !___________CALCULER LES COVARIANCES
@@ -294,15 +294,15 @@
             CALL COVARN(COVS,BT,C,DX,DY,NSTX,ITEM,NLRES,1,NLRES,                        &
                         ALPHA,CITANL,DELEV,CGRTMIN)
 !
-            DO 150 LEV = 1,NLEV          ! BOUCLE SUR LES NIVEAUX (NLEV)
+            DO LEV = 1,NLEV          ! BOUCLE SUR LES NIVEAUX (NLEV)
 !
 !_____________DETERMINE LE NIVEAU DE RESIDUS QUI CORRESPOND
 !             AU NIVEAU A ANALYSER
 !
               LEVR = 0
-              DO 140 LV=1,NLRES
+              DO LV=1,NLRES
                 IF (LVANL(LEV) .EQ. LVRES(LV)) LEVR = LV
-  140         CONTINUE
+              end DO
               QSUPCOL = .FALSE.
               CALL ANAL2D (PRES(LEV,ITEM),ESQ(LEV,ITEM),BT,C,COVS,                      &
                            RANVAR,SCALE,RDATA,BFLGS,CITANL,                             &
@@ -312,10 +312,9 @@
                 WRITE(6,*)' DOHOR-PRES-ESQ-NSTX-ITEM-LEV-NLANL-X0-Y0- ',                &
                 PRES(LEV,ITEM),ESQ(LEV,ITEM),NSTX,ITEM,LEV,NLANL,X0,Y0
               ENDIF
-  150       CONTINUE
-  160     CONTINUE
+            end DO
+          end DO
 !
-  165     CONTINUE
 !#if defined(sxmulti)
 !!          CALL LOCKON(LOCK2)
 !          CALL pllock(LOCK2)
