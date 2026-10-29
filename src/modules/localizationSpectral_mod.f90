@@ -66,23 +66,32 @@ CONTAINS
   SUBROUTINE lsp_setup(hco_loc, nEns, nLev, vertLocation, ntrunc, hLocMode,              &
                        horizLengthScale, horizLengthScaleTop, vLocMode, vertLengthScale, &
                        vertLengthScaleTop, cvDim_out, lsp, nEnsOverDimension_out)
+    !
+    ! :Purpose: Setup horizontal and vertical localization
+    !           
+    ! Variables hLocalizeTop and vLocalizeTop represent the values at the top of the model
+    ! and are mandatory to activate level-dependent localization. The values for hLocalize
+    ! and vLocalize are assigned to the bottom of the model. Without level-dependent localization,
+    ! the values of hLocalize and vLocalize are the one assigned at each model levels
+    ! and for each wavebands for the SDL formulation.
+    !
     implicit none
 
     ! Arguments:
-    type(struct_lsp), pointer, intent(out) :: lsp
-    type(struct_hco), pointer, intent(in)  :: hco_loc
-    integer,                   intent(in)  :: nEns
-    integer,                   intent(in)  :: nLev
-    integer,                   intent(in)  :: nTrunc
-    real(8),                   intent(in)  :: vertLocation(nLev)
-    real(8),                   intent(in)  :: horizLengthScale
-    real(8),                   intent(in)  :: horizLengthScaleTop
-    real(8),                   intent(in)  :: vertLengthScale
-    real(8),                   intent(in)  :: vertLengthScaleTop
-    character(len=*),          intent(in)  :: hLocMode
-    character(len=*),          intent(in)  :: vLocMode
-    integer,                   intent(out) :: cvDim_out
-    integer,                   intent(out) :: nEnsOverDimension_out
+    type(struct_lsp), pointer, intent(out) :: lsp                   ! spectral transform parameters
+    type(struct_hco), pointer, intent(in)  :: hco_loc               ! horizontal grid parameters
+    integer,                   intent(in)  :: nEns                  ! number of ensemble members
+    integer,                   intent(in)  :: nLev                  ! number of vertical levels
+    integer,                   intent(in)  :: nTrunc                ! spectral truncation for the horizontal localization
+    real(8),                   intent(in)  :: vertLocation(nLev)    ! vertical coordinate values (usually in ln(p))
+    real(8),                   intent(in)  :: horizLengthScale      ! horizontal lengthscale for all levels or at the bottom of the model
+    real(8),                   intent(in)  :: horizLengthScaleTop   ! horizontal lengthscale at the model top
+    real(8),                   intent(in)  :: vertLengthScale       ! vertical lengthscale for all levels or at the bottom of the model 
+    real(8),                   intent(in)  :: vertLengthScaleTop    ! vertical lengthscale at the model top
+    character(len=*),          intent(in)  :: hLocMode              ! horizontal localization mode
+    character(len=*),          intent(in)  :: vLocMode              ! vertical localization mode
+    integer,                   intent(out) :: cvDim_out             ! control vector dimension on local mpi process
+    integer,                   intent(out) :: nEnsOverDimension_out ! oversized number of ensemble members
 
     ! Locals:
     integer :: latPerPE, latPerPEmax, lonPerPE, lonPerPEmax, mymCount, mynCount, mIndex, nIndex, maxMyNla
@@ -213,17 +222,20 @@ CONTAINS
   !--------------------------------------------------------------------------
   SUBROUTINE setupLocalizationMatrices(lsp, hLocMode, horizLengthScale, horizLengthScaleTop, &
                                        vLocMode, vertLengthScale, vertLengthScaleTop, vertLocation)
+    !
+    ! :Purpose: Setup horizontal and vertical localization matrices
+    !           
     implicit none
 
     ! Arguments:
-    type(struct_lsp), pointer, intent(inout) :: lsp
-    real(8),                   intent(in)    :: horizLengthScale
-    real(8),                   intent(in)    :: horizLengthScaleTop
-    real(8),                   intent(in)    :: vertLengthScale
-    real(8),                   intent(in)    :: vertLengthScaleTop
-    real(8),                   intent(in)    :: vertLocation(lsp%nLev)
-    character(len=*),          intent(in)    :: hLocMode
-    character(len=*),          intent(in)    :: vLocMode
+    type(struct_lsp), pointer, intent(inout) :: lsp                    ! spectral transform parameters
+    real(8),                   intent(in)    :: horizLengthScale       ! horizontal lengthscale for all levels or at the bottom of the model
+    real(8),                   intent(in)    :: horizLengthScaleTop    ! horizontal lengthscale at the model top
+    real(8),                   intent(in)    :: vertLengthScale        ! vertical lengthscale for all levels or at the bottom of the model
+    real(8),                   intent(in)    :: vertLengthScaleTop     ! vertical lengthscale at the model top
+    real(8),                   intent(in)    :: vertLocation(lsp%nLev) ! vertical coordinate values (usually in ln(p))
+    character(len=*),          intent(in)    :: hLocMode               ! horizontal localization mode
+    character(len=*),          intent(in)    :: vLocMode               ! vertical localization mode
 
     ! Locals:
     real(8) :: distance, correl, horizLengthScaleBot, vertLengthScaleBot

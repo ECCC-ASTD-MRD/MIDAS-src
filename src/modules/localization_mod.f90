@@ -45,23 +45,26 @@ CONTAINS
   subroutine loc_setup(loc, cvDim_out, hco_loc, vco_loc, nEns, vertLocation, ntrunc, &
                        hLocModel, hLocMode, horizLengthScale, horizLengthScaleTop,   &
                        vLocMode, vertLengthScale, vertLengthScaleTop)
+    !
+    ! :Purpose: Setup horizontal and vertical localization
+    !           
     implicit none
 
     ! Arguments:
-    type(struct_loc),          intent(inout) :: loc
-    integer,                   intent(out)   :: cvDim_out
-    type(struct_hco), pointer, intent(in)    :: hco_loc
-    type(struct_vco), pointer, intent(in)    :: vco_loc
-    integer,                   intent(in)    :: nEns
-    integer,                   intent(in)    :: nTrunc
-    real(8),                   intent(in)    :: vertLocation(:)
-    real(8),                   intent(in)    :: horizLengthScale
-    real(8),                   intent(in)    :: horizLengthScaleTop
-    real(8),                   intent(in)    :: vertLengthScale
-    real(8),                   intent(in)    :: vertLengthScaleTop
-    character(len=*),          intent(in)    :: hLocModel
-    character(len=*),          intent(in)    :: hLocMode
-    character(len=*),          intent(in)    :: vLocMode
+    type(struct_loc),          intent(inout) :: loc                  ! localization parameters
+    integer,                   intent(out)   :: cvDim_out            ! control vector dimension on local mpi process
+    type(struct_hco), pointer, intent(in)    :: hco_loc              ! horizontal grid parameters
+    type(struct_vco), pointer, intent(in)    :: vco_loc              ! vertical grid parameters
+    integer,                   intent(in)    :: nEns                 ! number of ensemble members
+    integer,                   intent(in)    :: nTrunc               ! spectral truncation for the horizontal localization
+    real(8),                   intent(in)    :: vertLocation(:)      ! vertical coordinate values (usually in ln(p))
+    real(8),                   intent(in)    :: horizLengthScale     ! horizontal lengthscale for all levels or at the bottom of the model
+    real(8),                   intent(in)    :: horizLengthScaleTop  ! horizontal lengthscale at the model top
+    real(8),                   intent(in)    :: vertLengthScale      ! vertical lengthscale for all levels or at the bottom of the model
+    real(8),                   intent(in)    :: vertLengthScaleTop   ! vertical lengthscale at the model top
+    character(len=*),          intent(in)    :: hLocModel            ! horizontal localization model
+    character(len=*),          intent(in)    :: hLocMode             ! horizontal localization mode
+    character(len=*),          intent(in)    :: vLocMode             ! vertical localization mode
 
     ! Locals:
     integer :: nEnsOverDimension, nLev
