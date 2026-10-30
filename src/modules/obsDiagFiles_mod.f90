@@ -505,7 +505,7 @@ module obsDiagFiles_mod
         else if (updateHeaderList(itemIndex) == OBS_ETM) then
           scaleFactorInt = 100
         else if (updateHeaderList(itemIndex) == OBS_LAT .or. updateHeaderList(itemIndex) == OBS_LON) then
-          scaleFactorReal = MPC_DEGREES_PER_RADIAN_R8
+          scaleFactorReal = MPC_DEGREES_PER_RADIAN_R4
         end if
 
         dataType = obs_columnDataType(updateHeaderList(itemIndex))
@@ -520,7 +520,7 @@ module obsDiagFiles_mod
 
           ! Manipulate values for certain columns
           if (updateHeaderList(itemIndex) == OBS_LON) then
-            if (dbHeaderReal > MPC_PI_R8) dbHeaderReal = dbHeaderReal - 2*MPC_PI_R8 ! Calculation in radians
+            if (dbHeaderReal > MPC_PI_R4) dbHeaderReal = dbHeaderReal - 2*MPC_PI_R4 ! Calculation in radians
           end if
 
           ! Write value into db file if not missing
@@ -603,7 +603,7 @@ module obsDiagFiles_mod
             if (updateBodyList(itemIndex) == OBS_SEM .or. updateBodyList(itemIndex) == OBS_TSEM) then
               scaleFactorReal = 100.0
             else if (updateBodyList(itemIndex) == OBS_LATD .or. updateBodyList(itemIndex) == OBS_LOND) then
-              scaleFactorReal = MPC_DEGREES_PER_RADIAN_R8
+              scaleFactorReal = MPC_DEGREES_PER_RADIAN_R4 
             end if
 
             dataType = obs_columnDataType(updateBodyList(itemIndex))
@@ -918,16 +918,15 @@ module obsDiagFiles_mod
   !--------------------------------------------------------------------------
   function diaf_isBodyWritten(obsdat, bodyIndex, onlyAssimObs) result(isWritten)
     !
-    ! :Purpose: Single definition of which body rows go into the diag file.
-    !           Used by the data table and the ensobs table so ids stay in sync.
+    ! :Purpose: Check if body rows should be written into diag file
     !
     implicit none
 
     ! Arguments:
-    type(struct_obs), intent(in) :: obsdat
-    integer         , intent(in) :: bodyIndex
-    logical         , intent(in) :: onlyAssimObs
-    logical                      :: isWritten
+    type(struct_obs), intent(in) :: obsdat          ! ObsSpaceData object
+    integer         , intent(in) :: bodyIndex       ! Body index
+    logical         , intent(in) :: onlyAssimObs    ! Logical to only include rows of assimilated obs in diag file
+    logical                      :: isWritten       ! Logical to determine body rows should be written into diag file
 
     ! Locals:
     real(4) :: omp, fge
@@ -956,10 +955,11 @@ module obsDiagFiles_mod
     implicit none
 
     ! Arguments:
-    type(struct_obs), intent(in) :: obsdat
-    integer         , intent(in) :: obsRln, obsNlv
-    logical         , intent(in) :: onlyAssimObs
-    logical                      :: isWritten
+    type(struct_obs), intent(in) :: obsdat           ! ObsSpaceData object
+    integer         , intent(in) :: obsRln           ! Report location in obsSpaceData object
+    integer         , intent(in) :: obsNlv           ! Number of data at report location in obsSpaceData object
+    logical         , intent(in) :: onlyAssimObs     ! Logical to only include rows of assimilated obs in diag file
+    logical                      :: isWritten        ! Logical to determine header rows should be written into diag file
 
     ! Locals:
     integer :: bodyIndex
