@@ -243,8 +243,8 @@ CONTAINS
          huMinValue, hInterpolationDegree, vertLocalizationType, vertWaveBandPeaks,                       &
          vertModesLengthScale, vertDecompositionType, vertDecompositionTGhandling
 
-    if (verbose) write(*,*) 'Entering ben_Setup'
-
+    call msg_section('ben_Setup', 'Entering', verb_opt=2)
+    
     call utl_tmg_start(54,'----B_ENS_Setup')
 
     !- Set the module mode
@@ -448,8 +448,8 @@ CONTAINS
     logical        :: scaleDecompositionNeeded = .false.
     character(len=32)   :: direction, directionEnsPerts, directionAnlInc
     character(len=32)   :: decompositionMode, filterResponseFunctionMode
-    
-    if (verbose) write(*,*) 'Entering ben_SetupOneInstance'
+
+    call msg_section('ben_SetupOneInstance', 'Entering', verb_opt=2)
     
     write(*,*) 'ben_setupOneInstance: enspathname = ', trim(bEns(instanceIndex)%ensPathName)
 
@@ -1255,7 +1255,7 @@ CONTAINS
     integer :: vertWaveBandIndex
     integer :: instanceIndex
 
-    if (verbose) write(*,*) 'Entering ben_Finalize'
+    call msg_section('ben_Finalize', 'Entering', verb_opt=2)
 
     do instanceIndex = 1, nInstance
       if (bEns(instanceIndex)%initialized) then
@@ -1286,8 +1286,8 @@ CONTAINS
     ! Locals:
     integer :: levIndex, instanceIndex
 
-    if (verbose) write(*,*) 'Entering ben_getScaleFactor'
-
+    call msg_section('ben_getScaleFactor', 'Entering', verb_opt=2)
+ 
     instanceIndex = ben_setInstanceIndex(instanceIndex_opt)
 
     ! return value of 0 above highest level of ensemble
@@ -1496,7 +1496,7 @@ CONTAINS
     integer :: lonIndex,latIndex,stepIndex,levIndex,lev,levInc,topLevOffset
     character(len=4) :: varName
 
-    if (verbose) write(*,*) 'Entering ben_getPerturbation'
+    call msg_section('ben_getPerturbation', 'Entering', verb_opt=2)
 
     instanceIndex = ben_setInstanceIndex(instanceIndex_opt)
 
@@ -1725,7 +1725,7 @@ CONTAINS
     real(8), intent(out) :: cv_mpilocal(bEns(instanceIndex)%cvDim_mpilocal)
     real(8), intent(in)  :: cv_mpiglobal(:)
 
-    if (verbose) write(*,*) 'Entering ben_reduceToMPILocal'
+    call msg_section('ben_reduceToMPILocal', 'Entering', verb_opt=2)
 
     call loc_reduceToMPILocal(bEns(instanceIndex)%locStorage(1,1),cv_mpilocal,cv_mpiglobal)
     
@@ -1742,7 +1742,7 @@ CONTAINS
     real(4), intent(out) :: cv_mpilocal(bEns(instanceIndex)%cvDim_mpilocal)
     real(4), intent(in)  :: cv_mpiglobal(:)
 
-    if (verbose) write(*,*) 'Entering reduceToMPILocal_r4'
+    call msg_section('reduceToMPILocal_r4', 'Entering', verb_opt=2)
 
     call loc_reduceToMPILocal_r4(bEns(instanceIndex)%locStorage(1,1),cv_mpilocal,cv_mpiglobal) ! IN
 
@@ -1759,7 +1759,7 @@ CONTAINS
     real(8), intent(in)  :: cv_mpilocal(bEns(instanceIndex)%cvDim_mpilocal)
     real(8), intent(out) :: cv_mpiglobal(:)
 
-    if (verbose) write(*,*) 'Entering ben_expandToMPIGlobal'
+    call msg_section('ben_expandToMPIGlobal', 'Entering', verb_opt=2)
 
     call loc_expandToMPIGlobal(bEns(instanceIndex)%locStorage(1,1), cv_mpilocal, & ! IN
                                cv_mpiglobal)                                       ! OUT  
@@ -1777,7 +1777,7 @@ CONTAINS
     real(4), intent(in)  :: cv_mpilocal(bEns(instanceIndex)%cvDim_mpilocal)
     real(4), intent(out) :: cv_mpiglobal(:)
 
-    if (verbose) write(*,*) 'Entering ben_expandToMPIGlobal_r4'
+    call msg_section('ben_expandToMPIGlobal_r4', 'Entering', verb_opt=2)
 
     call loc_expandToMPIGlobal_r4(bEns(instanceIndex)%locStorage(1,1), cv_mpilocal, & ! IN
                                   cv_mpiglobal)                                       ! OUT
@@ -2078,7 +2078,7 @@ CONTAINS
     logical             :: useFSOFcst
     integer             :: stepIndex2, stepBeg, stepEnd, numStepAmplitude
 
-    if (verbose) write(*,*) 'Entering ben_addEnsMember'
+    call msg_section('ben_addEnsMember', 'Entering', verb_opt=2)
 
     call utl_tmg_start(58,'------AddMem_TL')
 
@@ -2301,7 +2301,7 @@ CONTAINS
     integer          :: stepBeg, stepEnd, stepIndex2, numStepAmplitude
     logical          :: useFSOFcst
 
-    if (verbose) write(*,*) 'Entering ben_addEnsMemberAd'
+    call msg_section('ben_addEnsMemberAd', 'Entering', verb_opt=2)
 
     call utl_tmg_start(62,'------AddMem_AD')
 

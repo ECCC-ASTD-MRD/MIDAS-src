@@ -329,7 +329,7 @@ CONTAINS
             end if
             if (levIndex1 == 1) then
               call msg('setupLocalizationMatrices', 'vert length scale ( l1=top, l2= ' &
-                       //str(levIndex2)//') = '//str(vertLengthScaleAvg), mpiAll_opt=.false)
+                       //str(levIndex2)//') = '//str(vertLengthScaleAvg), mpiAll_opt=.false.)
             end if
             if (levIndex1 == lsp%nLev) then
               call msg('setupLocalizationMatrices', 'vert length scale ( l1=bot, l2= ' &

@@ -69,7 +69,7 @@ CONTAINS
     ! Locals:
     integer :: nEnsOverDimension, nLev
 
-    call msg_section('loc_Setup', verb_opt=2)
+    call msg_section('loc_Setup', 'Entering', verb_opt=2)
 
     !
     !- 2.  Setup
@@ -123,7 +123,7 @@ CONTAINS
     real(8),          intent(in)    :: controlVector(:)
     type(struct_ens), intent(inout) :: ensAmplitude
 
-    call msg_section('loc_Lsqrt', verb_opt=2)
+    call msg_section('loc_Lsqrt', 'Entering', verb_opt=2)
 
     select case (trim(loc%hLocModel))
     case('spectral')
@@ -148,7 +148,7 @@ CONTAINS
     real(8),          intent(out)   :: controlVector(:)
     type(struct_ens), intent(inout) :: ensAmplitude
 
-    call msg_section('loc_LsqrtAd', verb_opt=2)
+    call msg_section('loc_LsqrtAd', 'Entering', verb_opt=2)
 
     select case (trim(loc%hLocModel))
     case('spectral')
@@ -171,7 +171,7 @@ CONTAINS
     ! Arguments:
     type(struct_loc), intent(inout) :: loc
 
-    call msg_section('loc_finalize', verb_opt=2)
+    call msg_section('loc_finalize', 'Entering', verb_opt=2)
 
     select case (trim(loc%hLocModel))
     case('spectral')
@@ -193,7 +193,7 @@ CONTAINS
     real(8),          intent(out) :: cv_mpilocal(:)
     real(8),          intent(in)  :: cv_mpiglobal(:)
 
-    call msg_section('loc_reduceToMPILocal', verb_opt=2)
+    call msg_section('loc_reduceToMPILocal', 'Entering', verb_opt=2)
 
     select case (trim(loc%hLocModel))
     case('spectral')
@@ -217,7 +217,7 @@ CONTAINS
     real(4),          intent(out) :: cv_mpilocal(:)
     real(4),          intent(in)  :: cv_mpiglobal(:)
 
-    call msg_section('loc_reduceToMPILocal_r4', verb_opt=2)
+    call msg_section('loc_reduceToMPILocal_r4', 'Entering', verb_opt=2)
 
     select case (trim(loc%hLocModel))
     case('spectral')
@@ -241,7 +241,7 @@ CONTAINS
     real(8),          intent(in)  :: cv_mpilocal(:)
     real(8),          intent(out) :: cv_mpiglobal(:)
 
-    call msg_section('loc_expandToMPIGlobal', verb_opt=2)
+    call msg_section('loc_expandToMPIGlobal', 'Entering', verb_opt=2)
 
     select case (trim(loc%hLocModel))
     case('spectral')
@@ -264,7 +264,7 @@ CONTAINS
     real(4),          intent(in)  :: cv_mpilocal(:)
     real(4),          intent(out) :: cv_mpiglobal(:)
 
-    call msg_section('loc_expandToMPIGlobal_r4', verb_opt=2)
+    call msg_section('loc_expandToMPIGlobal_r4', 'Entering', verb_opt=2)
     select case (trim(loc%hLocModel))
     case('spectral')
       call lsp_expandToMPIGlobal_r4(loc%lsp, cv_mpilocal, & ! IN
