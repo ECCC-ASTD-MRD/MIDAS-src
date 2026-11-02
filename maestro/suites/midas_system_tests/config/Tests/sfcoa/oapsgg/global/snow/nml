@@ -1,1 +1,6 @@
-This is an temporary empty file to make happy the 'UnitTest' maestro module
+ &namSFCoapsgg
+ anal = 'anal'
+ resisfcOut = 'residuals'
+ etiket = 'G2REL100'
+ analysisErrorOutput = 'analerr'
+/

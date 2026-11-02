@@ -268,6 +268,7 @@ module sfcoa_mod
   public :: sfcoa_oachk
   public :: sfcoa_oarej
   public :: sfcoa_oahor
+  public :: sfcoa_oapsgg
 
   !private module variables
   integer :: N1MIN
@@ -6348,10 +6349,12 @@ contains
     integer, intent(in) :: ILATH ! NOMBRE DE LATITUDES DANS UNE HEMISPHERE
     integer, intent(in) :: NLAT ! NOMBRE DE LATITUDES LU DU FICHIER
     integer, intent(in) :: IEX  ! EXPOSANT
-    REAL,    intent(in) :: FACT ! FACTEUR POUR FILTRE
-    LOGICAL, intent(in) :: QFILT ! INDICATEUR POUR FILTRE
-    REAL,    intent(inout) :: FLD1(ILG*NLAT) ! CHAMPS D'ESSAI
-    REAL,    intent(inout) :: FLD2(ILG*NLAT) ! CHAMPS D'ESSAI
+    real,    intent(in) :: FACT ! FACTEUR POUR FILTRE
+    logical, intent(in) :: QFILT ! INDICATEUR POUR FILTRE
+    integer, intent(in) :: NONDES !
+    integer, intent(in) :: NTRUNC !
+    real,    intent(inout) :: FLD1(ILG*NLAT) ! CHAMPS D'ESSAI
+    real,    intent(inout) :: FLD2(ILG*NLAT) ! CHAMPS D'ESSAI
 
     !Constants:
     real, parameter :: RADIUS = 6.37122E6 ! RAYON DE LA TERRE EN METRES
@@ -6364,7 +6367,7 @@ contains
     REAL, allocatable :: WRKA(:),WRKB(:),WRKC(:)
     INTEGER, allocatable :: LRS(:),LRA(:)
     INTEGER IR,LM,LA,LENALP
-    INTEGER NLATG,NTRUNC,NONDES
+    INTEGER NLATG
     INTEGER KSYM1,KSYM2
     REAL    FACMID
 
@@ -21324,9 +21327,9 @@ contains
 
     !_____READ OALABEL
     CALL OPENDA(IURESD)
-    CALL READLBL(IURESD,CETIKET,CGRTMIN,CITANL,ITANL,NITANL,CITRES,ITRES,NITRES,  &
-                 DGRW,ICUTOFF,ISTAMP,ISMAJ,NSMAJ,ISMIN,NSMIN,ISCOO,NSCOO,         &
-                 ISOBS,NSOBS,ISRES,NSRES,ISCHK,NSCHK,ISVER,NSVER,ISEMOD,NSEMOD,   &
+    CALL READLBL(IURESD,CETIKET,CGRTMIN,CITANL,ITANL,NITANL,CITRES,ITRES,NITRES, &
+                 DGRW,ICUTOFF,ISTAMP,ISMAJ,NSMAJ,ISMIN,NSMIN,ISCOO,NSCOO,        &
+                 ISOBS,NSOBS,ISRES,NSRES,ISCHK,NSCHK,ISVER,NSVER,ISEMOD,NSEMOD,  &
                  LVANL,NFHRS,NREPTOT,LVRES,NLRES,IG1MIN,IG2MIN,IG3MIN,IG4MIN)
 
     allocate(LV(N1MIN*N2MIN))
@@ -22143,21 +22146,2651 @@ contains
 
   end subroutine ecrres
 
-!  !--------------------------------------------------------------------------
-!  !  (private)
-!  !--------------------------------------------------------------------------
-!  subroutine
-!    !
-!    !:Purpose:
-!    !
+  !--------------------------------------------------------------------------
+  ! sfcoa_oapsgg
+  !--------------------------------------------------------------------------
+  subroutine sfcoa_oapsgg(obrs, resisfc, resisfcOut, trial, anal, analysisError, &
+                          analysisErrorOutput, wrkgridef, CETKANL)
+    !
+    !:Purpose: POST PROCESSEUR DES ANALYSES GAUSSIENNES.
+    !          PRODUIT LES CHAMPS DE RESIDUS ANALYSES ET DE L'ANALYSE
+    !          FINALE SOUR LA GRILLE GAUSIENNE 'TARGET'. FAIT L'EXPANSION
+    !          A UNE GRILLE COMPLETE QUAND LA GRILLE DE TRAVAIL EST REDUITE.
+    !          APPLIQUE LE FILTRE SPECTRAL SUR LES RESIDUS QUAND LA CLE
+    !          FILTRE = OUI.
+    !          FAIT UNE PROJECTION SPECTRALE DES RESIDUS QUAND PSPEC = OUI.
+    !
+    !AUTEUR - C.THIBEAULT C.CHARETTE FEV.88
+    !
+    !REVISION 001 - C CHARETTE  C THIBEAULT  FEV 88
+    !               DEFINITION DES PARAMETRES DE LA GRILLE 'TRAVAIL'
+    !               DOCUMENTATION SELON LES NORMES
+    !
+    !REVISION 002 - C. THIBEAULT  MAI 91
+    !               CONVERSION AUX FICHIERS STANDARDS 1989
+    !
+    !REVISION 003 - J. HALLE MARS 92
+    !               RESERVER DES CHAMPS DE TRAVAIL ADDITIONNELS ET
+    !               PASSER CEUX-CI DANS L'APPEL A PSANGG. NECESSAIRES A
+    !               PSANGG POUR L'UTILISATION DES FONCTIONS
+    !               THERMODYNAMIQUES DU MODELE.
+    !
+    !REVISION 004 - J. HALLE  MAI 92
+    !               CONVERSION AU NEC.
+    !
+    !REVISION 005 - C. CHARETTE R. HOGUE FEV 93
+    !               EXPANSION DES RESIDUS ANALYSES DE LA GRILLE
+    !               TARGET A LA GRILLE TRIAL. PRODUIRE LES ANALYSES
+    !               (PRESSION) SUR LA GRILLE TRIAL.
+    !
+    !REVISION 006 - J. HALLE  MARS 93
+    !               TRAITEMENT D'HUMIDITE AU-DESSUS DE 300MB.
+    !               AJOUTER DEUX CHAMPS DE TRAVAIL QUE PSANGG UTILISE.
+    !
+    implicit none
+
+    !Arguments:
+    character(len=*), intent(in) :: obrs                ! FICHIER DE TRAVAIL
+    character(len=*), intent(in) :: resisfc             ! FICHIER DE RESIDUS (ENTREE)
+    character(len=*), intent(in) :: resisfcOut          ! FICHIER DE RESIDUS (SORTIE)
+    character(len=*), intent(in) :: trial               ! FICHIER DU CHAMP D'ESSAI
+    character(len=*), intent(in) :: anal                ! FICHIER DE L'ANALYSE
+    character(len=*), intent(in) :: analysisError       ! FICHIER D'ERREUR D'ANALYSE (ENTREE)
+    character(len=*), intent(in) :: analysisErrorOutput ! FICHIER D'ERREUR D'ANALYSE (SORTIE)
+    character(len=*), intent(in) :: wrkgridef           ! FILE CONTAINING A LIST OF WORKING GRID LATITUDES AND LONGITUDES
+    character(len=*), intent(in) :: CETKANL              ! ETIQUETTE POUR LE FICHIER DE SORTIE
+
+    !Constants:
+    integer, parameter :: IUGRID = 74
+    integer, parameter :: IUIFERAN = 72
+    integer, parameter :: IUIFRES = 1 ! À changer pour 71
+    integer, parameter :: NKNIV = 1
+    logical, parameter :: QPSPC = .FALSE.
+
+    !Locals:
+    INTEGER DLTF,DTYP,EXT1,EXT2,EXT3,LNG,NBITS,SWA,UBC
+    INTEGER IREC,DATE,DEET,NPAS,NI,NJ,NK
+    INTEGER IP1,IP2,IP3,INDTRL,ISTAT
+    INTEGER IER,NITRL,NJMIN
+    INTEGER KHEM,ILATH,NTRUNC,NPACK
+    INTEGER IR,IT,NC
+    INTEGER NJTRL2,NJTRL
+    INTEGER NITRI,NJTRI,IG1TRI,IG2TRI,IG3TRI,IG4TRI
+    INTEGER NITAR,NJTAR,IG1TAR,IG2TAR,IG3TAR,IG4TAR
+    INTEGER LATE,LATS,LONE,LONS,MXLATH,MXLON,NLATHE,NLATHS
+    INTEGER IUTRIAL,IUOMANAL,IUOBRS,IUOMARES,IUOMERRA
+    real,    allocatable :: TAR(:),TRV(:),SFA(:),WRKL(:),WRKS(:),TRV2(:)
+    real,    allocatable :: F1IN(:),F2IN(:),F3OU(:),F4OU(:),TRL(:)
+    INTEGER, allocatable :: INTRV(:),ISIE(:)
+    integer :: NREPTOT,NLRES,NSCOO,NSMAJ,NSRES,NSCHK,ISCHK,ISCOO,ISMAJ,ISRES,NSEMOD,ISEMOD
+    integer :: NITANL,NITRES,LVANL(MAXLEV),LVRES(MAXLEV),ITANL(sfcoa_ITEMS),ITRES(sfcoa_ITEMS)
+    integer :: ICUTOFF,ISTAMP,ISMIN,NSMIN,ISOBS,NSOBS,ISVER,NSVER,NFHRS
+    integer :: IG1MIN,IG2MIN,IG3MIN,IG4MIN
+    REAL    DGRW
+    LOGICAL QFILT
+    CHARACTER(len=8) :: CSTATUS
+    CHARACTER(len=12) :: CETKTRI,CETKTAR,CETIKET
+    CHARACTER(len=1) :: CGTPTAR,CGTPTRA,CGTPTRI,CTYPV,CGRTMIN
+    CHARACTER(len=4) :: CNOMTRI,CNOMTAR,CITMPRE(sfcoa_ITEMS)
+    CHARACTER(len=4) :: CITANL(sfcoa_ITEMS),CITRES(sfcoa_ITEMS)
+    ! COMMON /RESPAC2/
+    real,    allocatable :: ICOA(:),IW(:),ISIA(:),IRAD(:),IWOCS(:),IDUM1(:),IDUM2(:)
+    real,    allocatable :: IDUM3(:),IEPSI(:),ICOEF1(:)
+    real,    allocatable :: ICOEF2(:),IALP(:),IDALP(:),IWRK1(:),IWRK2(:)
+    integer, allocatable :: ILRS(:),ILRA(:)
+    integer :: LM, LA
+
+    IUTRIAL = 0
+    IER = FNOM(IUTRIAL,trial,'RND+R/O',0)
+    IUOMANAL = 0
+    IER = FNOM(IUOMANAL,anal,'RND',0)
+    IUOBRS = 0
+    IER = FNOM(IUOBRS,obrs,'RND+R/O',0)
+    IUOMARES = 0
+    IER = FNOM(IUOMARES,resisfcOut,'RND',0)
+    IUOMERRA = 0
+    IER = FNOM(IUOMERRA,analysisErrorOutput,'RND',0)
+
+    OPEN(UNIT=IUIFRES,FILE=resisfc,ACCESS='SEQUENTIAL', &
+         STATUS='OLD',FORM='UNFORMATTED',IOSTAT=IER)
+    OPEN(UNIT=IUIFERAN,FILE=analysisError,ACCESS='SEQUENTIAL', &
+         STATUS='OLD',FORM='UNFORMATTED',IOSTAT=IER)
+    OPEN(UNIT=IUGRID,FILE=wrkgridef,ACCESS='SEQUENTIAL',       &
+         STATUS='OLD',FORM='UNFORMATTED',IOSTAT=IER)
+
+    CSTATUS='OK'
+
+    ISTAT = 1
+    QFILT = .FALSE.
+
+    !_____OUVERTURE DES FICHIERS
+    IER = FSTOUV(IUOMANAL,'RND')
+    IER = FSTOUV(IUOMARES,'RND')
+    IER = FSTOUV(IUTRIAL,'RND')
+    IER = FSTOUV(IUOMERRA,'RND')
+
+    !_____LECTURE DU LABEL
+    CALL OPENDA(IUOBRS)
+    CALL READLBL(IUOBRS,CETIKET,CGRTMIN,CITANL,ITANL,NITANL,CITRES,ITRES,NITRES, &
+                 DGRW,ICUTOFF,ISTAMP,ISMAJ,NSMAJ,ISMIN,NSMIN,ISCOO,NSCOO,        &
+                 ISOBS,NSOBS,ISRES,NSRES,ISCHK,NSCHK,ISVER,NSVER,ISEMOD,NSEMOD,  &
+                 LVANL,NFHRS,NREPTOT,LVRES,NLRES,IG1MIN,IG2MIN,IG3MIN,IG4MIN)
+
+    REWIND IUGRID
+    READ(IUGRID,IOSTAT=IREC)CGTPTRA
+    READ(IUGRID,IOSTAT=IREC)NJMIN
+    IF (IREC .NE. 0) THEN
+      CALL SENDMSG('OA','FLD NITRAV .NOT. IN GRID DEF FILE',1)
+      CSTATUS = 'ABORT'
+      GO TO 500
+    ENDIF
+
+    IREC = FSTINF(IUTRIAL,NITAR,NJTAR,NK,-1,'TARGET',-1,-1,-1,'C','LA')
+    IF (IREC .LT. 0) THEN
+      CALL SENDMSG('OA','FLDS LA,LO .NOT. IN TRL FLD FILE',1)
+      CSTATUS = 'ABORT'
+      GO TO 500
+    ENDIF
+    IER = FSTPRM(IREC,DATE,DEET,NPAS,NITAR,NJTAR,NK,NBITS,DTYP,IP1,   &
+                 IP2,IP3,CTYPV,CNOMTAR,CETKTAR,CGTPTAR,IG1TAR,IG2TAR, &
+                 IG3TAR,IG4TAR,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+
+    IF (NJTAR .NE. NJMIN) THEN
+      CALL SENDMSG ('OA','TARGET AND TRAVAIL NOT ON SAME LAT CIRCLES',1)
+      CSTATUS = 'ABORT'
+      GO TO 500
+    ENDIF
+
+    !_____ON PREND POUR ACQUIS QUE "TARGET" ET "TRAVAIL"
+    !     SONT DEFINIS AUX MEMES CERCLES DE LATITUDES.
+    IREC = FSTINF(IUTRIAL,NITRL,NJTRL,NK,-1,'TRIAL',-1,-1,-1,'C','LA')
+    IF (IREC .LT. 0) THEN
+      CALL SENDMSG('OA','FLDS LA,LO .NOT. IN TRL FLD FILE',1)
+      CSTATUS = 'ABORT'
+      GO TO 500
+    ENDIF
+
+    IER = FSTPRM(IREC,DATE,DEET,NPAS,NITRI,NJTRI,NK,NBITS,DTYP,IP1,   &
+                 IP2,IP3,CTYPV,CNOMTRI,CETKTRI,CGTPTRI,IG1TRI,IG2TRI, &
+                 IG3TRI,IG4TRI,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+
+    IF (CGTPTAR .EQ. 'B' .AND. NITAR .EQ. (NITRI-1)) NITAR = NITRI
+    KHEM = IG1TAR
+    IF (KHEM.EQ.0) THEN
+      ILATH = NJTAR/2
+    ELSE
+      ILATH = NJTAR
+    ENDIF
+
+    !_____RESERVE L'ESPACE NECESSAIRE POUR LES VARIABLES ET
+    !     CHAMPS DE TRAVAIL
+    allocate(TAR(NITAR*NJTAR*NKNIV*2))
+    allocate(TRV(N1MIN*N2MIN))
+    allocate(INTRV(NJTAR))
+    allocate(WRKL(2*NITAR))
+    allocate(WRKS(2*NITAR))
+
+    !_____VERIFIER SI LA GRILLE TARGET ET LA GRILLE TRAVAIL SONT COMPATIBLES
+    IF (CGTPTRA.NE.CGTPTAR) THEN
+      CALL SENDMSG('OA','GRILLE TRAVAIL ET GRILLE TARGET PAS COMPATIBLE',1)
+      CSTATUS = 'ABORT'
+      GO TO 500
+    ENDIF
+
+    !_____VERIFIER SI LA GRILLE TARGET ET LA GRILLE TRIAL SONT COMPATIBLES
+    IF (IG1TRI .EQ. 1) THEN   ! TRIAL NORD
+      IF (IG1TAR.EQ.1) THEN   ! TARGET NORD
+        INDTRL = 1
+        LATS   = NJTRL
+        LONS   = NITRL
+      ELSE
+        CALL SENDMSG('OA','GRILLE TRIAL ET GRILLE TARGET PAS COMPATIBLE',1)
+        CSTATUS = 'ABORT'
+        GO TO 500
+      ENDIF
+    ELSE IF(IG1TRI .EQ. 0) THEN   ! TRIAL GLOBAL
+      NJTRL2 = NJTRL/2
+      IF (IG1TAR .EQ. 0 ) THEN    ! TARGET GLOBAL
+        INDTRL = 1
+        LATS   = NJTRL
+        LONS   = NITRL
+      ELSE IF(IG1TAR.EQ.1) THEN ! TARGET NORD
+        INDTRL = NJTRL/2 + 1
+        LATS   = NJTRL/2
+        IF (CGTPTRA .EQ. 'B') LATS = (NJTRL-1)/2 + 1
+        LONS   = NITRL
+      ELSE IF(IG1TAR.EQ.2)THEN  ! TARGET SUD
+        INDTRL = 1
+        LATS   = NJTRL/2
+        IF (CGTPTRA .EQ. 'B') LATS = (NJTRL-1)/2 + 1
+        LONS   = NITRL
+      ENDIF
+    ELSE     ! GRILLE INCOMPATIBLE
+      CALL SENDMSG('OA','GRILLE TRIAL ET GRILLE TARGET PAS COMPATIBLE',1)
+      CSTATUS = 'ABORT'
+      GO TO 500
+    ENDIF
+
+    !_____LIRE LE VECTEUR NITRAV
+    READ(IUGRID,IOSTAT=IREC) INTRV
+
+    IF (QFILT) THEN
+      IREC = FSTINF(IUTRIAL,NI,NJ,NK,-1,' ',-1,-1,-1,'K','FA')
+      IF (IREC .LT. 0) THEN
+        CALL SENDMSG('OA','PARAM. FILTRE PAS DISP. EXEC SANS FILTRE',2)
+        QFILT = .FALSE.
+        GO TO 10
+      ENDIF
+      allocate(SFA(NI*NJ*NK))
+      IREC = FSTLIR(SFA,IUTRIAL,NI,NJ,NK,-1,' ',-1,-1,-1,'K','FA')
+      IREC = FSTINF(IUTRIAL,NI,NJ,NK,-1,' ',-1,-1,-1,'K','IE')
+      IF (IREC .LT. 0) THEN
+        CALL SENDMSG('OA','PARAMETRES DU FILTRE PAS DISPONIBLE = EXEC SANS FILTRE',2)
+        QFILT = .FALSE.
+        GO TO 10
+      ENDIF
+
+      allocate(ISIE(NI*NJ*NK))
+      IREC = FSTLIR(ISIE,IUTRIAL,NI,NJ,NK,-1,' ',-1,-1,-1,'K','IE')
+
+    ENDIF
+
+    IF(QFILT .OR. QPSPC) THEN
+      allocate(ICOA(ILATH),IW(ILATH),ISIA(ILATH),IRAD(ILATH), &
+               IWOCS(ILATH),IDUM1(ILATH),IDUM2(ILATH),IDUM3(ILATH))
+
+      NTRUNC = 2   !TRONCATRURE TRIANGULAIRE
+      CALL PREFIL(ILATH,NITAR,NTRUNC,KHEM,NKNIV,-1,           &
+                  ICOA,IW,ISIA,IRAD,IWOCS,IDUM1,IDUM2,IDUM3,  &
+                  IEPSI,ICOEF1,ICOEF2,IALP,IDALP,IWRK1,IWRK2, &
+                  LM,LA,ILRS,ILRA)
+
+      deallocate(ICOA,IW,ISIA,IRAD, &
+                 IWOCS,IDUM1,IDUM2,IDUM3)
+    ENDIF
+
+10  CONTINUE
+    CTYPV = 'R'
+    NPACK = -32
+    CALL PSRSGG(TAR,TRV,INTRV,WRKL,WRKS,SFA,ISIE,NITAR,NJTAR,     &
+                N1MIN*N2MIN,NLANL,CITANL,LVANL,ILATH,QFILT,NKNIV, &
+                DGRW,CETKANL,CGTPTAR,IG1TAR,IG2TAR,IG3TAR,IG4TAR, &
+                LIMLVHU,ISTAMP,NPACK,ISTAT,QPSPC,1,IUOMARES,CTYPV)
+    IF(ISTAT.EQ.0 ) THEN
+      CALL SENDMSG('OA','OAPSGG-PROBLEME CHAMP DE RESIDUS',1)
+      WRITE(6,*) ' **************************************** '
+      WRITE(6,*) ' OAPSGG - CHAMP DE RESIDUS NON DISPONIBLE '
+      WRITE(6,*) ' **************************************** '
+      CSTATUS = 'ABORT'
+      GO TO 500
+    ENDIF
+
+    !_____CHAMP D'ERREUR D' ANALYSE
+    CTYPV = 'E'
+    CALL PSRSGG(TAR,TRV,INTRV,WRKL,WRKS,SFA,ISIE,NITAR,NJTAR,       &
+                N1MIN*N2MIN,NLANL,CITANL,LVANL,ILATH,.FALSE.,NKNIV, &
+                DGRW,CETKANL,CGTPTAR,IG1TAR,IG2TAR,IG3TAR,IG4TAR,   &
+                LIMLVHU,ISTAMP,NPACK,ISTAT,.FALSE.,IUIFERAN,IUOMERRA,CTYPV)
+    deallocate(TRV)
+    deallocate(INTRV)
+    deallocate(WRKL)
+    deallocate(WRKS)
+
+    IF(ISTAT.EQ.0 ) THEN
+      CALL SENDMSG('OA','OAPSGG-PROBLEME CHAMP D ERREUR ANAL',2)
+      WRITE(6,*) ' ********************************************** '
+      WRITE(6,*) ' OAPSGG - CHAMP D ERREUR ANALYSE NON DISPONIBLE '
+      WRITE(6,*) ' ********************************************** '
+      ISTAT = 1
+    ENDIF
+
+    !_____FAIRE UNE LISTE DES ITEMS PRESENTS DANS LE FICHIER D'ENTREE
+    NC = 0
+    DO IT=1,sfcoa_ITEMS
+      IREC = FSTINF(IUOMARES,NI,NJ,NK,-1,' ',-1,-1,-1,' ',CITANL(IT))
+      IF (IREC .GE. 0) THEN
+        NC = NC + 1
+        CITMPRE(NC) = CITANL(IT)
+      ENDIF
+    end DO
+
+    IF (NC .EQ. 0) THEN
+      WRITE(6,601) CITANL
+      CSTATUS = 'ABORT'
+      CALL SENDMSG('OA','PROBLEMES AVEC FICHIER D ENTREE',1)
+      GO TO 500
+    ENDIF
+
+    LATE = NJTAR
+    LONE = NITAR
+    KHEM = IG1TAR
+    IF (KHEM .EQ. 0) THEN
+      NLATHE = LATE/2
+      NLATHS = LATS/2
+    ELSE
+      NLATHE = LATE
+      NLATHS = LATS
+    ENDIF
+
+    IF(.NOT.(LATE.EQ.LATS .AND. LONE.EQ.LONS)) THEN
+      allocate(F1IN(LATE*LONE*NKNIV))
+      allocate(F2IN(LATE*LONE*NKNIV))
+      allocate(F3OU(LATS*LONS*NKNIV))
+      allocate(F4OU(LATS*LONS*NKNIV))
+
+      IR = MIN((NLATHE*2*2-1)/2,(LONE-1)/2)
+
+      MXLATH = MAX(NLATHE,NLATHS)
+      MXLON  = MAX(LONE,LONS)
+
+      allocate(ICOA(MXLATH),IW(MXLATH),ISIA(MXLATH),IRAD(MXLATH), &
+               IWOCS(MXLATH),IDUM1(MXLATH),IDUM2(MXLATH),IDUM3(MXLATH))
+
+      CALL PREFIL(MXLATH,MXLON,NTRUNC,KHEM,NKNIV,IR,          &
+                  ICOA,IW,ISIA,IRAD,IWOCS,IDUM1,IDUM2,IDUM3,  &
+                  IEPSI,ICOEF1,ICOEF2,IALP,IDALP,IWRK1,IWRK2, &
+                  LM,LA,ILRS,ILRA)
+
+      CALL DOGGGG(F1IN,F2IN,F3OU,F4OU,                          &
+                  LONE,NLATHE,LATE,LONS,NLATHS,LATS,CITMPRE,NC, &
+                  NKNIV,NPACK,IUOMARES,IUOMARES,                &
+                  ICOA,IW,ISIA,IRAD,IWOCS,IDUM1,IDUM2,IDUM3,    &
+                  IEPSI,ICOEF1,ICOEF2,IALP,IDALP,IWRK1,IWRK2,   &
+                  LM,LA,ILRS,ILRA)
+
+      deallocate(ICOA,IW,ISIA,IRAD, &
+                 IWOCS,IDUM1,IDUM2,IDUM3)
+
+      deallocate(F1IN)
+      deallocate(F2IN)
+      deallocate(F3OU)
+      deallocate(F4OU)
+    ENDIF
+
+    deallocate(TAR)
+    allocate(TAR(LATS*LONS))
+    allocate(TRL(NITRL*NJTRL*4))
+    allocate(TRV2(LONS*4))
+    CALL PSANGG(TAR,TRL,LONS,LATS,NITRL,NJTRL,NLANL,        &
+                CITANL,LVANL,INDTRL,CETKANL,CGTPTAR,IG1TAR, &
+                IG2TAR,IG3TAR,IG4TAR,LIMLVHU,ISTAMP,NPACK,  &
+                TRV2,ISTAT,IUTRIAL,IUOMANAL,IUOMARES)
+    deallocate(TAR)
+    deallocate(TRL)
+    deallocate(TRV2)
+    IF (ISTAT .EQ. 0) THEN
+      CALL SENDMSG('OA','OAPSGG-PROBLEME CHAMP D ANALYSE',2)
+      WRITE(6,*) ' *************************************** '
+      WRITE(6,*) ' OAPSGG - CHAMP D ANALYSE NON DISPONIBLE '
+      WRITE(6,*) ' *************************************** '
+      CSTATUS = 'ABORT'
+      GO TO 500
+    ENDIF
+
+!_____FERMETURE DES FICHIERS
+500 CALL CLOSDA(IUOBRS)
+    CLOSE(IUIFRES)
+    CLOSE(IUIFERAN)
+    CLOSE(IUGRID)
+    IER = FSTFRM(IUOMANAL)
+    IER = FSTFRM(IUTRIAL)
+    IER = FSTFRM(IUOMARES)
+    IER = FSTFRM(IUOMERRA)
+
+    IF (CSTATUS .NE. 'OK') CALL ABORT
+601 FORMAT('0 AUCUN DES ITEMS SUIVANTS N EST PRESENT SUR LE FICHIER D ENTREE ', 12A4)
+
+  end subroutine sfcoa_oapsgg
+
+  !--------------------------------------------------------------------------
+  ! prefil (private)
+  !--------------------------------------------------------------------------
+  subroutine prefil(ILATH,ILG,NTRUNC,KHEM,NKNIV,NONDES,         &
+                    ICOA,IW,ISIA,IRAD,IWOCS,IDUM1,IDUM2,IDUM3,  &
+                    IEPSI,ICOEF1,ICOEF2,IALP,IDALP,IWRK1,IWRK2, &
+                    LM,LA,ILRS,ILRA)
+    !
+    !:Purpose: CALCULE LES DIMENSIONS DES CHAMPS DE TRAVAIL AINSI
+    !          QUE LES VARIABLES ET CONSTANTES QUI VONT SERVIR
+    !          A L'APPLICATION DU FILTRE
+    !
+    !          CALCULE LES DIMENSIONS DE TOUT LES CHAMPS DE TRAVAIL
+    !          NECESSAIRE A L'APPLICATION DU FILTRE SPECTRAL. CALCULE
+    !          AUSSI LES VARIABLES, CONSTANTES QUI VONT SERVIR A
+    !          L'APPLICATION DU FILTRE.
+    !
+    !AUTEUR   - C. THIBEAULT  JAN 86
+    !
+    !REVISION 001  P. SARRAZIN  M. VALIN   JUIN 86
+    !              CALCUL DES COEFFICIENTS SPECTRAUX A L'EXTERIEUR DES
+    !              NIVEAUX ET ITEMS.
+    !
+    implicit none
+
+    !Arguments:
+    integer, intent(in) :: ILG ! NOMBRE DE POINTS SUR CERCLE DE LATITUDE
+    integer, intent(in) :: KHEM ! HEMISPHERE, 1=N, 2=S
+    integer, intent(in) :: ILATH ! NOMBRE DE LATITUDE HEMISPHERIQUE
+    integer, intent(in) :: NTRUNC ! TRUNCATURE, 1=RHOMBOIDALE, 2=TRIANGULAIRE
+    integer, intent(in) :: NONDES ! NOMBRE D'ONDES POUR LA PROJECTION SPECTRALE (POUR NTRUNC=2 ON CALCULE IR SI NONDES = -1)
+    ! COMMON /RESPAC2/
+    real,    intent(out) :: ICOA(:) !
+    real,    intent(out) :: IW(:) !
+    real,    intent(out) :: ISIA(:) !
+    real,    intent(out) :: IRAD(:) !
+    real,    intent(out) :: IWOCS(:) !
+    real,    intent(out) :: IDUM1(:) !
+    real,    intent(out) :: IDUM2(:) !
+    real,    intent(out) :: IDUM3(:) !
+    real,    allocatable, intent(out) :: IEPSI(:) !
+    real,    allocatable, intent(out) :: ICOEF1(:) !
+    real,    allocatable, intent(out) :: ICOEF2(:) !
+    real,    allocatable, intent(out) :: IALP(:) !
+    real,    allocatable, intent(out) :: IDALP(:) !
+    real,    allocatable, intent(out) :: IWRK1(:) !
+    real,    allocatable, intent(out) :: IWRK2(:) !
+    integer, intent(out) :: LM !
+    integer, intent(out) :: LA !
+    integer, allocatable, intent(out) :: ILRS(:) !
+    integer, allocatable, intent(out) :: ILRA(:) !
+
+    !Locals:
+    INTEGER IR,NLATG,NKNIV
+    !INTEGER FACT,ISFA,ISIE,IFLD,IFLD2,ICLIP,IWRK
+    !COMMON /RESPAC/ IFLD,IFLD2,ICLIP,ISFA,ISIE,IWRK,FACT(1)
+    INTEGER LENALP
+
+    !COMMON /RESPAC2/ ICOA,IW,ISIA,IRAD,IWOCS,IDUM1,IDUM2,IDUM3,  &
+    !                 IEPSI,ICOEF1,ICOEF2,IALP,IDALP,IWRK1,IWRK2, &
+    !                 LM,LA,LENALP,ILRS,ILRA
+
+    CALL GAUSS(ILATH,ICOA,IW,ISIA,IRAD,IWOCS,IDUM1,IDUM2,IDUM3)
+
+    NLATG = ILATH*2
+
+    IF (NTRUNC.EQ.2 .AND. NONDES.EQ.-1) THEN
+      IR = MIN((NLATG*2-1)/2,(ILG-1)/2)
+    ELSE
+      IR = NONDES
+    ENDIF
+
+    LM = IR + 1
+    allocate(ILRS(LM),ILRA(LM))
+
+    CALL DIMCAL(ILRS,ILRA,LM,LA,IR,KHEM,NTRUNC)
+    WRITE (6,625) IR,NTRUNC,LA
+    LENALP = LA*2
+
+    allocate(IEPSI(LENALP),ICOEF1(2*LA*NKNIV),ICOEF2(2*LA*NKNIV), &
+             IALP(LENALP),IDALP(LENALP),IWRK1(ILG+1), &
+             IWRK2(MAX(2*(ILG+2),2*LA)))
+
+    CALL EPSIL2(IEPSI,ILRS,LM,KHEM)
+625 FORMAT (' FILTER CUTOFF AT IR',I4,' NTRUNC',I4,' LA',I9)
+
+  end subroutine prefil
+
+  !--------------------------------------------------------------------------
+  ! psrsgg (private)
+  !--------------------------------------------------------------------------
+  subroutine psrsgg(FLD,FLD2,NITRAV,WRKL,WRKS,FACTLV,IEXLV, &
+                    NITAR,NJTAR,N1N2MIN,NLANL,CITANL,LVANL, &
+                    ILATH,QFILT,NKNIV,DGRW,CETIK,CGTPTAR,   &
+                    IG1TAR,IG2TAR,IG3TAR,IG4TAR,LIMLVHU,    &
+                    ISTAMP,NPACK,ISTAT,QPSPC,IUNI,IUNO,CTYPVAR)
+    !
+    !:Purpose: RESIDUS ANALYSES SUR GRILLE GAUSSIENNE.
+    !          LIT LES CHAMPS DE RESIDUS PRODUIT PAR OAHOR
+    !          FAIT L'EXPANSION A UNE GRILLE GAUSSIENNE COMPLETE
+    !          SI NECESSAIRE. FAIT LA PROJECTION SPECTRALE DES CHAMPS
+    !          (QPSPEC = .T.). APPLIQUE UN FILTRE SPECTRAL (QFILT = .T.)
+    !          TRANSFORME LES RESIDUS DE U,V DE P.S. A LAT-LON.
+    !          ECRIT LES CHAMPS DE RESIDUS ANALYSES SUR LE FICHIER
+    !          DE SORTIE
+    !
+    !AUTEUR   - C. THIBEAULT  C. CHARETTE  - FEV 88
+    !
+    !REVISION 001 - C. THIBEAULT  MAI 91
+    !               CONVERSION AUX FICHIERS STANDARDS 1989
+    !REVISION 002 - B. BRASNETT APR 93
+    !               ADD DEWPOINT DEPRESSION ANALYSIS (SURFACE)
+    !         003 - B. BRASNETT MAR 09
+    !               ADD OPTION TO PROCESS FIELDS ON B GRID
+    implicit none
+
+    !Arguments:
+    integer, intent(in) :: IG1TAR ! PARAMETRES DE LA GRILLE "TARGET"
+    integer, intent(in) :: IG2TAR ! PARAMETRES DE LA GRILLE "TARGET"
+    integer, intent(in) :: IG3TAR ! PARAMETRES DE LA GRILLE "TARGET"
+    integer, intent(in) :: IG4TAR ! PARAMETRES DE LA GRILLE "TARGET"
+    integer, intent(in) :: ISTAMP ! DATE DE L'ANALYSE
+    integer, intent(in) :: IUNI ! NUMERO D'UNITE DU FICHIER DE RESIDUS SUR LA GRILLE DE TRAVAIL
+    integer, intent(in) :: IUNO ! NUMERO D'UNITE DU FICHIER DE RESIDUS SUR LA GRILLE "TARGET"
+    integer, intent(in) :: ILATH ! NOMBRE DE CERCLE DE LATITUDES DANS UN HEMISPHERE DE LA GRILLE "TARGET"
+    integer, intent(out) :: ISTAT !
+    integer, intent(in) :: LIMLVHU !
+    integer, intent(in) :: N1N2MIN !
+    integer, intent(in) :: NITAR !
+    integer, intent(in) :: NJTAR !
+    integer, intent(in) :: NKNIV ! NOMBRE DE NIVEAUX A PROCESSER DANS UN BLOC
+    integer, intent(in) :: NLANL ! NOMBRE DE NIVEAUX D'ANALYSE
+    integer, intent(in) :: NPACK ! FACTEUR DE COMPACTION
+    integer, intent(in) :: IEXLV(NLANL,ITEMS4) !
+    integer, intent(in) :: LVANL(NLANL) ! NIVEAUX D'ANALYSE EN MBALE
+    integer, intent(in) :: NITRAV(NJTAR) ! NOMBRE DE POINTS DE GRILLE PAR CERCLE DE LATITUDE DE LA GRILLE "TRAVAIL"
+    real,    intent(in) :: DGRW ! ORIENTATION DE LA GRILLE PS (SERT A LA ROTATION DU VENT)
+    real,    intent(out) :: FLD(NITAR*NJTAR,NKNIV,2) ! TABLEAU POUR LA GRILLE "TARGET"
+    real,    intent(out) :: FLD2(N1N2MIN) ! TABLEAU POUR LA GRILLE "TRAVAIL"
+    real,    intent(in)  :: FACTLV(NLANL,ITEMS4) !
+    real,    intent(out) :: WRKL(2*NITAR) ! CHAMP DE TRAVAIL POUR LA GRILLE DE "TRAVAIL" REDUITE
+    real,    intent(out) :: WRKS(2*NITAR) ! CHAMP DE TRAVAIL POUR LA GRILLE DE "TRAVAIL" REDUITE
+    logical, intent(in) :: QFILT ! INDICATEUR POUR FILTRE SPECTRAL
+    logical, intent(in) :: QPSPC ! INDICATEUR POUR PROJECTION SPECTRALE
+    character(len=12) :: CETIK ! ETIQUETTE DES ANALYSES
+    character(len=1)  :: CGTPTAR ! PARAMETRES DE LA GRILLE "TARGET"
+    character(len=4)  :: CITANL(sfcoa_ITEMS) ! NOM DES VARIABLES D'ANALYSE
+
+    !MODULES  -
+    !EXTERNAL CMPLTAR,DATMGP,GGFILN,SENDMSG,WXYTL2
+
+    !Locals:
+    INTEGER IHOUR,I,IER,IREC,IT,ITT,IVALID,KSYM
+    INTEGER LEVX,NPAS,K,K0,K2,KHEM,NLEVHU,NLEV
+    INTEGER IDAT(14)
+    character(len=4) :: CNOMX
+    character(len=1) :: CTYPVAR
+
+    KSYM = 1
+    KHEM = 0
+
+    IF (CITANL(ITEMZ).EQ.'PN' .OR. CITANL(ITEMT).EQ.'TS'   .OR. &
+        CITANL(ITEMT).EQ.'TM' .OR. CITANL(ITEMH).EQ.'SD'   .OR. &
+        CITANL(ITEMT).EQ.'UV' .OR. CITANL(ITEMT).EQ.'BIAS' .OR. &
+        CITANL(ITEMH).EQ.'PR' .OR. CITANL(ITEMT).EQ.'SSSA')  THEN
+      IDAT(14) = ISTAMP
+      CALL DATMGP(IDAT)
+    ENDIF
+
+    !_____CALCULER LE NOMBRE DE NIVEAUX DE LA VARIABLE D'HUMIDITE
+    NLEVHU = 0
+    DO K=1,NLANL
+      IF(LVANL(K).GE.LIMLVHU) NLEVHU = NLEVHU + 1
+    end DO
+
+    DO K0=1,NLANL,NKNIV
+      !_____FILTER WIND COMPONENTS SEPARATELY , ITEMS 1 AND 2
+      !     TRANSFORM GRID WINDS TO SPECTRAL VORTICITY AND DIVERGENCE FIELDS
+      !     SUCH THAT SPECTRAL TRUNCATION IS APPLIED TO VORTICITY AND
+      !     DIVERGENCE NOT DIRECTLY TO THE WIND COMPONENTS
+      !     THEN TRANSFORM BACK TO GRID WIND COMPONENTS
+      DO IT=1,ITEMS4
+        ITT = IT
+        IF (IT .GT. 1) ITT = ITT+1
+        IF (CITANL(ITT) .EQ. 'YY') CYCLE
+        IF (CITANL(ITT) .EQ. 'YY') CYCLE
+        REWIND IUNI
+25      CONTINUE
+        READ(IUNI,IOSTAT=IREC,END=27)CNOMX,LEVX
+        IF (.NOT.(LVANL(K0) .EQ. LEVX .AND. CITANL(ITT) .EQ. CNOMX)) THEN
+          READ(IUNI,IOSTAT=IREC,END=27)FLD2
+          GO TO 25
+        ENDIF
+27      CONTINUE
+        IF (IREC .NE. 0) THEN
+          ISTAT = 0
+          WRITE(6,*) ' PSRSGG-CHAMP DESIRE NON DISPONIBLE'
+          RETURN
+        ENDIF
+
+        !_________LECTURE DES RESIDUS SUR LA GRILLE TRAVAIL
+        READ(IUNI,IOSTAT=IREC,END=27)FLD2
+        NLEV = NLANL
+
+        CALL CMPLTAR(FLD2,N1N2MIN,NITRAV,NJTAR,FLD(1,1,1),NITAR,WRKL,WRKS,CGTPTAR)
+
+        IF (IT .EQ. 1) THEN
+          CALL CMPLTAR(FLD2,N1N2MIN,NITRAV,NJTAR,FLD(1,1,2),NITAR,WRKL,WRKS,CGTPTAR)
+
+          I = NITAR*NJTAR/2 + 1
+
+          !_____________NE PAS FAIRE DE ROTATION QUAND ON TRAITE
+          !             L'ERREUR D'ANALYSE
+          IF (CTYPVAR .NE.'E' ) then
+            IF (KHEM .EQ. 1) THEN       ! NORD
+              CALL WXYTL2(FLD(1,1,1),FLD(1,1,2),NJTAR,NITAR,DGRW,                     &
+                          360./REAL(NITAR))
+            ELSE IF(KHEM .EQ. 2) THEN   ! SUD
+              CALL WXYTL2(FLD(1,1,1),FLD(1,1,2),NJTAR,NITAR,                          &
+                          -DGRW+180.,-360./REAL(NITAR))
+            ELSE                        ! GLOBAL
+              CALL WXYTL2(FLD(I,1,1),FLD(I,1,2),NJTAR/2,NITAR,DGRW,                   &
+                          360./REAL(NITAR))
+              CALL WXYTL2(FLD(1,1,1),FLD(1,1,2),NJTAR/2,NITAR,                        &
+                          -DGRW+180.,-360./REAL(NITAR))
+            ENDIF
+          ENDIF
+        end IF
+
+        IF (QFILT .OR. QPSPC ) THEN
+          IF(KHEM .EQ. 0 ) KSYM = 0
+          CALL GGFILN(FLD(1,1,1),FLD(1,1,2),FACTLV(K0,IT),        &
+                      IEXLV(K0,IT),NITAR,ILATH,NJTAR,IG1TAR,KSYM, &
+                      ITT,QFILT,-1,2)
+        ENDIF
+
+        !_________ECRITURE DES RESIDUS SUR LA GRILLE TARGET
+        DO K=K0,MIN(NLEV,K0+NKNIV-1)
+          K2=K-K0+1
+          IF (CITANL(ITEMZ).EQ.'PN' .OR. CITANL(ITEMT).EQ.'TS'   .OR. &
+              CITANL(ITT)  .EQ.'TM' .OR. CITANL(ITT)  .EQ.'SD'   .OR. &
+              CITANL(ITT)  .EQ.'UV' .OR. CITANL(ITT)  .EQ.'BIAS' .OR. &
+              CITANL(ITT)  .EQ.'PR' .OR. CITANL(ITT)  .EQ.'SSSA')  THEN
+            IER = FSTECR(FLD(1,K2,1),FLD(1,K2,1),NPACK,IUNO,ISTAMP,0, &
+                         0,NITAR,NJTAR,1,0,0,IDAT(5),CTYPVAR,         &
+                         CITANL(ITT),CETIK,CGTPTAR,IG1TAR,IG2TAR,     &
+                         IG3TAR,IG4TAR,1,.TRUE.)
+          ELSE
+            IER = FSTECR(FLD(1,K2,1),FLD(1,K2,1),NPACK,IUNO,ISTAMP,  &
+                         IVALID,NPAS,NITAR,NJTAR,1,LVANL(K),IHOUR,0, &
+                         CTYPVAR,CITANL(ITT),CETIK,CGTPTAR,          &
+                         IG1TAR,IG2TAR,IG3TAR,IG4TAR,1,.TRUE.)
+          ENDIF
+
+          IF (IT .EQ. 1) THEN
+            IER = FSTECR(FLD(1,K2,2),FLD(1,K2,2),NPACK,IUNO,ISTAMP,  &
+                         IVALID,NPAS,NITAR,NJTAR,1,LVANL(K),IHOUR,0, &
+                         CTYPVAR,CITANL(ITEMV),CETIK,CGTPTAR,        &
+                         IG1TAR,IG2TAR,IG3TAR,IG4TAR,1,.TRUE.)
+          ENDIF
+
+        end DO
+      end DO
+    end DO
+
+625   FORMAT (' FILTER CUTOFF AT IR',I4,' NTRUNC',I4,' LA',I9)
+
+  end subroutine psrsgg
+
+  !--------------------------------------------------------------------------
+  ! cmpltar (private)
+  !--------------------------------------------------------------------------
+  subroutine cmpltar(TRAV,DIMTRAV,NITRAV,NJTAR,FIELD,NITAR,WORKL,WORKS,CGRTP)
+    !
+    !:Purpose: TO FILL THE ARRAY FIELD WITH THE FIELD OF
+    !          ANALYSED RESIDUALS. FOR THE CASE OF A REDUCED
+    !          GAUSSIAN GRID, THIS SUBROUTINE USES FOURIER
+    !          TRANSFORMS TO PRODUCE A COMPLETE THE 'FIELD'.
+    !
+    !AUTHOR   - B. BRASNETT
+    !
+    !REVISION 001 - C THIBEAULT FEV 88
+    !               DOCUMENTATION SELON LES NORMES
+    !               PARAMETRES DE CERTAINES BOUCLES
+    !         002 - B. BRASNETT MAR 09
+    !               ADD OPTION TO USE TYPE B GRID AS TARGET GRID
+    !
+    implicit none
+
+    !Arguments:
+    integer, intent(in) :: DIMTRAV ! DIMENSION OF VECTOR TRAV
+    integer, intent(in) :: NITAR ! NUMBER OF GRID POINTS PER LATITUDE CIRCLE OF FIELD
+    integer, intent(in) :: NJTAR! NUMBER OF GRID POINTS IN THE NORTH-SOUTH DIRECTION TRAV AND FIELD ARE ASSUMED TO HAVE THE SAME NUMBER OF NORTH-SOUTH GRID POINTS)
+    integer, intent(in) :: NITRAV(NJTAR) ! NUMBER OF GRID POINTS PER LATUTUDE CIRCLE OF FIELD TRAV
+    real,    intent(in) :: TRAV(DIMTRAV) ! VECTOR OF ANALYSED RESIDUALS TO BE PLACED INTO ARRAY FIELD
+    real,    intent(inout) :: FIELD(NITAR,NJTAR) ! ARRAY TO RECEIVE COMPLETE FIELD OF ANALYSED RESIDUALS
+    real,    intent(out) :: WORKL(2*NITAR) ! WORK ARRAY OF MINIMUM LENGTH NITAR+2
+    real,    intent(out) :: WORKS(2*NITAR) ! WORK ARRAY OF MINIMUM LENGTH NITAR+1
+    CHARACTER(len=1), intent(in) :: CGRTP !
+
+    !EXTERNAL FFT91A, MOVLEV
+
+    !Locals:
+    INTEGER INDEX,I,J,LWRBND,LENSAV
+
+    LENSAV = 2*NITAR
+    INDEX = 0
+
+    DO J=1,NJTAR
+      IF (NITRAV(J) .EQ. NITAR) THEN
+        DO I=1,NITAR
+          FIELD(I,J) = TRAV(INDEX + I)
+        end DO
+      ELSEIF (NITRAV(J) .EQ. (NITAR-1) .AND. CGRTP .EQ. 'B') THEN
+        DO I=1,NITAR-1
+          FIELD(I,J) = TRAV(INDEX + I)
+        end DO
+        FIELD(NITAR,J) = FIELD(1,J)
+      ELSEIF (NITRAV(J) .EQ. 1 .AND. CGRTP .EQ. 'B') THEN
+        DO I=1,NITAR
+          FIELD(I,J) = TRAV(INDEX + 1)
+        end DO
+      ELSE
+        CALL MOVLEV(TRAV(INDEX + 1), WORKL, NITRAV(J))
+        CALL sfcoa_FFT91A(WORKL, WORKS, 1, NITRAV(J), -1)
+        LWRBND = NITRAV(J)  + 3
+        DO I = LWRBND, NITAR+2
+          WORKL(I) = 0.
+        end DO
+        IF (CGRTP .EQ. 'B') THEN
+          WORKL(NITAR+1) = 0.
+          CALL sfcoa_FFT91A(WORKL, WORKS, 1, NITAR-1, +1)
+          CALL MOVLEV(WORKL, FIELD(1,J), NITAR-1)
+          FIELD(NITAR,J) = FIELD(1,J)
+        ELSE
+          CALL sfcoa_FFT91A(WORKL, WORKS, 1, NITAR, +1)
+          CALL MOVLEV(WORKL, FIELD(1,J), NITAR)
+        ENDIF
+      ENDIF
+      INDEX = INDEX + NITRAV(J)
+    end DO
+
+  end subroutine cmpltar
+
+  !--------------------------------------------------------------------------
+  ! wxytl2 (private)
+  !--------------------------------------------------------------------------
+  subroutine wxytl2(U,V,NJ,NI,DGRW,DELTA)
+    !
+    !:Purpose: CONVERT WINDS FROM POLAR STEREOGRAPHIC GRID COMPONENTS
+    !          TO NORTH-SOUTH, EAST-WEST COMPONENTS WHERE BOTH INPUT
+    !          AND OUTPUT WINDS ARE ON A GAUSSIAN GRID.
+    !
+    !AUTHOR   - D.W. SHANTZ
+    !
+    !REVISION 001 - C. THIBEAULT  MAI 91
+    !               DOCUMENTATION
+    !
+    implicit none
+
+    !Arguments:
+    integer, intent(in) :: NI ! DIMENSION DE U ET V
+    integer, intent(in) :: NJ ! DIMENSION DE U ET V
+    real,    intent(in) :: DELTA ! ORIENTATION DE LA GRILLE P.S.
+    real,    intent(in) :: DGRW ! INTERVAL DES NI LONGITUDES (360 / NI)
+    real,    intent(inout) :: U(NI,NJ) ! WINDS COMPONENTS -  IN,  POLAR STEREOGRAPHIC GRID OUT, GAUSSIAN GRID
+    real,    intent(inout) :: V(NI,NJ) ! WINDS COMPONENTS -  IN,  POLAR STEREOGRAPHIC GRID OUT, GAUSSIAN GRID
+
+    !Constants:
+    real, parameter :: DGTORD = ACOS(-1.) / 180.
+
+    !Locals:
+    INTEGER I,J
+    REAL    COSLON,DEL,DGR,RLONG,SINLON,UT,VT
+
+    DGR    = DGRW*DGTORD
+    DEL    = DELTA*DGTORD
+
+    DO I=1,NI
+      RLONG = DEL*real(I-1)+DGR
+      COSLON = COS(RLONG)
+      SINLON = SIN(RLONG)
+
+      DO J=1,NJ
+        UT = -U(I,J)*SINLON + V(I,J)*COSLON
+        VT = -U(I,J)*COSLON - V(I,J)*SINLON
+        U(I,J) = UT
+        V(I,J) = VT
+      end DO
+    end DO
+
+  end subroutine wxytl2
+
+  !--------------------------------------------------------------------------
+  ! dogggg (private)
+  !--------------------------------------------------------------------------
+  subroutine dogggg(FLD1,FLD2,FLD3,FLD4,LONE,NLATHE,LATE,       &
+                    LONS,NLATHS,LATS,CITMPRE,NITEMS,NKNIV,      &
+                    NPACK,IUNI,IUNO,                            &
+                    ICOA,IW,ISIA,IRAD,IWOCS,IDUM1,IDUM2,IDUM3,  &
+                    IEPSI,ICOEF1,ICOEF2,IALP,IDALP,IWRK1,IWRK2, &
+                    LM,LA,ILRS,ILRA)
+    !
+    !:Purpose: LECTURE DES CHAMPS. PROJECTION SPECTRALE ET
+    !          REECRITURE DES CHAMPS SUR LA GRILLE DE SORTIE
+    !
+    !AUTEUR   - C. THIBEAULT  C. CHARETTE  - JAN 91
+    !
+    !REVISION 001 - C. THIBEAULT  AOU 91
+    !               CONVERSION AUX  FICHIERS STANDARDS 89
+    !
+    implicit none
+
+    !Arguments:
+    integer, intent(in) :: IUNI ! NUMERO D'UNITE POUR FICHIER D'ENTREE
+    integer, intent(in) :: IUNO ! NUMERO D'UNITE POUR FICHIER DE SORTIE
+    integer, intent(in) :: LATE ! NOMBRE DE LATITUDES LU DU FICHIER
+    integer, intent(in) :: LATS ! NOMBRE DE LATITUDES LU DU FICHIER
+    integer, intent(in) :: LONE ! NOMBRE DE POINTS SUR CERCLE DE LATITUDE
+    integer, intent(in) :: LONS ! NOMBRE DE POINTS SUR CERCLE DE LATITUDE
+    integer, intent(in) :: NITEMS ! NOMBRE D'ITEMS
+    integer, intent(in) :: NLATHE ! NOMBRE DE LATITUDES DANS UNE HEMISPHERE
+    integer, intent(in) :: NLATHS ! NOMBRE DE LATITUDES DANS UNE HEMISPHERE
+    integer, intent(in) :: NKNIV ! NOMBRE DE NIVEAUX
+    integer, intent(in) :: NPACK ! FACTEUR DE COMPACTION
+    real,    intent(out) :: FLD1(LONE*LATE,NKNIV) ! CHAMPS D'ENTREE
+    real,    intent(out) :: FLD2(LONE*LATE,NKNIV) ! CHAMPS D'ENTREE
+    real,    intent(out) :: FLD3(LONS*LATS,NKNIV) ! CHAMPS DE SORTIE
+    real,    intent(out) :: FLD4(LONS*LATS,NKNIV) ! CHAMPS DE SORTIE
+    character(len=4) :: CITMPRE(NITEMS) ! NOM DES ITEMS QUI PEUVENT ETRE TRAITES
+    ! COMMON /RESPAC2/
+    real,    intent(out) :: ICOA(:) !
+    real,    intent(out) :: IW(:) !
+    real,    intent(out) :: ISIA(:) !
+    real,    intent(out) :: IRAD(:) !
+    real,    intent(out) :: IWOCS(:) !
+    real,    intent(out) :: IDUM1(:) !
+    real,    intent(out) :: IDUM2(:) !
+    real,    intent(out) :: IDUM3(:) !
+    real,    intent(in) :: IEPSI(:) !
+    real,    intent(out) :: ICOEF1(:) !
+    real,    intent(out) :: ICOEF2(:) !
+    real,    intent(out) :: IALP(:) !
+    real,    intent(out) :: IDALP(:) !
+    real,    intent(in) :: IWRK1(:) !
+    real,    intent(in) :: IWRK2(:) !
+    integer, intent(in) :: LM !
+    integer, intent(in) :: LA !
+    integer, intent(in) :: ILRS(:) !
+    integer, intent(in) :: ILRA(:) !
+
+    !EXTERNAL GGGGN
+
+    !Locals:
+    INTEGER DATE,DEET,NLANL
+    INTEGER DLTF,DTYP,EXT1,EXT2,EXT3,LNG,NBITS,SWA,UBC
+    INTEGER IER,IG1,IG2,IG3,IG4,IP1,IP2,IP3
+    INTEGER IREC,IRR,IT,KSYM
+    INTEGER K,K0,K2,KHEM
+    INTEGER N,NI,NJ,NK,NPAS
+    INTEGER LVANL(MAXLEV)
+    character(len=12) :: CETIK
+    character(len=1) :: CGRTYP,CTYPV
+    character(len=4) :: CNOMV
+
+    KSYM = 1
+
+    DO IT=1, NITEMS
+      IF (CITMPRE(IT) .EQ. 'VV') cycle
+      IREC = FSTINF(IUNI,NI,NJ,NK,-1,' ',-1,-1,-1,' ',CITMPRE(IT))
+
+      !_______TROUVE LA LISTE DE NIVEAUX POUR UN ITEM
+      IER = FSTINL(IUNI,NI,NJ,NK,-1,' ',-1,-1,-1,' ',CITMPRE(IT), &
+                   LVANL,NLANL,MAXLEV)
+      DO N=1,NLANL
+        IER = FSTPRM(LVANL(N),DATE,DEET,NPAS,NI,NJ,NK,NBITS,DTYP,IP1, &
+                     IP2,IP3,CTYPV,CNOMV,CETIK,CGRTYP,IG1,IG2,IG3,    &
+                      IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+        LVANL(N) = IP1
+      end DO
+
+      DO K0=1,NLANL,NKNIV
+
+        !_________LECTURE DES CHAMPS
+        DO K=K0,MIN(NLANL,K0+NKNIV-1)
+          K2 = K-K0+1
+          IRR = FSTLIR(FLD1(1,K2),IUNI,NI,NJ,NK,-1,CETIK,LVANL(K), &
+                       IP2,-1,CTYPV,CITMPRE(IT))
+
+          IF (CITMPRE(IT) .EQ. 'UU') THEN
+            IRR = FSTLIR(FLD2(1,K2),IUNI,NI,NJ,NK,-1,CETIK, &
+                         LVANL(K),IP2,-1,CTYPV,'VV')
+          ENDIF
+        end DO
+
+        KHEM = IG1
+        IF(KHEM .EQ. 0 ) KSYM = 0
+        CALL GGGGN(FLD1,FLD2,FLD3,FLD4,LONE, &
+                   NLATHE,LATE,LONS,NLATHS,LATS,KHEM,KSYM,IT,    &
+                   MIN(NKNIV,NLANL+1-K0),citmpre,                &
+                   ICOA,IW,ISIA,IRAD,IWOCS,IDUM1,IDUM2,IDUM3,    &
+                   IEPSI,ICOEF1,ICOEF2,IALP,IDALP,IWRK1,IWRK2,   &
+                   LM,LA,ILRS,ILRA)
+
+        !_________ECRITURE DES CHAMPS
+        DO K=K0,MIN(NLANL,K0+NKNIV-1)
+          K2 = K-K0+1
+          IER = FSTECR(FLD3(1,K2),FLD3(1,K2),NPACK,IUNO,DATE,  &
+                       DEET,NPAS,LONS,LATS,1,LVANL(K),IP2,IP3, &
+                       CTYPV,CITMPRE(IT),CETIK,CGRTYP,         &
+                       IG1,IG2,IG3,IG4,1,.TRUE.)
+
+          IF (CITMPRE(IT) .EQ. 'UU') THEN
+            IER=FSTECR(FLD4(1,K2),FLD4(1,K2),NPACK,IUNO,DATE,  &
+                       DEET,NPAS,LONS,LATS,1,LVANL(K),IP2,IP3, &
+                       CTYPV,CITMPRE(IT+1),CETIK,CGRTYP,       &
+                       IG1,IG2,IG3,IG4,1,.TRUE.)
+          ENDIF
+        end DO
+      end DO
+    end DO
+
+  end subroutine dogggg
+
+  !--------------------------------------------------------------------------
+  ! ggggn (private)
+  !--------------------------------------------------------------------------
+  subroutine ggggn(FLD1,FLD2,FLD3,FLD4,LONE,NLATHE,LATE,        &
+                   LONS,NLATHS,LATS,KHEM,KSYM,IT,NKNIV,CITMPRE, &
+                   ICOA,IW,ISIA,IRAD,IWOCS,IDUM1,IDUM2,IDUM3,   &
+                   IEPSI,ICOEF1,ICOEF2,IALP,IDALP,IWRK1,IWRK2,  &
+                   LM,LA,ILRS,ILRA)
+    !
+    !:Purpose: ANALYSE SPECTRALE DES CHAMPS D'ENTREE
+    !
+    !AUTEUR   - C. THIBEAULT  C. CHARETTE  JAN 91
+    !              FAIT A PARTIR DU CODE DE GGFILN
+    !
+    !REVISION 1.  B. BRASNETT MAY 1997
+    !             TEST FOR U COMPONENT OF WIND EXPLICITLY RATHER THAN ITEM 1
+    !
+    !NOTES    - DANS LE CAS DE U, V LA TRANSFORMATION SE FAIT D'ABORD
+    !           A Q, D. CE SONT Q ET D QUI SONT FILTRES SPECTRALEMENT.
+    !
+    implicit none
+
+    !Arguments:
+    integer, intent(in) :: IT ! ITEM
+    integer, intent(in) :: LATE ! NOMBRE DE LATITUDES LU DU FICHIER
+    integer, intent(in) :: LATS ! NOMBRE DE LATITUDES LU DU FICHIER
+    integer, intent(in) :: LONE ! NOMBRE DE POINTS SUR CERCLE DE LATITUDE
+    integer, intent(in) :: LONS ! NOMBRE DE POINTS SUR CERCLE DE LATITUDE
+    integer, intent(in) :: NLATHE ! NOMBRE DE LATITUDES DANS UNE HEMISPHERE
+    integer, intent(in) :: NLATHS ! NOMBRE DE LATITUDES DANS UNE HEMISPHERE
+    integer, intent(in) :: KHEM ! HEMISPHERE, 1=N, 2=S, 0=G
+    integer, intent(in) :: KSYM ! SYMETRIE, +1=SYMETRIQUE, -1=ANTISYMETRIQUE
+    integer, intent(in) :: NKNIV ! NOMBRE DE NIVEAUX A PROCESSER
+    real,    intent(inout) :: FLD1(LONE*LATE,NKNIV) ! CHAMPS D'ENTREE
+    real,    intent(inout) :: FLD2(LONE*LATE,NKNIV) ! CHAMPS D'ENTREE
+    real,    intent(inout) :: FLD3(LONS*LATS,NKNIV) ! CHAMPS DE SORTIE
+    real,    intent(inout) :: FLD4(LONS*LATS,NKNIV) ! CHAMPS DE SORTIE
+    character(len=4), intent(in) :: CITMPRE(IT) !
+    ! COMMON /RESPAC2/
+    real,    intent(out) :: ICOA(:) !
+    real,    intent(out) :: IW(:) !
+    real,    intent(out) :: ISIA(:) !
+    real,    intent(out) :: IRAD(:) !
+    real,    intent(out) :: IWOCS(:) !
+    real,    intent(out) :: IDUM1(:) !
+    real,    intent(out) :: IDUM2(:) !
+    real,    intent(out) :: IDUM3(:) !
+    real,    intent(in) :: IEPSI(:) !
+    real,    intent(out) :: ICOEF1(:) !
+    real,    intent(out) :: ICOEF2(:) !
+    real,    intent(out) :: IALP(:) !
+    real,    intent(out) :: IDALP(:) !
+    real,    intent(in) :: IWRK1(:) !
+    real,    intent(in) :: IWRK2(:) !
+    integer, intent(in) :: LM !
+    integer, intent(in) :: LA !
+    integer, intent(in) :: ILRS(:) !
+    integer, intent(in) :: ILRA(:) !
+
+    !Locals:
+    real, allocatable :: WRKA(:),WRKB(:),WRKC(:)
+
+    allocate(WRKA(LONE+2))
+    allocate(WRKB(LONE+2))
+    allocate(WRKC(LONE+2))
+
+    !_____COMPOSANTES DES VENTS
+    IF (CITMPRE(IT) .EQ. 'UU') THEN
+      CALL GAUSS(NLATHE,ICOA,IW,ISIA,IRAD,IWOCS,IDUM1,IDUM2,IDUM3)
+
+      CALL GWAQDN(ICOEF1,ICOEF2,ILRA,ILRS,  &
+                  LM,FLD1,FLD2,LONE,NLATHE, &
+                  ICOA,ISIA,IWOCS,KHEM,     &
+                  IALP,IDALP,IEPSI,ILRS,    &
+                  LA,WRKA,WRKB,WRKC,IWRK1,IWRK2,1.0,LATE,NKNIV)
+
+      CALL GAUSS(NLATHS,ICOA,IW,ISIA,IRAD, &
+                 IWOCS,IDUM1,IDUM2,IDUM3)
+
+      CALL QDAGWN(FLD3,FLD4,LONS,NLATHS,ICOEF1,ICOEF2, &
+                  ILRA,ILRS,LM,ICOA,ISIA,KHEM,         &
+                  IALP,IDALP,IEPSI,ILRS,               &
+                  LA,IWRK1,IWRK2,WRKA,WRKB,WRKC,1.0,LATS,NKNIV)
+
+    ELSE
+      !_____SCALAIRES
+      CALL GAUSS(NLATHE,ICOA,IW,ISIA,IRAD,IWOCS,IDUM1,IDUM2,IDUM3)
+
+      CALL GGASPN(ICOEF1,ILRS,LM,KSYM,FLD1,LONE,NLATHE, &
+                  ICOA,IW,KHEM,IALP,IEPSI,              &
+                  ILRS,LA,IWRK1,IWRK2,WRKA,LATE,NKNIV)
+
+      CALL GAUSS(NLATHS,ICOA,IW,ISIA,IRAD,IWOCS,IDUM1,IDUM2,IDUM3)
+
+      CALL SPAGGN(FLD3,LONS,NLATHS,ICOA,KHEM,ICOEF1, &
+                  ILRS,LM,KSYM,IALP,IEPSI,           &
+                  ILRS,LA,IWRK1,IWRK2,WRKA,LATS,NKNIV)
+    ENDIF
+
+    deallocate(WRKA)
+    deallocate(WRKB)
+    deallocate(WRKC)
+
+  end subroutine ggggn
+
+  !--------------------------------------------------------------------------
+  ! psangg (private)
+  !--------------------------------------------------------------------------
+  subroutine psangg(FLD,FLD2,NITAR,NJTAR,NITRL,NJTRL,    &
+                    NLANL,CITANL,LVANL,INDTRL,CETKANL,   &
+                    CGTPTAR,IG1TAR,IG2TAR,IG3TAR,IG4TAR, &
+                    LIMLVHU,ISTAMP,NPACK,WRK,ISTAT,      &
+                    IUTRIAL,IUOMANAL,IUOMARES)
+    !
+    !:Purpose: ANALYSES SUR GRILLE GAUSSIENNE.
+    !          PRODUIRE LES ANALYSES SUR LA GRILLE GAUSSIENNE "TARGET".
+    !          LIT LES CHAMPS D'ESSAI
+    !          LIT LES RESIDUS ANALYSES ET LES ADDITIONNENT AU
+    !          CHAMP D'ESSAI POUR PRODUIRE LES CHAMPS ANALYSES. DES
+    !          LIMITES SONT IMPOSEES SUR LES VALEURS DES ANALYSES DE T-TD.
+    !          (APPEL A BOUNDS)
+    !
+    !AUTEUR   - C. THIBEAULT  C. CHARETTE  - JAN 86
+    !
+    !REVISION 001 - C. THIBEAULT  MAI 91
+    !               CONVERSION AUX FICHIERS STANDARDS 1989
+    !
+    !REVISION 002 - J. HALLE MARS 92
+    !               CHAMPS DE TRAVAIL ADDITIONNELS PASSES EN ARGUMENTS.
+    !               NECESSAIRES A PSANGG POUR L'UTILISATION DES FONCTIONS
+    !               THERMODYNAMIQUES DU MODELE. ES ANALYSE AU-DESSUS DE
+    !               LIMLVHU. RESIDUS DE ES AUSSI CALCULES
+    !               AU-DESSUS DE LIMLVHU.
+    !
+    !REVISION 003 - J. HALLE JANVIER 93
+    !               DONNEES HUMSAT.
+    !
+    !REVISION 004 - J. HALLE  MAR 93
+    !               TRANSFORMATIONS DE LA VARIABLE D'HUMIDITE.
+    !               SATURATION PAR RAPPORT A L'EAU AU LIEU DE LA GLACE
+    !               QUAND LA TEMPERATURE EST SOUS ZERO DEGRES CELSIUS.
+    !
+    !REVISION 005 - J. HALLE  MAR 93
+    !               MODIFIER LE TRAITEMENT DE L'HUMIDITE AU-DESSUS DE
+    !               300MB, SELON UNE METHODE DEVELOPPEE PAR CLAUDE GIRARD.
+    !
+    !REVISION 006 - B. BRASNETT APR 93
+    !               ADD A SURFACE DEWPOINT DEPRESSION ANALYSIS
+    !
+    implicit none
+
+    !Arguments:
+    integer, intent(in) :: IG1TAR ! PARAMETRES DE LA GRILLE "TARGET"
+    integer, intent(in) :: IG2TAR ! PARAMETRES DE LA GRILLE "TARGET"
+    integer, intent(in) :: IG3TAR ! PARAMETRES DE LA GRILLE "TARGET"
+    integer, intent(in) :: IG4TAR ! PARAMETRES DE LA GRILLE "TARGET"
+    integer, intent(in) :: INDTRL ! INDEX DANS LE CHAMP D'ESSAI QUI CORRESPOND A LA GRILLE "TARGET".
+    integer, intent(in) :: ISTAMP ! DATE DES ANALYSES
+    integer, intent(in) :: LIMLVHU ! NIVEAU SUPERIEUR POUR LES ANALYSES DE T-TD EN MB
+    integer, intent(in) :: NITRL ! DIMENSIONS DE LA GRILLE "TRIAL"
+    integer, intent(in) :: NJTRL ! DIMENSIONS DE LA GRILLE "TRIAL"
+    integer, intent(in) :: NLANL !
+    integer, intent(inout) :: NPACK !
+    integer, intent(out) :: ISTAT ! INDICATEUR D'ERREUR
+    integer, intent(in) :: NITAR ! DIMENSIONS DE LA GRILLE "TARGET"
+    integer, intent(in) :: NJTAR ! DIMENSIONS DE LA GRILLE "TARGET"
+    integer, intent(in) :: LVANL(NLANL) ! NIVEAUX D'ANALYSE EN MB
+    real,    intent(out) :: FLD(NITAR,NJTAR) ! TABLEAU POUR LA GRILLE "TARGET"
+    real,    intent(out) :: FLD2(NITRL,NJTRL,4) ! TABLEAU POUR LA GRILLE "TRIAL"
+    real,    intent(out) :: WRK(NITAR,4) ! TABLEAU DE TRAVAIL
+    character(len=12), intent(in) :: CETKANL ! ETIQUETTE DES CHAMPS ANALYSES
+    character(len=1),  intent(in) :: CGTPTAR ! PARAMETRES DE LA GRILLE "TARGET"
+    character(len=4),  intent(in) :: CITANL(sfcoa_ITEMS) ! NOM DES VARIABLES ANALYSEES
+    integer, intent(in) :: IUTRIAL
+    integer, intent(in) :: IUOMANAL
+    integer, intent(in) :: IUOMARES
+
+    !EXTERNAL DATMGP,MFOEW
+
+    !Locals:
+    INTEGER DLTF,DTYP,EXT1,EXT2,EXT3,LNG,NBITS,SWA,UBC
+    INTEGER IGX2,IGX3,IGX4,IHOUR,ILG,ITIME
+    INTEGER I,IER,IREC,IREC1,IRR,IRV,IT,ITT,IVALID,IXX2,J
+    INTEGER LEVX,NIX,NJX,NK2,NKX,NLAT,NPAS,KHEM,KSYM,K0
+    INTEGER IDAT(14)
+    INTEGER  MODP
+    real :: PRS1, PRS2
+    LOGICAL  SWTT, SWPH
+    character(len=12) :: CETIKET
+    character(len=4) :: CNOMX
+    character(len=1) :: CGRTYP,CTYPVAR
+
+    KSYM = 1
+    MODP = 0
+    SWTT = .TRUE.
+    SWPH = .FALSE.
+    DO IT=1, 14
+      IDAT(IT) = 0
+    end DO
+
+    IF (CITANL(ITEMZ).EQ.'PN' .OR. CITANL(ITEMT).EQ.'TS'   .OR. &
+        CITANL(ITEMT).EQ.'TM' .OR.                              &
+        CITANL(ITEMT).EQ.'UV' .OR. CITANL(ITEMT).EQ.'BIAS' .OR. &
+        CITANL(ITEMH).EQ.'PR' .OR. CITANL(ITEMT).EQ.'SSSA') THEN
+      IDAT(14) = ISTAMP
+      CALL DATMGP(IDAT)
+    ENDIF
+
+    DO  K0=1,NLANL
+      DO IT=1, ITEMS4
+        ITT = IT
+        IF (IT .GT. 1) ITT = ITT+1
+        IF(CITANL(ITT) .EQ. 'YY' ) cycle
+
+        !___BYPASS DES CALCULS D'HUMIDITE AU-DESSUS DE LIMLVHU
+        IF (.NOT. (CITANL(ITEMZ) .EQ. 'PN'   .OR.              &
+                   CITANL(ITEMT) .EQ. 'TS'   .OR.              &
+                   CITANL(ITEMT) .EQ. 'TM'   .OR.              &
+                   CITANL(ITEMT) .EQ. 'BIAS' .OR.              &
+                   CITANL(ITEMT) .EQ. 'SSSA' .OR.              &
+                   CITANL(ITEMH) .EQ. 'PR') .AND. ITT.EQ.ITEMH &
+              .AND. LVANL(K0).LT.LIMLVHU) cycle
+
+        IF (CITANL(ITEMZ).EQ.'PN' .OR. CITANL(ITEMT).EQ.'TS'   .OR. &
+            CITANL(ITT)  .EQ.'TM' .OR. CITANL(ITT)  .EQ.'SD'   .OR. &
+            CITANL(ITT)  .EQ.'UV' .OR. CITANL(ITT)  .EQ.'BIAS' .OR. &
+            CITANL(ITT)  .EQ.'PR' .OR. CITANL(ITT)  .EQ.'SSSA') THEN
+          IREC  = FSTINF(IUTRIAL,NIX,NJX,NKX,-1,' ',-1,-1,-1,' ',CITANL(ITT))
+          IREC1 = FSTINF(IUOMARES,NIX,NJX,NKX,-1,' ',-1,-1,-1,' ',CITANL(ITT))
+        ELSE
+          IREC  = FSTINF(IUTRIAL,NIX,NJX,NKX,-1,' ',LVANL(K0),-1,-1,' ',CITANL(ITT))
+          IREC1 = FSTINF(IUOMARES,NIX,NJX,NKX,-1,' ',LVANL(K0),-1,-1,' ',CITANL(ITT))
+        ENDIF
+
+        IF (IREC .LT. 0  .OR.  IREC1 .LT. 0) THEN
+          ISTAT = 0
+          CALL SENDMSG('OA','PSANGG-CHAMP DESIRE NON DISPONIBLE',1)
+          ISTAT = 0
+          RETURN
+        ENDIF
+
+        IER = FSTPRM(IREC,ITIME,IVALID,NPAS,ILG,NLAT,NKX,NBITS,DTYP, &
+                     LEVX,IHOUR,IXX2,CTYPVAR,CNOMX,CETIKET,CGRTYP,   &
+                     KHEM,IGX2,IGX3,IGX4,SWA,LNG,DLTF,UBC,EXT1,EXT2, &
+                     EXT3)
+
+        !_________LECTURE DES CHAMPS D'ESSAI (TRIAL)
+        IRR = FSTLIR(FLD2(1,1,1),IUTRIAL,NIX,NJX,NKX,-1,CETIKET,LVANL(K0), &
+                     IHOUR,-1,CTYPVAR,CITANL(ITT))
+
+        IF (IT .EQ. 1) THEN
+          IRV = FSTLIR(FLD2(1,1,2),IUTRIAL,NIX,NJX,NKX,-1,CETIKET, &
+                       LVANL(K0),IHOUR,-1,CTYPVAR,CITANL(ITEMV))
+        ENDIF
+        WRITE(6,*)' PSANGG-IRR ',IRR
+
+        !_________LECTURE DES CHAMPS TARGET
+        IF (CITANL(ITEMZ).EQ.'PN' .OR. CITANL(ITEMT).EQ.'TS'   .OR. &
+            CITANL(ITT)  .EQ.'TM' .OR. CITANL(ITT)  .EQ.'SD'   .OR. &
+            CITANL(ITT)  .EQ.'UV' .OR. CITANL(ITT)  .EQ.'BIAS' .OR. &
+            CITANL(ITT)  .EQ.'PR' .OR. CITANL(ITT)  .EQ.'SSSA') THEN
+          IREC = FSTLIR(FLD(1,1),IUOMARES,NIX,NJX,NK2,-1,' ',-1, &
+                        -1,-1,'R',CITANL(ITT))
+        ELSE
+          IREC = FSTLIR(FLD(1,1),IUOMARES,NIX,NJX,NK2,-1,' ',LVANL(K0), &
+                        -1,-1,'R',CITANL(ITT))
+        ENDIF
+
+        DO I=1,NITAR
+          DO J=1,NJTAR
+            FLD(I,J) = FLD(I,J) + FLD2(I,J+INDTRL-1,1)
+          end DO
+        end DO
+
+        !_________ECRITURE DES ANALYSES
+        IF (CITANL(ITT).EQ.'ES' .AND. LVANL(K0).GE.LIMLVHU) then
+          CALL BOUNDS(FLD(1,1),0.0,30.0,NITAR*NJTAR)
+        end IF
+
+        IF (CITANL(ITEMZ).EQ.'PN' .OR. CITANL(ITEMT).EQ.'TS'   .OR. &
+            CITANL(ITT)  .EQ.'TM' .OR. CITANL(ITT)  .EQ.'SD'   .OR. &
+            CITANL(ITT)  .EQ.'UV' .OR. CITANL(ITT)  .EQ.'BIAS' .OR. &
+            CITANL(ITT)  .EQ.'PR' .OR. CITANL(ITT)  .EQ.'SSSA') THEN
+          IF (CITANL(ITT) .EQ. 'SD') THEN
+            DO I=1,NITAR
+              DO J=1,NJTAR
+                FLD(I,J) = MAX(0.0,FLD(I,J))
+              end DO
+            end DO
+            NPACK = -1*NBITS
+          ENDIF
+
+          IER = FSTECR(FLD(1,1),FLD(1,1),NPACK,IUOMANAL,ISTAMP,0, &
+                       0,NITAR,NJTAR,1,0,0,IDAT(5),'A',           &
+                       CITANL(ITT),CETKANL,CGTPTAR,IG1TAR,IG2TAR, &
+                       IG3TAR,IG4TAR,1,.TRUE.)
+        ELSE
+          IER = FSTECR(FLD(1,1),FLD(1,1),NPACK,IUOMANAL,ISTAMP,0, &
+                       NPAS,NITAR,NJTAR,1,LVANL(K0),0,0,'A',      &
+                       CITANL(ITT),CETKANL,CGTPTAR,IG1TAR,IG2TAR, &
+                       IG3TAR,IG4TAR,1,.TRUE.)
+        ENDIF
+
+        IF (IT .EQ. 1) THEN
+          IREC = FSTLIR(FLD(1,1),IUOMARES,NIX,NJX,NK2,-1,' ',LVANL(K0), &
+                        -1,-1,'R',CITANL(ITEMV))
+          DO I=1,NITAR
+            DO J=1,NJTAR
+              FLD(I,J) = FLD(I,J) + FLD2(I,J+INDTRL-1,2)
+            end DO
+          end DO
+
+          IER = FSTECR(FLD(1,1),FLD(1,1),NPACK,IUOMANAL,ISTAMP,0,   &
+                       NPAS,NITAR,NJTAR,1,LVANL(K0),0,0,'A',        &
+                       CITANL(ITEMV),CETKANL,CGTPTAR,IG1TAR,IG2TAR, &
+                       IG3TAR,IG4TAR,1,.TRUE.)
+        ENDIF
+
+      end DO
+    end DO
+
+    !____TRAITEMENT DE L'HUMIDITE AU-DESSUS DE 300MB,
+    !    SELON UNE METHODE DEVELOPPEE PAR CLAUDE GIRARD,
+    !    C'EST-A-DIRE:
+    !          MODIFIER L'HUMIDITE SPECIFIQUE EN HAUT DE 300 MB.
+    !          EN FAIT, RECALCULER CETTE HUMIDITE, EN EXTRAPOLANT
+    !          A L'ORDRE ZERO, I.E. EN MAINTENANT CONSTANT:
+    !            A) L'HUMIDITE RELATIVE LORSQUE LA TEMPERATURE DIMINUE
+    !               AFIN DE SIMULER CE QUI SE PASSE SOUS LA TROPOPAUSE.
+    !            B) L'HUMIDITE SPECIFIQUE LORSQUE LA TEMPERATURE AUGMENTE.
+    !               AFIN DE SIMULER CE QUI SE PASSE AU-DESSUS DE LA TROPOPAUSE.
+    IF (CITANL(ITEMH).NE.'ES') RETURN
+
+    !_____RETURN FROM THIS POINT IF ONLY 1000 MB LEVEL IS BEING ANALYSED
+    !     (SFC ANALYSES)
+    IF (NLANL .EQ. 1 .AND. LVANL(1) .EQ. 1000)  RETURN
+
+    !____D'ABORD CALCULER HU A LIMLVHU.
+    !    AUSSI GARDER EN MEMOIRE HU (FLD2(1,1,3) ET
+    !                            TT (FLD2(1,1,4)
+    !
+    !___LECTURE DE LA TEMPERATURE DE L'ANALYSE A LIMLVHU
+    !
+    IREC = FSTINF(IUOMANAL,NIX,NJX,NKX,-1,' ',LIMLVHU,-1,-1,' ','TT')
+    IF (IREC .LT. 0 ) THEN
+      ISTAT = 0
+      CALL SENDMSG('OA','PSANGG-CHAMP DESIRE NON DISPONIBLE',1)
+      ISTAT = 0
+      RETURN
+    ENDIF
+
+    IER = FSTPRM(IREC,ITIME,IVALID,NPAS,ILG,NLAT,NKX,NBITS,DTYP, &
+                 LEVX,IHOUR,IXX2,CTYPVAR,CNOMX,CETIKET,CGRTYP,   &
+                 KHEM,IGX2,IGX3,IGX4,SWA,LNG,DLTF,UBC,EXT1,EXT2, &
+                 EXT3)
+
+    IRR = FSTLIR(FLD2(1,1,3),IUOMANAL,NIX,NJX,NKX,-1,CETIKET,LIMLVHU, &
+                 IHOUR,-1,CTYPVAR,'TT')
+    WRITE(6,*)' PSANGG-IRR ',IRR
+
+    !___LECTURE DE (T-TD) DE L'ANALYSE A LIMLVHU
+    IRR = FSTLIR(FLD2(1,1,4),IUOMANAL,NIX,NJX,NKX,-1,CETIKET,LIMLVHU, &
+                 IHOUR,-1,CTYPVAR,'ES')
+    WRITE(6,*)' PSANGG-IRR ',IRR
+    IF (IREC .LT. 0 ) THEN
+      ISTAT = 0
+      CALL SENDMSG('OA','PSANGG-CHAMP DESIRE NON DISPONIBLE',1)
+      ISTAT = 0
+      RETURN
+    ENDIF
+
+    !__CALCULER HU A LIMLVHU
+    DO J=1,NJTAR
+      DO I=1,NITAR
+        WRK(I,1) =  FLD2(I,J,4)
+        WRK(I,2) =  FLD2(I,J,3) + 273.16
+        WRK(I,3) =  real(LIMLVHU) * 100.0
+        WRK(I,4) =  0.0
+      end DO
+      CALL MESAHU(FLD2(1,J,4), WRK(1,1), WRK(1,2), WRK(1,3), &
+                  WRK(1,4), MODP, SWTT, SWPH, NITAR, 1, NITAR)
+    end DO
+
+    !__CALCULS DE L'HUMIDITE AU DESSUS DE LIMLVHU.
+    !  LES CHAMPS ES ANALYSES ET LEURS RESIDUS SONT ECRITS SUR DISQUE.
+    DO K0=1,NLANL
+      IF ( LVANL(K0).GE.LIMLVHU ) cycle
+
+      !___LECTURE DE LA TEMPERATURE DE L'ANALYSE AU NIVEAU K0
+      IREC = FSTINF(IUOMANAL,NIX,NJX,NKX,-1,' ',LVANL(K0),-1,-1,' ','TT')
+      IF (IREC .LT. 0 ) THEN
+        ISTAT = 0
+        CALL SENDMSG('OA','PSANGG-CHAMP DESIRE NON DISPONIBLE',1)
+        ISTAT = 0
+        RETURN
+      ENDIF
+
+      IER = FSTPRM(IREC,ITIME,IVALID,NPAS,ILG,NLAT,NKX,NBITS,DTYP, &
+                   LEVX,IHOUR,IXX2,CTYPVAR,CNOMX,CETIKET,CGRTYP,   &
+                   KHEM,IGX2,IGX3,IGX4,SWA,LNG,DLTF,UBC,EXT1,EXT2, &
+                   EXT3)
+
+      IRR = FSTLIR(FLD2(1,1,1),IUOMANAL,NIX,NJX,NKX,-1,CETIKET,LVANL(K0), &
+                   IHOUR,-1,CTYPVAR,'TT')
+      WRITE(6,*)' PSANGG-IRR ',IRR
+
+      !__CALCULER HU PUIS ES AU NIVEAU K0
+      PRS1 =  real(LVANL(K0-1)) * 100.0
+      PRS2 =  real(LVANL(K0  )) * 100.0
+      DO J=1,NJTAR
+        DO I=1,NITAR
+          WRK(I,3) =  FLD2(I,J,1) + 273.16
+          WRK(I,4) =  FLD2(I,J,3) + 273.16
+        end DO
+
+        CALL  MFOEW ( WRK(1,1), WRK(1,3), NITAR, 1, NITAR )
+        CALL  MFOEW ( WRK(1,2), WRK(1,4), NITAR, 1, NITAR )
+
+        DO I=1,NITAR
+          FLD2(I,J,4) = MIN( (WRK(I,1)*PRS1)/ (WRK(I,2)*PRS2), 1.0 ) *FLD2(I,J,4)
+          IF ( LVANL(K0) .LE. 100.0 ) THEN
+            FLD2(I,J,4) = MIN( 2.5E-6, FLD2(I,J,4) )
+          ENDIF
+        end DO
+
+        DO I=1,NITAR
+          WRK(I,1) =  FLD2(I,J,4)
+          WRK(I,2) =  FLD2(I,J,1) + 273.16
+          WRK(I,3) =  PRS2
+          WRK(I,4) =  0.0
+        end DO
+        CALL MHUAES(FLD2(1,J,2), WRK(1,1), WRK(1,2), WRK(1,3),  &
+                    WRK(1,4), MODP, SWTT, SWPH, NITAR, 1, NITAR)
+      end DO
+
+      !___ECRITURE DES ANALYSES
+      CALL BOUNDS(FLD2(1,1,2),0.0,300.0,NITAR*NJTAR)
+      IER = FSTECR(FLD2(1,1,2),FLD(1,1),NPACK,IUOMANAL,ISTAMP,0, &
+                   0,NITAR,NJTAR,1,LVANL(K0),0,0,'A',            &
+                   CITANL(ITEMH),CETKANL,CGTPTAR,IG1TAR,IG2TAR,  &
+                   IG3TAR,IG4TAR,1,.TRUE.)
+
+      !**  GARDER EN MEMOIRE LA TEMPERATURE DE CE NIVEAU
+      DO I=1,NITAR
+        DO J=1,NJTAR
+          FLD2(I,J,3) = FLD2(I,J,1)
+        end DO
+      end DO
+
+      !___LECTURE DE L'HUMIDITE (ES) DU CHAMP D'ESSAI AU NIVEAU K0
+      IREC = FSTINF(IUTRIAL,NIX,NJX,NKX,-1,' ',LVANL(K0),-1,-1,' ',CITANL(ITEMH))
+      IF (IREC .LT. 0 ) THEN
+        ISTAT = 0
+        CALL SENDMSG('OA','PSANGG-CHAMP DESIRE NON DISPONIBLE',1)
+        ISTAT = 0
+        RETURN
+      ENDIF
+
+      IER = FSTPRM(IREC,ITIME,IVALID,NPAS,ILG,NLAT,NKX,NBITS,DTYP, &
+                   LEVX,IHOUR,IXX2,CTYPVAR,CNOMX,CETIKET,CGRTYP,   &
+                   KHEM,IGX2,IGX3,IGX4,SWA,LNG,DLTF,UBC,EXT1,EXT2, &
+                   EXT3)
+      IRR = FSTLIR(FLD2(1,1,1),IUTRIAL,NIX,NJX,NKX,-1,CETIKET,LVANL(K0), &
+                   IHOUR,-1,CTYPVAR,CITANL(ITEMH))
+      WRITE(6,*)' PSANGG-IRR ',IRR
+
+      !**  CALCULER LES RESIDUS DE ES SUR PRESSION
+      DO I=1,NITAR
+        DO J=1,NJTAR
+          FLD2(I,J,1) = FLD2(I,J,2) - FLD2(I,J+INDTRL-1,1)
+        end DO
+      end DO
+
+      !___ECRITURE DES RESIDUS ES SUR PRESSION
+      IER = FSTECR(FLD2(1,1,1),FLD(1,1),NPACK,IUOMARES,ISTAMP,0, &
+                   0,NITAR,NJTAR,1,LVANL(K0),0,0,'R',            &
+                   CITANL(ITEMH),CETKANL,CGTPTAR,IG1TAR,IG2TAR,  &
+                   IG3TAR,IG4TAR,1,.TRUE.)
+
+    end DO
+
+  end subroutine psangg
+
+  !--------------------------------------------------------------------------
+  ! mesahu (private)
+  !--------------------------------------------------------------------------
+  subroutine mesahu(HU,ES,TX,PX,LNPS,MODP,SWTT,SWPH,NI,NK,N)
+    !
+    !:Purpose: PASSAGE DE ES A HU
+    !          CALCULE L'HUMIDITE SPECIFIQUE A PARTIR DE L'ECART DU POINT
+    !          DE ROSEE, DE LA TEMPERATURE ET DE LA PRESSION.
+    !          LES 'SWITCHES' LOGIQUES 'SWTT' ET 'SWPH' INDIQUENT SI ON
+    !          PASSE EN ARGUMENTS TT OU TV, ET SI ON VEUT TENIR COMPTE
+    !          DE LA PHASE GLACE DANS LES CALCULS DE SATURATION.
+    !          LA CLE 'MODP' INDIQUE LE MODE DE PASSAGE DE LA PRESSION.
+    !
+    !AUTEUR  N. BRUNET - JAN 91
+    !
+    !REVISION 001 B. BILODEAU - AOUT 1991 - ADAPTATION A UNIX
+    !
+    !
+    implicit none
+
+    !Arguments:
+    !     MODP - MODE DE PASSAGE DE LA PRESSION
+    !            (UNITES S.I. SEULEMENT)
+    !       *MODP=0 SIGNIFIE QU'ON PASSE DES NIVEAUX DE PRESSION
+    !               DANS 'PX'.
+    !       *MODP=1 SIGNIFIE QU'ON PASSE LES NIVEAUX SIGMA DANS 'PX'
+    !               ET LES PS DANS 'LNPS'. (PS=PRESSION EN SURFACE).
+    !       *MODP=2 SIGNIFIE QU'ON PASSE LES LN NIVEAUX SIGMA DANS 'PX'
+    !               ET LES LNPS DANS 'LNPS'.
+    !       *MODP=3 SIGNIFIE QUE LA PRESSION, EN TOUS POINTS,
+    !               EST PASSEE DANS 'LNPS(NI,*)'.(UNITE = PA).
+    !       *MODP=4 COMME MODP=2,SAUF QUE LNPS EST EN MB.
+    !               (EXCEPTION A L'EMPLOI DES UNITES S.I.).
+    !       *MODP=5 SIGNIFIE QU'ON PASSE LES LN DES NIVEAUX DE
+    !               PRESSION DANS 'PX' - EN MB.
+    !               (AUTRE EXCEPTION AU SYSTEME S.I.)
+    integer, intent(in) :: NI ! DIMENSION HORIZONTALE
+    integer, intent(in) :: NK ! DIMENSION VERTICALE
+    integer, intent(in) :: N ! NOMBRE DE POINTS TRAITES
+    integer, intent(in) :: MODP !  VOIR 'MODP'
+    real,    intent(out) :: HU(NI,NK) ! HUMIDITE SPECIFIQUE EN KG/KG
+    real,    intent(in) :: ES(NI,NK) ! (T-TD) EN DEG C
+    real,    intent(in) :: TX(NI,NK) ! TEMP. OU TEMP. VIRTUELLE EN DEG K
+    real,    intent(in) :: PX(NK) ! VOIR 'MODP'
+    real,    intent(in) :: LNPS(NI,4) ! VOIR 'MODP'
+    logical, intent(in) :: SWTT ! SWTT - SI .TRUE., ON PASSE TT EN ARGUMENT, SI .FALSE., ON PASSE TV EN ARGUMENT,
+    logical, intent(in) :: SWPH ! SI .TRUE., PHASE EAU ET GLACE CONSIDEREE, SI .FALSE., PHASE EAU SEULEMENT, POUR TOUTE TEMP.
+
+    !Locals:
+    REAL, allocatable :: PN(:), TP(:)
+    REAL E, TD, TEMP1
+    INTEGER K, I, ITER, NITER
+
+    ! ALLOCATION DE L'ESPACE DE TRAVAIL
+    allocate(PN((2*N)))
+    allocate(TP(N))
+    IF(SWTT)THEN
+      NITER = 1
+    ELSE
+      NITER = 10
+    END IF
+
+    DO K=1,NK
+      call modpr2(MODP,PN,PX,LNPS,K,N,NI,NK)
+
+      DO I=1,N
+        TP(I) = TX(I,K)
+      end DO
+
+      DO ITER=1,NITER
+        DO I=1,N
+          TD = TP(I) - ES(I,K)
+          IF(SWPH)THEN
+            E = FOEW(TD)
+          ELSE
+            E = FOEWA(TD)
+          END IF
+          TEMP1   = PN(I)
+          HU(I,K) = FOQFE(E,TEMP1)
+          TP(I) = FOTTV(TX(I,K),HU(I,K))
+        end DO
+      end DO
+    end DO
+
+    ! RELACHEMENT DE L'ESPACE DE TRAVAIL
+    deallocate(PN)
+    deallocate(TP)
+
+  end subroutine mesahu
+
+  !--------------------------------------------------------------------------
+  ! mfoew (private)
+  !--------------------------------------------------------------------------
+  subroutine mfoew(EW,TT,NI,NK,N)
+    !
+    !:Purpose: TENSION DE VAPEUR SATURANTE
+    !          CALCULE LA TENSION DE VAPEUR SATURANTE EW OU EI.
+    !          PHASE EAU OU GLACE CONSIDEREE, SELON LA TEMPERATURE.
+    !
+    !AUTEUR  N. BRUNET - JAN 91
+    !
+    implicit none
+
+    !Arguments:
+
+    !Locals:
+    integer, intent(in) :: NI ! DIMENSION HORIZONTALE
+    integer, intent(in) :: NK ! DIMENSION VERTICALE
+    integer, intent(in) :: N ! NOMBRE DE POINTS TRAITES
+    real,    intent(out) :: EW(NI,NK) ! TENSION DE VAPEUR SATURANTE EN PA
+    real,    intent(in) :: TT(NI,NK) ! TEMPERATURE EN DEG K
+
+    !Locals:
+    INTEGER K, I
+
+    DO K=1,NK
+      DO I=1,N
+        EW(I,K) = FOEW(TT(I,K))
+      end DO
+    end DO
+
+  end subroutine mfoew
+
+  !--------------------------------------------------------------------------
+  ! mhuaes (private)
+  !--------------------------------------------------------------------------
+  subroutine mhuaes(ES,HU,TX,PX,LNPS,MODP,SWTT,SWPH,NI,NK,N)
+    !
+    !:Purpose: PASSAGE DE HU A ES
+    !          CALCULE L'ECART DU POINT DE ROSEE (T-TD=ES) A PARTIR DE
+    !          L'HUMIDITE SPECIFIQUE, DE LA TEMPERATURE ET DE LA PRESSION.
+    !          LES 'SWITCHES' LOGIQUES 'SWTT' ET 'SWPH' INDIQUENT SI ON
+    !          PASSE EN ARGUMENTS TT OU TV, ET SI ON VEUT TENIR COMPTE
+    !          DE LA PHASE GLACE DANS LES CALCULS DE SATURATION.
+    !          LA CLE 'MODP' INDIQUE LE MODE DE PASSAGE DE LA PRESSION.
 !
-!    implicit none
-!
-!    !Arguments:
-!
-!    !Locals:
-!
-!  end subroutine
+    !          SI HU EST .LE.0, ON NE CHANGE PAS LA VALEUR DE HU, MAIS
+    !          ON OFFRE, COMME ARGUMENT AUX FONCTIONS INTERNES,
+    !          MAX(HU,0.0000000001). CECI POUR EMPECHER L'OCCURENCE
+    !          D'UN LOG D'UN NOMBRE NEGATIF.
+    !
+    !AUTEUR  N. BRUNET - JAN 91
+    !
+    !REVISION 001 B. BILODEAU - AOUT 1991 - ADAPTATION A UNIX
+    !
+    implicit none
+
+    !Arguments:
+    !     MODP - MODE DE PASSAGE DE LA PRESSION
+    !            (UNITES S.I. SEULEMENT)
+    !       *MODP=0 SIGNIFIE QU'ON PASSE DES NIVEAUX DE PRESSION
+    !               DANS 'PX'.
+    !       *MODP=1 SIGNIFIE QU'ON PASSE LES NIVEAUX SIGMA DANS 'PX'
+    !               ET LES PS DANS 'LNPS'. (PS=PRESSION EN SURFACE).
+    !       *MODP=2 SIGNIFIE QU'ON PASSE LES LN NIVEAUX SIGMA DANS 'PX'
+    !               ET LES LNPS DANS 'LNPS'.
+    !       *MODP=3 SIGNIFIE QUE LA PRESSION, EN TOUS POINTS,
+    !               EST PASSEE DANS 'LNPS(NI,*)'.(UNITE = PA).
+    !       *MODP=4 COMME MODP=2,SAUF QUE LNPS EST EN MB.
+    !               (EXCEPTION A L'EMPLOI DES UNITES S.I.).
+    !       *MODP=5 SIGNIFIE QU'ON PASSE LES LN DES NIVEAUX DE
+    !               PRESSION DANS 'PX' - EN MB.
+    !               (AUTRE EXCEPTION AU SYSTEME S.I.)
+    integer, intent(in) :: NI ! DIMENSION HORIZONTALE
+    integer, intent(in) :: NK ! DIMENSION VERTICALE
+    integer, intent(in) :: N ! DIMENSION VERTICALE
+    integer, intent(in) :: MODP !  VOIR 'MODP'
+    real,    intent(out) :: ES(NI,NK) ! ECART DU POINT DE ROSEE EN DEG C
+    real,    intent(in) :: HU(NI,NK) ! HUMIDITE SPECIFIQUE EN KG/KG
+    real,    intent(in) :: TX(NI,NK) ! TEMP. OU TEMP. VIRTUELLE EN DEG K
+    real,    intent(in) :: PX(NK) ! VOIR 'MODP'
+    real,    intent(in) :: LNPS(NI,*) ! VOIR 'MODP'
+    logical, intent(in) :: SWTT ! SI .TRUE., ON PASSE TT EN ARGUMENT, SI .FALSE., ON PASSE TV EN ARGUMENT
+    logical, intent(in) :: SWPH ! SI .TRUE., PHASE EAU ET GLACE CONSIDEREE, SI .FALSE., PHASE EAU SEULEMENT, POUR TOUTE TEMP.
+
+    !Constants:
+    real, parameter :: PETIT = 0.0000000001
+
+    !Locals:
+    REAL, allocatable :: PN(:), TP(:)
+    REAL E, CTE, TD, TEMP1
+    INTEGER  K, I
+
+    ! ALLOCATION DE L'ESPACE DE TRAVAIL
+    allocate(PN(N))
+    allocate(TP(N))
+
+    DO K=1,NK
+      call modpr2(MODP,PN,PX,LNPS,K,N,NI,NK)
+
+      IF(SWTT)THEN
+        DO I=1,N
+          TP(I) = TX(I,K)
+        end DO
+      ELSE
+        DO I=1,N
+          TP(I) = FOTTV(TX(I,K), HU(I,K))
+        end DO
+      END IF
+
+      DO I=1,N
+        TEMP1 = PN(I)
+        E = FOEFQ(MAX(PETIT,HU(I,K)), TEMP1)
+        CTE = LOG(E/610.78)
+        TD = (35.86*CTE - 17.269*TRPL)/(CTE - 17.269)
+
+        IF(TD.LT.TRPL.AND.SWPH)THEN
+          TD = (7.66*CTE - 21.875*TRPL)/(CTE - 21.875)
+        END IF
+
+        ES(I,K) = TP(I) - TD
+      end DO
+    end DO
+
+    ! RELACHEMENT DE L'ESPACE DE TRAVAIL
+    deallocate(PN)
+    deallocate(TP)
+
+  end subroutine mhuaes
+
+  !--------------------------------------------------------------------------
+  ! modpr2 (private)
+  !--------------------------------------------------------------------------
+  subroutine modpr2(MODP,PN,PX,LNPS,K,N,NI,NK)
+    !
+    !:Purpose:
+    !
+
+    implicit none
+
+    !Arguments:
+    integer, intent(in) :: MODP !
+    integer, intent(in) :: K !
+    integer, intent(in) :: N !
+    integer, intent(in) :: NI !
+    integer, intent(in) :: NK !
+    real,    intent(out) :: PN(2*N) !
+    real,    intent(in) :: PX(NK) !
+    real,    intent(in) :: LNPS(NI,4) !
+
+    !Locals:
+    integer :: I
+
+    IF(MODP.EQ.0)THEN
+      DO I=1,N
+        PN(I) = PX(K)
+      end DO
+    ELSE IF(MODP.EQ.1)THEN
+      DO I=1,N
+        PN(I) = PX(K) * LNPS(I,1)
+      end DO
+    ELSE IF(MODP.EQ.2)THEN
+      DO I=1,N
+        PN(I) = EXP(PX(K) + LNPS(I,1))
+      end DO
+    ELSE IF(MODP.EQ.3)THEN
+      DO I=1,N
+        PN(I) = LNPS(I,K)
+      end DO
+    ELSE IF(MODP.EQ.4)THEN
+      DO I=1,N
+        PN(I) = EXP(PX(K) + LNPS(I,1)) * 100.
+      end DO
+    ELSE IF(MODP.EQ.5)THEN
+      DO I=1,N
+        PN(I) = EXP(PX(K)) * 100.
+      end DO
+    ELSE
+      call rti_abort('modpr2: **** MAUVAISE SPECIFICATION DE MODP *** (MODP=' // str(MODP) // ')')
+    END IF
+
+  end subroutine modpr2
+
+  !--------------------------------------------------------------------------
+  ! bounds (private)
+  !--------------------------------------------------------------------------
+  subroutine bounds(R,BNDL,BNDU,NA)
+    !
+    !:Purpose: SET LOWER AND UPPER LIMITS ON FIELD
+    !          BOUNDS SETS A LOWER BOUND BNDL AND AN UPPER BOUND BNDU
+    !          ON THE FIELD R. IT ALSO CALCULATES MIN, MAX AND THE NUMBER
+    !          OF POINTS OUTSIDE THE LIMITS.
+    !
+    !AUTHOR   - H. MITCHELL RPN JAN 87
+    !
+    !REVISION 001 - C. THIBEAULT  MAI 91
+    !               DOCUMENTATION
+    !
+    implicit none
+
+    !Arguments:
+    integer, intent(in) :: NA ! DIMENSION OF ARRAY R
+    real,    intent(in) :: BNDL ! LOWER BOUNDARY
+    real,    intent(in) :: BNDU ! UPPER BOUNDARY
+    real,    intent(inout) :: R(NA) ! IN,  FIELD TO BE BOUNDED, OUT, FIELD BOUNDED BETWEEN BNDL AND BNDU
+
+    !Locals:
+    INTEGER I,NHI,NLO
+    REAL    FMIN,FMAX
+
+    FMIN = R(1)
+    FMAX = R(1)
+
+    NLO = 0
+    NHI = 0
+
+    DO I=1,NA
+      FMIN = MIN(FMIN,R(I))
+      FMAX = MAX(FMAX,R(I))
+
+      IF (R(I).LT.BNDL) THEN
+        R(I) = BNDL
+        NLO  = NLO + 1
+      ENDIF
+
+      IF (R(I).GT.BNDU) THEN
+        R(I) = BNDU
+        NHI  = NHI + 1
+      ENDIF
+
+    end DO
+
+    WRITE (6,*)' BOUNDS MIN-MAX-BNDL-BNDU-NLO-NHI ',FMIN,FMAX,BNDL,BNDU,NLO,NHI
+
+  end subroutine bounds
+
+  !--------------------------------------------------------------------------
+  ! sfcoa_fft91a (private)
+  !--------------------------------------------------------------------------
+  subroutine sfcoa_fft91a(A,WORK,INC,N,ISIGN)
+    !
+    !:Purpose:
+    !
+    ! Note: TRIGS DOIT AVOIR UNE DIMENSION D'AU MOINS (1.5*N)
+    !
+    implicit none
+
+    !Arguments:
+    integer, intent(in) :: N
+    real,    intent(out) :: A(N)
+    real,    intent(out) :: WORK(N)
+    integer, intent(in) :: INC
+    integer, intent(in) :: ISIGN
+
+    !Constants:
+    integer, parameter :: MAXFOUR = 6000
+
+    !Saved variables:
+    logical, save :: initialized = .false.
+    integer, save :: NOTDO, IFAX(20)
+    real, save :: TRIGS(MAXFOUR)
+
+    !Locals:
+    integer :: I, J, K, IA, IB, JA, JB, LA
+    integer :: IGO, NFAX, NPASSB, NH, INK
+    real :: scale
+
+    if (.not. initialized) then
+      NOTDO = -1
+      initialized = .true.
+    end if
+
+    IF(N.GE.MAXFOUR/3*2)THEN
+      PRINT *,'**** TROP DE POINTS, FFT91A ****'
+      PRINT *,'**** UTILISER FFT91         ****'
+      call rti_abort('sfcoa_fft91a: Aborting')
+    ELSEIF (N.LT.8) THEN
+      PRINT *,'**** PAS ASSEZ DE POINTS (<8) ****'
+      PRINT *,'**** FFT91 BLOQUE             ****'
+      call rti_abort('sfcoa_fft91a: Aborting')
+    ELSEIF (NOTDO.NE.N) THEN
+      CALL FAX (IFAX,N,3)
+      CALL FFTRIG (TRIGS,N,3)
+      NOTDO=N
+    ENDIF
+
+    NFAX=IFAX(1)
+    NPASSB=NFAX/2
+    NH=N/2
+    INK=INC+INC
+    IF (ISIGN.EQ.+1) GO TO 20
+
+    !     IF NECESSARY, TRANSFER DATA TO WORK AREA
+    IGO=50
+    IF (MOD(NFAX,2).EQ.1) GOTO 40
+
+    I=1
+    DO J=1,N
+      WORK(J)=A(I)
+      I=I+INC
+    end DO
+
+    IGO=60
+    GO TO 40
+
+    !     PREPROCESSING (ISIGN=+1)
+    !     ------------------------
+20  CONTINUE
+    IGO=60
+    !         A(0) + A(N/2)
+    WORK(1)=A(1)+A(N*INC+1)
+    WORK(2)=A(1)-A(N*INC+1)
+    !         REMAINING WAVENUMBERS
+    IA=2*INC+1
+    IB=(N-2)*INC+1
+    JA=3
+    JB=N-1
+
+    DO K=3,NH,2
+      WORK(JA)=(A(IA)+A(IB))-                                                           &
+             (TRIGS(N+K+1)*(A(IA)-A(IB))+TRIGS(N+K)*(A(IA+INC)+A(IB+INC)))
+      WORK(JB)=(A(IA)+A(IB))+                                                           &
+             (TRIGS(N+K+1)*(A(IA)-A(IB))+TRIGS(N+K)*(A(IA+INC)+A(IB+INC)))
+      WORK(JA+1)=                                                                       &
+             (TRIGS(N+K)*(A(IA)-A(IB))-TRIGS(N+K+1)*(A(IA+INC)+A(IB+INC)))                 &
+             +(A(IA+INC)-A(IB+INC))
+      WORK(JB+1)=                                                                       &
+             (TRIGS(N+K)*(A(IA)-A(IB))-TRIGS(N+K+1)*(A(IA+INC)+A(IB+INC)))                 &
+             -(A(IA+INC)-A(IB+INC))
+      IA=IA+INK
+      IB=IB-INK
+      JA=JA+2
+      JB=JB-2
+    end DO
+
+    !         WAVENUMBER N/4 (IF IT EXISTS)
+    IF (IA.NE.IB) GO TO 40
+    WORK(JA)=2.0*A(IA)
+    WORK(JA+1)=-2.0*A(IA+INC)
+    IGO=60
+
+!     COMPLEX TRANSFORM
+!     -----------------
+40  CONTINUE
+    IA=1
+    LA=1
+    DO K=1,NFAX
+      IF (IGO.EQ.60) GO TO 60
+50    CONTINUE
+      IF (K.LE.NPASSB) CALL VPASSB(A(IA),A(IA+INC),WORK(1),WORK(2),                     &
+             TRIGS,INK,2,NH,IFAX(K+1),LA)
+      IF (K.GT.NPASSB) CALL VPASSA(A(IA),A(IA+INC),WORK(1),WORK(2),                     &
+             TRIGS,INK,2,NH,IFAX(K+1),LA)
+      IGO=60
+      GO TO 70
+60    CONTINUE
+      IF (K.LE.NPASSB) CALL VPASSB(WORK(1),WORK(2),A(IA),A(IA+INC),                     &
+             TRIGS,2,INK,NH,IFAX(K+1),LA)
+      IF (K.GT.NPASSB) CALL VPASSA(WORK(1),WORK(2),A(IA),A(IA+INC),                     &
+             TRIGS,2,INK,NH,IFAX(K+1),LA)
+      IGO=50
+70    CONTINUE
+      LA=LA*IFAX(K+1)
+    end DO
+
+    IF (ISIGN.EQ.-1) GO TO 120
+
+    !     IF NECESSARY, TRANSFER DATA FROM WORK AREA
+    IF (MOD(NFAX,2).EQ.1) GO TO 110
+
+    J=1
+    DO I=1,N
+      A(J)=WORK(I)
+      J=J+INC
+    end DO
+
+    !     FILL IN ZEROS AT END
+110 CONTINUE
+    IB=N*INC+1
+    A(IB)=0.0
+    A(IB+INC)=0.0
+    GO TO 140
+
+!     POSTPROCESSING (ISIGN=-1):
+!     --------------------------
+120 CONTINUE
+    JA=1
+    JB=N*INC+1
+    !         A(0) & A(N/2)
+    SCALE=1.0/real(N)
+    A(JA)=SCALE*(WORK(1)+WORK(2))
+    A(JA+INC)=0.0
+    A(JB)=SCALE*(WORK(1)-WORK(2))
+    A(JB+INC)=0.0
+    !         REMAINING WAVENUMBERS
+    SCALE=0.5*SCALE
+    IA=3
+    IB=N-1
+    JA=JA+INK
+    JB=JB-INK
+
+    DO K=3,NH,2
+      A(JA)=SCALE*((WORK(IA)+WORK(IB))+(TRIGS(N+K)*(WORK(IA+1)+                         &
+             WORK(IB+1))+TRIGS(N+K+1)*(WORK(IA)-WORK(IB))))
+      A(JB)=SCALE*((WORK(IA)+WORK(IB))-(TRIGS(N+K)*(WORK(IA+1)+                         &
+             WORK(IB+1))+TRIGS(N+K+1)*(WORK(IA)-WORK(IB))))
+      A(JA+INC)=SCALE*((TRIGS(N+K)*(WORK(IA)-WORK(IB))-TRIGS(N+K+1)*                    &
+             (WORK(IA+1)+WORK(IB+1)))+(WORK(IB+1)-WORK(IA+1)))
+      A(JB+INC)=SCALE*((TRIGS(N+K)*(WORK(IA)-WORK(IB))-TRIGS(N+K+1)*                    &
+             (WORK(IA+1)+WORK(IB+1)))-(WORK(IB+1)-WORK(IA+1)))
+      IA=IA+2
+      IB=IB-2
+      JA=JA+INK
+      JB=JB-INK
+    end DO
+
+    !         WAVENUMBER N/4 (IF IT EXISTS)
+    IF (IA.NE.IB) GO TO 140
+    SCALE=2.0*SCALE
+    A(JA)=SCALE*WORK(IA)
+    A(JA+INC)=-SCALE*WORK(IA+1)
+
+140 CONTINUE
+
+  end subroutine sfcoa_fft91a
+
+  !--------------------------------------------------------------------------
+  ! fftrig (private)
+  !--------------------------------------------------------------------------
+  subroutine fftrig(TRIGS,N,MODE)
+    !
+    !:Purpose:
+    !
+    implicit none
+
+    !Arguments:
+    integer, intent(in) :: N
+    real,    intent(out) :: TRIGS(N)
+    integer, intent(in) :: MODE
+
+    !Constants:
+    real, parameter :: PI = 2.0*ASIN(1.0)
+
+    !Locals:
+    integer :: I, L, LA, IMODE, NN, NH
+    real :: DEL, ANGLE
+
+    IMODE=ABS(MODE)
+    NN=N
+
+    IF (IMODE.GT.1.AND.IMODE.LT.6) NN=N/2
+
+    DEL=(PI+PI)/real(NN)
+    L=NN+NN
+
+    DO I=1,L,2
+      ANGLE=0.5*real(I-1)*DEL
+      TRIGS(I)=COS(ANGLE)
+      TRIGS(I+1)=SIN(ANGLE)
+    end DO
+
+    IF (IMODE.EQ.1) RETURN
+    IF (IMODE.EQ.8) RETURN
+
+    DEL=0.5*DEL
+    NH=(NN+1)/2
+    L=NH+NH
+    LA=NN+NN
+    DO I=1,L,2
+      ANGLE=0.5*real(I-1)*DEL
+      TRIGS(LA+I)=COS(ANGLE)
+      TRIGS(LA+I+1)=SIN(ANGLE)
+    end DO
+
+    IF (IMODE.LE.3) RETURN
+
+    DEL=0.5*DEL
+    LA=LA+NN
+    IF (MODE.EQ.5) then
+      DEL=0.5*DEL
+      DO I=2,N
+        ANGLE=real(I-1)*DEL
+        TRIGS(LA+I)=SIN(ANGLE)
+      end DO
+    else
+      DO I=2,NN
+        ANGLE=real(I-1)*DEL
+        TRIGS(LA+I)=2.0*SIN(ANGLE)
+      end DO
+    end IF
+
+  end subroutine fftrig
+
+  !--------------------------------------------------------------------------
+  ! vpassa (private)
+  !--------------------------------------------------------------------------
+  subroutine vpassa(A,B,C,D,TRIGS,INC1,INC2,N,IFAC,LA)
+    !
+    !:Purpose: VECTORIZED VERSION OF "PASSA"
+    !     PERFORMS ONE PASS THROUGH DATA
+    !     AS PART OF COMPLEX FFT ROUTINE
+    !     A IS REAL INPUT VECTOR
+    !     B IS IMAGINARY INPUT VECTOR
+    !     C IS REAL OUTPUT VECTOR
+    !     D IS IMAGINARY OUTPUT VECTOR
+    !     TRIGS IS PRECALCULATED TABLE OF SINES ' COSINES
+    !     INC1 IS ADDRESSING INCREMENT FOR A AND B
+    !     INC2 IS ADDRESSING INCREMENT FOR C AND D
+    !     N IS LENGTH OF VECTORS
+    !     IFAC IS CURRENT FACTOR OF N
+    !     LA IS PRODUCT OF PREVIOUS FACTORS
+    !
+    implicit none
+
+    !Arguments:
+    integer, intent(in) :: N
+    real, intent(in) :: A(N)
+    real, intent(in) :: B(N)
+    real, intent(out) :: C(N)
+    real, intent(out) :: D(N)
+    real, intent(in) :: TRIGS(N)
+    integer, intent(in) :: INC1
+    integer, intent(in) :: INC2
+    integer, intent(in) :: IFAC
+    integer, intent(in) :: LA
+
+    !Constants:
+    real, parameter :: SIN36 = 0.587785252292473
+    real, parameter :: COS36 = 0.809016994374947
+    real, parameter :: SIN72 = 0.951056516295154
+    real, parameter :: COS72 = 0.309016994374947
+    real, parameter :: SIN60 = 0.866025403784437
+
+    !Locals:
+    integer :: I, J, K, L, M, IGO, IINK, JINK, JUMP
+    integer :: IA, IB, IC, ID, IE
+    integer :: JA, JB, JC, JD, JE
+    integer :: KB, KC, KD, KE, LA1
+    real :: C1, C2, C3, C4, S1, S2, S3, S4
+
+    M=N/IFAC
+    IINK=M*INC1
+    JINK=LA*INC2
+    JUMP=(IFAC-1)*JINK
+    I=0
+    J=0
+    IGO=IFAC-1
+
+    select case (IGO)
+      case(1)
+        !     CODING FOR FACTOR 2
+        IA=1
+        JA=1
+        IB=IA+IINK
+        JB=JA+JINK
+
+        DO L=1,LA
+          C(JA+J)=A(IA+I)+A(IB+I)
+          D(JA+J)=B(IA+I)+B(IB+I)
+          C(JB+J)=A(IA+I)-A(IB+I)
+          D(JB+J)=B(IA+I)-B(IB+I)
+          I=I+INC1
+          J=J+INC2
+        end DO
+
+        IF (LA.EQ.M) RETURN
+        LA1=LA+1
+        J=J+JUMP
+
+        DO K=LA1,M,LA
+          KB=K+K-2
+          C1=TRIGS(KB+1)
+          S1=TRIGS(KB+2)
+
+          DO L=1,LA
+            C(JA+J)=A(IA+I)+A(IB+I)
+            D(JA+J)=B(IA+I)+B(IB+I)
+            C(JB+J)=C1*(A(IA+I)-A(IB+I))-S1*(B(IA+I)-B(IB+I))
+            D(JB+J)=S1*(A(IA+I)-A(IB+I))+C1*(B(IA+I)-B(IB+I))
+            I=I+INC1
+            J=J+INC2
+          end DO
+          J=J+JUMP
+        end DO
+      case(2)
+        !     CODING FOR FACTOR 3
+        IA=1
+        JA=1
+        IB=IA+IINK
+        JB=JA+JINK
+        IC=IB+IINK
+        JC=JB+JINK
+
+        DO L=1,LA
+          C(JA+J)=A(IA+I)+(A(IB+I)+A(IC+I))
+          D(JA+J)=B(IA+I)+(B(IB+I)+B(IC+I))
+          C(JB+J)=(A(IA+I)-0.5*(A(IB+I)+A(IC+I)))-(SIN60*(B(IB+I)-B(IC+I)))
+          C(JC+J)=(A(IA+I)-0.5*(A(IB+I)+A(IC+I)))+(SIN60*(B(IB+I)-B(IC+I)))
+          D(JB+J)=(B(IA+I)-0.5*(B(IB+I)+B(IC+I)))+(SIN60*(A(IB+I)-A(IC+I)))
+          D(JC+J)=(B(IA+I)-0.5*(B(IB+I)+B(IC+I)))-(SIN60*(A(IB+I)-A(IC+I)))
+          I=I+INC1
+          J=J+INC2
+        end DO
+        IF (LA.EQ.M) RETURN
+        LA1=LA+1
+        J=J+JUMP
+        DO K=LA1,M,LA
+          KB=K+K-2
+          KC=KB+KB
+          C1=TRIGS(KB+1)
+          S1=TRIGS(KB+2)
+          C2=TRIGS(KC+1)
+          S2=TRIGS(KC+2)
+
+          DO L=1,LA
+            C(JA+J) = A(IA+I) + ( A(IB+I) + A(IC+I) )
+            D(JA+J) = B(IA+I) + ( B(IB+I) + B(IC+I) )
+            C(JB+J) = C1*((A(IA+I)-0.5*(A(IB+I)+A(IC+I)))-(SIN60*(B(IB+I)-B(IC+I)))) - S1*((B(IA+I)-0.5*(B(IB+I)+B(IC+I)))+(SIN60*(A(IB+I)-A(IC+I))))
+            D(JB+J) = S1*((A(IA+I)-0.5*(A(IB+I)+A(IC+I)))-(SIN60*(B(IB+I)-B(IC+I)))) + C1*((B(IA+I)-0.5*(B(IB+I)+B(IC+I)))+(SIN60*(A(IB+I)-A(IC+I))))
+            C(JC+J) = C2*((A(IA+I)-0.5*(A(IB+I)+A(IC+I)))+(SIN60*(B(IB+I)-B(IC+I)))) - S2*((B(IA+I)-0.5*(B(IB+I)+B(IC+I)))-(SIN60*(A(IB+I)-A(IC+I))))
+            D(JC+J) = S2*((A(IA+I)-0.5*(A(IB+I)+A(IC+I)))+(SIN60*(B(IB+I)-B(IC+I)))) + C2*((B(IA+I)-0.5*(B(IB+I)+B(IC+I)))-(SIN60*(A(IB+I)-A(IC+I))))
+            I=I+INC1
+            J=J+INC2
+          end DO
+          J=J+JUMP
+        end DO
+      case(3)
+        !     CODING FOR FACTOR 4
+        IA=1
+        JA=1
+        IB=IA+IINK
+        JB=JA+JINK
+        IC=IB+IINK
+        JC=JB+JINK
+        ID=IC+IINK
+        JD=JC+JINK
+
+        DO L=1,LA
+          C(JA+J) = (A(IA+I)+A(IC+I))+(A(IB+I)+A(ID+I))
+          C(JC+J) = (A(IA+I)+A(IC+I))-(A(IB+I)+A(ID+I))
+          D(JA+J) = (B(IA+I)+B(IC+I))+(B(IB+I)+B(ID+I))
+          D(JC+J) = (B(IA+I)+B(IC+I))-(B(IB+I)+B(ID+I))
+          C(JB+J) = (A(IA+I)-A(IC+I))-(B(IB+I)-B(ID+I))
+          C(JD+J) = (A(IA+I)-A(IC+I))+(B(IB+I)-B(ID+I))
+          D(JB+J) = (B(IA+I)-B(IC+I))+(A(IB+I)-A(ID+I))
+          D(JD+J) = (B(IA+I)-B(IC+I))-(A(IB+I)-A(ID+I))
+          I=I+INC1
+          J=J+INC2
+        end DO
+
+        IF (LA.EQ.M) RETURN
+
+        LA1=LA+1
+        J=J+JUMP
+        DO K=LA1,M,LA
+          KB=K+K-2
+          KC=KB+KB
+          KD=KC+KB
+          C1=TRIGS(KB+1)
+          S1=TRIGS(KB+2)
+          C2=TRIGS(KC+1)
+          S2=TRIGS(KC+2)
+          C3=TRIGS(KD+1)
+          S3=TRIGS(KD+2)
+
+          DO L=1,LA
+            C(JA+J) = (A(IA+I)+A(IC+I))+(A(IB+I)+A(ID+I))
+            D(JA+J) = (B(IA+I)+B(IC+I))+(B(IB+I)+B(ID+I))
+            C(JC+J) = C2*((A(IA+I)+A(IC+I))-(A(IB+I)+A(ID+I)))-S2*((B(IA+I)+B(IC+I))-(B(IB+I)+B(ID+I)))
+            D(JC+J) = S2*((A(IA+I)+A(IC+I))-(A(IB+I)+A(ID+I)))+C2*((B(IA+I)+B(IC+I))-(B(IB+I)+B(ID+I)))
+            C(JB+J) = C1*((A(IA+I)-A(IC+I))-(B(IB+I)-B(ID+I)))-S1*((B(IA+I)-B(IC+I))+(A(IB+I)-A(ID+I)))
+            D(JB+J) = S1*((A(IA+I)-A(IC+I))-(B(IB+I)-B(ID+I)))+C1*((B(IA+I)-B(IC+I))+(A(IB+I)-A(ID+I)))
+            C(JD+J) = C3*((A(IA+I)-A(IC+I))+(B(IB+I)-B(ID+I)))-S3*((B(IA+I)-B(IC+I))-(A(IB+I)-A(ID+I)))
+            D(JD+J) = S3*((A(IA+I)-A(IC+I))+(B(IB+I)-B(ID+I)))+C3*((B(IA+I)-B(IC+I))-(A(IB+I)-A(ID+I)))
+          I=I+INC1
+          J=J+INC2
+        end DO
+        J=J+JUMP
+      end DO
+    case (4)
+      !     CODING FOR FACTOR 5
+      IA=1
+      JA=1
+      IB=IA+IINK
+      JB=JA+JINK
+      IC=IB+IINK
+      JC=JB+JINK
+      ID=IC+IINK
+      JD=JC+JINK
+      IE=ID+IINK
+      JE=JD+JINK
+
+      DO L=1,LA
+        C(JA+J)=A(IA+I)+(A(IB+I)+A(IE+I))+(A(IC+I)+A(ID+I))
+        D(JA+J)=B(IA+I)+(B(IB+I)+B(IE+I))+(B(IC+I)+B(ID+I))
+        C(JB+J)=(A(IA+I)+COS72*(A(IB+I)+A(IE+I))-COS36*(A(IC+I)+A(ID+I))) &
+             -(SIN72*(B(IB+I)-B(IE+I))+SIN36*(B(IC+I)-B(ID+I)))
+        C(JE+J)=(A(IA+I)+COS72*(A(IB+I)+A(IE+I))-COS36*(A(IC+I)+A(ID+I))) &
+             +(SIN72*(B(IB+I)-B(IE+I))+SIN36*(B(IC+I)-B(ID+I)))
+        D(JB+J)=(B(IA+I)+COS72*(B(IB+I)+B(IE+I))-COS36*(B(IC+I)+B(ID+I))) &
+             +(SIN72*(A(IB+I)-A(IE+I))+SIN36*(A(IC+I)-A(ID+I)))
+        D(JE+J)=(B(IA+I)+COS72*(B(IB+I)+B(IE+I))-COS36*(B(IC+I)+B(ID+I))) &
+             -(SIN72*(A(IB+I)-A(IE+I))+SIN36*(A(IC+I)-A(ID+I)))
+        C(JC+J)=(A(IA+I)-COS36*(A(IB+I)+A(IE+I))+COS72*(A(IC+I)+A(ID+I))) &
+             -(SIN36*(B(IB+I)-B(IE+I))-SIN72*(B(IC+I)-B(ID+I)))
+        C(JD+J)=(A(IA+I)-COS36*(A(IB+I)+A(IE+I))+COS72*(A(IC+I)+A(ID+I))) &
+             +(SIN36*(B(IB+I)-B(IE+I))-SIN72*(B(IC+I)-B(ID+I)))
+        D(JC+J)=(B(IA+I)-COS36*(B(IB+I)+B(IE+I))+COS72*(B(IC+I)+B(ID+I))) &
+             +(SIN36*(A(IB+I)-A(IE+I))-SIN72*(A(IC+I)-A(ID+I)))
+        D(JD+J)=(B(IA+I)-COS36*(B(IB+I)+B(IE+I))+COS72*(B(IC+I)+B(ID+I))) &
+             -(SIN36*(A(IB+I)-A(IE+I))-SIN72*(A(IC+I)-A(ID+I)))
+        I=I+INC1
+        J=J+INC2
+      end DO
+
+      IF (LA.EQ.M) RETURN
+
+      LA1=LA+1
+      J=J+JUMP
+      DO K=LA1,M,LA
+        KB=K+K-2
+        KC=KB+KB
+        KD=KC+KB
+        KE=KD+KB
+        C1=TRIGS(KB+1)
+        S1=TRIGS(KB+2)
+        C2=TRIGS(KC+1)
+        S2=TRIGS(KC+2)
+        C3=TRIGS(KD+1)
+        S3=TRIGS(KD+2)
+        C4=TRIGS(KE+1)
+        S4=TRIGS(KE+2)
+
+        DO L=1,LA
+          C(JA+J)=A(IA+I)+(A(IB+I)+A(IE+I))+(A(IC+I)+A(ID+I))
+          D(JA+J)=B(IA+I)+(B(IB+I)+B(IE+I))+(B(IC+I)+B(ID+I))
+          C(JB+J)=                                                            &
+               C1*((A(IA+I)+COS72*(A(IB+I)+A(IE+I))-COS36*(A(IC+I)+A(ID+I)))  &
+               -(SIN72*(B(IB+I)-B(IE+I))+SIN36*(B(IC+I)-B(ID+I))))            &
+               -S1*((B(IA+I)+COS72*(B(IB+I)+B(IE+I))-COS36*(B(IC+I)+B(ID+I))) &
+               +(SIN72*(A(IB+I)-A(IE+I))+SIN36*(A(IC+I)-A(ID+I))))
+          D(JB+J)=                                                            &
+               S1*((A(IA+I)+COS72*(A(IB+I)+A(IE+I))-COS36*(A(IC+I)+A(ID+I)))  &
+               -(SIN72*(B(IB+I)-B(IE+I))+SIN36*(B(IC+I)-B(ID+I))))            &
+               +C1*((B(IA+I)+COS72*(B(IB+I)+B(IE+I))-COS36*(B(IC+I)+B(ID+I))) &
+               +(SIN72*(A(IB+I)-A(IE+I))+SIN36*(A(IC+I)-A(ID+I))))
+          C(JE+J)=                                                            &
+               C4*((A(IA+I)+COS72*(A(IB+I)+A(IE+I))-COS36*(A(IC+I)+A(ID+I)))  &
+               +(SIN72*(B(IB+I)-B(IE+I))+SIN36*(B(IC+I)-B(ID+I))))            &
+               -S4*((B(IA+I)+COS72*(B(IB+I)+B(IE+I))-COS36*(B(IC+I)+B(ID+I))) &
+               -(SIN72*(A(IB+I)-A(IE+I))+SIN36*(A(IC+I)-A(ID+I))))
+          D(JE+J)=                                                            &
+               S4*((A(IA+I)+COS72*(A(IB+I)+A(IE+I))-COS36*(A(IC+I)+A(ID+I)))  &
+               +(SIN72*(B(IB+I)-B(IE+I))+SIN36*(B(IC+I)-B(ID+I))))            &
+               +C4*((B(IA+I)+COS72*(B(IB+I)+B(IE+I))-COS36*(B(IC+I)+B(ID+I))) &
+               -(SIN72*(A(IB+I)-A(IE+I))+SIN36*(A(IC+I)-A(ID+I))))
+          C(JC+J)=                                                            &
+               C2*((A(IA+I)-COS36*(A(IB+I)+A(IE+I))+COS72*(A(IC+I)+A(ID+I)))  &
+               -(SIN36*(B(IB+I)-B(IE+I))-SIN72*(B(IC+I)-B(ID+I))))            &
+               -S2*((B(IA+I)-COS36*(B(IB+I)+B(IE+I))+COS72*(B(IC+I)+B(ID+I))) &
+               +(SIN36*(A(IB+I)-A(IE+I))-SIN72*(A(IC+I)-A(ID+I))))
+          D(JC+J)=                                                            &
+               S2*((A(IA+I)-COS36*(A(IB+I)+A(IE+I))+COS72*(A(IC+I)+A(ID+I)))  &
+               -(SIN36*(B(IB+I)-B(IE+I))-SIN72*(B(IC+I)-B(ID+I))))            &
+               +C2*((B(IA+I)-COS36*(B(IB+I)+B(IE+I))+COS72*(B(IC+I)+B(ID+I))) &
+               +(SIN36*(A(IB+I)-A(IE+I))-SIN72*(A(IC+I)-A(ID+I))))
+          C(JD+J)=                                                            &
+               C3*((A(IA+I)-COS36*(A(IB+I)+A(IE+I))+COS72*(A(IC+I)+A(ID+I)))  &
+               +(SIN36*(B(IB+I)-B(IE+I))-SIN72*(B(IC+I)-B(ID+I))))            &
+               -S3*((B(IA+I)-COS36*(B(IB+I)+B(IE+I))+COS72*(B(IC+I)+B(ID+I))) &
+               -(SIN36*(A(IB+I)-A(IE+I))-SIN72*(A(IC+I)-A(ID+I))))
+          D(JD+J)=                                                            &
+               S3*((A(IA+I)-COS36*(A(IB+I)+A(IE+I))+COS72*(A(IC+I)+A(ID+I)))  &
+               +(SIN36*(B(IB+I)-B(IE+I))-SIN72*(B(IC+I)-B(ID+I))))            &
+               +C3*((B(IA+I)-COS36*(B(IB+I)+B(IE+I))+COS72*(B(IC+I)+B(ID+I))) &
+               -(SIN36*(A(IB+I)-A(IE+I))-SIN72*(A(IC+I)-A(ID+I))))
+          I=I+INC1
+          J=J+INC2
+        end DO
+        J=J+JUMP
+      end DO
+    end select
+
+  end subroutine vpassa
+
+  !--------------------------------------------------------------------------
+  ! vpassb (private)
+  !--------------------------------------------------------------------------
+  subroutine vpassb(A,B,C,D,TRIGS,INC1,INC2,N,IFAC,LA)
+    !
+    !:Purpose: VECTORIZED VERSION OF 'PASSB'
+    !     PERFORMS ONE PASS THROUGH DATA AS PART OF COMPLEX FFT ROUTINE
+    !
+    !     'VPASSB' IS INSIDE-OUT VERSION OF 'VPASSA'
+    !
+    !     A IS REAL INPUT VECTOR
+    !     B IS IMAGINARY INPUT VECTOR
+    !     C IS REAL OUTPUT VECTOR
+    !     D IS IMAGINARY OUTPUT VECTOR
+    !     TRIGS IS PRECALCULATED TABLE OF SINES ' COSINES
+    !     INC1 IS ADDRESSING INCREMENT FOR A AND B
+    !     INC2 IS ADDRESSING INCREMENT FOR C AND D
+    !     N IS LENGTH OF VECTORS
+    !     IFAC IS CURRENT FACTOR OF N
+    !     LA IS PRODUCT OF PREVIOUS FACTORS
+    !
+    implicit none
+
+    !Arguments:
+    integer, intent(in) :: N
+    real, intent(in) :: A(N)
+    real, intent(in) :: B(N)
+    real, intent(out) :: C(N)
+    real, intent(out) :: D(N)
+    real, intent(in) :: TRIGS(N)
+    integer, intent(in) :: INC1
+    integer, intent(in) :: INC2
+    integer, intent(in) :: IFAC
+    integer, intent(in) :: LA
+
+    !Constants:
+    real, parameter :: SIN36 = 0.587785252292473
+    real, parameter :: COS36 = 0.809016994374947
+    real, parameter :: SIN72 = 0.951056516295154
+    real, parameter :: COS72 = 0.309016994374947
+    real, parameter :: SIN60 = 0.866025403784437
+
+    !Locals:
+    integer :: I, II, J, JJ, K, KK, L, M, IGO
+    integer :: IA, IB, IC, ID, IE
+    integer :: JA, JB, JC, JD, JE
+    integer :: KB, KC, KD, KE
+    integer :: ISTEP, JSTEP, KSTOP
+    integer :: IINK, JINK, INKB, INKC, INKD, INKE, INKK
+
+    M=N/IFAC
+    IINK=M*INC1
+    JINK=LA*INC2
+    ISTEP=LA*INC1
+    JSTEP=IFAC*LA*INC2
+    II=0
+    JJ=0
+    KSTOP=M/LA
+    IGO=IFAC-1
+
+    IF (IGO.GT.4) RETURN
+
+    select case (IGO)
+    case(1)
+      !     CODING FOR FACTOR 2
+      IA=1
+      JA=1
+      IB=IA+IINK
+      JB=JA+JINK
+      DO L=1,LA
+        I=II
+        J=JJ
+        KK=0
+        INKK=2*LA
+
+        DO K=1,KSTOP
+          C(JA+J) = A(IA+I)+A(IB+I)
+          D(JA+J) = B(IA+I)+B(IB+I)
+          C(JB+J) = TRIGS(KK+1)*(A(IA+I)-A(IB+I))-TRIGS(KK+2)*(B(IA+I)-B(IB+I))
+          D(JB+J) = TRIGS(KK+2)*(A(IA+I)-A(IB+I))+TRIGS(KK+1)*(B(IA+I)-B(IB+I))
+          I = I+ISTEP
+          J = J+JSTEP
+          KK = KK+INKK
+        end DO
+
+        II=II+INC1
+        JJ=JJ+INC2
+      end DO
+    case(2)
+      !     CODING FOR FACTOR 3
+      IA=1
+      JA=1
+      IB=IA+IINK
+      JB=JA+JINK
+      IC=IB+IINK
+      JC=JB+JINK
+      DO L=1,LA
+        I=II
+        J=JJ
+        KB=0
+        KC=0
+        INKB=2*LA
+        INKC=4*LA
+
+        DO K=1,KSTOP
+          C(JA+J)=A(IA+I)+(A(IB+I)+A(IC+I))
+          D(JA+J)=B(IA+I)+(B(IB+I)+B(IC+I))
+          C(JB+J)=                                                         &
+               TRIGS(KB+1)*                                                &
+               ((A(IA+I)-0.5*(A(IB+I)+A(IC+I)))-(SIN60*(B(IB+I)-B(IC+I)))) &
+               -TRIGS(KB+2)*                                               &
+               ((B(IA+I)-0.5*(B(IB+I)+B(IC+I)))+(SIN60*(A(IB+I)-A(IC+I))))
+          D(JB+J)=                                                         &
+               TRIGS(KB+2)*                                                &
+               ((A(IA+I)-0.5*(A(IB+I)+A(IC+I)))-(SIN60*(B(IB+I)-B(IC+I)))) &
+               +TRIGS(KB+1)*                                               &
+               ((B(IA+I)-0.5*(B(IB+I)+B(IC+I)))+(SIN60*(A(IB+I)-A(IC+I))))
+          C(JC+J)=                                                         &
+               TRIGS(KC+1)*                                                &
+               ((A(IA+I)-0.5*(A(IB+I)+A(IC+I)))+(SIN60*(B(IB+I)-B(IC+I)))) &
+               -TRIGS(KC+2)*                                               &
+               ((B(IA+I)-0.5*(B(IB+I)+B(IC+I)))-(SIN60*(A(IB+I)-A(IC+I))))
+          D(JC+J)=                                                         &
+               TRIGS(KC+2)*                                                &
+               ((A(IA+I)-0.5*(A(IB+I)+A(IC+I)))+(SIN60*(B(IB+I)-B(IC+I)))) &
+               +TRIGS(KC+1)*                                               &
+               ((B(IA+I)-0.5*(B(IB+I)+B(IC+I)))-(SIN60*(A(IB+I)-A(IC+I))))
+          I=I+ISTEP
+          J=J+JSTEP
+          KB=KB+INKB
+          KC=KC+INKC
+        end DO
+        II=II+INC1
+        JJ=JJ+INC2
+      end DO
+    case(3)
+      !     CODING FOR FACTOR 4
+      IA=1
+      JA=1
+      IB=IA+IINK
+      JB=JA+JINK
+      IC=IB+IINK
+      JC=JB+JINK
+      ID=IC+IINK
+      JD=JC+JINK
+      DO L=1,LA
+        I=II
+        J=JJ
+        KB=0
+        KC=0
+        KD=0
+        INKB=2*LA
+        INKC=4*LA
+        INKD=6*LA
+
+        DO K=1,KSTOP
+          C(JA+J)=(A(IA+I)+A(IC+I))+(A(IB+I)+A(ID+I))
+          D(JA+J)=(B(IA+I)+B(IC+I))+(B(IB+I)+B(ID+I))
+          C(JC+J)=                                                &
+               TRIGS(KC+1)*((A(IA+I)+A(IC+I))-(A(IB+I)+A(ID+I)))  &
+               -TRIGS(KC+2)*((B(IA+I)+B(IC+I))-(B(IB+I)+B(ID+I)))
+          D(JC+J)=                                                &
+               TRIGS(KC+2)*((A(IA+I)+A(IC+I))-(A(IB+I)+A(ID+I)))  &
+               +TRIGS(KC+1)*((B(IA+I)+B(IC+I))-(B(IB+I)+B(ID+I)))
+          C(JB+J)=                                                &
+               TRIGS(KB+1)*((A(IA+I)-A(IC+I))-(B(IB+I)-B(ID+I)))  &
+               -TRIGS(KB+2)*((B(IA+I)-B(IC+I))+(A(IB+I)-A(ID+I)))
+          D(JB+J)=                                                &
+               TRIGS(KB+2)*((A(IA+I)-A(IC+I))-(B(IB+I)-B(ID+I)))  &
+               +TRIGS(KB+1)*((B(IA+I)-B(IC+I))+(A(IB+I)-A(ID+I)))
+          C(JD+J)=                                                &
+               TRIGS(KD+1)*((A(IA+I)-A(IC+I))+(B(IB+I)-B(ID+I)))  &
+               -TRIGS(KD+2)*((B(IA+I)-B(IC+I))-(A(IB+I)-A(ID+I)))
+          D(JD+J)=                                                &
+               TRIGS(KD+2)*((A(IA+I)-A(IC+I))+(B(IB+I)-B(ID+I)))  &
+               +TRIGS(KD+1)*((B(IA+I)-B(IC+I))-(A(IB+I)-A(ID+I)))
+          I=I+ISTEP
+          J=J+JSTEP
+          KB=KB+INKB
+          KC=KC+INKC
+          KD=KD+INKD
+        end DO
+        II=II+INC1
+        JJ=JJ+INC2
+      end DO
+    case(4)
+      !     CODING FOR FACTOR 5
+      IA=1
+      JA=1
+      IB=IA+IINK
+      JB=JA+JINK
+      IC=IB+IINK
+      JC=JB+JINK
+      ID=IC+IINK
+      JD=JC+JINK
+      IE=ID+IINK
+      JE=JD+JINK
+      DO L=1,LA
+        I=II
+        J=JJ
+        KB=0
+        KC=0
+        KD=0
+        KE=0
+        INKB=2*LA
+        INKC=4*LA
+        INKD=6*LA
+        INKE=8*LA
+
+        DO K=1,KSTOP
+          C(JA+J)=A(IA+I)+(A(IB+I)+A(IE+I))+(A(IC+I)+A(ID+I))
+          D(JA+J)=B(IA+I)+(B(IB+I)+B(IE+I))+(B(IC+I)+B(ID+I))
+          C(JB+J)=                                                        &
+               TRIGS(KB+1)*                                               &
+               ((A(IA+I)+COS72*(A(IB+I)+A(IE+I))-COS36*(A(IC+I)+A(ID+I))) &
+               -(SIN72*(B(IB+I)-B(IE+I))+SIN36*(B(IC+I)-B(ID+I))))        &
+               -TRIGS(KB+2)*                                              &
+               ((B(IA+I)+COS72*(B(IB+I)+B(IE+I))-COS36*(B(IC+I)+B(ID+I))) &
+               +(SIN72*(A(IB+I)-A(IE+I))+SIN36*(A(IC+I)-A(ID+I))))
+          D(JB+J)=                                                        &
+               TRIGS(KB+2)*                                               &
+               ((A(IA+I)+COS72*(A(IB+I)+A(IE+I))-COS36*(A(IC+I)+A(ID+I))) &
+               -(SIN72*(B(IB+I)-B(IE+I))+SIN36*(B(IC+I)-B(ID+I))))        &
+               +TRIGS(KB+1)*                                              &
+               ((B(IA+I)+COS72*(B(IB+I)+B(IE+I))-COS36*(B(IC+I)+B(ID+I))) &
+               +(SIN72*(A(IB+I)-A(IE+I))+SIN36*(A(IC+I)-A(ID+I))))
+          C(JE+J)=                                                        &
+               TRIGS(KE+1)*                                               &
+               ((A(IA+I)+COS72*(A(IB+I)+A(IE+I))-COS36*(A(IC+I)+A(ID+I))) &
+               +(SIN72*(B(IB+I)-B(IE+I))+SIN36*(B(IC+I)-B(ID+I))))        &
+               -TRIGS(KE+2)*                                              &
+               ((B(IA+I)+COS72*(B(IB+I)+B(IE+I))-COS36*(B(IC+I)+B(ID+I))) &
+               -(SIN72*(A(IB+I)-A(IE+I))+SIN36*(A(IC+I)-A(ID+I))))
+          D(JE+J)=                                                        &
+               TRIGS(KE+2)*                                               &
+               ((A(IA+I)+COS72*(A(IB+I)+A(IE+I))-COS36*(A(IC+I)+A(ID+I))) &
+               +(SIN72*(B(IB+I)-B(IE+I))+SIN36*(B(IC+I)-B(ID+I))))        &
+               +TRIGS(KE+1)*                                              &
+               ((B(IA+I)+COS72*(B(IB+I)+B(IE+I))-COS36*(B(IC+I)+B(ID+I))) &
+               -(SIN72*(A(IB+I)-A(IE+I))+SIN36*(A(IC+I)-A(ID+I))))
+          C(JC+J)=                                                        &
+               TRIGS(KC+1)*                                               &
+               ((A(IA+I)-COS36*(A(IB+I)+A(IE+I))+COS72*(A(IC+I)+A(ID+I))) &
+               -(SIN36*(B(IB+I)-B(IE+I))-SIN72*(B(IC+I)-B(ID+I))))        &
+               -TRIGS(KC+2)*                                              &
+               ((B(IA+I)-COS36*(B(IB+I)+B(IE+I))+COS72*(B(IC+I)+B(ID+I))) &
+               +(SIN36*(A(IB+I)-A(IE+I))-SIN72*(A(IC+I)-A(ID+I))))
+          D(JC+J)=                                                        &
+               TRIGS(KC+2)*                                               &
+               ((A(IA+I)-COS36*(A(IB+I)+A(IE+I))+COS72*(A(IC+I)+A(ID+I))) &
+               -(SIN36*(B(IB+I)-B(IE+I))-SIN72*(B(IC+I)-B(ID+I))))        &
+               +TRIGS(KC+1)*                                              &
+               ((B(IA+I)-COS36*(B(IB+I)+B(IE+I))+COS72*(B(IC+I)+B(ID+I))) &
+               +(SIN36*(A(IB+I)-A(IE+I))-SIN72*(A(IC+I)-A(ID+I))))
+          C(JD+J)=                                                        &
+               TRIGS(KD+1)*                                               &
+               ((A(IA+I)-COS36*(A(IB+I)+A(IE+I))+COS72*(A(IC+I)+A(ID+I))) &
+               +(SIN36*(B(IB+I)-B(IE+I))-SIN72*(B(IC+I)-B(ID+I))))        &
+               -TRIGS(KD+2)*                                              &
+               ((B(IA+I)-COS36*(B(IB+I)+B(IE+I))+COS72*(B(IC+I)+B(ID+I))) &
+               -(SIN36*(A(IB+I)-A(IE+I))-SIN72*(A(IC+I)-A(ID+I))))
+          D(JD+J)=                                                        &
+               TRIGS(KD+2)*                                               &
+               ((A(IA+I)-COS36*(A(IB+I)+A(IE+I))+COS72*(A(IC+I)+A(ID+I))) &
+               +(SIN36*(B(IB+I)-B(IE+I))-SIN72*(B(IC+I)-B(ID+I))))        &
+               +TRIGS(KD+1)*                                              &
+               ((B(IA+I)-COS36*(B(IB+I)+B(IE+I))+COS72*(B(IC+I)+B(ID+I))) &
+               -(SIN36*(A(IB+I)-A(IE+I))-SIN72*(A(IC+I)-A(ID+I))))
+          I=I+ISTEP
+          J=J+JSTEP
+          KB=KB+INKB
+          KC=KC+INKC
+          KD=KD+INKD
+          KE=KE+INKE
+        end DO
+        II=II+INC1
+        JJ=JJ+INC2
+      end DO
+
+    end select
+
+  end subroutine vpassb
+
+  !--------------------------------------------------------------------------
+  ! fax (private)
+  !--------------------------------------------------------------------------
+  subroutine fax(IFAX,N,MODE)
+    !
+    !:Purpose:
+    !
+    implicit none
+
+    !Arguments:
+    integer, intent(in) :: N
+    integer, intent(out) :: IFAX(10)
+    integer, intent(in) :: MODE
+
+    !Locals:
+    integer :: I, II, K, L, NN
+    integer :: INC, ISTOP, ITEM, NFAX
+
+    NN=N
+    IF (ABS(MODE).EQ.1) GO TO 10
+    IF (ABS(MODE).EQ.8) GO TO 10
+
+    NN=N/2
+    IF ((NN+NN).EQ.N) GO TO 10
+
+    IFAX(1)=-99
+    RETURN
+
+10  K=1
+    !     TEST FOR FACTORS OF 4
+20  IF (MOD(NN,4).NE.0) GO TO 30
+    K=K+1
+    IFAX(K)=4
+    NN=NN/4
+    IF (NN.EQ.1) GO TO 80
+    GO TO 20
+
+    !     TEST FOR EXTRA FACTOR OF 2
+30  IF (MOD(NN,2).NE.0) GO TO 40
+    K=K+1
+    IFAX(K)=2
+    NN=NN/2
+    IF (NN.EQ.1) GO TO 80
+
+    !     TEST FOR FACTORS OF 3
+40  IF (MOD(NN,3).NE.0) GO TO 50
+    K=K+1
+    IFAX(K)=3
+    NN=NN/3
+    IF (NN.EQ.1) GO TO 80
+    GO TO 40
+
+    !     NOW FIND REMAINING FACTORS
+50  L=5
+    INC=2
+    !     INC ALTERNATELY TAKES ON VALUES 2 AND 4
+60  IF (MOD(NN,L).NE.0) GO TO 70
+    K=K+1
+    IFAX(K)=L
+    NN=NN/L
+    IF (NN.EQ.1) GO TO 80
+    GO TO 60
+
+70  L=L+INC
+    INC=6-INC
+    GO TO 60
+80  IFAX(1)=K-1
+    !     IFAX(1) CONTAINS NUMBER OF FACTORS
+    !     IFAX(1) CONTAINS NUMBER OF FACTORS
+    NFAX=IFAX(1)
+    !     SORT FACTORS INTO ASCENDING ORDER
+    IF (NFAX.EQ.1) GO TO 110
+    DO II=2,NFAX
+      ISTOP=NFAX+2-II
+      DO I=2,ISTOP
+        IF (IFAX(I+1).GE.IFAX(I)) cycle
+        ITEM=IFAX(I)
+        IFAX(I)=IFAX(I+1)
+        IFAX(I+1)=ITEM
+      end DO
+    end DO
+110 CONTINUE
+
+  end subroutine fax
 
 !  !--------------------------------------------------------------------------
 !  !  (private)
@@ -22191,23 +24824,7 @@ contains
 !
 !  end subroutine
 
-!  !--------------------------------------------------------------------------
-!  !  (private)
-!  !--------------------------------------------------------------------------
-!  function
-!    !
-!    !:Purpose:
-!    !
-!
-!    implicit none
-!
-!    !Arguments:
-!
-!    !Locals:
-!
-!  end function
-
-!  !--------------------------------------------------------------------------
+!--------------------------------------------------------------------------
 !  !  (private)
 !  !--------------------------------------------------------------------------
 !  function

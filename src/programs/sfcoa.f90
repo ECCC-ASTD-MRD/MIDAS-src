@@ -82,6 +82,7 @@ program midas_sfcoa
   !                          ``namSFCoachk``
   !                          ``namSFCoarej``
   !                          ``namSFCoahor``
+  !                          ``namSFCoapsgg``
   !                                                 Some parameters for the pseudo-analysis procedure.
   !                                                 The defaults are the values used in assimilation systems
   !                                                 since ages.
@@ -139,6 +140,8 @@ program midas_sfcoa
     call oarej
   else if (utl_isNamelistPresent('namSFCoahor', './flnml')) then
     call oahor
+  else if (utl_isNamelistPresent('namSFCoapsgg', './flnml')) then
+    call oapsgg
   else
     call rti_abort('midas-sfcoa: Did not find any known namelist in flnml')
   end if
@@ -616,5 +619,51 @@ contains
                      bgErrorStatistics, topography, schrad)
 
   end subroutine oahor
+
+  subroutine oapsgg
+    implicit none
+
+    !Locals:
+    integer :: ierr ! variable to store the output status when reading the namelist
+
+    ! Namelist variables
+    character(len=fileNameLength) :: obrs                ! FICHIER DE TRAVAIL
+    character(len=fileNameLength) :: resisfc             ! FICHIER DE RESIDUS (ENTREE)
+    character(len=fileNameLength) :: resisfcOut          ! FICHIER DE RESIDUS (SORTIE)
+    character(len=fileNameLength) :: trial               ! FICHIER DU CHAMP D'ESSAI
+    character(len=fileNameLength) :: anal                ! FICHIER DE L'ANALYSE
+    character(len=fileNameLength) :: analysisError       ! FICHIER D'ERREUR D'ANALYSE (ENTREE)
+    character(len=fileNameLength) :: analysisErrorOutput ! FICHIER D'ERREUR D'ANALYSE (SORTIE)
+    character(len=fileNameLength) :: wrkgridef           ! FILE CONTAINING A LIST OF WORKING GRID LATITUDES AND LONGITUDES
+    character(len=12) :: etiket ! ETIQUETTE POUR LE FICHIER DE SORTIE
+    namelist /namSFCoapsgg/ obrs, resisfc, resisfcOut, trial, anal, analysisError, &
+                            analysisErrorOutput, wrkgridef, etiket
+
+    ! set default values for the namelist variables
+    obrs = 'obrs' ! -IWOBRS
+    resisfc = 'tmp5' ! -IFRES
+    resisfcOut = 'humresi' ! -OMARES
+    trial = 'stdtril' ! -IMTRIL
+    anal = 'humanal' ! -OMANAL
+    analysisError = 'xyxyxy' ! -IFERAN
+    analysisErrorOutput = 'undefined' ! -OMERRA
+    wrkgridef = 'wrkgridef' ! -IFGRID
+    etiket = 'XXXXXX' ! -CETKANL
+
+    !- Read the namelist for sfcoa program (if it exists)
+    if (utl_isNamelistPresent('namSFCoapsgg', './flnml')) then
+      call rti_tmg_start(181,'low-level--readNML')
+      read(utl_flnml, nml = namSFCoapsgg, iostat = ierr)
+      if (ierr /= 0) call rti_abort('midas-sfcoa: Error reading namelist namSFCoapsgg')
+      if (mmpi_myid == 0) write(*,nml = namSFCoapsgg)
+      call rti_tmg_stop(181)
+    else
+      call rti_abort('midas-sfcoa: Namelist namSFCoapsgg not present in file ''flnml''')
+    end if
+
+    call sfcoa_oapsgg(obrs, resisfc, resisfcOut, trial, anal, analysisError, &
+                      analysisErrorOutput, wrkgridef, etiket)
+
+  end subroutine oapsgg
 
 end program midas_sfcoa
