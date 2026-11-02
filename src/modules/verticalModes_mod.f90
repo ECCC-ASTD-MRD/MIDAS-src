@@ -17,6 +17,7 @@ module verticalModes_mod
   use calcHeightAndPressure_mod
   use ensembleStatevector_mod
   use midasMpi_mod
+  use message_mod
 
   implicit none
   save
@@ -300,30 +301,51 @@ contains
         vertLocation => vertLocation_TH
       end if
 
-      lengthScaleGradient = (lengthScaleTop-lengthScaleBot) / &
-                            (vertLocation(1)-vertLocation(vModes%allVar3d(var3dIndex)%nLev))
+      if (lengthScaleBot /= lengthScaleTop) then
+        ! vertically varying vertical length scale (linear in log P)
+        lengthScaleGradient = (lengthScaleTop-lengthScaleBot) / &
+                              (vertLocation(1)-vertLocation(vModes%allVar3d(var3dIndex)%nLev))
 
-      do levIndex1 = 1, vModes%allVar3d(var3dIndex)%nLev
-        do levIndex2 = 1, vModes%allVar3d(var3dIndex)%nLev
-          distance = abs(vertLocation(levIndex2) - vertLocation(levIndex1))
+        do levIndex1 = 1, vModes%allVar3d(var3dIndex)%nLev
+          do levIndex2 = 1, vModes%allVar3d(var3dIndex)%nLev
+            distance = abs(vertLocation(levIndex2) - vertLocation(levIndex1))
 
-          lengthScaleLev1 = lengthScaleGradient * &
-               (vertLocation(levIndex1)-vertLocation(vModes%allVar3d(var3dIndex)%nLev)) + &
-               lengthScaleBot
-          lengthScaleLev2 = lengthScaleGradient * &
-               (vertLocation(levIndex2)-vertLocation(vModes%allVar3d(var3dIndex)%nLev)) + &
-               lengthScaleBot
-          lengthScaleAvg = (lengthScaleLev1+lengthScaleLev2)/2.d0
+            lengthScaleLev1 = lengthScaleGradient * &
+                 (vertLocation(levIndex1)-vertLocation(vModes%allVar3d(var3dIndex)%nLev)) + &
+                 lengthScaleBot
+            lengthScaleLev2 = lengthScaleGradient * &
+                 (vertLocation(levIndex2)-vertLocation(vModes%allVar3d(var3dIndex)%nLev)) + &
+                 lengthScaleBot
+            lengthScaleAvg = (lengthScaleLev1+lengthScaleLev2)/2.d0
 
-          if (levIndex1 == 1 .and. mmpi_myid == 0) then
-            write(*,*) 'vms_computeModesFromFunction: function length scale (', &
-                        levIndex2,') = ', lengthScaleAvg
-          end if
-
-          correl = lfn_response(distance,lengthScaleAvg)
-          vModes%allVar3d(var3dIndex)%autoCovariance(levIndex1,levIndex2) = correl
+            if (levIndex1 == levIndex2) then
+              call msg('vms_computeModesFromFunction', 'function length scale ( l1=l2= ' &
+                         //str(levIndex2)//') = '//str(lengthScaleAvg), mpiAll_opt=.false.)
+            end if
+            if (levIndex1 == 1) then
+              call msg('vms_computeModesFromFunction', 'function length scale ( l1=top, l2= ' &
+                         //str(levIndex2)//') = '//str(lengthScaleAvg), mpiAll_opt=.false.)
+            end if
+            if (levIndex1 == vModes%allVar3d(var3dIndex)%nLev) then
+              call msg('vms_computeModesFromFunction', 'function length scale ( l1=bot, l2= ' &
+                         //str(levIndex2)//') = '//str(lengthScaleAvg), mpiAll_opt=.false.)
+            end if
+            
+            correl = lfn_response(distance,lengthScaleAvg)
+            vModes%allVar3d(var3dIndex)%autoCovariance(levIndex1,levIndex2) = correl
+          end do
         end do
-      end do
+
+      else
+        ! vertically constant vertical length scale
+        do levIndex1 = 1, vModes%allVar3d(var3dIndex)%nLev
+          do levIndex2 = 1, vModes%allVar3d(var3dIndex)%nLev
+            distance = abs(vertLocation(levIndex2) - vertLocation(levIndex1))
+            correl = lfn_response(distance,lengthScaleBot)
+            vModes%allVar3d(var3dIndex)%autoCovariance(levIndex1,levIndex2) = correl
+          end do
+        end do
+      end if
 
     end do
 

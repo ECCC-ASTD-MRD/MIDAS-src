@@ -603,29 +603,35 @@ contains
 
   end function utl_unitConvMultFactor_r8
 
-  subroutine utl_matsqrt(matrix, rank, exponentSign, printInformation_opt )
+  !--------------------------------------------------------------------------
+  ! utl_matSqrt
+  !--------------------------------------------------------------------------
+  subroutine utl_matSqrt(matrix, rank, exponentSign, printInformation_opt, &
+                            negEigenValuesFound_opt)
     !
     !:Purpose: Calculate square root of an error covariance matrix
     !
     implicit none
 
     ! Arguments:
-    integer,           intent(in)    :: rank
-    real(8),           intent(inout) :: matrix(rank,rank)
-    real(8),           intent(in)    :: exponentSign
-    logical, optional, intent(in)    :: printInformation_opt ! switch to print be more verbose
+    integer,           intent(in)    :: rank                      ! rank of the input matrix
+    real(8),           intent(inout) :: matrix(rank,rank)         ! input matrix
+    real(8),           intent(in)    :: exponentSign              ! compute (matrix)**(exponentSign/2)
+    logical, optional, intent(in)    :: printInformation_opt      ! switch to print be more verbose
+    logical, optional, intent(out)   :: negEigenValuesFound_opt   ! negative eigen values found or not
 
     ! Locals:
     real(8), allocatable :: eigenValues(:)
     real(8), allocatable :: work(:)
     real(8), allocatable :: eigenVectors(:,:)
+    real(8) :: tolerance
     integer :: sizework, info, index, index1, index2
     logical :: printInformation
 
     if (present(printInformation_opt)) then
-       printInformation = printInformation_opt
+      printInformation = printInformation_opt
     else
-       printInformation = .false.
+      printInformation = .false.
     end if
 
     if (printInformation) then
@@ -652,7 +658,7 @@ contains
     if ( info /= 0 ) then
       write(*,*)
       write(*,*) 'dsyev: ',info
-      call utl_abort('utl_matsqrt: DSYEV failed!')
+      call utl_abort('utl_matSqrt: DSYEV failed!')
     end if
 
     if (printInformation) then
@@ -665,12 +671,29 @@ contains
              maxval(eigenValues(:))/minval(eigenValues(:))
       end if
     end if
-
+    
+    !- Check for negative eigen values
+    if (present(negEigenValuesFound_opt)) then
+      negEigenValuesFound_opt = .false.
+    end if
+    
+    if (any(eigenValues(:) < 0.d0)) then
+      tolerance = real(rank,8) * maxval(eigenValues) * epsilon(1.d0)
+      if (abs(minval(eigenValues)) > tolerance) then
+        
+        write(*,*) 'utl_matSqrt', 'Warning! Some eigen values are negative. Setting them to zero'
+        write(*,*) '     min value = ', minval(eigenValues)
+        write(*,*) '     tolreance = ', tolerance
+        if (present(negEigenValuesFound_opt)) then
+          negEigenValuesFound_opt = .true.
+        end if
+      end if
+      where(eigenValues(:) < 0.d0)
+        eigenValues = 0.d0
+      end where
+    end if
+    
     !- Calculate Matrix^0.5 = V D^0.5 V^t
-    where(eigenValues(:) < 0.d0)
-      eigenValues = 0.d0
-    end where
-
     eigenValues(:) = eigenValues(:)**(0.5d0*exponentSign)
 
     do index1 = 1, rank
@@ -687,10 +710,10 @@ contains
 
     if (printInformation) then
       write(*,*)
-      write(*,*) 'utl_matsqrt: Ending...'
+      write(*,*) 'utl_matsqrt: Ending'
     end if
-
-  end subroutine utl_matsqrt
+    
+  end subroutine utl_matSqrt
 
   !--------------------------------------------------------------------------
   ! utl_matInverse
