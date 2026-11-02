@@ -83,7 +83,7 @@
            EXTERNAL ABORT,CCARD,CLOSDA
            EXTERNAL EXDB,EXFIN,FNOM
            EXTERNAL FSTFRM,FSTINF,FSTLIR,FSTOUV,FSTPRM
-           EXTERNAL HPALLOC,HPDEALLC,OPENDA,READDA,READLBL,CHECDA
+           EXTERNAL OPENDA,READDA,READLBL,CHECDA
            EXTERNAL DOGGGG,PREFIL,PSRSGG,PSANGG,SENDMSG,READFT
 !*
 !----------------------------------------------------------------------
@@ -102,22 +102,9 @@
       INTEGER NITAR,NJTAR,IG1TAR,IG2TAR,IG3TAR,IG4TAR
       INTEGER LATE,LATS,LONE,LONS,MXLATH,MXLON,NLATHE,NLATHS
       INTEGER IUGRID
-      INTEGER ITAR(*),ITRV(*),INTRV(*),IWRKL(*),IWRKS(*)
-      INTEGER ISFA(*),ISIE(*),IF1IN(*),IF2IN(*),IF3OU(*)
-      INTEGER IF4OU(*),ITRL(*),ITRV2(*)
-      POINTER (IPITAR,ITAR)
-      POINTER (IPITRV,ITRV)
-      POINTER (IPINTRV,INTRV)
-      POINTER (IPIWRKL,IWRKL)
-      POINTER (IPIWRKS,IWRKS)
-      POINTER (IPISFA,ISFA)
-      POINTER (IPISIE,ISIE)
-      POINTER (IPIF1IN,IF1IN)
-      POINTER (IPIF2IN,IF2IN)
-      POINTER (IPIF3OU,IF3OU)
-      POINTER (IPIF4OU,IF4OU)
-      POINTER (IPITRL,ITRL)
-      POINTER (IPITRV2,ITRV2)
+      INTEGER, allocatable :: ITAR(:),ITRV(:),INTRV(:),IWRKL(:),IWRKS(:)
+      INTEGER, allocatable :: ISFA(:),ISIE(:),IF1IN(:),IF2IN(:),IF3OU(:)
+      INTEGER, allocatable :: IF4OU(:),ITRL(:),ITRV2(:)
       LOGICAL QFILT, QPSPC
       CHARACTER *8 CSTATUS,CLOGKEY
       CHARACTER *12 CETKTMP,CETKANL,CETKTRI,CETKTAR
@@ -223,11 +210,11 @@
 !_____RESERVE L'ESPACE NECESSAIRE POUR LES VARIABLES ET
 !     CHAMPS DE TRAVAIL
 !
-      CALL HPALLOC(IPITAR,NITAR*NJTAR*NKNIV*2,IERR,1)
-      CALL HPALLOC(IPITRV,N1MIN*N2MIN,IERR,1)
-      CALL HPALLOC(IPINTRV,NJTAR,IERR,1)
-      CALL HPALLOC(IPIWRKL,2*NITAR,IERR,1)
-      CALL HPALLOC(IPIWRKS,2*NITAR,IERR,1)
+      allocate(ITAR(NITAR*NJTAR*NKNIV*2))
+      allocate(ITRV(N1MIN*N2MIN))
+      allocate(INTRV(NJTAR))
+      allocate(IWRKL(2*NITAR))
+      allocate(IWRKS(2*NITAR))
 !
 !_____VERIFIER SI LA GRILLE TARGET ET LA GRILLE TRAVAIL SONT COMPATIBLES
 !
@@ -287,7 +274,7 @@
           QFILT = .FALSE.
           GO TO 10
         ENDIF
-        CALL HPALLOC(IPISFA,NI*NJ*NK,IERR,1)
+        allocate(ISFA(NI*NJ*NK))
         IREC = FSTLIR(ISFA,70,NI,NJ,NK,-1,' ',-1,-1,-1,                                 &
                       'K','FA')
         IREC = FSTINF(70,NI,NJ,NK,-1,' ',-1,-1,-1,'K','IE')
@@ -297,7 +284,7 @@
           QFILT = .FALSE.
           GO TO 10
         ENDIF
-        CALL HPALLOC(IPISIE,NI*NJ*NK,IERR,1)
+        allocate(ISIE(NI*NJ*NK))
         IREC = FSTLIR(ISIE,70,NI,NJ,NK,-1,' ',-1,-1,-1,                                 &
                    'K','IE')
 !
@@ -332,10 +319,10 @@
                   N1MIN*N2MIN,NLANL,CITANL,LVANL,ILATH,.FALSE.,NKNIV,                   &
                   DGRW,CETKANL,CGTPTAR,IG1TAR,IG2TAR,IG3TAR,IG4TAR,                     &
                   LIMLVHU,ISTAMP,NPACK,ISTAT,.FALSE.,72,73,CTYPV)
-      CALL HPDEALLC(IPITRV,IERR,1)
-      CALL HPDEALLC(IPINTRV,IERR,1)
-      CALL HPDEALLC(IPIWRKL,IERR,1)
-      CALL HPDEALLC(IPIWRKS,IERR,1)
+      deallocate(ITRV)
+      deallocate(INTRV)
+      deallocate(IWRKL)
+      deallocate(IWRKS)
 !
       IF(ISTAT.EQ.0 ) THEN
             CALL SENDMSG('OA','OAPSGG-PROBLEME CHAMP D ERREUR ANAL',2,                  &
@@ -377,10 +364,10 @@
 !
       IF(.NOT.(LATE.EQ.LATS .AND. LONE.EQ.LONS)) THEN
 !
-        CALL HPALLOC(IPIF1IN,LATE*LONE*NKNIV,IERR,1)
-        CALL HPALLOC(IPIF2IN,LATE*LONE*NKNIV,IERR,1)
-        CALL HPALLOC(IPIF3OU,LATS*LONS*NKNIV,IERR,1)
-        CALL HPALLOC(IPIF4OU,LATS*LONS*NKNIV,IERR,1)
+        allocate(IF1IN(LATE*LONE*NKNIV))
+        allocate(IF2IN(LATE*LONE*NKNIV))
+        allocate(IF3OU(LATS*LONS*NKNIV))
+        allocate(IF4OU(LATS*LONS*NKNIV))
 !
         IR = MIN0((NLATHE*2*2-1)/2,(LONE-1)/2)
 !
@@ -392,23 +379,23 @@
         CALL DOGGGG(IF1IN,IF2IN,IF3OU,IF4OU,                                            &
                     LONE,NLATHE,LATE,LONS,NLATHS,LATS,CITMPRE,NC,                       &
                     NKNIV,NPACK,71,71)
-        CALL HPDEALLC(IPIF1IN,IERR,1)
-        CALL HPDEALLC(IPIF2IN,IERR,1)
-        CALL HPDEALLC(IPIF3OU,IERR,1)
-        CALL HPDEALLC(IPIF4OU,IERR,1)
+        deallocate(IF1IN)
+        deallocate(IF2IN)
+        deallocate(IF3OU)
+        deallocate(IF4OU)
       ENDIF
 !
-      CALL HPDEALLC(IPITAR,IERR,1)
-      CALL HPALLOC(IPITAR,LATS*LONS,IERR,1)
-      CALL HPALLOC(IPITRL,NITRL*NJTRL*4,IERR,1)
-      CALL HPALLOC(IPITRV2,LONS*4,IERR,1)
+      deallocate(ITAR)
+      allocate(ITAR(LATS*LONS))
+      allocate(ITRL(NITRL*NJTRL*4))
+      allocate(ITRV2(LONS*4))
       CALL PSANGG(ITAR,ITRL,LONS,LATS,NITRL,NJTRL,NLANL,                                &
                   CITANL,LVANL,DGRW,INDTRL,CETKANL,CGTPTAR,IG1TAR,                      &
                   IG2TAR,IG3TAR,IG4TAR,LIMLVHU,ISTAMP,NPACK,                            &
                   ITRV2,ISTAT)
-      CALL HPDEALLC(IPITAR,IERR,1)
-      CALL HPDEALLC(IPITRL,IERR,1)
-      CALL HPDEALLC(IPITRV2,IERR,1)
+      deallocate(ITAR)
+      deallocate(ITRL)
+      deallocate(ITRV2)
       IF (ISTAT .EQ. 0) THEN
         CALL SENDMSG('OA','OAPSGG-PROBLEME CHAMP D ANALYSE',2,                          &
                      'NON')

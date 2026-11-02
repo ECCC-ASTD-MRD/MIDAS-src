@@ -68,9 +68,7 @@
 !
 !*
 !--------------------------------------------------------------------
-      REAL PN, TP
-      POINTER (IPN,PN(N))
-      POINTER (ITP,TP(N))
+      REAL, allocatable :: PN(:), TP(:)
 !
       REAL E, CTE, TD, PETIT
       INTEGER  K, I, IERR
@@ -82,8 +80,9 @@
 !
 !
 !     ALLOCATION DE L'ESPACE DE TRAVAIL
-      CALL HPALLOC(IPN, N,IERR,1)
-      CALL HPALLOC(ITP, N,IERR,1)
+      allocate(PN(N))
+      allocate(TP(N))
+
       PETIT = 0.0000000001
 !
       DO 10 K=1,NK
@@ -118,8 +117,8 @@
 10    CONTINUE
 !
 !     RELACHEMENT DE L'ESPACE DE TRAVAIL
-      CALL HPDEALLC(IPN,IERR,1)
-      CALL HPDEALLC(ITP,IERR,1)
+      deallocate(PN)
+      deallocate(TP)
 !
       RETURN
       END

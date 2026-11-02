@@ -60,11 +60,8 @@
 !
 !*
 !--------------------------------------------------------------------
-      EXTERNAL HPALLOC,HPDEALLC
 !
-      REAL PN, TP
-      POINTER (IPN,PN(N))
-      POINTER (ITP,TP(N))
+      REAL, allocatable :: PN(:), TP(:)
 !
       REAL E, TD
       INTEGER K, I, ITER, NITER, IERR
@@ -76,8 +73,8 @@
 !
 !
 !     ALLOCATION DE L'ESPACE DE TRAVAIL
-      CALL HPALLOC(IPN, (2*N), IERR, 1)
-      CALL HPALLOC(ITP, N, IERR, 1)
+      allocate(PN((2*N)))
+      allocate(TP(N))
       IF(SWTT)THEN
          NITER = 1
       ELSE
@@ -109,8 +106,8 @@
 !
 !
 !     RELACHEMENT DE L'ESPACE DE TRAVAIL
-      CALL HPDEALLC(IPN,IERR,1)
-      CALL HPDEALLC(ITP,IERR,1)
+      deallocate(PN)
+      deallocate(TP)
 !
       RETURN
       END
