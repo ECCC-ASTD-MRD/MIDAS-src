@@ -239,13 +239,9 @@ contains
     character(len=10) :: sfFileName
 
     ! Namelist variables:
-    logical :: lwritediagsql ! choose to write 'diag' sqlite observation files
-    logical :: onlyAssimObs  ! choose to not include unassimilated obs in 'diag' sqlite files
-    logical :: addFSOdiag    ! choose to include FSO column in body table
-    logical :: addFSRdiag    ! choose to include FSR column in body table
-    logical :: writeObsDb    ! write obDB file from scratch
-
-    namelist /namwritediag/ lwritediagsql, onlyAssimObs, addFSOdiag, addFSRdiag, writeObsDb
+    logical            :: writeObsDb    ! write obDB file from scratch
+     
+    namelist /namObsWrite/ writeObsDb
 
     call rti_tmg_start(10,'--Observations')
 
@@ -253,32 +249,21 @@ contains
 
     call obsf_determineFileType(obsFileType)
 
-    lwritediagsql = .false.
-    onlyAssimObs = .false.
-    addFSOdiag = .false.
-    addFSRdiag = .false.
     writeObsDb = .false.
 
-    if ( .not. utl_isNamelistPresent('namwritediag','./flnml') ) then
+    if ( .not. utl_isNamelistPresent('namObsWrite','./flnml') ) then
       if (mmpi_myid == 0) then
-        write(*,*) 'namwritediag is missing in the namelist. The default values will be taken'
+        write(*,*) 'namObsWrite is missing in the namelist. The default values will be taken'
       end if
     else
-      ! read in the namelist namwritediag
+      ! read in the namelist namObsWrite
       call rti_tmg_start(181,'low-level--readNML')
-      read(utl_flnml,nml=namwritediag,iostat=ierr)
+      read(utl_flnml,nml=namObsWrite,iostat=ierr)
       if (ierr /= 0) call rti_abort('obsf_writeFiles: Error reading namelist')
       call rti_tmg_stop(181)
     end if
 
-    if (addFSOdiag .and. addFSRdiag) then
-      call rti_abort('obsf_writeFiles: both addFSOdiag and addFSRdiag are set to .true., which is not supported.')
-    end if
-
-    if (mmpi_myid == 0) write(*,nml = namwritediag)
-    if (present(writeDiagFiles_opt)) then
-      lwritediagsql = lwritediagsql .and. writeDiagFiles_opt
-    end if
+    if (mmpi_myid == 0) write(*,nml = namObsWrite)
 
     if ( obsFileType == 'BURP' .or. obsFileType == 'OBSDB' .or. &
          obsFileType == 'SQLITE' ) then
@@ -350,10 +335,8 @@ contains
     end if
 
     call rti_tmg_start(15,'----WriteDiagFiles')
-    if (lwritediagsql) then
-      call diaf_writeAllSqlDiagFiles(obsSpaceData, sfFileName, onlyAssimObs, &
-                                     addFSOdiag, addFSRdiag, ensObs_opt=ensObs_opt)
-    end if
+    call diaf_writeAllSqlDiagFiles(obsSpaceData, sfFileName, &
+                                   ensObs_opt=ensObs_opt, writeDiagFiles_opt=writeDiagFiles_opt)
     call rti_tmg_stop(15)
 
     if ( present(asciDumpObs_opt) ) then

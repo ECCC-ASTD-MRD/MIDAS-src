@@ -165,4 +165,5 @@
 /
  &NAMWRITEDIAG
   lWriteDiagSql=.true.
+  itemUpdateDiagBodyList(1)='OER'
 /

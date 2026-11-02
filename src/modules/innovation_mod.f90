@@ -216,14 +216,16 @@ contains
     real(8)           :: obsLat
     character(len=20) :: timeInterpType_nl  ! 'NEAREST' or 'LINEAR'
     integer           :: numObsBatches      ! number of batches for calling interp setup
+    logical           :: updateModelSfcElev ! Update model surface elevation in OBS_ELEV obsSpaceData
 
-    NAMELIST /NAMINN/timeInterpType_nl, numObsBatches
+    NAMELIST /NAMINN/timeInterpType_nl, numObsBatches, updateModelSfcElev
 
     write(*,*)
     write(*,*) 'inn_setupColumnsOnTrlLev: START'
 
     timeInterpType_nl = 'NEAREST'
     numObsBatches     = 20
+    updateModelSfcElev = .false.
 
     if (utl_isNamelistPresent('naminn','./flnml')) then
       call rti_tmg_start(181,'low-level--readNML')
@@ -282,6 +284,11 @@ contains
       write(*,*) onecolumn(:)
 
       nullify(onecolumn)
+    end if
+
+    ! Extract model surface eleveation from columnTrlOnTrlLev into ObsSpaceData
+    if (updateModelSfcElev) then
+      call inn_updateModelSfcElev(columnTrlOnTrlLev, obsSpaceData)
     end if
 
     write(*,*) 'inn_setupColumnsOnTrlLev: END'
@@ -914,5 +921,32 @@ contains
     write(*,*) 'inn_getHcoVcoFromTrlmFile: END'
 
   end subroutine inn_getHcoVcoFromTrlmFile
+
+  !--------------------------------------------------------------------------
+  ! inn_updateModelSfcElev
+  !--------------------------------------------------------------------------
+  subroutine inn_updateModelSfcElev(column, obsSpaceData)
+    !
+    !:Purpose: Extract model surface elevation from column into ObsSpaceData
+    !
+    implicit none
+
+    ! Arguments:
+    type(struct_columnData), intent(in)    :: column        ! Column state
+    type(struct_obs),        intent(inout) :: obsSpaceData  ! ObsSpacedata object
+
+    ! Locals:
+    real(8) :: elevation
+    integer :: headerIndex
+
+    if (.not. obs_columnActive_RH(obsSpaceData, OBS_ELEV)) return
+
+    do headerIndex = 1, obs_numHeader(obsSpaceData)
+      elevation = col_getHeight(column, MPC_missingValue_INT, headerIndex, 'SF')
+      call obs_headSet_r(obsSpaceData, OBS_ELEV, headerIndex, elevation)
+    end do
+
+  end subroutine inn_updateModelSfcElev
+
 
 end module innovation_mod

@@ -41,6 +41,9 @@
    ANLVAR(6)   ='TG'
    ANLVAR(7)   ='LWCR'
 /
+ &NAMINN
+   updateModelSfcElev = .true.
+/
  &NAMTOV
    CSATID(1)        = 'NOAA15',
    CINSTRUMENTID(1) = 'AMSUA',
@@ -96,10 +99,18 @@
   itemUpdateBodyList(1)='OMP',
   itemUpdateBodyList(2)='VAR',
   itemUpdateBodyList(3)='BCOR',
+  itemUpdateHeaderList(1)='ELEV'
 /
  &NAMSQLINSERT
 /
-&NAMBIASSAT
+&NAMWRITEDIAG
+  lwritediagsql=.TRUE.
+  itemUpdateDiagBodyList(1)='OMP',
+  itemUpdateDiagBodyList(2)='VAR',
+  itemUpdateDiagBodyList(3)='BCOR',
+  itemUpdateDiagHeaderList(1)='ELEV'
+/
+ &NAMBIASSAT
     biasActive=.TRUE.,
     BG_STDDEV=2.d1, 2.d1, 2.d1, 2.d1, 2.d1, 2.d1
     biasmode="apply",

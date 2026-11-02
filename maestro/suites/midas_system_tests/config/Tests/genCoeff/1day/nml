@@ -1,8 +1,5 @@
 &namWriteDiag
     lwritediagsql = .true.,
-    onlyAssimObs = .false.,
-    addFSOdiag = .false.,
-    writeObsDb = .false.,
  /
  &NAMBIASSAT
     outOmFPredCov=.TRUE.,

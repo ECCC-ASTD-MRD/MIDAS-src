@@ -26,24 +26,78 @@ module obsDiagFiles_mod
   ! Public procedures
   public :: diaf_writeAllSqlDiagFiles
 
+  ! Locals:
+  integer, parameter     :: maxNumberUpdate = 15
+
+  ! Namelist variables:
+  logical            :: lwritediagsql ! choose to write 'diag' sqlite observation files
+  logical            :: onlyAssimObs  ! choose to not include unassimilated obs in 'diag' sqlite files
+  character(len = 4) :: itemUpdateDiagHeaderList(maxNumberUpdate)  ! List of header columns to be updated in diag file
+  character(len = 4) :: itemUpdateDiagBodyList(maxNumberUpdate)    ! List of body columns to be updated in diag file 
+
   contains
+
+  !--------------------------------------------------------------------------
+  ! diaf_readNML
+  !--------------------------------------------------------------------------
+  subroutine diaf_readNML()
+    !
+    !:Purpose: Read the namelist NAMWRITEDIAG
+    !
+    implicit none
+
+    ! Locals:
+    integer       :: ierr
+    logical, save :: firstCall = .true.
+
+    namelist /namwritediag/ lwritediagsql, onlyAssimObs, &
+                            itemUpdateDiagHeaderList, itemUpdateDiagBodyList
+
+    if (.not. firstCall) return
+
+    lwritediagsql = .false.
+    onlyAssimObs = .false.
+    itemUpdateDiagHeaderList(:) = ''
+    itemUpdateDiagBodyList(:) = ''
+
+    if ( .not. utl_isNamelistPresent('namwritediag','./flnml') ) then
+      if (mmpi_myid == 0) then
+        write(*,*) 'namwritediag is missing in the namelist. The default values will be taken'
+      end if
+    else
+      ! read in the namelist namwritediag
+      call rti_tmg_start(181,'low-level--readNML')
+      read(utl_flnml,nml=namwritediag,iostat=ierr)
+      if (ierr /= 0) then
+        write(*,*) 'Note: the use of "AddFSR" and "AddFSOI" namelist variables is no longer supported'
+        write(*,*) 'Please use add "FSR" and "FSO" into "itemUpdateDiagBodyList" namelist variable'
+        call rti_abort('diaf_readNML: Error reading namelist')
+      end if
+      call rti_tmg_stop(181)
+    end if
+
+    if (mmpi_myid == 0) write(*,nml = namwritediag)
+
+    firstCall = .false.
+
+  end subroutine diaf_readNML
 
   !--------------------------------------------------------------------------
   ! diaf_writeAllSqlDiagFiles
   !--------------------------------------------------------------------------
-  subroutine diaf_writeAllSqlDiagFiles(obsdat, sfFileName, onlyAssimObs, addFSOdiag, addFSRdiag, ensObs_opt)
+  subroutine diaf_writeAllSqlDiagFiles(obsdat, sfFileName, &
+                                        ensObs_opt, writeDiagFiles_opt)
     !
     ! :Purpose: To prepare the writing of obsSpaceData content into SQLite format files
     !
     implicit none
 
     ! Arguments:
-    type(struct_obs),           intent(inout) :: obsdat         ! obsSpaceData object
-    character(len=*),           intent(in)    :: sfFileName     ! fileName acronym used for surface obs file
-    logical         ,           intent(in)    :: onlyAssimObs   ! only write assimilated obs
-    logical         ,           intent(in)    :: addFSOdiag     ! include FSO column in body table
-    logical         ,           intent(in)    :: addFSRdiag     ! include FSR column in body table
-    type(struct_eob), optional, intent(in)    :: ensObs_opt     ! ensObs object
+    type(struct_obs),           intent(inout) :: obsdat                       ! obsSpaceData object
+    character(len=*),           intent(in)    :: sfFileName                   ! fileName acronym used for surface obs file
+    type(struct_eob), optional, intent(in)    :: ensObs_opt                   ! ensObs object
+    logical,          optional, intent(in)    :: writeDiagFiles_opt           ! Option to write diag files
+
 
     ! Locals:
     integer                :: familyIndex, codeTypeIndex, fileIndex
@@ -54,6 +108,15 @@ module obsDiagFiles_mod
     integer                :: tovsFileNameListSize
     character(len=codtyp_name_length) :: tovsFileNameList(30)
     character(len=codtyp_name_length) :: fileName
+     
+    ! Initial setup
+    call diaf_readNML()
+
+    if (present(writeDiagFiles_opt)) then
+      lwritediagsql = lwritediagsql .and. writeDiagFiles_opt
+    end if
+
+    if (.not. lwritediagsql) return
 
     ! ensure all mpi tasks have same list of common obs family names
     call diaf_getObsFamilyListMpiGlobal(obsdat, obsFamilyListSize, obsFamilyList)
@@ -97,19 +160,18 @@ module obsDiagFiles_mod
 
           write(*,*) 'tovsCodeTypeListSize = ', tovsCodeTypeListSize
           write(*,*) 'tovsCodeTypeList = ', tovsCodeTypeList(1:tovsCodeTypeListSize)
-          call diaf_writeSqlDiagFile(obsdat, 'TO', onlyAssimObs, addFSOdiag, addFSRdiag, &
-                                     tovsFileNameList(fileIndex), &
-                                     tovsCodeTypeList(1:tovsCodeTypeListSize), &
-                                     ensObs_opt=ensObs_opt )
+
+          call diaf_writeSqlDiagFile(obsdat, 'TO', tovsFileNameList(fileIndex), &
+                                     codeTypeList_opt=tovsCodeTypeList(1:tovsCodeTypeListSize), &
+                                     ensObs_opt=ensObs_opt)
         end do
 
       else
 
         fileName = diaf_getObsFileName(obsFamilyList(familyIndex), sfFileName_opt=sfFileName)
-        call diaf_writeSqlDiagFile(obsdat, obsFamilyList(familyIndex), &
-                                   onlyAssimObs, addFSOdiag, addFSRdiag, fileName, &
-                                   ensObs_opt=ensObs_opt )
 
+        call diaf_writeSqlDiagFile(obsdat, obsFamilyList(familyIndex), fileName, &
+                                   ensObs_opt=ensObs_opt)
       end if
 
     end do
@@ -119,41 +181,55 @@ module obsDiagFiles_mod
   !--------------------------------------------------------------------------
   ! diaf_writeSqlDiagFile
   !--------------------------------------------------------------------------
-  subroutine diaf_writeSqlDiagFile(obsdat, obsFamily, onlyAssimObs, addFSOdiag, addFSRdiag, &
-                  instrumentFileName, codeTypeList_opt, ensObs_opt)
+  subroutine diaf_writeSqlDiagFile(obsdat, obsFamily, instrumentFileName, &
+                                   codeTypeList_opt, ensObs_opt)
     !
-    ! :Purpose: To write the obsSpaceData content into SQLite format files
+    ! :Purpose: To write the obsSpaceData content into Diag SQLite files
     !
     implicit none
 
     ! Arguments:
-    type(struct_obs)           , intent(inout) :: obsdat
-    character(len=*)           , intent(in)    :: obsFamily
-    logical                    , intent(in)    :: onlyAssimObs
-    logical                    , intent(in)    :: addFSOdiag
-    logical                    , intent(in)    :: addFSRdiag
-    character(len=*)           , intent(in)    :: instrumentFileName
-    integer          , optional, intent(in)    :: codeTypeList_opt(:)
-    type(struct_eob) , optional, intent(in)    :: ensObs_opt
+    type(struct_obs)           , intent(inout) :: obsdat                         ! ObsSpaceData object
+    character(len=*)           , intent(in)    :: obsFamily                      ! Observation family name
+    character(len=*)           , intent(in)    :: instrumentFileName             ! Instrument file name
+    integer          , optional, intent(in)    :: codeTypeList_opt(:)            ! list of codetypes
+    type(struct_eob) , optional, intent(in)    :: ensObs_opt                     ! Option to write ensemble related information into SQLIte
+
+    ! Constants:
+    integer, parameter   :: columnNameLen = 21                        ! Character length of longest column name '
+    integer, parameter   :: numberBodyDefault = 7                     ! Default number of columns to be written in body table
+    integer, parameter   :: numberHeaderDefault = 6                   ! Default number of columns to be written in header table
 
     ! Locals:
-    type(fSQL_DATABASE)  :: db                                   ! type for SQLIte  file handle
-    type(fSQL_STATEMENT) :: stmtData, stmtHeader, stmtEnsObs     ! type for precompiled SQLite statements
-    type(fSQL_STATUS)    :: stat                                 ! type for error status
-    integer              :: obsVarno, obsFlag, ASS, vertCoordType, codeType, date, time, idObs, idData, memberIndex
-    real                 :: obsValue, OMA, OMP, OER, FGE, PPP, lon, lat, altitude, ENSOBSTRL, ENSOBSANL
-    real                 :: latData, lonData
-    real                 :: ensInnovStdDev, ensObsErrStdDev, zhad, fso, fsr
-    integer              :: numberInsertions, numHeaders, headerIndex, bodyIndex, obsNlv, obsRln
-    character(len=512)   :: queryData, queryHeader, queryCreate, queryCreateEnsObs
-    character(len=30)    :: fileNameExtention
-    character(len=256)   :: fileName, fileNameDir
-    character(len=4)     :: cmyidx, cmyidy
-    logical              :: writeHeader
+    type(fSQL_DATABASE)            :: db
+    type(fSQL_STATUS)              :: stat
+    type(fSQL_statement)           :: stmt
+    integer                        :: codeType
+    integer                        :: idObs, idData, obsNlv, obsRln, idObsInitial, idDataInitial
+    integer                        :: headerIndex, bodyIndex, itemIndex, memberIndex
+    real                           :: obsValue, altitude, ENSOBSTRL, ENSOBSANL
+    integer                        :: numHeaders
+    integer                        :: numberUpdateBodyItems, numberUpdateHeaderItems
+    integer                        :: numberNonDuplicateBody, numberNonDuplicateHeader
+    integer                        :: updateBodyList(maxNumberUpdate+numberBodyDefault)
+    integer                        :: updateHeaderList(maxNumberUpdate+numberHeaderDefault)
+    integer                        :: dbDataInt, dbHeaderInt, scaleFactorInt
+    real(4)                        :: dbDataReal, dbHeaderReal, scaleFactorReal
+    character(len=512)             :: createHeaderQuery, createBodyQuery, queryCreateEnsObs
+    character(len=30)              :: fileNameExtention
+    character(len=256)             :: fileName, fileNameDir
+    character(len=4)               :: cmyidx, cmyidy, item
+    character(len=10)              :: dataType
+    character(len=4)               :: defaultBodyList(numberBodyDefault), defaultHeaderList(numberHeaderDefault) 
+    character(len=4)               :: allDiagBodyList(maxNumberUpdate+numberHeaderDefault), allDiagHeaderList(maxNumberUpdate+numberHeaderDefault)
+    character(len=columnNameLen)   :: columnName
+    character(len=512)             :: insertDataQuery, insertHeaderQuery, insertEnsQuery
     character(len=obs_stnidLength) :: idStation
 
-    ! determine initial idData,idObs to ensure unique values across mpi tasks
-    call sqlu_getInitialIdObsData(obsDat, obsFamily, idObs, idData, codeTypeList_opt)
+    write(*,*) 'diaf_writeSqlDiagFile: Starting ===================  '
+
+    ! determine initial idData, idObs to ensure unique values across mpi tasks
+    call sqlu_getInitialIdObsData(obsDat, obsFamily, idObsInitial, idDataInitial, codeTypeList_opt)
 
     ! return if this mpi task does not have any observations of this family
     if (trim(instrumentFileName) == 'XXXXX') return
@@ -172,6 +248,7 @@ module obsDiagFiles_mod
     end do HEADERCOUNT
     if (numHeaders == 0) return
 
+    ! Open db file
     fileNameDir = trim(ram_getRamDiskDir())
     if (fileNameDir == ' ') then
       write(*,*) 'diaf_writeSqlDiagFile: WARNING! The program may be slow creating many sqlite files in the same directory.'
@@ -185,286 +262,467 @@ module obsDiagFiles_mod
       if (mmpi_myid > 0) return
       fileNameExtention = ' '
     end if
-
     fileName = trim(fileNameDir) // 'obs/dia' // trim(instrumentFileName) // '_' // trim(fileNameExtention)
-
     write(*,*) 'diaf_writeSqlDiagFile: Creating file: ', trim(fileName)
+    
     call fSQL_open(db, fileName, stat)
     if (fSQL_error(stat) /= FSQL_OK) write(*,*) 'diaf_writeSqlDiagFile: fSQL_open: ', fSQL_errmsg(stat),' filename: '//trim(fileName)
 
-    ! Create the tables HEADER and DATA
-    if (addFSOdiag) then
-      queryCreate = 'create table header (id_obs integer primary key, id_stn varchar(50), lat real, lon real, &
-                    &codtyp integer, date integer, time integer, elev real); &
-                    &create table data (id_data integer primary key, id_obs integer, varno integer, vcoord real, &
-                    &vcoord_type integer, obsvalue real, flag integer, oma real, ompt real, oma0 real, omp real, &
-                    &an_error real, fg_error real, obs_error real, sigi real, sigo real, zhad real, latd real, lond real, &
-                    &fso real);'
-    else if (addFSRdiag) then
-      queryCreate = 'create table header (id_obs integer primary key, id_stn varchar(50), lat real, lon real, &
-                    &codtyp integer, date integer, time integer, elev real); &
-                    &create table data (id_data integer primary key, id_obs integer, varno integer, vcoord real, &
-                    &vcoord_type integer, obsvalue real, flag integer, oma real, ompt real, oma0 real, omp real, &
-                    &an_error real, fg_error real, obs_error real, sigi real, sigo real, zhad real, latd real, lond real, &
-                    &fsr real);'
-    else
-      queryCreate = 'create table header (id_obs integer primary key, id_stn varchar(50), lat real, lon real, &
-                    &codtyp integer, date integer, time integer, elev real); &
-                    &create table data (id_data integer primary key, id_obs integer, varno integer, vcoord real, &
-                    &vcoord_type integer, obsvalue real, flag integer, oma real, ompt real, oma0 real, omp real, &
-                    &an_error real, fg_error real, obs_error real, sigi real, sigo real, zhad real, latd real, lond real);'
-    end if
+    ! Get number of additional column that will be included in db file
+    numberUpdateBodyItems = 0
+    do itemIndex = 1, maxNumberUpdate
+      if (trim(itemUpdateDiagBodyList(itemIndex)) == '') exit
+      numberUpdateBodyItems = numberUpdateBodyItems + 1
+    end do
 
-    call fSQL_do_many(db, queryCreate, stat)
-    call sqlu_handleError(stat, 'diaf_writeSqlDiagFile: fSQL_do_many with query: '//trim(queryCreate))
+    numberUpdateHeaderItems = 0
+    do itemIndex = 1, maxNumberUpdate
+      if (trim(itemUpdateDiagHeaderList(itemIndex)) == '') exit
+      numberUpdateHeaderItems = numberUpdateHeaderItems + 1
+    end do
+
+    write(*,*) 'diaf_writeSqlDiagFile: family type   = ', trim(obsFamily)
+    write(*,*) 'diaf_writeSqlDiagFile: number of Body items to update: ', numberUpdateBodyItems
+    write(*,*) 'diaf_writeSqlDiagFile: number of Header items to update: ', numberUpdateHeaderItems
+    write(*,*) 'diaf_writeSqlDiagFile: file name     = ', trim(fileName)
+
+    ! initialize queries to generate header table
+    insertHeaderQuery = 'insert into header (id_obs, id_stn'
+    createHeaderQuery = 'create table header (id_obs integer primary key, id_stn varchar(50)'
+    defaultHeaderList = ['LAT', 'LON', 'DAT', 'ETM', 'ITY', 'ALT']
+  
+    ! add header columns that aren't already in list of default columns
+    allDiagHeaderList(1:numberHeaderDefault) = defaultHeaderList(:)
+    numberNonDuplicateHeader = numberHeaderDefault
+    do itemIndex = 1, numberUpdateHeaderItems
+      if (.not. any(defaultHeaderList(:) == itemUpdateDiagHeaderList(itemIndex))) then
+        numberNonDuplicateHeader = numberNonDuplicateHeader + 1
+        allDiagHeaderList(numberNonDuplicateHeader) =  itemUpdateDiagHeaderList(itemIndex)
+      end if
+    end do
+    
+    ! Generate query to create header table
+    do itemIndex = 1, numberNonDuplicateHeader
+
+      item = trim(allDiagHeaderList(itemIndex))
+      if (.not. obs_isColumnNameValid(trim(item))) then
+        call rti_abort('diaf_writeSqlDiagFile: column is invalid: '// item)
+      end if
+
+      select case(item)
+      case('LAT')
+        columnName = 'lat'
+      case('LON')
+        columnName = 'lon'
+      case('ITY')
+        columnName = 'codtyp'
+      case('DAT')
+        columnName = 'date'
+      case('ETM')
+        columnName = 'time'
+      case('ALT')
+        columnName = 'observed_altitude'
+      case('ELEV')
+        columnName = 'model_sfc_elev'
+      case('STYP')
+        columnName = 'land_sea'
+      case('TTYP')
+        columnName = 'terrain_type'
+      case('FOV')
+        columnName = 'FOV'
+      case DEFAULT
+        call rti_abort('diaf_writeSqlDiagFile: item ' // item // ' is not included, please update subroutine')
+      end select
+
+      updateHeaderList(itemIndex) = obs_columnIndexFromName(item)
+      dataType = obs_columnDataType(updateHeaderList(itemIndex))
+  
+      insertHeaderQuery = trim(insertHeaderQuery) // ',' // trim(columnName)
+      createHeaderQuery = trim(createHeaderQuery) // ', ' // trim(columnName) // ' ' // dataType
+    end do
+    createHeaderQuery = trim(createHeaderQuery) // ')'
+
+    ! Create the query to insert into header table
+    do itemIndex = 1, numberNonDuplicateHeader + 2 ! 2 additional columns: id_obs, id_stn
+      if (itemIndex == 1) then
+        insertHeaderQuery = trim(insertHeaderQuery) // ') values('
+      else if (itemIndex > 1) then
+        insertHeaderQuery = trim(insertHeaderQuery) // ','
+      end if
+      insertHeaderQuery = trim(insertHeaderQuery) // '?'
+    end do
+    insertHeaderQuery = trim(insertHeaderQuery) // ');'
+
+    ! initialize queries to generate data table
+    insertDataQuery = 'insert into data (id_data, id_obs'
+    createBodyQuery = 'create table data (id_data integer primary key, id_obs integer'
+    defaultBodyList = ['VNM', 'PPP', 'VCO', 'VAR', 'FLG', 'OMA', 'OMP']
+
+    ! add body columns that aren't already in list of default columns
+    allDiagBodyList(1:numberBodyDefault) = defaultBodyList(:)
+    numberNonDuplicateBody = numberBodyDefault
+    do itemIndex = 1, numberUpdateBodyItems
+      if (.not. any(defaultBodyList(:) == itemUpdateDiagBodyList(itemIndex))) then
+        numberNonDuplicateBody = numberNonDuplicateBody + 1
+        allDiagBodyList(numberNonDuplicateBody) =  itemUpdateDiagBodyList(itemIndex)
+      end if
+    end do
+    
+    ! Generate query to create body table
+    do itemIndex = 1, numberNonDuplicateBody
+
+      item = trim(allDiagBodyList(itemIndex))
+      if (.not. obs_isColumnNameValid(trim(item))) then
+        call rti_abort('diaf_writeSqlDiagFile: updating column is invalid')
+      end if
+
+      select case(item)
+      case('VNM')
+        columnName = 'varno'
+      case('VCO')
+        columnName = 'vcoord_type'
+      case('FLG')
+        columnName = 'flag'
+      case('OMA')
+        columnName = 'oma'
+      case('OMA0')
+        columnName = 'oma0'
+      case('OMP')
+        columnName = 'omp'
+      case('VAR')
+        columnName = 'obsvalue'
+      case('OER')
+        columnName = 'obs_error'
+      case('HPHT')
+        columnName = 'fg_error'
+      case('SIGI')
+        columnName = 'sigi'
+      case('SIGO')
+        columnName = 'sigo'
+      case('ZHA')
+        columnName = 'zhad'
+      case('LATD')
+        columnName = 'latd'
+      case('LOND')
+        columnName = 'lond'
+      case('FSR')
+        columnName = 'fsr'
+      case('FSO')
+        columnName = 'fso'
+      case('SEM')
+        columnName = 'surf_emiss'
+      case('BCOR')
+        columnName = 'bias_corr'
+      case('PPP')
+        columnName = 'vcoord'
+      case('TRUO')
+        columnName = 'truth'
+      case('OERI')
+        columnName = 'obs_error_initial'
+      case('TSEM')
+        columnName = 'true_surf_emiss'
+      case('EMER')
+        columnName = 'surf_emiss_error'
+      case('TRAN')
+        columnName = 'transmissivity'
+      case('ETRU')
+        columnName = 'truth_based_sim_emiss'
+      case DEFAULT
+        call rti_abort('diaf_writeSqlDiagFile: item ' // item // ' is not included, please update subroutine')
+      end select
+
+      updateBodyList(itemIndex) = obs_columnIndexFromName(item)
+      dataType = obs_columnDataType(updateBodyList(itemIndex))
+  
+      insertDataQuery = trim(insertDataQuery) // ',' // trim(columnName)
+      createBodyQuery = trim(createBodyQuery) // ', ' // trim(columnName) // ' ' // dataType
+    end do
+    createBodyQuery = trim(createBodyQuery) // ')'
+
+    ! Create the query to insert into data table
+    do itemIndex = 1, numberNonDuplicateBody + 2
+      if (itemIndex == 1) then
+        insertDataQuery = trim(insertDataQuery) // ') values('
+      else if (itemIndex > 1) then
+        insertDataQuery = trim(insertDataQuery) // ','
+      end if
+      insertDataQuery = trim(insertDataQuery) // '?'
+    end do
+    insertDataQuery = trim(insertDataQuery) // ');'
+
+    ! Create Header table in db file
+    if (mmpi_myid == 0) write(*,*) 'diaf_writeSqlDiagFile: create header query --->  ', trim(insertHeaderQuery)
+    call fSQL_do_many(db, createHeaderQuery, stat)
+    call sqlu_handleError(stat, 'diaf_writeSqlDiagFile: fSQL_do_many with query: '//trim(createHeaderQuery))
+
+    ! Create body table in db file
+    if (mmpi_myid == 0) write(*,*) 'diaf_writeSqlDiagFile: create body query --->  ', trim(createBodyQuery)
+    call fSQL_do_many(db, createBodyQuery, stat)
+    call sqlu_handleError(stat, 'diaf_writeSqlDiagFile: fSQL_do_many with query: '//trim(createBodyQuery))
 
     ! If the analysis members in obs space are allocated, make table queries for trial members and analysis members
-    if ( present( ensObs_opt ) ) then
+    if ( present(ensObs_opt) ) then
       ! Create
       queryCreateEnsObs = 'create table ensobs (id_data integer, id_obs integer, id_member integer, obstrl real, obsanl real);'
+      if (mmpi_myid == 0) write(*,*) 'diaf_writeSqlDiagFile: create ensobs query --->  ', trim(queryCreateEnsObs)
       call fSQL_do_many(db, queryCreateEnsObs, stat)
       call sqlu_handleError(stat, 'diaf_writeSqlDiagFile: fSQL_do_many with query: '//trim(queryCreateEnsObs))
     end if
 
-    if (addFSOdiag) then
-      queryData = 'insert into data (id_data, id_obs, varno, vcoord, vcoord_type, obsvalue, flag, oma, oma0, ompt, fg_error, &
-                   &obs_error, sigi, sigo, zhad, latd, lond, fso) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?);'
-    else if (addFSRdiag) then
-      queryData = 'insert into data (id_data, id_obs, varno, vcoord, vcoord_type, obsvalue, flag, oma, oma0, ompt, fg_error, &
-                   &obs_error, sigi, sigo, zhad, latd, lond, fsr) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?);'
-    else
-      queryData = 'insert into data (id_data, id_obs, varno, vcoord, vcoord_type, obsvalue, flag, oma, oma0, ompt, fg_error, &
-                  &obs_error, sigi, sigo, zhad, latd, lond) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?);'
-    end if
-
-    queryHeader = 'insert into header (id_obs, id_stn, lat, lon, date, time, codtyp, elev) values(?,?,?,?,?,?,?,?); '
-
-    write(*,*) 'diaf_writeSqlDiagFile: Insert query Data   = ', trim(queryData)
-    write(*,*) 'diaf_writeSqlDiagFile: Insert query Header = ', trim(queryHeader)
-
+    ! Insert into header table
+    if (mmpi_myid == 0) write(*,*) 'diaf_writeSqlDiagFile: insert header query --->  ', trim(insertHeaderQuery)
+    call fSQL_do_many(db, 'PRAGMA  synchronous = OFF; PRAGMA journal_mode = OFF;')
+    call fSQL_prepare(db, insertHeaderQuery , stmt, stat)
+    call sqlu_handleError(stat, 'fSQL_prepare : ')
     call fSQL_begin(db)
-    call fSQL_prepare(db, queryData, stmtData, stat)
-    call sqlu_handleError(stat, 'diaf_writeSqlDiagFile: fSQL_prepare: ')
-    call fSQL_prepare(db, queryHeader, stmtHeader, stat)
-    call sqlu_handleError(stat, 'diaf_writeSqlDiagFile: fSQL_prepare: ')
 
-    if ( present( ensObs_opt ) ) then
-      ! Insert
-      queryCreateEnsObs = 'insert into ensobs (id_data, id_obs, id_member, obstrl, obsanl) values(?,?,?,?,?);'
-      write(*,*) 'diaf_writeSqlDiagFile: Insert query EnsObs   = ', trim(queryCreateEnsObs)
-
-      call fSQL_prepare(db, queryCreateEnsObs, stmtEnsObs, stat)
-
-      call sqlu_handleError(stat, 'diaf_writeSqlDiagFile: fSQL_prepare: ')
-    end if
-
-    numberInsertions = 0
+    idObs = idObsInitial
     call obs_set_current_header_list(obsdat, obsFamily)
-    HEADER: do
+    HEADER1: do
 
       headerIndex = obs_getHeaderIndex(obsdat)
-      if (headerIndex < 0) exit HEADER
+      if (headerIndex < 0) exit HEADER1
 
       codeType  = obs_headElem_i(obsdat, OBS_ITY, headerIndex)
       if (present(codeTypeList_opt)) then
-        if (all(codeTypeList_opt(:) /= codeType)) cycle HEADER
+        if (all(codeTypeList_opt(:) /= codeType)) cycle HEADER1
       end if
 
-      obsRln    = obs_headElem_i(obsdat, OBS_RLN, headerIndex)
-      obsNlv    = obs_headElem_i(obsdat, OBS_NLV, headerIndex)
-      idStation = obs_elem_c    (obsdat, 'STID' , headerIndex)
-      altitude  = real(obs_headElem_r(obsdat, OBS_ALT, headerIndex), 4)
-      lon       = real(obs_headElem_r(obsdat, OBS_LON, headerIndex) * MPC_DEGREES_PER_RADIAN_R8, 4)
-      lat       = real(obs_headElem_r(obsdat, OBS_LAT, headerIndex) * MPC_DEGREES_PER_RADIAN_R8, 4)
-      if (lon > 180.) lon = lon - 360.
-      date      = obs_headElem_i(obsdat, OBS_DAT, headerIndex)
-      time      = obs_headElem_i(obsdat, OBS_ETM, headerIndex) * 100
+      obsRln = obs_headElem_i(obsdat, OBS_RLN, headerIndex)
+      obsNlv = obs_headElem_i(obsdat, OBS_NLV, headerIndex)
 
       ! check if at least one observation will be written, if not skip this header
-      if (onlyAssimObs) then
-        writeHeader = .false.
-        BODYCHECK: do bodyIndex = obsRln, obsNlv + obsRln -1
-          OMP = real(obs_bodyElem_r(obsdat, OBS_OMP , bodyIndex), 4)
-          FGE = real(obs_bodyElem_r(obsdat, OBS_HPHT, bodyIndex), 4)
-          ASS = obs_bodyElem_i(obsdat, OBS_ASS , bodyIndex)
-          if ((ASS == obs_assimilated) .and.                      &
-              (.not. utl_isEqual(real(OMP, pre_obsReal), obs_missingValue_R)) .and.  &
-              (.not. utl_isEqual(real(FGE, pre_obsReal), obs_missingValue_R)) ) writeHeader = .true.
-        end do BODYCHECK
-        if (.not. writeHeader) cycle HEADER
-      end if
+      if (.not. diaf_isHeaderWritten(obsdat, obsRln, obsNlv, onlyAssimObs)) cycle HEADER1
 
       idObs = idObs + 1
-      call fSQL_bind_param(stmtHeader, param_index = 1, int_var  = idObs)
-      call fSQL_bind_param(stmtHeader, param_index = 2, char_var = idStation)
-      call fSQL_bind_param(stmtHeader, param_index = 3, real_var = lat)
-      call fSQL_bind_param(stmtHeader, param_index = 4, real_var = lon)
-      call fSQL_bind_param(stmtHeader, param_index = 5, int_var  = date)
-      call fSQL_bind_param(stmtHeader, param_index = 6, int_var  = time)
-      call fSQL_bind_param(stmtHeader, param_index = 7, int_var  = codeType)
-      call fSQL_bind_param(stmtHeader, param_index = 8, real_var = altitude)
-      call fSQL_exec_stmt (stmtHeader)
+      do itemIndex = 1, numberNonDuplicateHeader
 
-      BODY: do bodyIndex = obsRln, obsNlv + obsRln -1
+        ! Apply scale factor for certain columns
+        scaleFactorReal = 1.0
+        scaleFactorInt = 1
+        if (updateHeaderList(itemIndex) == OBS_ELEV) then
+          scaleFactorReal = 0.001
+        else if (updateHeaderList(itemIndex) == OBS_ETM) then
+          scaleFactorInt = 100
+        else if (updateHeaderList(itemIndex) == OBS_LAT .or. updateHeaderList(itemIndex) == OBS_LON) then
+          scaleFactorReal = MPC_DEGREES_PER_RADIAN_R4
+        end if
 
-        obsVarno      = obs_bodyElem_i(obsdat, OBS_VNM , bodyIndex)
-        obsFlag       = obs_bodyElem_i(obsdat, OBS_FLG , bodyIndex)
-        vertCoordType = obs_bodyElem_i(obsdat, OBS_VCO , bodyIndex)
-        ASS           = obs_bodyElem_i(obsdat, OBS_ASS , bodyIndex)
-        obsValue      = real(obs_bodyElem_r(obsdat, OBS_VAR , bodyIndex), 4)
-        OMA           = real(obs_bodyElem_r(obsdat, OBS_OMA , bodyIndex), 4)
-        OMP           = real(obs_bodyElem_r(obsdat, OBS_OMP , bodyIndex), 4)
-        OER           = real(obs_bodyElem_r(obsdat, OBS_OER , bodyIndex), 4)
-        FGE           = real(obs_bodyElem_r(obsdat, OBS_HPHT, bodyIndex), 4)
-        PPP           = real(obs_bodyElem_r(obsdat, OBS_PPP , bodyIndex), 4)
-        latData       = real(obs_bodyElem_r(obsdat, OBS_LATD, bodyIndex), 4)
-        lonData       = real(obs_bodyElem_r(obsdat, OBS_LOND, bodyIndex), 4)
+        dataType = obs_columnDataType(updateHeaderList(itemIndex))
 
+        if (trim(dataType) == 'real') then
+          ! Read ObsSpaceData column if active
+          if (obs_columnActive_RH(obsdat, updateHeaderList(itemIndex))) then
+            dbHeaderReal = real(obs_headElem_r(obsdat, updateHeaderList(itemIndex), headerIndex), 4)
+          else
+            dbHeaderReal = obs_missingValue_R
+          end if
+
+          ! Manipulate values for certain columns
+          if (updateHeaderList(itemIndex) == OBS_LON) then
+            if (dbHeaderReal > MPC_PI_R4) dbHeaderReal = dbHeaderReal - 2*MPC_PI_R4 ! Calculation in radians
+          end if
+
+          ! Write value into db file if not missing
+          if (utl_isEqual(real(dbHeaderReal, pre_obsReal), obs_missingValue_R)) then
+            call fSQL_bind_param(stmt, param_index = itemIndex + 2)
+          else
+            call fSQL_bind_param(stmt, param_index = itemIndex + 2, real_var = dbHeaderReal*scaleFactorReal)
+          end if
+
+        else if (trim(dataType) == 'integer') then
+          ! Read ObsSpaceData column if active
+          if (obs_columnActive_IH(obsdat, updateHeaderList(itemIndex))) then
+            dbHeaderInt = obs_headElem_i(obsdat, updateHeaderList(itemIndex), headerIndex)
+          else
+            dbHeaderInt = MPC_missingValue_INT
+          end if
+
+          ! Write value into db file if not missing
+          if (dbHeaderInt == MPC_missingValue_INT) then
+            call fSQL_bind_param(stmt, param_index = itemIndex + 2)
+          else
+            call fSQL_bind_param(stmt, param_index = itemIndex + 2, int_var = dbHeaderInt*scaleFactorInt)
+          end if
+        end if
+      end do
+
+      ! Write the first 2 columns into db file
+      idStation = obs_elem_c(obsdat, 'STID' , headerIndex)
+      call fSQL_bind_param(stmt, param_index = 1, int_var = idObs)
+      call fSQL_bind_param(stmt, param_index = 2, char_var = idStation)
+
+      call fSQL_exec_stmt(stmt)
+    end do HEADER1
+
+    call fSQL_finalize(stmt)
+    call fSQL_commit(db)
+
+    ! Insert into data table
+    if (mmpi_myid == 0) write(*,*) 'diaf_writeSqlDiagFile: insert data query --->  ', trim(insertDataQuery)
+    call fSQL_do_many(db, 'PRAGMA  synchronous = OFF; PRAGMA journal_mode = OFF;')
+    call fSQL_prepare(db, insertDataQuery , stmt, stat)
+    call sqlu_handleError(stat, 'fSQL_prepare : ')
+    call fSQL_begin(db)
+
+    idObs = idObsInitial 
+    idData = idDataInitial
+    call obs_set_current_header_list(obsdat, obsFamily)
+    HEADER2: do
+
+      headerIndex = obs_getHeaderIndex(obsdat)
+      if (headerIndex < 0) exit HEADER2
+
+      codeType  = obs_headElem_i(obsdat, OBS_ITY, headerIndex)
+      if (present(codeTypeList_opt)) then
+        if (all(codeTypeList_opt(:) /= codeType)) cycle HEADER2
+      end if
+
+      obsRln = obs_headElem_i(obsdat, OBS_RLN, headerIndex)
+      obsNlv = obs_headElem_i(obsdat, OBS_NLV, headerIndex)
+
+      ! check if at least one observation will be written, if not skip this header
+      if (.not. diaf_isHeaderWritten(obsdat, obsRln, obsNlv, onlyAssimObs)) cycle HEADER2
+
+      idObs = idObs + 1
+      BODY1: do bodyIndex = obsRln, obsNlv + obsRln - 1
+        
         ! skip obs if it was not assimilated
-        if (onlyAssimObs) then
-          if ((ASS /= obs_assimilated) .or.     &
-              ( utl_isEqual(real(OMP, pre_obsReal), obs_missingValue_R)) .or.  &
-              ( utl_isEqual(real(FGE, pre_obsReal), obs_missingValue_R))) cycle BODY
-        end if
+        if (.not. diaf_isBodyWritten(obsdat, bodyIndex, onlyAssimObs)) cycle BODY1
 
-        if (obs_columnActive_RB(obsdat, OBS_SIGI)) then
-          ensInnovStdDev = real(obs_bodyElem_r(obsdat, OBS_SIGI, bodyIndex), 4)
-        else
-          ensInnovStdDev = obs_missingValue_R
-        end if
-        if (obs_columnActive_RB(obsdat, OBS_SIGO)) then
-          ensObsErrStdDev = real(obs_bodyElem_r(obsdat, OBS_SIGO, bodyIndex), 4)
-        else
-          ensObsErrStdDev = obs_missingValue_R
-        end if
-        if (obs_columnActive_RB(obsdat, OBS_ZHA)) then
-          zhad = real(obs_bodyElem_r(obsdat, OBS_ZHA, bodyIndex), 4)
-        else
-          zhad = obs_missingValue_R
-        end if
-        if (addFSOdiag) then
-          if (obs_columnActive_RB(obsdat, OBS_FSO)) then
-            fso = real(obs_bodyElem_r(obsdat, OBS_FSO, bodyIndex), 4)
-          else
-            fso = obs_missingValue_R
-          end if
-        end if
-        if (addFSRdiag) then
-          if (obs_columnActive_RB(obsdat, OBS_FSR)) then
-            fsr = real(obs_bodyElem_r(obsdat, OBS_FSR, bodyIndex), 4)
-          else
-            fsr = obs_missingValue_R
-          end if
-        end if
-
-        select case(obsFamily)
-          case ('UA', 'AI', 'SW')
-            if (vertCoordType == obs_vcoPressure) vertCoordType = 7004
-          case ('RO')
-            vertCoordType = 7007
-          case ('RA')
-            vertCoordType = 7007
-          case ('PR')
-            vertCoordType = 7006
-            PPP = PPP - altitude
-          case ('TO')
-            vertCoordType = 5042
-            if(codeType == codtyp_get_codtyp('amsua') .or. &
-               codeType == codtyp_get_codtyp('amsub') .or. &
-               codeType == codtyp_get_codtyp('mhs')) vertCoordType = 2150
-          case ('SF', 'SC', 'GP')
-            vertCoordType = MPC_missingValue_INT
-        end select
-
-        ! insert order: id_data, id_obs, varno, vcoord, vcoord_type, obsvalue, flag, oma, oma0, ompt, fg_error, obs_error, sigi, sigo, zhad, latd, lond, fso
         idData = idData + 1
-        call fSQL_bind_param(stmtData, param_index = 1, int_var  = idData)
-        call fSQL_bind_param(stmtData, param_index = 2, int_var  = idObs)
-        call fSQL_bind_param(stmtData, param_index = 3, int_var  = obsVarno)
-        call fSQL_bind_param(stmtData, param_index = 4, real_var = PPP)
-        if (vertCoordType == MPC_missingValue_INT) then
-          call fSQL_bind_param(stmtData, param_index = 5)
-        else
-          call fSQL_bind_param(stmtData, param_index = 5, int_var  = vertCoordType)
-        end if
-        call fSQL_bind_param(stmtData, param_index = 6, real_var = obsValue)
-        call fSQL_bind_param(stmtData, param_index = 7, int_var  = obsFlag)
-        if ( utl_isEqual(real(OMA, pre_obsReal), obs_missingValue_R) ) then
-          call fSQL_bind_param(stmtData, param_index = 8)
-          call fSQL_bind_param(stmtData, param_index = 9)
-        else
-          call fSQL_bind_param(stmtData, param_index = 8, real_var = OMA)
-          call fSQL_bind_param(stmtData, param_index = 9, real_var = OMA)
-        end if
-        if ( utl_isEqual(real(OMP, pre_obsReal), obs_missingValue_R) ) then
-          call fSQL_bind_param(stmtData, param_index = 10)
-        else
-          call fSQL_bind_param(stmtData, param_index = 10, real_var = OMP)
-        end if
-        if (utl_isEqual(real(FGE, pre_obsReal), obs_missingValue_R)) then
-          call fSQL_bind_param(stmtData, param_index = 11)
-        else
-          call fSQL_bind_param(stmtData, param_index = 11, real_var = FGE)
-        end if
-        if (utl_isEqual(real(OER, pre_obsReal), obs_missingValue_R)) then
-          call fSQL_bind_param(stmtData, param_index = 12)
-        else
-          call fSQL_bind_param(stmtData, param_index = 12, real_var = OER)
-        end if
-        if (utl_isEqual(real(ensInnovStdDev, pre_obsReal), obs_missingValue_R)) then
-          call fSQL_bind_param(stmtData, param_index = 13)
-        else
-          call fSQL_bind_param(stmtData, param_index = 13, real_var = ensInnovStdDev)
-        end if
-        if (utl_isEqual(real(ensObsErrStdDev, pre_obsReal), obs_missingValue_R)) then
-          call fSQL_bind_param(stmtData, param_index = 14)
-        else
-          call fSQL_bind_param(stmtData, param_index = 14, real_var = ensObsErrStdDev)
-        end if
-        if (utl_isEqual(real(zhad, pre_obsReal), obs_missingValue_R)) then
-          call fSQL_bind_param(stmtData, param_index = 15)
-        else
-          call fSQL_bind_param(stmtData, param_index = 15, real_var = zhad)
-        end if
-        if (utl_isEqual(real(latData, pre_obsReal), obs_missingValue_R)) then
-          call fSQL_bind_param(stmtData, param_index = 16)
-        else
-          ! TODO: simplify the floating point precision conversions
-          !  latData = latData * MPC_DEGREES_PER_RADIAN_R4
-          latData = real(real(latData,8) * MPC_DEGREES_PER_RADIAN_R8, 4)
-          call fSQL_bind_param(stmtData, param_index = 16, real_var = latData)
-        end if
-        if (utl_isEqual(real(lonData, pre_obsReal), obs_missingValue_R)) then
-          call fSQL_bind_param(stmtData, param_index = 17)
-        else
-          ! TODO: simplify the floating point precision conversions
-          ! lonData = lonData * MPC_DEGREES_PER_RADIAN_R4
-          lonData = real( real(lonData,8) * MPC_DEGREES_PER_RADIAN_R8, 4)
-          call fSQL_bind_param(stmtData, param_index = 17, real_var = lonData)
-        end if
-        if (addFSOdiag) then
-          if (utl_isEqual(real(fso, pre_obsReal), obs_missingValue_R)) then
-            call fSQL_bind_param(stmtData, param_index = 18)
+
+        obsValue = real(obs_bodyElem_r(obsdat, OBS_VAR, bodyIndex), 4)
+        do itemIndex = 1, numberNonDuplicateBody
+
+          if (.not. utl_isEqual(real(obsValue, pre_obsReal), obs_missingValue_R)) then
+
+            ! Apply scale factor for certain columns
+            scaleFactorReal = 1.0
+            scaleFactorInt = 1
+            if (updateBodyList(itemIndex) == OBS_SEM .or. updateBodyList(itemIndex) == OBS_TSEM) then
+              scaleFactorReal = 100.0
+            else if (updateBodyList(itemIndex) == OBS_LATD .or. updateBodyList(itemIndex) == OBS_LOND) then
+              scaleFactorReal = MPC_DEGREES_PER_RADIAN_R4 
+            end if
+
+            dataType = obs_columnDataType(updateBodyList(itemIndex))
+            
+            if (trim(dataType) == 'real') then
+              ! Read ObsSpaceData column if active
+              if (obs_columnActive_RB(obsdat, updateBodyList(itemIndex))) then
+                dbDataReal = real(obs_bodyElem_r(obsdat, updateBodyList(itemIndex), bodyIndex), 4)
+              else
+                dbDataReal = obs_missingValue_R
+              end if
+
+              ! Manipulate values for certain columns
+              if (updateBodyList(itemIndex) == OBS_PPP .and. trim(obsFamily) == 'PR') then
+                altitude  = real(obs_headElem_r(obsdat, OBS_ALT, headerIndex), 4)
+                dbDataReal = dbDataReal - altitude
+              end if
+
+              ! Write value into db file if not missing
+              if (utl_isEqual(real(dbDataReal, pre_obsReal), obs_missingValue_R)) then
+                call fSQL_bind_param(stmt, param_index = itemIndex + 2) ! sql null values
+              else
+                call fSQL_bind_param(stmt, param_index = itemIndex + 2, real_var = dbDataReal*scaleFactorReal)
+              end if
+              
+            else if (trim(dataType) == 'integer') then
+              ! Read ObsSpaceData column if active
+              if (obs_columnActive_IB(obsdat, updateBodyList(itemIndex))) then
+                dbDataInt = obs_bodyElem_i(obsdat, updateBodyList(itemIndex), bodyIndex)
+              else
+                dbDataInt = MPC_missingValue_INT
+              end if
+
+              ! Manipulate values for certain columns 
+              if (updateBodyList(itemIndex) == OBS_VCO) then
+                select case(obsFamily)
+                case ('UA', 'AI', 'SW')
+                  if (dbDataInt == obs_vcoPressure) dbDataInt = 7004
+                case ('RO')
+                  dbDataInt = 7007
+                case ('RA')
+                  dbDataInt = 7007
+                case ('PR')
+                  dbDataInt = 7006
+                case ('TO')
+                  dbDataInt = 5042
+                  if(codeType == codtyp_get_codtyp('amsua') .or. &
+                     codeType == codtyp_get_codtyp('amsub') .or. &
+                     codeType == codtyp_get_codtyp('mhs')) dbDataInt = 2150
+                case ('SF', 'SC', 'GP')
+                  dbDataInt = MPC_missingValue_INT
+                end select
+              end if
+
+              ! Write value into db file if not missing
+              if (dbDataInt == MPC_missingValue_INT) then
+                call fSQL_bind_param(stmt, param_index = itemIndex + 2)
+              else
+                call fSQL_bind_param(stmt, param_index = itemIndex + 2, int_var = dbDataInt*scaleFactorInt)
+              end if
+            end if
           else
-            call fSQL_bind_param(stmtData, param_index = 18, real_var = fso)
+            call fSQL_bind_param(stmt, param_index = itemIndex + 2) 
           end if
+        end do
+
+        ! Write the first 2 columns into db file
+        call fSQL_bind_param(stmt, param_index = 1, int_var = idData)
+        call fSQL_bind_param(stmt, param_index = 2, int_var = idObs)
+
+        call fSQL_exec_stmt(stmt)
+
+      end do BODY1
+      
+    end do HEADER2
+
+    call fSQL_finalize(stmt)
+    call fSQL_commit(db)
+
+    ! Insert into ensobs table if ensObs_opt object is present
+    if (present(ensObs_opt)) then
+
+      if (.not. associated(ensObs_opt%Yb_r4)) then
+        call rti_abort('diaf_writeSqlDiagFile: ensObs%Yb_r4 must be allocated and it is not')
+      end if
+
+      insertEnsQuery = 'insert into ensobs (id_data, id_obs, id_member, obstrl, obsanl) values(?,?,?,?,?);'
+      if (mmpi_myid == 0)  write(*,*) 'diaf_writeSqlDiagFile: Insert query EnsObs   = ', trim(insertEnsQuery)
+      call fSQL_do_many(db, 'PRAGMA  synchronous = OFF; PRAGMA journal_mode = OFF;')
+      call fSQL_prepare(db, insertEnsQuery , stmt, stat)
+      call sqlu_handleError(stat, 'fSQL_prepare : ')
+      call fSQL_begin(db)
+
+      idObs = idObsInitial
+      idData = idDataInitial
+      call obs_set_current_header_list(obsdat, obsFamily)
+      HEADER3: do
+
+        headerIndex = obs_getHeaderIndex(obsdat)
+        if (headerIndex < 0) exit HEADER3
+
+        codeType  = obs_headElem_i(obsdat, OBS_ITY, headerIndex)
+        if (present(codeTypeList_opt)) then
+          if (all(codeTypeList_opt(:) /= codeType)) cycle HEADER3
         end if
-        if (addFSRdiag) then
-          if (utl_isEqual(real(fsr, pre_obsReal), obs_missingValue_R)) then
-            call fSQL_bind_param(stmtData, param_index = 18)
-          else
-            call fSQL_bind_param(stmtData, param_index = 18, real_var = fsr)
-          end if
-        end if
 
-        call fSQL_exec_stmt (stmtData)
+        obsRln = obs_headElem_i(obsdat, OBS_RLN, headerIndex)
+        obsNlv = obs_headElem_i(obsdat, OBS_NLV, headerIndex)
 
-        numberInsertions = numberInsertions + 1
+        ! check if at least one observation will be written, if not skip this header
+        if (.not. diaf_isHeaderWritten(obsdat, obsRln, obsNlv, onlyAssimObs)) cycle HEADER3
 
-        if ( present( ensObs_opt ) ) then
-          if ( .not. associated(ensObs_opt%Yb_r4) ) then
-            call rti_abort('diaf_writeSqlDiagFile: ensObs%Yb_r4 must be allocated and it is not')
-          end if
+        idObs = idObs + 1
+        BODY2: do bodyIndex = obsRln, obsNlv + obsRln -1
+
+          ! skip obs if it was not assimilated
+          if (.not. diaf_isBodyWritten(obsdat, bodyIndex, onlyAssimObs)) cycle BODY2
+
+          idData = idData + 1
           ! Loop over members. insert order: id_data, id_obs, id_member, obstrl, obsanl
           do memberIndex = ensObs_opt%firstMember, ensObs_opt%numMembers
             ENSOBSTRL = ensObs_opt%Yb_r4(memberIndex,bodyIndex)
@@ -473,27 +731,22 @@ module obsDiagFiles_mod
               !    ENSOBSTRL = ENSOBSTRL + real(ensObs_opt%meanYb(bodyIndex),4) ! Yb_r4 has mean removed, so add back
               ENSOBSTRL = real( real(ENSOBSTRL,8) + ensObs_opt%meanYb(bodyIndex), 4) ! Yb_r4 has mean removed, so add back
             end if
-            call fSQL_bind_param(stmtEnsObs, param_index = 1, int_var  = idData)
-            call fSQL_bind_param(stmtEnsObs, param_index = 2, int_var  = idObs)
-            call fSQL_bind_param(stmtEnsObs, param_index = 3, int_var  = memberIndex)
-            call fSQL_bind_param(stmtEnsObs, param_index = 4, real_var = ENSOBSTRL)
+            call fSQL_bind_param(stmt, param_index = 1, int_var  = idData)
+            call fSQL_bind_param(stmt, param_index = 2, int_var  = idObs)
+            call fSQL_bind_param(stmt, param_index = 3, int_var  = memberIndex)
+            call fSQL_bind_param(stmt, param_index = 4, real_var = ENSOBSTRL)
             if ( associated(ensObs_opt%Ya_r4) ) then
               ENSOBSANL = ensObs_opt%Ya_r4(memberIndex,bodyIndex)
-              call fSQL_bind_param(stmtEnsObs, param_index = 5, real_var = ENSOBSANL)
+              call fSQL_bind_param(stmt, param_index = 5, real_var = ENSOBSANL)
             else
-              call fSQL_bind_param(stmtEnsObs, param_index = 5)
+              call fSQL_bind_param(stmt, param_index = 5)
             end if
-            call fSQL_exec_stmt (stmtEnsObs)
+            call fSQL_exec_stmt (stmt)
           end do
-        end if
-
-      end do BODY
-
-    end do HEADER
-
-    call fSQL_finalize (stmtData)
-
-    write(*,*) 'diaf_writeSqlDiagFile: Observation Family: ', obsFamily,', number of insertions: ', numberInsertions
+        end do BODY2
+      end do HEADER3
+      call fSQL_finalize(stmt)
+    end if
 
     call fSQL_commit(db)
     call fSQL_close(db, stat)
@@ -659,5 +912,69 @@ module obsDiagFiles_mod
     deallocate(obsFamilyListMpiLocal)
 
   end subroutine diaf_getObsFamilyListMpiGlobal
+
+  !--------------------------------------------------------------------------
+  ! diaf_isBodyWritten
+  !--------------------------------------------------------------------------
+  function diaf_isBodyWritten(obsdat, bodyIndex, onlyAssimObs) result(isWritten)
+    !
+    ! :Purpose: Check if body rows should be written into diag file
+    !
+    implicit none
+
+    ! Arguments:
+    type(struct_obs), intent(in) :: obsdat          ! ObsSpaceData object
+    integer         , intent(in) :: bodyIndex       ! Body index
+    logical         , intent(in) :: onlyAssimObs    ! Logical to only include rows of assimilated obs in diag file
+    logical                      :: isWritten       ! Logical to determine body rows should be written into diag file
+
+    ! Locals:
+    real(4) :: omp, fge
+    integer :: ass
+
+    isWritten = .true.
+    if (.not. onlyAssimObs) return
+
+    omp = real(obs_bodyElem_r(obsdat, OBS_OMP , bodyIndex), 4)
+    fge = real(obs_bodyElem_r(obsdat, OBS_HPHT, bodyIndex), 4)
+    ass = obs_bodyElem_i(obsdat, OBS_ASS , bodyIndex)
+
+    isWritten = (ass == obs_assimilated) .and.                                  &
+                (.not. utl_isEqual(real(omp, pre_obsReal), obs_missingValue_R)) .and. &
+                (.not. utl_isEqual(real(fge, pre_obsReal), obs_missingValue_R))
+
+  end function diaf_isBodyWritten
+
+  !--------------------------------------------------------------------------
+  ! diaf_isHeaderWritten
+  !--------------------------------------------------------------------------
+  function diaf_isHeaderWritten(obsdat, obsRln, obsNlv, onlyAssimObs) result(isWritten)
+    !
+    ! :Purpose: A header is written if at least one of its body rows is written.
+    !
+    implicit none
+
+    ! Arguments:
+    type(struct_obs), intent(in) :: obsdat           ! ObsSpaceData object
+    integer         , intent(in) :: obsRln           ! Report location in obsSpaceData object
+    integer         , intent(in) :: obsNlv           ! Number of data at report location in obsSpaceData object
+    logical         , intent(in) :: onlyAssimObs     ! Logical to only include rows of assimilated obs in diag file
+    logical                      :: isWritten        ! Logical to determine header rows should be written into diag file
+
+    ! Locals:
+    integer :: bodyIndex
+
+    isWritten = .true.
+    if (.not. onlyAssimObs) return
+
+    isWritten = .false.
+    do bodyIndex = obsRln, obsRln + obsNlv - 1
+      if (diaf_isBodyWritten(obsdat, bodyIndex, onlyAssimObs)) then
+        isWritten = .true.
+        return
+      end if
+    end do
+
+  end function diaf_isHeaderWritten
 
 end module obsDiagFiles_mod

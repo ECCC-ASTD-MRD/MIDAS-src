@@ -220,3 +220,6 @@
   TYPE_RESUME='POSTALT'
   skipUpdate=.TRUE.
 /
+&namWriteDiag
+    lwritediagsql = .true.,
+ /
