@@ -294,25 +294,6 @@ if [[   "${SEQ_NODE}" =~ ^/Tests/sfcoa         && \
 
     programName=$(echo ${SEQ_NODE%%/UnitTest/[^/]*} | cut -d/ -f4)
     case "${programName}" in
-        oahor)
-            if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/[^/]+/sfc ]]; then
-                schrad=1500
-                imtopo=""
-            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/[^/]+/ts4snow ]]; then
-                schrad=1400
-                imtopo="-IMTOPO climato"
-            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/global/snow ]]; then
-                schrad=500
-                imtopo="-IMFAC errfld -IMTOPO clim_1080x540"
-            elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/lam/snow ]]; then
-                schrad=500
-                imtopo="-IMFAC errfld -IMTOPO climato_me"
-            else
-                echo "This node '${SEQ_NODE}' for the program '${programName}' is not supported!"
-                exit 1
-            fi
-            args="-ISCOV tmpcov -IWRES obrs -OFRESI tmp5 -DATE NON -CPU 1 -AFERAN xyxyxy -SCHRAD ${schrad} ${imtopo}"
-            ;;
         oapsgg)
              if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/[^/]+/sfc ]]; then
                  args="-IFRES tmp5 -IMTRL stdtril -IWOBRS obrs -OMANL humanal -OMARES humresi \
