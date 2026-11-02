@@ -81,28 +81,29 @@
          NITER = 10
       END IF
 !
-      DO 10 K=1,NK
+      DO K=1,NK
 !
       include "modpr2.cdk90"
 !
-         DO 100 I=1,N
-100         TP(I) = TX(I,K)
+         DO I=1,N
+           TP(I) = TX(I,K)
+         end DO
 !
-         DO 200 ITER=1,NITER
-            DO 210 I=1,N
-               TD = TP(I) - ES(I,K)
-               IF(SWPH)THEN
-                  E = FOEW(TD)
-               ELSE
-                  E = FOEWA(TD)
-               END IF
-               TEMP1   = PN(I)
-               HU(I,K) = FOQFE(E,TEMP1)
-               TP(I) = FOTTV(TX(I,K),HU(I,K))
-210         CONTINUE
-200      CONTINUE
+         DO ITER=1,NITER
+            DO I=1,N
+              TD = TP(I) - ES(I,K)
+              IF(SWPH)THEN
+                E = FOEW(TD)
+              ELSE
+                E = FOEWA(TD)
+              END IF
+              TEMP1   = PN(I)
+              HU(I,K) = FOQFE(E,TEMP1)
+              TP(I) = FOTTV(TX(I,K),HU(I,K))
+            end DO
+          end DO
 !
-10    CONTINUE
+        end DO
 !
 !
 !     RELACHEMENT DE L'ESPACE DE TRAVAIL

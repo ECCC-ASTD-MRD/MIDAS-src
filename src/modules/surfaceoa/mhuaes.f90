@@ -85,36 +85,36 @@
 
       PETIT = 0.0000000001
 !
-      DO 10 K=1,NK
+      DO K=1,NK
 !
       include "modpr2.cdk90"
 !
          IF(SWTT)THEN
-            DO 100 I=1,N
+            DO I=1,N
                TP(I) = TX(I,K)
-100         CONTINUE
+             end DO
          ELSE
-            DO 110 I=1,N
+            DO I=1,N
                TP(I) = FOTTV(TX(I,K), HU(I,K))
-110         CONTINUE
+             end DO
          END IF
 !
-      DO 200 I=1,N
-         TEMP1 = PN(I)
-         E = FOEFQ(MAX(PETIT,HU(I,K)), TEMP1)
-         CTE = ALOG(E/610.78)
-         TD = (35.86*CTE - 17.269*TRPL)/(CTE - 17.269)
+         DO I=1,N
+           TEMP1 = PN(I)
+           E = FOEFQ(MAX(PETIT,HU(I,K)), TEMP1)
+           CTE = ALOG(E/610.78)
+           TD = (35.86*CTE - 17.269*TRPL)/(CTE - 17.269)
 !
-         IF(TD.LT.TRPL.AND.SWPH)THEN
+           IF(TD.LT.TRPL.AND.SWPH)THEN
 !
-            TD = (7.66*CTE - 21.875*TRPL)/(CTE - 21.875)
-         END IF
+             TD = (7.66*CTE - 21.875*TRPL)/(CTE - 21.875)
+           END IF
 !
-         ES(I,K) = TP(I) - TD
+           ES(I,K) = TP(I) - TD
 !
-200   CONTINUE
+         end DO
 !
-10    CONTINUE
+       end DO
 !
 !     RELACHEMENT DE L'ESPACE DE TRAVAIL
       deallocate(PN)

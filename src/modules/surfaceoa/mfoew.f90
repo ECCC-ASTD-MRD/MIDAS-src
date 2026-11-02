@@ -32,11 +32,11 @@
 !--------------------------------------------------------------------
       include "initcph.cdk90"
 !
-      DO 10 K=1,NK
-      DO 15 I=1,N
-         EW(I,K) = FOEW(TT(I,K))
-15    CONTINUE
-10    CONTINUE
+      DO K=1,NK
+        DO I=1,N
+          EW(I,K) = FOEW(TT(I,K))
+        end DO
+      end DO
 !
       RETURN
       END

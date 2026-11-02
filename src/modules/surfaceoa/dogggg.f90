@@ -62,8 +62,8 @@
 !
       KSYM = 1
 !
-      DO 100 IT=1, NITEMS
-        IF (CITMPRE(IT) .EQ. 'VV') GO TO 100
+      DO IT=1, NITEMS
+        IF (CITMPRE(IT) .EQ. 'VV') cycle
         IREC =  FSTINF(IUNI,NI,NJ,NK,-1,' ',-1,-1,-1,                                   &
                        ' ',CITMPRE(IT))
 !
@@ -71,18 +71,18 @@
 !
         IER = FSTINL(IUNI,NI,NJ,NK,-1,' ',-1,-1,-1,' ',CITMPRE(IT),                     &
                      LVANL,NLANL,MAXLEV)
-        DO 10 N=1,NLANL
+        DO N=1,NLANL
            IER = FSTPRM(LVANL(N),DATE,DEET,NPAS,NI,NJ,NK,NBITS,DTYP,IP1,                &
                         IP2,IP3,CTYPV,CNOMV,CETIK,CGRTYP,IG1,IG2,IG3,                   &
                         IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
           LVANL(N) = IP1
-   10   CONTINUE
+        end DO
 !
-        DO 50 K0=1,NLANL,NKNIV
+        DO K0=1,NLANL,NKNIV
 !
 !_________LECTURE DES CHAMPS
 !
-          DO 30 K=K0,MIN(NLANL,K0+NKNIV-1)
+          DO K=K0,MIN(NLANL,K0+NKNIV-1)
             K2 = K-K0+1
             IRR = FSTLIR(FLD1(1,K2),IUNI,NI,NJ,NK,-1,CETIK,LVANL(K),                    &
                          IP2,-1,CTYPV,CITMPRE(IT))
@@ -91,7 +91,7 @@
               IRR = FSTLIR (FLD2(1,K2),IUNI,NI,NJ,NK,-1,CETIK,                          &
                             LVANL(K),IP2,-1,CTYPV,'VV')
             ENDIF
-   30     CONTINUE
+          end DO
 !
           KHEM = IG1
           IF(KHEM .EQ. 0 ) KSYM = 0
@@ -105,7 +105,7 @@
 !
 !_________ECRITURE DES CHAMPS
 !
-          DO 40 K=K0,MIN(NLANL,K0+NKNIV-1)
+          DO K=K0,MIN(NLANL,K0+NKNIV-1)
             K2 = K-K0+1
             IER = FSTECR(FLD3(1,K2),FLD3(1,K2),NPACK,IUNO,DATE,                         &
                          DEET,NPAS,LONS,LATS,1,LVANL(K),IP2,IP3,                        &
@@ -118,9 +118,9 @@
                            CTYPV,CITMPRE(IT+1),CETIK,CGRTYP,                            &
                            IG1,IG2,IG3,IG4,1,.TRUE.)
             ENDIF
-   40     CONTINUE
-   50   CONTINUE
-  100 CONTINUE
+          end DO
+        end DO
+      end DO
 !
       RETURN
       END

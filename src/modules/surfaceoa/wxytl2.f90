@@ -36,17 +36,18 @@
       DGR    = DGRW*DGTORD
       DEL    = DELTA*DGTORD
 !
-      DO 10 I=1,NI
+      DO I=1,NI
         RLONG = DEL*FLOAT(I-1)+DGR
         COSLON = COS(RLONG)
         SINLON = SIN(RLONG)
 !
-      DO 10 J=1,NJ
-        UT = -U(I,J)*SINLON + V(I,J)*COSLON
-        VT = -U(I,J)*COSLON - V(I,J)*SINLON
-        U(I,J) = UT
-        V(I,J) = VT
-   10 CONTINUE
+        DO J=1,NJ
+          UT = -U(I,J)*SINLON + V(I,J)*COSLON
+          VT = -U(I,J)*COSLON - V(I,J)*SINLON
+          U(I,J) = UT
+          V(I,J) = VT
+        end DO
+      end DO
 !
       RETURN
       END

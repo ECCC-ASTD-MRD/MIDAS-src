@@ -106,11 +106,11 @@
 !_____CALCULER LE NOMBRE DE NIVEAUX DE LA VARIABLE D'HUMIDITE
 !
       NLEVHU = 0
-      DO 20 K=1,NLANL
+      DO K=1,NLANL
         IF(LVANL(K).GE.LIMLVHU) NLEVHU = NLEVHU + 1
-   20 CONTINUE
+      end DO
 !
-      DO 100 K0=1,NLANL,NKNIV
+      DO K0=1,NLANL,NKNIV
 !
 !_____FILTER WIND COMPONENTS SEPARATELY , ITEMS 1 AND 2
 !     TRANSFORM GRID WINDS TO SPECTRAL VORTICITY AND DIVERGENCE FIELDS
@@ -118,11 +118,11 @@
 !     DIVERGENCE NOT DIRECTLY TO THE WIND COMPONENTS
 !     THEN TRANSFORM BACK TO GRID WIND COMPONENTS
 !
-        DO 50 IT=1,ITEMS4
+        DO IT=1,ITEMS4
           ITT = IT
           IF (IT .GT. 1) ITT = ITT+1
-          IF (CITANL(ITT) .EQ. 'YY') GO TO 50
-          IF (CITANL(ITT) .EQ. 'YY') GO TO 50
+          IF (CITANL(ITT) .EQ. 'YY') CYCLE
+          IF (CITANL(ITT) .EQ. 'YY') CYCLE
           REWIND IUNI
  25       CONTINUE
           READ(IUNI,IOSTAT=IREC,END=27)CNOMX,LEVX
@@ -182,7 +182,7 @@
 !
 !_________ECRITURE DES RESIDUS SUR LA GRILLE TARGET
 !
-          DO 40 K=K0,MIN(NLEV,K0+NKNIV-1)
+          DO K=K0,MIN(NLEV,K0+NKNIV-1)
             K2=K-K0+1
 !
             IF (CITANL(ITEMZ).EQ.'PN' .OR. CITANL(ITEMT).EQ.'TS' .OR.                   &
@@ -207,9 +207,9 @@
                            CTYPVAR,CITANL(ITEMV),CETIK,CGTPTAR,                         &
                            IG1TAR,IG2TAR,IG3TAR,IG4TAR,1,.TRUE.)
             ENDIF
-   40     CONTINUE
-   50   CONTINUE
-  100 CONTINUE
+          end DO
+        end DO
+      end DO
 !
   625 FORMAT (' FILTER CUTOFF AT IR',I4,' NTRUNC',I4,' LA',I9)
 !

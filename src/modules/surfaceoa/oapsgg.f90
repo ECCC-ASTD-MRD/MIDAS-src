@@ -336,13 +336,13 @@
 !_____FAIRE UNE LISTE DES ITEMS PRESENTS DANS LE FICHIER D'ENTREE
 !
       NC = 0
-      DO 100 IT=1,ITEMS
+      DO IT=1,ITEMS
         IREC = FSTINF(71,NI,NJ,NK,-1,' ',-1,-1,-1,' ',CITANL(IT))
         IF (IREC .GE. 0) THEN
           NC = NC + 1
           CITMPRE(NC) = CITANL(IT)
         ENDIF
-  100 CONTINUE
+      end DO
 !
       IF (NC .EQ. 0) THEN
         WRITE(6,601) CITANL

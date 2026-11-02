@@ -102,9 +102,9 @@
       MODP = 0
       SWTT = .TRUE.
       SWPH = .FALSE.
-      DO 5 IT=1, 14
+      DO IT=1, 14
         IDAT(IT) = 0
- 5    CONTINUE
+      end DO
 !
       IF (CITANL(ITEMZ).EQ.'PN' .OR. CITANL(ITEMT).EQ.'TS' .OR.                         &
           CITANL(ITEMT).EQ.'TM' .OR.                                                    &
@@ -114,12 +114,12 @@
         CALL DATMGP(IDAT)
       ENDIF
 !
-      DO 100 K0=1,NLANL
+      DO  K0=1,NLANL
 !
-        DO 50 IT=1, ITEMS4
+        DO IT=1, ITEMS4
           ITT = IT
           IF (IT .GT. 1) ITT = ITT+1
-          IF(CITANL(ITT) .EQ. 'YY' ) GO TO 50
+          IF(CITANL(ITT) .EQ. 'YY' ) cycle
 !___BYPASS DES CALCULS D'HUMIDITE AU-DESSUS DE LIMLVHU
           IF (.NOT. (CITANL(ITEMZ) .EQ. 'PN' .OR.                                       &
                      CITANL(ITEMT) .EQ. 'TS' .OR.                                       &
@@ -127,7 +127,7 @@
                      CITANL(ITEMT) .EQ. 'BIAS' .OR.                                     &
                      CITANL(ITEMT) .EQ. 'SSSA' .OR.                                     &
                      CITANL(ITEMH) .EQ. 'PR') .AND. ITT.EQ.ITEMH                        &
-              .AND. LVANL(K0).LT.LIMLVHU) GO TO 50
+              .AND. LVANL(K0).LT.LIMLVHU) cycle
 !
           IF (CITANL(ITEMZ).EQ.'PN' .OR. CITANL(ITEMT).EQ.'TS' .OR.                     &
               CITANL(ITT).EQ.'TM' .OR. CITANL(ITT).EQ.'SD' .OR.                         &
@@ -179,10 +179,11 @@
             IREC = FSTLIR(FLD(1,1),71,NIX,NJX,NK2,-1,' ',LVANL(K0),                     &
                           -1,-1,'R',CITANL(ITT))
           ENDIF
-          DO 30 I=1,NITAR
-          DO 30 J=1,NJTAR
-            FLD(I,J) = FLD(I,J) + FLD2(I,J+INDTRL-1,1)
-   30     CONTINUE
+          DO I=1,NITAR
+            DO J=1,NJTAR
+              FLD(I,J) = FLD(I,J) + FLD2(I,J+INDTRL-1,1)
+            end DO
+          end DO
 !
 !_________ECRITURE DES ANALYSES
 !
@@ -193,10 +194,11 @@
               CITANL(ITT).EQ.'UV' .OR. CITANL(ITT).EQ.'BIAS' .OR.                       &
               CITANL(ITT).EQ.'PR' .OR. CITANL(ITT).EQ.'SSSA') THEN
             IF (CITANL(ITT) .EQ. 'SD') THEN
-              DO 35 I=1,NITAR
-                DO 35 J=1,NJTAR
+              DO I=1,NITAR
+                DO J=1,NJTAR
                   FLD(I,J) = AMAX1(0.0,FLD(I,J))
- 35           CONTINUE
+                end DO
+              end DO
               NPACK = -1*NBITS
             ENDIF
             IER = FSTECR(FLD(1,1),FLD(1,1),NPACK,69,ISTAMP,0,                           &
@@ -214,10 +216,11 @@
           IF (IT .EQ. 1) THEN
             IREC = FSTLIR(FLD(1,1),71,NIX,NJX,NK2,-1,' ',LVANL(K0),                     &
                           -1,-1,'R',CITANL(ITEMV))
-            DO 40 I=1,NITAR
-            DO 40 J=1,NJTAR
-              FLD(I,J) = FLD(I,J) + FLD2(I,J+INDTRL-1,2)
-   40       CONTINUE
+            DO I=1,NITAR
+              DO J=1,NJTAR
+                FLD(I,J) = FLD(I,J) + FLD2(I,J+INDTRL-1,2)
+              end DO
+            end DO
 !
             IER = FSTECR(FLD(1,1),FLD(1,1),NPACK,69,ISTAMP,0,                           &
                          NPAS,NITAR,NJTAR,1,LVANL(K0),0,0,'A',                          &
@@ -225,8 +228,8 @@
                          IG3TAR,IG4TAR,1,.TRUE.)
           ENDIF
 !
-   50   CONTINUE
-  100 CONTINUE
+        end DO
+      end DO
 !
 !____TRAITEMENT DE L'HUMIDITE AU-DESSUS DE 300MB,
 !    SELON UNE METHODE DEVELOPPEE PAR CLAUDE GIRARD,
@@ -288,22 +291,22 @@
 !
 !__CALCULER HU A LIMLVHU
 !
-      DO 80 J=1,NJTAR
-        DO 70 I=1,NITAR
+      DO J=1,NJTAR
+        DO I=1,NITAR
           WRK(I,1) =  FLD2(I,J,4)
           WRK(I,2) =  FLD2(I,J,3) + 273.16
           WRK(I,3) =  FLOAT(LIMLVHU) * 100.0
           WRK(I,4) =  0.0
- 70     CONTINUE
+        end DO
         CALL  MESAHU ( FLD2(1,J,4), WRK(1,1), WRK(1,2), WRK(1,3),                       &
                     WRK(1,4), MODP, SWTT, SWPH, NITAR, 1, NITAR )
- 80   CONTINUE
+      end DO
 !
 !__CALCULS DE L'HUMIDITE AU DESSUS DE LIMLVHU.
 !  LES CHAMPS ES ANALYSES ET LEURS RESIDUS SONT ECRITS SUR DISQUE.
 !
-      DO 500 K0=1,NLANL
-        IF ( LVANL(K0).GE.LIMLVHU ) GO TO 500
+      DO K0=1,NLANL
+        IF ( LVANL(K0).GE.LIMLVHU ) cycle
 !
 !___LECTURE DE LA TEMPERATURE DE L'ANALYSE AU NIVEAU K0
 !
@@ -330,29 +333,30 @@
 !
         PRS1 =  FLOAT(LVANL(K0-1)) * 100.0
         PRS2 =  FLOAT(LVANL(K0  )) * 100.0
-        DO 110 J=1,NJTAR
-          DO 85 I=1,NITAR
+        DO J=1,NJTAR
+          DO I=1,NITAR
             WRK(I,3) =  FLD2(I,J,1) + 273.16
             WRK(I,4) =  FLD2(I,J,3) + 273.16
- 85       CONTINUE
+          end DO
           CALL  MFOEW ( WRK(1,1), WRK(1,3), NITAR, 1, NITAR )
           CALL  MFOEW ( WRK(1,2), WRK(1,4), NITAR, 1, NITAR )
-          DO 90 I=1,NITAR
+          DO I=1,NITAR
             FLD2(I,J,4) = AMIN1( (WRK(I,1)*PRS1)/                                       &
                           (WRK(I,2)*PRS2), 1.0 ) *FLD2(I,J,4)
             IF ( LVANL(K0) .LE. 100.0 ) THEN
                 FLD2(I,J,4) = AMIN1 ( 2.5E-6, FLD2(I,J,4) )
             ENDIF
- 90       CONTINUE
-          DO 95 I=1,NITAR
+          end DO
+          DO I=1,NITAR
             WRK(I,1) =  FLD2(I,J,4)
             WRK(I,2) =  FLD2(I,J,1) + 273.16
             WRK(I,3) =  PRS2
             WRK(I,4) =  0.0
- 95       CONTINUE
+          end DO
           CALL  MHUAES ( FLD2(1,J,2), WRK(1,1), WRK(1,2), WRK(1,3),                     &
                       WRK(1,4), MODP, SWTT, SWPH, NITAR, 1, NITAR )
-110     CONTINUE
+        end DO
+
 !
 !___ECRITURE DES ANALYSES
 !
@@ -364,11 +368,11 @@
 !
 !**  GARDER EN MEMOIRE LA TEMPERATURE DE CE NIVEAU
 !
-      DO 190 I=1,NITAR
-        DO 180 J=1,NJTAR
+      DO I=1,NITAR
+        DO J=1,NJTAR
           FLD2(I,J,3) = FLD2(I,J,1)
-180     CONTINUE
-190   CONTINUE
+        end DO
+      end DO
 !
 !___LECTURE DE L'HUMIDITE (ES) DU CHAMP D'ESSAI AU NIVEAU K0
 !
@@ -392,11 +396,11 @@
 !
 !**  CALCULER LES RESIDUS DE ES SUR PRESSION
 !
-      DO 400 I=1,NITAR
-        DO 200 J=1,NJTAR
+      DO I=1,NITAR
+        DO J=1,NJTAR
           FLD2(I,J,1) = FLD2(I,J,2) - FLD2(I,J+INDTRL-1,1)
-200     CONTINUE
-400   CONTINUE
+        end DO
+      end DO
 !
 !___ECRITURE DES RESIDUS ES SUR PRESSION
 !
@@ -405,7 +409,7 @@
                    CITANL(ITEMH),CETKANL,CGTPTAR,IG1TAR,IG2TAR,                         &
                    IG3TAR,IG4TAR,1,.TRUE.)
 !
-500   CONTINUE
+    end DO
 !
       RETURN
       END

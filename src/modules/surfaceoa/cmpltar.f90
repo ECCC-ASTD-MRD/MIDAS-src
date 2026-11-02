@@ -51,27 +51,27 @@
       LENSAV = 2*NITAR
       INDEX = 0
 !
-      DO 30 J=1,NJTAR
+      DO J=1,NJTAR
         IF (NITRAV(J) .EQ. NITAR) THEN
-          DO 10 I=1,NITAR
+          DO I=1,NITAR
             TARGET(I,J) = TRAV(INDEX + I)
- 10       CONTINUE
+          end DO
         ELSEIF (NITRAV(J) .EQ. (NITAR-1) .AND. CGRTP .EQ. 'B') THEN
-          DO 11 I=1,NITAR-1
+          DO I=1,NITAR-1
             TARGET(I,J) = TRAV(INDEX + I)
- 11       CONTINUE
+          end DO
           TARGET(NITAR,J) = TARGET(1,J)
         ELSEIF (NITRAV(J) .EQ. 1 .AND. CGRTP .EQ. 'B') THEN
-          DO 12 I=1,NITAR
+          DO I=1,NITAR
             TARGET(I,J) = TRAV(INDEX + 1)
- 12       CONTINUE
+          end DO
         ELSE
           CALL MOVLEV(TRAV(INDEX + 1), WORKL, NITRAV(J))
           CALL FFT91A(WORKL, WORKS, 1, NITRAV(J), -1)
           LWRBND = NITRAV(J)  + 3
-          DO 20 I = LWRBND, NITAR+2
+          DO I = LWRBND, NITAR+2
             WORKL(I) = 0.
-  20      CONTINUE
+          end DO
           IF (CGRTP .EQ. 'B') THEN
             WORKL(NITAR+1) = 0.
             CALL FFT91A(WORKL, WORKS, 1, NITAR-1, +1)
@@ -83,7 +83,7 @@
           ENDIF
         ENDIF
         INDEX = INDEX + NITRAV(J)
-  30  CONTINUE
+      end DO
 !
       RETURN
       END
