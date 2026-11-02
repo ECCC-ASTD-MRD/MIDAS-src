@@ -8,6 +8,12 @@
   clwQcThreshold = 0.6,
   useUnbiasedObsForClw =.false.,
   cloudyClwThresholdBcorr = 0.05,
+  chanRejectTopoFiltAmsua(1) = 31
+  altitudeThreshTopoFiltAmsua(1) = 1000.0
+  chanRejectTopoFiltAmsua(2) = 32
+  altitudeThreshTopoFiltAmsua(2) = 1500.0
+  chanRejectTopoFiltAmsua(3) = 33
+  altitudeThreshTopoFiltAmsua(3) = 1500.0
 /
  &NAMSQLTOVS
   listElem='12163' ,
