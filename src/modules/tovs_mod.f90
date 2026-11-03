@@ -3788,7 +3788,7 @@ contains
           tvs_coefs(sensorIndex),                  &
           thermal(1:btCount),                      &
           emissivity(1:1))
-      
+    
       deallocate(internalProfile(1) % skin)
       deallocate(internalProfile(1) % near_surface)
       do btIndex = 1, btCount
@@ -3837,7 +3837,7 @@ contains
           write(*,*) 'Error in rttov_get_emis IR', errorStatus
           call rti_abort('emis_getIrEmissivity')
         end if
-        if (uOfWLandWSurfaceEmissivity(1) < 0.d0) then
+        if (uOfWLandWSurfaceEmissivity(1) <= 0.d0) then
           ! land Emissivity atlas is not defined where there is too much water
           do channelIndex = 1, nchn
             surfem1 % emis_in(channelIndex) = em_oc(channelIndex)
