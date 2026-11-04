@@ -108,18 +108,23 @@ module obsDiagFiles_mod
     integer                :: tovsFileNameListSize
     character(len=codtyp_name_length) :: tovsFileNameList(30)
     character(len=codtyp_name_length) :: fileName
-
+    logical                :: writediagsql
+     
     ! Initial setup
     call diaf_readNML()
 
+    write(*,*) 'ZQ_write_before', lwritediagsql, present(writeDiagFiles_opt)
+
     if (present(writeDiagFiles_opt)) then
-      lwritediagsql = lwritediagsql .and. writeDiagFiles_opt
+      write(*,*) 'ZQ_present', writeDiagFiles_opt
+      writediagsql = lwritediagsql .and. writeDiagFiles_opt
+    else
+      writediagsql = lwritediagsql
     end if
 
-    if (.not. lwritediagsql) return
+    write(*,*) 'ZQ_write_after', writediagsql
 
-    ! Add channel offset again for radiances for the purpose of file output
-    call tvs_removeOrAddChanOffset(obsdat,addOffset=.true.)
+    if (.not. writediagsql) return
 
     ! ensure all mpi tasks have same list of common obs family names
     call diaf_getObsFamilyListMpiGlobal(obsdat, obsFamilyListSize, obsFamilyList)
