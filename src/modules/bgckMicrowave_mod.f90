@@ -99,6 +99,12 @@ module bgckMicrowave_mod
   
   real(8) :: mwbg_nmlAltitudeThreshForTopoFilterAmsua(15)      ! AMSU-A topographic filtering altitude thresholds from the namelist.
   integer :: mwbg_nmlChanRejectForTopoFilterListAmsua(15)      ! AMSU-A channels to reject based on topography from the namelist.
+  real(8) :: mwbg_nmlAltitudeThreshForTopoFilterAmsub(5)      ! AMSU-B topographic filtering altitude thresholds from the namelist.
+  integer :: mwbg_nmlChanRejectForTopoFilterListAmsub(5)      ! AMSU-B channels to reject based on topography from the namelist.
+  real(8) :: mwbg_nmlAltitudeThreshForTopoFilterAtms(22)       ! ATMS topographic filtering altitude thresholds from the namelist.
+  integer :: mwbg_nmlChanRejectForTopoFilterListAtms(22)       ! ATMS channels to reject based on topography from the namelist.
+  real(8) :: mwbg_nmlAltitudeThreshForTopoFilterMwhs2(15)      ! Mwhs2 topographic filtering altitude thresholds from the namelist.
+  integer :: mwbg_nmlChanRejectForTopoFilterListMwhs2(15)      ! Mwhs2 channels to reject based on topography from the namelist.
   real(8), allocatable :: mwbg_altitudeThreshForTopoFilter(:)  ! altitude thresholds for topo filtering to be used in QC
   integer, allocatable :: mwbg_chanRejectForTopoFilterList(:)  ! channels to reject because of topography in QC
   real(8), allocatable :: mwbg_grossValMinThresh(:)            ! gross value min threshold
@@ -139,8 +145,14 @@ module bgckMicrowave_mod
   logical            :: useSiDiffForAllskyBcorr       ! Use siDiffThreshBcorr to exclude obs from all-sky HU bcorr when SI from obs and FG differ
   logical            :: useSiDiffForAllskyQc          ! Use siDiffThreshQc to reject obs in all-sky HU when SI from obs and FG differ
   logical            :: skipTestArr(mwbg_maxNumTest)  ! array to set to skip the test
-  real(4)            :: altitudeThreshTopoFiltAmsua(15) ! Altitude threshold for topographic filter (m) for Amsua
+  real(8)            :: altitudeThreshTopoFiltAmsua(15) ! Altitude threshold for topographic filter (m) for Amsua
   integer            :: chanRejectTopoFiltAmsua(15)     ! Channels to reject because of topography for Amsua
+  real(8)            :: altitudeThreshTopoFiltAmsub(5) ! Altitude threshold for topographic filter (m) for Amsub
+  integer            :: chanRejectTopoFiltAmsub(5)     ! Channels to reject because of topography for Amsub
+  real(8)            :: altitudeThreshTopoFiltAtms(22) ! Altitude threshold for topographic filter (m) for Atms
+  integer            :: chanRejectTopoFiltAtms(22)     ! Channels to reject because of topography for Atms
+  real(8)            :: altitudeThreshTopoFiltMwhs2(15) ! Altitude threshold for topographic filter (m) for Mwhs2
+  integer            :: chanRejectTopoFiltMwhs2(15)     ! Channels to reject because of topography for Mwhs2
 
 
   namelist /nambgck/instName, clwQcThreshold, &
@@ -159,7 +171,10 @@ module bgckMicrowave_mod
                     useClwDiffForAllskyBcorr, useSiDiffForAllskyBcorr, &
                     clwDiffThreshQc, siDiffThreshQc, &
                     useClwDiffForAllskyQc, useSiDiffForAllskyQc, &
-                    altitudeThreshTopoFiltAmsua, chanRejectTopoFiltAmsua
+                    altitudeThreshTopoFiltAmsua, chanRejectTopoFiltAmsua, &
+                    altitudeThreshTopoFiltAmsub, chanRejectTopoFiltAmsub, &
+                    altitudeThreshTopoFiltAtms, chanRejectTopoFiltAtms, &
+                    altitudeThreshTopoFiltMwhs2, chanRejectTopoFiltMwhs2
 
 
 contains
@@ -206,8 +221,14 @@ contains
     useClwDiffForAllskyQc               = .false.
     useSiDiffForAllskyQc                = .false.
     skipTestArr(:)                      = .false.
-    altitudeThreshTopoFiltAmsua  = -999.0
-    chanRejectTopoFiltAmsua = -1
+    altitudeThreshTopoFiltAmsua  = MPC_missingValue_R8 
+    chanRejectTopoFiltAmsua = MPC_missingValue_INT
+    altitudeThreshTopoFiltAmsub  = MPC_missingValue_R8 
+    chanRejectTopoFiltAmsub = MPC_missingValue_INT
+    altitudeThreshTopoFiltAtms  = MPC_missingValue_R8 
+    chanRejectTopoFiltAtms = MPC_missingValue_INT
+    altitudeThreshTopoFiltMwhs2  = MPC_missingValue_R8 
+    chanRejectTopoFiltMwhs2 = MPC_missingValue_INT
 
     call rti_tmg_start(181,'low-level--readNML')
     read(utl_flnml, nml=nambgck, iostat=ierr)
@@ -248,6 +269,12 @@ contains
     mwbg_useSiDiffForAllskyQc = useSiDiffForAllskyQc
     mwbg_nmlAltitudeThreshForTopoFilterAmsua = altitudeThreshTopoFiltAmsua
     mwbg_nmlChanRejectForTopoFilterListAmsua = chanRejectTopoFiltAmsua
+    mwbg_nmlAltitudeThreshForTopoFilterAmsub = altitudeThreshTopoFiltAmsub
+    mwbg_nmlChanRejectForTopoFilterListAmsub = chanRejectTopoFiltAmsub
+    mwbg_nmlAltitudeThreshForTopoFilterAtms = altitudeThreshTopoFiltAtms
+    mwbg_nmlChanRejectForTopoFilterListAtms = chanRejectTopoFiltAtms
+    mwbg_nmlAltitudeThreshForTopoFilterMwhs2 = altitudeThreshTopoFiltMwhs2
+    mwbg_nmlChanRejectForTopoFilterListMwhs2 = chanRejectTopoFiltMwhs2
 
     ! Allocation
     call utl_reAllocate(rejectionCodArray, mwbg_maxNumTest, mwbg_maxNumChan, tvs_nsensors)
@@ -1894,7 +1921,12 @@ contains
                                      250.0d0, 260.0d0, 260.0d0, 270.0d0, 280.0d0, 290.0d0, 330.0d0 /)
 
       defaultAltitudeThreshForTopoFilter(:) = (/ 250.0d0, 2000.0d0/)
-      defaultChanRejectForTopoFilter(:) = (/ 6, 7 /)
+      defaultChanRejectForTopoFilter(:) = (/ 33, 34 /)
+
+      ! Update the topographic QC threshold specified in the namelist, if provided, to override the default values.
+      call mwbg_updateTopoFilterThreshold(defaultAltitudeThreshForTopoFilter, defaultChanRejectForTopoFilter, &
+                                          mwbg_nmlAltitudeThreshForTopoFilterAmsua, mwbg_nmlChanRejectForTopoFilterListAmsua, &
+                                          sensorIndex)
 
       allocate(mwbg_chanRejectForSfc(6))
       mwbg_chanRejectForSfc(:) = (/ 1, 2, 3, 4, 5, 15 /)
@@ -1909,11 +1941,6 @@ contains
       mwbg_chanRejectForTovUtil(:) = (/ 1, 2, 3, 15 /)
 
       rejectionCodArray(:,:,:) = 0
-
-      ! Update the topographic QC threshold specified in the namelist, if provided, to override the default values.
-      call mwbg_updateTopoFilterThreshold(defaultAltitudeThreshForTopoFilter, defaultChanRejectForTopoFilter, &
-                                          mwbg_nmlAltitudeThreshForTopoFilterAmsua, mwbg_nmlChanRejectForTopoFilterListAmsua, &
-                                          sensorIndex)
 
       firstCall = .false.
     end if
@@ -2085,6 +2112,8 @@ contains
     real(8) :: tb89, tb150, tb1831, tb1832, tb1833
     real(8) :: tb89FG, tb150FG, tb89FgClear, tb150FgClear, scatIndexOverLandObs
     logical, save :: firstCall = .true.
+    real(8) :: defaultAltitudeThreshForTopoFilter(3)
+    integer :: defaultChanRejectForTopoFilter(3)
 
     bodyIndexBeg = obs_headElem_i(obsSpaceData, OBS_RLN, headerIndex)
     bodyIndexEnd = bodyIndexBeg + obs_headElem_i(obsSpaceData, OBS_NLV, headerIndex) - 1
@@ -2107,11 +2136,13 @@ contains
       allocate(mwbg_chanRejectForChan2Omp(4))
       mwbg_chanRejectForChan2Omp(:) = (/ 2, 3, 4, 5 /)
 
-      allocate(mwbg_altitudeThreshForTopoFilter(3))
-      mwbg_altitudeThreshForTopoFilter(:) = (/ 2500.0d0, 2000.0d0, 1000.0d0 /)
+      defaultAltitudeThreshForTopoFilter(:) = (/ 2500.0d0, 2000.0d0, 1000.0d0 /)
+      defaultChanRejectForTopoFilter(:) = (/ 45, 46, 47 /)
 
-      allocate(mwbg_chanRejectForTopoFilter(3))
-      mwbg_chanRejectForTopoFilter(:) = (/ 3, 4, 5 /)
+      ! Update the topographic QC threshold specified in the namelist, if provided, to override the default values.
+      call mwbg_updateTopoFilterThreshold(defaultAltitudeThreshForTopoFilter, defaultChanRejectForTopoFilter, &
+                                          mwbg_nmlAltitudeThreshForTopoFilterAmsub, mwbg_nmlChanRejectForTopoFilterListAmsub, &
+                                          sensorIndex)
 
       allocate(mwbg_chanRejectForTovUtil(1))
       mwbg_chanRejectForTovUtil(:) = (/ 1 /)
@@ -3487,6 +3518,8 @@ contains
     logical :: waterobs, grossrej, reportHasMissingTb
     logical :: cloudobs, iwvreject, precipobs, terrainTypeIndiceIsReset
     real(8) :: zdi, scatIndexOverWaterObsClearsky, scatIndexOverWaterObsEcmwf, SeaIce, riwv
+    real(8) :: defaultAltitudeThreshForTopoFilter(5)
+    integer :: defaultChanRejectForTopoFilter(5)
     logical, allocatable :: qcRejectLogic(:)
     logical, save :: firstCall = .true.
     integer, save :: numReportWithMissingTb
@@ -3548,11 +3581,14 @@ contains
       !  Channel AMSUB-3 (atms ch 22) is rejected for topography > 2500m.
       !                   atms ch 21  is rejected for topography > 2250m.
       !  Channel AMSUB-4 (atms ch 20) is rejected for topography > 2000m.
-      allocate(mwbg_chanRejectForTopoFilter(5))
-      mwbg_chanRejectForTopoFilter(:) = (/7, 8, 20, 21, 22/)
 
-      allocate(mwbg_altitudeThreshForTopoFilter(5))
-      mwbg_altitudeThreshForTopoFilter(:) = (/250.0d0, 2000.0d0, 2000.0d0, 2250.0d0, 2500.0d0/)
+      defaultChanRejectForTopoFilter(:) = (/7, 8, 20, 21, 22/)
+      defaultAltitudeThreshForTopoFilter(:) = (/250.0d0, 2000.0d0, 2000.0d0, 2250.0d0, 2500.0d0/)
+
+      ! Update the topographic QC threshold specified in the namelist, if provided, to override the default values.
+      call mwbg_updateTopoFilterThreshold(defaultAltitudeThreshForTopoFilter, defaultChanRejectForTopoFilter, &
+                                          mwbg_nmlAltitudeThreshForTopoFilterAtms, mwbg_nmlChanRejectForTopoFilterListAtms, &
+                                          sensorIndex)
 
       ! Channels excluded from gen_bias_corr in all-sky mode
       allocate(mwbg_chanIgnoreInAllskyTtGenCoeff(6))
@@ -3772,6 +3808,8 @@ contains
     logical :: cloudobs, iwvreject, precipobs
     logical, allocatable :: qcRejectLogic(:)
     real(8) :: zdi, scatIndexOverWaterObsEcmwf, scatIndexObsClearsky, SeaIce, riwv
+    real(8) :: defaultAltitudeThreshForTopoFilter(3)
+    integer :: defaultChanRejectForTopoFilter(3)
     logical, save :: firstCall = .true.
     integer, save :: numReportWithMissingTb
     integer, save :: allcnt                 ! Number of Tovs obs
@@ -3824,11 +3862,14 @@ contains
     !   Channel AMSUB-3 (mwhs2 ch 11) is rejected for topography > 2500m.
     !                   (mwhs2 ch 12) is rejected for topography > 2250m.
     !   Channel AMSUB-4 (mwhs2 ch 13) is rejected for topography > 2000m.
-      allocate(mwbg_chanRejectForTopoFilter(3))
-      mwbg_chanRejectForTopoFilter(:) = (/11, 12, 13/)
 
-      allocate(mwbg_altitudeThreshForTopoFilter(3))
-      mwbg_altitudeThreshForTopoFilter(:) = (/2500.0d0, 2250.0d0, 2000.0d0/)
+      defaultChanRejectForTopoFilter(:) = (/11, 12, 13/)
+      defaultAltitudeThreshForTopoFilter(:) = (/2500.0d0, 2250.0d0, 2000.0d0/)
+
+      ! Update the topographic QC threshold specified in the namelist, if provided, to override the default values.
+      call mwbg_updateTopoFilterThreshold(defaultAltitudeThreshForTopoFilter, defaultChanRejectForTopoFilter, &
+                                          mwbg_nmlAltitudeThreshForTopoFilterMwhs2, mwbg_nmlChanRejectForTopoFilterListMwhs2, &
+                                          sensorIndex)
 
       ! Channels excluded from gen_bias_corr in all-sky mode
       allocate(mwbg_chanIgnoreInAllskyHuGenCoeff(6))
@@ -6453,8 +6494,8 @@ contains
                                             nmlAltitudeThreshForTopoFilter, nmlChanRejectForTopoFilter, &
                                               sensorIndex)
     !
-    !:Purpose: Update the topograhic threshold information based on the 
-    !          nml and default thresholds and store in mwbg_chanRejectForTopoFilter
+    !:Purpose: Update the topographic threshold information based on the 
+    !          nml and default thresholds and store in mwbg_altitudeThreshForTopoFilter
     !          and mwbg_chanRejectForTopoFilter module variables
     !
     implicit None
@@ -6467,62 +6508,70 @@ contains
     integer, intent(in) :: sensorIndex                           ! satellite sensor index
 
     ! Locals
-    integer :: numChan, chanNum, numChanCombined, ich
+    integer :: numChan, chan, numChanCombined, ich
     real(8), allocatable :: altitudeThresholdFilterUpdate(:) 
-    integer, allocatable :: chanRejectForTopoFilterUpdated(:) 
+    integer, allocatable :: chanRejectForTopoFilterUpdated(:)
 
     numChan = size(nmlChanRejectForTopoFilter)
 
-    if (.not. all(nmlChanRejectForTopoFilter(:) == -1)) then
-      if (.not. (any(nmlChanRejectForTopoFilter(:) >= 0) .and. any(nmlChanRejectForTopoFilter(:) <= numChan))) then
-        call rti_abort('mwbg_updateTopoFilterThreshold : The channel specified for topographic filtering exceeds the maximum channel number for the instrument.')
+    ! Check if channel number exist for this instrument
+    do ich = 1, numChan
+      if (nmlChanRejectForTopoFilter(ich) /= MPC_missingValue_INT) then
+        if (.not. any(tvs_ichan(1:tvs_nchan(sensorIndex), sensorIndex) + tvs_channelOffset(sensorIndex) == nmlChanRejectForTopoFilter(ich))) then
+          call rti_abort('mwbg_updateTopoFilterThreshold :  &
+                         The channel specified in nml for topographic filtering does not exist for this instrument.')
+        end if
       end if
+    end do
+
+
+    if (size(nmlChanRejectForTopoFilter) /= size(nmlAltitudeThreshForTopoFilter)) then
+      call rti_abort('mwbg_updateTopoFilterThreshold : The number channel and topographic threshold specified in nml are difference.')
     end if
+
+    if (allocated(mwbg_chanRejectForTopoFilter)) deallocate(mwbg_chanRejectForTopoFilter)
+    if (allocated(mwbg_altitudeThreshForTopoFilter)) deallocate(mwbg_altitudeThreshForTopoFilter)
 
     allocate(altitudeThresholdFilterUpdate(numChan))
     allocate(chanRejectForTopoFilterUpdated(numChan))
 
-    altitudeThresholdFilterUpdate(:) = -999
-    chanRejectForTopoFilterUpdated(:) = -1
+    altitudeThresholdFilterUpdate(:) = MPC_missingValue_INT 
+    chanRejectForTopoFilterUpdated(:) = MPC_missingValue_INT 
 
     ! Append the default topography threshold
     do ich = 1, size(defaultChanRejectForTopoFilter)
-      chanNum = defaultChanRejectForTopoFilter(ich)
+      chan = defaultChanRejectForTopoFilter(ich) - tvs_channelOffset(sensorIndex)
 
-      chanRejectForTopoFilterUpdated(chanNum) = defaultChanRejectForTopoFilter(ich)
-      altitudeThresholdFilterUpdate(chanNum) = defaultAltitudeThreshForTopoFilter(ich)
+      chanRejectForTopoFilterUpdated(chan) = defaultChanRejectForTopoFilter(ich)
+      altitudeThresholdFilterUpdate(chan) = defaultAltitudeThreshForTopoFilter(ich)
     end do
 
     ! Update topography threshold from nml
-    ALLCHAN: do ich = 1, numChan
-      if (nmlChanRejectForTopoFilter(ich) == -1) cycle ALLCHAN
+    UPDATE_NML: do ich = 1, numChan
+      if (nmlChanRejectForTopoFilter(ich) == MPC_missingValue_INT) cycle UPDATE_NML
 
-      chanNum = nmlChanRejectForTopoFilter(ich) - tvs_channelOffset(sensorIndex)
+      chan = nmlChanRejectForTopoFilter(ich) - tvs_channelOffset(sensorIndex)
 
-      chanRejectForTopoFilterUpdated(chanNum) = chanNum
-      altitudeThresholdFilterUpdate(chanNum) = nmlAltitudeThreshForTopoFilter(ich)
-    end do ALLCHAN
+      chanRejectForTopoFilterUpdated(chan) = nmlChanRejectForTopoFilter(ich)
+      altitudeThresholdFilterUpdate(chan) = nmlAltitudeThreshForTopoFilter(ich)
+    end do UPDATE_NML
 
     ! Get number of channels with topography threshold
-    numChanCombined = 0
-    INSTCHAN: do ich = 1, numChan
-      if (chanRejectForTopoFilterUpdated(ich) == -1) cycle INSTCHAN
-      numChanCombined = numChanCombined +1
-    end do INSTCHAN
+    numChanCombined = count(chanRejectForTopoFilterUpdated /= MPC_missingValue_INT)
 
     allocate(mwbg_chanRejectForTopoFilter(numChanCombined))
     allocate(mwbg_altitudeThreshForTopoFilter(numChanCombined))
 
     ! Only extract channel with topography threshold values
     numChanCombined = 1
-    INSTCHAN2: do ich = 1, numChan
-      if (chanRejectForTopoFilterUpdated(ich) == -1) cycle INSTCHAN2
+    EXTRACT_CHANNELS: do ich = 1, numChan
+      if (chanRejectForTopoFilterUpdated(ich) == MPC_missingValue_INT) cycle EXTRACT_CHANNELS
 
-      ! ZQ Remove + tvs_channelOffset(sensorIndex) once merged with Mark's issue (channel offset)
-      mwbg_chanRejectForTopoFilter(numChanCombined) = chanRejectForTopoFilterUpdated(ich) + tvs_channelOffset(sensorIndex)
+      ! ZQ Remove + tvs_channelOffset(sensorIndex) once merged with Mark's issue (channel offset removal)
+      mwbg_chanRejectForTopoFilter(numChanCombined) = chanRejectForTopoFilterUpdated(ich)
       mwbg_altitudeThreshForTopoFilter(numChanCombined) = altitudeThresholdFilterUpdate(ich) 
       numChanCombined = numChanCombined +1
-    end do INSTCHAN2
+    end do EXTRACT_CHANNELS
 
     write(*,*) 'ZQ_chanRejectForTopoFilterUpdated', chanRejectForTopoFilterUpdated
     write(*,*) 'ZQ_altitudeThresholdFilterUpdate', altitudeThresholdFilterUpdate
@@ -6531,7 +6580,6 @@ contains
     write(*,*) 'ZQ_altitudeThresholdFilterUpdate', mwbg_altitudeThreshForTopoFilter
 
   end subroutine mwbg_updateTopoFilterThreshold
-
 
   !--------------------------------------------------------------------------
   ! mwbg_mwbg_bgCheckMW
