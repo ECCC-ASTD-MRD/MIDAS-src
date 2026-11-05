@@ -1848,7 +1848,7 @@ CONTAINS
       useFSOFcst = .false.
     end if
 
-    if (present(numHorizWavebandUsed_opt)) then
+    if (present(numHorizWavebandUsed_opt) .and. bEns(instanceIndex)%nHorizWaveBand > 1) then
       if (numHorizWavebandUsed_opt == MPC_missingValue_INT) then
         numHorizWavebandUsed = bEns(instanceIndex)%nHorizWaveBand
       else
@@ -1997,7 +1997,7 @@ CONTAINS
       useFSOFcst = .false.
     end if
 
-    if (present(numHorizWavebandUsed_opt)) then
+    if (present(numHorizWavebandUsed_opt) .and. bEns(instanceIndex)%nHorizWaveBand > 1 ) then
       if (numHorizWavebandUsed_opt == MPC_missingValue_INT) then
         numHorizWavebandUsed = bEns(instanceIndex)%nHorizWaveBand
       else
