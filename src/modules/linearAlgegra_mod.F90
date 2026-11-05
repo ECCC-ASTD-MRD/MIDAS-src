@@ -77,7 +77,8 @@ contains
 
   end subroutine linalg_setMKLThreads
 
-  subroutine linalg_matSqrt(matrix, rank, exponentSign, printInformation_opt )
+  subroutine linalg_matSqrt(matrix, rank, exponentSign, printInformation_opt, &
+                            negEigenValuesFound_opt)
     !
     !:Purpose: Calculate square root of an error covariance matrix
     !
@@ -88,11 +89,13 @@ contains
     real(8),           intent(inout) :: matrix(rank,rank)    ! input matrix
     real(8),           intent(in)    :: exponentSign         ! compute (matrix)**(exponentSign/2)
     logical, optional, intent(in)    :: printInformation_opt ! switch to print be more verbose
+    logical, optional, intent(out)   :: negEigenValuesFound_opt ! negative eigen values found or not
 
     ! Locals:
     real(8), allocatable :: eigenValues(:)
     real(8), allocatable :: work(:)
     real(8), allocatable :: eigenVectors(:,:)
+    real(8) :: tolerance
     integer :: sizework, info, index, index1, index2
     logical :: printInformation
 
@@ -141,10 +144,27 @@ contains
     end if
 
     !- Calculate Matrix^0.5 = V D^0.5 V^t
-    where(eigenValues(:) < 0.d0)
-      eigenValues = 0.d0
-    end where
+    if (present(negEigenValuesFound_opt)) then
+      negEigenValuesFound_opt = .false.
+    end if
 
+    if (any(eigenValues(:) < 0.d0)) then
+      tolerance = real(rank,8) * maxval(eigenValues) * epsilon(1.d0)
+      if (abs(minval(eigenValues)) > tolerance) then
+        write(*,*) 'utl_matSqrt', 'Warning! Some eigen values are negative. Setting them to zero'
+        write(*,*) '     min value = ', minval(eigenValues)
+        write(*,*) '     tolreance = ', tolerance
+        if (present(negEigenValuesFound_opt)) then
+          negEigenValuesFound_opt = .true.
+        end if
+      end if
+
+      where(eigenValues(:) < 0.d0)
+        eigenValues = 0.d0
+      end where
+    end if
+
+    !- Check for negative eigen values
     eigenValues(:) = eigenValues(:)**(0.5d0*exponentSign)
 
     do index1 = 1, rank

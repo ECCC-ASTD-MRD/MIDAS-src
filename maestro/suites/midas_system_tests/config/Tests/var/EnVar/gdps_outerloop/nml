@@ -9,9 +9,12 @@
    SCALEFACTOR=0.01D0,0.04D0,0.09D0,0.16D0,0.50D0,100*1.0D0
    ENSPATHNAME='./ensemble/'
    HORIZLOCALIZATIONTYPE = 'ScaleDependent'
-   HORIZWAVEBANDPEAKS = 80,20,4
-   HLOCALIZE = 1000.0,2400.0,3800.0
-   VLOCALIZE = 2.0d0,2.0d0,2.0d0
+   !HORIZWAVEBANDPEAKS = 80,20,4
+   !HLOCALIZE = 1000.0,2400.0,3800.0
+   !VLOCALIZE = 2.0d0,2.0d0,2.0d0
+   hLocalize = 1000.0
+   hLocalizeTop = 2400.0
+   vLocalize = 2.0d0
    huMinValue = 2.5D-6
    hInterpolationDegree  = 'CUBIC'
    INCLUDEANLVAR(1) = 'UU'
@@ -103,7 +106,7 @@
    ANLVAR(6)   ='TG'
    ANLVAR(7)   ='LWCR'
    ANLVAR(8)   ='IWCR'
-   ANLVAR(9)   ='CLDR'   
+   ANLVAR(9)   ='CLDR'
    ANLVAR(10)  ='O3L'
 /
  &NAMS2C
@@ -112,7 +115,7 @@
    SLANTPATH_RO_NL   = .TRUE.,
    calcHeightPressIncrOnColumn=.TRUE.,
 /
- &NAMTOV   
+ &NAMTOV
    CSATID(1)        = 'AQUA',
    CINSTRUMENTID(1) = 'AIRS',
    CSATID(2)        = 'METOP-2',
@@ -248,7 +251,7 @@
 /
  &NAMADDTOBURP
   addBtClearToBurp=.false.,
-  btClearElementId=12164, 
+  btClearElementId=12164,
   clwFgElementId = 13231,
   siFgElementId=13091,
 /
@@ -256,10 +259,10 @@
   BLISTELEMENTS=12163
 /
  &NAMBURP_FILTER_CHM_SFC
-  BLISTELEMENTS_SFC=15198,15208,8090 
+  BLISTELEMENTS_SFC=15198,15208,8090
 /
  &NAMBURP_FILTER_CHM
-  BLISTELEMENTS=15198,15199,15008,15208,15230,8090 
+  BLISTELEMENTS=15198,15199,15008,15208,15230,8090
 /
  &NAMPHY
   saturationCurve='Tetens_2018'
@@ -281,7 +284,7 @@
   BITEMLIST(3)='OER',
   TYPE_RESUME='POSTALT'
 /
- &NAMCHEM 
+ &NAMCHEM
   MODELNAME='GEM'              ! To identify O3L instead of TO3 from BUFR no.
   assim_all=.false.
   assim_num=6
@@ -300,4 +303,4 @@
   operatorSubType(2,3)='genOper'
   operatorSubType(1,4)='06412500'
   operatorSubType(2,4)='genOper'
-/    
+/
