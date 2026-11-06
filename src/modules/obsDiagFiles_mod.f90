@@ -113,16 +113,11 @@ module obsDiagFiles_mod
     ! Initial setup
     call diaf_readNML()
 
-    write(*,*) 'ZQ_write_before', lwritediagsql, present(writeDiagFiles_opt)
-
     if (present(writeDiagFiles_opt)) then
-      write(*,*) 'ZQ_present', writeDiagFiles_opt
       writediagsql = lwritediagsql .and. writeDiagFiles_opt
     else
       writediagsql = lwritediagsql
     end if
-
-    write(*,*) 'ZQ_write_after', writediagsql
 
     if (.not. writediagsql) return
 

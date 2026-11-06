@@ -6524,11 +6524,17 @@ contains
       end if
     end do
 
-
     if (size(nmlChanRejectForTopoFilter) /= size(nmlAltitudeThreshForTopoFilter)) then
-      call rti_abort('mwbg_updateTopoFilterThreshold : The number channel and topographic threshold specified in nml are difference.')
+      call rti_abort('mwbg_updateTopoFilterThreshold : The number of channels and topographic thresholds specified in nml are different.')
     end if
 
+    do ich = 1, numChan
+      if ((nmlChanRejectForTopoFilter(ich) == MPC_missingValue_INT) .neqv. &
+          (nmlAltitudeThreshForTopoFilter(ich) == MPC_missingValue_R8)) then
+        call rti_abort('mwbg_updateTopoFilterThreshold: Each topographic channel and altitude threshold must be specified together.')
+      end if
+    end do
+  
     if (allocated(mwbg_chanRejectForTopoFilter)) deallocate(mwbg_chanRejectForTopoFilter)
     if (allocated(mwbg_altitudeThreshForTopoFilter)) deallocate(mwbg_altitudeThreshForTopoFilter)
 
@@ -6573,11 +6579,12 @@ contains
       numChanCombined = numChanCombined +1
     end do EXTRACT_CHANNELS
 
-    write(*,*) 'ZQ_chanRejectForTopoFilterUpdated', chanRejectForTopoFilterUpdated
-    write(*,*) 'ZQ_altitudeThresholdFilterUpdate', altitudeThresholdFilterUpdate
-
-    write(*,*) 'ZQ_mwbg_chanRejectForTopoFilter', mwbg_chanRejectForTopoFilter
-    write(*,*) 'ZQ_altitudeThresholdFilterUpdate', mwbg_altitudeThreshForTopoFilter
+    if (mmpi_myid == 0) then
+      write(*,*) 'mwbg_updateTopoFilterThreshold: Topographic Thresholds updated for ', tvs_instrumentName(sensorIndex)
+      do ich = 1, size(mwbg_chanRejectForTopoFilter)
+        write(*,*) 'mwbg_updateTopoFilterThreshold: Channel ', mwbg_chanRejectForTopoFilter(ich), ' Altitude Threshold: ', mwbg_altitudeThreshForTopoFilter(ich)
+      end do
+    end if
 
   end subroutine mwbg_updateTopoFilterThreshold
 
