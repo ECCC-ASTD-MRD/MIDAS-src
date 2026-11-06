@@ -7,6 +7,10 @@
    NTRUNC  = 31,
    NENS = 24
    SCALEFACTOR=4*0.00D0,0.05D0,0.10D0,0.15D0,0.20D0,0.25D0,0.30D0,0.35D0,0.40D0,0.45D0,100*0.5D0
+   HORIZLOCALIZATIONTYPE = 'LevelDependent'
+   hLocalize = 1000.0
+   hLocalizeTop = 2400.0
+   vLocalize = 2.0d0
    huMinValue = 1.0D-7
 /
  &NAMMIN
@@ -52,7 +56,7 @@
   NLISTFLG(2)=4,
   NLISTFLG(3)=5,
   list_topoFilt(1) = 'SF'
-  list_topoFilt(2) = 'UA'	
+  list_topoFilt(2) = 'UA'
   list_topoFilt(3) = 'AI'
   list_topoFilt(4) = 'SW'
   list_topoFilt(5) = 'PR'
@@ -72,7 +76,7 @@
    ANLVAR(5)   ='P0'
    ANLVAR(6)   ='TG'
 /
- &NAMTOV   
+ &NAMTOV
    CSATID(1)        = 'AQUA',
    CINSTRUMENTID(1) = 'AIRS',
    CSATID(2)        = 'METOP-2',

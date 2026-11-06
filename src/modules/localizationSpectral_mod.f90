@@ -16,6 +16,7 @@ MODULE localizationSpectral_mod
   use horizontalCoord_mod
   use earthConstants_mod
   use ensembleStatevector_mod
+  use message_mod
 
   implicit none
   save
@@ -63,25 +64,35 @@ CONTAINS
   !--------------------------------------------------------------------------
   ! lsp_setup
   !--------------------------------------------------------------------------
-  SUBROUTINE lsp_setup(hco_loc, nEns, nLev, vertLocation, ntrunc, locType, &
-                       locMode, horizLengthScale1, horizLengthScale2, vertLengthScale, &
-                       cvDim_out, lsp, nEnsOverDimension_out)
+  SUBROUTINE lsp_setup(hco_loc, nEns, nLev, vertLocation, ntrunc, hLocMode,              &
+                       horizLengthScale, horizLengthScaleTop, vLocMode, vertLengthScale, &
+                       vertLengthScaleTop, cvDim_out, lsp, nEnsOverDimension_out)
+    !
+    ! :Purpose: Setup horizontal and vertical localization
+    !
+    ! Variables hLocalizeTop and vLocalizeTop represent the values at the top of the model
+    ! and are mandatory to activate level-dependent localization. The values for hLocalize
+    ! and vLocalize are assigned to the bottom of the model. Without level-dependent localization,
+    ! the values of hLocalize and vLocalize are the one assigned at each model levels
+    ! and for each wavebands for the SDL formulation.
+    !
     implicit none
 
     ! Arguments:
-    type(struct_lsp), pointer, intent(out) :: lsp
-    type(struct_hco), pointer, intent(in)  :: hco_loc
-    integer,                   intent(in)  :: nEns
-    integer,                   intent(in)  :: nLev
-    integer,                   intent(in)  :: nTrunc
-    real(8),                   intent(in)  :: vertLocation(nLev)
-    real(8),                   intent(in)  :: horizLengthScale1
-    real(8),                   intent(in)  :: horizLengthScale2
-    real(8),                   intent(in)  :: vertLengthScale
-    character(len=*),          intent(in)  :: locType
-    character(len=*),          intent(in)  :: locMode
-    integer,                   intent(out) :: cvDim_out
-    integer,                   intent(out) :: nEnsOverDimension_out
+    type(struct_lsp), pointer, intent(out) :: lsp                   ! spectral transform parameters
+    type(struct_hco), pointer, intent(in)  :: hco_loc               ! horizontal grid parameters
+    integer,                   intent(in)  :: nEns                  ! number of ensemble members
+    integer,                   intent(in)  :: nLev                  ! number of vertical levels
+    integer,                   intent(in)  :: nTrunc                ! spectral truncation for the horizontal localization
+    real(8),                   intent(in)  :: vertLocation(nLev)    ! vertical coordinate values (usually in ln(p))
+    real(8),                   intent(in)  :: horizLengthScale      ! horizontal lengthscale for all levels or at the bottom of the model
+    real(8),                   intent(in)  :: horizLengthScaleTop   ! horizontal lengthscale at the model top
+    real(8),                   intent(in)  :: vertLengthScale       ! vertical lengthscale for all levels or at the bottom of the model
+    real(8),                   intent(in)  :: vertLengthScaleTop    ! vertical lengthscale at the model top
+    character(len=*),          intent(in)  :: hLocMode              ! horizontal localization mode
+    character(len=*),          intent(in)  :: vLocMode              ! vertical localization mode
+    integer,                   intent(out) :: cvDim_out             ! control vector dimension on local mpi process
+    integer,                   intent(out) :: nEnsOverDimension_out ! oversized number of ensemble members
 
     ! Locals:
     integer :: latPerPE, latPerPEmax, lonPerPE, lonPerPEmax, mymCount, mynCount, mIndex, nIndex, maxMyNla
@@ -102,21 +113,11 @@ CONTAINS
     !- 2.  Settings
     !
 
-    !- 2.1 Mode
-    if ( trim(locType) == 'spectral') then
-       if (mmpi_myid == 0) write(*,*)
-       if (mmpi_myid == 0) write(*,*) 'lsp_setup: LocType = ', trim(locType)
-    else
-       write(*,*)
-       write(*,*) 'locType = ', trim(locType)
-       call rti_abort('lsp_setup: unknown locType')
-    end if
-
-    !- 2.2 Ensemble members and Levels
+    !- 2.1 Ensemble members and Levels
     lsp%nEns=nEns
     lsp%nLev=nLev
 
-    !- 2.3 Horizontal grid
+    !- 2.2 Horizontal grid
     lsp%ni   = hco_loc%ni
     lsp%nj   = hco_loc%nj
 
@@ -129,10 +130,10 @@ CONTAINS
       if (mmpi_myid == 0) write(*,*) 'lsp_setup: GLOBAL mode activated'
     else
       if (mmpi_myid == 0) write(*,*)
-      if (mmpi_myid == 0) write(*,*) 'lsp_setup: LAM mode activated'
+      call msg('lsp_setup', 'LAM mode activated', mpiAll_opt=.false.)
     end if
 
-    !- 2.4 Spectral Transform
+    !- 2.3 Spectral Transform
     lsp%nTrunc=nTrunc
     lsp%dlon = hco_loc%dlon
 
@@ -160,7 +161,7 @@ CONTAINS
 
     end if
 
-    !- 2.5 Distribute control vector over mpi processes according to member index and m
+    !- 2.4 Distribute control vector over mpi processes according to member index and m
     call mmpi_setup_m(lsp%ntrunc,lsp%mymBeg,lsp%mymEnd,lsp%mymSkip,mymCount)
     call mmpi_setup_n(lsp%ntrunc,lsp%mynBeg,lsp%mynEnd,lsp%mynSkip,mynCount)
 
@@ -175,11 +176,11 @@ CONTAINS
             lsp%nla_mpilocal, maxMyNla
     end if
 
-    !- 2.6 Localization
+    !- 2.5 Localization
     call lfn_setup('FifthOrder') ! IN
 
-    call setupLocalizationMatrices(lsp, horizLengthScale1, horizLengthScale2, & ! IN
-                                   vertLengthScale, vertLocation, locMode)  ! IN
+    call setupLocalizationMatrices(lsp, hLocMode, horizLengthScale, horizLengthScaleTop,       & ! IN
+                                   vLocMode, vertLengthScale, vertLengthScaleTop, vertLocation)  ! IN
 
     if (lsp%global) then
        lsp%cvDim_mpiglobal = (lsp%ntrunc+1)*(lsp%ntrunc+1)*lsp%nLev*lsp%nEns
@@ -218,22 +219,29 @@ CONTAINS
   !--------------------------------------------------------------------------
   ! setupLocalizationMatrices
   !--------------------------------------------------------------------------
-  SUBROUTINE setupLocalizationMatrices(lsp,horizLengthScale1,horizLengthScale2 ,vertLengthScale,&
-                                       vertLocation,localizationMode)
+  SUBROUTINE setupLocalizationMatrices(lsp, hLocMode, horizLengthScale, horizLengthScaleTop, &
+                                       vLocMode, vertLengthScale, vertLengthScaleTop, vertLocation)
+    !
+    ! :Purpose: Setup horizontal and vertical localization matrices
+    !
     implicit none
 
     ! Arguments:
-    type(struct_lsp), pointer, intent(inout) :: lsp
-    real(8),                   intent(in)    :: horizLengthScale1
-    real(8),                   intent(in)    :: horizLengthScale2
-    real(8),                   intent(in)    :: vertLengthScale
-    real(8),                   intent(in)    :: vertLocation(lsp%nLev)
-    character(len=*),          intent(in)    :: localizationMode
+    type(struct_lsp), pointer, intent(inout) :: lsp                    ! spectral transform parameters
+    real(8),                   intent(in)    :: horizLengthScale       ! horizontal lengthscale for all levels or at the bottom of the model
+    real(8),                   intent(in)    :: horizLengthScaleTop    ! horizontal lengthscale at the model top
+    real(8),                   intent(in)    :: vertLengthScale        ! vertical lengthscale for all levels or at the bottom of the model
+    real(8),                   intent(in)    :: vertLengthScaleTop     ! vertical lengthscale at the model top
+    real(8),                   intent(in)    :: vertLocation(lsp%nLev) ! vertical coordinate values (usually in ln(p))
+    character(len=*),          intent(in)    :: hLocMode               ! horizontal localization mode
+    character(len=*),          intent(in)    :: vLocMode               ! vertical localization mode
 
     ! Locals:
-    real(8)  :: zr,zcorr
-    integer :: levIndex,levIndex1,levIndex2,ierr
+    real(8) :: distance, correl, horizLengthScaleBot, vertLengthScaleBot
+    real(8) :: vertLengthScaleGradient, vertLengthScaleLev1, vertLengthScaleLev2, vertLengthScaleAvg
+    integer :: levIndex, levIndex1, levIndex2, ierr
     real(8) :: horizLengthScaleAll(lsp%nLev)
+    logical :: negEigenValuesFound
 
     if (verbose) write(*,*) 'Entering setupLocalizationMatrices'
 
@@ -257,21 +265,26 @@ CONTAINS
     !
 
     !  2.1 Determine localization length scale for each vertical level
-    if ( trim(localizationMode) == 'LevelDependent' .and. horizLengthScale2 > 0.0d0 ) then
-      ! vertically varying horizontal localization (linear in log P)
+    if (trim(hLocMode) == 'LevelDependent') then
+       ! vertically varying horizontal localization (linear in log P)
+      if (horizLengthScaleTop <= 0.0d0 ) then
+        call rti_abort('setupLocalizationMatrices: invalid horizLengthScaleTop')
+      end if
+
+      horizLengthScaleBot = horizLengthScale
       do levIndex = 1, lsp%nLev
-        horizLengthScaleAll(levIndex) = ( horizLengthScale1*( vertLocation(levIndex) - &
-                                                              vertLocation(1       ) ) +    &
-                                          horizLengthScale2*( vertLocation(lsp%nLev   ) - &
-                                                              vertLocation(levIndex) ) ) /  &
+        horizLengthScaleAll(levIndex) = ( horizLengthScaleBot*( vertLocation(levIndex) - &
+                                                                vertLocation(1       ) ) +    &
+                                          horizLengthScaleTop*( vertLocation(lsp%nLev   ) - &
+                                                                vertLocation(levIndex) ) ) /  &
                                          ( vertLocation(lsp%nLev)-vertLocation(1) )
-        if (mmpi_myid == 0) then
-          write(*,*) 'loc: localization length scale (',levIndex,') = ',horizLengthScaleAll(levIndex)
-        end if
+        call msg('setupLocalizationMatrices', 'horiz length scale (' &
+                 //str(levIndex)//') = '//str(horizLengthScaleAll(levIndex)), &
+                 mpiAll_opt=.false.)
       end do
     else
       ! vertically constant horizontal localization
-       horizLengthScaleAll(:) = horizLengthScale1
+      horizLengthScaleAll(:) = horizLengthScale
     end if
 
     !- 2.2 Compute the matrix
@@ -287,16 +300,65 @@ CONTAINS
     if (vertLengthScale > 0.0d0 .and. lsp%nLev > 1) then
 
       !-  3.1 Calculate 5'th order function
-      do levIndex1 = 1, lsp%nLev
-        do levIndex2 = 1, lsp%nLev
-          ZR = abs(vertLocation(levIndex2) - vertLocation(levIndex1))
-          zcorr = lfn_response(zr,vertLengthScale)
-          lsp%LvertSqrt(levIndex1,levIndex2) = zcorr
+      if (trim(vLocMode) == 'LevelDependent') then
+        ! vertically varying vertical localization (linear in log P)
+        if (vertLengthScaleTop <= 0.0d0 ) then
+          call rti_abort('setupLocalizationMatrices: invalid vertLengthScaleTop')
+        end if
+
+        vertLengthScaleBot = vertLengthScale
+        vertLengthScaleGradient = (vertLengthScaleTop-vertLengthScaleBot) / &
+                                  (vertLocation(1)-vertLocation(lsp%nLev))
+
+        do levIndex1 = 1, lsp%nLev
+          do levIndex2 = 1, lsp%nLev
+            distance = abs(vertLocation(levIndex2) - vertLocation(levIndex1))
+
+            vertLengthScaleLev1 = vertLengthScaleGradient * &
+                 (vertLocation(levIndex1)-vertLocation(lsp%nLev)) + &
+                 vertLengthScaleBot
+            vertLengthScaleLev2 = vertLengthScaleGradient * &
+                 (vertLocation(levIndex2)-vertLocation(lsp%nLev)) + &
+                 vertLengthScaleBot
+            vertLengthScaleAvg = (vertLengthScaleLev1+vertLengthScaleLev2)/2.d0
+
+            if (levIndex1 == levIndex2) then
+              call msg('setupLocalizationMatrices', 'vert length scale ( l1=l2= ' &
+                       //str(levIndex2)//') = '//str(vertLengthScaleAvg), mpiAll_opt=.false.)
+            end if
+            if (levIndex1 == 1) then
+              call msg('setupLocalizationMatrices', 'vert length scale ( l1=top, l2= ' &
+                       //str(levIndex2)//') = '//str(vertLengthScaleAvg), mpiAll_opt=.false.)
+            end if
+            if (levIndex1 == lsp%nLev) then
+              call msg('setupLocalizationMatrices', 'vert length scale ( l1=bot, l2= ' &
+                       //str(levIndex2)//') = '//str(vertLengthScaleAvg), mpiAll_opt=.false.)
+            end if
+
+            correl = lfn_response(distance,vertLengthScaleAvg)
+            lsp%LvertSqrt(levIndex1,levIndex2) = correl
+          end do
         end do
-      end do
+
+      else
+        ! vertically constant vertical localization
+        do levIndex1 = 1, lsp%nLev
+          do levIndex2 = 1, lsp%nLev
+            distance = abs(vertLocation(levIndex2) - vertLocation(levIndex1))
+            correl = lfn_response(distance,vertLengthScale)
+            lsp%LvertSqrt(levIndex1,levIndex2) = correl
+          end do
+        end do
+      end if
 
       !- 3.2 Compute sqrt of the matrix
-      call linalg_matSqrt(lsp%LvertSqrt(1,1),lsp%nLev,1.0d0,.false.)
+      call linalg_matSqrt(lsp%LvertSqrt(1,1),lsp%nLev,1.0d0, printInformation_opt=.true., &
+                          negEigenValuesFound_opt=negEigenValuesFound)
+
+      if (negEigenValuesFound) then
+        ! The matrix is not positive semi-definite
+        call rti_abort('setupLocalizationMatrices: Some eigen values are negative in the vertical localization correlation matrix')
+      end if
 
     else
       lsp%LvertSqrt(:,:) = 1.d0/sqrt(real(lsp%nLev,8)) ! no vertical localization

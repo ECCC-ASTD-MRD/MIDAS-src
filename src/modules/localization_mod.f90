@@ -13,6 +13,7 @@ module localization_mod
   use horizontalCoord_mod
   use verticalCoord_mod
   use ensembleStatevector_mod
+  use message_mod
 
   implicit none
   save
@@ -32,45 +33,49 @@ module localization_mod
      integer             :: nEns
      integer             :: nEnsOverDimension
      integer             :: cvDim
-     character(len=64)   :: locType
+     character(len=64)   :: hLocModel
      type(struct_vco), pointer :: vco => null()
      type(struct_hco), pointer :: hco => null()
   end type struct_loc
-
-  logical, parameter :: verbose = .false.
 
 CONTAINS
 
   !--------------------------------------------------------------------------
   ! loc_setup
   !--------------------------------------------------------------------------
-  subroutine loc_setup(loc, cvDim_out, hco_loc, vco_loc, nEns, vertLocation, ntrunc, locType, &
-                       locMode, horizLengthScale1, horizLengthScale2, vertLengthScale)
+  subroutine loc_setup(loc, cvDim_out, hco_loc, vco_loc, nEns, vertLocation, ntrunc, &
+                       hLocModel, hLocMode, horizLengthScale, horizLengthScaleTop,   &
+                       vLocMode, vertLengthScale, vertLengthScaleTop)
+    !
+    ! :Purpose: Setup horizontal and vertical localization
+    !
     implicit none
 
     ! Arguments:
-    type(struct_loc),          intent(inout) :: loc
-    integer,                   intent(out)   :: cvDim_out
-    type(struct_hco), pointer, intent(in)    :: hco_loc
-    type(struct_vco), pointer, intent(in)    :: vco_loc
-    integer,                   intent(in)    :: nEns
-    integer,                   intent(in)    :: nTrunc
-    real(8),                   intent(in)    :: vertLocation(:)
-    real(8),                   intent(in)    :: horizLengthScale1
-    real(8),                   intent(in)    :: horizLengthScale2
-    real(8),                   intent(in)    :: vertLengthScale
-    character(len=*),          intent(in)    :: locType
-    character(len=*),          intent(in)    :: locMode
+    type(struct_loc),          intent(inout) :: loc                  ! localization parameters
+    integer,                   intent(out)   :: cvDim_out            ! control vector dimension on local mpi process
+    type(struct_hco), pointer, intent(in)    :: hco_loc              ! horizontal grid parameters
+    type(struct_vco), pointer, intent(in)    :: vco_loc              ! vertical grid parameters
+    integer,                   intent(in)    :: nEns                 ! number of ensemble members
+    integer,                   intent(in)    :: nTrunc               ! spectral truncation for the horizontal localization
+    real(8),                   intent(in)    :: vertLocation(:)      ! vertical coordinate values (usually in ln(p))
+    real(8),                   intent(in)    :: horizLengthScale     ! horizontal lengthscale for all levels or at the bottom of the model
+    real(8),                   intent(in)    :: horizLengthScaleTop  ! horizontal lengthscale at the model top
+    real(8),                   intent(in)    :: vertLengthScale      ! vertical lengthscale for all levels or at the bottom of the model
+    real(8),                   intent(in)    :: vertLengthScaleTop   ! vertical lengthscale at the model top
+    character(len=*),          intent(in)    :: hLocModel            ! horizontal localization model
+    character(len=*),          intent(in)    :: hLocMode             ! horizontal localization mode
+    character(len=*),          intent(in)    :: vLocMode             ! vertical localization mode
 
     ! Locals:
     integer :: nEnsOverDimension, nLev
 
-    if (verbose) write(*,*) 'Entering loc_Setup'
+    call msg_section('loc_Setup', 'Entering', verb_opt=2)
 
     !
     !- 2.  Setup
     !
-    loc%locType = trim(locType)
+    loc%hLocModel = trim(hLocModel)
     loc%hco => hco_loc
     loc%vco => vco_loc
 
@@ -90,17 +95,15 @@ CONTAINS
       call rti_abort('loc_setup: unknown Vcode')
     end if
 
-    select case (trim(loc%locType))
+    select case (trim(loc%hLocModel))
     case('spectral')
-       if (mmpi_myid == 0) write(*,*)
-       if (mmpi_myid == 0) write(*,*) 'loc_setup: LocType = ', trim(locType)
-       call lsp_setup(hco_loc, nEns, nLev, vertLocation, ntrunc, locType,          & ! IN
-                      locMode, horizLengthScale1, horizLengthScale2, vertLengthScale, & ! IN
-                      cvDim_out, loc%lsp, nEnsOverDimension)                            ! OUT
+       call msg('loc_setup', 'LocType = '//trim(hLocModel), mpiAll_opt=.false.)
+       call lsp_setup(hco_loc, nEns, nLev, vertLocation, ntrunc, hLocMode,     & ! IN
+                      horizLengthScale, horizLengthScaleTop, vLocMode,         & ! IN
+                      vertLengthScale, vertLengthScaleTop, cvDim_out, loc%lsp, & ! IN
+                      nEnsOverDimension)                                         ! OUT
     case default
-       write(*,*)
-       write(*,*) 'locType = ', trim(locType)
-       call rti_abort('loc_setup: unknown locType')
+       call rti_abort('loc_setup: unknown hLocModel = ' // trim(hLocModel))
     end select
 
     loc%cvDim = cvDim_out
@@ -125,15 +128,15 @@ CONTAINS
     real(8),          intent(in)    :: controlVector(:)
     type(struct_ens), intent(inout) :: ensAmplitude
 
-    if (verbose) write(*,*) 'Entering loc_Lsqrt'
+    call msg_section('loc_Lsqrt', 'Entering', verb_opt=2)
 
-    select case (trim(loc%locType))
+    select case (trim(loc%hLocModel))
     case('spectral')
       call lsp_Lsqrt(loc%lsp, controlVector, & ! IN
                      ensAmplitude,           & ! OUT
                      stepIndex)                ! IN
     case default
-       call rti_abort('loc_Lsqrt: unknown locType')
+       call rti_abort('loc_Lsqrt: unknown hLocModel = ' // trim(loc%hLocModel))
     end select
 
   end subroutine loc_Lsqrt
@@ -150,16 +153,16 @@ CONTAINS
     real(8),          intent(out)   :: controlVector(:)
     type(struct_ens), intent(inout) :: ensAmplitude
 
-    if (verbose) write(*,*) 'Entering loc_LsqrtAd'
+    call msg_section('loc_LsqrtAd', 'Entering', verb_opt=2)
 
-    select case (trim(loc%locType))
+    select case (trim(loc%hLocModel))
     case('spectral')
        call lsp_LsqrtAd(loc%lsp,       & ! IN
                         ensAmplitude,  & ! INOUT
                         controlVector, & ! OUT
                         stepIndex )      ! IN
     case default
-       call rti_abort('loc_LsqrtAd: unknown locType')
+       call rti_abort('loc_LsqrtAd: unknown hLocModel = ' // trim(loc%hLocModel))
     end select
 
   end subroutine loc_LsqrtAd
@@ -173,13 +176,13 @@ CONTAINS
     ! Arguments:
     type(struct_loc), intent(inout) :: loc
 
-    if (verbose) write(*,*) 'Entering loc_finalize'
+    call msg_section('loc_finalize', 'Entering', verb_opt=2)
 
-    select case (trim(loc%locType))
+    select case (trim(loc%hLocModel))
     case('spectral')
       call lsp_finalize(loc%lsp)
     case default
-      call rti_abort('loc_finalize: unknown locType')
+      call rti_abort('loc_finalize: unknown hLocModel = ' // trim(loc%hLocModel))
     end select
 
   end subroutine loc_finalize
@@ -195,15 +198,15 @@ CONTAINS
     real(8),          intent(out)   :: cv_mpilocal(:)
     real(8),          intent(in)    :: cv_mpiglobal(:)
 
-    if (verbose) write(*,*) 'Entering loc_reduceToMPILocal'
+    call msg_section('loc_reduceToMPILocal', 'Entering', verb_opt=2)
 
-    select case (trim(loc%locType))
+    select case (trim(loc%hLocModel))
     case('spectral')
       call lsp_reduceToMPILocal(loc%lsp,      & ! IN
                                 cv_mpilocal, & ! OUT
                                 cv_mpiglobal)  ! IN
     case default
-      call rti_abort('loc_reduceToMPILocal: unknown locType')
+      call rti_abort('loc_reduceToMPILocal: unknown hLocModel = ' // trim(loc%hLocModel))
     end select
 
   end subroutine loc_reduceToMPILocal
@@ -219,15 +222,15 @@ CONTAINS
     real(4),          intent(out)   :: cv_mpilocal(:)
     real(4),          intent(in)    :: cv_mpiglobal(:)
 
-    if (verbose) write(*,*) 'Entering loc_reduceToMPILocal_r4'
+    call msg_section('loc_reduceToMPILocal_r4', 'Entering', verb_opt=2)
 
-    select case (trim(loc%locType))
+    select case (trim(loc%hLocModel))
     case('spectral')
       call lsp_reduceToMPILocal_r4(loc%lsp,       & ! IN
                                    cv_mpilocal,  & ! OUT
                                    cv_mpiglobal)   ! IN
     case default
-      call rti_abort('loc_reduceToMPILocal_r4: unknown locType')
+      call rti_abort('loc_reduceToMPILocal_r4: unknown hLocModel = ' // trim(loc%hLocModel))
     end select
 
   end subroutine loc_reduceToMPILocal_r4
@@ -243,14 +246,14 @@ CONTAINS
     real(8),          intent(in)    :: cv_mpilocal(:)
     real(8),          intent(out)   :: cv_mpiglobal(:)
 
-    if (verbose) write(*,*) 'Entering loc_expandToMPIGlobal'
+    call msg_section('loc_expandToMPIGlobal', 'Entering', verb_opt=2)
 
-    select case (trim(loc%locType))
+    select case (trim(loc%hLocModel))
     case('spectral')
       call lsp_expandToMPIGlobal(loc%lsp, cv_mpilocal,  & ! IN
                                  cv_mpiglobal)           ! OUT
     case default
-      call rti_abort('loc_expandToMPIGlobal: unknown locType')
+      call rti_abort('loc_expandToMPIGlobal: unknown hLocModel = ' // trim(loc%hLocModel))
     end select
 
   end subroutine loc_expandToMPIGlobal
@@ -266,14 +269,13 @@ CONTAINS
     real(4),          intent(in)    :: cv_mpilocal(:)
     real(4),          intent(out)   :: cv_mpiglobal(:)
 
-    if (verbose) write(*,*) 'Entering loc_expandToMPIGlobal_r4'
-
-    select case (trim(loc%locType))
+    call msg_section('loc_expandToMPIGlobal_r4', 'Entering', verb_opt=2)
+    select case (trim(loc%hLocModel))
     case('spectral')
       call lsp_expandToMPIGlobal_r4(loc%lsp, cv_mpilocal, & ! IN
                                     cv_mpiglobal)          ! OUT
     case default
-      call rti_abort('loc_expandToMPIGlobal_r4: unknown locType')
+      call rti_abort('loc_expandToMPIGlobal_r4: unknown hLocModel = ' // trim(loc%hLocModel))
     end select
 
   end subroutine  loc_expandToMPIGlobal_r4
