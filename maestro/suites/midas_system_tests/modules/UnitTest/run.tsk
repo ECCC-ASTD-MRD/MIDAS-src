@@ -279,51 +279,7 @@ fi
 list_of_files_to_keep=
 
 status=0
-if [[   "${SEQ_NODE}" =~ ^/Tests/sfcoa         && \
-      ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/sfcsta  && \
-      ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/tdeep   && \
-      ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/tscreen && \
-      ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/snoage  && \
-      ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/sno1gs  && \
-      ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/oapszz  && \
-      ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/oaprgg  && \
-      ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/oafyl   && \
-      ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/oachk   && \
-      ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/oarej   && \
-      ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/oahor   && \
-      ! "${SEQ_NODE}" =~ ^/Tests/sfcoa/oapsgg   ]]; then
-
-    programName=$(echo ${SEQ_NODE%%/UnitTest/[^/]*} | cut -d/ -f4)
-    case "${programName}" in
-        oapsgg)
-             if [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/[^/]+/sfc ]]; then
-                 args="-IFRES tmp5 -IMTRL stdtril -IWOBRS obrs -OMANL humanal -OMARES humresi \
-                       -CETKANL G2REL100 -DATE NON -IFGRID wrkgridef -IFERAN xyxyxy"
-             elif [[ "${SEQ_NODE}" =~ ^/Tests/sfcoa/${programName}/[^/]+/snow ]]; then
-                 args="-IFRES tmp5 -IMTRL stdtril -IWOBRS obrs -OMANL anal -IFGRID wrkgridef
-                       -OMERRA analerr -OMARES residuals -CETKANL G2REL100 -DATE NON -IFERAN xyxyxy"
-             else
-                 echo "This node '${SEQ_NODE}' for the program '${programName}' is not supported!"
-                 exit 1
-             fi
-             ;;
-        *)
-            echo "This program '${programName}' is not supported!"
-            exit 1
-            ;;
-    esac
-
-    for file in ${list_of_files_to_keep}; do
-        ## Transform the link into a real file so it can be modified in-place by the program
-        realfile=$(realpath ${file})
-        rm ${file}
-        cp ${realfile} ${file}
-    done
-
-    ./pgm ${args} 1> listing 2>&1 || status=1
-else
-    ./launch_program.sh ${vtune_args} --npex ${SEQ_NPEX:-1} --npey ${SEQ_NPEY:-1} ${run_pgm_args} ./pgm 1> listing 2>&1 || status=1
-fi
+./launch_program.sh ${vtune_args} --npex ${SEQ_NPEX:-1} --npey ${SEQ_NPEY:-1} ${run_pgm_args} ./pgm 1> listing 2>&1 || status=1
 
 listingSize=$(stat --format="%s" listing)
 tenGigabytes=$((1024*1024*1024*10))

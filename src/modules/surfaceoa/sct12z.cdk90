@@ -1,9 +1,0 @@
-            INTEGER N2G
-            PARAMETER (N2G=22)
-            REAL            CHAMP(N2G)
-            INTEGER         NIS,NJS,DUM1,DUM2,NILA,NJLA,DUM3,MLEFT,MBOT
-            REAL            XL,YL,DXLA,DYLA,X0,Y0,X0LA,Y0LA
-            REAL            DGRW,R1,R2,S1,S2
-            COMMON /SCT12Z/ NIS,NJS,DUM1,DUM2,NILA,NJLA,DUM3,MLEFT,                     &
-                            MBOT,XL,YL,DXLA,DYLA,X0,Y0,X0LA,Y0LA,                       &
-                            DGRW,R1,R2,S1,S2
