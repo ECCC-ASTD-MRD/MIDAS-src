@@ -9733,7 +9733,7 @@ contains
     end DO
 
     !_____ECRIRE LE NOMBRE MOYEN DE STATIONS POUR STATISTIQUES (UU,GZ,TT,ES)
-    CALL COMPRS(INDB1,NI,INDB1,NSYMTR,NJ,ITEMS4,LIST,NLEV,ICOVS,1)
+    CALL COMPRS(INDB1,NI,NSYMTR,NJ,ITEMS4,LIST,NLEV,ICOVS,1)
 
     !_____AUTO COVARIANCES
     INDTP = 1
@@ -9756,7 +9756,7 @@ contains
     end DO
 
     !_____ECRIRE LE NOMBRE MOYEN DE STATIONS POUR STATISTIQUES (ZT,TH)
-    CALL COMPRS(INDB1,NI,INDB1,NLVRSQR,NJ,ITEMS2,LIST,NLEV,ICOVS,2)
+    CALL COMPRS(INDB1,NI,NLVRSQR,NJ,ITEMS2,LIST,NLEV,ICOVS,2)
 
     !****************************************************************
     !_____LIRE LES COEFFICIENTS HORIZONTAUX
@@ -9771,7 +9771,7 @@ contains
       RETURN
     ENDIF
 
-    CALL COMPRS(INDB1,NI,INDB1,NLEVR,NJ,NK,LIST,NLEV,ICOVS,0)
+    CALL COMPRS(INDB1,NI,NLEVR,NJ,NK,LIST,NLEV,ICOVS,0)
 
     DATE = ISTMPS
     CALL OAPREN_real(INDB1,ICOVM,QPRESEN,NI,NJ,NK,DATE,DEET,NPAS, &
@@ -9784,7 +9784,7 @@ contains
       RETURN
     ENDIF
 
-    CALL COMPRS(INDB1,NI,INDB1,NLEVR,NJ,NK,LIST,NLEV,ICOVS,0)
+    CALL COMPRS(INDB1,NI,NLEVR,NJ,NK,LIST,NLEV,ICOVS,0)
 
     DATE = ISTMPS
     CALL OAPREN_real(INDB1,ICOVM,QPRESEN,NI,NJ,NK,DATE,DEET,NPAS, &
@@ -9797,7 +9797,7 @@ contains
       RETURN
     ENDIF
 
-    CALL COMPRS(INDB1,NI,INDB1,NLEVR,NJ,NK,LIST,NLEV,ICOVS,0)
+    CALL COMPRS(INDB1,NI,NLEVR,NJ,NK,LIST,NLEV,ICOVS,0)
     DATE = ISTMPS
     CALL OAPREN_real(INDB1,ICOVM,QPRESEN,NI,NJ,NK,DATE,DEET,         &
                      NPAS,CETIKET,-1,-1,IDTYP(1),'H',CIT4(4),CGRTYP, &
@@ -9809,7 +9809,7 @@ contains
       RETURN
     ENDIF
 
-    CALL COMPRS(INDB1,NI,INDB1,NLEVR,NJ,NK,LIST,NLEV,ICOVS,0)
+    CALL COMPRS(INDB1,NI,NLEVR,NJ,NK,LIST,NLEV,ICOVS,0)
 
     !****************************************************************
     !_____LIRE LES ERREURS DE PREVISION MOYENNES (BIAS)
@@ -9838,7 +9838,7 @@ contains
       INDTP = INDTP + NI*NJ*NK
     end DO
 
-    CALL COMPRS(INDB1,NI,INDB1,NLEVR,NJ,sfcoa_ITEMS,LIST,NLEV,ICOVS,0)
+    CALL COMPRS(INDB1,NI,NLEVR,NJ,sfcoa_ITEMS,LIST,NLEV,ICOVS,0)
 
     !****************************************************************
     !
@@ -9876,9 +9876,9 @@ contains
 
     DATE =-1
 
-    CALL COMPRS(INDB1,NI,INDB1,NSYMTR,NJ,ITEMS4,LIST,NLEV,ICOVS,1)
+    CALL COMPRS(INDB1,NI,NSYMTR,NJ,ITEMS4,LIST,NLEV,ICOVS,1)
 
-    CALL COMPRS(INDB2,NI,INDB2,NSYMTR,NJ,ITEMS4,LIST,NLEV,ICOVS,1)
+    CALL COMPRS(INDB2,NI,NSYMTR,NJ,ITEMS4,LIST,NLEV,ICOVS,1)
 
     !****************************************************************
     !
@@ -9906,7 +9906,7 @@ contains
       INDTP = INDTP + NI*NJ*NK
     end DO
 
-    CALL COMPRS(INDB1,NI,INDB1,NLVRSQR,NJ,ITEMS2,LIST,NLEV,ICOVS,2)
+    CALL COMPRS(INDB1,NI,NLVRSQR,NJ,ITEMS2,LIST,NLEV,ICOVS,2)
 
     !****************************************************************
     !
@@ -9932,7 +9932,7 @@ contains
       end DO
       INDTP = INDTP + NI*NJ*NK
     end DO
-    CALL COMPRS(INDB1,NI,INDB1,NSYMTR,NLBAND,4,LIST,NLEV,ICOVS,1)
+    CALL COMPRS(INDB1,NI,NSYMTR,NLBAND,4,LIST,NLEV,ICOVS,1)
 
     deallocate(INDB1)
     deallocate(INDB2)
@@ -9951,7 +9951,7 @@ contains
   !--------------------------------------------------------------------------
   ! comprs (private)
   !--------------------------------------------------------------------------
-  subroutine comprs(A,NA1,B,NB1,N2,N3,LIST,NLEV,ICOVS,MTYPE)
+  subroutine comprs(A,NA1,NB1,N2,N3,LIST,NLEV,ICOVS,MTYPE)
     !
     !:Purpose:  FAIT LA COMPRESSION DES TABLEAUX DE COVARIANCE
     !           SELON LES NIVEAUX CONTENUS DANS LE VECTEUR 'LIST'.
@@ -9964,32 +9964,32 @@ contains
     implicit none
 
     !Arguments:
-    integer, intent(in)  :: NA1 ! PREMIERE DIMENSION DU TABLEAU 'A'
-    integer, intent(in)  :: NB1 ! PREMIERE DIMENSION DU TABLEAU 'B'
-    integer, intent(in)  :: N2  ! DEUXIEME DIMENSION  DES TABLEAUX 'A' ET 'B'
-    integer, intent(in)  :: N3  ! TROISIEME DIMENSION DES TABLEAUX 'A' ET 'B'
-    integer, intent(in)  :: NLEV ! NOMBRE DE NIVEAUX ORIGINAUX CONTENUS DANS  'A'
-    integer, intent(in)  :: ICOVS ! UNITE DU FICHIER DE SORTIE
-    integer, intent(in)  :: MTYPE ! GENRE DE TABLEAUX IMPLIQUES
-    integer, intent(in)  :: LIST(:) ! LISTE DES NIVEAUX(-1 INDIQUE NIV A ENLEVER)
-    real,    intent(in)  :: A(NA1,N2,N3) ! TABLEAU A COMPRESSER
-    real,    intent(out) :: B(NB1,N2,N3) ! TABLEAU REDUIT
+    integer, intent(in) :: NA1 ! PREMIERE DIMENSION DU TABLEAU 'A'
+    integer, intent(in) :: NB1 ! PREMIERE DIMENSION DU TABLEAU 'B'
+    integer, intent(in) :: N2  ! DEUXIEME DIMENSION  DES TABLEAUX 'A' ET 'B'
+    integer, intent(in) :: N3  ! TROISIEME DIMENSION DES TABLEAUX 'A' ET 'B'
+    integer, intent(in) :: NLEV ! NOMBRE DE NIVEAUX ORIGINAUX CONTENUS DANS  'A'
+    integer, intent(in) :: ICOVS ! UNITE DU FICHIER DE SORTIE
+    integer, intent(in) :: MTYPE ! GENRE DE TABLEAUX IMPLIQUES
+    integer, intent(in) :: LIST(:) ! LISTE DES NIVEAUX(-1 INDIQUE NIV A ENLEVER)
+    real,    intent(in) :: A(NA1,N2,N3) ! TABLEAU A COMPRESSER A L'INPUT ET TABLEAU REDUIT EN OUTPUT
 
     !Locals:
-    INTEGER I1, I2, I1J1, I3,  IIJJ, J1
-    INTEGER I,J,K
+    integer :: I, J, K, I1, I2, I1J1, I3, IIJJ, J1
+    real :: B(NB1,N2,N3)
 
     IF (NA1.EQ.NB1) THEN
-      DO I=1,N3
-        DO J=1,N2
-          DO K=1,NA1
-            B(K,J,I)=A(K,J,I)
-          end DO
-        end DO
-      end DO
-      WRITE(ICOVS) B
+      WRITE(ICOVS) A
       return
     ENDIF
+
+    DO I=1,N3
+      DO J=1,N2
+        DO K=1,min(NA1,NB1)
+          B(K,J,I)=A(K,J,I)
+        end DO
+      end DO
+    end DO
 
     DO I3=1,N3
       DO I2=1,N2
@@ -10028,7 +10028,7 @@ contains
                   IIJJ=IIJJ+1
                   I1J1=NLEV*(I1-1)+J1
                   B(IIJJ,I2,I3)=A(I1J1,I2,I3)
-                ENDIF
+               ENDIF
               end DO
             end IF
           end DO
