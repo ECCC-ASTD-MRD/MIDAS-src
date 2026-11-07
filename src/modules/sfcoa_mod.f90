@@ -15306,11 +15306,11 @@ contains
     !Locals:
     INTEGER IER,IREC,IP2,IP3,LEVEL,DATYP,NBITS,NIX,NJX,NKX
     INTEGER IG1,IG2,IG3,IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3
-    INTEGER STIME,SVALID,NPAS,DIM,NI,NJ,NK,ISTN,GDGEM
+    INTEGER STIME,SVALID,NPAS,NI,NJ,NK,ISTN,GDGEM
     CHARACTER(len=1)  :: CGRTYP,CTYP
     CHARACTER(len=4)  :: CNOM
     CHARACTER(len=12) :: CETIK
-    REAL, allocatable :: XLAT(:),XLON(:),TAR(:),ZGEM(:)
+    REAL, allocatable :: XLAT(:),XLON(:),TAR(:),ZGEM(:,:)
 
     IF (NREPTOT .GT. 0) THEN
       allocate(XLAT(NREPTOT))
@@ -15334,8 +15334,7 @@ contains
       IER = FSTPRM(IREC,STIME,SVALID,NPAS,NIX,NJX,NKX,NBITS,DATYP, &
                    LEVEL,IP2,IP3,CTYP,CNOM,CETIK,CGRTYP,IG1,IG2,   &
                    IG3,IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
-      DIM = NIX*NJX
-      allocate(ZGEM(DIM))
+      allocate(ZGEM(NIX,NJX))
       IER = FSTLIR(ZGEM,IUFLD,NIX,NJX,NKX,-1,' ',-1,-1,-1,CTYP,CNOM)
 
       !_______DEFINE INPUT GRID
@@ -17234,7 +17233,7 @@ contains
     integer, parameter :: NCPU = 1
 
     !Locals:
-    INTEGER, allocatable :: ICOORD(:)
+    INTEGER, allocatable :: ICOORD(:), IEMOD(:)
     real,    allocatable :: AP(:), CP(:), CF(:)
     real,    allocatable :: COVS(:), RDATA(:), RSCALE(:), OBSER(:), EMOD(:)
     logical, allocatable :: PASS1(:)
@@ -17354,9 +17353,11 @@ contains
     allocate(RSCALE(NW2*NCPU))
     allocate(PASS1(NREPTOT))
     allocate(EMOD(NSEMOD*NWSECT))
+    allocate(IEMOD(NSEMOD*NWSECT))
 
-    CALL READDA(IURESD,EMOD,NSEMOD,ISEMOD)
+    CALL READDA(IURESD,IEMOD,NSEMOD,ISEMOD)
     CALL CHECDA(IURESD)                  ! FACTEUR D AMPLIFICATION
+    EMOD = TRANSFER(IEMOD,EMOD)
 
     TSKAR(1,1) = 3
     TSKAR(1,2) = 3
