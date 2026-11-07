@@ -8,8 +8,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Added
 
- * Add ability to write model surface elevation in obs diag files and generalize selection of columns (#1212 and !1152)
- * Add a section describing the cascade process to propagate changes between release branches (#1218 and !1146).
+ * (Nothing yet)
 
 ### Changed
 
@@ -23,6 +22,18 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
  * (Nothing yet)
 
+## [4.2.3]
+
+### Added
+
+ * Integrating changes from `v_4.1.8` (!1148) and `v_4.1.9` (!1151)
+ * Add ability to write model surface elevation in obs diag files and generalize selection of columns (#1212 and !1152)
+ * Add a section describing the cascade process to propagate changes between release branches (#1218 and !1146).
+
+### Changed
+
+ * Remove calls to GPS observation operators from modules other than `obsOperators_mod` (#1161 and !1140)
+
 ## [4.2.2]
 
 ### Added
@@ -33,7 +44,6 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Changed
 
- * Remove calls to GPS observation operators from modules other than `obsOperators_mod` (#1161 and !1140)
  * Update RMNLib to `20.1.0-b9` (#1215 and !1143)
  * Move compressibility calculation to `physicsFunctions_mod` and new module `multiDual_mod` (#993 and !1136)
  * Remove duplicated Gaspari-Cohn function implementations (#1189 and !1135)
@@ -1791,7 +1801,8 @@ network.
 Some other `v_2.2.*` subsequent versions have been published but we
 are not documenting them here.
 
-[Unreleased]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.2.2...main
+[Unreleased]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.2.3...main
+[4.2.3]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.2.3...v_4.2.3
 [4.2.2]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.2.1...v_4.2.2
 [4.2.1]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.2.0...v_4.2.1
 [4.2.0]: https://gitlab.science.gc.ca/atmospheric-data-assimilation/midas/compare/v_4.1.9...v_4.2.0
