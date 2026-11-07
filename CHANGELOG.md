@@ -26,6 +26,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Fixed
 
+ * Fixed bugs related to the new hyperspectral IR surface emissivity specification
+   (#1224 and !1155)
  * Fixed bug in `tvs_rttov_ad`: should use of
    `tvs_useO3FromtTrials_tl` instead of `tvs_useO3FromtTrials` (#1221
    and !1149)

@@ -11,6 +11,7 @@ module tovs_mod
        rttov_fast_coef             ,&
        rttov_options               ,&
        rttov_profile               ,&
+       rttov_profile_internal      ,&
        rttov_radiance              ,&
        rttov_transmission          ,&
        rttov_chanprof              ,&
@@ -66,7 +67,8 @@ module tovs_mod
        hydro_index_ciw             ,&
        flux_conv_none              ,&
        flux_conv_rain              ,&
-       flux_conv_snow
+       flux_conv_snow              ,&
+       ir_emis_model_iremis
 
   use rttov_kinds, only : jpim, jplm, jprv
   use rttov_emis_atlas_mod
@@ -595,8 +597,7 @@ contains
         !< VIS/IR RT options
         tvs_opts(sensorIndex) % rt_all % solar = .false.  ! to model solar component in the near IR (2000 cm-1 et plus)
         !tvs_opts(sensorIndex) % rt_ir % addclouds = .false. ! to account for scattering due to clouds
-        tvs_opts(sensorIndex) % surface % ir_sea_emis_model = 2 ! ISEM (ir_sea_emis_model 1) useful for GEORAD
-                                                                ! 2 selects IREMIS which is more sophisticated
+        tvs_opts(sensorIndex) % surface % ir_sea_emis_model = ir_emis_model_iremis ! IREMIS  is more sophisticated
         tvs_opts(sensorIndex) % pcrttov % enable_pcrttov = .false. ! to carry out principal component calculations
         tvs_opts(sensorIndex) % pcrttov % rec_rad = .false. ! to reconstruct radiances from principal components
         !< MW RT options
@@ -3083,6 +3084,7 @@ contains
     if (.not. beSilent) call msg_memUsage('tvs_rttov')
 
     call tvs_initMWAtlasEmissivity()
+    if (bgckMode) call tvs_initIRAtlasEmissivity()
 
     !  loop over all obs.
     !$omp parallel do default(shared) schedule(dynamic) private(sensorIndex, nlv_T, &
@@ -3143,7 +3145,7 @@ contains
         !     get Hyperspectral IR emissivities
           emissivity(1) % emis_in(:) = 0.
           if (bgckMode) then
-            call emis_getIrEmissivity (emissivity(1),tvs_nchan(sensorIndex),sensorIndex,btCount,headerIndex,chanProf)
+            call emis_getIrEmissivity (emissivity(1),tvs_nchan(sensorIndex),sensorIndex,btCount,headerIndex,chanProf(1:btCount))
           else
             call tvs_getHIREmissivities(headerIndex, obsSpaceData, emissivity(1))
           end if
@@ -3410,6 +3412,41 @@ contains
     end if
 
   end subroutine tvs_initMWAtlasEmissivity
+
+  !--------------------------------------------------------------------------
+  !  tvs_initIRAtlasEmissivity
+  !--------------------------------------------------------------------------
+  subroutine tvs_initIRAtlasEmissivity()
+    implicit none
+    
+    ! Locals:
+    integer :: returnCode
+    integer :: sensorIndex
+    
+    if (.not. tvs_oldFashionIRLandEmiss) then
+      !  Get the Camel IR emissivity climatology (currently v3)
+      if (.not. allocated (tvs_atlas)) allocate(tvs_atlas(tvs_nsensors))
+      do sensorIndex = 1, tvs_nsensors
+        if (.not. tvs_atlas(sensorIndex) % init) then
+          call rttov_setup_emis_atlas(returnCode,  & ! out
+              tvs_opts(sensorIndex),               & ! in
+              tvs_profiles_nl(1) % date(2),        & ! in
+              atlas_type_ir,                       & ! in
+              tvs_atlas(sensorIndex),              & ! inout
+              atlas_id = camel_clim_atlas_id,      & ! in
+              coefs = tvs_coefs(sensorIndex),      & ! in
+              ir_atlas_read_std = .false.,         & ! in
+              ir_atlas_ang_corr = tvs_irEmissAngularCorrection ) ! in
+            
+          if (returnCode /= 0) then
+            write(*,*) 'Error in rttov_setup_emis_atlas', returnCode
+            call rti_abort('tvs_initIRAtlasEmissivity')
+          end if
+        end if
+      end do
+    end if
+    
+  end subroutine tvs_initIRAtlasEmissivity
 
   !--------------------------------------------------------------------------
   !  tvs_getMWemissivityFromAtlas
@@ -3697,52 +3734,27 @@ contains
     integer,               intent(in)    :: nchn        ! Number of channels
     integer,               intent(in)    :: sensorindex ! Sensor number
     integer,               intent(in)    :: headerIndex ! header index of radiance observations for the currently processed sensor
-    type(rttov_chanprof), intent(in)     :: chanProf(:)
+    type(rttov_chanprof),  intent(in)    :: chanProf(btCount)
 
     ! Locals:
     integer :: allocStatus
     integer :: channelIndex, errorStatus
     integer :: btIndex
-    integer :: surfType
     real(8) :: satzang
     real(8) :: wind_sfc, em_oc(nchn), emi_mat(nchn,20)
     logical :: thermal(btCount)
     type(rttov_geometry) :: geometry(1)
-    type(rttov_emis_refl), pointer :: emissivity(:)
+    type(rttov_emis_refl) :: emissivity(1)
+    type(rttov_profile_internal) :: internalProfile(1)
     real(8) :: uOfWLandWSurfaceEmissivity(btcount)
-
-    ! Information to extract (transvidage)
-    ! satzang(nprf) -- satellite zenith angle (deg)
 
     satzang = tvs_profiles_nl(headerIndex) % zenangle
 
     surfem1 % calc_emis(:) = .false.
 
     if (tvs_oldFashionIRLandEmiss) then
-
       !  Get the CERES emissivity matrix for all sensor wavenumbers and surface types
       call ceres_ematrix(emi_mat, tvs_coefs(sensorIndex) % coef % ff_cwn, nchn)
-    else
-
-      !  Get the Camel V2 emissivity climatology
-      if (.not. allocated (tvs_atlas)) allocate(tvs_atlas(tvs_nsensors))
-      if (.not. tvs_atlas(sensorIndex) % init) then
-        call rttov_setup_emis_atlas(errorStatus, & ! out
-            tvs_opts(sensorIndex),               & ! in
-            tvs_profiles_nl(1) % date(2),        & ! in
-            atlas_type_ir,                       & ! in
-            tvs_atlas(sensorIndex),              & ! inout
-            atlas_id = camel_clim_atlas_id,      & ! in
-            coefs = tvs_coefs(sensorIndex),      & ! in
-            ir_atlas_read_std = .false.,         & ! in
-            ir_atlas_ang_corr = tvs_irEmissAngularCorrection ) ! in
-
-        if (errorStatus /= 0) then
-          write(*,*) 'Error in rttov_atlas_setup IR', errorStatus
-          call rti_abort('emis_getIrEmissivity')
-        end if
-      end if
-
     end if
 
     if (tvs_oldFashionIRSeaEmiss) then
@@ -3750,30 +3762,35 @@ contains
       ! find ocean emissivities
       call emi_sea (em_oc, tvs_coefs(sensorIndex) % coef % ff_cwn,satzang,wind_sfc,nchn)
     else
-      thermal(:) = .true.
       call rttov_alloc_emis_refl(     &
               allocStatus,            &
               .true.,                 &
               emissivity,             &
               btCount,                &
               tvs_opts(sensorIndex),  &
-              .true.,                 &
-              .true.)
-      emissivity(1) % calc_emis(:) = .true.
+              direct=.true.,          &
+              init=.true.)
+      emissivity(1) % tskin_eff(:) = tvs_profiles_nl(headerIndex)% skin(1) % t
+      thermal(:) = .true.
       geometry(1) % normzen = tvs_profiles_nl(headerIndex)%zenangle / 60.0_jprv
-      ! Save RTTOV surface type
-      surfType = tvs_profiles_nl(headerIndex) % skin(1) % surftype
-      tvs_profiles_nl(headerIndex) % skin(1) % surftype = surftype_sea
+      internalProfile(1) % nsurfaces = tvs_profiles_nl(headerIndex) % nsurfaces
+      allocate(internalProfile(1) % skin(1))
+      allocate(internalProfile(1) % near_surface(1))
+      internalProfile(1) % skin(1) % surftype = surftype_sea
+      internalProfile(1) % near_surface(1) % wind_u10m = tvs_profiles_nl(headerIndex) % near_surface(1) % wind_u10m
+      internalProfile(1) % near_surface(1) % wind_v10m = tvs_profiles_nl(headerIndex) % near_surface(1) % wind_v10m
+      internalProfile(1) % zenangle = tvs_profiles_nl(headerIndex) % zenangle
       call rttov_calc_emis_ir(                     &
           tvs_opts(sensorIndex),                   &
-          chanProf(1:btCount),                     &
-          tvs_profiles_nl(headerIndex:headerIndex),&
-          geometry,                                &
+          chanProf,                                &
+          internalProfile(1:1),                    &
+          geometry(1:1),                           &
           tvs_coefs(sensorIndex),                  &
-          thermal,                                 &
-          emissivity)
-      !Restore RTTOV surface type
-      tvs_profiles_nl(headerIndex) % skin(1) % surftype = surfType
+          thermal(1:btCount),                      &
+          emissivity(1:1))
+    
+      deallocate(internalProfile(1) % skin)
+      deallocate(internalProfile(1) % near_surface)
       do btIndex = 1, btCount
         channelIndex = chanProf(btIndex) % chan
         em_oc(channelIndex) = emissivity(1) % emis_out(btIndex)
@@ -3784,8 +3801,7 @@ contains
               emissivity,            &
               btCount,               &
               tvs_opts(sensorIndex), &
-              .true.,                &
-              .true.)
+              direct=.true.     )
     end if
 
     ! Get surface emissivities
@@ -3810,7 +3826,7 @@ contains
       if (tvs_profiles_nl(headerIndex) % skin(1) % surftype == surftype_land .and. tvs_surfaceParameters(headerIndex) % snow > 0.999) tvs_profiles_nl(headerIndex) % skin(1) % snow_fraction = 1.d0
       call rttov_get_emis(errorStatus,              & ! out
           tvs_opts(sensorIndex),                    & ! in
-          chanprof(1:btCount),                      & ! in
+          chanprof,                                 & ! in
           tvs_profiles_nl(headerIndex:headerIndex), & ! in
           1,                                        & ! in only one type of surface
           tvs_coefs(sensorIndex),                   & ! in
@@ -3821,7 +3837,7 @@ contains
           write(*,*) 'Error in rttov_get_emis IR', errorStatus
           call rti_abort('emis_getIrEmissivity')
         end if
-        if (uOfWLandWSurfaceEmissivity(1) < 0.d0) then
+        if (uOfWLandWSurfaceEmissivity(1) <= 0.d0) then
           ! land Emissivity atlas is not defined where there is too much water
           do channelIndex = 1, nchn
             surfem1 % emis_in(channelIndex) = em_oc(channelIndex)
