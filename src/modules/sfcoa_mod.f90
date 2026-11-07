@@ -6609,7 +6609,7 @@ contains
 
           CALL MOVLEV (UGG(1,IHGG,K),WRKC,ILG)
           CALL FFT91A (WRKC,WRKS,1,ILG,-1)
-          CALL FASP2(Q(1,K),LRQ,LM,WRKC,DALP(ILP),LALP, WEIGHT)
+          CALL FASP2(Q(1,K),LRQ,LM,WRKC,DALP(ILP:),LALP, WEIGHT)
           CALL EWFDR2(WRKA,WRKB     ,WRKC,ILGH,1,LM,1., 0)
           CALL FASP2(D(1,K),LRD,LM,WRKA,ALP,LALP, WEIGHT)
           !     * TERMS DEPENDING ON V.
@@ -6621,7 +6621,7 @@ contains
           CALL FFT91A (WRKC,WRKS,1,ILG,-1)
           CALL FASP2(D(1,K),LRD,LM,WRKC,DALP,LALP,-WEIGHT)
           CALL EWFDR2(WRKA,WRKB     ,WRKC,ILGH,1,LM,1., 0)
-          CALL FASP2(Q(1,K),LRQ,LM,WRKA,ALP(ILP),LALP, WEIGHT)
+          CALL FASP2(Q(1,K),LRQ,LM,WRKA,ALP(ILP:),LALP, WEIGHT)
         end DO
       end DO
     end DO
@@ -6966,7 +6966,7 @@ contains
         DO K=1,NKNIV
           CALL MOVLEV(GG(1,IHGG,K),WRKA,ILG)
           CALL FFT91A(WRKA,WRKS,1,ILG,-1)
-          CALL FASP2(P(1,K),LR,LM,WRKA,ALP(ILP),LALP,W2*W(IH))
+          CALL FASP2(P(1,K),LR,LM,WRKA,ALP(ILP:),LALP,W2*W(IH))
         end DO
       end DO
     end DO
