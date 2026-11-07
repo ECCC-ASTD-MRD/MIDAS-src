@@ -17245,7 +17245,6 @@ contains
     real,    allocatable :: COVS(:), RDATA(:), RSCALE(:), OBSER(:), EMOD(:)
     logical, allocatable :: PASS1(:)
     INTEGER, allocatable :: INMAJR(:), IRESID(:), IACHK(:), IBFLGS(:)
-    INTEGER IERR
     INTEGER I,IER,IPASS,NCONH,NREPTOT
     INTEGER ISTAMP2,ISTAT,IT,ITEM,IUCOV,LEV,NLRES,NLRES2
     INTEGER IHEM,IURESD,NLBAND,NSYMTX
