@@ -16695,7 +16695,7 @@ contains
     real, external :: SGLO, SSNH, SANH, SPS
 
     !Locals:
-    integer :: I, J, LI
+    !integer :: I, J, LI
     real :: DLAT,DLON,XLA0,XLO0,YLON,CLAT
 
     !COMMON /XYZROOT/ ROOTS(MAXROOT)
@@ -16721,7 +16721,7 @@ contains
     case (7)
       SCINT2 = SPS(YLON, CLAT, ZI, NI, NJ, PI, PJ, D60, DGRW, IHMPS)
     case (8)
-      SCINT2 = (J - 1)*LI + I
+      SCINT2 = 0 ! (J - 1)*LI + I but it seems I, J and LI are not initialized so assumed to be 0
     case (9)
       SCINT2 = SLL(YLON,CLAT,ZI,NI,NJ,XLA0,XLO0,DLAT,DLON)
     case (10)
@@ -17253,7 +17253,7 @@ contains
     INTEGER NUMREJ(sfcoa_ITEMS,MAXLEV,0:MAXCPU)
     INTEGER NUMACC(sfcoa_ITEMS,MAXLEV,0:MAXCPU)
     INTEGER NUMREAC(sfcoa_ITEMS,MAXLEV,0:MAXCPU)
-    INTEGER IWORD2,IWORD3,TSKAR(3,8)
+    INTEGER TSKAR(3,8)
     integer :: NSCOO,NSMAJ,NSRES,NSCHK,ISCHK,ISCOO,ISMAJ,ISRES,NSEMOD,ISEMOD
     integer :: NITANL,NITRES,LVANL(MAXLEV),LVRES(MAXLEV),ITANL(sfcoa_ITEMS),ITRES(sfcoa_ITEMS)
     integer :: ICUTOFF,ISTAMP,ISMIN,NSMIN,ISOBS,NSOBS,ISVER,NSVER,NFHRS
@@ -17378,11 +17378,6 @@ contains
     DO IPASS = 1 , 2                ! TWO PASSES OVER DATA
       DO IHEM  = 2 , 3               ! NORTH AND SOUTH HEMISPHERE
         IJMAJ0 = 0
-        DO NCP=2,NCPU
-          PRINT *,' OACHK-IPASS-IHEM-NCP-IERR ',IPASS,IHEM,NCP,IERR
-          iword3 = ncp
-          tskar(2,ncp) = iword2
-        end DO
 
         CALL DOPASS(ICOORD,INMAJR,IRESID,             &
                     IACHK,LVRES,NLRES,CITRES,LIMLVHU, &
