@@ -22385,8 +22385,6 @@ contains
       call rti_abort('sfcoa_oapsgg: CHAMP D ANALYSE NON DISPONIBLE')
     ENDIF
 
-601 FORMAT('0 AUCUN DES ITEMS SUIVANTS N EST PRESENT SUR LE FICHIER D ENTREE ', 12A4)
-
   contains
 
     subroutine closeAllFiles(IUOBRS,IUIFRES,IUIFERAN,IUGRID,   &
