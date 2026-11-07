@@ -1502,7 +1502,6 @@ contains
     LOGICAL QREG
     CHARACTER(len=9) :: STNID
     CHARACTER(len=12) :: CETIKCL
-    CHARACTER(len=8) :: CSTATUS
     CHARACTER(len=4) :: CNOMC
     CHARACTER(len=1) :: CTYPCL,CGTPCL
     REAL, allocatable :: ELEV(:),LAT(:),LON(:),MEFLD(:)
@@ -1513,7 +1512,6 @@ contains
 
     KSYM = 1
     QREG = .FALSE.
-    CSTATUS='OK'
 
     IUSM1 = 0
     IER = FNOM(IUSM1,derisfc,'RND',0)
@@ -1539,7 +1537,6 @@ contains
     IF (IER .EQ. 0 ) THEN
       WRITE(6,640)
 640   FORMAT(' NO RECORDS FOUND ON DERIVATE FILE #1.')
-      CSTATUS = 'NODATA'
       TOTOUT = 0
     ELSE
       TOTOUT = MRFOPN(IUSM1, 'READ')
