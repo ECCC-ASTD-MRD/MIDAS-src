@@ -9572,10 +9572,10 @@ contains
     integer, intent(out)   :: IG2 ! CARACTERISTIQUE 2 DE LA GRILLE
     integer, intent(out)   :: IG3 ! CARACTERISTIQUE 3 DE LA GRILLE
     integer, intent(out)   :: IG4 ! CARACTERISTIQUE 4 DE LA GRILLE
-    character(len=12), intent(inout) :: CETIKET ! ETIQUETTE
-    character(len=1),  intent(out)   :: CGRTYP ! TYPE DE GRILLE
-    character(len=1),  intent(in)    :: CTYPVAR ! TYPE DE VARIABLE
-    character(len=4),  intent(in)    :: CNOMVAR ! LE NOM DE LA VARIABLE
+    character(len=*), intent(inout) :: CETIKET ! ETIQUETTE
+    character(len=*), intent(out)   :: CGRTYP ! TYPE DE GRILLE
+    character(len=*), intent(in)    :: CTYPVAR ! TYPE DE VARIABLE
+    character(len=*), intent(in)    :: CNOMVAR ! LE NOM DE LA VARIABLE
 
     !Locals:
     INTEGER :: IELA,IER,NBITS
