@@ -8062,7 +8062,7 @@ contains
     REAL(8) :: XNHRS
     INTEGER, allocatable :: IDA(:),IDB(:),NOEMAJ(:),NOEMIN(:)
     INTEGER, allocatable :: IWA(:),IWC(:),IST(:),BCOORD(:),IM15(:),IDLL(:)
-    INTEGER, allocatable :: IOBS(:),IRES(:)
+    INTEGER, allocatable :: IOBS(:),IRES(:),IEMOD(:)
     REAL,    allocatable :: XLAT(:),XLON(:),ROER(:),SOER(:),AP(:),CP(:),FACP(:),IBIAS(:),CF(:)
     REAL,    allocatable :: TTRL(:),ZTRL(:),FL(:),EMOD(:),EXTFLG(:),obsla(:),obslo(:)
     INTEGER DTYP,DLTF,EXT1,EXT2,EXT3,LNG,NBITX,SWA,UBC
@@ -8948,6 +8948,7 @@ contains
     ISEMOD = ISVER + NSVER
 
     allocate(EMOD(NSEMOD*NWSECT))
+    allocate(IEMOD(NSEMOD*NWSECT))
 
     !_____INITIALISER LES FACTEURS A 1
     EMOD(:) = 1.0
@@ -8995,7 +8996,8 @@ contains
     end DO factorLoop
 
     !_____ECRIRE LE FACTEUR D AMPLIFICATION SUR LE FICHIER
-    CALL WRITDA(IUOR,EMOD,NSEMOD,ISEMOD)
+    IEMOD = TRANSFER(EMOD, IEMOD)
+    CALL WRITDA(IUOR,IEMOD,NSEMOD,ISEMOD)
     CALL CHECDA(IUOR)
 
     !_____RE-WRITE LABEL
