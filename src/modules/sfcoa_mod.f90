@@ -5445,7 +5445,7 @@ contains
       LENGTH = 40000.*COS(PIE/2. - RAD)
       IF(ABS(LAT) .GE. STARTLT) THEN
         !CALL ASLPNM2(BUFR(IALP), BUFI, LM, SINLAT, BUFR(1), zero)
-        CALL ASLPNM2(BUFR, BUFI, LM, SINLAT, BUFR, zero)
+        CALL ASLPNM2(BUFR, BUFI, LM, SINLAT, zero)
         QFOUND = .FALSE.
         DO I=1, IR
           IF (.NOT. QFOUND) THEN
@@ -5520,7 +5520,7 @@ contains
   !--------------------------------------------------------------------------
   ! aslpnm2 (private)
   !--------------------------------------------------------------------------
-  subroutine aslpnm2(ALP,LALP,LM,SINLAT,EPSI,KHEM)
+  subroutine aslpnm2(ALP,LALP,LM,SINLAT,KHEM)
     !
     !:Purpose: PUTS LEGENDRE POLYNOMIALS IN ALP FOR ONE LATITUDE.
     !          SINLAT IS THE SINE OF THE REQUIRED LATITUDE.
@@ -5538,12 +5538,11 @@ contains
     implicit none
 
     !Arguments:
-    REAL,    intent(out) :: ALP(:)
-    INTEGER, intent(in)  :: LM
-    INTEGER, intent(in)  :: LALP(LM)
-    REAL,    intent(in)  :: SINLAT
-    REAL,    intent(in)  :: EPSI(:)
-    INTEGER, intent(in)  :: KHEM
+    REAL,    intent(inout) :: ALP(:)
+    INTEGER, intent(in)    :: LM
+    INTEGER, intent(in)    :: LALP(LM)
+    REAL,    intent(in)    :: SINLAT
+    INTEGER, intent(in)    :: KHEM
 
     !Locals:
     INTEGER MULT,MR,MN,M,LR,N
@@ -5569,10 +5568,7 @@ contains
       ALPILM=0.
       DO N=2,LR
         MN = MR+N
-        ALP(MN)=(SINLAT*ALP(MN-1)-EPSI(MN-1)*ALPILM)/EPSI(MN)
-        !          write(6,777)m,n,mn-1,alp(mn-1),sinlat,mn-1,epsi(mn-1),alpilm
-        ! 777      format('m=',i4,', n=',i4,', alp(',i9,')=',e9.2,', sinlat=',
-        !     1           f7.4,'epsi(',i5,')=',e9.2,', alpilm=',e9.2)
+        ALP(MN)=(SINLAT*ALP(MN-1)-ALP(MN-1)*ALPILM)/ALP(MN)
         ALPILM=ALP(MN-1)
       end DO
 
