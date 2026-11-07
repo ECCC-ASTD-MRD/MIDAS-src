@@ -2740,7 +2740,8 @@ contains
     external :: LLFXY
 
     ! Locals:
-    integer :: DGRW, i, j
+    integer :: i, j
+    real :: DGRW
 
     DGRW = IG3*0.01
     DO I=1,NX
