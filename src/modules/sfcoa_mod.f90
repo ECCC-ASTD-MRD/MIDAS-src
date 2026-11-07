@@ -22095,7 +22095,6 @@ contains
     integer :: IG1MIN,IG2MIN,IG3MIN,IG4MIN
     REAL    DGRW
     LOGICAL QFILT
-    CHARACTER(len=8) :: CSTATUS
     CHARACTER(len=12) :: CETKTRI,CETKTAR,CETIKET
     CHARACTER(len=1) :: CGTPTAR,CGTPTRA,CGTPTRI,CTYPV,CGRTMIN
     CHARACTER(len=4) :: CNOMTRI,CNOMTAR,CITMPRE(sfcoa_ITEMS)
@@ -22125,8 +22124,6 @@ contains
     OPEN(UNIT=IUGRID,FILE=wrkgridef,ACCESS='SEQUENTIAL',       &
          STATUS='OLD',FORM='UNFORMATTED',IOSTAT=IER)
 
-    CSTATUS='OK'
-
     ISTAT = 1
     QFILT = .FALSE.
 
@@ -22147,34 +22144,34 @@ contains
     READ(IUGRID,IOSTAT=IREC)CGTPTRA
     READ(IUGRID,IOSTAT=IREC)NJMIN
     IF (IREC .NE. 0) THEN
-      CALL SENDMSG('OA','FLD NITRAV .NOT. IN GRID DEF FILE',1)
-      CSTATUS = 'ABORT'
-      GO TO 500
+      call closeAllFiles(IUOBRS,IUIFRES,IUIFERAN,IUGRID,   &
+                         IUOMANAL,IUTRIAL,IUOMARES,IUOMERRA)
+      call rti_abort('sfcoa_oapsgg: FLD NITRAV .NOT. IN GRID DEF FILE')
     ENDIF
 
     IREC = FSTINF(IUTRIAL,NITAR,NJTAR,NK,-1,'TARGET',-1,-1,-1,'C','LA')
     IF (IREC .LT. 0) THEN
-      CALL SENDMSG('OA','FLDS LA,LO .NOT. IN TRL FLD FILE',1)
-      CSTATUS = 'ABORT'
-      GO TO 500
+      call closeAllFiles(IUOBRS,IUIFRES,IUIFERAN,IUGRID,   &
+                         IUOMANAL,IUTRIAL,IUOMARES,IUOMERRA)
+      call rti_abort('sfcoa_oapsgg: FLDS LA,LO .NOT. IN TRL FLD FILE')
     ENDIF
     IER = FSTPRM(IREC,DATE,DEET,NPAS,NITAR,NJTAR,NK,NBITS,DTYP,IP1,   &
                  IP2,IP3,CTYPV,CNOMTAR,CETKTAR,CGTPTAR,IG1TAR,IG2TAR, &
                  IG3TAR,IG4TAR,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
 
     IF (NJTAR .NE. NJMIN) THEN
-      CALL SENDMSG ('OA','TARGET AND TRAVAIL NOT ON SAME LAT CIRCLES',1)
-      CSTATUS = 'ABORT'
-      GO TO 500
+      call closeAllFiles(IUOBRS,IUIFRES,IUIFERAN,IUGRID,   &
+                         IUOMANAL,IUTRIAL,IUOMARES,IUOMERRA)
+      call rti_abort('sfcoa_oapsgg: TARGET AND TRAVAIL NOT ON SAME LAT CIRCLES')
     ENDIF
 
     !_____ON PREND POUR ACQUIS QUE "TARGET" ET "TRAVAIL"
     !     SONT DEFINIS AUX MEMES CERCLES DE LATITUDES.
     IREC = FSTINF(IUTRIAL,NITRL,NJTRL,NK,-1,'TRIAL',-1,-1,-1,'C','LA')
     IF (IREC .LT. 0) THEN
-      CALL SENDMSG('OA','FLDS LA,LO .NOT. IN TRL FLD FILE',1)
-      CSTATUS = 'ABORT'
-      GO TO 500
+      call closeAllFiles(IUOBRS,IUIFRES,IUIFERAN,IUGRID,   &
+                         IUOMANAL,IUTRIAL,IUOMARES,IUOMERRA)
+      call rti_abort('sfcoa_oapsgg: FLDS LA,LO .NOT. IN TRL FLD FILE')
     ENDIF
 
     IER = FSTPRM(IREC,DATE,DEET,NPAS,NITRI,NJTRI,NK,NBITS,DTYP,IP1,   &
@@ -22199,9 +22196,9 @@ contains
 
     !_____VERIFIER SI LA GRILLE TARGET ET LA GRILLE TRAVAIL SONT COMPATIBLES
     IF (CGTPTRA.NE.CGTPTAR) THEN
-      CALL SENDMSG('OA','GRILLE TRAVAIL ET GRILLE TARGET PAS COMPATIBLE',1)
-      CSTATUS = 'ABORT'
-      GO TO 500
+      call closeAllFiles(IUOBRS,IUIFRES,IUIFERAN,IUGRID,   &
+                         IUOMANAL,IUTRIAL,IUOMARES,IUOMERRA)
+      call rti_abort('sfcoa_oapsgg: GRILLE TRAVAIL ET GRILLE TARGET PAS COMPATIBLE')
     ENDIF
 
     !_____VERIFIER SI LA GRILLE TARGET ET LA GRILLE TRIAL SONT COMPATIBLES
@@ -22211,9 +22208,9 @@ contains
         LATS   = NJTRL
         LONS   = NITRL
       ELSE
-        CALL SENDMSG('OA','GRILLE TRIAL ET GRILLE TARGET PAS COMPATIBLE',1)
-        CSTATUS = 'ABORT'
-        GO TO 500
+        call closeAllFiles(IUOBRS,IUIFRES,IUIFERAN,IUGRID,   &
+                           IUOMANAL,IUTRIAL,IUOMARES,IUOMERRA)
+        call rti_abort('sfcoa_oapsgg: GRILLE TRIAL ET GRILLE TARGET PAS COMPATIBLE')
       ENDIF
     ELSE IF(IG1TRI .EQ. 0) THEN   ! TRIAL GLOBAL
       NJTRL2 = NJTRL/2
@@ -22233,9 +22230,9 @@ contains
         LONS   = NITRL
       ENDIF
     ELSE     ! GRILLE INCOMPATIBLE
-      CALL SENDMSG('OA','GRILLE TRIAL ET GRILLE TARGET PAS COMPATIBLE',1)
-      CSTATUS = 'ABORT'
-      GO TO 500
+      call closeAllFiles(IUOBRS,IUIFRES,IUIFERAN,IUGRID,   &
+                         IUOMANAL,IUTRIAL,IUOMARES,IUOMERRA)
+      call rti_abort('sfcoa_oapsgg: GRILLE TRIAL ET GRILLE TARGET PAS COMPATIBLE')
     ENDIF
 
     !_____LIRE LE VECTEUR NITRAV
@@ -22284,12 +22281,9 @@ contains
                 DGRW,CETKANL,CGTPTAR,IG1TAR,IG2TAR,IG3TAR,IG4TAR, &
                 LIMLVHU,ISTAMP,NPACK,ISTAT,QPSPC,1,IUOMARES,CTYPV)
     IF(ISTAT.EQ.0 ) THEN
-      CALL SENDMSG('OA','OAPSGG-PROBLEME CHAMP DE RESIDUS',1)
-      WRITE(6,*) ' **************************************** '
-      WRITE(6,*) ' OAPSGG - CHAMP DE RESIDUS NON DISPONIBLE '
-      WRITE(6,*) ' **************************************** '
-      CSTATUS = 'ABORT'
-      GO TO 500
+      call closeAllFiles(IUOBRS,IUIFRES,IUIFERAN,IUGRID,   &
+                         IUOMANAL,IUTRIAL,IUOMARES,IUOMERRA)
+      call rti_abort('sfcoa_oapsgg: CHAMP DE RESIDUS NON DISPONIBLE')
     ENDIF
 
     !_____CHAMP D'ERREUR D' ANALYSE
@@ -22322,10 +22316,9 @@ contains
     end DO
 
     IF (NC .EQ. 0) THEN
-      WRITE(6,601) CITANL
-      CSTATUS = 'ABORT'
-      CALL SENDMSG('OA','PROBLEMES AVEC FICHIER D ENTREE',1)
-      GO TO 500
+      call closeAllFiles(IUOBRS,IUIFRES,IUIFERAN,IUGRID,   &
+                         IUOMANAL,IUTRIAL,IUOMARES,IUOMERRA)
+      call rti_abort('sfcoa_oapsgg: PROBLEMES AVEC FICHIER D ENTREE')
     ENDIF
 
     LATE = NJTAR
@@ -22385,27 +22378,47 @@ contains
     deallocate(TAR)
     deallocate(TRL)
     deallocate(TRV2)
+    call closeAllFiles(IUOBRS,IUIFRES,IUIFERAN,IUGRID,   &
+                       IUOMANAL,IUTRIAL,IUOMARES,IUOMERRA)
+
     IF (ISTAT .EQ. 0) THEN
-      CALL SENDMSG('OA','OAPSGG-PROBLEME CHAMP D ANALYSE',2)
-      WRITE(6,*) ' *************************************** '
-      WRITE(6,*) ' OAPSGG - CHAMP D ANALYSE NON DISPONIBLE '
-      WRITE(6,*) ' *************************************** '
-      CSTATUS = 'ABORT'
-      GO TO 500
+      call rti_abort('sfcoa_oapsgg: CHAMP D ANALYSE NON DISPONIBLE')
     ENDIF
 
-!_____FERMETURE DES FICHIERS
-500 CALL CLOSDA(IUOBRS)
-    CLOSE(IUIFRES)
-    CLOSE(IUIFERAN)
-    CLOSE(IUGRID)
-    IER = FSTFRM(IUOMANAL)
-    IER = FSTFRM(IUTRIAL)
-    IER = FSTFRM(IUOMARES)
-    IER = FSTFRM(IUOMERRA)
-
-    IF (CSTATUS .NE. 'OK') CALL ABORT
 601 FORMAT('0 AUCUN DES ITEMS SUIVANTS N EST PRESENT SUR LE FICHIER D ENTREE ', 12A4)
+
+  contains
+
+    subroutine closeAllFiles(IUOBRS,IUIFRES,IUIFERAN,IUGRID,   &
+                             IUOMANAL,IUTRIAL,IUOMARES,IUOMERRA)
+      !
+      !Purpose: close all files opened in the program
+      !
+
+      !Arguments:
+      integer, intent(in) :: IUOBRS
+      integer, intent(in) :: IUIFRES
+      integer, intent(in) :: IUIFERAN
+      integer, intent(in) :: IUGRID
+      integer, intent(in) :: IUOMANAL
+      integer, intent(in) :: IUTRIAL
+      integer, intent(in) :: IUOMARES
+      integer, intent(in) :: IUOMERRA
+
+      !Locals:
+      integer :: IER
+
+      CALL CLOSDA(IUOBRS)
+      CLOSE(IUIFRES)
+      CLOSE(IUIFERAN)
+      CLOSE(IUGRID)
+
+      IER = FSTFRM(IUOMANAL)
+      IER = FSTFRM(IUTRIAL)
+      IER = FSTFRM(IUOMARES)
+      IER = FSTFRM(IUOMERRA)
+
+    end subroutine closeAllFiles
 
   end subroutine sfcoa_oapsgg
 
