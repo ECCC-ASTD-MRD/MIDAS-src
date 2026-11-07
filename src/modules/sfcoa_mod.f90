@@ -6828,8 +6828,8 @@ contains
 
         !     * THE  U  COMPONENT
         DO K=1,NKNIV
-          CALL SPAF2(WRKB,Q(1,K),LRQ,LM,DALP(ILP),LALP)
-          CALL SPAF2(WRKC,D(1,K),LRD,LM, ALP     ,LALP)
+          CALL SPAF2(WRKB,Q(1,K),LRQ,LM,DALP(ILP:),LALP)
+          CALL SPAF2(WRKC,D(1,K),LRD,LM,ALP       ,LALP)
           CALL EWFDR2(WRKA,WRKB,WRKC,ILGH,1,LM,1.,-1)
 
           DO L=LM+1,KM1-1
@@ -6845,7 +6845,7 @@ contains
 
           !     * THE  V  COMPONENT
           CALL SPAF2(WRKB,D(1,K),LRD,LM,DALP     ,LALP)
-          CALL SPAF2(WRKC,Q(1,K),LRQ,LM, ALP(ILP),LALP)
+          CALL SPAF2(WRKC,Q(1,K),LRQ,LM,ALP(ILP:),LALP)
           CALL EWFDR2(WRKA,WRKB,WRKC,ILGH,1,LM,1.,+1)
 
           DO L=LM+1,KM1-1
@@ -7061,7 +7061,7 @@ contains
             WRKA(L) = 0.0
           end DO
 
-          CALL SPAF2(WRKA,P(1,K),LR,LM,ALP(ILP),LALP)
+          CALL SPAF2(WRKA,P(1,K),LR,LM,ALP(ILP:),LALP)
           !     CALL FFGFW2(GG(1,IHGG,K),ILG,WRKA,ILGH,MAXF,ILG,WRKS,1)
           CALL FFT91A (WRKA,WRKS,1,ILG,+1)
           CALL MOVLEV (WRKA,GG(1,IHGG,K),ILG)
