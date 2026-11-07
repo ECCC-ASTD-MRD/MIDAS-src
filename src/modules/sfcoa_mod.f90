@@ -17258,8 +17258,8 @@ contains
     integer :: NITANL,NITRES,LVANL(MAXLEV),LVRES(MAXLEV),ITANL(sfcoa_ITEMS),ITRES(sfcoa_ITEMS)
     integer :: ICUTOFF,ISTAMP,ISMIN,NSMIN,ISOBS,NSOBS,ISVER,NSVER,NFHRS
     integer :: IG1MIN,IG2MIN,IG3MIN,IG4MIN
-    integer :: IDUMMY(1)
-    real    :: RDUMMY(1)
+    integer :: IDUMMY1(1), IDUMMY2(1)
+    real    :: RDUMMY1(1), RDUMMY2(1), RDUMMY3(1)
     REAL    DGRW
     REAL    RMS(sfcoa_ITEMS,MAXLEV),BIAS(sfcoa_ITEMS,MAXLEV)
     !REAL    ARMS(sfcoa_ITEMS,MAXLEV),ABIAS(sfcoa_ITEMS,MAXLEV)
@@ -17306,11 +17306,11 @@ contains
     allocate(CP(NLRES*NLRES*NLBAND*ITEMS2))
 
     !_____READ COVARIANCES TABLES
-    CALL NRDCOV(IDUMMY, IDUMMY, .FALSE., CF,     .TRUE.,  &
-                RDUMMY,         .FALSE., AP,     .TRUE.,  &
-                CP,             .TRUE.,  RDUMMY, .FALSE., &
-                RDUMMY,         .FALSE., LVRES,   NLRES,  &
-                NLBAND, 1,      QPRNT,   IUCOV,   ISTAT)
+    CALL NRDCOV(IDUMMY1, IDUMMY2, .FALSE., CF,      .TRUE.,  &
+                RDUMMY1,          .FALSE., AP,      .TRUE.,  &
+                CP,               .TRUE.,  RDUMMY2, .FALSE., &
+                RDUMMY3,          .FALSE., LVRES,   NLRES,   &
+                NLBAND, 1,        QPRNT,   IUCOV,   ISTAT)
 
     !_____INITIALIZE COUNTERS
     DO LEV = 1 , NLRES
@@ -21140,8 +21140,8 @@ contains
     integer :: NITANL,NITRES,LVANL(MAXLEV),LVRES(MAXLEV),ITANL(sfcoa_ITEMS),ITRES(sfcoa_ITEMS)
     integer :: ICUTOFF,ISTAMP,ISMIN,NSMIN,ISOBS,NSOBS,ISVER,NSVER,NFHRS
     integer :: IG1MIN,IG2MIN,IG3MIN,IG4MIN
-    integer :: IDUMMY(1)
-    real    :: RDUMMY(1)
+    integer :: IDUMMY1(1), IDUMMY2(1)
+    real    :: RDUMMY1(1), RDUMMY2(1), RDUMMY3(1)
     REAL    DGRW
     LOGICAL QPRNT
     INTEGER IFPTR,IWPTR
@@ -21245,11 +21245,11 @@ contains
     allocate(CP(NLRES*NLRES*NLBAND*ITEMS2))
 
     !_____READ COVARIANCE TABLES
-    CALL NRDCOV(IDUMMY, IDUMMY, .FALSE., CF,     .TRUE.,  &
-                RDUMMY,         .FALSE., AP,     .TRUE.,  &
-                CP,             .TRUE.,  RDUMMY, .FALSE., &
-                RDUMMY,         .FALSE., LVRES,   NLRES,  &
-                NLBAND, 1,      QPRNT,   IUCOV,   ISTAT)
+    CALL NRDCOV(IDUMMY1, IDUMMY2, .FALSE., CF,      .TRUE.,  &
+                RDUMMY1,          .FALSE., AP,      .TRUE.,  &
+                CP,               .TRUE.,  RDUMMY2, .FALSE., &
+                RDUMMY3,          .FALSE., LVRES,    NLRES,  &
+                NLBAND, 1,        QPRNT,   IUCOV,   ISTAT)
 
     !_____READ COORDINATE TABLES, RESIDUALS
     IF(NREPTOT .NE. 0) THEN
