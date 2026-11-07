@@ -3205,8 +3205,8 @@ contains
     real(4), intent(out) :: MEFLD(ITOT) ! TOPOGRAPHY (METERS) ON THE ANALYSIS GRID
     real(4), intent(out) :: VEG(ITOT) ! VEGETATION (CODED) ON THE ANALYSIS GRID
     real(4), intent(out) :: PCPN(ITOT) ! 6 HOUR PRECIPITATION FORECASTS ON THE ANALYSIS GRID
-    CHARACTER(len=1), intent(in)  :: CGRTYP ! GRID TYPE OF THE ANALYSIS GRID
-    CHARACTER(len=1), intent(out) ::  CSTATUS ! CURRENT DATE-TIME STAMP
+    CHARACTER(len=*), intent(in)  :: CGRTYP ! GRID TYPE OF THE ANALYSIS GRID
+    CHARACTER(len=*), intent(out) :: CSTATUS ! CURRENT DATE-TIME STAMP
 
     ! Constants:
     !         UNITS OF LAPSE RATE: K/M
