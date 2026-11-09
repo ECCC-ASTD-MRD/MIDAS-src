@@ -8,12 +8,9 @@
   clwQcThreshold = 0.6,
   useUnbiasedObsForClw =.false.,
   cloudyClwThresholdBcorr = 0.05,
-  chanRejectTopoFiltAmsua(1) = 31
-  altitudeThreshTopoFiltAmsua(1) = 1000.0
-  chanRejectTopoFiltAmsua(2) = 32
-  altitudeThreshTopoFiltAmsua(2) = 1500.0
-  chanRejectTopoFiltAmsua(3) = 33
-  altitudeThreshTopoFiltAmsua(3) = 1500.0
+  altitudeThreshTopoFiltAmsua(31) = 1500.0
+  altitudeThreshTopoFiltAmsua(32) = 1500.0
+  altitudeThreshTopoFiltAmsua(33) = 2000.0
 /
  &NAMSQLTOVS
   listElem='12163' ,
@@ -114,6 +111,7 @@
   itemUpdateDiagBodyList(2)='VAR',
   itemUpdateDiagBodyList(3)='BCOR',
   itemUpdateDiagHeaderList(1)='ELEV'
+  itemUpdateDiagHeaderList(2)='STYP'
 /
  &NAMBIASSAT
     biasActive=.TRUE.,
