@@ -460,26 +460,28 @@ contains
     ! Namelist variables
     character(len=fileNameLength) :: derisfc ! INPUT DERIVATE FOR THE CURRENT TIME
     character(len=fileNameLength) :: derisfcOutput    ! MODIFIED DERIVED DATA FILE
-    character(len=fileNameLength) :: directives       ! USER DIRECTIVES
     character(len=fileNameLength) :: filteredTrial    ! FICHIER DU CHAMP D'ESSAI FILTRE
     character(len=fileNameLength) :: screenCovariance ! input statistics file
     character(len=fileNameLength) :: covarianceStatistics ! output statistics file
     character(len=fileNameLength) :: wrkgridef        ! DEFINITION OF WORKING GRID
     character(len=fileNameLength) :: obrs  ! OBSERVED AND RESIDUAL
     character(len=12) :: etiket ! ETIQUETTE POUR LE FICHIER DE SORTIE
+    character(len=4)  :: nomvarsANL(sfcoa_ITEMS) ! nomvar of variables to compute analysis
+    character(len=4)  :: nomvarsRES(sfcoa_ITEMS) ! nomvar of variables to compute the residus
+    integer :: levels(21) ! IP1 of vertical levels to process
     integer :: trialLeadTime    ! NUMBER OF HOURS BETWEEN SUCCESSIVE UPDATES OF SNOW ANAL
     integer :: numrep           ! NOMBRE MAXIMUM DE RAPPORTS A UTILISER
     integer :: maxplac          ! ESPACE MEMOIRE (NUMREP*NOMBRE DE NIVEAUX)
     logical :: printCovariances ! IMPRIME LES TABLEAUX DE STATISTIQUES
-    namelist /namSFCoafyl/ derisfc, derisfcOutput, directives, filteredTrial,       &
-                           screenCovariance, covarianceStatistics, wrkgridef, obrs, &
-                           etiket, trialLeadTime, numrep, maxplac, printCovariances
+    namelist /namSFCoafyl/ derisfc, derisfcOutput, filteredTrial, screenCovariance, &
+                           covarianceStatistics, wrkgridef, obrs, etiket, levels,   &
+                           trialLeadTime, numrep, maxplac, nomvarsANL, nomvarsRES,  &
+                           printCovariances
 
     !- Read the namelist for sfcoa program (if it exists)
     ! set default values for the namelist variables
     derisfc = 'derisfc' ! -ISDER
     derisfcOutput = 'fylder' ! -OSDER
-    directives = 'dir_fyl' ! -I
     filteredTrial = 'stdtril' ! -AMTRIL
     screenCovariance = 'scrcov'  ! -IMCOV
     covarianceStatistics = 'tmpcov' ! -OSCOV
@@ -490,6 +492,18 @@ contains
     maxplac = 20000 ! -MAXPLAC
     etiket = 'XXXXXX' ! -ETIKST
     printCovariances = .false. ! -PRCOV
+    levels(:) = 0
+    levels(1) = 1000
+    nomvarsANL(1) = 'YY'
+    nomvarsANL(2) = 'YY'
+    nomvarsANL(3) = 'YY'
+    nomvarsANL(4) = 'YY'
+    nomvarsANL(5) = 'YY'
+    nomvarsRES(1) = 'YY'
+    nomvarsRES(2) = 'YY'
+    nomvarsRES(3) = 'YY'
+    nomvarsRES(4) = 'YY'
+    nomvarsRES(5) = 'YY'
 
     if (utl_isNamelistPresent('namSFCoafyl', './flnml')) then
       call rti_tmg_start(181,'low-level--readNML')
@@ -504,9 +518,10 @@ contains
     ! Set dateStamp from environment variable
     call tim_setup()
 
-    call sfcoa_oafyl(derisfc, derisfcOutput, directives, filteredTrial,       &
-                     screenCovariance, covarianceStatistics, wrkgridef, obrs, &
-                     etiket, trialLeadTime, numrep, maxplac, printCovariances)
+    call sfcoa_oafyl(derisfc, derisfcOutput, filteredTrial, screenCovariance, &
+                     covarianceStatistics, wrkgridef, obrs, etiket, levels,   &
+                     trialLeadTime, numrep, maxplac, nomvarsANL, nomvarsRES,  &
+                     printCovariances)
 
   end subroutine oafyl
 

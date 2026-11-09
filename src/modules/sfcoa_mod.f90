@@ -7679,9 +7679,9 @@ contains
   !--------------------------------------------------------------------------
   ! sfcoa_oafyl
   !--------------------------------------------------------------------------
-  subroutine sfcoa_oafyl(derisfc, derisfcOutput, directives, filteredTrial,       &
-                         screenCovariance, covarianceStatistics, wrkgridef, obrs, &
-                         etiket, LFCST, numrep, maxplac, QPRNT)
+  subroutine sfcoa_oafyl(derisfc, derisfcOutput, filteredTrial, screenCovariance, &
+                         covarianceStatistics, wrkgridef, obrs, etiket, levels,   &
+                         LFCST, numrep, maxplac, CITANL, CITRES, QPRNT)
     !
     !:Purpose: DATA PROCESSING IN PREPARATION FOR O. A.
     !          SCREEN DATA FOR UPPER AIR ANALYSIS AND CALCULATE RESIDUALS.
@@ -8013,13 +8013,15 @@ contains
     !Arguments:
     character(len=*), intent(in) :: derisfc          ! INPUT DERIVATE FOR THE CURRENT TIME
     character(len=*), intent(in) :: derisfcOutput    ! MODIFIED DERIVED DATA FILE
-    character(len=*), intent(in) :: directives       ! USER DIRECTIVES
     character(len=*), intent(in) :: filteredTrial    ! FICHIER DU CCHAMP D'ESSAI FILTRE
     character(len=*), intent(in) :: screenCovariance ! input statistics file
     character(len=*), intent(in) :: covarianceStatistics ! output statistics file
     character(len=*), intent(in) :: wrkgridef        ! DEFINITION OF WORKING GRID
     character(len=*), intent(in) :: obrs             ! OBSERVED AND RESIDUAL
     character(len=*), intent(in) :: etiket           ! ETIQUETTE POUR LE FICHIER DE SORTIE
+    character(len=4), intent(in) :: CITANL(sfcoa_ITEMS) ! nomvar of variables to compute analysis
+    character(len=4), intent(in) :: CITRES(sfcoa_ITEMS) ! nomvar of variables to compute the residus
+    integer,          intent(in) :: levels(MAXLEV)   ! IP1 of vertical levels to process
     integer,          intent(in) :: LFCST            ! NUMBER OF HOURS BETWEEN SUCCESSIVE UPDATES OF SNOW ANAL
     integer,          intent(in) :: numrep           ! NOMBRE MAXIMUM DE RAPPORTS A UTILISER
     integer,          intent(in) :: maxplac          ! ESPACE MEMOIRE (NUMREP*NOMBRE DE NIVEAUX)
@@ -8031,13 +8033,14 @@ contains
     integer, external :: IDATMG
 
     !Constants
-    integer, parameter :: NSMAJ = (NMAJ*NMAJ*3*3+NWSECT-1)/NWSECT
+    integer, parameter :: NSMAJ = (NMAJ*NMAJ*3*3+NWSECT-1)/NWSECT ! (NMAJ*NMAJ*3*3-1)/NWSECT + 1
     integer, parameter :: NWMAJ = NSMAJ*NWSECT
     integer, parameter :: LNMX = 50000
     integer, parameter :: NPACK = -32
     logical, parameter :: QT=.TRUE.
     logical, parameter :: QBIAS = .FALSE.
     logical, parameter :: QBND = .FALSE.
+    real,    parameter :: XLIM(4) = (/ 0.0, 0.0, 0.0, 0.0 /)
     character(len=9), parameter :: CDERALT = '>>DERIALT'
     character(len=9), parameter :: CDERSFC = '>>DERISFC'
     character(len=9), parameter :: CPOIALT = '>>POSTALT'
@@ -8066,10 +8069,10 @@ contains
     REAL,    allocatable :: XLAT(:),XLON(:),ROER(:),SOER(:),AP(:),CP(:),FACP(:),IBIAS(:),CF(:)
     REAL,    allocatable :: TTRL(:),ZTRL(:),FL(:),EMOD(:),EXTFLG(:),obsla(:),obslo(:)
     INTEGER DTYP,DLTF,EXT1,EXT2,EXT3,LNG,NBITX,SWA,UBC
-    INTEGER KEND,KERR,NWCOO,NWMIN
+    INTEGER NWCOO,NWMIN
     INTEGER IG1TRL,IG2TRL,IG3TRL,IG4TRL,IP1TRL
     INTEGER IP2TRL,IP3TRL,ITRDAT,ITRDEET,ITRNPAS,NITRL,NJTRL
-    INTEGER ICOVS,IDANL,IDRES,IDUM,NCONH,NKTRL
+    INTEGER ICOVS,NCONH,NKTRL
     INTEGER IG1Z,IG2Z,IG3Z,IG4Z,N1Z,N2Z
     INTEGER INITOT,NSCOO,ISOBS,IG4MIN,NSRES,ISRES,NSOBS,ISVER
     INTEGER NSCHK,ISCHK,ISEMOD,NSEMOD,NSVER,ISMAJ,ISMIN
@@ -8080,12 +8083,11 @@ contains
     INTEGER ELEV,DRCV,LONG,NBLK,OARS,RUNN,RUNNO,XAUX,NXAUX,IUGRID
     INTEGER ITEMP,NFHRS,NLRES,NLANL,IG1MIN,IG2MIN,IG3MIN,NSMIN,ISCOO
     INTEGER NITANL,NITRES,LVANL(MAXLEV),LVRES(MAXLEV)
-    REAL    XLIM(4)
     CHARACTER(len=12) :: CETITRL,CETIKX,CETIKET
     CHARACTER(len=1)  :: CGRTYP,CGRTZ,CGRTYPX,CGRTMIN
     CHARACTER(len=1)  :: CTYPTRL,CTYPVAR,CTPVARX
     CHARACTER(len=4)  :: CNOMTRL,CNOMVAR,CNOMX,CITREAD
-    CHARACTER(len=4)  :: CITANL(sfcoa_ITEMS), CITRES(sfcoa_ITEMS)
+    !CHARACTER(len=4)  :: CITANL(sfcoa_ITEMS), CITRES(sfcoa_ITEMS)
     CHARACTER(len=8)  :: CSTATUS
     CHARACTER(len=9)  :: STNID
     character(len=9), allocatable :: CMOT3(:),CSPUSD(:)
@@ -8120,33 +8122,28 @@ contains
     NFHRS = 0
     NREPTOT=0
 
-    LVANL(:) = 0
-    LVRES(:) = 0
+    LVANL(:) = levels(:)
+    LVRES(:) = levels(:)
+
+    ! Count the number of levels defined
+    NLANL  = 0
+    DO I=1,MAXLEV
+      if (levels(I) /= 0) then
+        NLANL = NLANL + 1
+      end if
+    end DO
+    NLRES = NLANL
 
     IG1MIN = 0
     IG2MIN = 0
     IG3MIN = 0
     IG4MIN = 0
 
-    CITANL(1) = 'UU'
-    CITANL(2) = 'VV'
-    CITANL(3) = 'GZ'
-    CITANL(4) = 'TT'
-    CITANL(5) = 'ES'
-    CITRES(1) = 'UU'
-    CITRES(2) = 'VV'
-    CITRES(3) = 'GZ'
-    CITRES(4) = 'TT'
-    CITRES(5) = 'ES'
-    NLANL  = 0
-    NLRES = 0
-    XLIM(:) = 0.0
     LSTTYP(:) = 0
 
     ISTAMP = tim_getDatestamp()
 
     !_____OPEN FILES
-    IER = FNOM(5,directives,'SEQ',0)
     ICOVM = 0
     IER = FNOM(ICOVM,screenCovariance,'RND',0)
     ICOVS = 3
@@ -8172,46 +8169,24 @@ contains
       READ(CITRES(IT),'(A2)') ITRES(IT)
     end DO
 
-    !_____LIRE LES DIRECTIVES POUR READLX
-    CALL QLXINS(ITRES,'ITRES',IDRES,sfcoa_ITEMS,1)
-    CALL QLXINS(ITANL,'ITANL',IDANL,sfcoa_ITEMS,1)
-    CALL QLXINS(LVRES,'LVRES',NLRES,MAXLEV,1)
-    CALL QLXINS(LVANL,'LVANL',NLANL,MAXLEV,1)
-    CALL QLXINS(XLIM, 'XLIM' ,IDUM,4,1)
-
-    !_____EXECUTER LES DIRECTIVES
-    CALL READLX(5,KEND,KERR)
-    IF (KERR .NE. 0) THEN
-      call oafyl_closeAllFiles(IUTRL, ICOVM, INDERV, IOUTDER, ITEMP, IUOR, ICOVS)
-      call rti_abort('sfcoa_oafyl: ABORT: MAUVAISES DIRECTIVES')
-    ENDIF
-
-    !_____VERIFIER SI LES ITEMS LUS PAR READLX SONT VALIDES
+    !_____VERIFIER SI LES ITEMS SPECIFIES SONT VALIDES
     NITANL = sfcoa_ITEMS
-    NITRES = sfcoa_ITEMS
-    IF (IDRES .NE. 0) THEN
-      NITRES = IDRES
-      resLoop: DO I=1,IDRES
-        WRITE(CITRES(I),'(A4)') ITRES(I)
-        DO IT=1,sfcoa_ITEMS+13
-          IF (CITRES(I) .EQ. CITCHK(IT)) cycle resLoop
-        end DO
-        call oafyl_closeAllFiles(IUTRL, ICOVM, INDERV, IOUTDER, ITEMP, IUOR, ICOVS)
-        call rti_abort('sfcoa_oafyl: ABORT: MAUVAIS ITEMS (ITRES) LUS PAR READLX')
-      end DO resLoop
-    ENDIF
+    resLoop: DO I=1,sfcoa_ITEMS
+      DO IT=1,sfcoa_ITEMS+13
+        IF (CITRES(I) .EQ. CITCHK(IT)) cycle resLoop
+      end DO
+      call oafyl_closeAllFiles(IUTRL, ICOVM, INDERV, IOUTDER, ITEMP, IUOR, ICOVS)
+      call rti_abort('sfcoa_oafyl: ABORT: MAUVAIS ITEMS DANS CITRES(I) = ''' // trim(CITRES(I)) // ''' for I = ' // str(I))
+    end DO resLoop
 
-    IF (IDANL .NE. 0) THEN
-      NITANL = IDANL
-      anlLoop: DO I=1,IDANL
-        WRITE(CITANL(I),'(A4)') ITANL(I)
-        DO IT=1,sfcoa_ITEMS+13
-          IF (CITANL(I) .EQ. CITCHK(IT)) cycle anlLoop
-        end DO
-        call oafyl_closeAllFiles(IUTRL, ICOVM, INDERV, IOUTDER, ITEMP, IUOR, ICOVS)
-        call rti_abort('sfcoa_oafyl: ABORT: MAUVAIS ITEMS (ITANL) LUS PAR READLX')
-      end DO anlLoop
-    ENDIF
+    NITRES = sfcoa_ITEMS
+    anlLoop: DO I=1,sfcoa_ITEMS
+      DO IT=1,sfcoa_ITEMS+13
+        IF (CITANL(I) .EQ. CITCHK(IT)) cycle anlLoop
+      end DO
+      call oafyl_closeAllFiles(IUTRL, ICOVM, INDERV, IOUTDER, ITEMP, IUOR, ICOVS)
+      call rti_abort('sfcoa_oafyl: ABORT: MAUVAIS ITEMS DANS CITANL(I) = ''' // trim(CITANL(I)) // ''' for I = ' // str(I))
+    end DO anlLoop
 
     CSTATUS = 'OK'
 

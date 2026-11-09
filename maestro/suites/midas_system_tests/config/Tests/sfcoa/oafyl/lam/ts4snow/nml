@@ -3,6 +3,8 @@
  etiket = 'S079A21N'
  maxplac = 20000
  numrep = 18000
+ nomvarsANL(4) = 'TS'
+ nomvarsRES(4) = 'TS'
 /
  &namTime
 /
