@@ -3418,11 +3418,11 @@ contains
   !--------------------------------------------------------------------------
   subroutine tvs_initIRAtlasEmissivity()
     implicit none
-    
+
     ! Locals:
     integer :: returnCode
     integer :: sensorIndex
-    
+
     if (.not. tvs_oldFashionIRLandEmiss) then
       !  Get the Camel IR emissivity climatology (currently v3)
       if (.not. allocated (tvs_atlas)) allocate(tvs_atlas(tvs_nsensors))
@@ -3437,15 +3437,14 @@ contains
               coefs = tvs_coefs(sensorIndex),      & ! in
               ir_atlas_read_std = .false.,         & ! in
               ir_atlas_ang_corr = tvs_irEmissAngularCorrection ) ! in
-            
+
           if (returnCode /= 0) then
-            write(*,*) 'Error in rttov_setup_emis_atlas', returnCode
-            call rti_abort('tvs_initIRAtlasEmissivity')
+            call rti_abort('tvs_initIRAtlasEmissivity: Error in ''rttov_setup_emis_atlas'' returnCode = ' // str(returnCode))
           end if
         end if
       end do
     end if
-    
+
   end subroutine tvs_initIRAtlasEmissivity
 
   !--------------------------------------------------------------------------
@@ -3478,8 +3477,7 @@ contains
            mWAtlasSurfaceEmissivity)                   ! out
 
       if (returnCode /= 0) then
-        write(*,*) 'Error in rttov_get_emis MW', returnCode
-        call rti_abort('tvs_getMWemissivityFromAtlas')
+        call rti_abort('tvs_getMWemissivityFromAtlas: Error in ''rttov_get_emis'' returnCode = ' // str(returnCode))
       end if
 
       btCount = size(chanprof)
@@ -3788,7 +3786,7 @@ contains
           tvs_coefs(sensorIndex),                  &
           thermal(1:btCount),                      &
           emissivity(1:1))
-    
+
       deallocate(internalProfile(1) % skin)
       deallocate(internalProfile(1) % near_surface)
       do btIndex = 1, btCount
