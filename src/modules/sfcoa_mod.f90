@@ -21207,11 +21207,6 @@ contains
                 NLBAND, 1,        QPRNT,   IUCOV,   ISTAT)
 
     !_____READ COORDINATE TABLES, RESIDUALS
-    IF(NREPTOT .NE. 0) THEN
-      allocate(ICOORD(NSCOO*512))
-      allocate(IRESID(12,NSRES*512/12))
-    ENDIF
-
     allocate(INMAJR(NSMAJ*512))
     allocate(INMINR(3,3,NSMIN*512/9))
 
@@ -21220,10 +21215,6 @@ contains
 
     CALL READDA(IURESD,INMINR,NSMIN,ISMIN)
     CALL CHECDA(IURESD)                    ! MINOR NODES
-
-    IF (NREPTOT .NE. 0) THEN
-      ICOORD(1) = 99999
-    ENDIF
 
     LENGTH = N1MIN * N2MIN
     allocate(EMOD(LENGTH*2))
@@ -21301,7 +21292,6 @@ contains
       end DO
     end if
 
-
     NMIN = 0
     IF (NREPTOT .EQ. 0) THEN
       allocate(RES(NLANL*N1MIN*N2MIN))
@@ -21313,9 +21303,16 @@ contains
       CALL ECRRES(RES,LV,MINPOS,IUESQF,N1MIN,N2MIN,LVANL,NLANL, &
                   CITANL,ISTAMP,'E',IUNESQ,IFPTR,IWPTR,OABUFSZ,BUFF)
       WRITE(*,620)
+
+      deallocate(RES)
+
       GO TO 80
     ENDIF
 
+    allocate(ICOORD(NSCOO*512))
+    allocate(IRESID(12,NSRES*512/12))
+
+    ICOORD(1) = 99999
     CALL READDA(IURESD,ICOORD,NSCOO,ISCOO)
     CALL CHECDA(IURESD)                    ! STATION COORDINATES
 
@@ -21355,9 +21352,6 @@ contains
     end DO
 
     CALL CLOSDA(IURESD)
-    deallocate(CF)
-    deallocate(CP)
-    deallocate(AP)
     allocate(RES(NLANL*N1MIN*N2MIN))
 
     CALL ECRRES(RES,LV,MINPOS,IURESF,N1MIN,N2MIN,LVANL, &
@@ -21367,9 +21361,30 @@ contains
     CALL ECRRES(RES,LV,MINPOS,IUESQF,N1MIN,N2MIN,LVANL, &
                 NLANL,CITANL,ISTAMP,'E',IUNESQ,         &
                 IFPTR,IWPTR,OABUFSZ,BUFF)
-80  CONTINUE
 
     deallocate(RES)
+    deallocate(VCOVS)
+    deallocate(COVS)
+    deallocate(RDATA)
+    deallocate(IBFLGS)
+    deallocate(OBSERR)
+    deallocate(RSCALE)
+
+    deallocate(ICOORD)
+    deallocate(IRESID)
+
+80  CONTINUE
+
+    deallocate(CF)
+    deallocate(CP)
+    deallocate(AP)
+    deallocate(TOPO)
+    deallocate(EMOD)
+    deallocate(INMINR)
+    deallocate(INMAJR)
+
+    deallocate(MINPOS)
+    deallocate(LV)
 
     CLOSE(IUCOV)
     CLOSE(IURESF)
