@@ -18296,20 +18296,20 @@ contains
 
         X(I) = (IX - 500000) * 0.1
         Y(I) = (IY - 500000) * 0.1
-      ENDIF
 
-      GMS(I) = GMP(X(I),Y(I))
-      GMPBAR = 1.0 / (.5*(GMP0 + GMS(I)))
-      DX(I) = GMPBAR*(X0 - X(I))
-      DY(I) = GMPBAR*(Y0 - Y(I))
-      RSQ(I) = DX(I)*DX(I) + DY(I)*DY(I)
+        GMS(I) = GMP(X(I),Y(I))
+        GMPBAR = 1.0 / (.5*(GMP0 + GMS(I)))
+        DX(I) = GMPBAR*(X0 - X(I))
+        DY(I) = GMPBAR*(Y0 - Y(I))
+        RSQ(I) = DX(I)*DX(I) + DY(I)*DY(I)
 
-      IF (ELEV0 .LT. -999.) THEN
-        DELEV(I) = 0.
-        ELEV(I) = 0.
-      ELSE
-        ELEV(I) = real(BCORD(1,5,LINK))
-        DELEV(I) = ELEV(I) - ELEV0
+        IF (ELEV0 .LT. -999.) THEN
+          DELEV(I) = 0.
+          ELEV(I) = 0.
+        ELSE
+          ELEV(I) = real(BCORD(1,5,LINK))
+          DELEV(I) = ELEV(I) - ELEV0
+        ENDIF
       ENDIF
     end DO
 
