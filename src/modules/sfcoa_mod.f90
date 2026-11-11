@@ -24299,7 +24299,7 @@ contains
     real, intent(in) :: B(:)
     real, intent(out) :: C(:)
     real, intent(out) :: D(:)
-    real, intent(in) :: TRIGS(N)
+    real, intent(in) :: TRIGS(:)
     integer, intent(in) :: INC1
     integer, intent(in) :: INC2
     integer, intent(in) :: IFAC
