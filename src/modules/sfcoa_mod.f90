@@ -23735,8 +23735,8 @@ contains
 
     !Arguments:
     integer, intent(in) :: N
-    real,    intent(out) :: A(N)
-    real,    intent(out) :: WORK(N)
+    real,    intent(out) :: A(:)
+    real,    intent(out) :: WORK(:)
     integer, intent(in) :: INC
     integer, intent(in) :: ISIGN
 
@@ -23834,17 +23834,17 @@ contains
     LA=1
     DO K=1,NFAX
       IF (IGO.EQ.60) GO TO 60
-      IF (K.LE.NPASSB) CALL VPASSB(A(IA),A(IA+INC),WORK(1),WORK(2),                     &
-             TRIGS,INK,2,NH,IFAX(K+1),LA)
-      IF (K.GT.NPASSB) CALL VPASSA(A(IA),A(IA+INC),WORK(1),WORK(2),                     &
-             TRIGS,INK,2,NH,IFAX(K+1),LA)
+      IF (K.LE.NPASSB) CALL VPASSB(A(IA:),A(IA+INC:),WORK(:),WORK(2:), &
+                                   TRIGS,INK,2,NH,IFAX(K+1),LA)
+      IF (K.GT.NPASSB) CALL VPASSA(A(IA:),A(IA+INC:),WORK(:),WORK(2:), &
+                                   TRIGS,INK,2,NH,IFAX(K+1),LA)
       IGO=60
       GO TO 70
 60    CONTINUE
-      IF (K.LE.NPASSB) CALL VPASSB(WORK(1),WORK(2),A(IA),A(IA+INC),                     &
-             TRIGS,2,INK,NH,IFAX(K+1),LA)
-      IF (K.GT.NPASSB) CALL VPASSA(WORK(1),WORK(2),A(IA),A(IA+INC),                     &
-             TRIGS,2,INK,NH,IFAX(K+1),LA)
+      IF (K.LE.NPASSB) CALL VPASSB(WORK(:),WORK(2:),A(IA:),A(IA+INC:), &
+                                   TRIGS,2,INK,NH,IFAX(K+1),LA)
+      IF (K.GT.NPASSB) CALL VPASSA(WORK(:),WORK(2:),A(IA:),A(IA+INC:), &
+                                   TRIGS,2,INK,NH,IFAX(K+1),LA)
       IGO=50
 70    CONTINUE
       LA=LA*IFAX(K+1)
@@ -23922,7 +23922,7 @@ contains
 
     !Arguments:
     integer, intent(in) :: N
-    real,    intent(out) :: TRIGS(N)
+    real,    intent(out) :: TRIGS(:)
     integer, intent(in) :: MODE
 
     !Constants:
@@ -24295,10 +24295,10 @@ contains
 
     !Arguments:
     integer, intent(in) :: N
-    real, intent(in) :: A(N)
-    real, intent(in) :: B(N)
-    real, intent(out) :: C(N)
-    real, intent(out) :: D(N)
+    real, intent(in) :: A(:)
+    real, intent(in) :: B(:)
+    real, intent(out) :: C(:)
+    real, intent(out) :: D(:)
     real, intent(in) :: TRIGS(N)
     integer, intent(in) :: INC1
     integer, intent(in) :: INC2
