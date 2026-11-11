@@ -1,12 +1,13 @@
 !COMDECK BRPPARM
 !
 module sfcoa_brpparameters
+  use sfcoa_maxParm_mod
+
   implicit none
 
   save
   private
 
-  integer, parameter, public :: MXELM = 64
   integer, parameter, public :: MXVAL = 43
   integer, parameter, public :: MXNT = 200
   !integer, parameter, public :: MARCON = 200000
@@ -91,10 +92,10 @@ module sfcoa_maxParm_mod
   integer, PARAMETER :: MAXREP=40
   integer, PARAMETER :: MAXNEIG=79
   integer, PARAMETER :: MAXCPU=8
-  INTEGER, parameter :: MXELM = 32
 
-  INTEGER, parameter :: MXVAL = 43
-  INTEGER, parameter :: MXBLKS = 8
+  integer, parameter :: MXELM = 64
+  integer, parameter :: MXVAL = 43
+  integer, parameter :: MXBLKS = 8
 
   ! from 'itmdecl.cdk90'
   integer, PARAMETER :: ITEMU=1
@@ -102,9 +103,10 @@ module sfcoa_maxParm_mod
   integer, PARAMETER :: ITEMZ=3
   integer, PARAMETER :: ITEMT=4
   integer, PARAMETER :: ITEMH=5
+
   ! from 'valxy2.cdk90'
-  INTEGER, PARAMETER :: NX=400
-  INTEGER, PARAMETER :: NY=400
+  integer, PARAMETER :: NX=400
+  integer, PARAMETER :: NY=400
 
 end module sfcoa_maxParm_mod
 
@@ -113,12 +115,10 @@ end module sfcoa_maxParm_mod
 !--------------------------------------------------------------------------
 module burpElements_mod
   !
-  ! MODULE burpElements_mod (prefix='burpElem' category='1. High-level functionality')
+  ! MODULE burpElements_mod (prefix='burpElements' category='1. High-level functionality')
   !
   !:Purpose:  ECRIT LE CODE DE CHAQUE ELEMENT BURP UTILISE PAR L AO
   !
-  use sfcoa_maxParm_mod
-
   implicit none
 
   save
@@ -160,12 +160,14 @@ module burpElements_mod
   !  ELMRCZ   CORRECTION RADIATION HAUTEUR   0 10 196
   !
 
-  integer, parameter, public :: burpElements_ELEMENT(MXELM) = (/ 007004, 010004, 010051, 010194, 012001, &
-                                                                 012192, 011001, 011002, 005192, 006192, &
-                                                                 004197, 001192, 001193, 001194, 001200, &
-                                                                 001197, 001198, 001199, 011011, 011012, &
-                                                                 012004, 008001, 022042, 013013, 007195, &
-                                                                 012006, -1, 022192, -1, -1, 010196, -1 /)
+  integer, parameter, public :: burpElements_MXELM = 32
+  integer, parameter, public :: burpElements_ELEMENT(burpElements_MXELM) = &
+                                         (/ 007004, 010004, 010051, 010194, 012001, &
+                                            012192, 011001, 011002, 005192, 006192, &
+                                            004197, 001192, 001193, 001194, 001200, &
+                                            001197, 001198, 001199, 011011, 011012, &
+                                            012004, 008001, 022042, 013013, 007195, &
+                                            012006, -1, 022192, -1, -1, 010196, -1 /)
 
   integer, parameter, public :: burpElements_ELMPP = 1
   integer, parameter, public :: burpElements_ELMPS = 2
@@ -2503,7 +2505,6 @@ contains
     INTEGER, intent(out) :: NUMBLAK ! NUMBER OF STATIONS FOUND TO BE BLACKLISTED
 
     ! Constants:
-    INTEGER, parameter :: MXELM = 32
     INTEGER, parameter :: MXVAL = 43
     INTEGER, parameter :: MXBLKS = 8
     INTEGER, parameter :: DESCMK = 213013
@@ -2812,7 +2813,6 @@ contains
     character(len=9), intent(in) :: QCLIST(NQC)  ! stations rejected by QC
 
     ! Constants:
-    integer, parameter :: MXELM = 32
     integer, parameter :: MXVAL = 43
     integer, parameter :: MXBLKS = 8
     integer, parameter :: DESCSNO = 13013
@@ -3485,7 +3485,6 @@ contains
     integer, intent(out) :: NUMQC ! NUMBER OF STATIONS FOUND TO BE QUALITY-CONTROLLED
 
     ! Constants:
-    integer, parameter :: MXELM = 32
     integer, parameter :: MXVAL = 43
     integer, parameter :: MXBLKS = 8
     integer, parameter :: DESCMK = 213013
@@ -10792,7 +10791,6 @@ contains
     integer, parameter :: BITVUOA = 12
     integer, parameter :: BITLAND = 0
 
-    integer, parameter :: MXELM=64
     ! TEMPORAIRE POUR CONTOURNER LE PROBLEME
     INTEGER, PARAMETER :: MXQLIM = MXNT
 
@@ -11885,8 +11883,6 @@ contains
     !Constants:
     real, parameter :: ZTHRESH = 90.0
 
-    !INTEGER MXELM,MARCON
-    !PARAMETER(MXELM=32,MARCON=200000)
     integer, parameter :: DESCTM = 022042
     integer, parameter :: DESCSD = 013013
     integer, parameter :: DESCANO = 022192
