@@ -8,9 +8,6 @@ module sfcoa_brpparameters
   save
   private
 
-  integer, parameter, public :: MXVAL = 43
-  integer, parameter, public :: MXNT = 200
-  !integer, parameter, public :: MARCON = 200000
   integer, parameter, public :: LNATD = 00
   integer, parameter, public :: LNATM = 03
   integer, parameter, public :: LTYPDER = 08
@@ -72,7 +69,7 @@ module sfcoa_maxParm_mod
   implicit none
 
   ! from 'maxparm.cdk90'
-  integer, PARAMETER, public :: sfcoa_ITEMS=5
+  integer, PARAMETER :: sfcoa_ITEMS=5
   integer, PARAMETER :: ITEMS4=4
   integer, PARAMETER :: ITEMS6=6
   integer, PARAMETER :: ITEMS2=2
@@ -95,6 +92,7 @@ module sfcoa_maxParm_mod
 
   integer, parameter :: MXELM = 64
   integer, parameter :: MXVAL = 43
+  integer, parameter :: MXNT = 200
   integer, parameter :: MXBLKS = 8
 
   ! from 'itmdecl.cdk90'
@@ -277,7 +275,6 @@ module sfcoa_mod
 
   !Constants:
   integer, parameter :: NBIT16=2**16-1
-  integer, parameter :: MXNT=200
   integer, parameter :: MAXROOT=1000 ! or 600
 
   !     CONTIENT L'INFORMATION NECESSAIRE POUR ACTIVER TOUTES LES
