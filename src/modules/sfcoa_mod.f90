@@ -22210,6 +22210,8 @@ contains
     !_____LIRE LE VECTEUR NITRAV
     READ(IUGRID,IOSTAT=IREC) INTRV
 
+    allocate(SFA(NI*NJ*NK))
+    allocate(ISIE(NI*NJ*NK))
     IF (QFILT) THEN
       IREC = FSTINF(IUTRIAL,NI,NJ,NK,-1,' ',-1,-1,-1,'K','FA')
       IF (IREC .LT. 0) THEN
@@ -22217,7 +22219,6 @@ contains
         QFILT = .FALSE.
         GO TO 10
       ENDIF
-      allocate(SFA(NI*NJ*NK))
       IREC = FSTLIR(SFA,IUTRIAL,NI,NJ,NK,-1,' ',-1,-1,-1,'K','FA')
       IREC = FSTINF(IUTRIAL,NI,NJ,NK,-1,' ',-1,-1,-1,'K','IE')
       IF (IREC .LT. 0) THEN
@@ -22226,9 +22227,7 @@ contains
         GO TO 10
       ENDIF
 
-      allocate(ISIE(NI*NJ*NK))
       IREC = FSTLIR(ISIE,IUTRIAL,NI,NJ,NK,-1,' ',-1,-1,-1,'K','IE')
-
     ENDIF
 
     IF(QFILT .OR. QPSPC) THEN
@@ -22268,6 +22267,8 @@ contains
     deallocate(INTRV)
     deallocate(WRKL)
     deallocate(WRKS)
+    deallocate(SFA)
+    deallocate(ISIE)
 
     IF(ISTAT.EQ.0 ) THEN
       CALL SENDMSG('OA','OAPSGG-PROBLEME CHAMP D ERREUR ANAL',2)
