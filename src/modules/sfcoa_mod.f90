@@ -1438,10 +1438,8 @@ contains
     REAL(4), intent(out) :: ROOTS(NJ)
     integer, intent(in)  :: mode
 
-    ! RDTODG = 180/PIE, DGTORD = PIE/180
-    real(4), parameter :: PIE = 3.1415926535898
-    real(4), parameter :: RDTODG = 57.295779513082
-    real(4), parameter :: DGTORD = 1.7453292519943E-2
+    ! Constants:
+    real(4), parameter :: RDTODG = 57.295779513082 ! 180/PIE
 
     ! Locals:
     integer :: npoly, i, j
@@ -1486,8 +1484,6 @@ contains
 
     ! Constants
     integer, parameter :: LNMX  = 10000
-    integer, parameter :: NPACK = -16
-    integer, parameter :: DATYPR = 1
 
     ! Locals:
     INTEGER BURPREC(LNMX)
@@ -2046,10 +2042,8 @@ contains
 
     ! Constants
     integer, parameter :: LNMX = 5000
-    integer, parameter :: INTERVAL = 6
     integer, parameter :: NPACK = -32
     integer, parameter :: DATYPR = 1
-    real(4), parameter :: LAPSE = 0.006 ! UNITS OF LAPSE RATE: K/M
 
     ! Externals:
     integer, external :: MRFPUT,MRFOPC,MRFLOC,MRFGET,MRBHDR,MRFOPN,MRFCLS,NUMBLKS
@@ -2822,7 +2816,6 @@ contains
     integer, parameter :: MXVAL = 43
     integer, parameter :: MXBLKS = 8
     integer, parameter :: DESCSNO = 13013
-    integer, parameter :: DESCP12 = 13022
     integer, parameter :: DESCP24 = 13023
     integer, parameter :: DESCMK = 213013
     integer, parameter :: BTYPDVU = 128
@@ -3633,7 +3626,6 @@ contains
     integer, parameter :: NPACTIC = -32
     integer, parameter :: NPACFLD = -16
     integer, parameter :: LVANL(1) = (/ 1000 /)
-    integer, parameter :: LVRES(1) = (/ 1000 /)
 
     !Locals:
     INTEGER DLTF,DTYP,EXT1,EXT2,EXT3,LNG,NBITS,SWA,UBC
@@ -4395,9 +4387,7 @@ contains
     ! Constants:
     integer, parameter :: NPACK = -32
     integer, parameter :: NTRUNC = 2
-    integer, parameter :: NPACFLD = -16
     integer, parameter :: NKNIV = 1
-    logical, parameter :: qhum = .true.
 
     !Locals:
     !INTEGER, allocatable :: ISIE(:),ISFA(:),IFLD(:),ICLIP(:),WRK(:)
@@ -6329,10 +6319,6 @@ contains
     real,    intent(inout) :: FLD1(ILG*NLAT) ! CHAMPS D'ESSAI
     real,    intent(inout) :: FLD2(ILG*NLAT) ! CHAMPS D'ESSAI
 
-    !Constants:
-    real, parameter :: RADIUS = 6.37122E6 ! RAYON DE LA TERRE EN METRES
-    real, parameter :: WCONV = 0.514791! FACTEUR DE CONVERSION M/S A NOEUDS
-
     !Locals:
     REAL, allocatable :: COA(:),W(:),SIA(:),RAD(:),WOCS(:)
     REAL, allocatable :: DUM1(:),DUM2(:),DUM3(:)
@@ -8055,10 +8041,8 @@ contains
     integer, parameter :: LNMX = 50000
     integer, parameter :: NPACK = -32
     logical, parameter :: QT=.TRUE.
-    logical, parameter :: QF=.FALSE.
     logical, parameter :: QBIAS = .FALSE.
     logical, parameter :: QBND = .FALSE.
-    logical, parameter :: QTDSFC = .FALSE.
     character(len=9), parameter :: CDERALT = '>>DERIALT'
     character(len=9), parameter :: CDERSFC = '>>DERISFC'
     character(len=9), parameter :: CPOIALT = '>>POSTALT'
@@ -9654,7 +9638,6 @@ contains
                                              36,37,38,39,40,41,42,43,44,45,46,47 /)
     CHARACTER(len=4),  parameter :: CIT4(ITEMS4) = (/ 'UU' , 'GZ' , 'TT' , 'ES' /)
     CHARACTER(len=4),  parameter :: CIT5(sfcoa_ITEMS)  = (/ 'UU' , 'VV' , 'GZ' , 'TT' , 'ES' /)
-    CHARACTER(len=4),  parameter :: CZTTH(2) = (/ 'ZT' , 'TH' /)
     CHARACTER(len=40), parameter :: MSG1 = 'STATISTICS MISSING - NO BACKUP'
     CHARACTER(len=40), parameter :: MSG2 = 'STATISTICS BAD OR MISSING - BCKUP USED'
 
@@ -10626,11 +10609,6 @@ contains
     integer, external :: EZQKDEF, EZSETOPT, EZSETVAL
     integer, external :: EZGDEF, EZDEFSET, EZSINT
 
-    !Constants:
-    INTEGER, PARAMETER :: MXELM=32
-    INTEGER, PARAMETER :: MXVAL=43
-    INTEGER, PARAMETER :: MXBLKS=8
-
     !Locals:
     CHARACTER(len=9) :: STNID
     INTEGER IER,TEMPS,ELEV,DRCV,OARS,RUNN,NBLK
@@ -10798,7 +10776,6 @@ contains
     !Constants:
     integer, parameter :: LATTROP = 20
     integer, parameter :: MINONE = -1
-    integer, parameter :: INDIDT = -1
     integer, parameter :: INDLAT = -1
     integer, parameter :: INDLON = -1
     integer, parameter :: NATDATA = 0
@@ -10815,18 +10792,7 @@ contains
     integer, parameter :: BITVUOA = 12
     integer, parameter :: BITLAND = 0
 
-    ! include "brpparm.cdk90"
     integer, parameter :: MXELM=64
-    integer, parameter :: MXVAL=43
-    integer, parameter :: LNATD=00
-    integer, parameter :: LNATM=03
-    integer, parameter :: LTYPDER=08
-    integer, parameter :: LTYPOA=09
-    integer, parameter :: LSTYPS=00
-    integer, parameter :: LSTYPA=01
-
-    ! INTEGER, PARAMETER :: MXQLIM = MAX(MAXREP,MXNT)
-    !
     ! TEMPORAIRE POUR CONTOURNER LE PROBLEME
     INTEGER, PARAMETER :: MXQLIM = MXNT
 
@@ -11930,14 +11896,10 @@ contains
     integer, parameter :: MARKBL = 8
     integer, parameter :: MARKGEN = 10
     integer, parameter :: DESMKTM = 222042
-    integer, parameter :: DESMKSD = 213013
     integer, parameter :: DESMKVT = 211012
     integer, parameter :: DESMKDR = 211011
-    integer, parameter :: DESMKTT = 212001
     integer, parameter :: DSIGNIF = 8003
     integer, parameter :: DESMKAN = 222192
-    integer, parameter :: DEMKPR6 = 213021
-    integer, parameter :: DEMKPRT = 213014
     integer, parameter :: DESCP12 = 13022
     integer, parameter :: DESZEN = 7025
     integer, parameter :: descps = 10004
@@ -14518,11 +14480,6 @@ contains
     !Externals:
     integer, external :: MRFDEL,MRFLOC
 
-    !Constants:
-    integer, parameter :: MXELMM = MXELM
-    integer, parameter :: MXVALL = 1
-    integer, parameter :: MXNTT = 10000
-
     !Locals:
     INTEGER DX,DY,HANDLE,LATI,LONG,NSUP,SUP
     INTEGER DRCV,I,IER,ISTN,NXAUX,OARS,XAUX
@@ -16892,9 +16849,7 @@ contains
     real :: sglogg_core
 
     !Constants:
-    real, parameter :: PIE = 3.1415926535898
-    real, parameter :: RDTODG = 57.295779513082 ! 180/PIE
-    real, parameter :: DGTORD  = 1.7453292519943E-2 ! PIE/180
+    real,    parameter :: DGTORD = 1.7453292519943E-2 ! PIE/180
     integer, parameter :: ORDINT = 1 ! CONTIENT LE DEGRE DES POLYNOMES D'INTERPOLATION
 
     !Locals:
@@ -17784,7 +17739,6 @@ contains
     !Constants:
     real,    parameter :: ALPHA = 0.2
     real,    parameter :: PFOIS = 1.0
-    real,    parameter :: XMISST = -4999.0
 
     !Locals:
     INTEGER I,IDT,IDTYP,IFIN,INX0
@@ -20610,7 +20564,6 @@ contains
     CHARACTER(len=4) :: CITCHK(sfcoa_ITEMS+13) = (/ 'UU  ', 'VV  ', 'GZ  ', 'TT  ', 'ES  ', 'PN  ', 'TS  ', &
                                                     'TM  ', 'SD  ', 'UV  ', 'DM  ', 'PR  ', 'HR  ', 'BIAS', &
                                                     'TD  ', 'TT2M', 'SSSA', 'YY  ' /)
-    integer, parameter :: DESMKAN = 22192
     integer, parameter :: DESCPR  = 13021
     integer, parameter :: DESCDM  = 7001
     integer, parameter :: DESCHR  = 13215
@@ -21172,7 +21125,6 @@ contains
     integer, parameter :: IUCOV  = 2 ! MIXED INTERFACE FILE  (DA)
     integer, parameter :: IURESF = 69 ! RESIDUAL FLDS
     integer, parameter :: IUESQF = 70
-    integer, parameter :: NPACK  = -32
     integer, parameter :: OABUFSZ = 64*1024
     integer, parameter :: NCPU = 1
     character(len=4), parameter :: NMEMOD(2) = (/'FD' , 'FH'/)
@@ -21654,9 +21606,6 @@ contains
     real,    intent(in) :: TABL(NLRES*(NLRES+1)/2,NLBAND,4) ! TABLEAUX DE STATISTIQUES AUTO-COV
     real,    intent(in) :: ZTTD(NLRES,NLRES,NLBAND,2) ! COV-CROISEES
     character(len=4), intent(in) :: CITANL(sfcoa_ITEMS) ! LISTE DES ITEMS
-
-    !Contants:
-    integer, parameter :: NPACK = -32
 
     !Locals:
     INTEGER N,IHEM,IMAJ,IT,JMAJ,LAT,LAT1,LAT2,LINK0,LV
