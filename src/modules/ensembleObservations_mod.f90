@@ -14,7 +14,7 @@ MODULE ensembleObservations_mod
   use columnData_mod
   use tovs_mod
   use rttov_types, only: rttov_transmission, rttov_profile
-  use parkind1, only: jpim, jprb
+  use rttov_kinds, only: jpim, jprv
   use oceanMask_mod
   use verticalCoord_mod
   use obsSpaceData_mod
@@ -1859,7 +1859,7 @@ CONTAINS
         ensObs%channel(obsIndex) = channelIndex
         if (channelIndex > 0 .and. ensObs%assFlag(obsIndex)==1) then
           call max_transmission(tvs_transmission(headerIndex), numTovsLevels, &
-                                channelIndex, profiles(headerIndex)%p, ensObs%vertLocation(obsIndex))
+                                channelIndex, profiles(headerIndex)%p_half, ensObs%vertLocation(obsIndex))
           if(mmpi_myid == 0 .and. verbose) then
             write(*,*) 'eob_setVertLocation for tovs: ', codType(obsIndex), &
                        obsPPP(obsIndex), 0.01*exp(ensObs%vertLocation(obsIndex))
@@ -2535,7 +2535,7 @@ CONTAINS
     type(rttov_transmission), intent(in)  :: transmission ! transmission (rttov type)
     integer(kind=jpim)      , intent(in)  :: numLevels    ! number of RTTOV levels
     integer                 , intent(in)  :: transIndex   ! index of transmission%tau_levels
-    real(kind=jprb), pointer, intent(in)  :: rttovPres(:) ! pressure of RTTOV levels
+    real(kind=jprv), pointer, intent(in)  :: rttovPres(:) ! pressure of RTTOV levels
     real(8)                 , intent(out) :: maxLnP       ! computed log pressure of maximum
 
     ! Locals:

@@ -1,3 +1,4 @@
+
 # Changelog
 All notable changes to this project will be documented in this file.
 
@@ -21,6 +22,40 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 ### Removed
 
  * (Nothing yet)
+
+## RTTOV14
+
+### Added
+
+ * Add the support of the platform `rhel-9-graniterapids-64` (#1100 and !1062 for RTTOV14)
+
+### Changed
+
+ * Last set of changes in Midas RTTOV-14 implementation. Further
+   changes should not impact results. (#1122 and !1068)
+ * Major reorganization and simplification of Midas RTTOV-14
+   implementation with some optimization (#1098 and !1049)
+ * RTTOV14: Simplification of clear-sky radiances for QC of all-sky
+   MW; preliminary support of Jacobians with hydrometeors (#1094 and
+   !1007)
+    * Note: Modified existing NAMTOV namelist variables
+ * First step of the upgrade from RTTOV-13 to RTTOV-14. Major impact
+   on the results when radiances are involved (#973 and !992)
+
+### Fixed
+
+ * Fixed bugs related to the new hyperspectral IR surface emissivity specification
+   (#1224 and !1155)
+ * Fixed bug in `tvs_rttov_ad`: should use of
+   `tvs_useO3FromtTrials_tl` instead of `tvs_useO3FromtTrials` (#1221
+   and !1149)
+ * Fixed bug in temperature interpolation in `multiIRbgck_mod.f90`
+   with minor impact on results (#1193 and !1114)
+ * Use a new version of RTTOV14 library (`1.1.2`) which supports the
+   debug mode (#1195 and !1115)
+ * Fix memory allocation bug in rttov adjoint affecting allsky mode
+   when both temperature and humidity sounding channels are
+   assimilated (#1170 and !1095)
 
 ## [4.2.3]
 

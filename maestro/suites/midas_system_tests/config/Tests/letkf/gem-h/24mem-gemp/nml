@@ -163,7 +163,6 @@
    CINSTRUMENTID(42) = 'IASI',
    LDBGTOV    = .FALSE.,
    CRTMODL    = 'RTTOV',
-   regLimitExtrap=.false.
 /
  &NAMCODTYP
 /

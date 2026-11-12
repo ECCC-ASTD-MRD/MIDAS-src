@@ -98,7 +98,6 @@
    CINSTRUMENTID(7) = 'AMSUA',
    LDBGTOV    = .FALSE.,
    CRTMODL    = 'RTTOV',
-   regLimitExtrap=.false.
 /
  &NAMCODTYP
 /

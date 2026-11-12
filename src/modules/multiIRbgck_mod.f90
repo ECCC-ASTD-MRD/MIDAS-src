@@ -14,7 +14,7 @@ module multiIRbgck_mod
        rttov_radiance      ,&
        rttov_transmission  ,&
        rttov_chanprof      ,&
-       rttov_emissivity
+       rttov_emis_refl
   use utilities_mod
   use runtimeInfo_mod
   use obsSpaceData_mod
@@ -85,7 +85,7 @@ module multiIRbgck_mod
   real(8) :: night_ang                  ! Min solar zenith angle for night (between 90 and 180)
   real(8) :: crisCloudFractionThreshold ! threshold for CrIS cloud detection from VIIRS cloud mask
   logical :: cloudAboveDesertFix        ! flag to activate fix to spurious clouds over deserts for the IASI instrument
-  
+
   type(rttov_coefs) :: coefs_avhrr
 
   type avhrr_bgck_iasi
@@ -126,7 +126,7 @@ contains
     namelist /NAMBGCKIR/ ninst, inst, iwindow, iwindow_alt, ilist1, ilist2, ilist2_pair
     namelist /NAMBGCKIR/ dtw, dtl, pco2min, pco2max, night_ang, crisCloudFractionThreshold
     namelist /NAMBGCKIR/ cloudAboveDesertFix
-    
+
     if (first) then
 
       ! set the default values for namelist variables
@@ -144,7 +144,7 @@ contains
       night_ang = 0.0d0
       crisCloudFractionThreshold = -1.d0
       cloudAboveDesertFix = .false.
-      
+
       ! read the namelist
       read(utl_flnml, nml=NAMBGCKIR, iostat=ierr)
       if (ierr /= 0) call rti_abort('irbg_init: Error reading namelist')
@@ -329,6 +329,7 @@ contains
 
     ! Locals:
     integer       :: jc, nchn, levelIndex, bitIndex, channelNumber, classIndex
+    integer       :: levelIndex2
     integer       :: columnIndex
     integer       :: iwindo, iwindo_alt
     integer       :: bodyIndex, bodyStart, bodyEnd, headerIndex
@@ -338,8 +339,9 @@ contains
     integer       :: count
     real(8)       :: t_effective
     real(8)       :: tg, p0, tskinRetrieved, ptop_T, qs
-    real(8), allocatable :: tt(:), height(:,:)
-    real(8), allocatable :: pressure(:,:)
+    real(8), allocatable :: tt(:), height(:)
+    real(8), allocatable :: pressure(:)
+    real(8), allocatable :: pressure_TH(:), tt_TH(:)
     real(8), allocatable :: btObsErr(:), btObs(:), btCalc(:), rcal_clr(:), sfctau(:)
     real(8), allocatable :: radObs(:), cloudyRadiance(:,:), transm(:,:), emi_sfc(:)
     real(8), allocatable :: ptop_bt(:), ptop_rd(:)
@@ -362,7 +364,7 @@ contains
     real(8) :: cfrac_avhrr
     real(8) :: avhrr_surfem1(NIR)
     real(8) :: albedoThreshold(NIR)
-    integer :: ksurf,ltype
+    integer :: ksurf, landType
     integer :: cldflag, lev_start
     integer :: gncldflag
     integer :: ichref
@@ -381,6 +383,7 @@ contains
     real(8), parameter :: sunzenmax=87.12d0
     real(8) :: minpavhrr(2:3)
     real(8) :: anisot,zlamb,zcloud,scos,del,deltaphi
+    real(8) :: weight
     integer :: ier,ijour,iloc(2:3),co2min(1),co2max(1)
     integer :: channelIndex,ilist_co2(nco2),ilist_co2_pair(nco2),ilist_he(nch_he)
     integer :: nlv_T,id,sensorIndex, qcid, nchannels
@@ -429,7 +432,7 @@ contains
     if ( count == 0 ) return
     ! Find number of channels and RTTOV levels
 
-    nchn = tvs_coefs(id) % coef % fmv_chn
+    nchn = tvs_coefs(id) % coef % fmv_nchn
 
     nlv_T = col_getNumLev(columnTrlOnTrlLev,'TH')
 
@@ -441,7 +444,7 @@ contains
     ! tg -- guess skin temperatures (deg K)
     ! p0 -- surface pressure (hPa)
     ! tt(nlv_T-1) -- temperature profiles on NWP model levels (deg K)
-    ! height(nlv_T-1,1) -- height profiles on NWP model levels (m)
+    ! height(nlv_T-1) -- height profiles on NWP model levels (m)
     ! qs -- surface specific humidity (kg/kg)
     ! btObsErr(nchn) -- observation error standard deviation
     ! btObs(nchn) -- observed brightness temperatures (deg K)
@@ -458,7 +461,7 @@ contains
     ! satelliteZenithAngle -- satellite zenith angle (deg)
     ! albedo -- surface albedo (0-1)
     ! ice -- ice fraction (0-1)
-    ! ltype -- surface type (1,...,20)
+    ! landType -- surface type (1,...,20)
     ! pcnt_wat -- water fraction (0-1)
     ! pcnt_reg -- water fraction in the area (0-1)
     ! radObs(nchn) -- observed radiances (mW/m2/sr/cm-1)
@@ -483,9 +486,11 @@ contains
     allocate(fate(nchn))
     if (liasi) allocate(cloudyRadiance_avhrr(NIR,nlv_T-1))
     allocate(maxwf(nchn))
-    allocate(pressure(nlv_T-1,1))
+    allocate(pressure(nlv_T-1))
+    allocate(pressure_TH(nlv_T))
     allocate(tt(nlv_T-1))
-    allocate(height(nlv_T-1,1))
+    allocate(tt_TH(nlv_T))
+    allocate(height(nlv_T-1))
     allocate(channelIndexes(nchn))
 
     difftop_min = 100000.d0
@@ -552,11 +557,25 @@ contains
         tg = col_getElem(columnTrlOnTrlLev, 1, headerIndex, 'TG')
         p0 = col_getElem(columnTrlOnTrlLev, 1, headerIndex, 'P0') * MPC_MBAR_PER_PA_R8
 
-        do levelIndex = 1, nlv_T - 1
-          tt(levelIndex) = col_getElem(columnTrlOnTrlLev, levelIndex+1, headerIndex, 'TT')
-          height(levelIndex,1) = col_getHeight(columnTrlOnTrlLev, levelIndex+1, headerIndex, 'TH')
-          pressure(levelIndex,1)= col_getPressure(columnTrlOnTrlLev, levelIndex+1, headerIndex, 'TH') * MPC_MBAR_PER_PA_R8
+        do levelIndex = 1, nlv_T
+          tt_TH(levelIndex) = col_getElem(columnTrlOnTrlLev, levelIndex, headerIndex, 'TT')
+          pressure_TH(levelIndex)= col_getPressure(columnTrlOnTrlLev, levelIndex, headerIndex, 'TH') * MPC_MBAR_PER_PA_R8
         end do
+        do levelIndex = 1, nlv_T - 1
+          height(levelIndex) = col_getHeight(columnTrlOnTrlLev, levelIndex+1, headerIndex, 'MM')
+          pressure(levelIndex)= col_getPressure(columnTrlOnTrlLev, levelIndex+1, headerIndex, 'MM') * MPC_MBAR_PER_PA_R8
+        end do
+        !to be consistent with the new vertical discretization introduced in RTTOV14 we need temperature on momentum levels => interpolation
+        tt(nlv_T - 1) = tt_TH(nlv_T)
+        do levelIndex = 1, nlv_T - 1
+          do levelIndex2 = 1,  nlv_T - 1
+            if (pressure(levelIndex) > pressure_TH(levelIndex2) .and. pressure(levelIndex) <= pressure_TH(levelIndex2+1) ) then
+              weight = log(pressure(levelIndex)/pressure_TH(levelIndex2)) / log(pressure_TH(levelIndex2+1)/pressure_TH(levelIndex2))
+              tt(levelIndex) = weight * tt_TH(levelIndex2 + 1)+ (1.d0 -weight) * tt_TH(levelIndex2)
+            end if
+          end do
+        end do
+
         qs = col_getElem(columnTrlOnTrlLev, nlv_T, headerIndex, 'HU')
 
         bodyStart   = obs_headElem_i(obsSpaceData, OBS_RLN, headerIndex)
@@ -578,7 +597,6 @@ contains
             channelIndexes(nchannels) = channelIndex
             btObsErr(channelIndex) = obs_bodyElem_r(obsSpaceData,OBS_OER,bodyIndex)
             btObs(channelIndex) = obs_bodyElem_r(obsSpaceData,OBS_VAR,bodyIndex)
-
             !  Flag check on observed BTs ***
             if (.not.liasi .and. flg_flagIsOn(obsSpaceData,bodyIndex,flg_02erroneous)) then
               rejflag(channelIndex,9) = 1
@@ -611,7 +629,7 @@ contains
           if (btCalc(channelIndex) > 350.d0) rejflag(channelIndex,9) = 1
         end do
 
-        ksurf = profiles(headerIndex) % skin % surftype
+        ksurf = profiles(headerIndex) % skin(1) % surftype
 
         !Test pour detecter l angle zenithal  manquant (-1) ou anormal
         ! (angle negatif ou superieur a 75 degres )
@@ -634,8 +652,8 @@ contains
         end if
         albedo =  tvs_surfaceParameters(headerIndex) % albedo
         ice =  tvs_surfaceParameters(headerIndex) % ice
-        ltype =  tvs_surfaceParameters(headerIndex) % ltype
-        if (ltype == 20) ksurf = 2
+        landType =  tvs_surfaceParameters(headerIndex) % landType
+        if (landType == 20) ksurf = 2
         pcnt_wat =  tvs_surfaceParameters(headerIndex) % pcnt_wat
         pcnt_reg =  tvs_surfaceParameters(headerIndex) % pcnt_reg
 
@@ -655,7 +673,7 @@ contains
 
         !  Set height fields to 'height above ground' fields
         do levelIndex = 1, nlv_T - 1
-          height(levelIndex,1) = height(levelIndex,1) - height(nlv_T-1,1)
+          height(levelIndex) = height(levelIndex) - height(nlv_T-1)
         end do
 
         ! ///// ---------------------------------------------------- /////
@@ -695,11 +713,11 @@ contains
 
         !iopt2=1 : calcul de la hauteur en hPa ptop_mb et du ntop_mb correspondant
         call cloud_height(ptop_mb, ntop_mb, btObs, cldflag, tt, &
-             height(:,1), p0, pressure(:,1), ichref, lev_start, iopt2)
+             height, p0, pressure, ichref, lev_start, iopt2)
 
         !iopt1=2 : calcul de la hauteur em metres ptop_eq et du ntop_eq correspondant
         call cloud_height(ptop_eq, ntop_eq, btObs, cldflag, tt, &
-             height(:,1), p0, pressure(:,1), ichref, lev_start, iopt1)
+             height, p0, pressure, ichref, lev_start, iopt1)
 
         if (liasi) then
           ! appel de RTTOV pour calculer les radiances des 3 canaux IR (3b, 4 et 5) de AVHRR 3
@@ -736,7 +754,7 @@ contains
             end if
 
             call cloud_height (ptop_eq_avhrr(classIndex),ntop_eq_avhrr(classIndex), btObs_avhrr(:,classIndex),cldflag_avhrr(classIndex),tt, &
-                 height(:,1),p0,pressure,ichref_avhrr(classIndex),lev_start_avhrr(classIndex),iopt1)
+                 height,p0,pressure,ichref_avhrr(classIndex),lev_start_avhrr(classIndex),iopt1)
           end do
 
         end if
@@ -744,12 +762,12 @@ contains
         !  -- Clear/cloudy profile detection using the garand & nadon algorithm
 
         call garand1998nadon(cldflag, btObs, tg, tt, &
-             height(:,1), ptop_eq, ntop_eq, ichref)
+             height, ptop_eq, ntop_eq, ichref)
 
         if (liasi) then
           do classIndex=1,nClassAVHRR
             call garand1998nadon(cldflag_avhrr(classIndex), btObs_avhrr(:,classIndex), tg, tt, &
-                 height(:,1), ptop_eq_avhrr(classIndex), ntop_eq_avhrr(classIndex), ichref_avhrr(classIndex))
+                 height, ptop_eq_avhrr(classIndex), ntop_eq_avhrr(classIndex), ichref_avhrr(classIndex))
           end do
         end if
 
@@ -898,14 +916,14 @@ contains
         end do
         !here the case for which one of the channelindex is -1 is treated in cloud_top
         call cloud_top(ptop_bt, ptop_rd, ntop_bt, ntop_rd, &
-             btObs, tt, height(:,1), rcal_clr, p0, radObs, cloudyRadiance, pressure(:,1), &
+             btObs, tt, height, rcal_clr, p0, radObs, cloudyRadiance, pressure, &
              cldflag, lev_start, iopt2, ihgt, ilist_he, rejflag_opt=rejflag,ichref_opt=ichref)
 
         if (liasi) then
           lev_start_avhrr(:) = 0
           do classIndex = 1, nClassAVHRR
             call cloud_top(ptop_bt_avhrr(:,classIndex), ptop_rd_avhrr(:,classIndex), ntop_bt_avhrr(:,classIndex), ntop_rd_avhrr(:,classIndex), &
-                 btObs_avhrr(:,classIndex), tt, height(:,1), rcal_clr_avhrr, p0, radObs_avhrr(:,classIndex), cloudyRadiance_avhrr,pressure(:,1), &
+                 btObs_avhrr(:,classIndex), tt, height, rcal_clr_avhrr, p0, radObs_avhrr(:,classIndex), cloudyRadiance_avhrr,pressure, &
                  cldflag_avhrr(classIndex), lev_start_avhrr(classIndex), iopt2, ihgt, ilist_avhrr)
           end do
         end if
@@ -947,13 +965,14 @@ contains
         end if
         !  Cloud top based on co2 slicing
 
-        co2min = minloc( abs( pressure(:,1) - pco2min ) )
-        co2max = minloc( abs( pressure(:,1) - pco2max ) )
+
+        co2min = minloc( abs( pressure(:) - pco2min ) )
+        co2max = minloc( abs( pressure(:) - pco2max ) )
 
         lev_start = max( min(lev_start,co2max(1)), co2min(1) )
 
         call co2_slicing(ptop_co2, ntop_co2, fcloud_co2, &
-             rcal_clr, cloudyRadiance, radObs, p0, pressure(:,1), cldflag, rejflag, &
+             rcal_clr, cloudyRadiance, radObs, p0, pressure, cldflag, rejflag, &
              lev_start, ichref, ilist_co2, ilist_co2_pair)
 
         !  -- Find consensus cloud top and fraction
@@ -979,7 +998,7 @@ contains
               end if
             end if
           end do
-          if ( iloc(2) /= -1 .and. iloc(3) /= -1) then 
+          if ( iloc(2) /= -1 .and. iloc(3) /= -1) then
             ! on se limite aux cas 'surs' ou les deux hauteurs effectives sont > a Pco2
             ! et ou un accord raisonnable existe entre les deux hauteurs effectives
             etopNew = 0.5d0 * (minpavhrr(2) + minpavhrr(3))
@@ -992,7 +1011,7 @@ contains
               cfracTest  = .true.
               ptopTest   = .true.
               cldFlagOk = cldflag_avhrr(iloc(2)) /= -1 .and. cldflag_avhrr(iloc(3)) /= -1
-            end if 
+            end if
             if ( cfracTest                               .and. &
                  ptopTest                                .and. &
                  iloc(2) == iloc(3)                      .and. &
@@ -1000,7 +1019,7 @@ contains
                  minpavhrr(3) < etop                     .and. &
                  abs(minpavhrr(2)- minpavhrr(3)) < 25.d0 .and. &
                  cldFlagOk) then
-              
+
               if (cldflag == 1) then
                 if (utl_isEqual(ecf,0.d0)) then
                   ! cas predetermine nuageux mais ramene a clair
@@ -1016,14 +1035,15 @@ contains
                 cldflag = 1
                 etop = etopNew
                 ecf = ecfNew
+
               end if
-              
             end if
           end if
         end if
 
         !  -- Find minimum level of sensitivity for channel assimilation not sensible to clouds
-        call min_pres_new (maxwf, minp, pmin, dtaudp1, p0, transm(:,2:nlv_T), pressure(:,1), cldflag, modelTopIndex)
+        call min_pres_new (maxwf, minp, pmin, dtaudp1, p0, transm(:,2:nlv_T), pressure, cldflag, modelTopIndex)
+
         !  -- ASSIMILATION OF OBSERVATIONS WHEN CLOUDY PROFILES
 
         ! *** Test # 3 ***
@@ -1190,7 +1210,9 @@ contains
     deallocate(channelIndexes)
     deallocate(height)
     deallocate(tt)
+    deallocate(tt_TH)
     deallocate(pressure)
+    deallocate(pressure_TH)
     deallocate(maxwf)
     if (liasi) deallocate(cloudyRadiance_avhrr)
     deallocate(fate)
@@ -2491,15 +2513,14 @@ contains
 
     ! Locals:
     type (rttov_profile), pointer :: profiles(:)
-    type (rttov_chanprof)  :: chanprof(3)
-    logical :: calcemis  (3)
+    type (rttov_chanprof),pointer :: chanprof(:)
     integer :: list_sensor (3), errorStatus, allocStatus
     integer, save :: idiasi_old=-1
     integer :: ich
     integer :: ichan_avhrr (NIR)
-    type (rttov_transmission)  :: transmission
-    type (rttov_radiance)      :: radiancedata_d
-    type (rttov_emissivity)    :: emissivity(3)
+    type (rttov_transmission) :: transmission
+    type (rttov_radiance)     :: radiancedata_d
+    type (rttov_emis_refl),pointer :: emissivity(:)
     integer :: nchannels
     integer :: nlevels, iptobs(1)
 
@@ -2537,8 +2558,23 @@ contains
 
     nchannels = NIR
 
-    calcemis(:) = .false.
-    emissivity(1:3) % emis_in = surfem1_avhrr(1:3)
+    call rttov_alloc_direct(         &
+         allocStatus,                &
+         alloc=.true.,               &
+         nprofiles=1,                & ! (not used)
+         nchanprof=nchannels,        &
+         nlevels=nlevels,            &
+         nsurfaces=1,                &
+         opts=tvs_opts(1),           &
+         coefs=coefs_avhrr,          &
+         transmission=transmission,  &
+         radiance=radiancedata_d,    &
+         emis_refl=emissivity,       &
+         chanprof=chanprof,          &
+         init=.true.)
+    if (allocStatus /= 0) call rti_abort('tovs_rttov_avhrr_for_IASI: memory allocation error in rttov_alloc_direct')
+    emissivity(1) % calc_emis(1:3) = .false.
+    emissivity(1) % emis_in(1:3) = surfem1_avhrr(1:3)
     ! Build the list of channels/profiles indices
 
     do  ich = 1, nchannels
@@ -2546,30 +2582,15 @@ contains
       chanprof(ich) % chan = ich
     end do
 
-    call rttov_alloc_direct(         &
-         allocStatus,                &
-         asw=1,                      &
-         nprofiles=1,                & ! (not used)
-         nchanprof=nchannels,        &
-         nlevels=nlevels,            &
-         opts=tvs_opts(1),           &
-         coefs=coefs_avhrr,          &
-         transmission=transmission,  &
-         radiance=radiancedata_d,    &
-         init=.true.)
-
-    if (allocStatus /= 0) call rti_abort('tovs_rttov_avhrr_for_IASI: memory allocation error in rttov_alloc_direct')
-
-    call rttov_direct(            &
-         errorStatus,             & ! out
-         chanprof,                & ! in
-         tvs_opts(1),             & ! in
-         profiles(iptobs(:)),     & ! in
-         coefs_avhrr,             & ! in
-         transmission,            & ! inout
-         radiancedata_d,          & ! out
-         calcemis=calcemis,       & ! in
-         emissivity=emissivity)     ! inout
+    call rttov_direct(         &
+         errorStatus,          & ! out
+         tvs_opts(1),          & ! in
+         coefs_avhrr,          & ! in
+         chanprof,             & ! in
+         profiles(iptobs(:)),  & ! in
+         emissivity,           &
+         transmission,         & ! inout
+         radiancedata_d  )      ! inout
 
     if (errorStatus /= 0) call rti_abort('tovs_rttov_avhrr_for_IASI: fatal error in rttov_direct')
 
@@ -2577,19 +2598,22 @@ contains
     avhrr_bgck(headerIndex) % tbclearcalc(NVIS+1:NVIS+NIR)  = radiancedata_d % bt(1:NIR)
     allocate(avhrr_bgck(headerIndex) % radovcalc(nlevels-1,NVIS+1:NVIS+NIR))
     avhrr_bgck(headerIndex) % radovcalc(1:nlevels-1,NVIS+1:NVIS+NIR) = radiancedata_d % overcast(1:nlevels-1,1:NIR)
-    avhrr_bgck(headerIndex) % emiss(NVIS+1:NVIS+NIR) = emissivity(1:NIR) % emis_out
+    avhrr_bgck(headerIndex) % emiss(NVIS+1:NVIS+NIR) = emissivity(1) % emis_out(1:NIR)
     avhrr_bgck(headerIndex) % transmsurf(NVIS+1:NVIS+NIR) = transmission % tau_total(1:NIR)
 
     call rttov_alloc_direct(         &
          allocStatus,                &
-         asw=0,                      &
+         alloc=.false.,              &
          nprofiles=1,                & ! (not used)
          nchanprof=nchannels,        &
          nlevels=nlevels,            &
+         nsurfaces=1,                &
          opts=tvs_opts(1),           &
          coefs=coefs_avhrr,          &
          transmission=transmission,  &
-         radiance=radiancedata_d )
+         radiance=radiancedata_d,    &
+         emis_refl=emissivity,       &
+         chanprof=chanprof            )
 
     if (allocStatus /= 0) call rti_abort('tovs_rttov_avhrr_for_IASI: memory deallocation error in rttov_alloc_direct')
 

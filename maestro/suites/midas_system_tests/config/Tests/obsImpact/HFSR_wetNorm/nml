@@ -5,7 +5,7 @@
 /
  &NAMBEN
    NTRUNC  = 108,
-   NENS = 12 
+   NENS = 12
    SCALEFACTOR=3*0.00D0,0.10D0,0.10D0,0.20D0,0.30D0,0.45D0,0.60D0,0.70D0,0.80D0,0.90D0,100*1.0D0
    advectFactorFSOFcst = 100*0.75
    huMinValue = 1.0D-7
@@ -88,7 +88,7 @@
    SLANTPATH_RO_NL   = .TRUE.,
    calcHeightPressIncrOnColumn=.TRUE.,
 /
- &NAMTOV   
+ &NAMTOV
    CSATID(1)        = 'AQUA',
    CINSTRUMENTID(1) = 'AIRS',
    CSATID(2)        = 'METOP-2',
@@ -257,4 +257,3 @@
   itemInsertList(3)=11003
   itemInsertList(4)=11004
 /
-

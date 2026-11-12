@@ -94,7 +94,6 @@
    CINSTRUMENTID(19) = 'CRIS',
    LDBGTOV    = .FALSE.,
    CRTMODL    = 'RTTOV',
-   regLimitExtrap=.false.
 /
  &NAMOER
   NEW_OER_SW=.true.

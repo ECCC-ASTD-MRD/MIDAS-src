@@ -160,7 +160,6 @@
    CINSTRUMENTID(42) = 'IASI',
    LDBGTOV    = .FALSE.,
    CRTMODL    = 'RTTOV',
-   regLimitExtrap = .true.
 /
  &NAMCODTYP
    cnames(1)='crisfsr',

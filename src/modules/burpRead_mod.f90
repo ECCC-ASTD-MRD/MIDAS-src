@@ -5633,7 +5633,7 @@ contains
     integer                     :: btClearMrqElementID
     real, parameter             :: val_option = MPC_missingValue_R4
     logical                     :: isDerialt
-    logical                     :: isInstrumUsingCLW, isInstrumUsingHydrometeors
+    logical                     :: isInstrumUsingCLW, isInstrumHydro
     logical                     :: beSilent
     integer                     :: nElem, elemIndex, burpIndex
 
@@ -5774,13 +5774,13 @@ contains
           instrumName = codtyp_get_name(idatyp)
           instrumID = tvs_getInstrumentId(instrumName)
           isInstrumUsingCLW = tvs_isInstrumUsingCLW(tvs_getInstrumentId(instrumName))
-          isInstrumUsingHydrometeors = tvs_isInstrumUsingHydrometeors(tvs_getInstrumentId(instrumName))
+          isInstrumHydro = tvs_isInstrumHydro(tvs_getInstrumentId(instrumName))
           if (instrumID /= previousInstrumID) then
             write(*,*) 'brpr_addElementsToBurp: for report count =', count, &
               ', instrumentName=', instrumName, &
               ', instrumentId =', instrumID, &
               ', isInstrumUsingCLW =', isInstrumUsingCLW, &
-              ', isInstrumUsingHydrometeors =', isInstrumUsingHydrometeors
+              ', isInstrumHydro =', isInstrumHydro
             previousInstrumID = instrumID
           end if
         end if

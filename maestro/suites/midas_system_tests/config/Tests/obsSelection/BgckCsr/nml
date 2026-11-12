@@ -50,7 +50,6 @@
    CINSTRUMENTID(9) = 'ABI',
    LDBGTOV    = .FALSE.,
    CRTMODL    = 'RTTOV',
-   regLimitExtrap = .false.
 /
  &NAMCODTYP
 /

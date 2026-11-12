@@ -195,10 +195,10 @@
    channelsUsingClw(1,1:5) = 1,2,3,4,5
    instrumentNamesUsingCLW(2) = 'atms'
    channelsUsingClw(2,1:5) = 1,2,3,5,6
-   instrumentNamesUsingHydrometeors(1) = 'mhs'
-   channelsUsingHydrometeors(1,1:5)=1,2,3,4,5
+   instrumentNamesHydro(1) = 'mhs'
+   channelsHydro(1,1:5)=1,2,3,4,5
    mwInstrumUsingCLW_tl = .true.
-   mwInstrumUsingHydrometeors_tl = .true.
+   mwInstrumHydro_tl = .true.
    cloudScaleFactor = 0.5D0
    mwAllskyAssim = .true.
    userDefinedDoAzimuthCorrection = .true.
