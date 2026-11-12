@@ -4408,6 +4408,7 @@ contains
     CHARACTER(len=4)  :: CNOMV
     CHARACTER(len=4)  :: CNOMVAR(sfcoa_ITEMS)
 
+    ISTAT = 1
     CNOMVAR = (/ 'UU', 'VV', 'GZ', 'TT', 'ES' /)
     CTYPV   = 'A'
     CGRTYP  = 'G'
