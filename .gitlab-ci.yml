@@ -30,7 +30,6 @@ midas_build:
   only:
     - main
     - v_4.1
-    - rttov14
     - tags
   tags:
     - ${RUNNER_TAG}
@@ -63,7 +62,6 @@ monitor_tests:
    only:
      - main
      - v_4.1
-     - rttov14
      - tags
    tags:
      - ${RUNNER_TAG}
@@ -132,7 +130,6 @@ midas_tests:
    only:
      - main
      - v_4.1
-     - rttov14
      - tags
    tags:
      - ${RUNNER_TAG}
@@ -148,7 +145,6 @@ findTrials_tests:
    only:
      - main
      - v_4.1
-     - rttov14
      - tags
    tags:
      - ${RUNNER_TAG}
@@ -164,7 +160,6 @@ topoFinder_tests:
    only:
      - main
      - v_4.1
-     - rttov14
      - tags
    tags:
      - ${RUNNER_TAG}
@@ -180,7 +175,6 @@ isFileInList_tests:
    only:
      - main
      - v_4.1
-     - rttov14
      - tags
    tags:
      - ${RUNNER_TAG}
@@ -201,7 +195,6 @@ timingTool_tests:
     only:
       - main
       - v_4.1
-      - rttov14
       - tags
     tags:
       - ${RUNNER_TAG}
@@ -218,7 +211,6 @@ clean_midas_abs:
    only:
      - main
      - v_4.1
-     - rttov14
      - tags
    tags:
      - ${RUNNER_TAG}
@@ -239,7 +231,6 @@ doc_sphinx:
    only:
      - main
      - v_4.1
-     - rttov14
      - tags
    tags:
      - ${RUNNER_TAG}
