@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Added
 
- * (Nothing yet)
+ * Include the variable maxNumLocalGridptsSearch in the analysisErrorOI module namelist (#1226 and !1156)
 
 ### Changed
 

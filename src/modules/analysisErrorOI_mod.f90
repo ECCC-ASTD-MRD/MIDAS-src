@@ -39,7 +39,7 @@ module analysisErrorOI_mod
    integer, pointer :: procIndex(:)
   end type struct_neighborhood
 
-  integer, parameter :: maxNumLocalGridptsSearch = 1500
+  integer :: maxNumLocalGridptsSearch ! size of vectors to hold results returned by kdTree2
 
 contains
 
@@ -79,22 +79,22 @@ contains
     real(8), allocatable :: Lcorr(:,:)
 
     ! namelist variables:
-    real(8)           :: maxAnalysisErrorStdDev ! maximum limit imposed on analysis error stddev
-    logical           :: propagateAnalysisError ! choose to propagate analysis error
-    logical           :: propagateDSLO          ! choose to propagate Days Since Last Obs field
-    real(8)           :: errorGrowth            ! seaice: fraction of ice per hour, SST: estimated growth
-    character(len=12) :: analysisEtiket         ! analysis field etiket in a standard file
-    character(len=12) :: anlErrorStdEtiket      ! analysis error standard deviation field etiket in the input/output standard files
-    character(len=12) :: trlErrorStdEtiket      ! background error standard deviation field etiket in the input/output standard files
-    integer           :: hoursSinceLastAnalysis ! number of hours since the last analysis
-    logical           :: saveTrlStdField        ! choose to save trial standard deviation field
-    character(len=2)  :: inputTypeVar           ! typvar of the analysis error field in the input file
-    character(len=2)  :: outputTypeVar          ! typvar of the analysis error field for the output file
-    real(8)           :: multFactorLcorr        ! multiplication scaling factor to increase the correlation length scale field
+    real(8)           :: maxAnalysisErrorStdDev   ! maximum limit imposed on analysis error stddev
+    logical           :: propagateAnalysisError   ! choose to propagate analysis error
+    logical           :: propagateDSLO            ! choose to propagate Days Since Last Obs field
+    real(8)           :: errorGrowth              ! seaice: fraction of ice per hour, SST: estimated growth
+    character(len=12) :: analysisEtiket           ! analysis field etiket in a standard file
+    character(len=12) :: anlErrorStdEtiket        ! analysis error standard deviation field etiket in the input/output standard files
+    character(len=12) :: trlErrorStdEtiket        ! background error standard deviation field etiket in the input/output standard files
+    integer           :: hoursSinceLastAnalysis   ! number of hours since the last analysis
+    logical           :: saveTrlStdField          ! choose to save trial standard deviation field
+    character(len=2)  :: inputTypeVar             ! typvar of the analysis error field in the input file
+    character(len=2)  :: outputTypeVar            ! typvar of the analysis error field for the output file
+    real(8)           :: multFactorLcorr          ! multiplication scaling factor to increase the correlation length scale field
     namelist /namaer/ maxAnalysisErrorStdDev, propagateAnalysisError, propagateDSLO, &
                       errorGrowth, analysisEtiket, anlErrorStdEtiket, trlErrorStdEtiket, &
                       hoursSinceLastAnalysis, saveTrlStdField, inputTypeVar, outputTypeVar, &
-                      multFactorLcorr
+                      multFactorLcorr, maxNumLocalGridptsSearch
 
     write(*,*) '**********************************************************'
     write(*,*) '** aer_analysisError: Calculate analysis-error variance **'
@@ -113,6 +113,7 @@ contains
     inputTypeVar = 'P@'
     outputTypeVar = 'A@'
     multFactorLcorr = 1.0d0
+    maxNumLocalGridptsSearch = 6000
 
     ! read the namelist
     if (.not. utl_isNamelistPresent('namaer','./flnml')) then
