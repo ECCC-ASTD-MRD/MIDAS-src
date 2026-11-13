@@ -169,7 +169,6 @@ module tovs_mod
   ! Private module parameters
   integer, parameter :: kslon=2160, kslat=1080 ! CERES file dimension in grid points
   integer, parameter :: maxsize = 100 ! Max number of instruments
-  integer, parameter :: tvs_nlevels = 101  ! Maximum No. of RTTOV pressure levels including 'rttov top' at 0.005 hPa
   integer, parameter :: atmsTtChanNum(15) = (/  1,  2,  3,  4,  5,  6, 7, 8, 9, 10, &
                                                11, 12, 13, 14, 15 /)                  ! ATMS temperature channel numbers
   integer, parameter :: atmsHuChanNum(7)  = (/ 16, 17, 18, 19, 20, 21, 22 /)          ! ATMS humidity channel numbers
