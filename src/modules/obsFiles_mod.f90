@@ -715,7 +715,7 @@ contains
     numEntries = numEntries + 1
     arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obsgl_rcm'         ,family='GL')
     numEntries = numEntries + 1
-    arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obsos_insitu'      ,family='OS') ! All In-situ SST for G6
+    arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obsos_insitu'      ,family='OS') ! All In-situ SST
     numEntries = numEntries + 1
     arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obsos_avhrr'       ,family='OS') ! AVHRR SST
     numEntries = numEntries + 1
@@ -772,6 +772,20 @@ contains
     arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obsgl_icesat'      ,family='GL') ! Sea ice thickness
     numEntries = numEntries + 1
     arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obsgl_amsr3'       ,family='GL') ! Sea ice thickness
+    numEntries = numEntries + 1
+    arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obssst_insitu'     ,family='OS') ! G6 All In-situ SST
+    numEntries = numEntries + 1
+    arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obssst_avhrr'      ,family='OS') ! G6 AVHRR SST
+    numEntries = numEntries + 1
+    arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obssst_amsr2'      ,family='OS') ! G6 AMSR2 SST
+    numEntries = numEntries + 1
+    arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obssst_amsr3'      ,family='OS') ! G6 AMSR3 SST
+    numEntries = numEntries + 1
+    arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obssst_viirs'      ,family='OS') ! G6 VIIRS SST
+    numEntries = numEntries + 1
+    arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obssst_pseudo'     ,family='OS') ! G6 Pseudo foundation SST
+    numEntries = numEntries + 1
+    arrayFilenameFamily(numEntries)= struct_obsFilenameFamily(basename='obssst_slstr'      ,family='OS') ! G6 SLSTR SST
 
     appendFilenameFamily(:)  = struct_obsFilenameFamily(basename='',family='')
     numToAppend = 0
