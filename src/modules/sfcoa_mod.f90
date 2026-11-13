@@ -1,8 +1,6 @@
 !COMDECK BRPPARM
 !
 module sfcoa_brpparameters
-  use sfcoa_maxParm_mod
-
   implicit none
 
   save
