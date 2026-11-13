@@ -83,7 +83,6 @@
    CINSTRUMENTID(21) = 'SSMIS',
    LDBGTOV    = .FALSE.,
    CRTMODL    = 'RTTOV',
-   regLimitExtrap=.false.
 /
  &NAMCODTYP
 /

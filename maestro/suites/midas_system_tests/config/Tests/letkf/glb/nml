@@ -176,7 +176,6 @@
    CINSTRUMENTID(46) = 'MWHS2',
    LDBGTOV    = .FALSE.,
    CRTMODL    = 'RTTOV',
-   regLimitExtrap = .true.
 /
  &NAMCODTYP
    cnames(1)='crisfsr',

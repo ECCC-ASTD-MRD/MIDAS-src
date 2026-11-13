@@ -20,7 +20,7 @@ if [[ -z "${GITLAB_CI}" ]]; then
     if [[ "${TRUE_HOST}" = ppp5 || "${TRUE_HOST}" = ppp6 || "${TRUE_HOST}" = robert || "${TRUE_HOST}" = underhill ]]; then
         export MAKE_LINKS_MACHINE_LIST="ppp6 ppp5:ppp6 robert:ppp6 underhill:ppp5"
     elif [ "${TRUE_HOST}" = ppp7 -o "${TRUE_HOST}" = ppp8 -o "${TRUE_HOST}" = moira -o "${TRUE_HOST}" = conrad ]; then
-        export MAKE_LINKS_MACHINE_LIST="ppp8 ppp7:ppp8 conrad:ppp8 moira:ppp7"
+        export MAKE_LINKS_MACHINE_LIST="ppp7 ppp8:ppp7 conrad:ppp8 moira:ppp7"
     fi
 fi
 

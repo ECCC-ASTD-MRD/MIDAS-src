@@ -44,7 +44,6 @@
    CINSTRUMENTID(3) = 'IASI',
    LDBGTOV    = .FALSE.,
    CRTMODL    = 'RTTOV',
-   regLimitExtrap=.false.
    userDefinedDoAzimuthCorrection = .true.
 /
  &NAMCODTYP

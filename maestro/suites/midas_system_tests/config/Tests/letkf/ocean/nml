@@ -25,7 +25,7 @@
  &NAMWRITEDIAG
    lWriteDiagSql   = .true.
    onlyAssimObs    = .true.
-/ 
+/
  &namTime
   dstepobs      =  3.0d0
   dstepobsinc   =  3.0d0

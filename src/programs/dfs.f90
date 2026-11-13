@@ -335,7 +335,7 @@ program midas_dfs
   call tvs_allocateSurfaceParameters ()
 
   ! Compute HBHt, dfs and perform channel selection
-  call diagDFS(columnTrlOnAnlIncLev, obsSpaceData)
+  call diagDFS(lonList, latList, satZenList, dayList, timeList)
 
   ! Deallocate memory related to B matrices
   call bmat_finalize()
@@ -474,15 +474,18 @@ contains
   !--------------------------------------------------------------------------
   ! diagDFS
   !--------------------------------------------------------------------------
-  subroutine diagDFS(columnTrlOnAnlIncLev, obsSpaceData)
+  subroutine diagDFS(longitudes, latitudes, satZens, dates, times)
     !
     !:Purpose: Main DFS computation
     !
     implicit none
 
     ! Arguments:
-    type(struct_obs),        intent(inout) :: obsSpaceData         ! Observation-related data
-    type(struct_columnData), intent(inout) :: columnTrlOnAnlIncLev ! Background columns interpolated to anl levels and obs horiz locations
+    real(8), intent(in) :: longitudes(nObsMax) ! list of latitudes to consider for dfs computations           
+    real(8), intent(in) :: latitudes(nObsMax)  ! list of longitudes to consider for dfs computations    
+    real(8), intent(in) :: satZens(nObsMax)    ! list of satellite zenith angles to consider for dfs computations    
+    integer, intent(in) :: dates(nObsMax)      ! list of dates (yyyymmdd) to consider for dfs computations    
+    integer, intent(in) :: times(nObsMax)      ! list of times (hhmm) to consider for dfs computations    
 
     ! Locals:
     type(struct_columnData) :: columnAnlInc
@@ -496,7 +499,7 @@ contains
     real(8), allocatable :: stdDevList(:,:), stdDevListMpi(:,:,:)
     real(8), allocatable :: HBHtMatrix(:,:), Rsub(:,:), dfsIncremental(:)
     real(8), allocatable :: HBHtMatrixForOutput(:,:,:), dfsIncrementalForOutput(:,:)
-    integer, allocatable :: order(:),orderForOutput(:,:)
+    integer, allocatable :: order(:), orderForOutput(:,:)
     real(8) :: dfs
     real(8), allocatable :: dfsForOutput(:)
     logical :: llok
@@ -571,19 +574,19 @@ contains
     HEADER1: do
       headerIndex = obs_getHeaderIndex(obsSpaceData)
       if (headerIndex < 0) exit HEADER1
-      if (.not. isSelected(headerIndex)) cycle HEADER1
+      if (.not. isSelected(headerIndex, longitudes, latitudes, satZens, dates, times) ) cycle HEADER1
       bodyIndexBeg = obs_headElem_i(obsSpaceData, OBS_RLN, headerIndex)
       bodyIndexEnd = obs_headElem_i(obsSpaceData, OBS_NLV, headerIndex) + bodyIndexBeg - 1
       countChannel = 0
-      BODY1:do bodyIndex1 = bodyIndexBeg, bodyIndexEnd
-        llok = (obs_bodyElem_i(obsSpaceData, OBS_ASS, bodyIndex1) == obs_assimilated)
-        if (llok) then
-          call tvs_getChannelNumIndexFromPPP(obsSpaceData, headerIndex, bodyIndex1, &
-              channelNumber1, channelIndex1)
-          if (utl_findloc(vCoordList(1:nLevelsDfs), channelNumber1) > 0) then
-            countChannel = countChannel + 1
-          end if
-        end if
+      BODY1: do bodyIndex1 = bodyIndexBeg, bodyIndexEnd
+         llok = (obs_bodyElem_i(obsSpaceData, OBS_ASS, bodyIndex1) == obs_assimilated)
+         if (llok) then
+            call tvs_getChannelNumIndexFromPPP(obsSpaceData, headerIndex, bodyIndex1, &
+                 channelNumber1, channelIndex1)
+            if (utl_findloc(vCoordList(1:nLevelsDfs), channelNumber1) > 0) then
+               countChannel = countChannel + 1
+            end if
+         end if
       end do BODY1
       if (countChannel == nLevelsDfs) then
         write(*,*) 'found one observation with all requested ', nlevelsDfs, 'levels/channels available ', headerIndex
@@ -1138,7 +1141,7 @@ contains
   !--------------------------------------------------------------------------
   ! isSelected
   !--------------------------------------------------------------------------
-  function isSelected(headerIndex) result(selected)
+  function isSelected(headerIndex, longitudes, latitudes, satZens, dates, times) result(selected)
     !
     !:Purpose: is the observation in the list of specifically selected observations ?
     !          if empty list it is always
@@ -1146,7 +1149,13 @@ contains
     implicit none
 
     ! Arguments
-    integer, intent(in) :: headerIndex ! Position in the header of obsSpaceData
+    integer, intent(in) :: headerIndex         ! Position in the header of obsSpaceData
+    real(8), intent(in) :: longitudes(nObsMax) ! list of latitudes to consider for dfs computations           
+    real(8), intent(in) :: latitudes(nObsMax)  ! list of longitudes to consider for dfs computations    
+    real(8), intent(in) :: satZens(nObsMax)    ! list of satellite zenith angles to consider for dfs computations    
+    integer, intent(in) :: dates(nObsMax)      ! list of dates (yyyymmdd) to consider for dfs computations    
+    integer, intent(in) :: times(nObsMax)      ! list of times (hhmm) to consider for dfs computations 
+   
     !Result
     logical             :: selected
 
@@ -1155,21 +1164,17 @@ contains
     real(8)            :: latitude(1), longitude(1), satelliteZenithAngle
     integer            :: date, hour
     real(8), parameter :: epsilon=0.01d0
-    integer, parameter :: boxSize=7
     integer            :: definedConditions, satisfiedConditions
-    integer            :: latIndex(1), lonIndex(1), observationIndex(1)
     real(8)            :: lowResWaterFraction(1), highResWaterFraction
 
-    latitude(1) = obs_headElem_r(obsSpaceData,OBS_LAT,headerIndex) * MPC_DEGREES_PER_RADIAN_R8
-    longitude(1) = obs_headElem_r(obsSpaceData,OBS_LON,headerIndex) * MPC_DEGREES_PER_RADIAN_R8
-    observationIndex(1)=headerIndex
-    call tvs_interp_sfc (latIndex, lonIndex, 1, latitude, longitude, observationIndex, skipAlbedo_opt= .true.)
+    latitude = obs_headElem_r(obsSpaceData,OBS_LAT,headerIndex) * MPC_DEGREES_PER_RADIAN_R8
+    longitude = obs_headElem_r(obsSpaceData,OBS_LON,headerIndex) * MPC_DEGREES_PER_RADIAN_R8
+    call tvs_interp_sfc (obsSpaceData, [headerIndex], skipAlbedo_opt= .true.)
 
     highResWaterFraction = tvs_surfaceParameters(headerIndex) % pcnt_wat
 
     ! Find the regional water fraction (here in a 15x15 pixel box centered on profile)
-
-    call tvs_pcnt_box (lowResWaterFraction, 1 ,latIndex,lonIndex, boxSize)
+    lowResWaterFraction = tvs_surfaceParameters(headerIndex) % pcnt_reg
 
     waterFractionTest : if (highResWaterFraction < highResWaterFractionThreshold .or. lowResWaterFraction(1) < lowResWaterFractionThreshold) then
       selected= .false.
@@ -1185,38 +1190,38 @@ contains
           definedConditions = 0
           satisfiedConditions = 0
 
-          if (.not. utl_isEqual(latList(obsindex),MPC_missingValue_R8) ) then
+          if (.not. utl_isEqual(latitudes(obsindex),MPC_missingValue_R8) ) then
             definedConditions =  definedConditions + 1
 
-            if (abs(latList(obsIndex)-latitude(1)) < epsilon) &
+            if (abs(latitudes(obsIndex)-latitude(1)) < epsilon) &
                 satisfiedConditions = satisfiedConditions + 1
           end if
 
-          if (.not. utl_isEqual(lonList(obsindex),MPC_missingValue_R8) ) then
+          if (.not. utl_isEqual(longitudes(obsindex),MPC_missingValue_R8) ) then
             definedConditions =  definedConditions + 1
 
-            if (abs(lonList(obsIndex)-longitude(1)) < epsilon) &
+            if (abs(longitudes(obsIndex)-longitude(1)) < epsilon) &
                 satisfiedConditions = satisfiedConditions + 1
           end if
 
-          if (.not. utl_isEqual(satZenList(obsindex),MPC_missingValue_R8) ) then
+          if (.not. utl_isEqual(satZens(obsindex),MPC_missingValue_R8) ) then
             definedConditions =  definedConditions + 1
 
-            if (abs(satZenList(obsIndex)-satelliteZenithAngle) < epsilon) &
+            if (abs(satZens(obsIndex)-satelliteZenithAngle) < epsilon) &
                 satisfiedConditions = satisfiedConditions + 1
           end if
 
-          if (dayList(obsindex) /= MPC_missingValue_INT) then
+          if (dates(obsindex) /= MPC_missingValue_INT) then
             definedConditions =  definedConditions + 1
 
-            if (dayList(obsIndex) == date) &
+            if (dates(obsIndex) == date) &
                 satisfiedConditions = satisfiedConditions + 1
           end if
 
-          if (timeList(obsindex) /= MPC_missingValue_INT) then
-            definedConditions =  definedConditions + 1
-            if (timeList(obsIndex) == hour) &
-                satisfiedConditions = satisfiedConditions + 1
+          if (times(obsindex) /= MPC_missingValue_INT) then
+             definedConditions =  definedConditions + 1
+             if (times(obsIndex) == hour) &
+                  satisfiedConditions = satisfiedConditions + 1
           end if
 
           if (satisfiedConditions > 0 .and. definedConditions == satisfiedConditions) then
