@@ -21208,7 +21208,7 @@ contains
 
     !_____READ COORDINATE TABLES, RESIDUALS
     allocate(INMAJR(NSMAJ*512))
-    allocate(INMINR(3,3,NSMIN*512/9))
+    allocate(INMINR(3,3,NSMIN*512))
 
     CALL READDA(IURESD,INMAJR,NSMAJ,ISMAJ)
     CALL CHECDA(IURESD)                    ! MAJOR NODES
@@ -21310,7 +21310,7 @@ contains
     ENDIF
 
     allocate(ICOORD(NSCOO*512))
-    allocate(IRESID(12,NSRES*512/12))
+    allocate(IRESID(12,NSRES*512))
 
     ICOORD(1) = 99999
     CALL READDA(IURESD,ICOORD,NSCOO,ISCOO)
