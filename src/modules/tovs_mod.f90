@@ -3382,6 +3382,11 @@ contains
   !  tvs_initMWAtlasEmissivity
   !--------------------------------------------------------------------------
   subroutine tvs_initMWAtlasEmissivity()
+    !
+    ! :Purpose: Initialize the microwave (MW) surface emissivity atlas
+    !           (e.g., TELSEM2 or CNRM) for all configured MW sensors
+    !           using RTTOV's rttov_setup_emis_atlas procedure.
+    !
     implicit none
 
     ! Locals:
@@ -3417,6 +3422,11 @@ contains
   !  tvs_initIRAtlasEmissivity
   !--------------------------------------------------------------------------
   subroutine tvs_initIRAtlasEmissivity()
+    !
+    ! :Purpose: Initialize the infrared (IR) surface emissivity climatology
+    !           atlas (CAMEL atlas) for all configured IR sensors
+    !           using RTTOV's rttov_setup_emis_atlas procedure.
+    !
     implicit none
 
     ! Locals:
@@ -3451,6 +3461,10 @@ contains
   !  tvs_getMWemissivityFromAtlas
   !--------------------------------------------------------------------------
   subroutine tvs_getMWemissivityFromAtlas(updatedEmissivity, sensorIndex, chanprof, headerIndex)
+    !
+    ! :Purpose: Retrieve microwave surface emissivity values from the
+    !           initialized MW atlas for a given sensor and set of channels/profiles.
+    !
     implicit none
 
     ! Arguments:
