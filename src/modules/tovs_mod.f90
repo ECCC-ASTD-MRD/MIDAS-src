@@ -1017,66 +1017,6 @@ contains
   end subroutine tvs_setup
 
   !--------------------------------------------------------------------------
-  ! tvs_cleanup
-  !--------------------------------------------------------------------------
-  subroutine tvs_cleanup
-    !
-    ! :Purpose: release memory used by RTTOV.
-    !
-    implicit none
-
-    ! Locals:
-    integer :: allocStatus
-    integer :: sensorIndex,headerIndex,nlv_T
-
-    write(*,*) 'tvs_cleanup: Starting'
-
-    if (radiativeTransferCode == 'RTTOV') then
-
-      !___ radiance by profile
-
-      do headerIndex = 1, tvs_headerEnd
-        ! deallocate BT equivalent to total direct, tl and ad radiance output
-        deallocate(tvs_radiance(headerIndex) % bt)
-      end do
-      deallocate(tvs_radiance)
-      do headerIndex = 1, tvs_headerEnd
-        sensorIndex = tvs_lsensor(headerIndex)
-        nlv_T = tvs_coefs(sensorIndex) % coef % nlevels
-        ! deallocate model profiles atmospheric arrays with RTTOV levels dimension
-        call rttov_alloc_profiles(err=allocStatus, alloc=.false., profiles=tvs_profiles_nl(headerIndex:headerIndex), nlevels=nlv_T, &
-            nsurfaces=1, opts=tvs_opts(sensorIndex), coefs=tvs_coefs(sensorIndex), init=.false. )
-        if (allocStatus /= 0) call rti_abort('tvs_cleanup: memory deallocation error for tvs_profiles_nl')
-        call rttov_alloc_profiles(err=allocStatus, alloc=.false., profiles=tvs_profiles_tlad(headerIndex:headerIndex), nlevels=nlv_T, &
-             nsurfaces=1, opts=tvs_opts(sensorIndex), coefs=tvs_coefs(sensorIndex), init=.false. )
-        if (allocStatus /= 0) call rti_abort('tvs_cleanup: memory deallocation error for tvs_profiles_tlad')
-      end do
-
-      deallocate(tvs_profiles_nl)
-      deallocate(tvs_profiles_tlad)
-
-      do sensorIndex = tvs_nsensors, 1, -1
-        call rttov_dealloc_coefs(allocStatus, tvs_coefs(sensorIndex))
-        write(*,*) 'Deallocating coefficient structure for instrument', sensorIndex
-        if (allocStatus /= 0) call rti_abort('tvs_cleanup: memory deallocation error in rttov_dealloc_coefs')
-      end do
-
-      deallocate(tvs_coefs)
-      deallocate(tvs_listSensors)
-      deallocate(tvs_opts)
-    end if ! if (radiativeTransferCode == 'RTTOV')
-
-    deallocate (tvs_nchan)
-    deallocate (tvs_ichan)
-    deallocate (tvs_lsensor)
-    deallocate (tvs_isReallyPresent)
-    deallocate (tvs_nchanMpiGlobal)
-
-    write(*,*) 'tvs_cleanup: Finished'
-
-  end subroutine tvs_cleanup
-
-  !--------------------------------------------------------------------------
   ! tvs_deallocateProfilesNlTlAd
   !--------------------------------------------------------------------------
   subroutine tvs_deallocateProfilesNlTlAd
@@ -1315,30 +1255,6 @@ contains
     idatypListSize = ninst_tovs
 
   end subroutine tvs_getAllIdBurpTovs
-
-  !--------------------------------------------------------------------------
-  !  tvs_countProfiles
-  !--------------------------------------------------------------------------
-  function tvs_countProfiles(sensorIndex) result(profileCount)
-    !
-    ! :Purpose: Function to count the number of radiances for a given sensor
-    !
-    implicit none
-    ! Arguments:
-    integer, intent(in) :: sensorIndex  ! RTTOV sensor index
-    ! Result:
-    integer             :: profileCount
-    ! Local:
-    integer :: headerIndex
-
-    profileCount = 0
-    do headerIndex = 1, tvs_headerEnd
-      if (tvs_lsensor(headerIndex) == sensorIndex) then
-        profileCount = profileCount + 1
-      end if
-    end do
-
-  end function tvs_countProfiles
 
   !--------------------------------------------------------------------------
   !  tvs_isIdBurpTovs
