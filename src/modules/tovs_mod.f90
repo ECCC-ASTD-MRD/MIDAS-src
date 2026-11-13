@@ -4929,7 +4929,6 @@ contains
     !$omp        runObsOperatorWithClw_tl, runObsOperatorWithHydrometeors_tl, atmsStyle, sensorType, &
     !$omp        instrum, btCount, btCountHydro, obsOMP,&
     !$omp        allocStatus, emissivity, emissivity_tl, surfTypeIsWater, surfType, &
-
     !$omp        chanprof, surfaceType, bodyIndexFromBtIndex, errorStatus, btIndex, &
     !$omp        bodyIndex, &
     !$omp        delHU, delTT, delP_M, delP_T, delO3, delCLW, delCIW, delRF, delSF, &
