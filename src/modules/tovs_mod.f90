@@ -8,7 +8,6 @@ module tovs_mod
   use rttovInterfaces_mod
   use rttov_types, only :           &
        rttov_coefs                 ,&
-       rttov_fast_coef             ,&
        rttov_options               ,&
        rttov_profile               ,&
        rttov_profile_internal      ,&
@@ -16,9 +15,7 @@ module tovs_mod
        rttov_transmission          ,&
        rttov_chanprof              ,&
        rttov_emis_refl             ,&
-       rttov_geometry              ,&
-       rttov_radiance2             ,&
-       rttov_reflectivity
+       rttov_geometry
   use rttov_const, only :           &
        platform_name               ,&
        len_platform                ,&
@@ -41,8 +38,6 @@ module tovs_mod
        surftype_seaice             ,&
        surftype_sea                ,&
        watertype_ocean_water       ,&
-       ngases_max                  ,&
-       gas_id_mixed                ,&
        gas_unit_kg_per_kg          ,&
        interp_rochon_loglinear_wfn ,&
        mw_emis_model_fastem6       ,&
@@ -56,10 +51,7 @@ module tovs_mod
        qmax                        ,&
        elevmax                     ,&
        wmax                        ,&
-       pmin                        ,&
-       pmax                        ,&
        sensor_id_po                ,&
-       min_reflectivity            ,&
        hydro_index_rain            ,&
        hydro_index_snow            ,&
        hydro_index_graupel         ,&
@@ -70,7 +62,7 @@ module tovs_mod
        flux_conv_snow              ,&
        ir_emis_model_iremis
 
-  use rttov_kinds, only : jpim, jplm, jprv
+  use rttov_kinds, only : jprv
   use rttov_emis_atlas_mod
   use rmn_fst98
   use midasMpi_mod
