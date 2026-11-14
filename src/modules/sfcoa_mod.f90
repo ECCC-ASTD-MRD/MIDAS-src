@@ -17205,6 +17205,7 @@ contains
     !Constants:
     integer, parameter :: NCPU = 1
     logical, parameter :: QSUPCOL = .false.
+    logical, parameter :: QPRNT = .false.
 
     !Locals:
     INTEGER, allocatable :: ICOORD(:), IEMOD(:)
@@ -17231,7 +17232,7 @@ contains
     !REAL    ARMS(sfcoa_ITEMS,MAXLEV),ABIAS(sfcoa_ITEMS,MAXLEV)
     REAL    SSQACC(sfcoa_ITEMS,MAXLEV,0:MAXCPU),SUMACC(sfcoa_ITEMS,MAXLEV,0:MAXCPU)
     REAL    ASSQACC(sfcoa_ITEMS,MAXLEV,0:MAXCPU),ASUMACC(sfcoa_ITEMS,MAXLEV,0:MAXCPU)
-    LOGICAL IPRNT,QPRNT
+    LOGICAL IPRNT
     CHARACTER(len=4)  :: CITANL(sfcoa_ITEMS), CITRES(sfcoa_ITEMS)
     CHARACTER(len=1)  :: CGRTMIN
     CHARACTER(len=12) :: CETIKET
@@ -17240,7 +17241,6 @@ contains
     integer :: IJMAJ0
 
     IPRNT   = .FALSE.
-    QPRNT  = .FALSE.
 
     !_____OPEN FILES
     IUCOV = 2
