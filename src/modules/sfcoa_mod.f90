@@ -21116,9 +21116,19 @@ contains
     !     * NSTX   NOMBRE DE VOISINS
     !     * X-Y    POSITION D'UN VOISIN
     !
-    integer :: LIST(MAXNEIG), NSTX
+    integer :: NSTX, LIST(MAXNEIG)
     real :: DX(MAXNEIG), DY(MAXNEIG), GMS(MAXNEIG)
     real :: X(MAXNEIG), Y(MAXNEIG), DELEV(MAXNEIG), ELEV(MAXNEIG)
+
+    NSTX     = 0
+    LIST(:)  = 0
+    DX(:)    = 0.0
+    DY(:)    = 0.0
+    X(:)     = 0.0
+    Y(:)     = 0.0
+    GMS(:)   = 0.0
+    DELEV(:) = 0.0
+    ELEV(:)  = 0.0
 
     IUNITM(1)= 0
     IUNITM(2)= 0
