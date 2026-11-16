@@ -13178,7 +13178,6 @@ contains
     CHARACTER(len=4), intent(in) :: CITRES(sfcoa_ITEMS) ! NOM DES ITEMS A CONSIDER (CAR *2)
 
     !Externals:
-    integer, external :: FSTINF,FSTPRM,FSTLIR,FSTOPI
     integer, external :: EZQKDEF,EZSETOPT,GDLLSVAL,GDLLWDVAL
 
     !***********************************************************************
@@ -15274,7 +15273,7 @@ contains
     CHARACTER(len=4), intent(in) :: CNOMVAR !NAME OF FIELD TO BE READ
 
     !Externals:
-    integer, external :: FSTINF,FSTPRM,FSTLIR,EZQKDEF,EZSETOPT,GDLLSVAL
+    integer, external :: EZQKDEF,EZSETOPT,GDLLSVAL
 
     !Locals:
     INTEGER IER,IREC,IP2,IP3,LEVEL,DATYP,NBITS,NIX,NJX,NKX
@@ -22568,9 +22567,6 @@ contains
     character(len=1)  :: CGTPTAR ! PARAMETRES DE LA GRILLE "TARGET"
     character(len=4)  :: CITANL(sfcoa_ITEMS) ! NOM DES VARIABLES D'ANALYSE
 
-    !MODULES  -
-    !EXTERNAL CMPLTAR,DATMGP,GGFILN,SENDMSG,WXYTL2
-
     !Locals:
     INTEGER IHOUR,I,IER,IREC,IT,ITT,IVALID,KSYM
     INTEGER LEVX,NPAS,K,K0,K2,KHEM,NLEVHU,NLEV
@@ -22717,8 +22713,6 @@ contains
     real,    intent(out) :: WORKL(2*NITAR) ! WORK ARRAY OF MINIMUM LENGTH NITAR+2
     real,    intent(out) :: WORKS(2*NITAR) ! WORK ARRAY OF MINIMUM LENGTH NITAR+1
     CHARACTER(len=1), intent(in) :: CGRTP !
-
-    !EXTERNAL FFT91A, MOVLEV
 
     !Locals:
     INTEGER INDEX,I,J,LWRBND,LENSAV
@@ -22868,8 +22862,6 @@ contains
     integer, intent(in) :: LA !
     integer, intent(in) :: ILRS(:) !
     integer, intent(in) :: ILRA(:) !
-
-    !EXTERNAL GGGGN
 
     !Locals:
     INTEGER DATE,DEET,NLANL
@@ -23118,8 +23110,6 @@ contains
     integer, intent(in) :: IUTRIAL
     integer, intent(in) :: IUOMANAL
     integer, intent(in) :: IUOMARES
-
-    !EXTERNAL DATMGP,MFOEW
 
     !Locals:
     INTEGER DLTF,DTYP,EXT1,EXT2,EXT3,LNG,NBITS,SWA,UBC
