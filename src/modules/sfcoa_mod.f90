@@ -8029,7 +8029,7 @@ contains
     integer, external :: IDATMG
 
     !Constants
-    integer, parameter :: NSMAJ = (NMAJ*NMAJ*3*3+NWSECT-1)/NWSECT ! (NMAJ*NMAJ*3*3-1)/NWSECT + 1
+    integer, parameter :: NSMAJ = NMAJ*NMAJ*3*3/NWSECT ! = 18, original formulation: NMAJ*NMAJ*3*3+NWSECT-1)/NWSECT
     integer, parameter :: NWMAJ = NSMAJ*NWSECT
     integer, parameter :: LNMX = 50000
     integer, parameter :: NPACK = -32
