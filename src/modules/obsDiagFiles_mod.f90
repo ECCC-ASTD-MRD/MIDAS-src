@@ -33,7 +33,7 @@ module obsDiagFiles_mod
   logical            :: lwritediagsql ! choose to write 'diag' sqlite observation files
   logical            :: onlyAssimObs  ! choose to not include unassimilated obs in 'diag' sqlite files
   character(len = 4) :: itemUpdateDiagHeaderList(maxNumberUpdate)  ! List of header columns to be updated in diag file
-  character(len = 4) :: itemUpdateDiagBodyList(maxNumberUpdate)    ! List of body columns to be updated in diag file 
+  character(len = 4) :: itemUpdateDiagBodyList(maxNumberUpdate)    ! List of body columns to be updated in diag file
 
   contains
 
@@ -108,7 +108,7 @@ module obsDiagFiles_mod
     integer                :: tovsFileNameListSize
     character(len=codtyp_name_length) :: tovsFileNameList(30)
     character(len=codtyp_name_length) :: fileName
-     
+
     ! Initial setup
     call diaf_readNML()
 
@@ -119,7 +119,7 @@ module obsDiagFiles_mod
     if (.not. lwritediagsql) return
 
     ! Add channel offset again for radiances for the purpose of file output
-    call tvs_removeAddChanOffset(obsdat,addOffset=.true.)
+    call tvs_removeOrAddChanOffset(obsdat,addOffset=.true.)
 
     ! ensure all mpi tasks have same list of common obs family names
     call diaf_getObsFamilyListMpiGlobal(obsdat, obsFamilyListSize, obsFamilyList)
@@ -180,7 +180,7 @@ module obsDiagFiles_mod
     end do
 
     ! Remove again channel offset for radiances for any subsequent processing
-    call tvs_removeAddChanOffset(obsdat,addOffset=.false.)
+    call tvs_removeOrAddChanOffset(obsdat,addOffset=.false.)
 
   end subroutine diaf_writeAllSqlDiagFiles
 
@@ -226,7 +226,7 @@ module obsDiagFiles_mod
     character(len=256)             :: fileName, fileNameDir
     character(len=4)               :: cmyidx, cmyidy, item
     character(len=10)              :: dataType
-    character(len=4)               :: defaultBodyList(numberBodyDefault), defaultHeaderList(numberHeaderDefault) 
+    character(len=4)               :: defaultBodyList(numberBodyDefault), defaultHeaderList(numberHeaderDefault)
     character(len=4)               :: allDiagBodyList(maxNumberUpdate+numberHeaderDefault), allDiagHeaderList(maxNumberUpdate+numberHeaderDefault)
     character(len=columnNameLen)   :: columnName
     character(len=512)             :: insertDataQuery, insertHeaderQuery, insertEnsQuery
@@ -270,7 +270,7 @@ module obsDiagFiles_mod
     end if
     fileName = trim(fileNameDir) // 'obs/dia' // trim(instrumentFileName) // '_' // trim(fileNameExtention)
     write(*,*) 'diaf_writeSqlDiagFile: Creating file: ', trim(fileName)
-    
+
     call fSQL_open(db, fileName, stat)
     if (fSQL_error(stat) /= FSQL_OK) write(*,*) 'diaf_writeSqlDiagFile: fSQL_open: ', fSQL_errmsg(stat),' filename: '//trim(fileName)
 
@@ -296,7 +296,7 @@ module obsDiagFiles_mod
     insertHeaderQuery = 'insert into header (id_obs, id_stn'
     createHeaderQuery = 'create table header (id_obs integer primary key, id_stn varchar(50)'
     defaultHeaderList = ['LAT', 'LON', 'DAT', 'ETM', 'ITY', 'ALT']
-  
+
     ! add header columns that aren't already in list of default columns
     allDiagHeaderList(1:numberHeaderDefault) = defaultHeaderList(:)
     numberNonDuplicateHeader = numberHeaderDefault
@@ -306,7 +306,7 @@ module obsDiagFiles_mod
         allDiagHeaderList(numberNonDuplicateHeader) =  itemUpdateDiagHeaderList(itemIndex)
       end if
     end do
-    
+
     ! Generate query to create header table
     do itemIndex = 1, numberNonDuplicateHeader
 
@@ -342,7 +342,7 @@ module obsDiagFiles_mod
 
       updateHeaderList(itemIndex) = obs_columnIndexFromName(item)
       dataType = obs_columnDataType(updateHeaderList(itemIndex))
-  
+
       insertHeaderQuery = trim(insertHeaderQuery) // ',' // trim(columnName)
       createHeaderQuery = trim(createHeaderQuery) // ', ' // trim(columnName) // ' ' // dataType
     end do
@@ -373,7 +373,7 @@ module obsDiagFiles_mod
         allDiagBodyList(numberNonDuplicateBody) =  itemUpdateDiagBodyList(itemIndex)
       end if
     end do
-    
+
     ! Generate query to create body table
     do itemIndex = 1, numberNonDuplicateBody
 
@@ -439,7 +439,7 @@ module obsDiagFiles_mod
 
       updateBodyList(itemIndex) = obs_columnIndexFromName(item)
       dataType = obs_columnDataType(updateBodyList(itemIndex))
-  
+
       insertDataQuery = trim(insertDataQuery) // ',' // trim(columnName)
       createBodyQuery = trim(createBodyQuery) // ', ' // trim(columnName) // ' ' // dataType
     end do
@@ -571,7 +571,7 @@ module obsDiagFiles_mod
     call sqlu_handleError(stat, 'fSQL_prepare : ')
     call fSQL_begin(db)
 
-    idObs = idObsInitial 
+    idObs = idObsInitial
     idData = idDataInitial
     call obs_set_current_header_list(obsdat, obsFamily)
     HEADER2: do
@@ -592,7 +592,7 @@ module obsDiagFiles_mod
 
       idObs = idObs + 1
       BODY1: do bodyIndex = obsRln, obsNlv + obsRln - 1
-        
+
         ! skip obs if it was not assimilated
         if (.not. diaf_isBodyWritten(obsdat, bodyIndex, onlyAssimObs)) cycle BODY1
 
@@ -609,11 +609,11 @@ module obsDiagFiles_mod
             if (updateBodyList(itemIndex) == OBS_SEM .or. updateBodyList(itemIndex) == OBS_TSEM) then
               scaleFactorReal = 100.0
             else if (updateBodyList(itemIndex) == OBS_LATD .or. updateBodyList(itemIndex) == OBS_LOND) then
-              scaleFactorReal = MPC_DEGREES_PER_RADIAN_R4 
+              scaleFactorReal = MPC_DEGREES_PER_RADIAN_R4
             end if
 
             dataType = obs_columnDataType(updateBodyList(itemIndex))
-            
+
             if (trim(dataType) == 'real') then
               ! Read ObsSpaceData column if active
               if (obs_columnActive_RB(obsdat, updateBodyList(itemIndex))) then
@@ -634,7 +634,7 @@ module obsDiagFiles_mod
               else
                 call fSQL_bind_param(stmt, param_index = itemIndex + 2, real_var = dbDataReal*scaleFactorReal)
               end if
-              
+
             else if (trim(dataType) == 'integer') then
               ! Read ObsSpaceData column if active
               if (obs_columnActive_IB(obsdat, updateBodyList(itemIndex))) then
@@ -643,7 +643,7 @@ module obsDiagFiles_mod
                 dbDataInt = MPC_missingValue_INT
               end if
 
-              ! Manipulate values for certain columns 
+              ! Manipulate values for certain columns
               if (updateBodyList(itemIndex) == OBS_VCO) then
                 select case(obsFamily)
                 case ('UA', 'AI', 'SW')
@@ -672,7 +672,7 @@ module obsDiagFiles_mod
               end if
             end if
           else
-            call fSQL_bind_param(stmt, param_index = itemIndex + 2) 
+            call fSQL_bind_param(stmt, param_index = itemIndex + 2)
           end if
         end do
 
@@ -683,7 +683,7 @@ module obsDiagFiles_mod
         call fSQL_exec_stmt(stmt)
 
       end do BODY1
-      
+
     end do HEADER2
 
     call fSQL_finalize(stmt)

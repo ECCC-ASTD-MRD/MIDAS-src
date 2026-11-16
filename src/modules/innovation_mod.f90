@@ -140,7 +140,7 @@ contains
       ! Setup the array tvs_lsensor(headerIndex)
       call tvs_setupSensorIndex(obsSpaceData)
       ! Remove channel offset for radiance observations
-      call tvs_removeAddChanOffset(obsSpaceData,addOffset=.false.)
+      call tvs_removeOrAddChanOffset(obsSpaceData,addOffset=.false.)
     end if
 
     ! Additional filtering for bias correction if requested

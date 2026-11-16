@@ -114,7 +114,7 @@ module tovs_mod
   public :: tvs_useSfcEmissObsSpace, tvs_emis_read_climatology, tvs_pcnt_box
   public :: tvs_rttov_tl, tvs_rttov_ad, tvs_rttov_k
   public :: tvs_checkAllskyChanNum, tvs_isChanNumInAllskyNamtovList
-  public :: tvs_sensorIndexFromInstSatNames, tvs_removeAddChanOffset
+  public :: tvs_sensorIndexFromInstSatNames, tvs_removeOrAddChanOffset
 
   type surface_params
     real(8)   :: albedo   ! surface albedo (0-1)
@@ -131,6 +131,9 @@ module tovs_mod
   integer, public, parameter :: tvs_maxNumberOfSensors  = 100  ! Max no sensors to be used
   real(pre_obsReal), public, parameter :: tvs_defaultEmissivity = 0.95
 
+  ! Private module parameters
+  integer, parameter :: lenInstSatName = 15
+
   ! Protected module variables
   logical, public, protected :: tvs_oldFashionIRSeaEmiss ! use of the old Masuda IR emissivity instead of built-in RTTOV IREMIS
   logical, public, protected :: tvs_oldFashionIRLandEmiss ! use of the CERES instead of built-in RTTOV
@@ -145,8 +148,8 @@ module tovs_mod
   integer, public, protected :: tvs_satellites(tvs_maxNumberOfSensors)   ! RTTOV satellite ID's (e.g., 1 to 16 for NOAA; ...)
   integer, public, protected :: tvs_instruments(tvs_maxNumberOfSensors)  ! RTTOVinstrument ID's (e.g., 3=AMSU-A; 4=AMSU-B; 6=SSMI; ...)
   integer, public, protected :: tvs_channelOffset(tvs_maxNumberOfSensors)! BURP to RTTOV channel mapping offset
-  character(len=15), public, protected :: tvs_satelliteName(tvs_maxNumberOfSensors)
-  character(len=15), public, protected :: tvs_instrumentName(tvs_maxNumberOfSensors)
+  character(len=lenInstSatName), public, protected :: tvs_satelliteName(tvs_maxNumberOfSensors)
+  character(len=lenInstSatName), public, protected :: tvs_instrumentName(tvs_maxNumberOfSensors)
   integer, public, protected, allocatable :: tvs_listSensors(:,:)     ! Sensor list
   integer, public, protected, allocatable :: tvs_nchan(:)             ! Number of channels per instrument (local)
   integer, public, protected, allocatable :: tvs_ichan(:,:)           ! List of channels per instrument (local)
@@ -817,8 +820,8 @@ contains
     ! Namelist variables: (local)
     character(len=8)  :: crtmodl ! For now, must equal 'RTTOV'
     integer :: nsensors ! MUST NOT BE INCLUDED IN NAMELIST!
-    character(len=15) :: csatid(tvs_maxNumberOfSensors)        ! List of full satellite names
-    character(len=15) :: cinstrumentid(tvs_maxNumberOfSensors) ! List of instrument names
+    character(len=lenInstSatName) :: csatid(tvs_maxNumberOfSensors)        ! List of full satellite names
+    character(len=lenInstSatName) :: cinstrumentid(tvs_maxNumberOfSensors) ! List of instrument names
     logical :: ldbgtov  ! Choose to print simulated and observed Tb to listing
     logical :: useO3FromTrials ! Choose to use ozone model fields (otherwise climatology)
     logical :: useO3FromTrials_tl ! Choose to get contributions of radiance to the ozone analysis
@@ -831,8 +834,8 @@ contains
     logical :: mwInstrumHydro_tl ! Choose to all hydomet variables in TL/AD if exist as state variables
     real(8) :: cloudScaleFactor     ! Scale factor applied in rttov NL to model produced clouds to account for bias
     real(8) :: cloudScaleFactor_tl  ! Scale factor applied in rttov TL/AD to cloud increments
-    character(len=15) :: instrumentNamesUsingCLW(tvs_maxNumberOfSensors) ! List of inst names using CLW
-    character(len=15) :: instrumentNamesHydro(tvs_maxNumberOfSensors) ! List of inst name using full set of hydromet variables
+    character(len=lenInstSatName) :: instrumentNamesUsingCLW(tvs_maxNumberOfSensors) ! List of inst names using CLW
+    character(len=lenInstSatName) :: instrumentNamesHydro(tvs_maxNumberOfSensors) ! List of inst name using full set of hydromet variables
     integer :: channelsHydro(tvs_maxNumberOfSensors,tvs_maxNumberOfChannels) ! List of channels using full set of hydromet variables, used in all-sky HU
     integer :: channelsUsingClw(tvs_maxNumberOfSensors,tvs_maxNumberOfChannels) ! List of channels using CLW, used in all-sky TT
     logical :: mwAllskyAssim ! High-level key to activate all-sky treatment of MW radiances
@@ -1052,9 +1055,9 @@ contains
   end subroutine tvs_setup
 
   !--------------------------------------------------------------------------
-  ! tvs_removeAddChanOffset
+  ! tvs_removeOrAddChanOffset
   !--------------------------------------------------------------------------
-  subroutine tvs_removeAddChanOffset(obsSpaceData,addOffset)
+  subroutine tvs_removeOrAddChanOffset(obsSpaceData,addOffset)
     !
     ! :Purpose: remove or add offset from/to channel numbers in obsSpaceData.
     !
@@ -1070,24 +1073,24 @@ contains
     logical, save :: offSetPresent = .true.
 
     if (.not. allocated(tvs_lsensor)) then
-      if (mmpi_myid == 0) write(*,*) 'tvs_removeAddChanOffset: Cannot add/remove offset, tvs_setupAlloc not previously called'
+      call msg('tvs_removeOrAddChanOffset','Cannot add/remove offset, tvs_setupAlloc not previously called')
       return
     end if
 
     if (addOffset .and. offSetPresent) then
-      if (mmpi_myid == 0) write(*,*) 'tvs_removeAddChanOffset: Cannot add offset, since already present'
+      call msg('tvs_removeOrAddChanOffset','Cannot add offset, since already present')
       return
     end if
 
     if (.not.addOffset .and. .not.offSetPresent) then
-      if (mmpi_myid == 0) write(*,*) 'tvs_removeAddChanOffset: Cannot remove offset, since not currently present'
+      call msg('tvs_removeOrAddChanOffset','Cannot remove offset, since not currently present')
       return
     end if
 
     if (addOffset) then
-      write(*,*) 'tvs_removeAddChanOffset: Channel offset added'
+      call msg('tvs_removeOrAddChanOffset','Channel offset added')
     else
-      write(*,*) 'tvs_removeAddChanOffset: Channel offset removed'
+      call msg('tvs_removeOrAddChanOffset','Channel offset removed')
     end if
 
     call obs_set_current_header_list(obsSpaceData,'TO')
@@ -1122,7 +1125,7 @@ contains
     ! Flip the switch to indicate change of state
     offSetPresent = .not. offSetPresent
 
-  end subroutine tvs_removeAddChanOffset
+  end subroutine tvs_removeOrAddChanOffset
 
   !--------------------------------------------------------------------------
   ! tvs_deallocateProfilesNlTlAd
@@ -1159,13 +1162,13 @@ contains
     implicit none
 
     ! Locals:
-    integer :: sensorIndex, instrumentIndex, platformIndex
-    integer :: ipos1, ipos2
-    integer :: numerosat, ierr, kindex
-    character(len=15) :: tempocsatid
-    logical, save :: firstCall=.true.
-    integer, save :: ioffset1b(0:ninst-1)
-    character(len=15) :: tempo_inst
+    integer                       :: sensorIndex, instrumentIndex, platformIndex
+    integer                       :: ipos1, ipos2
+    integer                       :: numerosat, ierr, kindex
+    character(len=lenInstSatName) :: tempocsatid
+    logical, save                 :: firstCall=.true.
+    integer, save                 :: ioffset1b(0:ninst-1)
+    character(len=lenInstSatName) :: tempo_inst
 
     ! Namelist variables:
     character(len=8) :: listinstrum(0:ninst-1) ! List of instrument names
@@ -1317,9 +1320,9 @@ contains
     integer                      :: sensorIndexFound ! returned value (-1 if not found)
 
     ! Locals:
-    integer :: sensorIndex
-    character(len=15) :: instrumentNameLow, instrumentNameLow2
-    character(len=15) :: satelliteNameLow, satelliteNameLow2
+    integer                       :: sensorIndex
+    character(len=lenInstSatName) :: instrumentNameLow, instrumentNameLow2
+    character(len=lenInstSatName) :: satelliteNameLow, satelliteNameLow2
 
     call up2low(instrumentName,instrumentNameLow)
     call up2low(satelliteName,satelliteNameLow)
@@ -4722,16 +4725,16 @@ contains
     implicit none
 
     ! Arguments:
-    type(rttov_profile), pointer,    intent(in)    :: jacobian(:)              ! Jacobian
-    type(rttov_emis_refl), pointer,  intent(inout) :: jacobian_emiss(:)        ! Surface Emissivity Jacobian
-    integer,                         intent(in)    :: bodyIndexFromBtIndex(:)  ! Provides the bodyIndex in ObsSpaceData based on btIndex
-    integer,                         intent(in)    :: btCount                  ! Total number of simulated radiances
-    type(struct_obs),                intent(in)    :: obsSpaceData             ! ObsSpaceData structure
-    character(len=15),               intent(in)    :: satelliteName            ! Satellite Name
-    character(len=15),               intent(in)    :: instrumentName           ! Instrument Name
-    type (rttov_profile), pointer,   intent(in)    :: profiles(:)              ! Input profiles from background state
-    integer,                         intent(in)    :: headerIndex              ! Sensor obsSpaceData header index
-    logical, optional,               intent(in)    :: withMWHydro_opt          !
+    type(rttov_profile), pointer,   intent(in)    :: jacobian(:)              ! Jacobian
+    type(rttov_emis_refl), pointer, intent(inout) :: jacobian_emiss(:)        ! Surface Emissivity Jacobian
+    integer,                        intent(in)    :: bodyIndexFromBtIndex(:)  ! Provides the bodyIndex in ObsSpaceData based on btIndex
+    integer,                        intent(in)    :: btCount                  ! Total number of simulated radiances
+    type(struct_obs),               intent(in)    :: obsSpaceData             ! ObsSpaceData structure
+    character(len=lenInstSatName),  intent(in)    :: satelliteName            ! Satellite Name
+    character(len=lenInstSatName),  intent(in)    :: instrumentName           ! Instrument Name
+    type (rttov_profile), pointer,  intent(in)    :: profiles(:)              ! Input profiles from background state
+    integer,                        intent(in)    :: headerIndex              ! Sensor obsSpaceData header index
+    logical, optional,              intent(in)    :: withMWHydro_opt          !
 
     ! Locals:
     character(len=4)               :: cmyidx, cmyidy, strNumLev, strNumLay

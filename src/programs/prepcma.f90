@@ -258,7 +258,7 @@ program midas_prepcma
     !- Setup the TOVS array tvs_lsensor(headerIndex)
     call tvs_setupSensorIndex(obsSpaceData)
     ! Remove channel offset for radiance observations
-    call tvs_removeAddChanOffset(obsSpaceData,addOffset=.false.)
+    call tvs_removeOrAddChanOffset(obsSpaceData,addOffset=.false.)
     !- Allocation for TOVS
     call tvs_setupAlloc(obsSpaceData)
   end if

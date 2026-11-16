@@ -240,7 +240,7 @@ contains
 
     ! Namelist variables:
     logical            :: writeObsDb    ! write obDB file from scratch
-     
+
     namelist /namObsWrite/ writeObsDb
 
     call rti_tmg_start(10,'--Observations')
@@ -280,7 +280,7 @@ contains
       if (trim(obsFileMode) /= 'prepcma') call obsu_updateSourceVariablesFlag(obsSpaceData)
 
       ! Add channel offset again to radiance observations to allow file update
-      call tvs_removeAddChanOffset(obsSpaceData, addOffset=.true.)
+      call tvs_removeOrAddChanOffset(obsSpaceData, addOffset=.true.)
 
       do fileIndex = 1, obsf_nfiles
         call obsf_determineSplitFileType( obsFileType, obsf_fileName(fileIndex) )
@@ -355,7 +355,7 @@ contains
     call rti_tmg_stop(10)
 
     ! Remove channel offset again to radiance observations for any subsequent processing
-    call tvs_removeAddChanOffset(obsSpaceData, addOffset=.false.)
+    call tvs_removeOrAddChanOffset(obsSpaceData, addOffset=.false.)
 
   end subroutine obsf_writeFiles
 
