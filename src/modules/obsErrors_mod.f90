@@ -1848,7 +1848,7 @@ contains
       ! Locals:
       integer :: platformId, satelliteId, instrumId
       integer :: sensorIndex, headerIndex
-      integer :: channelNumber_withOffset, channelNumber, channelIndex
+      integer :: channelNumber, channelIndex
       real(8) :: clwObs, clwFG
       real(8) :: siObs, siFG
       real(4) :: cldPredUsed_r4
@@ -1933,7 +1933,6 @@ contains
 
     ! Locals:
     integer :: headerIndex
-    integer :: channelNumber_withOffset
     integer :: channelNumber, channelIndex
     integer :: sensorIndex, instrumId
     logical :: surfTypeIsWater
@@ -1960,8 +1959,7 @@ contains
     instrumId = tvs_instruments(sensorIndex)
 
     call tvs_getChannelNumIndexFromPPP(obsSpaceData, headerIndex, bodyIndex, &
-                                        channelNumber, channelIndex)
-    channelNumber_withOffset = channelNumber !+ tvs_channelOffset(sensorIndex)
+                                       channelNumber, channelIndex)
 
     surfTypeIsWater = (tvs_ChangedStypValue(obsSpaceData,headerIndex) == surftype_sea)
 
@@ -1985,7 +1983,6 @@ contains
                           ', headerIndex=', headerIndex, &
                           ', sensorIndex=', sensorIndex, &
                           ', instrumId=', instrumId, &
-                          ', chan_noOff=', channelNumber_withOffset, &
                           ', chan_no=', channelNumber
         write(*,*) 'oer_inflateErrAllsky: clwObs=', clwObs, &
                           ', clwFG=', clwFG, ', OMP=', ompValue
@@ -1994,8 +1991,8 @@ contains
       ! error inflation for cloud placement
       deltaE1 = 0.0D0
       if (mwAllskyTtInflateByOmp .and. &
-          ((clwObs - clearCldPredThresh(channelNumber_withOffset,sensorIndex)) * &
-           (clwFG  - clearCldPredThresh(channelNumber_withOffset,sensorIndex)) < 0) .and. &
+          ((clwObs - clearCldPredThresh(channelNumber,sensorIndex)) * &
+           (clwFG  - clearCldPredThresh(channelNumber,sensorIndex)) < 0) .and. &
           abs(clwObs - clwFG) >= 0.005) then
         deltaE1 = abs(ompValue)
       end if
@@ -2026,7 +2023,6 @@ contains
                           ', headerIndex=', headerIndex, &
                           ', sensorIndex=', sensorIndex, &
                           ', instrumId=', instrumId, &
-                          ', chan_noOff=', channelNumber_withOffset, &
                           ', chan_no=', channelNumber
         write(*,*) 'oer_inflateErrAllsky: siObs=', siObs, &
                           ', siFG=', siFG, ', OMP=', ompValue
@@ -2035,8 +2031,8 @@ contains
       ! error inflation for cloud placement
       deltaE1 = 0.0D0
       if (mwAllskyHuInflateByOmp .and. &
-          ((siObs - clearCldPredThresh(channelNumber_withOffset,sensorIndex)) * &
-           (siFG  - clearCldPredThresh(channelNumber_withOffset,sensorIndex)) < 0) .and. &
+          ((siObs - clearCldPredThresh(channelNumber,sensorIndex)) * &
+           (siFG  - clearCldPredThresh(channelNumber,sensorIndex)) < 0) .and. &
           abs(siObs - siFG) >= 1.0) then
         deltaE1 = abs(ompValue)
       end if
@@ -2137,7 +2133,6 @@ contains
 
     ! Locals:
     integer :: headerIndex
-    integer :: channelNumber_withOffset
     integer :: channelNumber, channelIndex, codtyp
     integer :: sensorIndex, instrumId
     character(len=codtyp_name_length) :: instrumName
@@ -2149,18 +2144,17 @@ contains
 
     call tvs_getChannelNumIndexFromPPP(obsSpaceData, headerIndex, bodyIndex, &
                                        channelNumber, channelIndex)
-    channelNumber_withOffset = channelNumber !+ tvs_channelOffset(sensorIndex)
 
     chanIsAllskyTt = .false.
     chanIsAllskyHu = .false.
     if (.not. tvs_mwAllskyAssim .or. &
-        .not. oer_useStateDepSigmaObs(channelNumber_withOffset,sensorIndex)) return
+        .not. oer_useStateDepSigmaObs(channelNumber,sensorIndex)) return
 
     instrumName = codtyp_get_name(codtyp)
 
     if (tvs_isInstrumAllskyTtAssim(instrumId)) then
       if (trim(instrumName) == 'atms') then
-        chanIsAllskyTt = (channelNumber_withOffset <= 16)
+        chanIsAllskyTt = (channelNumber <= 16)
       else
         chanIsAllskyTt = .true.
       end if
@@ -2168,7 +2162,7 @@ contains
 
     if (tvs_isInstrumAllskyHuAssim(instrumId)) then
       if (trim(instrumName) == 'atms') then
-        chanIsAllskyHu = (channelNumber_withOffset >= 17)
+        chanIsAllskyHu = (channelNumber >= 17)
       else
         chanIsAllskyHu = .true.
       end if

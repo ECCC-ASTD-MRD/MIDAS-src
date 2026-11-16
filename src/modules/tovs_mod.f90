@@ -1104,13 +1104,17 @@ contains
       bodyIndexEnd = obs_headElem_i(obsSpaceData,OBS_NLV,headerIndex) + bodyIndexBeg - 1
 
       do bodyIndex = bodyIndexBeg, bodyIndexEnd
-        channelNumberWithOffset = nint(obs_bodyElem_r(obsSpaceData,OBS_PPP,bodyIndex))
         if (addOffset) then
-          channelNumber = channelNumberWithOffset + tvs_channelOffset(sensorIndex)
+          ! Add the offset to channel without offset
+          channelNumber = nint(obs_bodyElem_r(obsSpaceData,OBS_PPP,bodyIndex))
+          channelNumberWithOffset = channelNumber + tvs_channelOffset(sensorIndex)
+          call obs_bodySet_r(obsSpaceData, OBS_PPP, bodyIndex, real(channelNumberWithOffset,pre_obsReal))
         else
+          ! Remove the existing offset
+          channelNumberWithOffset = nint(obs_bodyElem_r(obsSpaceData,OBS_PPP,bodyIndex))
           channelNumber = channelNumberWithOffset - tvs_channelOffset(sensorIndex)
+          call obs_bodySet_r(obsSpaceData, OBS_PPP, bodyIndex, real(channelNumber,pre_obsReal))
         end if
-        call obs_bodySet_r(obsSpaceData, OBS_PPP, bodyIndex, real(channelNumber,pre_obsReal))
       end do
 
     end do HEADER
