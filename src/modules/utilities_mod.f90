@@ -28,6 +28,7 @@ module utilities_mod
   public :: utl_isEqual
   public :: utl_combineString, utl_splitString, utl_removeEmptyStrings
   public :: utl_stringArrayToIntegerArray, utl_parseColumns
+  public :: utl_removeCharFromString
   public :: utl_findloc, utl_findlocs, utl_medianIndex
   public :: utl_randomOrderInt, utl_cosDegrees
   public :: utl_copyFile, utl_fileType, utl_checkNetCDFstatus
@@ -1906,6 +1907,34 @@ contains
     end do
 
   end subroutine utl_heapsort1d
+
+
+  function utl_removeCharFromString(strIn, charToRemove) result(strOut)
+    !
+    !:Purpose: Return a version of the input string with the specified character removed.
+    !
+    implicit none
+
+    ! Arguments:
+    character(len=*), intent(in) :: strIn
+    character(len=1), intent(in) :: charToRemove
+    ! Result
+    character(len=len(strIn)) :: strOut
+
+    ! Locals
+    integer :: inputIndex, outputIndex
+
+    strOut = ' '
+    outputIndex = 0
+
+    do inputIndex = 1, len_trim(strIn)
+      if (strIn(inputIndex:inputIndex) /= charToRemove) then
+        outputIndex = outputIndex + 1
+        strOut(outputIndex:outputIndex) = strIn(inputIndex:inputIndex)
+      end if
+    end do
+
+  end function utl_removeCharFromString
 
 
   subroutine utl_splitString(string, separator, stringArray)

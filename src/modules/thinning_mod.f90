@@ -8884,7 +8884,7 @@ contains
     end do CHANNEL_LOOP
 
     deallocate(channels)
-    deallocate(searchResults)
+    if (allocated(searchResults)) deallocate(searchResults)
 
     deallocate(obsPosition3d)
     deallocate(obsValue)

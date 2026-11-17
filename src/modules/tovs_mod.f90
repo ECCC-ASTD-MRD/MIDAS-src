@@ -100,7 +100,8 @@ module tovs_mod
   public :: tvs_allocateSurfaceParameters, tvs_allocateEmissivity
   public :: tvs_fillProfiles, tvs_rttov, tvs_printDetailledOmfStatistics, tvs_allocTransmission
   public :: tvs_deallocateProfilesNlTlAd
-  public :: tvs_setupAlloc,tvs_setup, tvs_isIdBurpTovs, tvs_isIdBurpHyperSpectral, tvs_isIdBurpInst, tvs_getAllIdBurpTovs
+  public :: tvs_setupAlloc, tvs_setup, tvs_setupSensorIndex
+  public :: tvs_isIdBurpTovs, tvs_isIdBurpHyperSpectral, tvs_isIdBurpInst, tvs_getAllIdBurpTovs
   public :: tvs_isNameHyperSpectral
   public :: tvs_isNameGeostationary
   public :: tvs_getInstrumentId, tvs_getPlatformId, tvs_mapSat, tvs_mapInstrum
@@ -113,6 +114,7 @@ module tovs_mod
   public :: tvs_useSfcEmissObsSpace, tvs_emis_read_climatology, tvs_pcnt_box
   public :: tvs_rttov_tl, tvs_rttov_ad, tvs_rttov_k
   public :: tvs_checkAllskyChanNum, tvs_isChanNumInAllskyNamtovList
+  public :: tvs_sensorIndexFromInstSatNames, tvs_removeOrAddChanOffset
 
   type surface_params
     real(8)   :: albedo   ! surface albedo (0-1)
@@ -129,6 +131,9 @@ module tovs_mod
   integer, public, parameter :: tvs_maxNumberOfSensors  = 100  ! Max no sensors to be used
   real(pre_obsReal), public, parameter :: tvs_defaultEmissivity = 0.95
 
+  ! Private module parameters
+  integer, parameter :: lenInstSatName = 15
+
   ! Protected module variables
   logical, public, protected :: tvs_oldFashionIRSeaEmiss ! use of the old Masuda IR emissivity instead of built-in RTTOV IREMIS
   logical, public, protected :: tvs_oldFashionIRLandEmiss ! use of the CERES instead of built-in RTTOV
@@ -143,8 +148,8 @@ module tovs_mod
   integer, public, protected :: tvs_satellites(tvs_maxNumberOfSensors)   ! RTTOV satellite ID's (e.g., 1 to 16 for NOAA; ...)
   integer, public, protected :: tvs_instruments(tvs_maxNumberOfSensors)  ! RTTOVinstrument ID's (e.g., 3=AMSU-A; 4=AMSU-B; 6=SSMI; ...)
   integer, public, protected :: tvs_channelOffset(tvs_maxNumberOfSensors)! BURP to RTTOV channel mapping offset
-  character(len=15), public, protected :: tvs_satelliteName(tvs_maxNumberOfSensors)
-  character(len=15), public, protected :: tvs_instrumentName(tvs_maxNumberOfSensors)
+  character(len=lenInstSatName), public, protected :: tvs_satelliteName(tvs_maxNumberOfSensors)
+  character(len=lenInstSatName), public, protected :: tvs_instrumentName(tvs_maxNumberOfSensors)
   integer, public, protected, allocatable :: tvs_listSensors(:,:)     ! Sensor list
   integer, public, protected, allocatable :: tvs_nchan(:)             ! Number of channels per instrument (local)
   integer, public, protected, allocatable :: tvs_ichan(:,:)           ! List of channels per instrument (local)
@@ -343,6 +348,82 @@ contains
   end subroutine rejectObs
 
   !--------------------------------------------------------------------------
+  ! tvs_setupSensorIndex
+  !--------------------------------------------------------------------------
+  subroutine tvs_setupSensorIndex(obsSpaceData)
+    !
+    ! :Purpose: Allocate and initialized the tvs_lsensor array that is needed
+    !           early on so that the channel offset can be removed/added before
+    !           any processing/filtering of radiance observations. This array
+    !           is the sensorIndex for each headerIndex.
+    !
+    implicit none
+
+    ! Arguments:
+    type(struct_obs), intent(inout) :: obsSpaceData  ! obsSpaceData structure
+
+    ! Locals:
+    integer :: satelliteCode, instrumentCode, iplatform, isat, instrum
+    integer :: codtyp, sensorIndex, headerIndex
+
+    if (tvs_nsensors == 0) return
+
+    write(*,*) 'tvs_setupSensorIndex: Starting'
+
+    if (allocated(tvs_lsensor)) deallocate(tvs_lsensor)
+    allocate(tvs_lsensor(obs_numheader(obsSpaceData)))
+    tvs_lsensor(:) = -1
+
+    call obs_set_current_header_list(obsSpaceData,'TO')
+    HEADER: do
+      headerIndex = obs_getHeaderIndex(obsSpaceData)
+      if (headerIndex < 0) exit HEADER
+
+      codtyp = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
+
+      if (.not. tvs_isIdBurpTovs(codtyp)) then
+        write(*,*) 'tvs_setupSensorIndex: warning unknown radiance codtyp present check NAMTOVSINST', codtyp
+        call rejectObs(obsSpaceData, headerIndex)
+        cycle HEADER
+      end if
+
+      !    Construct list of channels for each sensor:
+      !          map burp satellite info to RTTOV platform and satellite.
+      satelliteCode = obs_headElem_i(obsSpaceData,OBS_SAT,headerIndex)
+      call tvs_mapSat(satelliteCode,iplatform,isat)
+      if (iplatform == -1) then
+        write(*,*) 'Unknown OBS_SAT !', satelliteCode
+        call rti_abort('tvs_setupSensorIndex')
+      end if
+      !    map burp instrument info to RTTOV instrument.
+      instrumentCode = obs_headElem_i(obsSpaceData,OBS_INS,headerIndex)
+      call tvs_mapInstrum(instrumentCode,instrum)
+      if (instrum == -1) then
+        write(*,*) 'Unknown OBS_INS !', instrumentCode
+        call rti_abort('tvs_setupAlloc')
+      end if
+      !    find sensor number for this obs.
+      do sensorIndex = 1, tvs_nsensors
+        if (iplatform == tvs_platforms  (sensorIndex) .and. &
+            isat      == tvs_satellites (sensorIndex) .and. &
+            instrum   == tvs_instruments(sensorIndex)      ) then
+          tvs_lsensor(headerIndex) = sensorIndex
+          exit
+        end if
+      end do
+
+      if (tvs_lsensor(headerIndex) == -1) then
+        write(*,*) ' tvs_setupSensorIndex: Warning Invalid Sensor ', &
+             iplatform, isat, instrum, instrumentCode, ' skipping ...'
+      end if
+
+    end do HEADER
+
+    write(*,*) 'tvs_setupSensorIndex: finished'
+
+  end subroutine tvs_setupSensorIndex
+
+  !--------------------------------------------------------------------------
   ! tvs_setupAlloc
   !--------------------------------------------------------------------------
   subroutine tvs_setupAlloc(obsSpaceData)
@@ -355,10 +436,8 @@ contains
     type(struct_obs), intent(inout) :: obsSpaceData  ! obsSpaceData structure
 
     ! Locals:
-    integer :: satelliteCode, instrumentCode, iplatform, isat, instrum
-    integer :: idatyp, sensorIndex
-    integer :: channelNumber, nosensor, channelIndex
-    integer :: errorStatus
+    integer :: codtyp, sensorIndex, extensionIndex
+    integer :: channelNumber, channelIndex, errorStatus
     integer :: headerIndex, bodyIndex, taskIndex
     logical :: runObsOperatorWithClw
     logical :: runObsOperatorWithHydrometeors
@@ -368,9 +447,7 @@ contains
     character(len=300) :: filePrefix
     character(len=400) :: fileName
     character(len=512) :: fullNameWithPath1, fullNamewithPath2, path
-    logical :: fileExists
-    logical :: atmsStyle
-    integer :: extensionIndex
+    logical :: fileExists, atmsStyle
     integer, parameter :: nExtensions = 3
     character(len=4), parameter :: extensionList(nExtensions) = ['.bin', '.dat', '.nc ']
 
@@ -378,13 +455,11 @@ contains
 
     !  1. Determine the number of radiances to be assimilated.
     !      Construct a list of channels for each sensor.
-    !      Construct a list of sensor number for each profile
 
     write(*,*) 'tvs_setupAlloc: Starting'
 
     allocate(tvs_nchan(tvs_nsensors))
     allocate(tvs_ichan(tvs_maxNumberOfChannels,tvs_nsensors))
-    allocate(tvs_lsensor(obs_numheader(obsSpaceData)))
     allocate(tvs_isReallyPresent(tvs_nsensors))
     allocate(tvs_nchanMpiGlobal(tvs_nsensors))
     allocate(tvs_isReallyPresentMpiGlobal(tvs_nsensors))
@@ -394,77 +469,47 @@ contains
     tvs_ichan(:,:) = 0
     sensorTotalNumberOfProfiles(:) = 0
     tvs_isReallyPresent(:) = .true.
-    tvs_lsensor(:) = -1
     tvs_headerEnd = -1
 
-    ! Loop over all header indices of the 'TO' family
-    ! Set the header list & start at the beginning of the list
     call obs_set_current_header_list(obsSpaceData,'TO')
     HEADER: do
       headerIndex = obs_getHeaderIndex(obsSpaceData)
       if (headerIndex < 0) exit HEADER
 
-      idatyp = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
+      codtyp = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
 
-      if (.not. tvs_isIdBurpTovs(idatyp)) then
-        write(*,*) 'tvs_setupAlloc: warning unknown radiance codtyp present check NAMTOVSINST', idatyp
+      if (.not. tvs_isIdBurpTovs(codtyp)) then
+        write(*,*) 'tvs_setupAlloc: warning unknown radiance codtyp present check NAMTOVSINST', codtyp
         call rejectObs(obsSpaceData, headerIndex)
         cycle HEADER   ! Proceed to the next headerIndex
       end if
       tvs_headerEnd = headerIndex
 
-      !    Construct list of channels for each sensor:
-      !          map burp satellite info to RTTOV platform and satellite.
-      satelliteCode = obs_headElem_i(obsSpaceData,OBS_SAT,headerIndex)
-      call tvs_mapSat(satelliteCode,iplatform,isat)
-      if (iplatform == -1) then
-        write(*,*) 'Unknown OBS_SAT !', satelliteCode
-        call rti_abort('tvs_setupAlloc')
-      end if
-      !    map burp instrument info to RTTOV instrument.
-      instrumentCode = obs_headElem_i(obsSpaceData,OBS_INS,headerIndex)
-      call tvs_mapInstrum(instrumentCode,instrum)
-      if (instrum == -1) then
-        write(*,*) 'Unknown OBS_INS !', instrumentCode
-        call rti_abort('tvs_setupAlloc')
-      end if
       !    find sensor number for this obs.
-      nosensor = 0
-      do sensorIndex = 1, tvs_nsensors
-        if (iplatform == tvs_platforms  (sensorIndex) .and. &
-            isat      == tvs_satellites (sensorIndex) .and. &
-            instrum   == tvs_instruments(sensorIndex)      ) then
-          nosensor = sensorIndex
-          exit
-        end if
-      end do
+      sensorIndex = tvs_lsensor(headerIndex)
 
-      if (nosensor > 0) then
-        tvs_lsensor(headerIndex) = nosensor
-        sensorTotalNumberOfProfiles(nosensor) = sensorTotalNumberOfProfiles(nosensor) + 1
-      else
-        write(*,*) ' tvs_setupAlloc: Warning Invalid Sensor ', iplatform, isat, instrum, ' skipping ...'
+      if (tvs_lsensor(headerIndex) > 0) then
+        sensorTotalNumberOfProfiles(sensorIndex) = sensorTotalNumberOfProfiles(sensorIndex) + 1
       end if
 
-      ! Loop over all body indices (still in the 'TO' family)
       ! Set the body list & start at the beginning of the list
       call obs_set_current_body_list(obsSpaceData, headerIndex)
       BODY: do
         bodyIndex = obs_getBodyIndex(obsSpaceData)
         if (bodyIndex < 0) exit BODY
-        if (nosensor > 0) then
+        if (sensorIndex > 0) then
           if (obs_bodyElem_i(obsSpaceData,OBS_ASS,bodyIndex) == obs_assimilated) then
             call tvs_getChannelNumIndexFromPPP( obsSpaceData, headerIndex, bodyIndex, &
                                                 channelNumber, channelIndex )
             if (channelIndex == 0) then
-              tvs_nchan(nosensor) = tvs_nchan(nosensor) + 1
-              tvs_ichan(tvs_nchan(nosensor),nosensor) = channelNumber
+              tvs_nchan(sensorIndex) = tvs_nchan(sensorIndex) + 1
+              tvs_ichan(tvs_nchan(sensorIndex),sensorIndex) = channelNumber
             end if
 
             if (tvs_debug .and. mmpi_myid == 0 .and. &
-                 trim(tvs_instrumentName(nosensor)) == 'AMSUA') then
-              write(*,*) 'test channelNumber:', headerIndex, bodyIndex, nosensor, &
-                   tvs_satelliteName(nosensor), channelNumber, channelIndex
+                 trim(tvs_instrumentName(sensorIndex)) == 'AMSUA') then
+              write(*,*) 'test channelNumber:', headerIndex, bodyIndex, sensorIndex, &
+                   tvs_satelliteName(sensorIndex), channelNumber, channelIndex
             end if
           end if
         else
@@ -472,6 +517,7 @@ contains
           call obs_bodySet_i(obsSpaceData, OBS_ASS, bodyIndex, obs_notAssimilated)
         end if
       end do BODY
+
     end do HEADER
 
     tvs_maxNumberOfRadiances = maxval(tvs_nchan(:) * sensorTotalNumberOfProfiles(:))
@@ -518,7 +564,8 @@ contains
     allocate(ichanMpiGlobal(tvs_maxNumberOfChannels,tvs_nsensors))
     do sensorIndex = 1, tvs_nsensors
       call tvs_getCommonChannelSet(tvs_ichan(:,sensorIndex),tvs_nchanMpiGlobal(sensorIndex), ichanMpiGlobal(:,sensorIndex))
-      write(*,*) 'sensorIndex,tvs_nchan(sensorIndex),tvs_nchanMpiGlobal(sensorIndex)', sensorIndex, tvs_nchan(sensorIndex),tvs_nchanMpiGlobal(sensorIndex)
+      write(*,*) 'sensorIndex, tvs_nchan(sensorIndex), tvs_nchanMpiGlobal(sensorIndex)',  &
+                  sensorIndex, tvs_nchan(sensorIndex), tvs_nchanMpiGlobal(sensorIndex)
     end do
     deallocate(ichanMpiGlobal)
 
@@ -696,7 +743,7 @@ contains
 
     end if !if (radiativeTransferCode == 'RTTOV')
 
-    write(*,*) 'Leaving tvs_setupAlloc'
+    write(*,*) 'tvs_setupAlloc: finished'
 
   end subroutine tvs_setupAlloc
 
@@ -773,8 +820,8 @@ contains
     ! Namelist variables: (local)
     character(len=8)  :: crtmodl ! For now, must equal 'RTTOV'
     integer :: nsensors ! MUST NOT BE INCLUDED IN NAMELIST!
-    character(len=15) :: csatid(tvs_maxNumberOfSensors)        ! List of satellite names
-    character(len=15) :: cinstrumentid(tvs_maxNumberOfSensors) ! List of incstrument names
+    character(len=lenInstSatName) :: csatid(tvs_maxNumberOfSensors)        ! List of full satellite names
+    character(len=lenInstSatName) :: cinstrumentid(tvs_maxNumberOfSensors) ! List of instrument names
     logical :: ldbgtov  ! Choose to print simulated and observed Tb to listing
     logical :: useO3FromTrials ! Choose to use ozone model fields (otherwise climatology)
     logical :: useO3FromTrials_tl ! Choose to get contributions of radiance to the ozone analysis
@@ -787,8 +834,8 @@ contains
     logical :: mwInstrumHydro_tl ! Choose to all hydomet variables in TL/AD if exist as state variables
     real(8) :: cloudScaleFactor     ! Scale factor applied in rttov NL to model produced clouds to account for bias
     real(8) :: cloudScaleFactor_tl  ! Scale factor applied in rttov TL/AD to cloud increments
-    character(len=15) :: instrumentNamesUsingCLW(tvs_maxNumberOfSensors) ! List of inst names using CLW
-    character(len=15) :: instrumentNamesHydro(tvs_maxNumberOfSensors) ! List of inst name using full set of hydromet variables
+    character(len=lenInstSatName) :: instrumentNamesUsingCLW(tvs_maxNumberOfSensors) ! List of inst names using CLW
+    character(len=lenInstSatName) :: instrumentNamesHydro(tvs_maxNumberOfSensors) ! List of inst name using full set of hydromet variables
     integer :: channelsHydro(tvs_maxNumberOfSensors,tvs_maxNumberOfChannels) ! List of channels using full set of hydromet variables, used in all-sky HU
     integer :: channelsUsingClw(tvs_maxNumberOfSensors,tvs_maxNumberOfChannels) ! List of channels using CLW, used in all-sky TT
     logical :: mwAllskyAssim ! High-level key to activate all-sky treatment of MW radiances
@@ -1008,6 +1055,79 @@ contains
   end subroutine tvs_setup
 
   !--------------------------------------------------------------------------
+  ! tvs_removeOrAddChanOffset
+  !--------------------------------------------------------------------------
+  subroutine tvs_removeOrAddChanOffset(obsSpaceData,addOffset)
+    !
+    ! :Purpose: remove or add offset from/to channel numbers in obsSpaceData.
+    !
+    implicit none
+
+    ! Arguments:
+    type(struct_obs), intent(inout)  :: obsSpaceData     ! obsSpaceData structure
+    logical         , intent(in)     :: addOffset        ! true=add, false=remove
+
+    ! Locals:
+    integer       :: headerIndex, bodyIndex, bodyIndexBeg, bodyIndexEnd, sensorIndex
+    integer       :: channelNumberWithOffset, channelNumber
+    logical, save :: offSetPresent = .true.
+
+    if (.not. allocated(tvs_lsensor)) then
+      call msg('tvs_removeOrAddChanOffset','Cannot add/remove offset, tvs_setupAlloc not previously called')
+      return
+    end if
+
+    if (addOffset .and. offSetPresent) then
+      call msg('tvs_removeOrAddChanOffset','Cannot add offset, since already present')
+      return
+    end if
+
+    if (.not.addOffset .and. .not.offSetPresent) then
+      call msg('tvs_removeOrAddChanOffset','Cannot remove offset, since not currently present')
+      return
+    end if
+
+    if (addOffset) then
+      call msg('tvs_removeOrAddChanOffset','Channel offset added')
+    else
+      call msg('tvs_removeOrAddChanOffset','Channel offset removed')
+    end if
+
+    call obs_set_current_header_list(obsSpaceData,'TO')
+    HEADER: do
+      headerIndex = obs_getHeaderIndex(obsSpaceData)
+      if (headerIndex < 0) exit HEADER
+
+      sensorIndex = tvs_lsensor(headerIndex)
+      if (sensorIndex <= 0) then
+        ! Skip observations that are not defined in tvs_lsensor
+        cycle HEADER
+      end if
+      bodyIndexBeg = obs_headElem_i(obsSpaceData,OBS_RLN,headerIndex)
+      bodyIndexEnd = obs_headElem_i(obsSpaceData,OBS_NLV,headerIndex) + bodyIndexBeg - 1
+
+      do bodyIndex = bodyIndexBeg, bodyIndexEnd
+        if (addOffset) then
+          ! Add the offset to channel without offset
+          channelNumber = nint(obs_bodyElem_r(obsSpaceData,OBS_PPP,bodyIndex))
+          channelNumberWithOffset = channelNumber + tvs_channelOffset(sensorIndex)
+          call obs_bodySet_r(obsSpaceData, OBS_PPP, bodyIndex, real(channelNumberWithOffset,pre_obsReal))
+        else
+          ! Remove the existing offset
+          channelNumberWithOffset = nint(obs_bodyElem_r(obsSpaceData,OBS_PPP,bodyIndex))
+          channelNumber = channelNumberWithOffset - tvs_channelOffset(sensorIndex)
+          call obs_bodySet_r(obsSpaceData, OBS_PPP, bodyIndex, real(channelNumber,pre_obsReal))
+        end if
+      end do
+
+    end do HEADER
+
+    ! Flip the switch to indicate change of state
+    offSetPresent = .not. offSetPresent
+
+  end subroutine tvs_removeOrAddChanOffset
+
+  !--------------------------------------------------------------------------
   ! tvs_deallocateProfilesNlTlAd
   !--------------------------------------------------------------------------
   subroutine tvs_deallocateProfilesNlTlAd
@@ -1042,13 +1162,13 @@ contains
     implicit none
 
     ! Locals:
-    integer :: sensorIndex, instrumentIndex, platformIndex
-    integer :: ipos1, ipos2
-    integer :: numerosat, ierr, kindex
-    character(len=15) :: tempocsatid
-    logical, save :: firstCall=.true.
-    integer, save :: ioffset1b(0:ninst-1)
-    character(len=15) :: tempo_inst
+    integer                       :: sensorIndex, instrumentIndex, platformIndex
+    integer                       :: ipos1, ipos2
+    integer                       :: numerosat, ierr, kindex
+    character(len=lenInstSatName) :: tempocsatid
+    logical, save                 :: firstCall=.true.
+    integer, save                 :: ioffset1b(0:ninst-1)
+    character(len=lenInstSatName) :: tempo_inst
 
     ! Namelist variables:
     character(len=8) :: listinstrum(0:ninst-1) ! List of instrument names
@@ -1179,23 +1299,86 @@ contains
       write(*,"('Satellite numbers       : ',6X,10I3)")  (tvs_satellites(sensorIndex), sensorIndex=1,tvs_nsensors)
       write(*,"('Instrument numbers      : ',6X,10I3)")  (tvs_instruments(sensorIndex), sensorIndex=1,tvs_nsensors)
       write(*,"('Channel mapping offsets : ',6X,10I3)")  (tvs_channelOffset(sensorIndex), sensorIndex=1,tvs_nsensors)
+      write(*,*)
     end if
 
   end subroutine sensors
 
   !--------------------------------------------------------------------------
+  ! tvs_sensorIndexFromInstSatNames
+  !--------------------------------------------------------------------------
+  function tvs_sensorIndexFromInstSatNames(instrumentName,satelliteName) result(sensorIndexFound)
+    !
+    ! :Purpose: Return the sensorIndex based on the instrument and satellite names.
+    !
+    implicit none
+
+    ! Arguments:
+    character(len=*), intent(in) :: instrumentName  ! supplied instrument name (e.g. AMSUA)
+    character(len=*), intent(in) :: satelliteName   ! supplied satellite name (e.g. METOP-1)
+    ! Result:
+    integer                      :: sensorIndexFound ! returned value (-1 if not found)
+
+    ! Locals:
+    integer                       :: sensorIndex
+    character(len=lenInstSatName) :: instrumentNameLow, instrumentNameLow2
+    character(len=lenInstSatName) :: satelliteNameLow, satelliteNameLow2
+
+    call up2low(instrumentName,instrumentNameLow)
+    call up2low(satelliteName,satelliteNameLow)
+
+    ! Remove '-' from satellite name
+    satelliteNameLow = utl_removeCharFromString(satelliteNameLow,'-')
+
+    ! Modify some names into alternative equivalents
+    if (satelliteNameLow(1:4) == 'goes' .and. instrumentNameLow == 'imager') then
+      instrumentNameLow = 'goesimager'
+    end if
+    if (satelliteNameLow(1:5) == 'mtsat' .and. instrumentNameLow == 'imager') then
+      instrumentNameLow = 'gmsmtsat'
+    end if
+
+    if (satelliteNameLow == 'eos2') satelliteNameLow = 'aqua'
+
+    sensorIndexFound = -1
+    SENSORS: do sensorIndex = 1, tvs_nsensors
+
+      call up2low(tvs_instrumentName(sensorIndex),instrumentNameLow2)
+      call up2low(tvs_satelliteName(sensorIndex) ,satelliteNameLow2)
+
+      ! Remove '-' from satellite name
+      satelliteNameLow2 = utl_removeCharFromString(satelliteNameLow2,'-')
+
+      if (trim(instrumentNameLow2) == trim(instrumentNameLow) .and. &
+          trim(satelliteNameLow2)  == trim(satelliteNameLow) ) then
+        sensorIndexFound = sensorIndex
+        exit SENSORS
+      end if
+
+    end do SENSORS
+
+    if (sensorIndexFound == -1) then
+      write(*,*)
+      write(*,*) 'tvs_sensorIndexFromInstSatNames: inst/sat name combination not found: ', &
+           trim(instrumentNameLow), ' / ', trim(satelliteNameLow)
+      write(*,*)
+    end if
+
+  end function tvs_sensorIndexFromInstSatNames
+
+  !--------------------------------------------------------------------------
   !  tvs_getAllIdBurpTovs
   !--------------------------------------------------------------------------
-  subroutine tvs_getAllIdBurpTovs(idatypListSize, idatypList)
+  subroutine tvs_getAllIdBurpTovs(codtypListSize, codtypList)
     !
-    ! :Purpose: Function to return a list of all idatyp (a.k.a. codtyp) values
+    ! :Purpose: Function to return a list of all codtyp values
     !           for all possible radiance observations (according to the namelist)
     !
     implicit none
 
     ! Argument:
-    integer, intent(out) :: idatypListSize ! number of BUFR codtyp in the list
-    integer, intent(out) :: idatypList(:)  ! list of radiance BUFR codtyp
+    integer, intent(out) :: codtypListSize ! number of BUFR codtyp in the list
+    integer, intent(out) :: codtypList(:)  ! list of radiance BUFR codtyp
 
     ! Locals:
     logical, save :: firstCall=.true.
@@ -1207,10 +1390,10 @@ contains
     character(len=22) :: inst_names(ninst) ! List of instrument names for all radiance types
     namelist /namtovsinst/ inst_names
 
-    idatypList(:) = MPC_missingValue_int
+    codtypList(:) = MPC_missingValue_int
     if (tvs_nsensors == 0) then
       ! no tovs data will be read, therefore false
-      idatypListSize = 0
+      codtypListSize = 0
       return
     end if
 
@@ -1242,23 +1425,23 @@ contains
       firstCall = .false.
     end if
 
-    idatypList(1:ninst_tovs) = list_inst(1:ninst_tovs)
-    idatypListSize = ninst_tovs
+    codtypList(1:ninst_tovs) = list_inst(1:ninst_tovs)
+    codtypListSize = ninst_tovs
 
   end subroutine tvs_getAllIdBurpTovs
 
   !--------------------------------------------------------------------------
   !  tvs_isIdBurpTovs
   !--------------------------------------------------------------------------
-  logical function tvs_isIdBurpTovs(idatyp)
+  logical function tvs_isIdBurpTovs(codtyp)
     !
-    ! :Purpose: Function to check if the given idatyp (a.k.a. codtyp)
+    ! :Purpose: Function to check if the given codtyp
     !           corresponds to a radiance
     !
     implicit none
 
     ! Arguments:
-    integer, intent(in) :: idatyp  ! BUFR codtyp
+    integer, intent(in) :: codtyp  ! BUFR codtyp
 
     ! Locals:
     logical, save :: firstCall=.true.
@@ -1307,7 +1490,7 @@ contains
     tvs_isIdBurpTovs = .false.
 
     do instrumentIndex = 1, ninst_tovs
-      if (idatyp == list_inst(instrumentIndex)) then
+      if (codtyp == list_inst(instrumentIndex)) then
         tvs_isIdBurpTovs = .true.
         exit
       end if
@@ -1318,15 +1501,15 @@ contains
   !--------------------------------------------------------------------------
   !  tvs_isIdBurpHyperSpectral
   !--------------------------------------------------------------------------
-  logical function tvs_isIdBurpHyperSpectral(idatyp)
+  logical function tvs_isIdBurpHyperSpectral(codtyp)
     !
-    ! :Purpose: Function to check if the given idatyp (a.k.a. codtyp)
+    ! :Purpose: Function to check if the given codtyp
     !           corresponds to a hyper-spectral infrared radiance
     !
     implicit none
 
     ! Argument:
-    integer, intent(in) :: idatyp ! BUFR codtyp
+    integer, intent(in) :: codtyp ! BUFR codtyp
 
     ! Locals:
     logical, save :: firstCall=.true.
@@ -1375,7 +1558,7 @@ contains
     tvs_isIdBurpHyperSpectral = .false.
 
     do instrumentIndex = 1, ninst_hyper
-      if (idatyp == list_inst(instrumentIndex)) then
+      if (codtyp == list_inst(instrumentIndex)) then
         tvs_isIdBurpHyperSpectral = .true.
         exit
       end if
@@ -1386,14 +1569,14 @@ contains
   !--------------------------------------------------------------------------
   !  tvs_isIdBurpInst
   !--------------------------------------------------------------------------
-  logical function tvs_isIdBurpInst(idburp,cinst)
+  logical function tvs_isIdBurpInst(codtyp,cinst)
     !
-    ! :Purpose: function to check if the provided idburp (a.k.a. codtyp) corresponds to instrument cinst
+    ! :Purpose: function to check if the provided codtyp corresponds to instrument cinst
     !
     implicit none
 
     ! Arguments:
-    integer,          intent(in) :: idburp ! Input BURP codtyp
+    integer,          intent(in) :: codtyp ! Input BURP codtyp
     character(len=*), intent(in) :: cinst  ! Input instrument name
 
     if (tvs_nsensors == 0) then
@@ -1402,7 +1585,7 @@ contains
       return
     end if
 
-    tvs_isIdBurpInst = ( idburp == codtyp_get_codtyp(cinst) )
+    tvs_isIdBurpInst = ( codtyp == codtyp_get_codtyp(cinst) )
 
   end function tvs_isIdBurpInst
 
@@ -1773,8 +1956,8 @@ contains
 
     ! Locals:
     integer :: sensorIndex, sensorIndex2, instrumId
-    integer :: chanNum, chanNumWithOffset
-    integer :: chanNumWithOffsetStart, chanNumWithOffsetEnd
+    integer :: chanNum
+    integer :: chanNumStart, chanNumEnd
     integer :: numChanInAsciiList, numChanInNamtovList
     logical :: isChannelInNamtovList, isChannelInAsciiList
 
@@ -1789,31 +1972,30 @@ contains
 
         ! check tvs_channelsHydro and useStateDepSigmaObs have same length for this instrument
         if (instrumId == tvs_getInstrumentId('atms')) then
-          chanNumWithOffsetStart = atmsHuChanNum(1)
-          chanNumWithOffsetEnd = atmsHuChanNum(size(atmsHuChanNum(:)))
+          chanNumStart = atmsHuChanNum(1)
+          chanNumEnd = atmsHuChanNum(size(atmsHuChanNum(:)))
         else
-          chanNumWithOffsetStart = 1
-          chanNumWithOffsetEnd = tvs_maxChannelNumber
+          chanNumStart = 1
+          chanNumEnd = tvs_maxChannelNumber
         end if
-        numChanInAsciiList = count(useStateDepSigmaObs(chanNumWithOffsetStart:chanNumWithOffsetEnd,sensorIndex))
+        numChanInAsciiList = count(useStateDepSigmaObs(chanNumStart:chanNumEnd,sensorIndex))
         numChanInNamtovList = count(tvs_channelsHydro(sensorIndex2,:)>0)
         if (numChanInAsciiList /= numChanInNamtovList) then
           write(*,*) 'tvs_checkAllskyChanNum: sensorIndex=', sensorIndex, &
                     ', numChanInAsciiList=', numChanInAsciiList, &
                     ', numChanInNamtovList=', numChanInNamtovList, &
-                    ', chanNumWithOffsetStart=', chanNumWithOffsetStart, &
-                    ', chanNumWithOffsetEnd=', chanNumWithOffsetEnd, &
-                    ', useStateDepSigmaObs=', useStateDepSigmaObs(chanNumWithOffsetStart:chanNumWithOffsetEnd,sensorIndex)
+                    ', chanNumStart=', chanNumStart, &
+                    ', chanNumEnd=', chanNumEnd, &
+                    ', useStateDepSigmaObs=', useStateDepSigmaObs(chanNumStart:chanNumEnd,sensorIndex)
 
           call rti_abort('tvs_checkAllskyChanNum: numChanInAsciiList /= numChan in tvs_channelsHydro')
         end if
 
         ! check channel list from NAMTOV match channel list from symmetricObsErr ascii file
-        do chanNumWithOffset = chanNumWithOffsetStart, chanNumWithOffsetEnd
-          chanNum = chanNumWithOffset - tvs_channelOffset(sensorIndex)
+        do chanNum = chanNumStart, chanNumEnd
 
           isChannelInNamtovList = (utl_findloc(tvs_channelsHydro(sensorIndex2,:),chanNum) > 0)
-          isChannelInAsciiList = useStateDepSigmaObs(chanNumWithOffset,sensorIndex)
+          isChannelInAsciiList = useStateDepSigmaObs(chanNum,sensorIndex)
 
           if (chanNum == -1 .and. .not. isChannelInAsciiList) cycle
 
@@ -1825,9 +2007,9 @@ contains
                       ', inst=', instrumId, &
                       ', chanNum (or tvs_channelsHydro)=', chanNum, &
                       ', isChannelInNamtovList=', isChannelInNamtovList, &
-                      ', chanNumWithOffset=', chanNumWithOffset, &
+                      ', chanNum=', chanNum, &
                       ', isChannelInAsciiList=', isChannelInAsciiList, &
-                      ', useStateDepSigmaObs=', useStateDepSigmaObs(chanNumWithOffset,sensorIndex)
+                      ', useStateDepSigmaObs=', useStateDepSigmaObs(chanNum,sensorIndex)
 
             call rti_abort('tvs_checkAllskyChanNum: useStateDepSigmaObs and tvs_channelsHydro not matching')
           end if
@@ -1840,31 +2022,30 @@ contains
 
         ! check tvs_channelsUsingClw and useStateDepSigmaObs have same length for this instrument
         if (instrumId == tvs_getInstrumentId('atms')) then
-          chanNumWithOffsetStart = atmsTtChanNum(1)
-          chanNumWithOffsetEnd = atmsTtChanNum(size(atmsTtChanNum(:)))
+          chanNumStart = atmsTtChanNum(1)
+          chanNumEnd = atmsTtChanNum(size(atmsTtChanNum(:)))
         else
-          chanNumWithOffsetStart = 1
-          chanNumWithOffsetEnd = tvs_maxChannelNumber
+          chanNumStart = 1
+          chanNumEnd = tvs_maxChannelNumber
         end if
-        numChanInAsciiList = count(useStateDepSigmaObs(chanNumWithOffsetStart:chanNumWithOffsetEnd,sensorIndex))
+        numChanInAsciiList = count(useStateDepSigmaObs(chanNumStart:chanNumEnd,sensorIndex))
         numChanInNamtovList = count(tvs_channelsUsingClw(sensorIndex2,:)>0)
         if (numChanInAsciiList /= numChanInNamtovList) then
           write(*,*) 'tvs_checkAllskyChanNum: sensorIndex=', sensorIndex, &
                     ', numChanInAsciiList=', numChanInAsciiList, &
                     ', numChanInNamtovList=', numChanInNamtovList, &
-                    ', chanNumWithOffsetStart=', chanNumWithOffsetStart, &
-                    ', chanNumWithOffsetEnd=', chanNumWithOffsetEnd, &
-                    ', useStateDepSigmaObs=', useStateDepSigmaObs(chanNumWithOffsetStart:chanNumWithOffsetEnd,sensorIndex)
+                    ', chanNumStart=', chanNumStart, &
+                    ', chanNumEnd=', chanNumEnd, &
+                    ', useStateDepSigmaObs=', useStateDepSigmaObs(chanNumStart:chanNumEnd,sensorIndex)
 
           call rti_abort('tvs_checkAllskyChanNum: numChanInAsciiList /= numChan in tvs_channelsUsingClw')
         end if
 
         ! check channel list from NAMTOV match channel list from symmetricObsErr ascii file
-        do chanNumWithOffset = chanNumWithOffsetStart, chanNumWithOffsetEnd
-          chanNum = chanNumWithOffset - tvs_channelOffset(sensorIndex)
+        do chanNum = chanNumStart, chanNumEnd
 
           isChannelInNamtovList = (utl_findloc(tvs_channelsUsingClw(sensorIndex2,:),chanNum) > 0)
-          isChannelInAsciiList = useStateDepSigmaObs(chanNumWithOffset,sensorIndex)
+          isChannelInAsciiList = useStateDepSigmaObs(chanNum,sensorIndex)
 
           if (chanNum == -1 .and. .not. isChannelInAsciiList) cycle
 
@@ -1876,9 +2057,9 @@ contains
                       ', inst=', instrumId, &
                       ', chanNum (or tvs_channelsUsingClw)=', chanNum, &
                       ', isChannelInNamtovList=', isChannelInNamtovList, &
-                      ', chanNumWithOffset=', chanNumWithOffset, &
+                      ', chanNum=', chanNum, &
                       ', isChannelInAsciiList=', isChannelInAsciiList, &
-                      ', useStateDepSigmaObs=', useStateDepSigmaObs(chanNumWithOffset,sensorIndex)
+                      ', useStateDepSigmaObs=', useStateDepSigmaObs(chanNum,sensorIndex)
 
             call rti_abort('tvs_checkAllskyChanNum: useStateDepSigmaObs and tvs_channelsUsingClw not matching')
           end if
@@ -2327,7 +2508,7 @@ contains
   !--------------------------------------------------------------------------
   !  tvs_countRadiancesHydro
   !--------------------------------------------------------------------------
-  integer function tvs_countRadiancesHydro(headerIndex, obsSpaceData, channelListHydro, sensorIndex)
+  integer function tvs_countRadiancesHydro(headerIndex, obsSpaceData, channelListHydro)
     !
     ! :Purpose: to count radiances selected for assimilation that need to be simulated using hydrometeors
     !
@@ -2337,7 +2518,6 @@ contains
     integer,           intent(in)    :: headerIndex          ! index of radiance observations for the currently processed sensor
     type(struct_obs),  intent(inout) :: obsSpaceData         ! obsSpaceData structure
     integer,           intent(in)    :: channelListHydro(:)  ! list of channel numbers to process using hydrometeors
-    integer,           intent(in)    :: sensorIndex          ! sensor index in NAMTOV namelist section
 
     ! Locals:
     integer :: bodyIndex, channelNumber,  bodyIndexBeg, bodyIndexEnd
@@ -2350,7 +2530,6 @@ contains
       if (obs_bodyElem_i(obsSpaceData,OBS_ASS,bodyIndex) == obs_assimilated) then
         channelNumber = nint(obs_bodyElem_r(obsSpaceData,OBS_PPP,bodyIndex))
         channelNumber = max(0 , min(channelNumber, tvs_maxChannelNumber + 1))
-        channelNumber = channelNumber - tvs_channelOffset(sensorIndex)
         if (utl_findloc(channelListHydro,channelNumber) > 0) then
           tvs_countRadiancesHydro  = tvs_countRadiancesHydro + 1
         end if
@@ -3067,7 +3246,7 @@ contains
             ! Setup the surface emissivity from column object to rttov emissivity
             call sse_setupEmissivityfromState(emissivity(1), obsSpaceData, bodyIndexFromBtIndex, chanProf(1:btCount), headerIndex, &
                 tvs_nsensors, tvs_lsensor, tvs_instrumentName, &
-                tvs_maxChannelNumber, tvs_channelOffset, tvs_ichan, surfaceType, &
+                tvs_maxChannelNumber, tvs_ichan, surfaceType, &
                 emissivityProfDt_opt = tvs_emissivityFromTrl)
           else if (tvs_useSfcEmissObsSpace) then
 
@@ -3109,7 +3288,6 @@ contains
 
         end if
 
-        write(*,*) 'before rttov_direct...', headerIndex, sensorIndex, btCount, myThread, chanProf(1) %prof, chanProf(1) %chan
         call rttov_direct(                           &
             errorStatus,                             & ! out
             myOpts(myThread),                        & ! in
@@ -3119,7 +3297,6 @@ contains
             emissivity,                              & ! inout
             transmission(myThread),                  & ! inout
             radiances(myThread)  )
-        if (.not. beSilent) write(*,*) 'after rttov_direct...'
         if (errorStatus /= errorStatus_success) then
           write(*,*) 'Error in rttov_direct',errorStatus
           call rti_abort('tvs_rttov')
@@ -3277,10 +3454,10 @@ contains
         if (atmsStyle) myOpts(myThread) % clw_absorption % clw_data = .true.
       end if ! if (btCountHydro > 0)
 
-      if (.not. beSilent) call msg_memUsage('tvs_rttov')
     end do obs_loop
     !$omp end parallel do
 
+    if (.not. beSilent) call msg_memUsage('tvs_rttov')
     write(*,*) 'tvs_rttov: Finished'
 
   end subroutine tvs_rttov
@@ -4340,9 +4517,7 @@ contains
     real(8) :: zavgnrm(0:tvs_maxChannelNumber,tvs_maxNumberOfSensors)
     real(pre_obsReal) :: zdtb, obsPRM
     integer :: nchanperline, startChannel, endChannel
-    integer :: count, incanjo
-    integer :: idatyp
-    integer :: rttovChannelNumber, bufrChannelNumber
+    integer :: count, incanjo, codtyp, channelNumber
     integer :: inobsch(0:tvs_maxChannelNumber, tvs_maxNumberOfSensors)
     integer :: lcanjo(tvs_maxChannelNumber)
     integer :: headerIndex, bodyIndex
@@ -4368,17 +4543,16 @@ contains
       ! 1.1  Extract general information for this observation point
       !      ------------------------------------------------------
 
-      ! process only radiance data to be assimilated?
-      idatyp = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
-      if (.not. tvs_isIdBurpTovs(idatyp)) then
-        write(*,*) 'tvs_printDetailledOmfStatistics: warning unknown radiance codtyp present check NAMTOVSINST', idatyp
+      ! process only radiance data
+      codtyp = obs_headElem_i(obsSpaceData,OBS_ITY,headerIndex)
+      if (.not. tvs_isIdBurpTovs(codtyp)) then
+        write(*,*) 'tvs_printDetailledOmfStatistics: warning unknown radiance codtyp present check NAMTOVSINST', codtyp
         cycle HEADER
       end if
 
       sensorIndex = tvs_lsensor(headerIndex)
 
       ! Set the body list
-      ! (& start at the beginning of the list)
       call obs_set_current_body_list(obsSpaceData, headerIndex)
       count = 0
       BODY: do
@@ -4389,8 +4563,7 @@ contains
         if (obs_bodyElem_i(obsSpaceData,OBS_ASS,bodyIndex) /= obs_assimilated) cycle BODY
 
         call tvs_getChannelNumIndexFromPPP(obsSpaceData, headerIndex, bodyIndex, &
-                                           rttovChannelNumber, channelIndex )
-        bufrChannelNumber = rttovChannelNumber + tvs_channelOffset(sensorIndex)
+                                           channelNumber, channelIndex )
         if (channelIndex == 0) then
           write(*,'(A)') '  tvs_printDetailledOmfStatistics: error with channel number'
           call rti_abort(' tvs_printDetailledOmfStatistics')
@@ -4400,8 +4573,8 @@ contains
              tvs_radiance(headerIndex) % bt(channelIndex)
         if (tvs_debug) then
           obsPRM = obs_bodyElem_r(obsSpaceData,OBS_PRM,bodyIndex)
-          write(*,'(a,i4,2f8.2,f6.2)') ' rttovChannelNumber,sim,obs,diff= ', &
-               rttovChannelNumber, tvs_radiance(headerIndex) % bt(channelIndex), &
+          write(*,'(a,i4,2f8.2,f6.2)') ' channelNumber,sim,obs,diff= ', &
+               channelNumber, tvs_radiance(headerIndex) % bt(channelIndex), &
                obsPRM, -zdtb
         end if
 
@@ -4410,12 +4583,12 @@ contains
         if ( utl_isEqual(sigmaObs, MPC_missingValue_R8) ) cycle body
 
         count = count + 1
-        inobsch(bufrChannelNumber,sensorIndex) = inobsch(bufrChannelNumber,sensorIndex) + 1
-        zjoch(bufrChannelNumber,sensorIndex)   = &
-             zjoch(bufrChannelNumber,sensorIndex) &
+        inobsch(channelNumber,sensorIndex) = inobsch(channelNumber,sensorIndex) + 1
+        zjoch(channelNumber,sensorIndex)   = &
+             zjoch(channelNumber,sensorIndex) &
              + zdtb * zdtb / (sigmaObs * sigmaObs)
-        zavgnrm(bufrChannelNumber,sensorIndex)   = &
-             zavgnrm(bufrChannelNumber,sensorIndex) - &
+        zavgnrm(channelNumber,sensorIndex)   = &
+             zavgnrm(channelNumber,sensorIndex) - &
              zdtb / sigmaObs
       end do BODY
 
@@ -4537,7 +4710,6 @@ contains
 
     channelNumber = nint(obs_bodyElem_r(obsSpaceData,OBS_PPP,bodyIndex))
     channelNumber = max( 0 , min( channelNumber , tvs_maxChannelNumber + 1))
-    channelNumber = channelNumber - tvs_channelOffset(sensorIndex)
     channelIndex = utl_findloc(tvs_ichan(:,sensorIndex),channelNumber)
 
   end subroutine tvs_getChannelNumIndexFromPPP
@@ -4553,16 +4725,16 @@ contains
     implicit none
 
     ! Arguments:
-    type(rttov_profile), pointer,    intent(in)    :: jacobian(:)              ! Jacobian
-    type(rttov_emis_refl), pointer,  intent(inout) :: jacobian_emiss(:)        ! Surface Emissivity Jacobian
-    integer,                         intent(in)    :: bodyIndexFromBtIndex(:)  ! Provides the bodyIndex in ObsSpaceData based on btIndex
-    integer,                         intent(in)    :: btCount                  ! Total number of simulated radiances
-    type(struct_obs),                intent(in)    :: obsSpaceData             ! ObsSpaceData structure
-    character(len=15),               intent(in)    :: satelliteName            ! Satellite Name
-    character(len=15),               intent(in)    :: instrumentName           ! Instrument Name
-    type (rttov_profile), pointer,   intent(in)    :: profiles(:)              ! Input profiles from background state
-    integer,                         intent(in)    :: headerIndex              ! Sensor obsSpaceData header index
-    logical, optional,               intent(in)    :: withMWHydro_opt          !
+    type(rttov_profile), pointer,   intent(in)    :: jacobian(:)              ! Jacobian
+    type(rttov_emis_refl), pointer, intent(inout) :: jacobian_emiss(:)        ! Surface Emissivity Jacobian
+    integer,                        intent(in)    :: bodyIndexFromBtIndex(:)  ! Provides the bodyIndex in ObsSpaceData based on btIndex
+    integer,                        intent(in)    :: btCount                  ! Total number of simulated radiances
+    type(struct_obs),               intent(in)    :: obsSpaceData             ! ObsSpaceData structure
+    character(len=lenInstSatName),  intent(in)    :: satelliteName            ! Satellite Name
+    character(len=lenInstSatName),  intent(in)    :: instrumentName           ! Instrument Name
+    type (rttov_profile), pointer,  intent(in)    :: profiles(:)              ! Input profiles from background state
+    integer,                        intent(in)    :: headerIndex              ! Sensor obsSpaceData header index
+    logical, optional,              intent(in)    :: withMWHydro_opt          !
 
     ! Locals:
     character(len=4)               :: cmyidx, cmyidy, strNumLev, strNumLay
@@ -4707,7 +4879,7 @@ contains
       btCount = tvs_countRadiances(headerIndex, obsSpaceData)
       if (runObsOperatorWithHydrometeors) then
         btCountHydro = tvs_countRadiancesHydro(headerIndex, obsSpaceData, &
-            tvs_channelsHydro(hydroSensorIndex,1:hydroChannelsCount), sensorIndex)
+            tvs_channelsHydro(hydroSensorIndex,1:hydroChannelsCount))
       else
         btCountHydro = 0
       end if
@@ -5013,7 +5185,7 @@ contains
             surfType = profiles(headerIndex) % skin(1) % surftype
             call sse_setupEmissivityfromState(emissivity(1), obsSpaceData, bodyIndexFromBtIndex, chanProf(1:btCount), headerIndex, &
                                               tvs_nsensors, tvs_lsensor, tvs_instrumentName, &
-                                              tvs_maxChannelNumber, tvs_channelOffset, tvs_ichan, surfType, &
+                                              tvs_maxChannelNumber, tvs_ichan, surfType, &
                                               emissivityProfDt_opt = tvs_emissivityFromTrl)
           else if (tvs_useSfcEmissObsSpace) then
 
@@ -5030,7 +5202,7 @@ contains
         if (col_varExist(columnAnlInc, 'EMMW') .and. sensorType == sensor_id_mw) then
           surfType = profiles(headerIndex) % skin(1) % surftype
           call sse_setupEmissivityfromState(emissivity_tl(1), obsSpaceData, bodyIndexFromBtIndex, chanProf(1:btCount), headerIndex, &
-              tvs_nsensors, tvs_lsensor, tvs_instrumentName, tvs_maxChannelNumber, tvs_channelOffset, tvs_ichan, surfType, columProfTl_opt  = columnAnlInc)
+              tvs_nsensors, tvs_lsensor, tvs_instrumentName, tvs_maxChannelNumber, tvs_ichan, surfType, columProfTl_opt  = columnAnlInc)
         else
           emissivity_tl(1) % emis_in(:) = 0.0d0
         end if
@@ -5378,7 +5550,7 @@ contains
             call sse_setupEmissivityfromState(emissivity(1), obsSpaceData, bodyIndexFromBtIndex,      &
                                         chanProf(1:btCount), headerIndex,                             &
                                         tvs_nsensors, tvs_lsensor, tvs_instrumentName,                &
-                                        tvs_maxChannelNumber, tvs_channelOffset, tvs_ichan, surfType, &
+                                        tvs_maxChannelNumber, tvs_ichan, surfType, &
                                         emissivityProfDt_opt = tvs_emissivityFromTrl)
           else if (tvs_useSfcEmissObsSpace) then
 
@@ -5423,7 +5595,7 @@ contains
           call sse_setupEmissivityfromState(emissivity_ad(1), obsSpaceData, bodyIndexFromBtIndex, &
               chanProf(1:btCount), headerIndex, &
               tvs_nsensors, tvs_lsensor, tvs_instrumentName, &
-              tvs_maxChannelNumber, tvs_channelOffset, tvs_ichan, surfType, &
+              tvs_maxChannelNumber, tvs_ichan, surfType, &
               columProfAd_opt = columnAnlInc)
         end if
         call rttov_alloc_ad(                           &

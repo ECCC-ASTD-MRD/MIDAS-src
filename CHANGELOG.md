@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Changed
 
+ * Radiance channel offset removed after reading obs (#1046 and !1163)
  * Replace RTTOV13 by RTTOV14 (see !1158)
 
 ### Fixed

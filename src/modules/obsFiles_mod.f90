@@ -221,7 +221,7 @@ contains
   !--------------------------------------------------------------------------
   ! obsf_writeFiles
   !--------------------------------------------------------------------------
-  subroutine obsf_writeFiles( obsSpaceData, HXens_mpiglobal_opt, asciDumpObs_opt, writeDiagFiles_opt, ensObs_opt)
+  subroutine obsf_writeFiles(obsSpaceData, HXens_mpiglobal_opt, asciDumpObs_opt, writeDiagFiles_opt, ensObs_opt)
     implicit none
 
     ! Arguments:
@@ -240,7 +240,7 @@ contains
 
     ! Namelist variables:
     logical            :: writeObsDb    ! write obDB file from scratch
-     
+
     namelist /namObsWrite/ writeObsDb
 
     call rti_tmg_start(10,'--Observations')
@@ -278,6 +278,9 @@ contains
       end if
       if (trim(obsFileMode) /= 'prepcma') call ovt_transformResiduals(obsSpaceData, obs_omp)
       if (trim(obsFileMode) /= 'prepcma') call obsu_updateSourceVariablesFlag(obsSpaceData)
+
+      ! Add channel offset again to radiance observations to allow file update
+      call tvs_removeOrAddChanOffset(obsSpaceData, addOffset=.true.)
 
       do fileIndex = 1, obsf_nfiles
         call obsf_determineSplitFileType( obsFileType, obsf_fileName(fileIndex) )
@@ -350,6 +353,9 @@ contains
     end if
 
     call rti_tmg_stop(10)
+
+    ! Remove channel offset again to radiance observations for any subsequent processing
+    call tvs_removeOrAddChanOffset(obsSpaceData, addOffset=.false.)
 
   end subroutine obsf_writeFiles
 

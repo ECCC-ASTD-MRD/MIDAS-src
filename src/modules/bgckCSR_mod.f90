@@ -145,7 +145,7 @@ contains
       ! STEP 3) Update Flags and obs in obsspace data
       !###############################################################################
 
-      call csrbg_updateObsSpaceAfterQc(obsSpaceData, obsFlags, headerIndex, sensorIndex)
+      call csrbg_updateObsSpaceAfterQc(obsSpaceData, obsFlags, headerIndex)
 
     end do HEADER
     write(*,*) "Nombre de donnees rejetees"
@@ -276,8 +276,7 @@ contains
     bodyIndexbeg        = obs_headElem_i( obsSpaceData, OBS_RLN, headerIndex )
 
     BODY: do bodyIndex =  bodyIndexbeg, bodyIndexbeg + obs_headElem_i( obsSpaceData, OBS_NLV, headerIndex ) - 1
-      currentChannelNumber = nint(obs_bodyElem_r( obsSpaceData,  OBS_PPP, bodyIndex )) - &
-                             tvs_channelOffset(sensorIndex)
+      currentChannelNumber = nint(obs_bodyElem_r( obsSpaceData,  OBS_PPP, bodyIndex ))
       obsFlags(currentChannelNumber)       =      obs_bodyElem_i( obsSpaceData, OBS_FLG, bodyIndex)
       cloudAmount(currentChannelNumber)    =      obs_bodyElem_i( obsSpaceData, OBS_CLA, bodyIndex)
       obsTb(currentChannelNumber)          = real(obs_bodyElem_r( obsSpaceData, OBS_VAR, bodyIndex),4)
@@ -286,7 +285,7 @@ contains
     end do BODY
 
     do channelIndex=1, actualNumChannel
-      obsChannels(channelIndex)    = channelIndex+tvs_channelOffset(sensorIndex)
+      obsChannels(channelIndex)    = channelIndex
     end do
 
 
@@ -456,7 +455,7 @@ contains
   !--------------------------------------------------------------------------
   ! csrbg_updateObsSpaceAfterQc
   !--------------------------------------------------------------------------
-  subroutine csrbg_updateObsSpaceAfterQc(obsSpaceData, obsFlags, headerIndex, sensorIndex)
+  subroutine csrbg_updateObsSpaceAfterQc(obsSpaceData, obsFlags, headerIndex)
     !
     !:Purpose:      Update obspacedata variables (obstTB and obs flags) after QC
     !
@@ -465,7 +464,6 @@ contains
     ! Arguments:
     type(struct_obs), intent(inout) :: obsSpaceData           ! obspaceData Object
     integer,          intent(in)    :: obsFlags(:)            ! data flags
-    integer,          intent(in)    :: sensorIndex            ! sensor Index
     integer,          intent(in)    :: headerIndex            ! sensor Index
 
     ! Locals:
@@ -476,7 +474,7 @@ contains
     bodyIndexbeg        = obs_headElem_i( obsSpaceData, OBS_RLN, headerIndex )
 
     BODY: do bodyIndex =  bodyIndexbeg, bodyIndexbeg + obs_headElem_i( obsSpaceData, OBS_NLV, headerIndex ) - 1
-      currentChannelNumber=nint(obs_bodyElem_r( obsSpaceData,  OBS_PPP, bodyIndex ))-tvs_channelOffset(sensorIndex)
+      currentChannelNumber=nint(obs_bodyElem_r( obsSpaceData,  OBS_PPP, bodyIndex ))
       call obs_bodySet_i(obsSpaceData, OBS_FLG, bodyIndex, obsFlags(currentChannelNumber))
     end do BODY
 

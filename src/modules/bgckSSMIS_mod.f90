@@ -1796,7 +1796,7 @@ contains
     bodyIndexEnd = bodyIndexBeg + obs_headElem_i( obsSpaceData, OBS_NLV, headerIndex ) -1
 
     BODY: do bodyIndex = bodyIndexbeg, bodyIndexEnd
-      currentChannelNumber = nint(obs_bodyElem_r( obsSpaceData, OBS_PPP, bodyIndex ))-tvs_channelOffset(sensorIndex)
+      currentChannelNumber = nint(obs_bodyElem_r( obsSpaceData, OBS_PPP, bodyIndex ))
       if (.not. utl_isEqual(obs_bodyElem_r(obsSpaceData, OBS_BCOR, bodyIndex), real(ssbg_rmisg,8)) ) then
         obsTb(currentChannelNumber) = real(obs_bodyElem_r(obsSpaceData,  OBS_VAR, bodyIndex) - obs_bodyElem_r(obsSpaceData,  OBS_BCOR, bodyIndex), 4)
       else
@@ -2155,7 +2155,7 @@ contains
     bodyIndexEnd = bodyIndexBeg + obs_headElem_i( obsSpaceData, OBS_NLV, headerIndex ) -1
 
     BODY2: do bodyIndex = bodyIndexbeg, bodyIndexEnd
-      currentChannelNumber = nint(obs_bodyElem_r( obsSpaceData, OBS_PPP, bodyIndex ))-tvs_channelOffset(sensorIndex)
+      currentChannelNumber = nint(obs_bodyElem_r( obsSpaceData, OBS_PPP, bodyIndex ))
       obsFlags(currentChannelNumber) = obs_bodyElem_i( obsSpaceData, OBS_FLG, bodyIndex )
     end do BODY2
 
@@ -2195,7 +2195,7 @@ contains
     bodyIndexEnd = bodyIndexBeg + obs_headElem_i( obsSpaceData, OBS_NLV, headerIndex ) -1
 
     BODY: do bodyIndex = bodyIndexBeg, bodyIndexEnd
-      currentChannelNumber=nint(obs_bodyElem_r( obsSpaceData, OBS_PPP, bodyIndex ))-tvs_channelOffset(sensorIndex)
+      currentChannelNumber=nint(obs_bodyElem_r( obsSpaceData, OBS_PPP, bodyIndex ))
       call obs_bodySet_i(obsSpaceData, OBS_FLG, bodyIndex, obsFlags(currentChannelNumber))
     end do BODY
 
@@ -2319,13 +2319,13 @@ contains
     bodyIndexEnd = bodyIndexBeg + obs_headElem_i( obsSpaceData, OBS_NLV, headerIndex ) -1
 
     BODY: do bodyIndex = bodyIndexbeg, bodyIndexEnd
-      currentChannelNumber = nint(obs_bodyElem_r( obsSpaceData, OBS_PPP, bodyIndex ))-tvs_channelOffset(sensorIndex)
+      currentChannelNumber = nint(obs_bodyElem_r( obsSpaceData, OBS_PPP, bodyIndex ))
       ompTb(currentChannelNumber)    = real(obs_bodyElem_r(obsSpaceData, OBS_OMP, bodyIndex),4)
       obsFlags(currentChannelNumber) = obs_bodyElem_i( obsSpaceData, OBS_FLG, bodyIndex )
     end do BODY
 
     do channelIndex=1, actualNumChannel
-      obsChannels(channelIndex) = channelIndex+tvs_channelOffset(sensorIndex)
+      obsChannels(channelIndex) = channelIndex
     end do
 
     ! TODO: simplify the floating point precision conversions
@@ -2799,7 +2799,7 @@ contains
     bodyIndexEnd = bodyIndexBeg + obs_headElem_i( obsSpaceData, OBS_NLV, headerIndex ) -1
 
     BODY2: do bodyIndex =  bodyIndexbeg, bodyIndexEnd
-      currentChannelNumber = nint(obs_bodyElem_r( obsSpaceData,  OBS_PPP, bodyIndex ))-tvs_channelOffset(sensorIndex)
+      currentChannelNumber = nint(obs_bodyElem_r( obsSpaceData,  OBS_PPP, bodyIndex ))
       obsFlags(currentChannelNumber) = obs_bodyElem_i( obsSpaceData, OBS_FLG, bodyIndex )
     end do BODY2
     ! Modify flags
@@ -2860,7 +2860,7 @@ contains
     bodyIndexBeg = obs_headElem_i( obsSpaceData, OBS_RLN, headerIndex )
     bodyIndexEnd = bodyIndexBeg + obs_headElem_i( obsSpaceData, OBS_NLV, headerIndex ) -1
     BODY: do bodyIndex = bodyIndexBeg, bodyIndexEnd
-      currentChannelNumber=nint(obs_bodyElem_r( obsSpaceData,  OBS_PPP, bodyIndex ))-tvs_channelOffset(sensorIndex)
+      currentChannelNumber=nint(obs_bodyElem_r( obsSpaceData,  OBS_PPP, bodyIndex ))
       call obs_bodySet_i(obsSpaceData, OBS_FLG, bodyIndex, obsFlags(currentChannelNumber))
     end do BODY
 

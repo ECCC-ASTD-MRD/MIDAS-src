@@ -610,7 +610,7 @@ module var1DIdealize_mod
             emissErrStdPerChan = emissStdErr(matchChanIndex)
             list_EMER(count) = emissErrStdPerChan
             list_bodyIndex(count) = bodyIndex
-            list_chanNumber(count) = channelNumber - tvs_channelOffset(sensorIndex)
+            list_chanNumber(count) = channelNumber
             pert(count) = rng_gaussian()
         end if
       end do
