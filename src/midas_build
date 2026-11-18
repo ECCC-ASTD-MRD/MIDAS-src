@@ -243,7 +243,11 @@ if [ "${__midas_source_config_status__}" -ne 0 ]; then
     exit 1
 fi
 
-__listing_frontend=${__here}/${MIDAS_COMPILE_JOBNAME}.${MIDAS_COMPILE_FRONTEND}-${__date}.out
+if [ "${MIDAS_COMPILE_HEADNODE_FRONTEND}" = true ]; then
+    __listing_frontend=${__here}/${MIDAS_COMPILE_JOBNAME}.${TRUE_HOST}-${__date}.out
+else
+    __listing_frontend=${__here}/${MIDAS_COMPILE_JOBNAME}.${MIDAS_COMPILE_FRONTEND}-${__date}.out
+fi
 
 cd ${__here}
 
@@ -261,15 +265,18 @@ function are_jobs_completed {
             if [ "${headnode_frontend}" = true ]; then
                 [ $(ps ${job_or_pid_front} | wc -l) -le 1 ] && __status=1
                 __id_type="pid"
+                typeset __frontend=${TRUE_HOST}
             else
                 echo qstat ${job_or_pid_front} | ssh ${MIDAS_COMPILE_FRONTEND} bash --login 1>/dev/null 2>&1 || __status=$?
                 __id_type="jobid"
+                typeset __frontend=${MIDAS_COMPILE_FRONTEND}
             fi
+
             if [ "${__status}" -ne 0 ]; then
-                echo "Compilation on ${MIDAS_COMPILE_FRONTEND} \
-(${__id_type}: ${job_or_pid_front}) has finished."
+                echo "Compilation on ${__frontend} (${__id_type}: ${job_or_pid_front}) has finished."
                 __front_done=1
-        fi; fi
+            fi
+        fi ## End of 'if [ "${__front_done}" = 0 ]'
 
         [ "${__front_done}" = 1 ] && break
         sleep ${__sleep_interval}
@@ -407,15 +414,16 @@ echo "\`\`\`"
 cat .compile_job
 echo "\`\`\`"
 echo "========================================================================"
-echo "... Launching compilation on ${MIDAS_COMPILE_FRONTEND}"
 if [ "${MIDAS_COMPILE_HEADNODE_FRONTEND}" = true ]
 then
+    echo "... Launching compilation on ${TRUE_HOST}"
     ## compile directly on head node
     echo "    > ${__listing_frontend}"
     make --jobs=${MIDAS_COMPILE_NCORES} ${__target} > ${__listing_frontend} 2>&1 &
     __job_or_pid_frontend=$!
-    echo "    ${MIDAS_COMPILE_FRONTEND} (headnode) compilation process id: ${__job_or_pid_frontend}"
+    echo "    ${TRUE_HOST} (headnode) compilation process id: ${__job_or_pid_frontend}"
 else
+    echo "... Launching compilation on ${MIDAS_COMPILE_FRONTEND}"
     ## use ord_soumet
     __job_or_pid_frontend=$(ord_soumet .compile_job -jn ${MIDAS_COMPILE_JOBNAME} \
         -mach ${MIDAS_COMPILE_FRONTEND} -listing ${PWD} -w ${__ordsoumet_wallclock:-20} \

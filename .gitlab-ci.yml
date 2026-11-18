@@ -16,13 +16,15 @@ stages:
 
 midas_build:
   stage: build
+  variables:
+      ORD_SOUMET_ARGS: "-jn midas_build_ci -cpus 8 -m 8G -w 20"
   parallel:
     matrix:
       - RUNNER_TAG: hpcr-u3
   script:
     - version=$(./midas.version)
     - cd src
-    - MIDAS_COMPILE_DIR_MAIN=${MIDAS_ABS}/${version} MIDAS_ABS_LEAFDIR=./ ./midas_build
+    - MIDAS_COMPILE_DIR_MAIN=${MIDAS_ABS}/${version} MIDAS_ABS_LEAFDIR=./ ./midas_build --local
   artifacts:
     paths:
       - maestro/suites/midas_system_tests/resources/resources.def
