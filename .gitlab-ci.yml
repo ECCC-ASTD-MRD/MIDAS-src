@@ -33,7 +33,6 @@ midas_build:
     - main
     - v_4.1
     - tags
-    - 1217-bug-in-rogue-check-test-for-amsua-b-in-bgckmicrowave_mod
   tags:
     - ${RUNNER_TAG}
 
