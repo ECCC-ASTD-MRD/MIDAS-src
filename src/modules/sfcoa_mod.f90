@@ -1843,9 +1843,9 @@ contains
     !_____READ AGE FIELD
     !
     WRITE(6,600) MININC
-600 FORMAT(' UPDATE AGE OF SURFACE SNOW.  AGE OF SURFACE SNOW IS',                    &
-         ' SET TO ZERO IF SNOW DEPTH HAS INCREASED BY MORE THAN',                   &
-         F6.2,' CM.')
+600 FORMAT(' UPDATE AGE OF SURFACE SNOW.  AGE OF SURFACE SNOW IS',  &
+           ' SET TO ZERO IF SNOW DEPTH HAS INCREASED BY MORE THAN', &
+           F6.2,' CM.')
     IREC = FSTINF(IUIN,NI,NJ,NK,-1,' ',-1,-1,-1,'A','XA')
     IF (IREC .LT. 0) THEN
       IER = FSTFRM (IUIN)
@@ -1854,9 +1854,9 @@ contains
       IER = FSTFRM (IUSNO0)
       call rti_abort('sfcoa_snowage: SNOW AGE FIELD NOT FOUND IN ' // trim(inputSnowAge))
     ELSE
-      IER = FSTPRM(IREC,ADATE,DEET,NPAS,NI,NJ,NK,NBITS,DATYP,IP1,IP2,                 &
-           IP3,CTYP,CNAME,CETIK,CGTP,IG1,IG2,IG3,IG4,SWA,LNG,                 &
-           DLTF,UBC,EXT1,EXT2,EXT3)
+      IER = FSTPRM(IREC,ADATE,DEET,NPAS,NI,NJ,NK,NBITS,DATYP,IP1,IP2, &
+                   IP3,CTYP,CNAME,CETIK,CGTP,IG1,IG2,IG3,IG4,SWA,LNG, &
+                   DLTF,UBC,EXT1,EXT2,EXT3)
       DIM = NI*NJ
       allocate(IN(DIM))
       allocate(OUT(DIM))
@@ -1871,13 +1871,13 @@ contains
         DO I=1,DIM
           OUT(I) = IN(I)
         end DO
-        IER = FSTECR(OUT,IN,NPACK,IUOUT,IDATE,DEET,NPAS,                              &
-             NI,NJ,NK,IP1,IP2,IP3,CTYP,CNAME,CETIKET,CGTP,IG1,                &
-             IG2,IG3,IG4,DATYP,.TRUE.)
+        IER = FSTECR(OUT,IN,NPACK,IUOUT,IDATE,DEET,NPAS,               &
+                     NI,NJ,NK,IP1,IP2,IP3,CTYP,CNAME,CETIKET,CGTP,IG1, &
+                     IG2,IG3,IG4,DATYP,.TRUE.)
       ELSE
-        IER = FSTPRM(IREC,IDATE,DEET,NPAS,NIA,NJA,NKA,NBITS,DATYP,IP1,                &
-             IP2,IP3,CTYP,CNAME,CETIK,CGTP,IG1,IG2,IG3,IG4,                   &
-             SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+        IER = FSTPRM(IREC,IDATE,DEET,NPAS,NIA,NJA,NKA,NBITS,DATYP,IP1, &
+                     IP2,IP3,CTYP,CNAME,CETIK,CGTP,IG1,IG2,IG3,IG4,    &
+                     SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
         IF (.NOT. (NIA .EQ. NI .AND. NJA .EQ. NJ)) THEN
           deallocate(IN)
           deallocate(OUT)
