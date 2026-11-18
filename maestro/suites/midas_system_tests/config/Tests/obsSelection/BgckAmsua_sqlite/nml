@@ -8,9 +8,7 @@
   clwQcThreshold = 0.6,
   useUnbiasedObsForClw =.false.,
   cloudyClwThresholdBcorr = 0.05,
-  altitudeThreshTopoFiltAmsua(31) = 1500.0
-  altitudeThreshTopoFiltAmsua(32) = 1500.0
-  altitudeThreshTopoFiltAmsua(33) = 2000.0
+  altitudeThreshTopoFiltAmsua(6) = 1500.0
 /
  &NAMSQLTOVS
   listElem='12163' ,
@@ -106,7 +104,7 @@
  &NAMSQLINSERT
 /
 &NAMWRITEDIAG
-  lwritediagsql=.TRUE.
+  lwritediagsql=.FALSE.
   itemUpdateDiagBodyList(1)='OMP',
   itemUpdateDiagBodyList(2)='VAR',
   itemUpdateDiagBodyList(3)='BCOR',

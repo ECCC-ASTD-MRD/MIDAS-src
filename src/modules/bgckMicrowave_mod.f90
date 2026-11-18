@@ -95,8 +95,8 @@ module bgckMicrowave_mod
   real(4) :: mwbg_mwhs2RogueFactor(mwbg_maxNumChan)            ! rogue factors for mwhs2
   real(8) :: mwbg_atmsCh17OmpThreshRogueCheck                  ! threshold for atms ch.17 omp in rogue check test
   real(8) :: mwbg_mwhs2Ch10OmpThreshRogueCheck                 ! threshold for mwhs2 ch.10 omp in rogue check test
-  real(8) :: mwbg_nmlAltitudeThreshForTopoFilterAmsua(1:15)   ! AMSU-A topographic filtering altitude thresholds from the namelist.
-  real(8) :: mwbg_nmlAltitudeThreshForTopoFilterAmsub(1:5)   ! AMSU-B topographic filtering altitude thresholds from the namelist.
+  real(8) :: mwbg_nmlAltitudeThreshForTopoFilterAmsua(1:15)    ! AMSU-A topographic filtering altitude thresholds from the namelist.
+  real(8) :: mwbg_nmlAltitudeThreshForTopoFilterAmsub(1:5)     ! AMSU-B topographic filtering altitude thresholds from the namelist.
   real(8) :: mwbg_nmlAltitudeThreshForTopoFilterAtms(1:22)     ! ATMS topographic filtering altitude thresholds from the namelist.
   real(8) :: mwbg_nmlAltitudeThreshForTopoFilterMwhs2(1:15)    ! Mwhs2 topographic filtering altitude thresholds from the namelist.
   real(8), allocatable :: mwbg_grossValMinThresh(:)            ! gross value min threshold
@@ -137,8 +137,8 @@ module bgckMicrowave_mod
   logical            :: useSiDiffForAllskyBcorr       ! Use siDiffThreshBcorr to exclude obs from all-sky HU bcorr when SI from obs and FG differ
   logical            :: useSiDiffForAllskyQc          ! Use siDiffThreshQc to reject obs in all-sky HU when SI from obs and FG differ
   logical            :: skipTestArr(mwbg_maxNumTest)  ! array to set to skip the test
-  real(8)            :: altitudeThreshTopoFiltAmsua(28:42) ! Altitude threshold for topographic filter (m) for Amsua
-  real(8)            :: altitudeThreshTopoFiltAmsub(43:47) ! Altitude threshold for topographic filter (m) for Amsub
+  real(8)            :: altitudeThreshTopoFiltAmsua(1:15)  ! Altitude threshold for topographic filter (m) for Amsua
+  real(8)            :: altitudeThreshTopoFiltAmsub(1:5)   ! Altitude threshold for topographic filter (m) for Amsub
   real(8)            :: altitudeThreshTopoFiltAtms(1:22)   ! Altitude threshold for topographic filter (m) for Atms
   real(8)            :: altitudeThreshTopoFiltMwhs2(1:15)  ! Altitude threshold for topographic filter (m) for Mwhs2
 
@@ -219,8 +219,8 @@ contains
     ! Channel AMSUB-3 (atms ch 22 and mwhs2 ch 11) is rejected for topography > 2500m.
     !                  atms ch 21 and mwhs2 ch 12  is rejected for topography > 2250m.
     ! Channel AMSUB-4 (atms ch 20 and mwhs2 ch 13) is rejected for topography > 2000m.
-    altitudeThreshTopoFiltAmsua([33, 34]) = [250.0d0, 2000.0d0]
-    altitudeThreshTopoFiltAmsub([45, 46, 47]) = [2500.0d0, 2000.0d0, 1000.0d0]
+    altitudeThreshTopoFiltAmsua([6, 7]) = [250.0d0, 2000.0d0]
+    altitudeThreshTopoFiltAmsub([2, 3, 4]) = [2500.0d0, 2000.0d0, 1000.0d0]
     altitudeThreshTopoFiltAtms([7, 8, 20, 21, 22]) = [250.0d0, 2000.0d0, 2000.0d0, 2250.0d0, 2500.0d0]
     altitudeThreshTopoFiltMwhs2([11, 12, 13]) = [2500.0d0, 2250.0d0, 2000.0d0]
 
@@ -565,7 +565,7 @@ contains
       obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
 
       if (altitudeThreshForTopoFilter(obsChanNum) == MPC_missingValue_R8) cycle BODY
-      if (mwbg_modelInterpTerrain >= mwbg_altitudeThreshForTopoFilter(obsChanNum)) then
+      if (mwbg_modelInterpTerrain >= altitudeThreshForTopoFilter(obsChanNum)) then
         mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
         call flg_setFlag(obsSpaceData, bodyIndex, [flg_09rejBgck,flg_18rejOro])
         rejectionCodArray(testIndex,obsChanNum,sensorIndex) = &
@@ -2096,7 +2096,7 @@ contains
     ! Locals:
     integer, parameter  :: maxScanAngleAMSU = 90
 
-    integer :: KCHKPRF, JI, newInformationFlag, actualNumChannel, ind
+    integer :: KCHKPRF, JI, newInformationFlag, actualNumChannel
     integer :: bodyIndex, bodyIndexBeg, bodyIndexEnd
     real(8) :: tb89, tb150, tb1831, tb1832, tb1833
     real(8) :: tb89FG, tb150FG, tb89FgClear, tb150FgClear, scatIndexOverLandObs
@@ -2122,21 +2122,6 @@ contains
 
       allocate(mwbg_chanRejectForChan2Omp(4))
       mwbg_chanRejectForChan2Omp(:) = (/ 2, 3, 4, 5 /)
-
-      ! Determine the list of channel (with channel offset) where the topographic threshold is defined (i.e. not missing)
-      allocate(mwbg_chanRejectForTopoFilter(count(mwbg_nmlAltitudeThreshForTopoFilterAmsub /= MPC_missingValue_R8)))
-      mwbg_chanRejectForTopoFilter(:) = pack([(ind, ind=lbound(mwbg_nmlAltitudeThreshForTopoFilterAmsub, 1), &
-                                             ubound(mwbg_nmlAltitudeThreshForTopoFilterAmsub, 1))], &
-                                             mwbg_nmlAltitudeThreshForTopoFilterAmsub /= MPC_missingValue_R8)
-
-      ! Determine the list of topographic thresholds for the channels defined above
-      allocate(mwbg_altitudeThreshForTopoFilter(size(mwbg_chanRejectForTopoFilter)))
-      mwbg_altitudeThreshForTopoFilter(:) = mwbg_nmlAltitudeThreshForTopoFilterAmsub(mwbg_chanRejectForTopoFilter)
-
-      if (mmpi_myid == 0) then
-        write(*,*) 'mwbg_tovCheckAmsub: Channels included for Topographic Threshold', mwbg_chanRejectForTopoFilter
-        write(*,*) 'mwbg_tovCheckAmsub: Topography Threshold', mwbg_altitudeThreshForTopoFilter
-      end if
 
       allocate(mwbg_chanRejectForTovUtil(1))
       mwbg_chanRejectForTovUtil(:) = (/ 1 /)
@@ -3019,7 +3004,7 @@ contains
       obsChanNum = nint(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
 
       if (altitudeThreshForTopoFilter(obsChanNum) == MPC_missingValue_R8) cycle BODY
-      if (mwbg_modelInterpTerrain >= mwbg_altitudeThreshForTopoFilter(obsChanNum)) then
+      if (mwbg_modelInterpTerrain >= altitudeThreshForTopoFilter(obsChanNum)) then
         mwbg_qcIndicator(obsChanNum) = MAX(mwbg_qcIndicator(obsChanNum),testIndex)
         call flg_setFlag(obsSpaceData, bodyIndex, [flg_09rejBgck,flg_18rejOro])
         rejectionCodArray(testIndex,obsChanNum,sensorIndex) = &
@@ -3799,7 +3784,7 @@ contains
                                         !   ilsmOpt = 2 --> use value at central mesh point (obs location)
                                         !   ilsmOpt = 3 --> use AVG value from all 25 mesh points
     integer :: calcLandQualifierIndice, calcTerrainTypeIndice, KCHKPRF
-    integer :: iRej, iNumSeaIce, JI, actualNumChannel, channelIndex, ind
+    integer :: iRej, iNumSeaIce, JI, actualNumChannel, channelIndex
     integer :: bodyIndex, bodyIndexBeg, bodyIndexEnd, codtyp
     logical :: waterobs, grossrej, reportHasMissingTb
     logical :: cloudobs, iwvreject, precipobs
