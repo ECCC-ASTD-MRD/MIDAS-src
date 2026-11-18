@@ -95,8 +95,8 @@ module bgckMicrowave_mod
   real(4) :: mwbg_mwhs2RogueFactor(mwbg_maxNumChan)            ! rogue factors for mwhs2
   real(8) :: mwbg_atmsCh17OmpThreshRogueCheck                  ! threshold for atms ch.17 omp in rogue check test
   real(8) :: mwbg_mwhs2Ch10OmpThreshRogueCheck                 ! threshold for mwhs2 ch.10 omp in rogue check test
-  real(8) :: mwbg_nmlAltitudeThreshForTopoFilterAmsua(28:42)   ! AMSU-A topographic filtering altitude thresholds from the namelist.
-  real(8) :: mwbg_nmlAltitudeThreshForTopoFilterAmsub(43:47)   ! AMSU-B topographic filtering altitude thresholds from the namelist.
+  real(8) :: mwbg_nmlAltitudeThreshForTopoFilterAmsua(1:15)   ! AMSU-A topographic filtering altitude thresholds from the namelist.
+  real(8) :: mwbg_nmlAltitudeThreshForTopoFilterAmsub(1:5)   ! AMSU-B topographic filtering altitude thresholds from the namelist.
   real(8) :: mwbg_nmlAltitudeThreshForTopoFilterAtms(1:22)     ! ATMS topographic filtering altitude thresholds from the namelist.
   real(8) :: mwbg_nmlAltitudeThreshForTopoFilterMwhs2(1:15)    ! Mwhs2 topographic filtering altitude thresholds from the namelist.
   real(8), allocatable :: mwbg_grossValMinThresh(:)            ! gross value min threshold
