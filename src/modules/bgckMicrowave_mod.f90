@@ -213,14 +213,15 @@ contains
     altitudeThreshTopoFiltAtms(:) = MPC_missingValue_R8 
     altitudeThreshTopoFiltMwhs2(:) = MPC_missingValue_R8 
 
-    ! Default values for topographic thresholds to reject. The indices correspond to the channel numbers (with channel offset)
+    ! Default values for topographic thresholds to reject. The indices correspond to the channel numbers
     ! Channel AMSUA-6 (atms ch 7) is rejected for topography  >  250m.
     ! Channel AMSUA-7 (atms ch 8) is rejected for topography  > 2000m.
     ! Channel AMSUB-3 (atms ch 22 and mwhs2 ch 11) is rejected for topography > 2500m.
     !                  atms ch 21 and mwhs2 ch 12  is rejected for topography > 2250m.
     ! Channel AMSUB-4 (atms ch 20 and mwhs2 ch 13) is rejected for topography > 2000m.
+    ! Channel AMSUB-5 (atms ch 18 and mwhs2 ch 15) is rejected for topography > 1000m.
     altitudeThreshTopoFiltAmsua([6, 7]) = [250.0d0, 2000.0d0]
-    altitudeThreshTopoFiltAmsub([2, 3, 4]) = [2500.0d0, 2000.0d0, 1000.0d0]
+    altitudeThreshTopoFiltAmsub([3, 4, 5]) = [2500.0d0, 2000.0d0, 1000.0d0]
     altitudeThreshTopoFiltAtms([7, 8, 20, 21, 22]) = [250.0d0, 2000.0d0, 2000.0d0, 2250.0d0, 2500.0d0]
     altitudeThreshTopoFiltMwhs2([11, 12, 13]) = [2500.0d0, 2250.0d0, 2000.0d0]
 
@@ -536,13 +537,11 @@ contains
 
     if (.not. allocated(altitudeThreshForTopoFilter)) then
       if (trim(tvs_instrumentName(sensorIndex)) == 'AMSUA') then
-        allocate(altitudeThreshForTopoFilter(lbound(mwbg_nmlAltitudeThreshForTopoFilterAmsua, dim=1): &
-                                             ubound(mwbg_nmlAltitudeThreshForTopoFilterAmsua, dim=1)))
+        allocate(altitudeThreshForTopoFilter(size(mwbg_nmlAltitudeThreshForTopoFilterAmsua)))
         altitudeThreshForTopoFilter(:) = mwbg_nmlAltitudeThreshForTopoFilterAmsua(:)
       else if (trim(tvs_instrumentName(sensorIndex)) == 'AMSUB' .or. &
                trim(tvs_instrumentName(sensorIndex)) == 'MHS') then
-        allocate(altitudeThreshForTopoFilter(lbound(mwbg_nmlAltitudeThreshForTopoFilterAmsub, dim=1): &
-                                             ubound(mwbg_nmlAltitudeThreshForTopoFilterAmsub, dim=1)))
+        allocate(altitudeThreshForTopoFilter(size(mwbg_nmlAltitudeThreshForTopoFilterAmsub)))
         altitudeThreshForTopoFilter(:) = mwbg_nmlAltitudeThreshForTopoFilterAmsub(:)
       else
         call rti_abort('ABORT: amsuABTest1TopographyCheck, topographic check not used for this instrument')
@@ -2976,12 +2975,10 @@ contains
 
     if (.not. allocated(altitudeThreshForTopoFilter)) then
       if (trim(tvs_instrumentName(sensorIndex)) == 'ATMS') then
-        allocate(altitudeThreshForTopoFilter(lbound(mwbg_nmlAltitudeThreshForTopoFilterAtms, dim=1):&
-                                             ubound(mwbg_nmlAltitudeThreshForTopoFilterAtms, dim=1)))
+        allocate(altitudeThreshForTopoFilter(size(mwbg_nmlAltitudeThreshForTopoFilterAtms)))
         altitudeThreshForTopoFilter(:) = mwbg_nmlAltitudeThreshForTopoFilterAtms(:)
       else if (trim(tvs_instrumentName(sensorIndex)) == 'MWHS2') then
-        allocate(altitudeThreshForTopoFilter(lbound(mwbg_nmlAltitudeThreshForTopoFilterMwhs2, dim=1):&
-                                             ubound(mwbg_nmlAltitudeThreshForTopoFilterMwhs2, dim=1)))
+        allocate(altitudeThreshForTopoFilter(size(mwbg_nmlAltitudeThreshForTopoFilterMwhs2)))
         altitudeThreshForTopoFilter(:) = mwbg_nmlAltitudeThreshForTopoFilterMwhs2(:)
       else
         call rti_abort('ABORT: atmsMwhs2Test2TopographyCheck, topographic check not used for this instrument')
