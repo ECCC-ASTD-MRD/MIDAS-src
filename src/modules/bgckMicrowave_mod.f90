@@ -81,6 +81,10 @@ module bgckMicrowave_mod
 
   integer, parameter :: mwbg_maxNumChan = 100
   integer, parameter :: mwbg_maxNumTest = 16
+  integer, parameter :: mwbg_numChanAmsua=15
+  integer, parameter :: mwbg_numChanAmsub=5
+  integer, parameter :: mwbg_numChanAtms=22
+  integer, parameter :: mwbg_numChanMwhs2=15
 
   integer, allocatable :: rejectionCodArray(:,:,:)             ! number of rejection per sat. per channl per test
   integer, allocatable :: rejectionCodArray2(:,:,:)            ! number of rejection per channl per test for ATMS 2nd category of tests
@@ -97,10 +101,10 @@ module bgckMicrowave_mod
   real(4) :: mwbg_mwhs2RogueFactor(mwbg_maxNumChan)            ! rogue factors for mwhs2
   real(8) :: mwbg_atmsCh17OmpThreshRogueCheck                  ! threshold for atms ch.17 omp in rogue check test
   real(8) :: mwbg_mwhs2Ch10OmpThreshRogueCheck                 ! threshold for mwhs2 ch.10 omp in rogue check test
-  real(8) :: mwbg_nmlAltitudeThreshForTopoFilterAmsua(1:15)    ! AMSU-A topographic filtering altitude thresholds from the namelist.
-  real(8) :: mwbg_nmlAltitudeThreshForTopoFilterAmsub(1:5)     ! AMSU-B topographic filtering altitude thresholds from the namelist.
-  real(8) :: mwbg_nmlAltitudeThreshForTopoFilterAtms(1:22)     ! ATMS topographic filtering altitude thresholds from the namelist.
-  real(8) :: mwbg_nmlAltitudeThreshForTopoFilterMwhs2(1:15)    ! Mwhs2 topographic filtering altitude thresholds from the namelist.
+  real(8) :: mwbg_nmlAltitudeThreshForTopoFilterAmsua(mwbg_numChanAmsua)    ! AMSU-A topographic filtering altitude thresholds from the namelist.
+  real(8) :: mwbg_nmlAltitudeThreshForTopoFilterAmsub(mwbg_numChanAmsub)    ! AMSU-B topographic filtering altitude thresholds from the namelist.
+  real(8) :: mwbg_nmlAltitudeThreshForTopoFilterAtms(mwbg_numChanAtms)      ! ATMS topographic filtering altitude thresholds from the namelist.
+  real(8) :: mwbg_nmlAltitudeThreshForTopoFilterMwhs2(mwbg_numChanMwhs2)    ! Mwhs2 topographic filtering altitude thresholds from the namelist.
   real(8), allocatable :: mwbg_grossValMinThresh(:)            ! gross value min threshold
   real(8), allocatable :: mwbg_grossValMaxThresh(:)            ! gross value max threshold
   real(8), allocatable :: mwbg_rogueFactor(:)                  ! rogue factor
@@ -150,10 +154,10 @@ contains
     logical            :: useSiDiffForAllskyBcorr       ! Use siDiffThreshBcorr to exclude obs from all-sky HU bcorr when SI from obs and FG differ
     logical            :: useSiDiffForAllskyQc          ! Use siDiffThreshQc to reject obs in all-sky HU when SI from obs and FG differ
     logical            :: skipTestArr(mwbg_maxNumTest)  ! array to set to skip the test
-    real(8)            :: altitudeThreshTopoFiltAmsua(1:15)  ! Altitude threshold for topographic filter (m) for Amsua
-    real(8)            :: altitudeThreshTopoFiltAmsub(1:5)   ! Altitude threshold for topographic filter (m) for Amsub
-    real(8)            :: altitudeThreshTopoFiltAtms(1:22)   ! Altitude threshold for topographic filter (m) for Atms
-    real(8)            :: altitudeThreshTopoFiltMwhs2(1:15)  ! Altitude threshold for topographic filter (m) for Mwhs2
+    real(8)            :: altitudeThreshTopoFiltAmsua(mwbg_numChanAmsua)  ! Altitude threshold for topographic filter (m) for Amsua
+    real(8)            :: altitudeThreshTopoFiltAmsub(mwbg_numChanAmsub)  ! Altitude threshold for topographic filter (m) for Amsub
+    real(8)            :: altitudeThreshTopoFiltAtms(mwbg_numChanAtms)    ! Altitude threshold for topographic filter (m) for Atms
+    real(8)            :: altitudeThreshTopoFiltMwhs2(mwbg_numChanMwhs2)  ! Altitude threshold for topographic filter (m) for Mwhs2
 
     namelist /nambgck/instName, clwQcThreshold, &
                       useUnbiasedObsForClw, debug, resetQc,  &
@@ -551,7 +555,7 @@ contains
       end if
 
       if (mmpi_myid == 0) then
-        do topoChanIndex = lbound(altitudeThreshForTopoFilter, 1), ubound(altitudeThreshForTopoFilter, 1)
+        do topoChanIndex = 1, size(altitudeThreshForTopoFilter)
           write(*,*) 'amsuABTest1TopographyCheck: Topography Threshold, channel ', topoChanIndex, &
                     altitudeThreshForTopoFilter(topoChanIndex)
         end do
@@ -2987,7 +2991,7 @@ contains
       end if
 
       if (mmpi_myid == 0) then
-        do topoChanIndex = lbound(altitudeThreshForTopoFilter, 1), ubound(altitudeThreshForTopoFilter, 1)
+        do topoChanIndex = 1, size(altitudeThreshForTopoFilter)
           write(*,*) 'atmsMwhs2Test2TopographyCheck: Topography Threshold, channel ', topoChanIndex, &
                     altitudeThreshForTopoFilter(topoChanIndex)
         end do
