@@ -26,6 +26,7 @@ module bgckMicrowave_mod
   public :: mwbg_computeMwhs2SurfaceType
 
   ! Module variable
+  character(len=9) :: mwbg_instName                      ! instrument name
   real(8) :: mwbg_clwQcThreshold
   real(8) :: mwbg_cloudyClwThresholdBcorr
   real(8) :: mwbg_clwDiffThreshBcorr
@@ -54,6 +55,7 @@ module bgckMicrowave_mod
   logical :: mwbg_useMeanTb183OnlyOverLandInAllskyHu ! use mean of 183 GHz channels for QC only over land in all-sky HU
   logical :: mwbg_useClwDiffForAllskyBcorr, mwbg_useClwDiffForAllskyQc
   logical :: mwbg_useSiDiffForAllskyBcorr, mwbg_useSiDiffForAllskyQc
+  
 
   integer, parameter :: mwbg_maxScanAngle = 98     ! These 3 parameters values are left harcoded because
   real(8), parameter :: mwbg_realMissing = -99.0d0 ! they are associated to a convention in obsSpaceData
@@ -102,68 +104,7 @@ module bgckMicrowave_mod
   real(8), allocatable :: mwbg_grossValMinThresh(:)            ! gross value min threshold
   real(8), allocatable :: mwbg_grossValMaxThresh(:)            ! gross value max threshold
   real(8), allocatable :: mwbg_rogueFactor(:)                  ! rogue factor
-
-  ! namelist variables
-  character(len=9)   :: instName                      ! instrument name
-  real(4)            :: clwQcThreshold                ! CLW threshold for all-sky TT QC
-  real(4)            :: cloudyClwThresholdBcorr       ! CLW threshold to exclude cloudy obs from bcorr for all-sky TT
-  real(4)            :: clwDiffThreshBcorr            ! Threshold to exclude obs from all-sky TT bcorr when CLW from obs and FG differ
-  real(4)            :: siDiffThreshBcorr             ! Threshold to exclude obs from all-sky HU bcorr when SI from obs and FG differ
-  real(4)            :: clwDiffThreshQc               ! Threshold to reject obs in all-sky TT when CLW from obs and FG differ
-  real(4)            :: siDiffThreshQc                ! Threshold to reject obs in all-sky HU when SI from obs and FG differ
-  real(4)            :: minSiOverWaterThreshold       ! min scattering index over water for AMSUB/MHS
-  real(4)            :: maxSiOverWaterThreshold       ! max scattering index over water for AMSUB/MHS
-  real(4)            :: cloudySiThresholdBcorr        ! SI threshold to exclude cloudy obs from bcorr for all-sky HU
-  real(4)            :: atmsRogueFactor(mwbg_maxNumChan) ! rogue factors for atms
-  real(4)            :: mwhs2RogueFactor(mwbg_maxNumChan) ! rogue factors for mwhs2
-  real(4)            :: atmsCh17OmpThreshRogueCheck   ! threshold for atms ch.17 omp in rogue check test
-  real(4)            :: mwhs2Ch10OmpThreshRogueCheck  ! threshold for mwhs2 ch.10 omp in rogue check test
-  logical            :: useAtmsCh17OmpThreshRogueCheck! use ch.17 omp in rogue check for other ATMS humidity channels
-  logical            :: useMwhs2Ch10OmpThreshRogueCheck! use ch.10 omp in rogue check for other MWHS2 humidity channels
-  logical            :: useScatIndexOverWaterObsClearsky ! use clear-sky scattering index from obs for QC when comparing against hardcoded values
-  logical            :: rejectWhenSiMissing           ! reject if scattering index can not be computed for AMSUB/MHS
-  logical            :: useUnbiasedObsForClw          !
-  logical            :: resetQc                       ! reset Qc flags option
-  logical            :: modLSQ                        ! recalculate land/sea qualifier and terrain type based on LG/MG for MWHS2
-  logical            :: siObsRejectTempChan           ! scattering index from obs can reject temperature channels
-  logical            :: siObsEcmwfRejectTempChan      ! scattering index from obs (ecmwf formula) can reject temperature channels
-  logical            :: atmsCh17OmpRejectUpperHuChan  ! ch.17 omp can reject upper humidity ch 20-22 for atms
-  logical            :: mwhs2ch10OmpRejectUpperHuChan ! ch.10 omp can reject upper humidity ch 13-15 for mwhs2
-  logical            :: allowClwRejectHuChanAllskyHu  ! allow cloud liquid water to reject HU channels in all-sky HU
-  logical            :: useMeanTb183OnlyOverLandInAllskyHu ! use mean of 183 GHz channels for QC only over land in all-sky HU
-  logical            :: debug                         ! debug mode
-  logical            :: useClwDiffForAllskyBcorr      ! Use clwDiffThreshBcorr to exclude obs from all-sky TT bcorr when CLW from obs and FG differ
-  logical            :: useClwDiffForAllskyQc         ! Use clwDiffThreshQc to reject obs in all-sky TT when CLW from obs and FG differ
-  logical            :: useSiDiffForAllskyBcorr       ! Use siDiffThreshBcorr to exclude obs from all-sky HU bcorr when SI from obs and FG differ
-  logical            :: useSiDiffForAllskyQc          ! Use siDiffThreshQc to reject obs in all-sky HU when SI from obs and FG differ
-  logical            :: skipTestArr(mwbg_maxNumTest)  ! array to set to skip the test
-  real(8)            :: altitudeThreshTopoFiltAmsua(1:15)  ! Altitude threshold for topographic filter (m) for Amsua
-  real(8)            :: altitudeThreshTopoFiltAmsub(1:5)   ! Altitude threshold for topographic filter (m) for Amsub
-  real(8)            :: altitudeThreshTopoFiltAtms(1:22)   ! Altitude threshold for topographic filter (m) for Atms
-  real(8)            :: altitudeThreshTopoFiltMwhs2(1:15)  ! Altitude threshold for topographic filter (m) for Mwhs2
-
-  namelist /nambgck/instName, clwQcThreshold, &
-                    useUnbiasedObsForClw, debug, resetQc,  &
-                    cloudyClwThresholdBcorr, modLSQ, &
-                    minSiOverWaterThreshold, maxSiOverWaterThreshold, &
-                    cloudySiThresholdBcorr, rejectWhenSiMissing, &
-                    siObsRejectTempChan, siObsEcmwfRejectTempChan, &
-                    atmsCh17OmpRejectUpperHuChan, atmsRogueFactor, &
-                    mwhs2ch10OmpRejectUpperHuChan, mwhs2RogueFactor, &
-                    useAtmsCh17OmpThreshRogueCheck, atmsCh17OmpThreshRogueCheck, &
-                    useMwhs2Ch10OmpThreshRogueCheck, mwhs2Ch10OmpThreshRogueCheck, &
-                    useScatIndexOverWaterObsClearsky, allowClwRejectHuChanAllskyHu, &
-                    useMeanTb183OnlyOverLandInAllskyHu, skipTestArr, &
-                    clwDiffThreshBcorr, siDiffThreshBcorr, &
-                    useClwDiffForAllskyBcorr, useSiDiffForAllskyBcorr, &
-                    clwDiffThreshQc, siDiffThreshQc, &
-                    useClwDiffForAllskyQc, useSiDiffForAllskyQc, &
-                    altitudeThreshTopoFiltAmsua, &
-                    altitudeThreshTopoFiltAmsub, &
-                    altitudeThreshTopoFiltAtms, &
-                    altitudeThreshTopoFiltMwhs2
-
-
+  logical :: mwbg_skipTestArr(mwbg_maxNumTest)  ! array to set to skip the test
 contains
 
   subroutine mwbg_init()
@@ -174,6 +115,67 @@ contains
 
     ! Locals:
     integer :: ierr
+
+    ! namelist variables
+    character(len=9)   :: instName                      ! instrument name
+    real(4)            :: clwQcThreshold                ! CLW threshold for all-sky TT QC
+    real(4)            :: cloudyClwThresholdBcorr       ! CLW threshold to exclude cloudy obs from bcorr for all-sky TT
+    real(4)            :: clwDiffThreshBcorr            ! Threshold to exclude obs from all-sky TT bcorr when CLW from obs and FG differ
+    real(4)            :: siDiffThreshBcorr             ! Threshold to exclude obs from all-sky HU bcorr when SI from obs and FG differ
+    real(4)            :: clwDiffThreshQc               ! Threshold to reject obs in all-sky TT when CLW from obs and FG differ
+    real(4)            :: siDiffThreshQc                ! Threshold to reject obs in all-sky HU when SI from obs and FG differ
+    real(4)            :: minSiOverWaterThreshold       ! min scattering index over water for AMSUB/MHS
+    real(4)            :: maxSiOverWaterThreshold       ! max scattering index over water for AMSUB/MHS
+    real(4)            :: cloudySiThresholdBcorr        ! SI threshold to exclude cloudy obs from bcorr for all-sky HU
+    real(4)            :: atmsRogueFactor(mwbg_maxNumChan) ! rogue factors for atms
+    real(4)            :: mwhs2RogueFactor(mwbg_maxNumChan) ! rogue factors for mwhs2
+    real(4)            :: atmsCh17OmpThreshRogueCheck   ! threshold for atms ch.17 omp in rogue check test
+    real(4)            :: mwhs2Ch10OmpThreshRogueCheck  ! threshold for mwhs2 ch.10 omp in rogue check test
+    logical            :: useAtmsCh17OmpThreshRogueCheck! use ch.17 omp in rogue check for other ATMS humidity channels
+    logical            :: useMwhs2Ch10OmpThreshRogueCheck! use ch.10 omp in rogue check for other MWHS2 humidity channels
+    logical            :: useScatIndexOverWaterObsClearsky ! use clear-sky scattering index from obs for QC when comparing against hardcoded values
+    logical            :: rejectWhenSiMissing           ! reject if scattering index can not be computed for AMSUB/MHS
+    logical            :: useUnbiasedObsForClw          !
+    logical            :: resetQc                       ! reset Qc flags option
+    logical            :: modLSQ                        ! recalculate land/sea qualifier and terrain type based on LG/MG for MWHS2
+    logical            :: siObsRejectTempChan           ! scattering index from obs can reject temperature channels
+    logical            :: siObsEcmwfRejectTempChan      ! scattering index from obs (ecmwf formula) can reject temperature channels
+    logical            :: atmsCh17OmpRejectUpperHuChan  ! ch.17 omp can reject upper humidity ch 20-22 for atms
+    logical            :: mwhs2ch10OmpRejectUpperHuChan ! ch.10 omp can reject upper humidity ch 13-15 for mwhs2
+    logical            :: allowClwRejectHuChanAllskyHu  ! allow cloud liquid water to reject HU channels in all-sky HU
+    logical            :: useMeanTb183OnlyOverLandInAllskyHu ! use mean of 183 GHz channels for QC only over land in all-sky HU
+    logical            :: debug                         ! debug mode
+    logical            :: useClwDiffForAllskyBcorr      ! Use clwDiffThreshBcorr to exclude obs from all-sky TT bcorr when CLW from obs and FG differ
+    logical            :: useClwDiffForAllskyQc         ! Use clwDiffThreshQc to reject obs in all-sky TT when CLW from obs and FG differ
+    logical            :: useSiDiffForAllskyBcorr       ! Use siDiffThreshBcorr to exclude obs from all-sky HU bcorr when SI from obs and FG differ
+    logical            :: useSiDiffForAllskyQc          ! Use siDiffThreshQc to reject obs in all-sky HU when SI from obs and FG differ
+    logical            :: skipTestArr(mwbg_maxNumTest)  ! array to set to skip the test
+    real(8)            :: altitudeThreshTopoFiltAmsua(1:15)  ! Altitude threshold for topographic filter (m) for Amsua
+    real(8)            :: altitudeThreshTopoFiltAmsub(1:5)   ! Altitude threshold for topographic filter (m) for Amsub
+    real(8)            :: altitudeThreshTopoFiltAtms(1:22)   ! Altitude threshold for topographic filter (m) for Atms
+    real(8)            :: altitudeThreshTopoFiltMwhs2(1:15)  ! Altitude threshold for topographic filter (m) for Mwhs2
+
+    namelist /nambgck/instName, clwQcThreshold, &
+                      useUnbiasedObsForClw, debug, resetQc,  &
+                      cloudyClwThresholdBcorr, modLSQ, &
+                      minSiOverWaterThreshold, maxSiOverWaterThreshold, &
+                      cloudySiThresholdBcorr, rejectWhenSiMissing, &
+                      siObsRejectTempChan, siObsEcmwfRejectTempChan, &
+                      atmsCh17OmpRejectUpperHuChan, atmsRogueFactor, &
+                      mwhs2ch10OmpRejectUpperHuChan, mwhs2RogueFactor, &
+                      useAtmsCh17OmpThreshRogueCheck, atmsCh17OmpThreshRogueCheck, &
+                      useMwhs2Ch10OmpThreshRogueCheck, mwhs2Ch10OmpThreshRogueCheck, &
+                      useScatIndexOverWaterObsClearsky, allowClwRejectHuChanAllskyHu, &
+                      useMeanTb183OnlyOverLandInAllskyHu, skipTestArr, &
+                      clwDiffThreshBcorr, siDiffThreshBcorr, &
+                      useClwDiffForAllskyBcorr, useSiDiffForAllskyBcorr, &
+                      clwDiffThreshQc, siDiffThreshQc, &
+                      useClwDiffForAllskyQc, useSiDiffForAllskyQc, &
+                      altitudeThreshTopoFiltAmsua, &
+                      altitudeThreshTopoFiltAmsub, &
+                      altitudeThreshTopoFiltAtms, &
+                      altitudeThreshTopoFiltMwhs2
+
 
     ! Default values for namelist variables
     debug                               = .false.
@@ -230,7 +232,7 @@ contains
     if (ierr /= 0) call rti_abort('mwbg_init: Error reading namelist')
     if (mmpi_myid == 0) write(*, nml=nambgck)
     call rti_tmg_stop(181)
-
+    mwbg_instName = instName
     mwbg_debug = debug
     mwbg_clwQcThreshold = real(clwQcThreshold,8)
     mwbg_useUnbiasedObsForClw = useUnbiasedObsForClw
@@ -262,6 +264,7 @@ contains
     mwbg_useSiDiffForAllskyBcorr = useSiDiffForAllskyBcorr
     mwbg_useClwDiffForAllskyQc = useClwDiffForAllskyQc
     mwbg_useSiDiffForAllskyQc = useSiDiffForAllskyQc
+    mwbg_skipTestArr(:) = skipTestArr(:)
     mwbg_nmlAltitudeThreshForTopoFilterAmsua(:) = altitudeThreshTopoFiltAmsua(:)
     mwbg_nmlAltitudeThreshForTopoFilterAmsub(:) = altitudeThreshTopoFiltAmsub(:)
     mwbg_nmlAltitudeThreshForTopoFilterAtms(:) = altitudeThreshTopoFiltAtms(:)
@@ -2216,17 +2219,17 @@ contains
     ! Therefore, various thresholds are used to reject channels AMSUB-3 4 and 5
     !  over land and ice
     call amsubTest12DrynessIndexCheck(sensorIndex, tb1831, tb1833, headerIndex, obsSpaceData, &
-                                      skipTestArr_opt=skipTestArr(:))
+                                      skipTestArr_opt=mwbg_skipTestArr(:))
 
     ! 13) test 13: Bennartz scattering index check (full)
     call amsubTest13BennartzScatteringIndexCheck(sensorIndex, scatIndexOverLandObs, headerIndex, obsSpaceData, &
-                                                 skipTestArr_opt=skipTestArr(:))
+                                                 skipTestArr_opt=mwbg_skipTestArr(:))
 
     ! 14) test 14: "Rogue check" for (O-P) Tb residuals out of range. (single/full)
     ! Les observations, dont le residu (O-P) depasse par un facteur (mwbg_rogueFactor) l'erreur totale des TOVS.
     ! N.B.: a reject by any of the 3 surface channels produces the rejection of AMSUA-A channels 1-5 and 15.
     call amsubTest14RogueCheck(sensorIndex, headerIndex, obsSpaceData, &
-                               skipTestArr_opt=skipTestArr(:))
+                               skipTestArr_opt=mwbg_skipTestArr(:))
 
     ! 15) test 15: Channel Selection using array oer_tovutil(chan,sat)
     !  oer_tovutil = 0 (blacklisted)
@@ -2270,14 +2273,13 @@ contains
   !--------------------------------------------------------------------------
   ! mwbg_qcStats
   !--------------------------------------------------------------------------
-  subroutine mwbg_qcStats(instName, sensorIndex, satelliteId, LDprint)
+  subroutine mwbg_qcStats(sensorIndex, satelliteId, LDprint)
     !
     !:Purpose: Cumuler ou imprimer des statistiques decriptives des rejets tovs.
     !
     implicit none
 
     ! Arguments:
-    character(*),      intent(in) :: instName       ! Instrument Name
     integer,           intent(in) :: sensorIndex    ! numero d'identificateur du satellite
     character(len=15), intent(in) :: satelliteId(:) ! identificateur du satellite
     logical,           intent(in) :: LDprint        ! mode: imprimer ou cumuler?
@@ -2314,7 +2316,7 @@ contains
       ! Fully accepted, fully rejected or partially rejected?
       FULLREJCT = .true.
       FULLACCPT = .true.
-      if (instName == "AMSUA") then
+      if (mwbg_instName == "AMSUA") then
         do JI = 1, actualNumChannel
           if ( mwbg_qcIndicator(JI) /= 0 ) then
             FULLACCPT = .false.
@@ -2328,7 +2330,7 @@ contains
         if (.not. FULLREJCT .and. .not.FULLACCPT) then
           INTOTRJP(sensorIndex) = INTOTRJP(sensorIndex) + 1
         end if
-      else if  (instName == "ATMS") then
+      else if  (mwbg_instName == "ATMS") then
         do JI = 1, actualNumChannel
           if ( mwbg_qcIndicator(JI) /= 0 ) then
             FULLACCPT = .false.
@@ -2362,7 +2364,7 @@ contains
         write(*,'("   ------------------------------------")')
         write(*,'("   TOTAL FULLY ACCEPTED    = ",I10)') INTOTACC
 
-        if (instName == "AMSUA" .or. instName == "AMSUB") then
+        if (mwbg_instName == "AMSUA" .or. mwbg_instName == "AMSUB") then
           write(*,'(//,1x,114("-"))')
            write(*,'(t10,"|",t47,"REJECTION CATEGORIES")')
           write(*,'(" CHANNEL",t10,"|",105("-"))')
@@ -2398,7 +2400,7 @@ contains
           print *, ' -----------------------------------------------------'
           print *, ' '
 
-        else if (instName == "ATMS" .or. instName == "MWHS2") then
+        else if (mwbg_instName == "ATMS" .or. mwbg_instName == "MWHS2") then
           write(*,'(//,1x,59("-"))')
           write(*,'(t10,"|",t19,"1. REJECTION CATEGORIES")')
           write(*,'(" CHANNEL",t10,"|",50("-"))')
@@ -3675,16 +3677,16 @@ contains
     !  Includes observations flagged for cloud liquid water, scattering index,
     !  dryness index plus failure of several QC checks.
     call atmsMwhs2Test1Flagbit7Check(sensorIndex, headerIndex, obsSpaceData, &
-                                     skipTestArr_opt=skipTestArr(:))
+                                     skipTestArr_opt=mwbg_skipTestArr(:))
 
     ! 2) test 2: Topography check (partial)
     call atmsMwhs2Test2TopographyCheck(sensorIndex, headerIndex, obsSpaceData, &
-                                       skipTestArr_opt=skipTestArr(:))
+                                       skipTestArr_opt=mwbg_skipTestArr(:))
 
     ! 3) test 3: Uncorrected Tb check (single)
     !  Uncorrected datum (flag bit #6 off). In this case switch bit 11 ON.
     call atmsMwhs2Test3UncorrectedTbCheck(sensorIndex, headerIndex, obsSpaceData, &
-                                          skipTestArr_opt=skipTestArr(:))
+                                          skipTestArr_opt=mwbg_skipTestArr(:))
 
     ! 4) test 4: "Rogue check" for (O-P) Tb residuals out of range. (single/full)
     !             Also, over WATER remove CH.17-22 if CH.17 |O-P|>5K (partial)
@@ -3695,13 +3697,13 @@ contains
     !  OVER OPEN WATER
     !    ch. 17 Abs(O-P) > 5K produces rejection of all ATMS amsub channels 17-22.
     call atmsTest4RogueCheck(sensorIndex, waterobs, headerIndex, obsSpaceData, &
-                             skipTestArr_opt=skipTestArr(:))
+                             skipTestArr_opt=mwbg_skipTestArr(:))
 
     ! 5) test 5: Channel selection using array oer_tovutil(chan,sat)
     !  oer_tovutil = 0 (blacklisted)
     !                1 (assmilate)
     call atmsMwhs2Test5ChannelSelectionUsingTovutil(sensorIndex, headerIndex, obsSpaceData, &
-                                                    skipTestArr_opt=skipTestArr(:))
+                                                    skipTestArr_opt=mwbg_skipTestArr(:))
 
     !  Synthese de la controle de qualite au niveau de chaque point
     !  d'observation. Code:
@@ -3938,16 +3940,16 @@ contains
     !  Includes observations flagged for cloud liquid water, scattering index,
     !  dryness index plus failure of several QC checks.
     call atmsMwhs2Test1Flagbit7Check(sensorIndex, headerIndex, obsSpaceData, &
-                                     skipTestArr_opt=skipTestArr(:))
+                                     skipTestArr_opt=mwbg_skipTestArr(:))
 
     ! 2) test 2: Topography check (partial)
     call atmsMwhs2Test2TopographyCheck(sensorIndex, headerIndex, obsSpaceData, &
-                                       skipTestArr_opt=skipTestArr(:))
+                                       skipTestArr_opt=mwbg_skipTestArr(:))
 
     ! 3) test 3: Uncorrected Tb check (single)
     !  Uncorrected datum (flag bit #6 off). In this case switch bit 11 ON.
     call atmsMwhs2Test3UncorrectedTbCheck(sensorIndex, headerIndex, obsSpaceData, &
-                                          skipTestArr_opt=skipTestArr(:))
+                                          skipTestArr_opt=mwbg_skipTestArr(:))
 
     ! 4) test 4: "Rogue check" for (O-P) Tb residuals out of range. (single/full)
     !             Also, over WATER remove CH.10-15 if CH.10 |O-P|>5K (full)
@@ -3956,13 +3958,13 @@ contains
     !  OVER OPEN WATER
     !    ch. 10 Abs(O-P) > 5K produces rejection of all ATMS amsub channels 10-15.
     call Mwhs2Test4RogueCheck(sensorIndex, waterobs, headerIndex, obsSpaceData, &
-                              skipTestArr_opt=skipTestArr(:))
+                              skipTestArr_opt=mwbg_skipTestArr(:))
 
     ! 5) test 5: Channel selection using array oer_tovutil(chan,sat)
     !  oer_tovutil = 0 (blacklisted)
     !                1 (assmilate)
     call atmsMwhs2Test5ChannelSelectionUsingTovutil(sensorIndex, headerIndex, obsSpaceData, &
-                                                    skipTestArr_opt=skipTestArr(:))
+                                                    skipTestArr_opt=mwbg_skipTestArr(:))
 
     !  Synthese de la controle de qualite au niveau de chaque point
     !  d'observation. Code:
@@ -4023,7 +4025,7 @@ contains
   !--------------------------------------------------------------------------
   ! mwbg_readGeophysicFieldsAndInterpolate
   !--------------------------------------------------------------------------
-  subroutine mwbg_readGeophysicFieldsAndInterpolate(instName, headerIndex, obsSpaceData)
+  subroutine mwbg_readGeophysicFieldsAndInterpolate(headerIndex, obsSpaceData)
     !
     !:Purpose: Reads Modele Geophysical variables and save for the first time
     !          TOPOGRAPHIE (MF ou MX):
@@ -4036,7 +4038,6 @@ contains
     implicit none
 
     ! Arguments:
-    character(len=*), intent(in)    :: instName     ! Instrument Name
     type(struct_obs), intent(inout) :: obsSpaceData ! obspaceData Object
     integer,          intent(in)    :: headerIndex  ! current header Index
 
@@ -4081,7 +4082,7 @@ contains
 
     ! STEP 1: READ MT, GL and MG from the FST FILE
     readGlaceMask = .true.
-    if (instName == 'ATMS') readGlaceMask = .False.
+    if (mwbg_instName == 'ATMS') readGlaceMask = .False.
     if (firstCall) then
       IUNGEO = 0
       IER = FNOM(IUNGEO,fileMgLg,'STD+RND+R/O',0)
@@ -4713,7 +4714,7 @@ contains
     instrumentIsAllskyHu = tvs_isInstrumAllskyHuAssim(tvs_getInstrumentId(codtyp_get_name(codtyp)))
 
     obsQcFlag1(:) = 0
-    if (instName == 'ATMS') then
+    if (mwbg_instName == 'ATMS') then
       obsQcFlag1(1) = obs_headElem_i(obsSpaceData, OBS_AQF1, headerIndex)
       obsQcFlag1(2) = obs_headElem_i(obsSpaceData, OBS_AQF2, headerIndex)
       obsQcFlag1(3) = obs_headElem_i(obsSpaceData, OBS_AQF3, headerIndex)
@@ -6506,16 +6507,16 @@ contains
       if (headerIndex < 0) exit HEADER
       if (headerIndex == obs_numHeader(obsSpaceData)) lastHeader = .true.
       codtyp = obs_headElem_i(obsSpaceData, OBS_ITY, headerIndex)
-      if (instName== 'AMSUB') then
+      if (mwbg_instName== 'AMSUB') then
         if (.not. tvs_isIdBurpInst(codtyp,'amsub') .and. &
             .not. tvs_isIdBurpInst(codtyp,'mhs'  ) .and. &
             .not. tvs_isIdBurpInst(codtyp,'mwhs2')) then
-          write(*,*) 'WARNING: Observation with codtyp = ', codtyp, ' is not ', instName
+          write(*,*) 'WARNING: Observation with codtyp = ', codtyp, ' is not ', mwbg_instName
           cycle HEADER
         end if
       else
-        if (.not. (tvs_isIdBurpInst(codtyp,instName))) then
-          write(*,*) 'WARNING: Observation with codtyp = ', codtyp, ' is not ', instName
+        if (.not. (tvs_isIdBurpInst(codtyp,mwbg_instName))) then
+          write(*,*) 'WARNING: Observation with codtyp = ', codtyp, ' is not ', mwbg_instName
           cycle HEADER
         end if
       end if
@@ -6524,32 +6525,32 @@ contains
       if (.not. sensorIndexFound) call rti_abort('midas-bgckMW: sensor Index not found')
 
       ! STEP 1: Interpolation de le champ MX(topogrpahy), MG et GL aux pts TOVS.
-      call mwbg_readGeophysicFieldsAndInterpolate(instName, headerIndex, obsSpaceData)
+      call mwbg_readGeophysicFieldsAndInterpolate(headerIndex, obsSpaceData)
 
       ! STEP 2: Controle de qualite des TOVS. Data QC flags (obsFlags) are modified here!
-      if (instName == 'AMSUA') then
+      if (mwbg_instName == 'AMSUA') then
         call mwbg_tovCheckAmsua(sensorIndex, headerIndex, obsSpaceData)
 
-      else if (instName == 'AMSUB') then
+      else if (mwbg_instName == 'AMSUB') then
         call mwbg_tovCheckAmsub(sensorIndex, headerIndex, obsSpaceData)
 
-      else if (instName == 'ATMS') then
+      else if (mwbg_instName == 'ATMS') then
         call mwbg_tovCheckAtms(sensorIndex, headerIndex, obsSpaceData)
 
-      else if (instName == 'MWHS2') then
+      else if (mwbg_instName == 'MWHS2') then
         call mwbg_tovCheckMwhs2(sensorIndex, lastHeader, headerIndex, obsSpaceData)
 
       else
-        write(*,*) 'midas-bgckMW: instName = ', instName
-        call rti_abort('midas-bgckMW: unknown instName')
+        write(*,*) 'midas-bgckMW: mwbg_instName = ', mwbg_instName
+        call rti_abort('midas-bgckMW: unknown mwbg_instName')
       end if
 
       ! STEP 3: Accumuler Les statistiques sur les rejets
-      call mwbg_qcStats(instName, sensorIndex, tvs_satelliteName(1:tvs_nsensors), .FALSE.)
+      call mwbg_qcStats(sensorIndex, tvs_satelliteName(1:tvs_nsensors), .FALSE.)
     end do HEADER
 
     ! STEP 4: Print the statistics in listing file
-    call mwbg_qcStats(instName, sensorIndex, tvs_satelliteName(1:tvs_nsensors), .TRUE.)
+    call mwbg_qcStats(sensorIndex, tvs_satelliteName(1:tvs_nsensors), .TRUE.)
 
     call rti_tmg_stop(118)
 
