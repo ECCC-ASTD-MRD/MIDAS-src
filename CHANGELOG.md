@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Added
 
+ * Add ability to specify topographic rejection criteria in namelist for MW radiances (#1010 and !1157)
  * Include the variable maxNumLocalGridptsSearch in the analysisErrorOI module namelist (#1226 and !1156)
 
 ### Changed
