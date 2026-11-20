@@ -65,6 +65,7 @@ end module sfcoa_brpparameters
 module sfcoa_maxParm_mod
 
   implicit none
+  public
 
   ! from 'maxparm.cdk90'
   integer, PARAMETER :: sfcoa_ITEMS=5
@@ -9497,7 +9498,7 @@ contains
 
     QPRESEN = IELA >= 0
 
-    IF( ( QPRESEN )) THEN
+    IF( QPRESEN ) THEN
       IER = FSTPRM(IELA,DATE,DEET,NPAS,NI,NJ,NK,NBITS,DTYP,   &
                    IPD1,IPD2,IPD3,CTVAR,CNVAR,CETIKET,CGRTYP, &
                    IG1,IG2,IG3,IG4,                           &
@@ -9590,10 +9591,11 @@ contains
 
     !Arguments:
     INTEGER, intent(inout) :: LISTNR(:) ! LISTE DE NIVEAUX DE RESIDUS OU DE STATISTIQUES SELON LE CAS
+    integer, intent(inout) :: NLEVR ! NOMBRE DE NIVEAUX DE RESIDUS OU DE STATISTIQUES SELON LE CAS
+    CHARACTER(len=12), intent(inout) :: CETIKET ! ETIKET DU MODELE DONT LES STATISTIQUES SONT DESIREES.
     INTEGER, intent(in)    :: ICOVS ! UNITE DU FICHIER SEQ A ECRIRE
     integer, intent(in)    :: ICOVM ! UNITE DU FICHIER STD A LIRE
     integer, intent(out)   :: ISTAT ! INDICATEUR D'ERREUR FATALE (0 = ERREUR)
-    integer, intent(inout) :: NLEVR ! NOMBRE DE NIVEAUX DE RESIDUS OU DE STATISTIQUES SELON LE CAS
     LOGICAL, intent(in)    :: QBIAS ! CLE LOGIQUE
 
     !Constants:
@@ -9619,7 +9621,6 @@ contains
     integer :: LISTNS(MAXLEV)
     LOGICAL :: QPRESEN
     CHARACTER(len=1)  :: CGRTYP
-    CHARACTER(len=12) :: CETIKET ! ETIKET DU MODELE DONT LES STATISTIQUES SONT DESIREES.
 
     ISTAT =-1
 
@@ -11535,7 +11536,7 @@ contains
     implicit none
 
     !Arguments:
-    INTEGER NELDA !
+    INTEGER, intent(in) :: NELDA !
     integer, intent(out) :: NELDO ! NOMBRE D'ELEMENTS DES DONNEES DU RAPPORT
     integer, intent(in) :: NELMA ! NOMBRE D'ELEMENTS DES MARQUEURS
     integer, intent(in) :: NP ! INDEX DU RAPPORT A EXTRAIRE
@@ -16943,7 +16944,7 @@ contains
     implicit none
 
     !Arguments:
-    real :: Y1,Y2,Y3,Y4
+    real, intent(in) :: Y1,Y2,Y3,Y4
 
     !Results:
     real :: triprd
@@ -16968,7 +16969,7 @@ contains
     implicit none
 
     !Arguments:
-    real :: Y,YA,YB,YC,YD
+    real, intent(in) :: Y,YA,YB,YC,YD
 
     !Results:
     real :: deltaCubic
@@ -16993,7 +16994,7 @@ contains
     implicit none
 
     !Arguments:
-    real :: V1,V2,V3,V4,Z,Z1,Z2,Z3,Z4
+    real, intent(in) :: V1,V2,V3,V4,Z,Z1,Z2,Z3,Z4
 
     !Results:
     real :: poly
@@ -17018,7 +17019,7 @@ contains
     implicit none
 
     !Arguments:
-    real :: Z1,Z2,Z3,Z4,DX
+    real, intent(in) :: Z1,Z2,Z3,Z4,DX
 
     !Results:
     real :: cubic
@@ -17044,7 +17045,7 @@ contains
     implicit none
 
     !Arguments:
-    real :: AA,BB,DDX
+    real, intent(in) :: AA,BB,DDX
 
     !Results:
     real :: zlin
@@ -22450,6 +22451,7 @@ contains
     integer, intent(in) :: ILATH ! NOMBRE DE LATITUDE HEMISPHERIQUE
     integer, intent(in) :: NTRUNC ! TRUNCATURE, 1=RHOMBOIDALE, 2=TRIANGULAIRE
     integer, intent(in) :: NONDES ! NOMBRE D'ONDES POUR LA PROJECTION SPECTRALE (POUR NTRUNC=2 ON CALCULE IR SI NONDES = -1)
+    integer, intent(in) :: NKNIV
     ! COMMON /RESPAC2/
     real,    intent(out) :: ICOA(:) !
     real,    intent(out) :: IW(:) !
@@ -22472,7 +22474,7 @@ contains
     integer, allocatable, intent(out) :: ILRA(:) !
 
     !Locals:
-    INTEGER IR,NLATG,NKNIV
+    INTEGER IR,NLATG
     !INTEGER FACT,ISFA,ISIE,IFLD,IFLD2,ICLIP,IWRK
     !COMMON /RESPAC/ IFLD,IFLD2,ICLIP,ISFA,ISIE,IWRK,FACT(1)
     INTEGER LENALP
@@ -22563,16 +22565,16 @@ contains
     real,    intent(out) :: WRKS(2*NITAR) ! CHAMP DE TRAVAIL POUR LA GRILLE DE "TRAVAIL" REDUITE
     logical, intent(in) :: QFILT ! INDICATEUR POUR FILTRE SPECTRAL
     logical, intent(in) :: QPSPC ! INDICATEUR POUR PROJECTION SPECTRALE
-    character(len=12) :: CETIK ! ETIQUETTE DES ANALYSES
-    character(len=1)  :: CGTPTAR ! PARAMETRES DE LA GRILLE "TARGET"
-    character(len=4)  :: CITANL(sfcoa_ITEMS) ! NOM DES VARIABLES D'ANALYSE
+    character(len=12), intent(in) :: CETIK ! ETIQUETTE DES ANALYSES
+    character(len=1),  intent(in) :: CGTPTAR ! PARAMETRES DE LA GRILLE "TARGET"
+    character(len=4),  intent(in) :: CITANL(sfcoa_ITEMS) ! NOM DES VARIABLES D'ANALYSE
+    character(len=1),  intent(in) :: CTYPVAR
 
     !Locals:
     INTEGER IHOUR,I,IER,IREC,IT,ITT,IVALID,KSYM
     INTEGER LEVX,NPAS,K,K0,K2,KHEM,NLEVHU,NLEV
     INTEGER IDAT(14)
     character(len=4) :: CNOMX
-    character(len=1) :: CTYPVAR
 
     KSYM = 1
     KHEM = 0
@@ -22841,7 +22843,7 @@ contains
     real,    intent(out) :: FLD2(LONE*LATE,NKNIV) ! CHAMPS D'ENTREE
     real,    intent(out) :: FLD3(LONS*LATS,NKNIV) ! CHAMPS DE SORTIE
     real,    intent(out) :: FLD4(LONS*LATS,NKNIV) ! CHAMPS DE SORTIE
-    character(len=4) :: CITMPRE(NITEMS) ! NOM DES ITEMS QUI PEUVENT ETRE TRAITES
+    character(len=4), intent(in) :: CITMPRE(NITEMS) ! NOM DES ITEMS QUI PEUVENT ETRE TRAITES
     ! COMMON /RESPAC2/
     real,    intent(out) :: ICOA(:) !
     real,    intent(out) :: IW(:) !
