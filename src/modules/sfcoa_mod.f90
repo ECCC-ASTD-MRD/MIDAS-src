@@ -1,6 +1,10 @@
-!COMDECK BRPPARM
-!
+!--------------------------------------------------------------------------
+! sfcoa_brpparameters (private)
+!--------------------------------------------------------------------------
 module sfcoa_brpparameters
+  !
+  !:Purpose: Replace the COMDECK BRPPARM
+  !
   implicit none
 
   save
@@ -63,7 +67,9 @@ end module sfcoa_brpparameters
 ! sfcoa_maxParm_mod (private)
 !--------------------------------------------------------------------------
 module sfcoa_maxParm_mod
-
+  !
+  !:Purpose: Replace the COMDECK MAXPARM
+  !
   implicit none
   public
 
@@ -201,7 +207,13 @@ module burpElements_mod
 
 end module burpElements_mod
 
+!--------------------------------------------------------------------------
+! bitFlags_mod (private)
+!--------------------------------------------------------------------------
 module bitFlags_mod
+  !
+  !:Purpose: Contains the bit flags for objective analysis
+  !
   implicit none
   public
 
@@ -7117,9 +7129,9 @@ contains
   subroutine ggsym(GLL,NLONG,ILATH,NLATG,EQVAL,NHEM,KSM)
     !
     !:Purpose: GIVEN VALUES IN ONE HALF OF A LAT-LONG GRID GLL(NLONG,ILATH*2)
-    ! THIS SUBR FILLS THE OTHER HEMISPHERE ACCORDING TO THE SYMMETRY
-    ! ASKED FOR (KSM=+1 SYMMETRICAL, KSM=-1  ANTISYMMETRICAL).
-    ! IF KSM=0, OR NHEM=0  THE OTHER HEMISPHERE IS OMITTED.
+    !          THIS SUBR FILLS THE OTHER HEMISPHERE ACCORDING TO THE SYMMETRY
+    !          ASKED FOR (KSM=+1 SYMMETRICAL, KSM=-1  ANTISYMMETRICAL).
+    !          IF KSM=0, OR NHEM=0  THE OTHER HEMISPHERE IS OMITTED.
     !
     ! ANTI-SYMMETRY IS COMPUTED ABOUT THE EQUATORIAL VALUE EQVAL.
     ! (EQVAL IS NOT USED IN THE SYMMETRICAL CASE)
@@ -7174,11 +7186,11 @@ contains
   !--------------------------------------------------------------------------
   subroutine hapnm(fLD, ILG, NLATG, LEVMB, NLEV)
     !
-    !Purpose: SUBROUTINE HAPNM CONVERTS THE THREE HEIGHT FIELDS IT
-    !         FINDS IN THE ARRAY FLD INTO A MEAN SEA LEVEL PRESSURE
-    !         FIELD AND STORES THAT PRESSURE IN THE FIRST OF THE 3
-    !         FIELDS IN THE ARRAY FLD. THIS CODE HAS BEEN ADAPTED
-    !         FROM THE PROGRAM TRIALF.
+    !:Purpose: SUBROUTINE HAPNM CONVERTS THE THREE HEIGHT FIELDS IT
+    !          FINDS IN THE ARRAY FLD INTO A MEAN SEA LEVEL PRESSURE
+    !          FIELD AND STORES THAT PRESSURE IN THE FIRST OF THE 3
+    !          FIELDS IN THE ARRAY FLD. THIS CODE HAS BEEN ADAPTED
+    !          FROM THE PROGRAM TRIALF.
     !
     implicit none
 
@@ -16700,6 +16712,11 @@ contains
   ! sglogg (private)
   !--------------------------------------------------------------------------
   function sglogg(g,li,lj,roots,lambda,phi) result(val)
+    !
+    !:Purpose: INTERPOLATION A PARTIR D'UNE GRILLE GAUSSIENNE
+    !          TROUVER LA VALEUR D'UNE FONCTION EN UN POINT QUELCONQUE D'UNE
+    !          GRILLE GAUSSIENNE
+    !
     implicit none
 
     !Arguments:
@@ -16726,6 +16743,11 @@ contains
   ! ssnhgg (private)
   !--------------------------------------------------------------------------
   function ssnhgg(g,li,lj,roots,lambda,phi) result(val)
+    !
+    !:Purpose: INTERPOLATION A PARTIR D'UNE GRILLE GAUSSIENNE
+    !          TROUVER LA VALEUR D'UNE FONCTION EN UN POINT QUELCONQUE D'UNE
+    !          GRILLE GAUSSIENNE
+    !
     implicit none
 
     !Arguments:
@@ -16752,6 +16774,11 @@ contains
   ! sanhgg (private)
   !--------------------------------------------------------------------------
    function sanhgg(g,li,lj,roots,lambda,phi) result(val)
+    !
+    !:Purpose: INTERPOLATION A PARTIR D'UNE GRILLE GAUSSIENNE
+    !          TROUVER LA VALEUR D'UNE FONCTION EN UN POINT QUELCONQUE D'UNE
+    !          GRILLE GAUSSIENNE
+    !
     implicit none
 
     !Arguments:
@@ -16941,6 +16968,9 @@ contains
   ! triprd (private)
   !--------------------------------------------------------------------------
   function triprd(Y1,Y2,Y3,Y4)
+    !
+    !:Purpose: Factor for CUBIC interpolation
+    !
     implicit none
 
     !Arguments:
@@ -16957,6 +16987,8 @@ contains
   ! deltaCubic (private)
   !--------------------------------------------------------------------------
   function deltaCubic(Y,YA,YB,YC,YD)
+    !
+    !:Purpose: Factor for CUBIC interpolation
     !
     ! TRIPRD IS FULLY SYMMETRIC IN Y2,Y3,Y4.
     ! AND HENCE DELTA IS SYMMETRIC IN YB,YC,YD.
@@ -16983,10 +17015,12 @@ contains
   !--------------------------------------------------------------------------
   function poly(V1,V2,V3,V4,Z,Z1,Z2,Z3,Z4)
     !
+    !:Purpose: Cubic interpolation
+    !
     ! TRIPRD IS FULLY SYMMETRIC IN Y2,Y3,Y4.
     ! AND HENCE DELTA IS SYMMETRIC IN YB,YC,YD.
     !
-    ! DELTA IS A CUBIC IN Y WHICH ASUMES THE VALUE 1.0 AT Y=YA,
+    ! DELTA IS A CUBIC IN Y WHICH ASSUMES THE VALUE 1.0 AT Y=YA,
     ! AND THE VALUE 0.0 FOR Y=YB,YC,YD.
     ! CONSEQUENTLY A CUBIC WHICH TAKES THE VALUES V1,V2,V3,V4 AT
     ! Z=Z1,Z2,Z3,Z4, IS THIS EXPRESSION.
@@ -17011,10 +17045,10 @@ contains
   !--------------------------------------------------------------------------
   function cubic(Z1,Z2,Z3,Z4,DX)
     !
-    ! THIS IS A CUBIC FOR INTERPOLATION ON A UNIFORM MESH
-    ! THE FUNCTION TAKES VALUES Z1,Z2,Z3,Z4 AT 4 POINTS UNIT
-    ! DISTANCE APART, AND THE FUNCTION INTERPOLATES TO A POINT
-    ! DX FROM THE 2ND POINT TOWARDS THE 3RD POINT, 0<=DX<=1.
+    !:Purpose: THIS IS A CUBIC FOR INTERPOLATION ON A UNIFORM MESH
+    !          THE FUNCTION TAKES VALUES Z1,Z2,Z3,Z4 AT 4 POINTS UNIT
+    !          DISTANCE APART, AND THE FUNCTION INTERPOLATES TO A POINT
+    !          DX FROM THE 2ND POINT TOWARDS THE 3RD POINT, 0<=DX<=1.
     !
     implicit none
 
@@ -17042,6 +17076,9 @@ contains
   ! zlin (private)
   !--------------------------------------------------------------------------
   function zlin(AA,BB,DDX)
+    !
+    !:Purpose: Interpolate between 'AA' and 'BB' at proportion 'DDX'
+    !
     implicit none
 
     !Arguments:
@@ -18316,6 +18353,10 @@ contains
   contains
 
     function gmp(XX,YY) result(distance)
+      !
+      !:Purpose: Computes the sqaure of the distance between two
+      !          points on Earth
+      !
       implicit none
 
       !Arguments:
@@ -18707,6 +18748,9 @@ contains
     contains
 
       function distance(JJJ)
+        !
+        !:Purpose: Computes the distance between two points
+        !
 
         !Arguments:
         integer, intent(in) :: JJJ
@@ -18719,6 +18763,9 @@ contains
       end function distance
 
       subroutine convarn_UU_UV_UZ
+        !
+        !:Purpose: Computes the covariance between 'UU', 'UV' and 'UZ'
+        !
         implicit none
 
         IF (M > N) THEN
@@ -18756,6 +18803,9 @@ contains
       end subroutine convarn_UU_UV_UZ
 
       subroutine convarn_VU_VV_VZ
+        !
+        !:Purpose: Computes the covariance between 'VU', 'VV' and 'VZ'
+        !
         implicit none
 
         IF (M > N) THEN
@@ -18793,6 +18843,9 @@ contains
       end subroutine convarn_VU_VV_VZ
 
       subroutine convarn_ZU_ZV_ZZ
+        !
+        !:Purpose: Computes the covariance between 'ZU', 'ZV' and 'ZZ'
+        !
         implicit none
 
         IF (M > N) THEN
@@ -18832,6 +18885,9 @@ contains
       end subroutine convarn_ZU_ZV_ZZ
 
       subroutine convarn_TU_TV_TT
+        !
+        !:Purpose: Computes the covariance between 'TU', 'TV' and 'TT'
+        !
         implicit none
 
         IF ( .NOT. (CITANL(4) == 'TS' .or. CITANL(4) == 'TT2M')) THEN
@@ -18893,6 +18949,9 @@ contains
       end subroutine convarn_TU_TV_TT
 
       subroutine covarn_DD
+        !
+        !:Purpose: Computes the covariance between 'DD'
+        !
         implicit none
 
         IF ( .NOT. (CITANL(5) == 'SD' .or. CITANL(5) == 'TD')) THEN
@@ -19332,6 +19391,9 @@ contains
     contains
 
       subroutine covar1_UU_UV_UZ
+        !
+        !:Purpose: Computes the covariance between 'UU', 'UV' and 'UZ'
+        !
         implicit none
 
         DO I = 1 , M
@@ -19354,6 +19416,9 @@ contains
       end subroutine covar1_UU_UV_UZ
 
       subroutine covar1_VU_VV_VZ
+        !
+        !:Purpose: Computes the covariance between 'VU', 'VV' and 'VZ'
+        !
         implicit none
 
         DO I = 1 , M
@@ -19377,6 +19442,9 @@ contains
       end subroutine covar1_VU_VV_VZ
 
       subroutine covar1_ZZ_ZU_ZV
+        !
+        !:Purpose: Computes the covariance between 'ZU', 'ZV' and 'ZZ'
+        !
         implicit none
 
         DO I = 1 , M
@@ -19401,6 +19469,9 @@ contains
       end subroutine covar1_ZZ_ZU_ZV
 
       subroutine covar1_TU_TV_TT
+        !
+        !:Purpose: Computes the covariance between 'TU', 'TV' and 'TT'
+        !
         implicit none
 
         DO I = 1 , M
@@ -19441,6 +19512,9 @@ contains
       end subroutine covar1_TU_TV_TT
 
       subroutine covar1_DD
+        !
+        !:Purpose: Computes the covariance between 'DD'
+        !
         implicit none
 
         IF (.NOT. (CITANL(5) == 'SD' .or. CITANL(5) == 'TD')) THEN
@@ -22390,7 +22464,7 @@ contains
     subroutine closeAllFiles(IUOBRS,IUIFRES,IUIFERAN,IUGRID,   &
                              IUOMANAL,IUTRIAL,IUOMARES,IUOMERRA)
       !
-      !Purpose: close all files opened in the program
+      !:Purpose: close all files opened in the program
       !
 
       !Arguments:
