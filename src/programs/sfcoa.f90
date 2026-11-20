@@ -1,10 +1,10 @@
 program midas_sfcoa
   !
-  !:Purpose: Main program for computing the ISBA pseudo-analysis procedure
+  !:Purpose: Main program for computing the surface analysis using the OI procedure
   !
   !          ---
   !
-  !:Algorithm:
+  !:Algorithm: Optimal interpolation method
   !
   !           --
   !
@@ -21,44 +21,13 @@ program midas_sfcoa
   !
   !           --
   !
-  !:Synopsis: Below is a summary of the ``sfcoa`` program calling sequence:
-  !
-  !           - **Initial setups:**
-  !
-  !             - Read namelist
-  !
-  !             - Open the input files specified by the namelist variables
-  !
-  !                - ``inputPseudoAnal``
-  !
-  !                - ``inputIncrements``
-  !
-  !             - Open the output files specified by the namelist variables
-  !
-  !                - ``outputPseudoAnal``
-  !
-  !                - ``outputHistory``
-  !
-  !           - **Computation:**
-  !
-  !             - Calculate the rejection factor for all points on the grid (routine ``isba_reject``)
-  !
-  !                - Store the result in history file.
-  !
-  !             - Calculate the increments to apply to the surface temperature and soil water
-  !               content fields for the sequential analysis (routine ``isba_anal``)
-  !
-  !                - Rejection factor field is read from history file.
-  !
-  !                - Model error fields and increments are written to history file.
-  !
-  !             - Apply increments to surface fields (routine ``isba_increments``)
-  !
-  !                - Store the result in the output peusdo-analysis file
-  !
-  !           - **Final steps:**
-  !
-  !             - Close the files that have been opened
+  !:Synopsis: The ``midas-sfcoa`` MIDAS program is replicating the
+  !           legacy OI software used operationally in GDPS and GEPS
+  !           for updating the surface conditions.  The legacy
+  !           software was a sequence of many individual programs.
+  !           Instead of using the same architecture in MIDAS, we have
+  !           a single program which call the routine using a namelist
+  !           which is a one-to-one mapping to the legacy programs.
   !
   !           --
   !
@@ -71,8 +40,8 @@ program midas_sfcoa
   !========================= ====================== =============================================================
   ! Module                   Namelist               Description of what is controlled
   !========================= ====================== =============================================================
-  ! ``sfcoa``                ``namSFCsta``          Input and output file names
-  !                          ``namSFCtdeep``
+  ! ``sfcoa``                ``namSFCsta``          This ensemble of namelists is used to configure the execution
+  !                          ``namSFCtdeep``        of ``midas-sfcoa``.
   !                          ``namSFCtopoFilter``
   !                          ``namSFCsnowage``
   !                          ``namSFCsnow1gs``
@@ -83,9 +52,6 @@ program midas_sfcoa
   !                          ``namSFCoarej``
   !                          ``namSFCoahor``
   !                          ``namSFCoapsgg``
-  !                                                 Some parameters for the pseudo-analysis procedure.
-  !                                                 The defaults are the values used in assimilation systems
-  !                                                 since ages.
   !========================= ====================== =============================================================
 
   use version_mod
@@ -156,6 +122,10 @@ program midas_sfcoa
 contains
 
   subroutine sfcsta
+    !
+    !:Purpose: COMPUTES VARIOUS FORECAST ERROR VARIANCES AND
+    !          CORRELATION FUNCTION
+    !
     implicit none
 
     !Locals:
@@ -187,6 +157,9 @@ contains
   end subroutine sfcsta
 
   subroutine tdeep
+    !
+    !:Purpose: COMPUTES THE DEEP SOIL TEMPERATURE
+    !
     implicit none
 
     !Locals:
@@ -218,6 +191,10 @@ contains
   end subroutine tdeep
 
   subroutine topographyFilter
+    !
+    !:Purpose: ELIMINATES TEMPERATURE REPORTS FROM STATIONS THAT ARE MORE
+    !          THAN 400M FROM THE GRIDDED TOPOGRAPHY
+    !
     implicit none
 
     !Locals:
@@ -255,6 +232,9 @@ contains
   end subroutine topographyFilter
 
   subroutine snowage
+    !
+    !:Purpose: KEEP TRACK OF THE AGE OF THE SURFACE LAYER OF SNOW
+    !
     implicit none
 
     !Locals:
@@ -290,6 +270,9 @@ contains
   end subroutine snowage
 
   subroutine snow1gs
+    !
+    !:Purpose: QUALITY CONTROL ON SNOW OBSERVATIONS FROM INPUT DERIVATE
+    !
     implicit none
 
     !Locals:
@@ -353,6 +336,9 @@ contains
   end subroutine snow1gs
 
   subroutine oapszz
+    !
+    !:Purpose: POST PROCESSEUR DES RESIDUS DE L'ANALYSE REGIONALE.
+    !
     implicit none
 
     !Locals:
@@ -404,6 +390,11 @@ contains
   end subroutine oapszz
 
   subroutine oaprgg
+    !
+    !:Purpose: PRE-PROCESSEUR NECESSAIRE POUR FAIRE UNE ANALYSE
+    !          OBJECTIVE A PARTIR D'UN CHAMP D'ESSAI DEFINIT SUR UNE
+    !          GRILLE GAUSSIENNE.
+    !
     implicit none
 
     !Locals:
@@ -452,6 +443,9 @@ contains
   end subroutine oaprgg
 
   subroutine oafyl
+    !
+    !:Purpose: DATA PROCESSING IN PREPARATION FOR OBJECTIVE ANALYSIS
+    !
     implicit none
 
     !Locals:
@@ -526,6 +520,9 @@ contains
   end subroutine oafyl
 
   subroutine oachk
+    !
+    !:Purpose: DATA CHECKING PHASE FOR OBJECTIVE ANALYSIS
+    !
     implicit none
 
     !Locals:
@@ -558,6 +555,9 @@ contains
   end subroutine oachk
 
   subroutine oarej
+    !
+    !:Purpose: PRINT OUT REPORTS REJECTED BY ANALYSIS
+    !
     implicit none
 
     !Locals:
@@ -593,6 +593,9 @@ contains
   end subroutine oarej
 
   subroutine oahor
+    !
+    !:Purpose: HORIZONTAL OPTIMAL INTERPOLATION
+    !
     implicit none
 
     !Locals:
@@ -636,6 +639,9 @@ contains
   end subroutine oahor
 
   subroutine oapsgg
+    !
+    !:Purpose: POST PROCESSEUR DES ANALYSES GAUSSIENNES
+    !
     implicit none
 
     !Locals:
