@@ -8,6 +8,7 @@
   clwQcThreshold = 0.6,
   useUnbiasedObsForClw =.false.,
   cloudyClwThresholdBcorr = 0.05,
+  altitudeThreshTopoFiltAmsua(6) = 1500.0
 /
  &NAMSQLTOVS
   listElem='12163' ,
@@ -108,6 +109,7 @@
   itemUpdateDiagBodyList(2)='VAR',
   itemUpdateDiagBodyList(3)='BCOR',
   itemUpdateDiagHeaderList(1)='ELEV'
+  itemUpdateDiagHeaderList(2)='STYP'
 /
  &NAMBIASSAT
     biasActive=.TRUE.,

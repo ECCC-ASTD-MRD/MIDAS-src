@@ -86,7 +86,7 @@ module obsDiagFiles_mod
   ! diaf_writeAllSqlDiagFiles
   !--------------------------------------------------------------------------
   subroutine diaf_writeAllSqlDiagFiles(obsdat, sfFileName, &
-                                        ensObs_opt, writeDiagFiles_opt)
+                                       ensObs_opt, writeDiagFiles_opt)
     !
     ! :Purpose: To prepare the writing of obsSpaceData content into SQLite format files
     !
@@ -108,18 +108,21 @@ module obsDiagFiles_mod
     integer                :: tovsFileNameListSize
     character(len=codtyp_name_length) :: tovsFileNameList(30)
     character(len=codtyp_name_length) :: fileName
-
+    logical                :: shouldWriteDiagSqlFiles 
+     
     ! Initial setup
     call diaf_readNML()
 
     if (present(writeDiagFiles_opt)) then
-      lwritediagsql = lwritediagsql .and. writeDiagFiles_opt
+      shouldWriteDiagSqlFiles = lwritediagsql .and. writeDiagFiles_opt
+    else
+      shouldWriteDiagSqlFiles = lwritediagsql
     end if
 
-    if (.not. lwritediagsql) return
+    if (.not. shouldWriteDiagSqlFiles) return
 
     ! Add channel offset again for radiances for the purpose of file output
-    call tvs_removeOrAddChanOffset(obsdat,addOffset=.true.)
+    call tvs_removeOrAddChanOffset(obsdat, addOffset=.true.)
 
     ! ensure all mpi tasks have same list of common obs family names
     call diaf_getObsFamilyListMpiGlobal(obsdat, obsFamilyListSize, obsFamilyList)
