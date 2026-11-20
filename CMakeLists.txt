@@ -191,7 +191,7 @@ elseif("${CMAKE_Fortran_COMPILER_ID}" STREQUAL "GNU")
     message(WARNING "(EC) The option 'MIDAS_COMPILE_CODECOVERAGE_DATAPATH' is not supported for this compiler")
   endif()
 
-  set(CMAKE_Fortran_FLAGS_DEBUG "${CMAKE_Fortran_FLAGS_DEBUG} -Wno-conversion -Wno-compare-reals -Wno-unused-function -Wno-tabs")
+  set(CMAKE_Fortran_FLAGS_DEBUG "${CMAKE_Fortran_FLAGS_DEBUG} -Wno-compare-reals -Wno-unused-function -Wno-tabs")
   if (${CMAKE_BUILD_TYPE} MATCHES Debug)
     ## Deactivate exception trapping that trigger segmentation fault in libXML used by OpenMPI
     message(STATUS "(EC) Deactivating exception trapping for GNU+Debug mode")
