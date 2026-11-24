@@ -815,7 +815,7 @@ contains
     call msg('obsf_setupFileNames', 'Observation files basenames and families:', mpiAll_opt=.false.)
     if (mmpi_myid == 0) then
       do fileIndex = 1, numEntries + numToAppend
-        write(*,'(4X,A18,I3,A4,A20,2X,A2)') 'arrayFilenameFamily(',fileIndex, ') = ', &
+        write(*,'(4X,A20,I3,A4,A20,2X,A2)') 'arrayFilenameFamily(',fileIndex, ') = ', &
           arrayFilenameFamily(fileIndex)%basename, arrayFilenameFamily(fileIndex)%family
       end do
     end if
