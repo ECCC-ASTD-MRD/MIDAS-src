@@ -64,12 +64,12 @@ module satWind_mod
 
   ! public module variables
   type(swd_structObsBody) :: swd_obsBody
- 
+
 contains
 
   !--------------------------------------------------------------------------
   ! swd_init
-  !--------------------------------------------------------------------------  
+  !--------------------------------------------------------------------------
   subroutine swd_init()
     !
     !:Purpose: This subroutine reads the namelist section NAMCLDSW for this module.
@@ -119,11 +119,6 @@ contains
       write(*,*)
       write(*,*) 'swd_init: NAMCLDSW is missing in the namelist. The default value will be taken.'
       write(*,nml=NAMCLDSW)
-    end if
-
-    if (.not. mdl_cld_sw) then
-      call msg('swd_init', 'MDL_CLD_SW set FALSE. Exiting.', verb_opt=1)
-      return
     end if
 
     swd_isInitialized = .true.
@@ -694,7 +689,7 @@ contains
   ! swd_writeInfo
   !--------------------------------------------------------------------------
   subroutine swd_writeInfo(obsSpaceData,headerIndex,bodyIndex,destObsColumn)
-  
+
     implicit none
 
     ! Arguments
