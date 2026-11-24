@@ -214,13 +214,13 @@ contains
     etiket_inc = 'E27_0_0P'
     !
     etiket_anlmean = 'E27_0_0PAVG' ! for file '${analdate}_000_analmean'
-    etiket_anlstddev = 'E27_0_0PSTD' ! for file '${analdate}_000_anal_stddev'
+    etiket_anlstddev = 'E27_0_0PSTD' ! for file '${analdate}_000_analstddev'
     etiket_anlmeanpert = 'E27_0_0PAVGP'  ! for file '${analdate}_000_analpertmean'
-    etiket_anlstddevpert = 'E27_0_0PSTDP' ! for file '${analdate}_000_analpert_stddev'
+    etiket_anlstddevpert = 'E27_0_0PSTDP' ! for file '${analdate}_000_analpertstddev'
     etiket_anlmean_raw = 'E27_0_0PAVGR'  ! for file '${analdate}_000_analmean_raw'
-    etiket_anlstddev_raw = 'E27_0_0PSTDR' ! for file '${analdate}_000_anal_stddev_raw'
+    etiket_anlstddev_raw = 'E27_0_0PSTDR' ! for file '${analdate}_000_analstddev_raw'
     etiket_trlmean = 'E27_0_0PAVG' ! for file '${trialdate}_006_trialmean'
-    etiket_trlstddev = 'E27_0_0PSTD' ! for file '${trialdate}_006_trial_stddev'
+    etiket_trlstddev = 'E27_0_0PSTD' ! for file '${trialdate}_006_trialstddev'
     !
     numBits = 16
     numBits2D = MPC_missingValue_INT
@@ -684,13 +684,13 @@ contains
     !- Output everything
     !
 
-    !- Output ens stddev and mean in trial_stddev, anal_stddev and analpert_stddev files
+    !- Output ens stddev and mean in trialstddev, analstddev and analpertstddev files
 
     ! determine middle timestep for output of these files
     middleStepIndex = (tim_nstepobsinc + 1) / 2
 
     if (ens_isAllocated(ensembleTrl)) then
-      ! output trialmean, trial_stddev
+      ! output trialmean, trialstddev
       call rti_tmg_start(5,'--WriteEnsMeanStdDev')
       call fln_ensTrlFileName(outFileName, '.', tim_getDateStamp())
       outFileName = trim(outFileName) // '_trialmean'
@@ -702,7 +702,7 @@ contains
                              containsFullField_opt = .true.)
       end do
       call fln_ensTrlFileName(outFileName, '.', tim_getDateStamp())
-      outFileName = trim(outFileName) // '_trial_stddev'
+      outFileName = trim(outFileName) // '_trialstddev'
       call ens_copyMaskToGsv(ensembleTrl, stateVectorStdDevTrl)
       call gio_writeToFile(stateVectorStdDevTrl, outFileName, etiket_trlstddev, &
                            typvar_opt = 'P', writeHeightSfc_opt = .false., numBits_opt = numBits, &
@@ -759,7 +759,7 @@ contains
         call gsv_transposeTilesToMpiGlobal(stateVectorMeanAnlSfcPresMpiGlb, stateVectorMeanAnlSfcPres)
       end if
 
-      ! output analmean, anal_stddev
+      ! output analmean, analstddev
       call rti_tmg_start(5,'--WriteEnsMeanStdDev')
       call fln_ensAnlFileName(outFileName, '.', tim_getDateStamp())
       outFileName = trim(outFileName) // '_analmean'
@@ -771,7 +771,7 @@ contains
                              containsFullField_opt = .true.)
       end do
       call fln_ensAnlFileName(outFileName, '.', tim_getDateStamp())
-      outFileName = trim(outFileName) // '_anal_stddev'
+      outFileName = trim(outFileName) // '_analstddev'
       call ens_copyMaskToGsv(ensembleAnl, stateVectorStdDevAnl)
       call gio_writeToFile(stateVectorStdDevAnl, outFileName, etiket_anlstddev,  &
                            typvar_opt = 'A', writeHeightSfc_opt = .false., numBits_opt = numBits, &
@@ -780,7 +780,7 @@ contains
       outFileName = trim(outFileName) // '_ascii'
       if (writeAsciiStdDevStats) call epp_printStdDevStats(stateVectorStdDevAnl, outFileName, ftype = 'A', nEns = nEns)
 
-      ! output analmean_raw and anal_stddev_raw, if requested
+      ! output analmean_raw and analstddev_raw, if requested
       if (writeRawAnalStats) then
         call fln_ensAnlFileName(outFileName, '.', tim_getDateStamp())
         outFileName = trim(outFileName) // '_analmean_raw'
@@ -792,7 +792,7 @@ contains
                                containsFullField_opt = .true.)
         end do
         call fln_ensAnlFileName(outFileName, '.', tim_getDateStamp())
-        outFileName = trim(outFileName) // '_anal_stddev_raw'
+        outFileName = trim(outFileName) // '_analstddev_raw'
         call ens_copyMaskToGsv(ensembleAnl, stateVectorStdDevAnl)
         call gio_writeToFile(stateVectorStdDevAnlRaw, outFileName, etiket_anlstddev_raw, &
                              typvar_opt = 'A', writeHeightSfc_opt = .false., numBits_opt = numBits, &
@@ -803,7 +803,7 @@ contains
       end if  ! writeRawAnalStats
 
       if (alphaRandomPert > 0.0D0) then
-        ! output analpertmean, analpert_stddev
+        ! output analpertmean, analpertstddev
         call fln_ensAnlFileName(outFileName, '.', tim_getDateStamp())
         outFileName = trim(outFileName) // '_analpertmean'
         call ens_copyMaskToGsv(ensembleAnl, stateVectorMeanAnl)
@@ -814,7 +814,7 @@ contains
                                containsFullField_opt = .true.)
         end do
         call fln_ensAnlFileName(outFileName, '.', tim_getDateStamp())
-        outFileName = trim(outFileName) // '_analpert_stddev'
+        outFileName = trim(outFileName) // '_analpertstddev'
         call ens_copyMaskToGsv(ensembleAnl, stateVectorStdDevAnlPert)
         call gio_writeToFile(stateVectorStdDevAnlPert, outFileName, etiket_anlstddevpert, &
                              typvar_opt = 'A', writeHeightSfc_opt = .false., numBits_opt = numBits, &

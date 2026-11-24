@@ -73,14 +73,14 @@ program midas_ensPostProcess
   ! ``$YYYYMMDDHH_000_$NNNN``                     Out - Ensemble analyses recentered and perturbed
   ! ``$YYYYMMDDHH_000_$NNNN_raw``                 Out - Ensemble analyses from LETKF
   ! ``$YYYYMMDDHH_000_analmean``                  Out - Mean ensemble analysis without perturbation
-  ! ``$YYYYMMDDHH_000_anal_stddev``               Out - Analysis ensemble spread (i.e. standard deviation) without perturbation
-  ! ``$YYYYMMDDHH_000_anal_stddev_ascii``         Out - Global average of  ``$YYYYMMDDHH_000_anal_stddev``
+  ! ``$YYYYMMDDHH_000_analstddev``               Out - Analysis ensemble spread (i.e. standard deviation) without perturbation
+  ! ``$YYYYMMDDHH_000_analstddev_ascii``         Out - Global average of  ``$YYYYMMDDHH_000_analstddev``
   ! ``$YYYYMMDDHH_000_analpertmean``              Out - Mean ensemble analysis with perturbation and recentering
-  ! ``$YYYYMMDDHH_000_analpert_stddev``           Out - Analysis ensemble spread with perturbation and recentering
-  ! ``$YYYYMMDDHH_000_analpert_stddev_ascii``     Out - Global average of  ``$YYYYMMDDHH_000_analpert_stddev``
+  ! ``$YYYYMMDDHH_000_analpertstddev``           Out - Analysis ensemble spread with perturbation and recentering
+  ! ``$YYYYMMDDHH_000_analpertstddev_ascii``     Out - Global average of  ``$YYYYMMDDHH_000_analpertstddev``
   ! ``$YYYYMMDDHH_006_trialmean``                 Out - Mean ensemble trial for all time levels
-  ! ``$YYYYMMDDHH_006_trial_stddev``              Out - Trial ensemble spread at 6H
-  ! ``$YYYYMMDDHH_006_trial_stddev_ascii``        Out - Global average of ``$YYYYMMDDHH_006_trial_stddev``
+  ! ``$YYYYMMDDHH_006_trialstddev``              Out - Trial ensemble spread at 6H
+  ! ``$YYYYMMDDHH_006_trialstddev_ascii``        Out - Global average of ``$YYYYMMDDHH_006_trialstddev``
   ! ``subspace/$YYYYMMDDHH_000_inc_$NNNN``        Out - Subsampled ensemble analysis increments for progs
   ! ``subspace/$YYYYMMDDHH_000_$NNNN``            Out - Subsampled ensemble analyses recentered and perturbed
   ! ``subspace_unpert/$YYYYMMDDHH_000_$NNNN``     Out - Unperturbed subsampled ensemble analyses recentered
