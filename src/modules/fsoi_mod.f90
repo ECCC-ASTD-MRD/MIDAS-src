@@ -292,12 +292,8 @@ module fsoi_mod
 
     vco_anl => col_getVco(columnTrlOnAnlIncLev)
 
-    if (vco_anl%Vcode == 21001) then
-      allocHeightSfc=.true.
-    else
-      allocHeightSfc=.false.
-    end if
-    
+    allocHeightSfc = ( vco_getVcode(vco_anl) == 21001 )
+     
     ! compute dateStamp_fcst
     call incdatr(dateStamp_fcst, tim_getDatestamp(), leadTime)
     dateStamp = tim_getDatestamp()

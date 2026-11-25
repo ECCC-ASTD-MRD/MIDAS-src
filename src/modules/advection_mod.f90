@@ -297,12 +297,7 @@ CONTAINS
                      real(stepIndexSF-1,8)*steeringFlowDelThour)
       end do
 
-      if (vco%Vcode == 21001) then
-        allocHeightSfc=.true.
-      else
-        allocHeightSfc=.false.
-      end if
-      
+      allocHeightSfc = ( vco_getVcode(vco) == 21001 )
       call gsv_allocate(statevector_steeringFlow,numStepSteeringFlow, hco, vco, &
                         dateStampList_opt=dateStampListSteeringFlow, &
                         varNames_opt=(/'UU','VV','P0'/), mpi_local_opt=.true., &
