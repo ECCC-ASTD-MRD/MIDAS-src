@@ -133,7 +133,7 @@ CONTAINS
     character(len=1024) :: filename
 
     type(struct_gsv) :: statevector_steeringFlow
-    logical :: AdvectFileExists
+    logical :: AdvectFileExists, allocHeightSfc
     integer :: nLev, levTypeIndex, stepIndexSF_start, stepIndexSF_end
     integer :: myLonBeg, myLonEnd
     integer :: myLatBeg, myLatEnd
@@ -154,8 +154,8 @@ CONTAINS
 
     allocate(adv%timeStepIndexSource(numStepAdvectedField))
 
-    if (vco_in%Vcode /= 5002 .and. vco_in%Vcode /= 5005 ) then
-      call rti_abort('adv_setup: Only vCode 5002 and 5005 are currently supported!')
+    if (vco_in%Vcode /= 5002 .and. vco_in%Vcode /= 5005 .and. vco_in%Vcode /= 21001 ) then
+      call rti_abort('adv_setup: Only vCode 5002, 5005 and 21001 are currently supported!')
     end if
 
     select case(trim(levTypeList))
@@ -297,17 +297,23 @@ CONTAINS
                      real(stepIndexSF-1,8)*steeringFlowDelThour)
       end do
 
+      if (vco%Vcode == 21001) then
+        allocHeightSfc=.true.
+      else
+        allocHeightSfc=.false.
+      end if
+      
       call gsv_allocate(statevector_steeringFlow,numStepSteeringFlow, hco, vco, &
                         dateStampList_opt=dateStampListSteeringFlow, &
                         varNames_opt=(/'UU','VV','P0'/), mpi_local_opt=.true., &
-                        hInterpolateDegree_opt='LINEAR')
+                        allocHeightSfc_opt=allocHeightSfc, hInterpolateDegree_opt='LINEAR')
 
       fileName = ram_fullWorkingPath(trim(steeringFlowFilename_opt))
       inquire(file=trim(fileName),exist=AdvectFileExists)
       write(*,*) 'AdvectFileExists', AdvectFileExists
       do stepIndexSF = 1, numStepSteeringFlow
         call gio_readFromFile( statevector_steeringFlow, fileName, ' ', ' ', stepIndex_opt=stepIndexSF, &
-                               containsFullField_opt=.true.)
+                               containsFullField_opt=.true., readHeightSfc_opt=allocHeightSfc)
       end do
 
       ierr = ram_remove(fileName)

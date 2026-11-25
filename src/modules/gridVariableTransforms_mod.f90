@@ -2687,6 +2687,7 @@ CONTAINS
     real(8), parameter :: sigma = 0.3 ! weight factor for humidity
 
     ! Locals:
+    type(struct_gsv)     :: statevector_pressure
     integer              :: stepIndex, lonIndex, levIndex, latIndex, lonIndex2, latIndex2, nLev_M, nLev_T
     real(8)              :: scaleFactor, scaleFactorConst, scaleFactorLat, scaleFactorLon, scaleFactorLev
     real(8)              :: pfac, tfac, qfac
@@ -2711,13 +2712,24 @@ CONTAINS
     nLev_M = gsv_getNumLev(statevector_inout,'MM')
     nLev_T = gsv_getNumLev(statevector_inout,'TH')
 
-    ! compute 3D log pressure fields
-    call gsv_getField(statevector_ref,Psfc_ptr,'P0')
-    allocate(Psfc_ref(statevector_inout%lonPerPE,statevector_inout%latPerPE))
-    Psfc_ref(:,:) = Psfc_ptr(statevector_inout%myLonBeg:statevector_inout%myLonEnd,  &
-                    statevector_inout%myLatBeg:statevector_inout%myLatEnd, 1)
-    call czp_fetch3DLevels(statevector_inout%vco, Psfc_ref, &
-                           fldM_opt=Press_M, fldT_opt=Press_T)
+    ! compute 3D pressure fields
+    if (statevector_ref%vco%vCode == 21001) then
+      call gsv_allocate(statevector_pressure, 1, statevector_ref%hco, statevector_ref%vco, &
+                        mpi_local_opt=.true., allocHeight_opt=.true., allocPressure_opt=.true., &
+                        allocHeightSfc_opt=.true.)
+      call gsv_copy(statevector_ref, statevector_pressure, allowVarMismatch_opt=.true.)
+      call czp_calcPressure_nl(statevector_pressure)
+      call gsv_getField(statevector_pressure,Press_M,'P_M')
+      call gsv_getField(statevector_pressure,Press_T,'P_T')
+    else
+      call gsv_getField(statevector_ref,Psfc_ptr,'P0')
+      allocate(Psfc_ref(statevector_inout%lonPerPE,statevector_inout%latPerPE))
+      Psfc_ref(:,:) = Psfc_ptr(statevector_inout%myLonBeg:statevector_inout%myLonEnd,  &
+                      statevector_inout%myLatBeg:statevector_inout%myLatEnd, 1)
+      call czp_fetch3DLevels(statevector_inout%vco, Psfc_ref, &
+                             fldM_opt=Press_M, fldT_opt=Press_T)
+    end if
+    
     ! dlat * dlon
     scaleFactorConst = statevector_inout%hco%dlat*statevector_inout%hco%dlon
 
@@ -2912,8 +2924,10 @@ CONTAINS
 
     energyNorm%total = sumeu + sumev + sumet + sumep + sumeq
     if (mmpi_myid == 0) write(*,*) 'gvt_energyNorm: energy for total=', energyNorm%total
-    deallocate(Press_T,Press_M)
-    deallocate(Psfc_ref)
+    if (statevector_ref%vco%vCode /= 21001) then
+      deallocate(Press_T,Press_M)
+      deallocate(Psfc_ref)
+    end if
 
     if (mmpi_myid == 0) write(*,*) 'gvt_energyNorm: END'
 
