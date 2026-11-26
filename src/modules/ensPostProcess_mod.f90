@@ -100,13 +100,13 @@ contains
     character(len=8)  :: etiket_inc ! etiket for ensemble output files (member number will be appended)
     character(len=8)  :: etiket_trl ! etiket for ensemble output files (member number will be appended)
     character(len=12) :: etiket_anlmean ! etiket for mean of analyses and mean of increments files
-    character(len=12) :: etiket_anlrms  ! etiket for rms of analyses files
+    character(len=12) :: etiket_anlstddev ! etiket for standard deviation of analyses files
     character(len=12) :: etiket_anlmean_raw ! etiket for mean of raw analyses
-    character(len=12) :: etiket_anlrms_raw  ! etiket for rms of raw analyses
+    character(len=12) :: etiket_anlstddev_raw ! etiket for standard deviation of raw analyses
     character(len=12) :: etiket_anlmeanpert ! etiket for mean of perturbed analyses
-    character(len=12) :: etiket_anlrmspert  ! etiket for rms of perturbed analyses
+    character(len=12) :: etiket_anlstddevpert ! etiket for standard deviation of perturbed analyses
     character(len=12) :: etiket_trlmean     ! etiket for mean of trials
-    character(len=12) :: etiket_trlrms      ! etiket for rms of trials
+    character(len=12) :: etiket_trlstddev   ! etiket for standard deviation of trials
     character(len=10) :: horizSmoothMeanIncShape ! Shape of smoothing function ('tophat' or 'gaussian')
     logical  :: includeYearInSeed    ! switch for choosing to include year in default random seed
     logical  :: writeSubSample       ! write sub-sample members for initializing medium-range fcsts
@@ -121,7 +121,7 @@ contains
     logical  :: useOptionTableRecenter ! use values in the optiontable file
     logical  :: useAnalIncMask        ! mask out the increment on the pilot zone
     logical  :: writeRawAnalStats     ! write mean and standard deviation of the raw analysis ensemble
-    logical  :: writeAsciiRmsStats    ! write the global statistics in an ASCII file
+    logical  :: writeAsciiStdDevStats ! write the global statistics in an ASCII file
     logical  :: useMemberAsHuRefState ! use each member as reference state for variable transforms
     logical  :: use4Drecentering3Densemble ! Choose to use 4D recentering analysis with 3D ensemble
     logical  :: writeNetCDFInc             ! to write LETKF increments into a netCDF file
@@ -134,13 +134,13 @@ contains
                                    alphaRandomPert, alphaRandomPertSubSample, huLimitsBeforeRecenter,   &
                                    imposeSaturationLimit, imposeRttovHuLimits, weightRecenter,          &
                                    weightRecenterLand, numMembersToRecenter, useOptionTableRecenter,    &
-                                   etiket_anl, etiket_inc, etiket_trl, etiket_anlmean, etiket_anlrms,   &
-                                   etiket_anlmeanpert, etiket_anlrmspert,etiket_anlmean_raw,            &
-                                   etiket_anlrms_raw, etiket_trlmean, etiket_trlrms, numBits,           &
+                                   etiket_anl, etiket_inc, etiket_trl, etiket_anlmean, etiket_anlstddev, &
+                                   etiket_anlmeanpert, etiket_anlstddevpert, etiket_anlmean_raw,        &
+                                   etiket_anlstddev_raw, etiket_trlmean, etiket_trlstddev, numBits,     &
                                    numBits2D, useAnalIncMask, writeRawAnalStats, useMemberAsHuRefState, &
                                    use4Drecentering3Densemble, writeNetCDFInc, imposeQcLimits,          &
                                    qcLimitsBeforeRecenter, writeNetCDFensAnalysis,                      &
-                                   horizSmoothMeanInc, horizSmoothMeanIncShape, writeAsciiRmsStats,     &
+                                   horizSmoothMeanInc, horizSmoothMeanIncShape, writeAsciiStdDevStats,  &
                                    writeFSTDensAnalysis, writeFSTDInc
 
     ! Check if the two numSteps are as expected
@@ -214,19 +214,19 @@ contains
     etiket_inc = 'E27_0_0P'
     !
     etiket_anlmean = 'E27_0_0PAVG' ! for file '${analdate}_000_analmean'
-    etiket_anlrms = 'E27_0_0PRMS'  ! for file '${analdate}_000_analrms'
+    etiket_anlstddev = 'E27_0_0PSTD' ! for file '${analdate}_000_analstddev'
     etiket_anlmeanpert = 'E27_0_0PAVGP'  ! for file '${analdate}_000_analpertmean'
-    etiket_anlrmspert = 'E27_0_0PRMSP'  ! for file '${analdate}_000_analpertrms'
+    etiket_anlstddevpert = 'E27_0_0PSTDP' ! for file '${analdate}_000_analpertstddev'
     etiket_anlmean_raw = 'E27_0_0PAVGR'  ! for file '${analdate}_000_analmean_raw'
-    etiket_anlrms_raw = 'E27_0_0PRMSR'  ! for file '${analdate}_000_analrms_raw'
+    etiket_anlstddev_raw = 'E27_0_0PSTDR' ! for file '${analdate}_000_analstddev_raw'
     etiket_trlmean = 'E27_0_0PAVG' ! for file '${trialdate}_006_trialmean'
-    etiket_trlrms = 'E27_0_0PRMS' ! for file '${trialdate}_006_trialrms'
+    etiket_trlstddev = 'E27_0_0PSTD' ! for file '${trialdate}_006_trialstddev'
     !
     numBits = 16
     numBits2D = MPC_missingValue_INT
     useAnalIncMask = .false.
     writeRawAnalStats = .false.
-    writeAsciiRmsStats = .true.
+    writeAsciiStdDevStats = .true.
     useMemberAsHuRefState = .false.
     use4Drecentering3Densemble = .false.
     horizSmoothMeanInc = MPC_missingValue_R8 ! A large negative value
@@ -684,14 +684,14 @@ contains
     !- Output everything
     !
 
-    !- Output ens stddev and mean in trialrms, analrms and analpertrms files
+    !- Output ens stddev and mean in trialstddev, analstddev and analpertstddev files
 
     ! determine middle timestep for output of these files
     middleStepIndex = (tim_nstepobsinc + 1) / 2
 
     if (ens_isAllocated(ensembleTrl)) then
-      ! output trialmean, trialrms
-      call rti_tmg_start(5,'--WriteEnsMeanRms')
+      ! output trialmean, trialstddev
+      call rti_tmg_start(5,'--WriteEnsMeanStdDev')
       call fln_ensTrlFileName(outFileName, '.', tim_getDateStamp())
       outFileName = trim(outFileName) // '_trialmean'
       call ens_copyMaskToGsv(ensembleTrl, stateVectorMeanTrl)
@@ -702,14 +702,14 @@ contains
                              containsFullField_opt = .true.)
       end do
       call fln_ensTrlFileName(outFileName, '.', tim_getDateStamp())
-      outFileName = trim(outFileName) // '_trialrms'
+      outFileName = trim(outFileName) // '_trialstddev'
       call ens_copyMaskToGsv(ensembleTrl, stateVectorStdDevTrl)
-      call gio_writeToFile(stateVectorStdDevTrl, outFileName, etiket_trlrms, &
+      call gio_writeToFile(stateVectorStdDevTrl, outFileName, etiket_trlstddev, &
                            typvar_opt = 'P', writeHeightSfc_opt = .false., numBits_opt = numBits, &
                            numBits2D_opt = numBits2D, stepIndex_opt = middleStepIndex, &
                            containsFullField_opt = .false.)
       outFileName = trim(outFileName) // '_ascii'
-      if (writeAsciiRmsStats) call epp_printRmsStats(stateVectorStdDevTrl, outFileName, ftype = 'F', nEns = nEns)
+      if (writeAsciiStdDevStats) call epp_printStdDevStats(stateVectorStdDevTrl, outFileName, ftype = 'F', nEns = nEns)
       call rti_tmg_stop(5)
 
       ! output the trial ensemble if requested (because it was interpolated)
@@ -759,8 +759,8 @@ contains
         call gsv_transposeTilesToMpiGlobal(stateVectorMeanAnlSfcPresMpiGlb, stateVectorMeanAnlSfcPres)
       end if
 
-      ! output analmean, analrms
-      call rti_tmg_start(5,'--WriteEnsMeanRms')
+      ! output analmean, analstddev
+      call rti_tmg_start(5,'--WriteEnsMeanStdDev')
       call fln_ensAnlFileName(outFileName, '.', tim_getDateStamp())
       outFileName = trim(outFileName) // '_analmean'
       call ens_copyMaskToGsv(ensembleAnl, stateVectorMeanAnl)
@@ -771,16 +771,16 @@ contains
                              containsFullField_opt = .true.)
       end do
       call fln_ensAnlFileName(outFileName, '.', tim_getDateStamp())
-      outFileName = trim(outFileName) // '_analrms'
+      outFileName = trim(outFileName) // '_analstddev'
       call ens_copyMaskToGsv(ensembleAnl, stateVectorStdDevAnl)
-      call gio_writeToFile(stateVectorStdDevAnl, outFileName, etiket_anlrms,  &
+      call gio_writeToFile(stateVectorStdDevAnl, outFileName, etiket_anlstddev,  &
                            typvar_opt = 'A', writeHeightSfc_opt = .false., numBits_opt = numBits, &
                            numBits2D_opt = numBits2D, stepIndex_opt = middleStepIndex,  &
                            containsFullField_opt = .false.)
       outFileName = trim(outFileName) // '_ascii'
-      if (writeAsciiRmsStats) call epp_printRmsStats(stateVectorStdDevAnl, outFileName, ftype = 'A', nEns = nEns)
+      if (writeAsciiStdDevStats) call epp_printStdDevStats(stateVectorStdDevAnl, outFileName, ftype = 'A', nEns = nEns)
 
-      ! output analmean_raw and analrms_raw, if requested
+      ! output analmean_raw and analstddev_raw, if requested
       if (writeRawAnalStats) then
         call fln_ensAnlFileName(outFileName, '.', tim_getDateStamp())
         outFileName = trim(outFileName) // '_analmean_raw'
@@ -792,18 +792,18 @@ contains
                                containsFullField_opt = .true.)
         end do
         call fln_ensAnlFileName(outFileName, '.', tim_getDateStamp())
-        outFileName = trim(outFileName) // '_analrms_raw'
+        outFileName = trim(outFileName) // '_analstddev_raw'
         call ens_copyMaskToGsv(ensembleAnl, stateVectorStdDevAnl)
-        call gio_writeToFile(stateVectorStdDevAnlRaw, outFileName, etiket_anlrms_raw, &
+        call gio_writeToFile(stateVectorStdDevAnlRaw, outFileName, etiket_anlstddev_raw, &
                              typvar_opt = 'A', writeHeightSfc_opt = .false., numBits_opt = numBits, &
                              numBits2D_opt = numBits2D, stepIndex_opt = middleStepIndex, &
                              containsFullField_opt=.false.)
         outFileName = trim(outFileName) // '_ascii'
-        if (writeAsciiRmsStats) call epp_printRmsStats(stateVectorStdDevAnlRaw, outFileName, ftype = 'A', nEns = nEns)
+        if (writeAsciiStdDevStats) call epp_printStdDevStats(stateVectorStdDevAnlRaw, outFileName, ftype = 'A', nEns = nEns)
       end if  ! writeRawAnalStats
 
       if (alphaRandomPert > 0.0D0) then
-        ! output analpertmean, analpertrms
+        ! output analpertmean, analpertstddev
         call fln_ensAnlFileName(outFileName, '.', tim_getDateStamp())
         outFileName = trim(outFileName) // '_analpertmean'
         call ens_copyMaskToGsv(ensembleAnl, stateVectorMeanAnl)
@@ -814,20 +814,20 @@ contains
                                containsFullField_opt = .true.)
         end do
         call fln_ensAnlFileName(outFileName, '.', tim_getDateStamp())
-        outFileName = trim(outFileName) // '_analpertrms'
+        outFileName = trim(outFileName) // '_analpertstddev'
         call ens_copyMaskToGsv(ensembleAnl, stateVectorStdDevAnlPert)
-        call gio_writeToFile(stateVectorStdDevAnlPert, outFileName, etiket_anlrmspert, &
+        call gio_writeToFile(stateVectorStdDevAnlPert, outFileName, etiket_anlstddevpert, &
                              typvar_opt = 'A', writeHeightSfc_opt = .false., numBits_opt = numBits, &
                              numBits2D_opt=numBits2D, stepIndex_opt=middleStepIndex,  &
                              containsFullField_opt = .false.)
         outFileName = trim(outFileName) // '_ascii'
-        if (writeAsciiRmsStats) call epp_printRmsStats(stateVectorStdDevAnlPert, outFileName, ftype = 'P', nEns = nEns)
+        if (writeAsciiStdDevStats) call epp_printStdDevStats(stateVectorStdDevAnlPert, outFileName, ftype = 'P', nEns = nEns)
       end if
       call rti_tmg_stop(5)
 
       !- Output the ensemble mean increment (include MeanAnl Psfc) and ensemble increments
       if (ens_isAllocated(ensembleTrl)) then
-        call rti_tmg_start(5,'--WriteEnsMeanRms')
+        call rti_tmg_start(5,'--WriteEnsMeanStdDev')
         ! output ensemble mean increment
         call fln_ensAnlFileName(outFileName, '.', tim_getDateStamp(), 0, ensFileNameSuffix_opt = 'inc')
         ! here we assume 4 digits for the ensemble member!!!!
@@ -913,7 +913,7 @@ contains
       end if ! allocated(ensembleTrl)
 
       ! output ensemble mean analysis state
-      call rti_tmg_start(5,'--WriteEnsMeanRms')
+      call rti_tmg_start(5,'--WriteEnsMeanStdDev')
       call fln_ensAnlFileName(outFileName, '.', tim_getDateStamp(), 0)
       ! here we assume 4 digits for the ensemble member!!!!
       etiket = trim(etiket_anl) // '0000'
@@ -963,7 +963,7 @@ contains
 
       !- Output the sub-sampled ensemble analyses and increments
       if (writeSubSample) then
-        call rti_tmg_start(5,'--WriteEnsMeanRms')
+        call rti_tmg_start(5,'--WriteEnsMeanStdDev')
         ! Output the ensemble mean increment (include MeanAnl Psfc)
         call fln_ensAnlFileName( outFileName, 'subspace', tim_getDateStamp(), 0, ensFileNameSuffix_opt='inc' )
         ! here we assume 4 digits for the ensemble member!!!!
@@ -1780,9 +1780,9 @@ contains
   end subroutine epp_hybridRecentering
 
   !-----------------------------------------------------------------
-  ! epp_printRmsStats
+  ! epp_printStdDevStats
   !-----------------------------------------------------------------
-  subroutine epp_printRmsStats(stateVectorStdDev, fileName, ftype, nEns)
+  subroutine epp_printStdDevStats(stateVectorStdDev, fileName, ftype, nEns)
     !
     ! :Purpose: Print statistics of a field to an ASCII output file
     !
@@ -1795,7 +1795,7 @@ contains
     integer,           intent(in) :: nEns               ! Size of the ensemble
 
     ! Locals:
-    real(8), allocatable          :: rmsvalue(:)
+    real(8), allocatable          :: stdDevValue(:)
     type(struct_vco), pointer     :: vco
     type(struct_hco), pointer     :: hco
     character(len=4), allocatable :: nomvar_v(:)
@@ -1819,7 +1819,7 @@ contains
     numVarLev = gsv_getNumVarLev(stateVectorStdDev)
     allocate(nomvar_v(numVarLev))
     allocate(pressureOrHeightOrDepth(numVarLev))
-    allocate(rmsvalue(numVarLev))
+    allocate(stdDevValue(numVarLev))
     allocate(scaleFactor(numVarLev))
 
     ! compute a 2D weight field used for horizontal averaging
@@ -1833,17 +1833,17 @@ contains
     end if
     ! compute global mean variance accounting for weights
     call gsv_getField(stateVectorStdDev,stdDev_ptr_r4)
-    rmsvalue(:) = 0.0D0
+    stdDevValue(:) = 0.0D0
     do varLevIndex = 1, numVarLev
       do latIndex = stateVectorStdDev%myLatBeg, stateVectorStdDev%myLatEnd
         do lonIndex = stateVectorStdDev%myLonBeg, stateVectorStdDev%myLonEnd
-          rmsvalue(varLevIndex) = rmsvalue(varLevIndex) +  &
+          stdDevValue(varLevIndex) = stdDevValue(varLevIndex) +  &
                (stdDev_ptr_r4(lonIndex,latIndex,varLevIndex)**2) *  &
                weight(lonIndex,latIndex)
         end do
       end do
-      call mmpi_allreduce_sumreal8scalar(rmsvalue(varLevIndex))
-      rmsvalue(varLevIndex) = rmsvalue(varLevIndex)**0.5
+      call mmpi_allreduce_sumreal8scalar(stdDevValue(varLevIndex))
+      stdDevValue(varLevIndex) = stdDevValue(varLevIndex)**0.5
     end do
 
     if (vco%vgridPresent) then
@@ -1861,7 +1861,7 @@ contains
                                fldM_opt=pressureOrHeight_M, fldT_opt=pressureOrHeight_T)
       else
         write(*,*) 'vCode = ', vco%vcode
-        call rti_abort('epp_printRmsStats: Unknown vCode')
+        call rti_abort('epp_printStdDevStats: Unknown vCode')
       end if
 
       ! set the variable name and pressure for each element of column
@@ -1901,11 +1901,11 @@ contains
 
     else
 
-      call rti_abort('epp_printRmsStats: Unknown type of levels')
+      call rti_abort('epp_printStdDevStats: Unknown type of levels')
 
     end if
 
-    ! set the scaleFactor and rmsvalue for each element of column
+    ! set the scaleFactor and stdDevValue for each element of column
     do varLevIndex = 1, numVarLev
       if ( (nomvar_v(varLevIndex) == 'UU') .or. (nomvar_v(varLevIndex) == 'VV') ) then
         scaleFactor(varLevIndex) = MPC_KNOTS_PER_M_PER_S_R8
@@ -1914,16 +1914,16 @@ contains
       else
         scaleFactor(varLevIndex) = 1.0d0
       end if
-      rmsvalue(varLevIndex) = scaleFactor(varLevIndex) * rmsvalue(varLevIndex)
+      stdDevValue(varLevIndex) = scaleFactor(varLevIndex) * stdDevValue(varLevIndex)
     end do
 
     ! write to file
     if (mmpi_myid == 0) then
-      write(*,*) 'epp_printRmsStats: Opening ascii output file: ', trim(fileName)
+      write(*,*) 'epp_printStdDevStats: Opening ascii output file: ', trim(fileName)
       nulFile = 0
       ierr = fnom (nulFile, fileName, 'SEQ+R/W', 0)
       if (ierr /= 0) then
-        call rti_abort('epp_printRmsStats: Cannot open ascii output file')
+        call rti_abort('epp_printStdDevStats: Cannot open ascii output file')
       end if
 
       varLevIndexCount = 0
@@ -1933,14 +1933,14 @@ contains
           varLevIndexUU = levIndex
           varLevIndexVV = levIndex + nLev_M
           write(nulFile,100) elapsed, ftype, nEns, nomvar_v(varLevIndexUU), &
-                             pressureOrHeightOrDepth(varLevIndexUU), rmsvalue(varLevIndexUU)
+                             pressureOrHeightOrDepth(varLevIndexUU), stdDevValue(varLevIndexUU)
           write(nulFile,100) elapsed, ftype, nEns, nomvar_v(varLevIndexVV), &
-                             pressureOrHeightOrDepth(varLevIndexVV), rmsvalue(varLevIndexVV)
+                             pressureOrHeightOrDepth(varLevIndexVV), stdDevValue(varLevIndexVV)
         end do
       end if
       do varLevIndex = varLevIndexCount+1, numVarLev
         write(nulFile,100) elapsed, ftype, nEns, nomvar_v(varLevIndex), &
-                           pressureOrHeightOrDepth(varLevIndex), rmsvalue(varLevIndex)
+                           pressureOrHeightOrDepth(varLevIndex), stdDevValue(varLevIndex)
       end do
       ierr = fclos(nulFile)
     end if
@@ -1950,8 +1950,8 @@ contains
     deallocate(nomvar_v)
     deallocate(pressureOrHeightOrDepth)
     deallocate(scaleFactor)
-    deallocate(rmsvalue)
+    deallocate(stdDevValue)
 
-  end subroutine epp_printRmsStats
+  end subroutine epp_printStdDevStats
 
 end module ensPostProcess_mod
