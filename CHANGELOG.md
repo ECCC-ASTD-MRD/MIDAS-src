@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 ### Changed
 
  * Rename ensPostProcess 'rms' output files and tests to 'stddev' (#988 and !1159)
-   * `&namEnsPostProcModule writeAsciiRmsStats` is now `writeAsciiStdDevStats`;
+   * Rename variables of namelist `namEnsPostProcModule` from `rms` to `stddev`
    * All ouputted files computed in `ensPostProcess_mod` labelled `rms` are now labelled `stddev`.
  * Radiance channel offset removed after reading obs (#1046 and !1163)
  * Replace RTTOV13 by RTTOV14 (see !1158)
