@@ -23,8 +23,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Fixed
 
-  * Fix bug in gross check for AMSUA/B (#1217 and !1164)
-  * Enable using GEM-H inputs for FSOI (#1233 and !1165)	
+ * Enable using GEM-H inputs for FSOI (#1233 and !1165)
+ * Fix bug in gross check for AMSUA/B (#1217 and !1164)
 
 ### Removed
 

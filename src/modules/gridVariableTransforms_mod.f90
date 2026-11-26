@@ -2911,6 +2911,8 @@ CONTAINS
     energyNorm%total = sumeu + sumev + sumet + sumep + sumeq
     if (mmpi_myid == 0) write(*,*) 'gvt_energyNorm: energy for total=', energyNorm%total
 
+    call gsv_deallocate(statevector_pressure)
+    
     if (mmpi_myid == 0) write(*,*) 'gvt_energyNorm: END'
 
   end function gvt_energyNorm
