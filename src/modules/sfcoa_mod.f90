@@ -1220,7 +1220,7 @@ contains
                  CETIKA,CGTPA,IG1A,IG2A,IG3A,IG4A,SWA,LNG,                    &
                  DLTF,UBC,EXT1,EXT2,EXT3)
             CALL DIFDATR(ADATE,DATEMP,XNHRS)
-            NHRS = INT(XNHRS)
+            NHRS = NINT(XNHRS)
             IF (NHRS < 0) THEN
               IREC = IRECTMP
               ADATE = DATEMP
@@ -1244,7 +1244,7 @@ contains
             !             IF IT HAS, DO NOT ADD IT.
             !
             CALL DIFDATR(IDATE,ADATE,XNHRS)
-            NHRS = INT(XNHRS)
+            NHRS = NINT(XNHRS)
             WRITE(6,640) NHRS
 640         FORMAT(' THE DATE OF THE MOST RECENT TS ANALYSIS ',                       &
                  'DIFFERS FROM THE DATE OF',/,' THE MOST RECENT ',                  &
@@ -1350,7 +1350,7 @@ contains
                  CETIKA,CGTPA,IG1A,IG2A,IG3A,IG4A,SWA,LNG,                    &
                  DLTF,UBC,EXT1,EXT2,EXT3)
             CALL DIFDATR(ADATE,DATEMP,XNHRS)
-            NHRS = INT(XNHRS)
+            NHRS = NINT(XNHRS)
             IF (NHRS < 0) THEN
               IREC = IRECTMP
               ADATE = DATEMP
@@ -1373,7 +1373,7 @@ contains
             !             IF IT HAS, DO NOT ADD IT.
             !
             CALL DIFDATR(IDATE,ADATE,XNHRS)
-            NHRS = INT(XNHRS)
+            NHRS = NINT(XNHRS)
             WRITE(6,640) NHRS
             IF (NHRS <= 0) THEN
               CALL NEWDATE(IDATE,RDATTS,RTIMTS,-3)
@@ -1714,7 +1714,7 @@ contains
           DO I=1,NELEM
             IF (LISTELE(I) == DESCTS) THEN
               INDTS = I
-              IMKS = INT(BDATA(INDTS))
+              IMKS = NINT(BDATA(INDTS))
             END IF
             IF (LISTELE(I) == DESCMK) MBLKNO = CODDBLK
           end DO
@@ -1904,7 +1904,7 @@ contains
         !_________VERIFY THAT SNOW ANALYSIS IS MORE RECENT THAT SNOW AGE FIELD
         !
         CALL DIFDATR(IDATE,ADATE,XNHRS)
-        NHRS = INT(XNHRS)
+        NHRS = NINT(XNHRS)
         IF (NHRS <= 0) THEN
           CALL NEWDATE(IDATE,RDATANL,RTIMANL,-3)
           CALL NEWDATE(ADATE,RDATAGE,RTIMAGE,-3)
@@ -1955,7 +1955,7 @@ contains
             IER = FSTLIR(SD6,IUSNO6,NI,NJ,NK,-1,' ',IP1,IP2,-1,CTYP,                  &
                  CNAME)
             CALL DIFDATR(IDATE,PDATE,XNHRS)
-            NHRS = INT(XNHRS)
+            NHRS = NINT(XNHRS)
             WRITE(6,660) NHRS
 660         FORMAT(' THE DATE OF THE CURRENT SNOW ANALYSIS DIFFERS ',                 &
                  'FROM THE DATE OF THE PREVIOUS ONE BY',I4,                         &
@@ -2678,7 +2678,7 @@ contains
         !       DENSITY POSSIBLE WITHOUT MELT-FREEZE METAMORPHISM)
         !
         IF (OLD(K) > 0.) THEN
-          IVEG = INT(VEG(K))
+          IVEG = NINT(VEG(K))
           IF (IVEG == 4 .OR. IVEG == 6) THEN
             IF ( DENSITY < RHOBOR) THEN
               DENSITY = (DENSITY - RHOBOR)*                                           &
@@ -2910,13 +2910,13 @@ contains
           DO I=1,NELEM
             IF (LISTELE(I) == DESCSNO) THEN
               INDSNO = I
-              IOB = INT(BDATA(INDSNO)*100.)
-              IMKS = INT(BDATA(INDSNO))
+              IOB = NINT(BDATA(INDSNO)*100.)
+              IMKS = NINT(BDATA(INDSNO))
               DBLKNO = CODDBLK
             END IF
             IF (LISTELE(I) == DESCP24) THEN
               INDP24 = I
-              P24 = INT(BDATA(INDP24))
+              P24 = NINT(BDATA(INDP24))
             END IF
             IF (LISTELE(I) == DESCMK) MBLKNO = CODDBLK
           end DO
@@ -2935,7 +2935,7 @@ contains
         ! Original code:
         ! IF (.NOT. (INDSNO == -1 .OR. IMKS == INT(XMSDATA))) THEN
         !
-        ! Mieux encore, IMKS == INT(XMSDATA) est toujours false car un entier ne peut jamais etre egale a 1.E+30
+        ! Mieux encore, IMKS == NINT(XMSDATA) est toujours false car un entier ne peut jamais etre egale a 1.E+30
         ! Donc la condition devient
         ! IF (.NOT. (INDSNO == -1) ) THEN
         ! Ou plus simplement
@@ -3144,7 +3144,7 @@ contains
               !
               !_______________WRITE BOGUS TO OUTPUT FILE WITH ZERO ELEVATION DIFFERENCE
               !
-              ELEVATN = 400 + INT(ELEV(NSTN))
+              ELEVATN = 400 + NINT(ELEV(NSTN))
               IER = MRBUPD(IUSMIN,BURPREC,TEMPS,GFLGS,STNID,IDTYP,                    &
                    LATI,LONG,DX,DY,ELEVATN,DRCV,YMD,OARS,RUNN,                &
                    SUP,NSUP,XAUX,NXAUX)
