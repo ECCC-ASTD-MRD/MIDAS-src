@@ -284,7 +284,7 @@ module fsoi_mod
     ! Locals:
     type(struct_gsv)                :: statevector_fa, statevector_fb, statevector_a
     character(len=256)              :: fileName_fa, fileName_fb, fileName_a
-    logical                         :: faExists
+    logical                         :: faExists, allocHeightSfc
     type(struct_gsv)                :: statevector_tempfa, statevector_tempfb
     type(struct_vco), pointer       :: vco_anl
     integer                         :: dateStamp_fcst, dateStamp
@@ -292,6 +292,8 @@ module fsoi_mod
 
     vco_anl => col_getVco(columnTrlOnAnlIncLev)
 
+    allocHeightSfc = ( vco_getVcode(vco_anl) == 21001 )
+     
     ! compute dateStamp_fcst
     call incdatr(dateStamp_fcst, tim_getDatestamp(), leadTime)
     dateStamp = tim_getDatestamp()
@@ -304,35 +306,40 @@ module fsoi_mod
     write(*,*) 'faExists', faExists
     call gsv_allocate(statevector_fa, 1, hco_anl, vco_anl, &
                       datestamp_opt=datestamp_fcst, mpi_local_opt=.true., &
-                      hInterpolateDegree_opt='LINEAR', &
+                      hInterpolateDegree_opt='LINEAR', allocHeightSfc_opt=allocHeightSfc, &
                       allocHeight_opt=.false., allocPressure_opt=.false.)
-    call gio_readFromFile(statevector_fa, fileName_fa, ' ', 'P', containsFullField_opt=.true.)
+    call gio_readFromFile(statevector_fa, fileName_fa, ' ', 'P', containsFullField_opt=.true., &
+                          readHeightSfc_opt=allocHeightSfc)
 
     !for statevecotr_tempfa
     call gsv_allocate(statevector_tempfa, 1, hco_anl, vco_anl, &
                       datestamp_opt=datestamp_fcst, mpi_local_opt=.true., &
-                      allocHeight_opt=.false., allocPressure_opt=.false.)
+                      allocHeight_opt=.false., allocPressure_opt=.false., &
+                      allocHeightSfc_opt=allocHeightSfc)
 
     !for statevector_fb
     fileName_fb = trim(forecastPath) // '/forecast_b'
     call gsv_allocate(statevector_fb, 1, hco_anl, vco_anl, &
                       datestamp_opt=datestamp_fcst, mpi_local_opt=.true., &
-                      hInterpolateDegree_opt='LINEAR', &
+                      hInterpolateDegree_opt='LINEAR', allocHeightSfc_opt=allocHeightSfc, &
                       allocHeight_opt=.false., allocPressure_opt=.false.)
-    call gio_readFromFile(statevector_fb, fileName_fb, ' ', 'P', containsFullField_opt=.true.)
+    call gio_readFromFile(statevector_fb, fileName_fb, ' ', 'P', containsFullField_opt=.true., &
+                          readHeightSfc_opt=allocHeightSfc)
 
     !for statevecotr_tempfb
     call gsv_allocate(statevector_tempfb, 1, hco_anl, vco_anl, &
                       datestamp_opt=datestamp_fcst, mpi_local_opt=.true., &
-                      allocHeight_opt=.false., allocPressure_opt=.false.)
+                      allocHeight_opt=.false., allocPressure_opt=.false., &
+                      allocHeightSfc_opt=allocHeightSfc)
 
     ! read verifying analysis
     fileName_a = trim(forecastPath) // '/analysis'
     call gsv_allocate(statevector_a, 1,hco_anl, vco_anl, &
                       datestamp_opt=datestamp_fcst, mpi_local_opt=.true., &
-                      hInterpolateDegree_opt='LINEAR', &
+                      hInterpolateDegree_opt='LINEAR', allocHeightSfc_opt=allocHeightSfc, &
                       allocHeight_opt=.false., allocPressure_opt=.false.)
-    call gio_readFromFile(statevector_a, fileName_a, ' ', 'A', containsFullField_opt=.true.)
+    call gio_readFromFile(statevector_a, fileName_a, ' ', 'A', containsFullField_opt=.true., &
+                          readHeightSfc_opt=allocHeightSfc)
 
     ! compute error of both forecasts (overwrite forecasts with error)
     call gsv_add(statevector_a, statevector_fa, -1.0d0)

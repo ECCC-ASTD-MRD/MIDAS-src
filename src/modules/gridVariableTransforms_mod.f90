@@ -2687,15 +2687,16 @@ CONTAINS
     real(8), parameter :: sigma = 0.3 ! weight factor for humidity
 
     ! Locals:
-    integer              :: stepIndex, lonIndex, levIndex, latIndex, lonIndex2, latIndex2, nLev_M, nLev_T
+    type(struct_gsv)     :: statevector_pressure
+    integer              :: stepIndex, lonIndex, levIndex, latIndex, nLev_M, nLev_T
     real(8)              :: scaleFactor, scaleFactorConst, scaleFactorLat, scaleFactorLon, scaleFactorLev
     real(8)              :: pfac, tfac, qfac
     real(8)              :: sumScale , sumeu, sumev, sumep, sumet, sumeq
     real(8), pointer     :: field_UU(:,:,:,:), field_VV(:,:,:,:), field_T(:,:,:,:), field_LQ(:,:,:,:)
-    real(8), pointer     :: field_Psfc(:,:,:,:), field_TG(:,:,:,:),Psfc_ptr(:,:,:)
+    real(8), pointer     :: field_Psfc(:,:,:,:), field_TG(:,:,:,:)
     real(8), pointer     :: Press_T(:,:,:), Press_M(:,:,:)
-    real(8), allocatable :: Psfc_ref(:,:)
-
+    logical              :: allocHeightSfc
+    
     if (mmpi_myid == 0) write(*,*) 'gvt_energyNorm: START'
     nullify(Press_T,Press_M)
 
@@ -2711,13 +2712,16 @@ CONTAINS
     nLev_M = gsv_getNumLev(statevector_inout,'MM')
     nLev_T = gsv_getNumLev(statevector_inout,'TH')
 
-    ! compute 3D log pressure fields
-    call gsv_getField(statevector_ref,Psfc_ptr,'P0')
-    allocate(Psfc_ref(statevector_inout%lonPerPE,statevector_inout%latPerPE))
-    Psfc_ref(:,:) = Psfc_ptr(statevector_inout%myLonBeg:statevector_inout%myLonEnd,  &
-                    statevector_inout%myLatBeg:statevector_inout%myLatEnd, 1)
-    call czp_fetch3DLevels(statevector_inout%vco, Psfc_ref, &
-                           fldM_opt=Press_M, fldT_opt=Press_T)
+    ! compute 3D pressure fields
+    allocHeightSfc = ( vco_getVcode(statevector_ref%vco) == 21001 )
+    call gsv_allocate(statevector_pressure, 1, statevector_ref%hco, statevector_ref%vco, &
+                      mpi_local_opt=.true., allocHeight_opt=.true., allocPressure_opt=.true., &
+                      allocHeightSfc_opt=allocHeightSfc)
+    call gsv_copy(statevector_ref, statevector_pressure, allowVarMismatch_opt=.true.)
+    call czp_calcPressure_nl(statevector_pressure)
+    call gsv_getField(statevector_pressure,Press_M,'P_M')
+    call gsv_getField(statevector_pressure,Press_T,'P_T')
+
     ! dlat * dlon
     scaleFactorConst = statevector_inout%hco%dlat*statevector_inout%hco%dlon
 
@@ -2732,14 +2736,12 @@ CONTAINS
       do levIndex = 1, nLev_M
         do stepIndex = 1, statevector_inout%numStep
           do latIndex = statevector_inout%myLatBeg, statevector_inout%myLatEnd
-            latIndex2 = latIndex - statevector_inout%myLatBeg + 1
             scaleFactorLat = findScaleFactorLat(statevector_inout%hco%lat(latIndex), latMin, latMax)
             do lonIndex = statevector_inout%myLonBeg, statevector_inout%myLonEnd
               scaleFactorLon = findScaleFactorLon(statevector_inout%hco%lon(lonIndex), lonMin, lonMax)
 
-              lonIndex2 = lonIndex - statevector_inout%myLonBeg + 1
-              scaleFactorLev = findScaleFactorLev_M(levIndex, Press_T(lonIndex2,latIndex2,:), &
-                                                    Press_M(lonIndex2,latIndex2,nLev_M), nLev_M, nLev_T, &
+              scaleFactorLev = findScaleFactorLev_M(levIndex, Press_T(lonIndex,latIndex,:), &
+                                                    Press_M(lonIndex,latIndex,nLev_M), nLev_M, nLev_T, &
                                                     straNorm, PstratoTop, PstratoBottom)
 
               scaleFactor = scaleFactorConst * scaleFactorLat * scaleFactorLon * scaleFactorLev
@@ -2784,14 +2786,12 @@ CONTAINS
       do levIndex = 1, nLev_T
         do stepIndex = 1, statevector_inout%numStep
           do latIndex = statevector_inout%myLatBeg, statevector_inout%myLatEnd
-            latIndex2 = latIndex - statevector_inout%myLatBeg + 1
             scaleFactorLat = findScaleFactorLat(statevector_inout%hco%lat(latIndex), latMin, latMax)
             do lonIndex = statevector_inout%myLonBeg, statevector_inout%myLonEnd
               scaleFactorLon = findScaleFactorLon(statevector_inout%hco%lon(lonIndex), lonMin, lonMax)
 
-              lonIndex2 = lonIndex - statevector_inout%myLonBeg + 1
-              scaleFactorLev = findScaleFactorLev_T(levIndex, Press_T(lonIndex2,latIndex2,:), &
-                                                    Press_M(lonIndex2,latIndex2,:),           &
+              scaleFactorLev = findScaleFactorLev_T(levIndex, Press_T(lonIndex,latIndex,:), &
+                                                    Press_M(lonIndex,latIndex,:),           &
                                                     nLev_T, straNorm, PstratoTop, PstratoBottom)
 
               scaleFactor = scaleFactorConst * scaleFactorLat * scaleFactorLon * scaleFactorLev
@@ -2823,14 +2823,12 @@ CONTAINS
       do levIndex = 1, nLev_T
         do stepIndex = 1, statevector_inout%numStep
           do latIndex = statevector_inout%myLatBeg, statevector_inout%myLatEnd
-            latIndex2 = latIndex - statevector_inout%myLatBeg + 1
             scaleFactorLat = findScaleFactorLat(statevector_inout%hco%lat(latIndex), latMin, latMax)
 
             do lonIndex = statevector_inout%myLonBeg, statevector_inout%myLonEnd
               scaleFactorLon = findScaleFactorLon(statevector_inout%hco%lon(lonIndex), lonMin, lonMax)
-              lonIndex2 = lonIndex - statevector_inout%myLonBeg + 1
-              scaleFactorLev = findScaleFactorLev_T(levIndex, Press_T(lonIndex2,latIndex2,:), &
-                                                    Press_M(lonIndex2,latIndex2,:),           &
+              scaleFactorLev = findScaleFactorLev_T(levIndex, Press_T(lonIndex,latIndex,:), &
+                                                    Press_M(lonIndex,latIndex,:),           &
                                                     nLev_T, straNorm, PstratoTop, PstratoBottom)
 
               scaleFactor = scaleFactorConst * scaleFactorLat * scaleFactorLon * scaleFactorLev
@@ -2912,9 +2910,9 @@ CONTAINS
 
     energyNorm%total = sumeu + sumev + sumet + sumep + sumeq
     if (mmpi_myid == 0) write(*,*) 'gvt_energyNorm: energy for total=', energyNorm%total
-    deallocate(Press_T,Press_M)
-    deallocate(Psfc_ref)
 
+    call gsv_deallocate(statevector_pressure)
+    
     if (mmpi_myid == 0) write(*,*) 'gvt_energyNorm: END'
 
   end function gvt_energyNorm
