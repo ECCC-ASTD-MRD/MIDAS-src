@@ -16926,7 +16926,7 @@ contains
     XX = 1.0 + LAMBDA*RDLAM
     II = XX
     DX = XX-II
-    CALL IDXES(IDX,JDX,II,JJ,LI,LJ,KASE)
+    CALL sfcoa_IDXES(IDX,JDX,II,JJ,LI,LJ,KASE)
     IF(ORDINT==0) THEN
       II = NINT(DX+2.0)
       JJ = NINT((MU-B)/(C-B)+2.0)
@@ -16963,6 +16963,90 @@ contains
     IF(KASE==NORTH .AND. SIGN<0) SGLOGG_CORE = SIGN2*SGLOGG_CORE
 
   end function sglogg_core
+
+  !--------------------------------------------------------------------------
+  ! sfcoa_IDXES (private)
+  !--------------------------------------------------------------------------
+  subroutine sfcoa_IDXES(IDX,JDX,I,J,LI,LJ,KASE)
+    !
+    ! Purpose: See https://gitlab.science.gc.ca/RPN-SI/librmn/-/blob/master/src/base/idxes.F
+    !
+    implicit none
+
+    !Arguments:
+    INTEGER IDX (4,4) , JDX(4)
+    integer :: I, J, LI, LJ, KASE
+
+    !Constants:
+    integer, parameter :: GLOBAL=0
+    integer, parameter :: NORTH=1
+    integer, parameter :: NORD=1
+    integer, parameter :: SOUTH=2
+    integer, parameter :: SUD=2
+
+    !Locals:
+    LOGICAL :: RANGE
+    integer :: LIO2, LJJ, JJ, II, ISGN, JSGN
+
+    LIO2 = LI/2
+    !
+    !-----------------------------------------------------------------------
+    !              TEST IF (I,J) IN RANGE
+    LJJ = LJ
+    IF(KASE.EQ.NORTH) LJJ = 2*LJ
+    IF(I.GT.0.AND.I.LE.LI.AND.J.GE.0.AND.J.LE.LJJ) GO TO 80
+    WRITE(6,630)  I,  J
+    !-----------------------------------------------------------------------
+    !
+
+80  RANGE = (I.GT.1.AND.I.LT.LI-1.AND.J.GT.1.AND.J.LT.LJ-1)
+
+    ISGN = +1
+    IF (KASE.EQ.SOUTH) ISGN = -1
+
+    JSGN = 1
+    IF (KASE.EQ.NORTH) JSGN = -1
+
+    DO JJ = 1 , 4
+      JDX(JJ) = J-2+JJ
+      DO II = 1 , 4
+        IDX(II,JJ) = I-2+II
+      end DO
+    end DO
+    !-----------------------------------------------------------------------
+    !
+    !              INTERPOLATION DO NOT GO ACROSS THE POLE
+    !                   OR GREENWICH -RETURNM-
+    !
+    IF(RANGE) RETURN
+    !-----------------------------------------------------------------------
+    !
+    ! CORRECT VALUES IF ONE HAS GONE ACROSS POLE, THEN REDUCE MODULO LI
+    !
+    DO JJ = 1, 4
+      IF ((JDX(JJ).GT.0 .AND. JDX(JJ).LE.LJ)) GO TO 400
+      IF (KASE .EQ. NORTH .AND. JDX(JJ).GT.0) GO TO 400
+      IF (KASE.EQ.SOUTH .AND. JDX(JJ).LE.LJ) GO TO 400
+      !
+      ! MOVE I VALUES HALFWAY AROUND
+      !
+      DO II = 1, 4
+        IDX(II,JJ) = IDX(II,JJ)+LIO2
+      end DO
+
+400   DO II = 1, 4
+        IF (IDX(II,JJ) .LT.1) IDX(II,JJ) = IDX(II,JJ)+LI
+        IF (IDX(II,JJ) .GT.LI) IDX(II,JJ) = IDX(II,JJ)-LI
+      end DO
+
+      IF (JDX(JJ).LT.1)  JDX(JJ) = ISIGN(1-JDX(JJ),ISGN)
+      IF (JDX(JJ).GT.LJ) JDX(JJ) = ISIGN(2*LJ+1-JDX(JJ),JSGN)
+
+    end DO
+
+630   FORMAT(/" WRONG VALUE OF I OR J IN SBRT IDXES",2I5)
+
+  end SUBROUTINE sfcoa_IDXES
 
   !--------------------------------------------------------------------------
   ! triprd (private)
