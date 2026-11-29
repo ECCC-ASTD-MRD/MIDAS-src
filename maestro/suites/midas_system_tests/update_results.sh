@@ -63,6 +63,13 @@ launch_update_and_generate_update_commands () {
     typeset -r version_number_update=$(printf "%04d" $(echo ${version_number}+1 | bc -l))
     typeset -r updated_version=$(echo ${update_version} | sed "s/^${version_number}/${version_number_update}/")
 
+    if [[ -d "${reference_update}" ]]; then
+        echo "The directory '${reference_update}' already exists, you should remove or rename it!"
+    fi
+    if [[ -d "${official_reference_updated}" ]]; then
+        echo "The directory '${official_reference_updated}' already exists, you should remove or rename it!"
+    fi
+
     echo                                               >> commands_update_tests
     echo mkdir -v ${official_reference_updated}        >> commands_update_tests
     echo cd ${official_reference_updated}              >> commands_update_tests
