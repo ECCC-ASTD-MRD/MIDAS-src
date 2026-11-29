@@ -88,8 +88,19 @@ fi
 
 logdate=$(awk '/^Using the logdate / {print $NF}' ${runtimes_list}) ## Using the logdate 20261120010000
 
-echo export SEQ_EXP_HOME=${SEQ_EXP_HOME} > commands_launch_check
-echo                                    >> commands_launch_check
+echo "#!/bin/bash"                        > commands_launch_check
+echo "set -eux"                          >> commands_launch_check
+echo                                     >> commands_launch_check
+echo export SEQ_EXP_HOME=${SEQ_EXP_HOME} >> commands_launch_check
+echo                                     >> commands_launch_check
+
+echo "#!/bin/bash"                        > commands_update_configs
+echo "set -eux"                          >> commands_update_configs
+echo                                     >> commands_update_configs
+
+echo "#!/bin/bash"                        > commands_update_tests
+echo "set -eux"                          >> commands_update_tests
+echo                                     >> commands_update_tests
 
 #launch_update_and_generate_update_commands /Tests/obsSelection/BgckAtms
 #launch_update_and_generate_update_commands /Tests/letkf/glb_10km
@@ -99,6 +110,8 @@ for unittest in $(awk '/^\/Tests\// {print $1}' ${runtimes_list}); do
 done
 
 rm ${runtimes_list}
+
+chmod +x commands_launch_check commands_update_tests commands_update_configs
 
 echo "The 'update' task has been launched for each failed tests."
 echo "The commands to update the reference files are in 'commands_update_tests'."
