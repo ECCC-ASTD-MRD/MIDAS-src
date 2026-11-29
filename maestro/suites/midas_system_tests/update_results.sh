@@ -12,6 +12,10 @@ if [ -f commands_update_configs ]; then
     echo "update_results.sh: The file 'commands_update_configs' does exist and should not!" >&2
     exit 1
 fi
+if [ -f commands_launch_check ]; then
+    echo "update_results.sh: The file 'commands_launch_check' does exist and should not!" >&2
+    exit 1
+fi
 
 if [ -z "${suite}" ]; then
     suite=$(dirname $(true_path $0))
@@ -38,6 +42,8 @@ launch_update_and_generate_update_commands () {
 
     echo "The test ${unittest} failed so we launch the update"
     maestro -d ${logdate} -n ${unittest}/UnitTest/update -s submit -f continue -i
+
+    echo maestro -d ${logdate} -n ${unittest}/UnitTest/check -s submit -f continue >> commands_launch_check
 
     typeset -r config=${suite}/config/${unittest}.cfg
 
@@ -82,6 +88,9 @@ fi
 
 logdate=$(awk '/^Using the logdate / {print $NF}' ${runtimes_list}) ## Using the logdate 20261120010000
 
+echo export SEQ_EXP_HOME=${SEQ_EXP_HOME} > commands_launch_check
+echo                                    >> commands_launch_check
+
 #launch_update_and_generate_update_commands /Tests/obsSelection/BgckAtms
 #launch_update_and_generate_update_commands /Tests/letkf/glb_10km
 
@@ -93,4 +102,5 @@ rm ${runtimes_list}
 
 echo "The 'update' task has been launched for each failed tests."
 echo "The commands to update the reference files are in 'commands_update_tests'."
-echo "The commands to udpate the config files are in 'commands_update_configs'."
+echo "The commands to update the config files are in 'commands_update_configs'."
+echo "The commands to relaunch the 'check' tasks are in 'commands_launch_check'."
