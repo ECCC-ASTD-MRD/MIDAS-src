@@ -21,9 +21,13 @@ if [ ! -d "${suite}" ]; then
     exit 1
 fi
 
+typeset -r REFERENCE_MACHINE=ppp7
+typeset -r REFERENCE_UPDATE_MACHINE=ppp7
+typeset -r LETKF_GLB10KM_MPITOPOLOGY=11x52
+
 ## Check if the test '${unittest}' failed and launch 'update' if it did
 launch_update_and_generate_update_commands () {
-    typeset -r unittest=${1:?'launch_update: You must provide a test!'}
+    typeset -r unittest=${1:?'launch_update_and_generate_update_commands: You must provide a test!'}
 
     typeset check_failed=1
     nodehistory -n ${unittest}/UnitTest/check -history 0 -edate ${logdate} | grep -sq 'abort ABORTED' || check_failed=0
@@ -38,15 +42,20 @@ launch_update_and_generate_update_commands () {
     typeset -r config=${suite}/config/${unittest}.cfg
 
     typeset -r reference_raw=$(awk -F= '/^UnitTest_reference=/ {print $2}' ${config})
-    typeset -r reference=$(echo ${reference_raw} | sed 's/${REFERENCE_MACHINE}/ppp7/')
+    typeset -r reference=$(echo ${reference_raw} | sed "s/[$]{REFERENCE_MACHINE}/${REFERENCE_MACHINE}/"                |
+                                                   sed "s/[$]{LETKF_GLB10KM_MPITOPOLOGY}/${LETKF_GLB10KM_MPITOPOLOGY}/")
 
     typeset -r reference_update_raw=$(awk -F= '/^UnitTest_reference_update=/ {print $2}' ${config})
-    typeset -r reference_update=$(echo ${reference_update_raw} | sed "s/\${USER}/${USER}/" | sed 's/${REFERENCE_UPDATE_MACHINE}/ppp7/')
+    typeset -r reference_update=$(echo ${reference_update_raw} | sed "s/[$]{USER}/${USER}/"                                          |
+                                                                 sed "s/[$]{REFERENCE_UPDATE_MACHINE}/${REFERENCE_UPDATE_MACHINE}/"  |
+                                                                 sed "s/[$]{LETKF_GLB10KM_MPITOPOLOGY}/${LETKF_GLB10KM_MPITOPOLOGY}/")
 
     typeset -r reference_version=${reference##*/}
-    typeset -r update_version=${reference_update##*/}
-    typeset -r official_reference_updated=$(dirname ${reference})/${update_version}
-    typeset -r updated_version=$(printf "%04d" $(echo ${update_version}+1 | bc -l))
+    typeset -r update_version=${reference_update_raw##*/}
+    typeset -r version_number=$(echo ${update_version} | cut -d_ -f1) ## to cover the case '0010_11x52' or '0010_${LETKF_GLB10KM_MPITOPOLOGY}'
+    typeset -r official_reference_updated=$(dirname ${reference})/$(echo ${update_version} | sed "s/[$]{LETKF_GLB10KM_MPITOPOLOGY}/${LETKF_GLB10KM_MPITOPOLOGY}/")
+    typeset -r version_number_update=$(printf "%04d" $(echo ${version_number}+1 | bc -l))
+    typeset -r updated_version=$(echo ${update_version} | sed "s/^${version_number}/${version_number_update}/")
 
     echo                                               >> commands_update_tests
     echo mkdir -v ${official_reference_updated}        >> commands_update_tests
@@ -57,7 +66,7 @@ launch_update_and_generate_update_commands () {
     echo command ls -alh                               >> commands_update_tests
 
     typeset -r raw_reference_updated=$(dirname ${reference_raw})/${update_version}
-    echo                                                                                                        >> commands_update_configs
+    echo                                                                                                           >> commands_update_configs
     echo "sed -i 's|^UnitTest_reference=${reference_raw}$|UnitTest_reference=${raw_reference_updated}|' ${config}" >> commands_update_configs
     #typeset -r updated_version=$(printf "%04d" $((update_version+1)))
     echo "sed -i '\|^UnitTest_reference_update=${reference_update_raw}$|s/${update_version}$/${updated_version}/' ${config}" >> commands_update_configs
@@ -74,6 +83,7 @@ fi
 logdate=$(awk '/^Using the logdate / {print $NF}' ${runtimes_list}) ## Using the logdate 20261120010000
 
 #launch_update_and_generate_update_commands /Tests/obsSelection/BgckAtms
+#launch_update_and_generate_update_commands /Tests/letkf/glb_10km
 
 for unittest in $(awk '/^\/Tests\// {print $1}' ${runtimes_list}); do
     launch_update_and_generate_update_commands ${unittest}
