@@ -121,6 +121,7 @@ midas_tests:
      - . ssmuse-sh -d eccc/cmd/cmdi/utils/2.12
      - cd maestro/suites/midas_system_tests
      - suite=midas-$(echo ${CI_COMMIT_SHA} | cut -c-10)
+     - if [[ -e ${HOME}/.suites/${suite} ]]; then clean_suite --yes ${suite}; rmdir -v ${HOME}/data_maestro/ords/maestro/${suite}; rm -v ${HOME}/.suites/${suite}; fi
      - ./install_suite.sh ${suite} run ${MIDAS_ABS}/${version}
      - ./wait4tests.sh $suite
      - ./extractRunTime.sh -findOutliers -emails ervig.lapalme@ec.gc.ca mark.buehner@ec.gc.ca martin.deshaies-jacques@ec.gc.ca jean-francois.caron@ec.gc.ca
