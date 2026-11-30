@@ -366,6 +366,15 @@ When you will ask a merge-request, the new results will be copied in a
 safe directory with all other reference results by one of the
 git repository maintainers.
 
+If only a few tests need to be updated, we suggest to update them
+manually.
+
+If many tests are to be updated, one can use the script
+```
+maestro/suites/midas_system_tests/update_results.sh
+```
+to update them in batch.  Use the option `-h` for the documentation.
+
 ### Reference files database
 
 The reference files for all the tests are stored under user `sanl000` at:

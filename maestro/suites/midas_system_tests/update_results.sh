@@ -4,6 +4,22 @@ set -eu
 
 suite=${1:?"update_results.sh: You must provide a suite!"}
 
+if [[ "${suite}" = "-h" || "${suite}" = "-help" || "${suite}" = "--help" ]]; then
+    cat <<EOF
+The tool 'update_results.sh' scans a MIDAS tests suite and for each test that fails:
+  * launch the 'update' task,
+  * generate a command to copy the updated results into the official repository,
+  * generate a command to update the configurations to use the updated directory and
+  * generate a command to launch the check only if the three previous operations are done.
+
+At the end, three scripts will be generated:
+  * 'commands_update_tests': contains the commands to copy the
+  * 'commands_update_configs': contains the commands to update the configuration files to the new versions
+  * 'commands_launch_check': contains the commands to launch the 'check' task after each test has been updated
+EOF
+    exit
+fi
+
 if [ -f commands_update_tests ]; then
     echo "update_results.sh: The file 'commands_update_tests' does exist and should not!" >&2
     exit 1
