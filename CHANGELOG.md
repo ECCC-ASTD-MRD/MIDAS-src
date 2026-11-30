@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Changed
 
+ * Simplify the explicit precision conversions (#1091 and !1166)
+   * This impacts nearly all but lightly the results.
+   * A script `maestro/suites/midas_system_tests/update_results.sh`
+     has been added to help update the results in batch
  * Rename ensPostProcess 'rms' output files and tests to 'stddev' (#988 and !1159)
    * Rename variables of namelist `namEnsPostProcModule` from `rms` to `stddev`
    * All ouputted files computed in `ensPostProcess_mod` labelled `rms` are now labelled `stddev`.
