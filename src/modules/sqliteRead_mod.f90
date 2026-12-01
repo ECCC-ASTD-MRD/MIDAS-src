@@ -420,7 +420,7 @@ module sqliteRead_mod
     write(*,*) 'sqlr_readSqlite: DEBUT numheader  =', numHeader
     write(*,*) 'sqlr_readSqlite: DEBUT numbody    =', numBody
     write(*,*) 'sqlr_readSqlite:  numberBodyRows numberBodyColumns =', numberBodyRows, numberBodyColumns
-    write(*,*) 'sqlr_readSqlite: =========================================='
+    write(*,*) 'sqlr_readSqlite: ------------------------------------------'
 
     ! Here is a summary of what is going on in the rest of this routine:
     !
@@ -928,7 +928,7 @@ module sqliteRead_mod
                            numberUpdateHeaderItems, itemUpdateHeaderList, &
                            numberUpdateItemsRadar, itemUpdateListRadar
 
-    write(*,*) 'sqlr_updateSqlite: Starting ===================  '
+    write(*,*) 'sqlr_updateSqlite: Starting -------------------  '
 
     ! set default values of namelist variables
     itemUpdateBodyList(:) = ''
@@ -1243,7 +1243,7 @@ module sqliteRead_mod
 
     call fSQL_commit(db, stat)
     call sqlu_handleError(stat, 'sqlr_updateSqlite: fSQL_commit')
-    write(*,*) 'sqlr_updateSqlite: End ===================  ', trim(familyType)
+    write(*,*) 'sqlr_updateSqlite: End -------------------  ', trim(familyType)
 
   end subroutine sqlr_updateSqlite
 
@@ -1399,7 +1399,7 @@ module sqliteRead_mod
     end select
 
     query=trim(query)
-    write(*,*) ' === Family Type === ',trim(familyType)
+    write(*,*) ' --- Family Type --- ',trim(familyType)
     write(*,*) ' Insert query = ', trim(query)
 
     call fSQL_begin(db)

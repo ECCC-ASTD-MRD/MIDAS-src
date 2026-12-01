@@ -35,9 +35,9 @@ program midas_letkf
   !
   !            --
   !
-  !============================================== ==============================================================
+  !---------------------------------------------- --------------------------------------------------------------
   ! Input and Output Files (NWP applicaton)        Description of file
-  !============================================== ==============================================================
+  !---------------------------------------------- --------------------------------------------------------------
   ! ``flnml``                                      In - Main namelist file with parameters user may modify
   ! ``flnml_static``                               In - The "static" namelist that should not be modified
   ! ``ensemble/$YYYYMMDDHH_006_$NNNN``             In - Background ensemble member files
@@ -54,7 +54,7 @@ program midas_letkf
   ! ``rtcoef_$PLATFORM_$SENSOR.dat``               In - RTTOV coefficient files
   ! ``rttov_h2o_limits.dat``                       In - Min/max humidity limits applied to analysis
   ! ``ozoneclim98``                                In - Ozone climatology
-  !============================================== ==============================================================
+  !---------------------------------------------- --------------------------------------------------------------
   !
   !           --
   !
@@ -147,14 +147,14 @@ program midas_letkf
   !          * Some of the other relevant namelist blocks used to configure the
   !            letkf analysis are listed in the following table:
   !
-  !======================== ============== ==============================================================
+  !------------------------ -------------- --------------------------------------------------------------
   ! Program/Module           Namelist       Description of what is controlled
-  !======================== ============== ==============================================================
+  !------------------------ -------------- --------------------------------------------------------------
   ! ``midas_letkf``          ``NAMLETKF``   LETKF algorithm, number of ensemble members and
   !                                         additional parameters for controlling the LETKF analysis
   ! ``timeCoord_mod``        ``NAMTIME``    assimilation time window length, temporal resolution of
   !                                         the background state and the analysis
-  !======================== ============== ==============================================================
+  !------------------------ -------------- --------------------------------------------------------------
   !
   use rmn_fnom
   use midasMpi_mod

@@ -474,7 +474,7 @@ contains
       end if
     end if
 
-    write(*,'(a9,1x,a16,1x,i2)' )STN_RESUME,' bit_alt==== >  ',bit_alt
+    write(*,'(a9,1x,a16,1x,i2)' )STN_RESUME,' bit_alt---- >  ',bit_alt
 
     BTYP10obs     = 291 -btyp_offset
     BTYP10obs_uni = 291 -btyp_offset_uni
@@ -2225,7 +2225,7 @@ contains
       end if
     end if
 
-    write(*,*) STN_RESUME,' bit_alt==== >  ',bit_alt
+    write(*,*) STN_RESUME,' bit_alt---- >  ',bit_alt
 
 
     BTYP10obs     = 291 -btyp_offset
@@ -2594,7 +2594,7 @@ contains
               end do
             end do
 
-!==================================================================================
+!----------------------------------------------------------------------------------
 !
 ! Lire les divers elements de la famille SW
 !
@@ -2679,7 +2679,7 @@ contains
                 call handle_error(error, "brpr_readBurp: BURP_Get_Tblval 2163")
               end do
 
-            !====================================================================
+            !--------------------------------------------------------------------
             !
             ! Lire les divers elements de la famille AL
             !
@@ -2703,7 +2703,7 @@ contains
               end do
             end if ! AL
             !
-            !====================================================================
+            !--------------------------------------------------------------------
 
           end if
 
@@ -2879,7 +2879,7 @@ contains
 
           end if
 
-          !==================== IASI  SPECIAL BLOCK==================
+          !-------------------- IASI  SPECIAL BLOCK------------------
           if ( BTYP == 9217 .and.  IDTYP == 186   ) then
             NCLASSAVHRR=obs_getNclassAvhrr()
             NCHANAVHRR=obs_getNchanAvhrr()
@@ -3071,7 +3071,7 @@ contains
                   else
                     call WRITE_HEADER(obsdat,STNID,XLAT,XLON,date2,time2,idtyp,STATUS,RELEV,FILENUMB)
                   end if
-!==================================================================================
+!----------------------------------------------------------------------------------
 !
 ! Ajoute qivals dans les argument de WRITE_QI
 
@@ -3201,7 +3201,7 @@ contains
                     call WRITE_HEADER(obsdat,STNID,XLAT,XLON,YMD_DATE,HM,idtyp,STATUS,RELEV,FILENUMB)
                   end if
 
-!==================================================================================
+!----------------------------------------------------------------------------------
 !
 ! Ajoute qivals dans les argument de WRITE_QI
 
@@ -3225,7 +3225,7 @@ contains
 
             END IF
 
-            !============ IASI =====================================
+            !------------ IASI -------------------------------------
             if ( allocated(RADMOY) .and. NDATA > 0 ) then
               OBSN=obs_numHeader(obsdat)
 
@@ -3264,7 +3264,7 @@ contains
               end do
 
             end if
-            !============ IASI =====================================
+            !------------ IASI -------------------------------------
 
           END IF
 

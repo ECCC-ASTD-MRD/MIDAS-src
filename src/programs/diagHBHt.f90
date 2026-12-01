@@ -30,9 +30,9 @@ program midas_diagHBHt
   !
   !           --
   !
-  !============================================== ==============================================================
+  !---------------------------------------------- --------------------------------------------------------------
   ! Input and Output Files (for NWP application)   Description of file
-  !============================================== ==============================================================
+  !---------------------------------------------- --------------------------------------------------------------
   ! ``flnml``                                      In - Main namelist file with parameters user may modify
   ! ``flnml_static``                               In - The "static" namelist that should not be modified
   ! ``trlm_$NN`` (e.g. ``trlm_01``)                In - Background state (a.k.a. trial) files for each timestep
@@ -51,7 +51,7 @@ program midas_diagHBHt
   ! ``ceres_global.std``                           In - High-res surface type and water fraction for radiance obs
   ! ``rtcoef_$PLATFORM_$SENSOR.dat``               In - RTTOV coefficient files
   ! ``ozoneclim98``                                In - Ozone climatology
-  !============================================== ==============================================================
+  !---------------------------------------------- --------------------------------------------------------------
   !
   !           --
   !
@@ -126,9 +126,9 @@ program midas_diagHBHt
   !          * Some of the other relevant namelist blocks used to configure the
   !            diagHBHt calculation are listed in the following table:
   !
-  !======================== ============ ==============================================================
+  !------------------------ ------------ --------------------------------------------------------------
   ! Module                   Namelist     Description of what is controlled
-  !======================== ============ ==============================================================
+  !------------------------ ------------ --------------------------------------------------------------
   ! ``timeCoord_mod``        ``NAMTIME``  assimilation time window length, temporal resolution of
   !                                       the background state and increment (i.e. perturbation)
   ! ``bMatrixEnsemble_mod``  ``NAMBEN``   weight and other parameters for ensemble-based B matrix
@@ -137,7 +137,7 @@ program midas_diagHBHt
   !                                       component based on homogeneous-isotropic covariances
   !                                       represented in spectral space
   ! Other B matrix modules   various      weight and other parameters for each type of B matrix
-  !======================== ============ ==============================================================
+  !------------------------ ------------ --------------------------------------------------------------
   !
   use midasMpi_mod
   use version_mod

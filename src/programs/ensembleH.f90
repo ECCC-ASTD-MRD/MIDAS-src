@@ -17,9 +17,9 @@ program midas_ensembleH
   !
   !            --
   !
-  !============================================== ==============================================================
+  !---------------------------------------------- --------------------------------------------------------------
   ! Input and Output Files                        Description of file
-  !============================================== ==============================================================
+  !---------------------------------------------- --------------------------------------------------------------
   ! ``flnml``                                      In - Main namelist file with parameters user may modify
   ! ``flnml_static``                               In - The "static" namelist that should not be modified
   ! ``trlm_$NN`` (e.g. ``trlm_01``)                In - Background state (a.k.a. trial) files for each timestep
@@ -37,7 +37,7 @@ program midas_ensembleH
   ! ``rtcoef_$PLATFORM_$SENSOR.dat``               In - RTTOV coefficient files
   ! ``rttov_h2o_limits.dat``                       In - Min/max humidity limits applied to analysis
   ! ``ozoneclim98``                                In - Ozone climatology
-  !============================================== ==============================================================
+  !---------------------------------------------- --------------------------------------------------------------
   !
   !           --
   !
@@ -95,16 +95,16 @@ program midas_ensembleH
   !          * Some of the other relevant namelist blocks used to configure the
   !            ``ensembleH`` are listed in the following table:
   !
-  !===================== ================== ===============================================================
+  !--------------------- ------------------ ---------------------------------------------------------------
   ! Program/Module        Namelist           Description of what is controlled
-  !===================== ================== ===============================================================
+  !--------------------- ------------------ ---------------------------------------------------------------
   ! ``midas_ensembleh``   ``NAMENSEMBLEH``   number of ensemble members, additional parameters to control
   !                                          generating modulated members from original ensembles,
   !                                          the member number the current batch starts with, number of
   !                                          members in the batch, option to read ensemble mean from file.
   ! ``timeCoord_mod``     ``NAMTIME``        assimilation time window length, temporal resolution of
   !                                          the background state.
-  !===================== ================== ===============================================================
+  !--------------------- ------------------ ---------------------------------------------------------------
   !
   use midasMpi_mod
   use version_mod

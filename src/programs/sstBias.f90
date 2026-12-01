@@ -34,9 +34,9 @@ program midas_sstBias
   !            and :math:`N_{b}` is a parameter for corresponding number
   !            of observations used to compute the background state :math:`B_{b}(k)`.
   !
-  !=========================================================== ========================================================
+  !----------------------------------------------------------- --------------------------------------------------------
   ! Input and Output Files                                     Description of file
-  !=========================================================== ========================================================
+  !----------------------------------------------------------- --------------------------------------------------------
   ! ``analysisgrid``                                           In - File containing the grid where the bias is computed
   ! ``seaice_analysis``                                        In - File containing ``LG`` and ``VF`` fields
   ! ``obsfiles_$FAM/obs$FAM_$NNNN_$NNNN``                      In - Observation file for each "family" and MPI task
@@ -45,7 +45,7 @@ program midas_sstBias
   ! ``satellite_bias.fst``                                     Out - Bias estimations
   ! ``auxOutput.fst``                                          Out - Auxiliary output (optional):
   !                                                            number of observations and weight fields
-  !=========================================================== ========================================================
+  !----------------------------------------------------------- --------------------------------------------------------
   !
   !           --
   !

@@ -188,9 +188,9 @@ contains
       ! print to the listing
       if (myid == 0) then
         write(*,*)
-        write(*,*) '============BEGIN CONTENTS OF FLNML================'
+        write(*,*) '------------BEGIN CONTENTS OF FLNML----------------'
         write(*,'(A)') utl_flnml
-        write(*,*) '============END   CONTENTS OF FLNML================'
+        write(*,*) '------------END   CONTENTS OF FLNML----------------'
       end if
 
       ! Check for and remove comments
@@ -231,9 +231,9 @@ contains
       ! print to the listing
       if (myid == 0) then
         write(*,*)
-        write(*,*) '============BEGIN CONTENTS OF FLNML_STATIC================'
+        write(*,*) '------------BEGIN CONTENTS OF FLNML_STATIC----------------'
         write(*,'(A)') utl_flnml_static
-        write(*,*) '============END   CONTENTS OF FLNML_STATIC================'
+        write(*,*) '------------END   CONTENTS OF FLNML_STATIC----------------'
       end if
 
       ! Check for and remove comments

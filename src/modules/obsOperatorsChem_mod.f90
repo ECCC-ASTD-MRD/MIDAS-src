@@ -202,10 +202,10 @@ module obsOperatorsChem_mod
     !                         Currently relevant only for averaging kernels:
     !
     !                           Type name          Description
-    !                           ============================================================
+    !                           ------------------------------------------------------------
     !                           'default'          No special treatment (default)
     !                           'log'              Application of log-space averaging kernel
-    !                           ============================================================
+    !                           ------------------------------------------------------------
     !
     integer ::  n_stnid
     character(len=12), allocatable :: stnids(:)
@@ -374,7 +374,7 @@ module obsOperatorsChem_mod
     !                           or layer averaging (generalized observation)
     !                           operator.
     !                           Relevant for operatorSubType(2,i)='genOper*'.
-    !                           ================================================
+    !                           ------------------------------------------------
     !                           'Trial'  use trial field xb for mass weighted
     !                                    increment distribution (default)
     !                           'Climat' use climatology (or other reference) field
@@ -385,7 +385,7 @@ module obsOperatorsChem_mod
     !                                    depending on the size of
     !                                    sum[(xc-xb)/sig(xb)]^2 over the profile
     !                                    Use 'xc' for interpolation operators.
-    !                            ==============================================
+    !                            ----------------------------------------------
     !
     !     :genOperHCorrlenExpnt: Used with operatorSubType(2,i) ='genOper'
     !                           Exponent for partially mitigating the effect of
@@ -411,12 +411,12 @@ module obsOperatorsChem_mod
     !                           diagnostics and output will still be produced
     !                           for non-assimilated datasets.
     !
-    !                             ===  =======================================
+    !                             ---  ---------------------------------------
     !                              0   none are to be assimilated when assim_all
     !                                  is .false. (default)
     !                             >0   sets of (stnid, bufr varno,
     !                                  multi/uni-levels) to be assimilated
-    !                             ===  =======================================
+    !                             ---  ---------------------------------------
     !
     !     :assim_varno:         Bufr elements of obs sets for assimilation. A
     !                           value of 0 implies that all are to be used.
@@ -424,16 +424,16 @@ module obsOperatorsChem_mod
     !     :assim_stnid:         Stnids of obs sets for assimilation. '*' denote
     !                           wild cards
     !
-    !     :assim_nlev:            ===  =========================
+    !     :assim_nlev:            ---  -------------------------
     !                              0   multi-level and uni-level
     !                              1   uni_level
     !                             >1   multi-level
-    !                             ===  =========================
+    !                             ---  -------------------------
     !
     !     :tropo_mode:          Integer indicating if special treatment is to be
     !                           given to the troposphere when assimilating total
     !                           column measurements. Values indicate
-    !                             ===  =======================================
+    !                             ---  ---------------------------------------
     !                              0   No special treatment given (default)
     !                              1   Values of the adjoint model above
     !                                  obsoper%columnBound set to zero. If
@@ -444,7 +444,7 @@ module obsOperatorsChem_mod
     !                              2   Values of tangent linear model and
     !                                  adjoint model above obsoper%columnBound
     !                                  set to zero.
-    !                             ===  =======================================
+    !                             ---  ---------------------------------------
     !                           Array index refers to BUFR code element of Table
     !                           08046 (iconstituentId) identifying the
     !                           constituent. Relevant for total column
@@ -452,11 +452,11 @@ module obsOperatorsChem_mod
     !
     !     :tropo_bound:         Integer indicating which column top value to use
     !                           if tropo_mode is non-zero.
-    !                             ===  =======================================
+    !                             ---  ---------------------------------------
     !                              0   Use fixed value of tropo_column_top
     !                              1   Use model determination of tropopause
     !                              2   Use model determination of PBL
-    !                             ===  =======================================
+    !                             ---  ---------------------------------------
     !                           Options 1 and 2 will default to the value set
     !                           in tropo_column_top if the model derived column
     !                           top could not be determined. Relevant for total
@@ -484,7 +484,7 @@ module obsOperatorsChem_mod
     !
     !                           Operator        Sub-type name    Description
     !                           Category
-    !                           =============  =====================================================================
+    !                           -------------  ---------------------------------------------------------------------
     !                           'Interp'        'default'        Piecewise linear interpolation (default)
     !                                           'wgtAvg'         Piecewise weighted averaging  interpolator
     !                                           'wgtAvgInnov'    'wgtAvg' applied for increments (TL and adjoint);
@@ -498,7 +498,7 @@ module obsOperatorsChem_mod
     !                           'LayerAvg'      'default'        Simple layer averaging (default)
     !                                           'genOper'        Weighted vertical layer averaging for increments;
     !                                                            For TL and adjoint only; See 'genOper*' parameters
-    !                           ====================================================================================
+    !                           ------------------------------------------------------------------------------------
     !
     !                           Notes:
     !
@@ -1472,7 +1472,7 @@ module obsOperatorsChem_mod
     !    +------+-----+-----+-----+-----+-----+-----+-----+-----+-----+-----+-----+
     !    | mode  |kmode|       Mode of         |             Results               |
     !    |       |     | Observation Operator  |                                   |
-    !    +=======+=====+=======================+===================================+
+    !    +-------+-----+-----------------------+-----------------------------------+
     !    |  nl   |  0  |for general simulation |OmP and total Jo(x_background)     |
     !    |       |     |operator               |for CH. OmP saved in destObsColumn |
     !    |       |     |(non-linear and linear)|of obsSpaceData                    |
@@ -2149,7 +2149,7 @@ module obsOperatorsChem_mod
     !
     !                  +------+------+------+------+------+------+------+
     !                  |kmode |    input/output    | profile            |
-    !                  +======+====================+====================+
+    !                  +------+--------------------+--------------------+
     !                  |  0   |        out         | H(xb)              |
     !                  +------+--------------------+--------------------+
     !                  |  1   |        out         | sqrt(diag(H*B*H^T))|
@@ -2163,7 +2163,7 @@ module obsOperatorsChem_mod
     !
     !                  +------+------+------+------+------+------+------+
     !                  |kmode |   input/output     | profile            |
-    !                  +======+====================+====================+
+    !                  +------+--------------------+--------------------+
     !                  |  0   |       in           | xb                 |
     !                  +------+--------------------+--------------------+
     !                  |  1   |       not used     | not used           |

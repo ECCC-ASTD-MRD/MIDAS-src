@@ -14,16 +14,16 @@ program midas_adjointTest
   !
   !:File I/O: The required input files vary according to the application (see options below).
   !
-  !================================================= ==============================================================
+  !------------------------------------------------- --------------------------------------------------------------
   ! Input and Output Files (square root covariances)  Description of file
-  !================================================= ==============================================================
+  !------------------------------------------------- --------------------------------------------------------------
   ! ``flnml``                                         In - Main namelist file with parameters user may modify
   ! ``trlm_01``                                       In - Background state (a.k.a. trial) file
   ! ``analysisgrid``                                  In - File defining grid for computing the analysis increment
   ! ``bgcov``                                         In - Static (i.e. NMC) B matrix file for NWP fields
   ! ``ensemble/$YYYYMMDDHH_006_$NNNN``                In - Ensemble member files defining ensemble B matrix
   ! ``innerProd.txt``                                 Out - Results of inner products and their difference
-  !================================================= ==============================================================
+  !------------------------------------------------- --------------------------------------------------------------
   !
   !:Synopsis: There are several flavors of tests that can be run. The choice is configured
   !           in the namelist block ``NAMADT`` with the variable ``test`` (see below).

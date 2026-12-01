@@ -18,9 +18,9 @@ program midas_prepcma
   !
   !          --
   !
-  !============================================== ==============================================================
+  !---------------------------------------------- --------------------------------------------------------------
   ! Input and Output Files                         Description of file
-  !============================================== ==============================================================
+  !---------------------------------------------- --------------------------------------------------------------
   ! ``flnml``                                      In - Main namelist file with parameters user may modify
   ! ``flnml_static``                               In - The "static" namelist that should not be modified
   ! ``obserr``                                     In - Observation error statistics
@@ -28,7 +28,7 @@ program midas_prepcma
   ! ``stats_tovs``                                 In - Satellite radiance observation errors
   ! ``rtcoef_$PLATFORM_$SENSOR.dat``               In - RTTOV coefficient files
   ! ``obsfiles_$FAM.updated/obs$FAM_$NNNN_$NNNN``  Out - final observation file for each family
-  !============================================== ==============================================================
+  !---------------------------------------------- --------------------------------------------------------------
   !
   !          ---
   !
@@ -75,9 +75,9 @@ program midas_prepcma
   !
   !          --
   !
-  !=================== ====================== ===========================================
+  !------------------- ---------------------- -------------------------------------------
   ! Program/Module     Namelist               Description of what is controlled
-  !=================== ====================== ===========================================
+  !------------------- ---------------------- -------------------------------------------
   ! ``midas_prepcma``  ``NAMPREPCMA``         parameters for CMA format and others
   !                                           to modify, reject and thinning some
   !                                           observation data
@@ -85,7 +85,7 @@ program midas_prepcma
   !                                           resolution of the background state and the
   !                                           analysis
   ! ``tovs_nl_mod``    ``NAMTOV``             The list of satellite and instrument
-  !=================== ====================== ===========================================
+  !------------------- ---------------------- -------------------------------------------
   !
   !
   use rmn_fnom

@@ -347,10 +347,10 @@ contains
         ! Only found TH, which will soon be deprecated
         write(*,*)
         write(*,*) 'vco_setupAtmFromFile: WARNING WARNING WARNING!'
-        write(*,*) '======================================================'
+        write(*,*) '------------------------------------------------------'
         write(*,*) 'THE TH VARIABLE SHOULD NO LONGER BE USED FOR DEFINING'
         write(*,*) 'THERMODYNAMIC LEVELS. INSTEAD, PLEASE USE TT'
-        write(*,*) '======================================================'
+        write(*,*) '------------------------------------------------------'
         write(*,*)
       end if
     end if
@@ -397,10 +397,10 @@ contains
         ! Only found MM, which will soon be deprecated
         write(*,*)
         write(*,*) 'vco_setupAtmFromFile: WARNING WARNING WARNING!'
-        write(*,*) '======================================================'
+        write(*,*) '------------------------------------------------------'
         write(*,*) 'THE MM VARIABLE SHOULD NO LONGER BE USED FOR DEFINING'
         write(*,*) 'MOMENTUM LEVELS. INSTEAD, PLEASE USE UU'
-        write(*,*) '======================================================'
+        write(*,*) '------------------------------------------------------'
         write(*,*)
       end if
     end if

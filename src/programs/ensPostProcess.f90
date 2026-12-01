@@ -58,9 +58,9 @@ program midas_ensPostProcess
   !
   !            --
   !
-  !============================================= ==============================================================
+  !--------------------------------------------- --------------------------------------------------------------
   ! Input and Output Files                        Description of file
-  !============================================= ==============================================================
+  !--------------------------------------------- --------------------------------------------------------------
   ! ``flnml``                                     In - Main namelist file with parameters user may modify
   ! ``ensemble_trial/$YYYYMMDDHH_006_$NNNN``      In - Background ensemble member files
   ! ``ensemble_anal/$YYYYMMDDHH_000_$NNNN``       In - Analysis ensemble member files
@@ -84,7 +84,7 @@ program midas_ensPostProcess
   ! ``subspace/$YYYYMMDDHH_000_inc_$NNNN``        Out - Subsampled ensemble analysis increments for progs
   ! ``subspace/$YYYYMMDDHH_000_$NNNN``            Out - Subsampled ensemble analyses recentered and perturbed
   ! ``subspace_unpert/$YYYYMMDDHH_000_$NNNN``     Out - Unperturbed subsampled ensemble analyses recentered
-  !============================================= ==============================================================
+  !--------------------------------------------- --------------------------------------------------------------
   !
   !            --
   !
@@ -129,14 +129,14 @@ program midas_ensPostProcess
   !:Options: `List of namelist blocks <../namelists_in_each_program.html#ensPostProcess>`_
   !          that can affect the ``ensPostProcess`` program.
   !
-  !========================== ========================== ==============================================================
+  !-------------------------- -------------------------- --------------------------------------------------------------
   ! Program/Module             Namelist                   Description of what is controlled
-  !========================== ========================== ==============================================================
+  !-------------------------- -------------------------- --------------------------------------------------------------
   ! ``midas_ensPostProcess``   ``NAMENSPOSTPROC``         Number of ensemble members and read, write control of trials
   !                                                       and analyses and horizontal interpolation degree
   ! ``enspostprocess_mod``     ``NAMENSPOSTPROCMODULE``   Control the postprocess algorithms
   ! ``timeCoord_mod``          ``NAMTIME``                Temporal resolution of the background state and the analysis
-  !========================== ========================== ==============================================================
+  !-------------------------- -------------------------- --------------------------------------------------------------
   !
 
   use midasMpi_mod

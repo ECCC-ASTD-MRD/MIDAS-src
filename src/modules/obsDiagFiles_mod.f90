@@ -235,7 +235,7 @@ module obsDiagFiles_mod
     character(len=512)             :: insertDataQuery, insertHeaderQuery, insertEnsQuery
     character(len=obs_stnidLength) :: idStation
 
-    write(*,*) 'diaf_writeSqlDiagFile: Starting ===================  '
+    write(*,*) 'diaf_writeSqlDiagFile: Starting -------------------  '
 
     ! determine initial idData, idObs to ensure unique values across mpi tasks
     call sqlu_getInitialIdObsData(obsDat, obsFamily, idObsInitial, idDataInitial, codeTypeList_opt)

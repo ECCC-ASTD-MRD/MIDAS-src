@@ -20,9 +20,9 @@ program midas_diagBmatrix
   !
   !            ---
   !
-  !============================================= ==============================================================
+  !--------------------------------------------- --------------------------------------------------------------
   ! Input and Output Files                        Description of file
-  !============================================= ==============================================================
+  !--------------------------------------------- --------------------------------------------------------------
   ! ``flnml``                                     In - Main namelist file with parameters user may modify
   ! ``ensemble/$YYYYMMDDHH_$HHH_$NNNN``           In - Background ensemble member files
   ! ``bgcov``                                     In - **B** nmc matrix for the random perturbations
@@ -34,7 +34,7 @@ program midas_diagBmatrix
   ! ``columnBnorm_$VAR_$YYYYMMDDHH.fst``          Out - Column of **B** normalize by the value at the pseudo-obs location
   ! ``columnL_$YYYYMMDDHH.fst``                   Out - Column of **L** (only when ensemble-derived **B** is use)
   ! ``stddev_$YYYYMMDDHH.fst``                    Out - Implied variances
-  !============================================= ==============================================================
+  !--------------------------------------------- --------------------------------------------------------------
   !
   !            --
   !
@@ -76,9 +76,9 @@ program midas_diagBmatrix
   !
   !               - Compute the zonal and domain mean standard deviations and output to the same file
   !
-  !======================== ============ ==============================================================
+  !------------------------ ------------ --------------------------------------------------------------
   ! Module                   Namelist     Description of what is controlled
-  !======================== ============ ==============================================================
+  !------------------------ ------------ --------------------------------------------------------------
   ! ``timeCoord_mod``        ``NAMTIME``  assimilation time window length, temporal resolution of
   !                                       the background state and increment
   ! ``bMatrixEnsemble_mod``  ``NAMBEN``   weight and other parameters for ensemble-based **B** matrix
@@ -87,7 +87,7 @@ program midas_diagBmatrix
   !                                       component based on homogeneous-isotropic covariances
   !                                       represented in spectral space
   ! Other **B** matrix modules   various      weight and other parameters for each type of **B** matrix
-  !======================== ============ ==============================================================
+  !------------------------ ------------ --------------------------------------------------------------
   !
   use rmn_fnom
   use midasMpi_mod
@@ -269,9 +269,9 @@ program midas_diagBmatrix
   call msg_memUsage('midas-diagBmatrix')
 
   !
-  !==============================================
+  !----------------------------------------------
   !- Compute columns of B and L matrices
-  !==============================================
+  !----------------------------------------------
   !
   if ( nLevs >= 1 .and. nLonLatPos >= 1 ) then
 
@@ -515,9 +515,9 @@ program midas_diagBmatrix
   call msg_memUsage('midas-diagBmatrix')
 
   !
-  !==============================================
+  !----------------------------------------------
   !- Compute the stddev from random perturbations
-  !==============================================
+  !----------------------------------------------
   !
   if ( numperturbations > 1 ) then
 

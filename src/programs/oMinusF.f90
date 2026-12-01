@@ -16,9 +16,9 @@ program midas_oMinusF
   !
   !            --
   !
-  !============================================== ==============================================================
+  !---------------------------------------------- --------------------------------------------------------------
   ! Input and Output Files                        Description of file
-  !============================================== ==============================================================
+  !---------------------------------------------- --------------------------------------------------------------
   ! ``flnml``                                      In - Main namelist file with parameters user may modify
   ! ``flnml_static``                               In - The "static" namelist that should not be modified
   ! ``trlm_$NN`` (e.g. ``trlm_01``)                In - Background state (a.k.a. trial) files for each timestep
@@ -36,7 +36,7 @@ program midas_oMinusF
   ! ``rtcoef_$PLATFORM_$SENSOR.dat``               In - RTTOV coefficient files
   ! ``rttov_h2o_limits.dat``                       In - Min/max humidity limits applied to analysis
   ! ``ozoneclim98``                                In - Ozone climatology
-  !============================================== ==============================================================
+  !---------------------------------------------- --------------------------------------------------------------
   !
   !           --
   !
@@ -93,9 +93,9 @@ program midas_oMinusF
   !          * Some of the other relevant namelist blocks used to configure the
   !            ``oMinusF`` are listed in the following table:
   !
-  !=========================== ========================= =========================================
+  !--------------------------- ------------------------- -----------------------------------------
   ! Module                      Namelist                  Description of what is controlled
-  !=========================== ========================= =========================================
+  !--------------------------- ------------------------- -----------------------------------------
   ! ``biasCorrectionConv_mod``  ``NAMBIASCONV``           variables to perform bias correction
   !                                                       for conventional observations.
   ! ``biasCorrectionConv_mod``  ``NAMSONDETYPES``         additional variables to perform bias
@@ -104,7 +104,7 @@ program midas_oMinusF
   ! ``biasCorrectionSat_mod``   ``NAMBIASSAT``            variables to perform bias correction
   !                                                       for satellite radiances.
   ! ``burpread_mod``            ``NAMADDTOBURP``          element IDs to add to the BURP file
-  !=========================== ========================= =========================================
+  !--------------------------- ------------------------- -----------------------------------------
   !
   use midasMpi_mod
   use version_mod

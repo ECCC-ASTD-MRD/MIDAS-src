@@ -19,9 +19,9 @@ program midas_randomPert
   !
   !:File I/O:
   !
-  !============================================== ==============================================================
+  !---------------------------------------------- --------------------------------------------------------------
   ! Input and Output Files                         Description of file
-  !============================================== ==============================================================
+  !---------------------------------------------- --------------------------------------------------------------
   ! ``analysisgrid``                               In - File defining grid on which perturbations are generated
   ! ``targetgrid``                                 In - File defining destination ensemble grid
   ! ``bgcov``                                      In - Static (i.e. NMC) B matrix file for NWP fields
@@ -29,7 +29,7 @@ program midas_randomPert
   ! ``pert_$YYYYMMDDHH_000_$NNNN``                 In - Previous date perturbations, when ensemble not provided
   ! ``$YYYYMMDDHH_006_$NNNN``                      In/Out - Ensemble member files
   ! ``pert_$YYYYMMDDHH_000_$NNNN``                 Out - Output perturbations
-  !============================================== ==============================================================
+  !---------------------------------------------- --------------------------------------------------------------
   !
   !
   !:Synopsis: Below is a summary of the ``randomPert`` program calling sequence:
