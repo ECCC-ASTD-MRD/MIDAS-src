@@ -20,7 +20,7 @@ SEQ_CONTAINER_METHOD=immediate
 SEQ_JOBNAME_PREFIX=midas-
 
 ## Resources for the test '/Tests/var/Envar/gdps'
-VAR_GDPS_CPUS=16x30x8
+VAR_GDPS_CPUS=16x30x16
 ## Resources for the test '/Tests/letkf/glb'
 LETKF_GLB_CPUS=13x49x4
 
