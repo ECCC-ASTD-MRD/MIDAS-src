@@ -81,6 +81,9 @@ mind is provided [here](codingStd_top10.md).
   subroutine/function represents or does (also easier later to
   grep/search for these names as compared with a variable named i, for
   example).
+- Avoid using comments or strings of 7 or more `=` since it collides with
+  the git merge conflict separator.  For header and separator in comments, 
+  use `-` instead.  Similarly for `>>>>>>>` and `<<<<<<<`.
 
 ### Provided Functionalities to Use
 
