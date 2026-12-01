@@ -610,13 +610,9 @@ program midas_diagBmatrix
       do varLevIndex = 1, numVarLev
         do latIndex = statevector%myLatBeg, statevector%myLatEnd
           do lonIndex = statevector%myLonBeg, statevector%myLonEnd
-            ! TODO: simplify the floating point precision conversions
-            !     randomEns(lonIndex,latIndex,varLevIndex,ensIndex) = &
-            !          randomEns(lonIndex,latIndex,varLevIndex,ensIndex) - &
-            !          real(mean(lonIndex,latIndex,varLevIndex),4)
             randomEns(lonIndex,latIndex,varLevIndex,ensIndex) = &
-                 real( real(randomEns(lonIndex,latIndex,varLevIndex,ensIndex),8) - &
-                            mean(lonIndex,latIndex,varLevIndex), 4)
+                 randomEns(lonIndex,latIndex,varLevIndex,ensIndex) - &
+                 real(mean(lonIndex,latIndex,varLevIndex),4)
           end do
         end do
       end do

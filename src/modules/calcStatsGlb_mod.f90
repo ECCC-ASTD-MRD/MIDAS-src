@@ -1214,11 +1214,8 @@ module calcStatsGlb_mod
       do levIndex = 1, nLevEns_M
         do latIndex = myLatBeg, myLatEnd
           do lonIndex = myLonBeg, myLonEnd
-            ! TODO: We should simplify the floating point precision conversions by using
-            !                 chi_ptr(lonIndex,latIndex,levIndex) = chi_ptr(lonIndex,latIndex,levIndex) +  &
-            !                                 real(tan(theta(levIndex,latIndex)),4)*psi_ptr(lonIndex,latIndex,levIndex)
-            chi_ptr(lonIndex,latIndex,levIndex) = real( real(chi_ptr(lonIndex,latIndex,levIndex),8) +  &
-                          tan(theta(levIndex,latIndex))*real(psi_ptr(lonIndex,latIndex,levIndex),8), 4)
+            chi_ptr(lonIndex,latIndex,levIndex) = chi_ptr(lonIndex,latIndex,levIndex) +  &
+                                                  real(tan(theta(levIndex,latIndex)),4)*psi_ptr(lonIndex,latIndex,levIndex)
           end do
         end do
       end do
@@ -1273,16 +1270,12 @@ module calcStatsGlb_mod
         do lonIndex = myLonBeg, myLonEnd
           do jk1 = 1, nLevEns_T
             do jk2 = 1, nlevptot
-              ! TODO: We should simplify the floating point precision conversions by using
-              !     ttb_ptr(lonIndex,latIndex,jk1) = ttb_ptr(lonIndex,latIndex,jk1) + real(PtoT(jk1,jk2,latIndex)*balancedP(lonIndex,latIndex,jk2),4)
-              ttb_ptr(lonIndex,latIndex,jk1) = real( real(ttb_ptr(lonIndex,latIndex,jk1),8) + PtoT(jk1,jk2,latIndex)*balancedP(lonIndex,latIndex,jk2), 4)
+              ttb_ptr(lonIndex,latIndex,jk1) = ttb_ptr(lonIndex,latIndex,jk1) + real(PtoT(jk1,jk2,latIndex)*balancedP(lonIndex,latIndex,jk2),4)
             end do
             tt_ptr(lonIndex,latIndex,jk1) = tt_ptr(lonIndex,latIndex,jk1) - ttb_ptr(lonIndex,latIndex,jk1)
           end do
           do jk2 = 1, nlevptot
-            ! TODO: We should simplify the floating point precision conversions by using
-            !   psb_ptr(lonIndex,latIndex,1) = psb_ptr(lonIndex,latIndex,1) + real(PtoT(nLevEns_T+1,jk2,latIndex)*balancedP(lonIndex,latIndex,jk2),4)
-            psb_ptr(lonIndex,latIndex,1) = real( real(psb_ptr(lonIndex,latIndex,1),8) + PtoT(nLevEns_T+1,jk2,latIndex)*balancedP(lonIndex,latIndex,jk2), 4)
+            psb_ptr(lonIndex,latIndex,1) = psb_ptr(lonIndex,latIndex,1) + real(PtoT(nLevEns_T+1,jk2,latIndex)*balancedP(lonIndex,latIndex,jk2),4)
           end do
           ps_ptr(lonIndex,latIndex,1) = ps_ptr(lonIndex,latIndex,1) - psb_ptr(lonIndex,latIndex,1)
         end do
@@ -2564,11 +2557,8 @@ module calcStatsGlb_mod
         dmean_mpiglobal = dmean_mpiglobal/(dble(ni)*dble(nj))
         do latIndex = myLatBeg, myLatEnd
           do lonIndex = myLonBeg, myLonEnd
-            ! TODO: We should simplify the floating point precision conversions by using
-            !    ensPerturbations(lonIndex,latIndex,levIndex,ensIndex) =   &
-            !         ensPerturbations(lonIndex,latIndex,levIndex,ensIndex) - real(dmean_mpiglobal,4)
-            ensPerturbations(lonIndex,latIndex,levIndex,ensIndex) =   &
-                 real( real(ensPerturbations(lonIndex,latIndex,levIndex,ensIndex),8) - dmean_mpiglobal, 4)
+            ensPerturbations(lonIndex,latIndex,levIndex,ensIndex) = &
+                 ensPerturbations(lonIndex,latIndex,levIndex,ensIndex) - real(dmean_mpiglobal,4)
           end do
         end do
       end do
@@ -2844,22 +2834,22 @@ module calcStatsGlb_mod
 
     ! Locals:
     integer :: lonIndex,latIndex,levIndex,ensIndex
-    real(8) :: dfact
+    real(4) :: dfact
 
-    !$OMP PARALLEL DO PRIVATE (levIndex,ensIndex,latIndex,lonIndex,DFACT)
+    !$OMP PARALLEL DO PRIVATE (levIndex,ensIndex,latIndex,lonIndex,dfact)
     do levIndex = 1, numVarLevEns
       do latIndex = myLatBeg, myLatEnd
         do lonIndex = myLonBeg, myLonEnd
-          if(stddev3d(lonIndex,latIndex,levIndex).gt.0.0d0) then
-            dfact=1.0d0/stddev3d(lonIndex,latIndex,levIndex)
+          if( stddev3d(lonIndex,latIndex,levIndex) > 0.0d0 ) then
+            dfact=1.0/real(stddev3d(lonIndex,latIndex,levIndex),4)
+            do ensIndex = 1, nens
+              ensPerturbations(lonIndex,latIndex,levIndex,ensIndex) = ensPerturbations(lonIndex,latIndex,levIndex,ensIndex)*dfact
+            end do
           else
-            dfact=0.0d0
+            do ensIndex = 1, nens
+              ensPerturbations(lonIndex,latIndex,levIndex,ensIndex) = 0.0
+            end do
           end if
-          do ensIndex = 1, nens
-            ! TODO: We should simplify the floating point precision conversions by declaring 'dfact' as a 'real(4)'
-            !    ensPerturbations(lonIndex,latIndex,levIndex,ensIndex)=ensPerturbations(lonIndex,latIndex,levIndex,ensIndex)*dfact
-            ensPerturbations(lonIndex,latIndex,levIndex,ensIndex) =  real( real(ensPerturbations(lonIndex,latIndex,levIndex,ensIndex),8)*dfact ,4)
-          end do
         end do
       end do
     end do
@@ -2891,9 +2881,7 @@ module calcStatsGlb_mod
       do levIndex = 1, nlev
         do latIndex = myLatBeg, myLatEnd
           do lonIndex = myLonBeg, myLonEnd
-            ! TODO: We should simplify the floating point precision conversions by using
-            ! ensPerturbations(lonIndex,latIndex,levIndex,ensIndex) = ensPerturbations(lonIndex,latIndex,levIndex,ensIndex)*real(stddev3d(lonIndex,latIndex,levIndex),4)
-            ensPerturbations(lonIndex,latIndex,levIndex,ensIndex) = real ( real(ensPerturbations(lonIndex,latIndex,levIndex,ensIndex),8)*stddev3d(lonIndex,latIndex,levIndex), 4)
+            ensPerturbations(lonIndex,latIndex,levIndex,ensIndex) = ensPerturbations(lonIndex,latIndex,levIndex,ensIndex)*real(stddev3d(lonIndex,latIndex,levIndex),4)
           end do
         end do
       end do
@@ -3070,11 +3058,8 @@ module calcStatsGlb_mod
         do ensIndex = 1, nens
           do latIndex = myLatBeg, myLatEnd
             do lonIndex = myLonBeg, myLonEnd
-              ! TODO: We should simplify the floating point precision conversions by using
-              !    ensPerturbations(lonIndex,latIndex,levIndex,ensIndex) = &
-              !         ensPerturbations(lonIndex,latIndex,levIndex,ensIndex)-real(gd2d(lonIndex,latIndex),4)
               ensPerturbations(lonIndex,latIndex,levIndex,ensIndex) = &
-                   real( real(ensPerturbations(lonIndex,latIndex,levIndex,ensIndex),8) - gd2d(lonIndex,latIndex), 4)
+                   ensPerturbations(lonIndex,latIndex,levIndex,ensIndex)-real(gd2d(lonIndex,latIndex),4)
             end do
           end do
         end do

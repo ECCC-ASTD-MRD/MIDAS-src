@@ -1931,9 +1931,7 @@ CONTAINS
     call obs_extractObsRealBodyColumn_r4(ensObs%Yb_r4(memberIndex,:), ensObs%obsSpaceData, OBS_OMP)
 
     ! now compute HX = Y - (Y-HX)
-    ! TODO: simplify the floating point precision conversions
-    !    ensObs%Yb_r4(memberIndex,:) = real(ensObs%obsValue(:),4) - ensObs%Yb_r4(memberIndex,:)
-    ensObs%Yb_r4(memberIndex,:) = real( ensObs%obsValue(:) - real(ensObs%Yb_r4(memberIndex,:),8), 4)
+    ensObs%Yb_r4(memberIndex,:) = real(ensObs%obsValue(:),4) - ensObs%Yb_r4(memberIndex,:)
 
   end subroutine eob_setYb
 
@@ -1956,9 +1954,7 @@ CONTAINS
     call obs_extractObsRealBodyColumn_r4(ensObs%Ya_r4(memberIndex,:), ensObs%obsSpaceData, obsColumnName)
 
     ! now compute HX = Y - (Y-HX)
-    ! TODO: simplify the floating point precision conversions
-    !    ensObs%Ya_r4(memberIndex,:) = real(ensObs%obsValue(:),4) - ensObs%Ya_r4(memberIndex,:)
-    ensObs%Ya_r4(memberIndex,:) = real( ensObs%obsValue(:) - real(ensObs%Ya_r4(memberIndex,:),8), 4)
+    ensObs%Ya_r4(memberIndex,:) = real(ensObs%obsValue(:),4) - ensObs%Ya_r4(memberIndex,:)
 
   end subroutine eob_setYa
 
@@ -2051,9 +2047,7 @@ CONTAINS
 
     do obsIndex = 1, ensObs%numObs
       ensObs%meanYb(obsIndex) = real(sum(ensObs%Yb_r4(:,obsIndex)) / ensObs%numMembers, 8)
-      ! TODO: simplify the floating point precision conversions
-      !   ensObs%Yb_r4(:,obsIndex) = ensObs%Yb_r4(:,obsIndex) - real(ensObs%meanYb(obsIndex),4)
-      ensObs%Yb_r4(:,obsIndex) = real( real(ensObs%Yb_r4(:,obsIndex),8) - ensObs%meanYb(obsIndex) ,4)
+      ensObs%Yb_r4(:,obsIndex) = ensObs%Yb_r4(:,obsIndex) - real(ensObs%meanYb(obsIndex),4)
     end do
 
     ensObs%meanRemoved = .true.
@@ -2088,10 +2082,7 @@ CONTAINS
     do obsIndex = 1, ensObs%numObs
       sigObs = real(obs_bodyElem_r(ensObs%obsSpaceData, OBS_OER, obsIndex), 4)
       do memberIndex = 1, ensObs%numMembers
-        ! TODO: simplify the floating point precision conversions
-        !    ensObs%randPert_r4(memberIndex,obsIndex) = sigObs * real(rng_gaussian(),4)
-        ! or rng_gaussian() could also provide a 'real(4)' directly.
-        ensObs%randPert_r4(memberIndex,obsIndex) = real( real(sigObs,8) * rng_gaussian(), 4)
+        ensObs%randPert_r4(memberIndex,obsIndex) = sigObs * rng_gaussian_r4()
       end do
 
       meanRandPert = sum(ensObs%randPert_r4(:,obsIndex)) / real(ensObs%numMembers,4)

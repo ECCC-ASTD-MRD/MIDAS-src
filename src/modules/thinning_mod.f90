@@ -5572,11 +5572,8 @@ contains
       obsLonInRad = real(obs_headElem_r(obsdat, OBS_LON, headerIndex),4)
       obsLatInRad = real(obs_headElem_r(obsdat, OBS_LAT, headerIndex),4)
 
-      ! TODO: simplify the floating point precision conversions
-      !   obsLonInDegrees = MPC_DEGREES_PER_RADIAN_R4 * obsLonInRad
-      !   obsLatInDegrees = MPC_DEGREES_PER_RADIAN_R4 * obsLatInRad
-      obsLonInDegrees = real(MPC_DEGREES_PER_RADIAN_R8 * obsLonInRad,4)
-      obsLatInDegrees = real(MPC_DEGREES_PER_RADIAN_R8 * obsLatInRad,4)
+      obsLonInDegrees = MPC_DEGREES_PER_RADIAN_R4 * obsLonInRad
+      obsLatInDegrees = MPC_DEGREES_PER_RADIAN_R4 * obsLatInRad
       obsLonBurpFile(headerIndex) = nint(100.0*(obsLonInDegrees - 180.0))
       if(obsLonBurpFile(headerIndex) < 0) then
         obsLonBurpFile(headerIndex) = obsLonBurpFile(headerIndex) + 36000
@@ -6228,13 +6225,9 @@ contains
       gridLats(latIndex) = (latIndex*180./numLat) - 90.
       gridLatsMid(latIndex) = gridLats(latIndex) - (90./numLat)
       if (gridLats(latIndex) <= 0.0) then
-        ! TODO: simplify the floating point precision conversions
-        !     latInRadians = gridLats(latIndex) * MPC_PI_R4 / 180.
-        latInRadians = real( real(gridLats(latIndex),8) * MPC_PI_R8 / 180.0d0, 4)
+        latInRadians = gridLats(latIndex) * MPC_PI_R4 / 180.
       else
-        ! TODO: simplify the floating point precision conversions
-        !     latInRadians = gridLats(latIndex-1) * MPC_PI_R4 / 180.
-        latInRadians = real( real(gridLats(latIndex-1),8) * MPC_PI_R8 / 180.0d0, 4)
+        latInRadians = gridLats(latIndex-1) * MPC_PI_R4 / 180.
       end if
       distance = lonLength * cos(latInRadians)
       numGridLons(latIndex) = nint(distance/deltax)
@@ -6733,13 +6726,9 @@ contains
     do latIndex = 1, numLat
       gridLats(latIndex) = (latIndex*180./numLat) - 90.
       if (gridLats(latIndex) <= 0.0) then
-        ! TODO: simplify the floating point precision conversions
-        !     latInRadians = gridLats(latIndex) * MPC_PI_R4 / 180.
-        latInRadians = real( real(gridLats(latIndex),8) * MPC_PI_R8 / 180.0d0, 4)
+        latInRadians = gridLats(latIndex) * MPC_PI_R4 / 180.
       else
-        ! TODO: simplify the floating point precision conversions
-        !     latInRadians = gridLats(latIndex-1) * MPC_PI_R4 / 180.
-        latInRadians = real( real(gridLats(latIndex-1),8) * MPC_PI_R8 / 180.0d0, 4)
+        latInRadians = gridLats(latIndex-1) * MPC_PI_R4 / 180.
       end if
       distance = lonLength * cos(latInRadians)
       numGridLons(latIndex) = nint(distance/deltax)
@@ -7253,13 +7242,9 @@ contains
     do latIndex = 1, numLat
       gridLats(latIndex) = (latIndex*180./numLat) - 90.
       if ( gridLats(latIndex) <= 0.0 ) then
-        ! TODO: simplify the floating point precision conversions
-        !     latInRadians = gridLats(latIndex) * MPC_PI_R4 / 180.
-        latInRadians = real( real(gridLats(latIndex),8) * MPC_PI_R8 / 180.0d0, 4)
+        latInRadians = gridLats(latIndex) * MPC_PI_R4 / 180.
       else
-        ! TODO: simplify the floating point precision conversions
-        !     latInRadians = gridLats(latIndex-1) * MPC_PI_R4 / 180.
-        latInRadians = real( real(gridLats(latIndex-1),8) * MPC_PI_R8 / 180.0d0, 4)
+        latInRadians = gridLats(latIndex-1) * MPC_PI_R4 / 180.
       end if
       length = lonLength * cos(latInRadians)
       numGridLons(latIndex)   = nint(length/deltax)
@@ -8713,14 +8698,8 @@ contains
 
         ! For diagnostics
         if (writeDiagnostics) then
-          ! TODO: simplify the floating point precision conversions
-          !     obsLonInDeg(headerIndex) = real(obsLonInRad * mpc_degrees_per_radian_r8, 4)
-          !     obsLatInDeg(headerIndex) = real(obsLatInRad * mpc_degrees_per_radian_r8, 4)
-          ! or
-          !     obsLonInDeg(headerIndex) = real(obsLonInRad,4) * mpc_degrees_per_radian_r4
-          !     obsLatInDeg(headerIndex) = real(obsLatInRad,4) * mpc_degrees_per_radian_r4
-          obsLonInDeg(headerIndex) = real(obsLonInRad * mpc_degrees_per_radian_r8, 4)
-          obsLatInDeg(headerIndex) = real(obsLatInRad * mpc_degrees_per_radian_r8, 4)
+          obsLonInDeg(headerIndex) = real(obsLonInRad,4) * mpc_degrees_per_radian_r4
+          obsLatInDeg(headerIndex) = real(obsLatInRad,4) * mpc_degrees_per_radian_r4
         end if
 
         ! Observed value

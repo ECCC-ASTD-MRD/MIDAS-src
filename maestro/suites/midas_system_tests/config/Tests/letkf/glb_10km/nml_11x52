@@ -16,8 +16,8 @@
    mpiDistribution          = 'MASTERWORKER'
 /
  &namEnsPostProcModule
-   alphaRTPP                = 0.00D0
-   alphaRTPS                = 0.00D0
+   alphaRTPP                = 0.0
+   alphaRTPS                = 0.0
    alphaRandomPert          = 0.00D0
    alphaRandomPertSubSample = 0.00D0
    imposeSaturationLimit    = .false.
@@ -88,7 +88,7 @@
    ANLVAR(5)   ='P0'
    ANLVAR(6)   ='TG'
 /
- &NAMTOV   
+ &NAMTOV
    CSATID(1)         = 'METOP-2',
    CINSTRUMENTID(1)  = 'IASI',
    CSATID(2)         = 'NOAA15',

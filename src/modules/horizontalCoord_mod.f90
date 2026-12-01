@@ -525,14 +525,8 @@ contains
     hco%xlon2_yan            = real(xlon2_yan_4,8)
     hco%initialized          = .true.
 
-    ! TODO: We should simplify the floating point precision conversions by using
-    !    hco%lat2d_4(:,:) = hco%lat2d_4(:,:) * MPC_RADIANS_PER_DEGREE_R4
-    !    hco%lon2d_4(:,:) = hco%lon2d_4(:,:) * MPC_RADIANS_PER_DEGREE_R4
-    ! but to avoid affecting the results, we will use instead explicit
-    ! precision conversion
-    hco%lat2d_4(:,:) = real( real(hco%lat2d_4(:,:),8) * MPC_RADIANS_PER_DEGREE_R8)
-    hco%lon2d_4(:,:) = real( real(hco%lon2d_4(:,:),8) * MPC_RADIANS_PER_DEGREE_R8)
-
+    hco%lat2d_4(:,:) = hco%lat2d_4(:,:) * MPC_RADIANS_PER_DEGREE_R4
+    hco%lon2d_4(:,:) = hco%lon2d_4(:,:) * MPC_RADIANS_PER_DEGREE_R4
 
     deallocate(lat_8)
     deallocate(lon_8)
@@ -914,15 +908,9 @@ contains
     do latIndex = 1, nj
       y_a_8 = real(yg(latIndex), 8)
       do lonIndex = 1, ni
-        ! TODO: simplify to use directly 'MPC_PI_R4'
-        ! Why use 'acos(-1)'?  Could use 'MPC_PI_R4'?
-        x_a_8 = xg(lonIndex)-acos(-1.d0)
+        x_a_8 = xg(lonIndex)-MPC_PI_R4
 
-        ! TODO: simplify the floating point precision conversions
-        ! This should be
-        !    area_4(lonIndex,latIndex) = real(dx*dy*cos(y_a_8),4)
-        ! but we use this formulation to avoid affecting the results
-        area_4(lonIndex,latIndex) = real(dx*dy*real(cos(yg(latIndex)),8), 4)
+        area_4(lonIndex,latIndex) = real(dx*dy*cos(y_a_8),4)
         poids (lonIndex,latIndex) = yyg_weight(x_a_8,y_a_8,dx,dy,np_subd)
 
         !Check if poids <0
@@ -1085,9 +1073,9 @@ contains
     ! Locals:
     integer :: ierr, ni, nj, gridWeightFileUnit, niFromFile, njFromFile, njWeight
     integer :: lonIndex,latIndex,lonIndexP1,latIndexP1
-    real(8),  allocatable :: F_mask_8(:,:), F_mask(:,:)
-    real(8)  :: dx,dy,sum_weight,tictacRad_r8
-    real(8)  :: lon1,lon2,lon3,lat1,lat2,lat3
+    real(8) :: dx,dy,sum_weight
+    real(8) :: lon1,lon2,lon3,lat1,lat2,lat3
+    real(8), allocatable :: F_mask_8(:,:), F_mask(:,:)
     real(4), allocatable :: xg(:),yg(:)
     logical :: fileExist
     character(len=1) :: grtyp
@@ -1165,19 +1153,11 @@ contains
       dx = MPC_RADIANS_PER_DEGREE_R8 * dx
       dy = MPC_RADIANS_PER_DEGREE_R8 * dy
       do lonIndex=1,ni
-        ! TODO: simplify the floating point precision conversions
-        ! We use this logic just to keep results unchanged but it is arbitrary
-        ! 'hco%tictacU' is 'real(4)'
-        tictacRad_r8 = MPC_RADIANS_PER_DEGREE_R8 * real(hco%tictacU(sindx+10+lonIndex-1),8)
-        xg(lonIndex)=real(tictacRad_r8, 4)
+        xg(lonIndex) = MPC_RADIANS_PER_DEGREE_R4 * hco%tictacU(sindx+10+lonIndex-1)
       end do
       do latIndex=1,nj
-        ! TODO: simplify the floating point precision conversions
-        ! We use this logic just to keep results unchanged but it is arbitrary
-        ! 'hco%tictacU' is 'real(4)'
-        tictacRad_r8 = MPC_RADIANS_PER_DEGREE_R8 * real(hco%tictacU(sindx+10+ni+latIndex-1),8)
-        yg(latIndex) = real(tictacRad_r8, 4)
-        weight(:,latIndex) = cos(tictacRad_r8)
+        yg(latIndex) = MPC_RADIANS_PER_DEGREE_R4 * hco%tictacU(sindx+10+ni+latIndex-1)
+        weight(:,latIndex) = cos(yg(latIndex))
         weight(:,nj+latIndex) = weight(:,latIndex)
       end do
       call  grid_mask (F_mask_8,dx,dy,xg,yg,ni,nj)

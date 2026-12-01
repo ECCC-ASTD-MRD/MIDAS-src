@@ -89,8 +89,8 @@ contains
     integer  :: numMembersToRecenter   ! number of members that get recentered on supplied analysis
     integer  :: numBits   ! number of bits when writing ensemble mean and spread
     integer  :: numBits2D ! number of bits when writing ensemble mean and spread for 2D surface variables
-    real(8)  :: alphaRTPS            ! RTPS coefficient (between 0 and 1; 0 means no relaxation)
-    real(8)  :: alphaRTPP            ! RTPP coefficient (between 0 and 1; 0 means no relaxation)
+    real(4)  :: alphaRTPS            ! RTPS coefficient (between 0 and 1; 0 means no relaxation)
+    real(4)  :: alphaRTPP            ! RTPP coefficient (between 0 and 1; 0 means no relaxation)
     real(8)  :: alphaRandomPert      ! Random perturbation additive inflation coeff (0->1)
     real(8)  :: alphaRandomPertSubSample ! Random pert. additive inflation coeff for medium-range fcsts
     real(8)  :: weightRecenter(vco_maxNumLevels)  ! weight applied to recentering increment (between 0 and 1; 0 means no recentering)
@@ -185,8 +185,8 @@ contains
     writeSubSampleUnPert     = .false.
     recenterSubSample        = .true.
     recenterSubSampleUnPert  = .true.
-    alphaRTPS                =  0.0D0
-    alphaRTPP                =  0.0D0
+    alphaRTPS                =  0.0
+    alphaRTPP                =  0.0
     alphaRandomPert          =  0.0D0
     alphaRandomPertSubSample =  -1.0D0
     huLimitsBeforeRecenter   = .true.
@@ -253,8 +253,8 @@ contains
       end if
     end if
 
-    if (alphaRTPS < 0.0D0) alphaRTPS = 0.0D0
-    if (alphaRTPP < 0.0D0) alphaRTPP = 0.0D0
+    if (alphaRTPS < 0.0) alphaRTPS = 0.0
+    if (alphaRTPP < 0.0) alphaRTPP = 0.0
     if (alphaRandomPert < 0.0D0) alphaRandomPert = 0.0D0
     if (alphaRandomPertSubSample < 0.0D0) alphaRandomPertSubSample = 0.0D0
     if (numMembersToRecenter == -1) numMembersToRecenter = nEns ! default behaviour
@@ -900,7 +900,7 @@ contains
                                    writeNetCDF_opt = writeNetCDFInc, &
                                    writeFSTD_opt = writeFSTDInc)
           end if
-        
+
           if (gsv_isAllocated(stateVectorMeanAnlSfcPresMpiGlb)) then
             ! Also write the reference (analysis) surface pressure to increment files
             call epp_writeToAllMembers(stateVectorMeanAnlSfcPresMpiGlb, nEns, &
@@ -1120,12 +1120,12 @@ contains
     type(struct_gsv), intent(in)    :: stateVectorStdDevAnl
     type(struct_gsv), intent(in)    :: stateVectorStdDevTrl
     type(struct_gsv), intent(in)    :: stateVectorMeanAnl
-    real(8)         , intent(in)    :: alphaRTPS
+    real(4)         , intent(in)    :: alphaRTPS
 
     ! Locals:
     integer :: varLevIndex, latIndex, lonIndex, stepIndex, memberIndex
     integer :: nEns, numVarLev, myLonBeg, myLonEnd, myLatBeg, myLatEnd
-    real(8) :: factorRTPS
+    real(4) :: factorRTPS
     real(4), pointer     :: stdDevTrl_ptr_r4(:,:,:,:), stdDevAnl_ptr_r4(:,:,:,:)
     real(4), pointer     :: meanAnl_ptr_r4(:,:,:,:), memberAnl_ptr_r4(:,:,:,:)
 
@@ -1145,27 +1145,21 @@ contains
           do stepIndex = 1, tim_nstepobsinc
             ! compute the inflation factor for RTPS
             if ( stdDevAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) > 0.0 ) then
-              factorRTPS = 1.0D0 + alphaRTPS *  &
+              factorRTPS = 1.0 + alphaRTPS *  &
                            ( stdDevTrl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) -  &
                              stdDevAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) ) /  &
                            stdDevAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex)
             else
-              factorRTPS = 0.0D0
+              factorRTPS = 0.0
             end if
             ! apply the inflation factor to all Anl members (in place)
-            if (factorRTPS > 0.0D0) then
+            if (factorRTPS > 0.0) then
               do memberIndex = 1, nEns
-                ! TODO: We should simplify the floating point precision conversions by using
-                !      memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) =  &
-                !           factorRTPS *  &
-                !           ( memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) -  &
-                !             meanAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) ) +  &
-                !           meanAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex)
                 memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) =  &
-                     real( factorRTPS *  &
-                           real(memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) -  &
-                                meanAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex),8) +  &
-                           real(meanAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex),8), 4)
+                     factorRTPS *  &
+                     ( memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) -  &
+                       meanAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) ) +  &
+                       meanAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex)
               end do ! memberIndex
             end if ! factorRTPS > 0
           end do ! stepIndex
@@ -1191,7 +1185,7 @@ contains
     type(struct_ens), intent(inout) :: ensembleTrl
     type(struct_gsv), intent(in)    :: stateVectorMeanAnl
     type(struct_gsv), intent(in)    :: stateVectorMeanTrl
-    real(8)         , intent(in)    :: alphaRTPP
+    real(4)         , intent(in)    :: alphaRTPP
 
     ! Locals:
     integer :: varLevIndex, latIndex, lonIndex, stepIndex, memberIndex
@@ -1217,24 +1211,14 @@ contains
             ! apply RTPP to all Anl members (in place)
             ! member_anl = mean_anl + (1-a)*(member_anl-mean_anl) + a*(member_trl-mean_trl)
             do memberIndex = 1, nEns
-              ! TODO: We should simplify the floating point precision conversions by using
-              !         memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) =  &
-              !              meanAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) + &
-              !              (1.00 - real(alphaRTPP,4)) * &
-              !              ( memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) -  &
-              !                meanAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) ) +  &
-              !              real(alphaRTPP,4) * &
-              !              ( memberTrl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) -  &
-              !                meanTrl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) )
-              ! or declaring 'alphaRTPP' as a 'real(4)'
-              memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) =                       &
-                   real( real(meanAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex),8) +      &
-                         (1.0D0 - alphaRTPP) *                                                  &
-                         real(memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) -  &
-                              meanAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex)  ,8) +  &
-                         alphaRTPP *                                                            &
-                         real(memberTrl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) -  &
-                              meanTrl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex)  ,8), 4)
+              memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) =  &
+                   meanAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) + &
+                   (1.0 - alphaRTPP) * &
+                   ( memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) -  &
+                     meanAnl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) ) +  &
+                   alphaRTPP * &
+                   ( memberTrl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) -  &
+                     meanTrl_ptr_r4(lonIndex,latIndex,varLevIndex,stepIndex) )
             end do ! memberIndex
           end do ! stepIndex
         end do ! lonIndex
@@ -1460,13 +1444,9 @@ contains
 
             ! Add perturbation to member
             do stepIndex = 1, numStep
-              ! TODO: simplify the floating point precision conversions
-              !      memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) =  &
-              !           memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) +  &
-              !           real(perturbation_ptr(lonIndex, latIndex, varLevIndex),4)
               memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) =  &
-                   real( real(memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex),8) +  &
-                              perturbation_ptr(lonIndex, latIndex, varLevIndex), 4)
+                   memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) +  &
+                   real(perturbation_ptr(lonIndex, latIndex, varLevIndex),4)
             end do ! stepIndex
 
           end do ! lonIndex
@@ -1482,13 +1462,9 @@ contains
         do lonIndex = myLonBeg, myLonEnd
           do stepIndex = 1, numStep
             do memberIndex = 1, nEns
-              ! TODO: simplify the floating point precision conversions
-              !      memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) =  &
-              !           memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) -  &
-              !           real(perturbationMean(lonIndex, latIndex, varLevIndex),4)
               memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) =  &
-                   real( real(memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex),8) -  &
-                              perturbationMean(lonIndex, latIndex, varLevIndex), 4)
+                   memberAnl_ptr_r4(memberIndex,stepIndex,lonIndex,latIndex) -  &
+                   real(perturbationMean(lonIndex, latIndex, varLevIndex),4)
             end do ! memberIndex
           end do ! stepIndex
         end do ! lonIndex

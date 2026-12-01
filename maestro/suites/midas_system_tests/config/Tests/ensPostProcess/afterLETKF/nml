@@ -5,8 +5,8 @@
    writeSubSample           = .true.
    writeSubSampleUnPert     = .true.
    recenterSubSample        = .true.
-   alphaRTPP                = 0.00D0
-   alphaRTPS                = 0.00D0
+   alphaRTPP                = 0.0
+   alphaRTPS                = 0.0
    alphaRandomPert          = 0.26D0
    alphaRandomPertSubSample = 0.43D0
    imposeSaturationLimit    = .true.

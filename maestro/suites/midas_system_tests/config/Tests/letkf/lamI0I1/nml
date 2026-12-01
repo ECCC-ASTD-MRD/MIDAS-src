@@ -15,8 +15,8 @@
    mpiDistribution       = 'MASTERWORKER'
 /
  &namEnsPostProcModule
-   alphaRTPP             = 0.00D0
-   alphaRTPS             = 0.00D0
+   alphaRTPP             = 0.0
+   alphaRTPS             = 0.0
    alphaRandomPert       = 0.00D0
    imposeSaturationLimit = .true.
    imposeRttovHuLimits   = .true.
@@ -82,7 +82,7 @@
    ANLVAR(8)   ='I0'
    ANLVAR(9)   ='I1'
 /
- &NAMTOV   
+ &NAMTOV
    CSATID(1)        = 'AQUA',
    CINSTRUMENTID(1) = 'AIRS',
    CSATID(2)        = 'METOP-2',
@@ -172,7 +172,7 @@
 /
  &NAMSQLradar
   listElem="21036"
-  sqlNull=" and obsvalue is not null "  
+  sqlNull=" and obsvalue is not null "
 /
  &namSQLInsert
   itemInsertList(1)=11215

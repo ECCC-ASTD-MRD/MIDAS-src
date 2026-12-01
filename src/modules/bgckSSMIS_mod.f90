@@ -238,9 +238,7 @@ contains
     ! All channel antenna gain correction. Note the cross-polarization effects on antenna gain correction.
     do channelIndex=1, 24
       CP(channelIndex) = real(1.d0/( AP(channelIndex)*(1.d0 - BP(channelIndex)) ), 4)
-      ! TODO: simplify the floating point precision conversions
-      !     DP(channelIndex) = CP(channelIndex) * real(BP(channelIndex),4)
-      DP(channelIndex) = real( real(CP(channelIndex),8) * BP(channelIndex), 4)
+      DP(channelIndex) = CP(channelIndex) * real(BP(channelIndex),4)
       Tb(channelIndex) = CP(channelIndex)*Ta(channelIndex)
     end do
 
@@ -1549,12 +1547,11 @@ contains
       if (headerIndex < 0) exit HEADER1
       obsLatitude(1)  = real(obs_headElem_r(obsSpaceData, OBS_LAT, headerIndex),4)
       obsLongitude(1) = real(obs_headElem_r(obsSpaceData, OBS_LON, headerIndex),4)
-      ! TODO: simplify the floating point precision conversions
-      !     obsLongitude(1) = obsLongitude(1)*MPC_DEGREES_PER_RADIAN_R4
-      !     obsLatitude(1)  = obsLatitude(1) *MPC_DEGREES_PER_RADIAN_R4
-      obsLongitude(1) = real( real(obsLongitude(1),8)*MPC_DEGREES_PER_RADIAN_R8, 4)
+
+      obsLongitude(1) = obsLongitude(1)*MPC_DEGREES_PER_RADIAN_R4
       if( obsLongitude(1) > 180. ) obsLongitude(1) = obsLongitude(1) - 360.
-      obsLatitude(1)  = real( real(obsLatitude(1),8) *MPC_DEGREES_PER_RADIAN_R8, 4)
+      obsLatitude(1)  = obsLatitude(1) *MPC_DEGREES_PER_RADIAN_R4
+
       call wentz_sfctype_ssmis(1, obsLatitude, obsLongitude, landSeaQualifier)
       call obs_headSet_i(obsSpaceData, OBS_STYP, headerIndex, landSeaQualifier(1))
       call obs_headSet_r(obsSpaceData, OBS_SZA, headerIndex,satZenithAngle)
@@ -1784,11 +1781,8 @@ contains
     obsLongitude(headerCompt)     = real(obs_headElem_r(obsSpaceData, OBS_LON, headerIndex),4)
     satZenithAngle(headerCompt)   = real(obs_headElem_r(obsSpaceData, OBS_SZA, headerIndex),4)
     ! Convert lat/lon to degrees
-    ! TODO: simplify the floating point precision conversions
-    !     obsLatitude(headerCompt)  = obsLatitude(headerCompt) *MPC_DEGREES_PER_RADIAN_R4
-    !     obsLongitude(headerCompt) = obsLongitude(headerCompt)*MPC_DEGREES_PER_RADIAN_R4
-    obsLatitude(headerCompt)  = real(real(obsLatitude (headerCompt),8)*MPC_DEGREES_PER_RADIAN_R8, 4)
-    obsLongitude(headerCompt) = real(real(obsLongitude(headerCompt),8)*MPC_DEGREES_PER_RADIAN_R8, 4)
+    obsLatitude(headerCompt)  =  obsLatitude(headerCompt) * MPC_DEGREES_PER_RADIAN_R4
+    obsLongitude(headerCompt) = obsLongitude(headerCompt) * MPC_DEGREES_PER_RADIAN_R4
     if( obsLongitude(headerCompt) > 180. ) obsLongitude(headerCompt) = obsLongitude(headerCompt) - 360.
 
     ! To read body elements
@@ -2328,12 +2322,9 @@ contains
       obsChannels(channelIndex) = channelIndex
     end do
 
-    ! TODO: simplify the floating point precision conversions
-    !    obsLatitude(headerCompt)  = obsLatitude(headerCompt) *MPC_DEGREES_PER_RADIAN_R4
-    !    obsLongitude(headerCompt) = obsLongitude(headerCompt)*MPC_DEGREES_PER_RADIAN_R4
     ! Convert lat/lon to degrees
-    obsLatitude(headerCompt)  = real( real( obsLatitude(headerCompt),8)*MPC_DEGREES_PER_RADIAN_R8,4)
-    obsLongitude(headerCompt) = real( real(obsLongitude(headerCompt),8)*MPC_DEGREES_PER_RADIAN_R8,4)
+    obsLatitude(headerCompt)  =  obsLatitude(headerCompt) * MPC_DEGREES_PER_RADIAN_R4
+    obsLongitude(headerCompt) = obsLongitude(headerCompt) * MPC_DEGREES_PER_RADIAN_R4
     if( obsLongitude(headerCompt) > 180. ) obsLongitude(headerCompt) = obsLongitude(headerCompt) - 360.
 
     !--------------------------------------------------------------------
@@ -2452,9 +2443,7 @@ contains
     HEADER0: do obsChanIndex = 1, numObsToProcess*actualNumChannel
 
       channelNumber = obsChannels(obsChanIndex)
-      ! TODO: simplify the floating point precision conversions
-      !    productRogueSTD = rogueFac(channelNumber) * real(oer_toverrst(channelNumber,sensorIndex),4)
-      productRogueSTD = real( real(rogueFac(channelNumber),8) * oer_toverrst(channelNumber,sensorIndex), 4)
+      productRogueSTD = rogueFac(channelNumber) * real(oer_toverrst(channelNumber,sensorIndex),4)
 
       if ( .not. flg_flagIsOn(obsFlags(obsChanIndex),flg_07rejVarious) ) then
 
@@ -2516,9 +2505,7 @@ contains
 
       ! AMSU-A like ch. 1-4
       if ( sum(flagsInovQc(chanIndex1:chanIndex4)) /= 4 ) then
-        ! TODO: simplify the floating point precision conversions
-        !     productRogueSTD = factorCh1 * real(oer_toverrst(1,sensorIndex),4)
-        productRogueSTD = real( real(factorCh1,8) * oer_toverrst(1,sensorIndex), 4)
+        productRogueSTD = factorCh1 * real(oer_toverrst(1,sensorIndex),4)
         if ( abs(ompTb(chanIndex1)) >= productRogueSTD ) then
           do chanIndex = chanIndex1, chanIndex4
             channelNumber = obsChannels(chanIndex)

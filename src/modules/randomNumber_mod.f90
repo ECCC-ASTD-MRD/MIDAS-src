@@ -14,7 +14,7 @@ module randomNumber_mod
   private
 
   ! Public procedures
-  public :: rng_setup, rng_gaussian, rng_uniform
+  public :: rng_setup, rng_gaussian, rng_gaussian_r4, rng_uniform
 
   logical :: initialized = .false.
 
@@ -61,16 +61,16 @@ contains
     initialized = .true.
 
     if (.not.beSilent) write(*,*) 'rng_setup: done using seed = ', seed
- 
+
   end subroutine rng_setup
-  
+
   !--------------------------------------------------------------------------
   ! rng_Gaussian
   !--------------------------------------------------------------------------
   function rng_gaussian() result(randomNumberGaussian)
     !
-    !:Purpose: Returns a normally distributed deviate
-    !          with zero mean and unit variance
+    !:Purpose: Returns a normally distributed deviate with zero mean
+    !          and unit variance with numerical precision 'real(8)'
     !
     implicit none
 
@@ -79,7 +79,23 @@ contains
 
     randomNumberGaussian = DRan_gaussian_stream(randomStream)
   end function rng_gaussian
-  
+
+  !--------------------------------------------------------------------------
+  ! rng_Gaussian
+  !--------------------------------------------------------------------------
+  function rng_gaussian_r4() result(randomNumberGaussian)
+    !
+    !:Purpose: Returns a normally distributed deviate with zero mean
+    !          and unit variance with numerical precision 'real(4)'
+    !
+    implicit none
+
+    ! Result:
+    real(4) :: randomNumberGaussian
+
+    randomNumberGaussian = real(rng_gaussian(), 4)
+  end function rng_gaussian_r4
+
   !--------------------------------------------------------------------------
   ! random
   !--------------------------------------------------------------------------
@@ -91,9 +107,9 @@ contains
 
     ! Result:
     real(8) :: randomNumberUniform
-    
+
     randomNumberUniform = DRan_generic_stream(randomStream)
-    
+
   end function rng_uniform
-  
+
 end module randomNumber_mod

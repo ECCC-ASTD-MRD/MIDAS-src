@@ -867,14 +867,9 @@ CONTAINS
         do levIndex = 1, gsv_getNumLev(statevector,vnl_varLevelFromVarname('HU'))
           do latIndex = statevector%myLatBeg, statevector%myLatEnd
             do lonIndex = statevector%myLonBeg, statevector%myLonEnd
-              ! TODO: simplify the floating point precision conversions
-              !     hu_ptr_r4(lonIndex,latIndex,levIndex,stepIndex) =                &
-              !                    lq_ptr_r4(lonIndex,latIndex,levIndex,stepIndex) * &
-              !          max( real(hu_trial(lonIndex,latIndex,levIndex,stepIndex),4),MPC_MINIMUM_HU_R4)
-
-              hu_ptr_r4(lonIndex,latIndex,levIndex,stepIndex) =  &
-                   real( real(lq_ptr_r4(lonIndex,latIndex,levIndex,stepIndex),8) *  &
-                           max(hu_trial(lonIndex,latIndex,levIndex,stepIndex),MPC_MINIMUM_HU_R8), 4)
+              hu_ptr_r4(lonIndex,latIndex,levIndex,stepIndex) =                &
+                             lq_ptr_r4(lonIndex,latIndex,levIndex,stepIndex) * &
+                   max( real(hu_trial(lonIndex,latIndex,levIndex,stepIndex),4),MPC_MINIMUM_HU_R4)
             end do
           end do
         end do
@@ -940,13 +935,9 @@ CONTAINS
         do levIndex = 1,gsv_getNumLev(statevector,vnl_varLevelFromVarname('HU'))
           do latIndex = statevector%myLatBeg, statevector%myLatEnd
             do lonIndex = statevector%myLonBeg, statevector%myLonEnd
-              ! TODO: simplify the floating point precision conversions
-              !     lq_ptr_r4(lonIndex,latIndex,levIndex,stepIndex) =               &
-              !                   hu_ptr_r4(lonIndex,latIndex,levIndex,stepIndex) / &
-              !          max(real(hu_trial(lonIndex,latIndex,levIndex,stepIndex,4)),MPC_MINIMUM_HU_R4)
-              lq_ptr_r4(lonIndex,latIndex,levIndex,stepIndex) =                   &
-                   real(real(hu_ptr_r4(lonIndex,latIndex,levIndex,stepIndex),8) / &
-                          max(hu_trial(lonIndex,latIndex,levIndex,stepIndex),MPC_MINIMUM_HU_R8), 4)
+              lq_ptr_r4(lonIndex,latIndex,levIndex,stepIndex) =               &
+                            hu_ptr_r4(lonIndex,latIndex,levIndex,stepIndex) / &
+                            max(real(hu_trial(lonIndex,latIndex,levIndex,stepIndex),4),MPC_MINIMUM_HU_R4)
             end do
           end do
         end do
@@ -2330,9 +2321,7 @@ CONTAINS
               if (in(m) >= 1 .and. in(m) <= stateVector%hco%ni .and. &
                   jn(m) >= latIndexBeg .and. jn(m) <= latIndexEnd    ) then
                 if (isWaterValue(in(m), jn(m))) then
-                  ! TODO: simplify the floating point precision conversions
-                  ! updatedValueSum = updatedValueSum + real(field_ptr(in(m), jn(m),1,1),4)
-                  updatedValueSum = real( real(updatedValueSum,8) + field_ptr(in(m),jn(m),1,1), 4)
+                  updatedValueSum = updatedValueSum + real(field_ptr(in(m), jn(m),1,1),4)
                   ngp = ngp + 1
                 end if
               end if
