@@ -559,8 +559,6 @@ contains
       end if
     end do
 
-    write(*,*) ' tvs_setupAlloc: tvs_headerEnd = ', tvs_headerEnd
-
     allocate(ichanMpiGlobal(tvs_maxNumberOfChannels,tvs_nsensors))
     do sensorIndex = 1, tvs_nsensors
       call tvs_getCommonChannelSet(tvs_ichan(:,sensorIndex),tvs_nchanMpiGlobal(sensorIndex), ichanMpiGlobal(:,sensorIndex))
@@ -3373,7 +3371,6 @@ contains
                                           headerIndex)
 
         !   2.3  Compute radiance with rttov_direct
-        if (.not. beSilent) write(*,*) 'before rttov_direct using hydroMeteors', sensorIndex, btCountHydro
         call rttov_direct(                                &
                 errorStatus,                              & ! out
                 myOpts(myThread),                         & ! in
@@ -3384,7 +3381,6 @@ contains
                 transmission(myThread),                   & ! inout
                 radiances(myThread)  )
 
-        if (.not. beSilent) write(*,*) 'after rttov_direct using hydroMeteors'
         if (errorStatus /= errorStatus_success) then
           write(*,*) 'Error in rttov_direct using hydroMeteors', errorStatus
           call rti_abort('tvs_rttov')
@@ -5049,8 +5045,6 @@ contains
       myThread = omp_get_thread_num()
       myOpts(myThread) = tvs_opts(sensorIndex)
 
-      if (runObsOperatorWithClw_tl) write(*,*) 'tvs_rttov_tl: using clw_data'
-      if (runObsOperatorWithHydrometeors_tl) write(*,*) 'tvs_rttov_tl: using hydrometeor data'
       sensorType = tvs_coefs(sensorIndex) % coef % sensor_type
       instrum = tvs_coefs(sensorIndex) % coef % id_inst
 
