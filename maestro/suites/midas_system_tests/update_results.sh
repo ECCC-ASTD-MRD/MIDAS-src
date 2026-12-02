@@ -48,7 +48,6 @@ launch_update_and_generate_update_commands () {
     typeset check_failed=1
     nodehistory -n ${unittest}/UnitTest/check -history 0 -edate ${logdate} | grep -sq 'abort ABORTED' || check_failed=0
     if [[ "${check_failed}" -eq 0 ]]; then
-        echo "The test ${unittest} passed"
         return
     fi
 
