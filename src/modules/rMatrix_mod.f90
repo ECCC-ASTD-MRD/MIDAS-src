@@ -29,9 +29,9 @@ module rMatrix_mod
   public :: rmat_updateRmat, rmat_writeRCorrFile, rmat_getRmatrix
 
   type rmat_matrix
-    real(8), pointer :: Rmat(:,:) => null()
-    integer, pointer :: listChans(:) => null()
-    integer          :: nchans=0
+    real(8), allocatable :: Rmat(:,:)
+    integer, allocatable :: listChans(:)
+    integer              :: nchans=0
   end type rmat_matrix
 
   type(rmat_matrix), target, allocatable :: Rcorr_inst(:) ! non diagonal Correlation matrices for each instrument
@@ -770,6 +770,8 @@ contains
 
     ! Copy R-Matrix related content into Rcorr_inst object
     do sensorIndex = 1, tvs_nsensors
+      if (allocated(Rcorr_inst(sensorIndex)%Rmat)) deallocate(Rcorr_inst(sensorIndex)%Rmat)
+      allocate(Rcorr_inst(sensorIndex)%Rmat(size(RCorr(sensorIndex)%Rmat,1), size(RCorr(sensorIndex)%Rmat,2)))
       Rcorr_inst(sensorIndex)%Rmat = RCorr(sensorIndex)%Rmat
       Rcorr_inst(sensorIndex)%listChans = estR(sensorIndex)%listChans
       Rcorr_inst(sensorIndex)%nchans = estR(sensorIndex)%nchans
