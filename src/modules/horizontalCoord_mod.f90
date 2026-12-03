@@ -1069,7 +1069,7 @@ contains
 
     ! Arguments:
     type(struct_hco), intent(in)  :: hco         ! structure with the specification of the horizontal grid
-    real(8),          intent(out) :: weight(:,:) ! weight to be given when computing a horizontal average
+    real(8),          intent(out), contiguous :: weight(:,:) ! weight to be given when computing a horizontal average
 
     ! Locals:
     integer :: ierr, ni, nj, gridWeightFileUnit, niFromFile, njFromFile, njWeight
