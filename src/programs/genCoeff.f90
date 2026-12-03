@@ -12,9 +12,9 @@ program midas_genCoeff
   !
   !:File I/O: The required input files and produced output files are listed as follows.
   !
-  !---------------------------------------------- --------------------------------------------------------------
+  !============================================== ==============================================================
   ! Input and Output Files (NWP application)        Description of file
-  !---------------------------------------------- --------------------------------------------------------------
+  !============================================== ==============================================================
   ! ``flnml``                                      In - Main namelist file with parameters user may modify
   ! ``flnml_static``                               In - The "static" namelist that should not be modified
   ! ``trlm_$NN`` (e.g. ``trlm_01``)                In - Background state (a.k.a. trial) files for each timestep
@@ -27,7 +27,7 @@ program midas_genCoeff
   ! ``rtcoef_$PLATFORM_$SENSOR.H5``                In - RTTOV coefficient file HDF-5 format
   ! ``rtcoef_$PLATFORM_$SENSOR.dat``               In - RTTOV coefficient file ASCII format
   ! ``ozoneclim98``                                In - ozone climatology standard file (Fortuin and Kelder)
-  !---------------------------------------------- --------------------------------------------------------------
+  !============================================== ==============================================================
   !
   !           --
   !

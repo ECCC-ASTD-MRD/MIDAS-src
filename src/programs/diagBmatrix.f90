@@ -20,9 +20,9 @@ program midas_diagBmatrix
   !
   !            ---
   !
-  !--------------------------------------------- --------------------------------------------------------------
+  !============================================= ==============================================================
   ! Input and Output Files                        Description of file
-  !--------------------------------------------- --------------------------------------------------------------
+  !============================================= ==============================================================
   ! ``flnml``                                     In - Main namelist file with parameters user may modify
   ! ``ensemble/$YYYYMMDDHH_$HHH_$NNNN``           In - Background ensemble member files
   ! ``bgcov``                                     In - **B** nmc matrix for the random perturbations
@@ -34,7 +34,7 @@ program midas_diagBmatrix
   ! ``columnBnorm_$VAR_$YYYYMMDDHH.fst``          Out - Column of **B** normalize by the value at the pseudo-obs location
   ! ``columnL_$YYYYMMDDHH.fst``                   Out - Column of **L** (only when ensemble-derived **B** is use)
   ! ``stddev_$YYYYMMDDHH.fst``                    Out - Implied variances
-  !--------------------------------------------- --------------------------------------------------------------
+  !============================================= ==============================================================
   !
   !            --
   !

@@ -60,9 +60,9 @@ program midas_var
   !
   !           --
   !
-  !---------------------------------------------- --------------------------------------------------------------
+  !============================================== ==============================================================
   ! Input and Output Files (NWP applicaton)        Description of file
-  !---------------------------------------------- --------------------------------------------------------------
+  !============================================== ==============================================================
   ! ``flnml``                                      In - Main namelist file with parameters user may modify
   ! ``flnml_static``                               In - The "static" namelist that should not be modified
   ! ``trlm_$NN`` (e.g. ``trlm_01``)                In - Background state (a.k.a. trial) files for each timestep
@@ -87,13 +87,13 @@ program midas_var
   ! ``rtcoef_$PLATFORM_$SENSOR.dat``               In - RTTOV coefficient files
   ! ``rttov_h2o_limits.dat``                       In - Min/max humidity limits applied to analysis
   ! ``ozoneclim98``                                In - Ozone climatology
-  !---------------------------------------------- --------------------------------------------------------------
+  !============================================== ==============================================================
   !
   !           --
   !
-  !---------------------------------------------- --------------------------------------------------------------
+  !============================================== ==============================================================
   ! Input and Output Files (SST or Sea ice)        Description of file
-  !---------------------------------------------- --------------------------------------------------------------
+  !============================================== ==============================================================
   ! ``flnml``                                      In - Main namelist file with parameters user may modify
   ! ``trlm_$NN`` (e.g. ``trlm_01``)                In - Background state (a.k.a. trial) files for each timestep
   ! ``analysisgrid``                               In - File defining grid for computing the analysis increment
@@ -105,7 +105,7 @@ program midas_var
   ! ``rehm_$MMMm``                                 Out - Analysis increment on the (high-res) trial grid
   ! ``anlm_$MMMm``                                 Out - Analysis on the trial grid
   ! ``obsfiles_$FAM.updated/obs$FAM_$NNNN_$NNNN``  Out - Updated obs file for each "family" and MPI task
-  !---------------------------------------------- --------------------------------------------------------------
+  !============================================== ==============================================================
   !
   !           --
   !
@@ -227,9 +227,9 @@ program midas_var
   !          * Some of the other relevant namelist blocks used to configure the
   !            variational analysis are listed in the following table:
   !
-  !------------------------ ------------ --------------------------------------------------------------
+  !======================== ============ ==============================================================
   ! Module                   Namelist     Description of what is controlled
-  !------------------------ ------------ --------------------------------------------------------------
+  !======================== ============ ==============================================================
   ! ``minimization_mod``     ``NAMMIN``   maximum number of iterations, convergence criteria and many
   !                                       additional parameters for controlling the minimization
   ! ``timeCoord_mod``        ``NAMTIME``  assimilation time window length, temporal resolution of
@@ -240,7 +240,7 @@ program midas_var
   !                                       component based on homogeneous-isotropic covariances
   !                                       represented in spectral space
   ! Other B matrix modules   various      weight and other parameters for each type of B matrix
-  !------------------------ ------------ --------------------------------------------------------------
+  !======================== ============ ==============================================================
   !
   use midasMpi_mod
   use version_mod

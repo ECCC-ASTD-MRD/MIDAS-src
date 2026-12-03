@@ -19,9 +19,9 @@ program midas_analysisErrorOI
   !
   !            --
   !
-  !---------------------------------------------- --------------------------------------------------------------
+  !============================================== ==============================================================
   ! Input and Output Files                         Description of file
-  !---------------------------------------------- --------------------------------------------------------------
+  !============================================== ==============================================================
   ! ``flnml``                                      In - Main namelist file with parameters user may modify
   ! ``trlm_01``                                    In - Background-error standard deviation
   ! ``analysisgrid``                               In - File defining grid for computing the analysis error
@@ -31,7 +31,7 @@ program midas_analysisErrorOI
   ! ``obsfiles_$FAM/obs$FAM_0001_0001``            In - Observation file for each "family" (only 1 MPI task)
   ! ``anlm_000m``                                  Out - Analysis-error on the analysis grid
   ! ``obsfiles_$FAM.updated/obs$FAM_0001_0001``    Out - Updated obs file for each "family" (only 1 MPI task)
-  !---------------------------------------------- --------------------------------------------------------------
+  !============================================== ==============================================================
   !
   !           --
   !
@@ -77,9 +77,9 @@ program midas_analysisErrorOI
   !          * The relevant namelist blocks used to configure the
   !            analysis-error calculation are listed in the following table:
   !
-  !------------------------ ------------------ --------------------------------------------------------------
+  !======================== ================== ==============================================================
   ! Module                   Namelist           Description of what is controlled
-  !------------------------ ------------------ --------------------------------------------------------------
+  !======================== ================== ==============================================================
   ! ``timeCoord_mod``       ``NAMTIME``         assimilation time window length, temporal resolution of
   !                                             the background state
   ! ``columndata_mod``      ``NAMSTATE``        name of the analysis variable (RPN nomvar, 4-character long),
@@ -92,7 +92,7 @@ program midas_analysisErrorOI
   ! ``sqliteread_mod``      ``namSQLUpdate``    list of elements to update in SQLite files
   ! ``sqliteread_mod``      ``namSQLInsert``    place holder, could be empty
   ! ``analysisErrorOI_mod`` ``NAMAER``          set the maximum analysis-error std dev. allowed
-  !------------------------ ------------------ --------------------------------------------------------------
+  !======================== ================== ==============================================================
   !
   use midasMpi_mod
   use version_mod

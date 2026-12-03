@@ -12,13 +12,13 @@ program midas_energyNorm
   !
   !           --
   !
-  !---------------------------------------------- --------------------------------------------------------------------
+  !============================================== ====================================================================
   ! Input and Output Files                         Description of file
-  !---------------------------------------------- --------------------------------------------------------------------
+  !============================================== ====================================================================
   ! ``flnml``                                      In  - Main namelist file with parameters user may modify
   ! ``inputFiles``                                 In  - File containing a list of files which are the input atmopheric state
   ! ``energyNorm_ascii``                           Out - File containing the energy norms for each input file
-  !---------------------------------------------- --------------------------------------------------------------------
+  !============================================== ====================================================================
   !
   !
   !           --
@@ -92,15 +92,15 @@ program midas_energyNorm
   !          * The namelist blocks used to configure the program are listed in the following table:
   !
   !
-  !------------------------- ---------------------- -------------------------------------------------------------
+  !========================= ====================== =============================================================
   ! Module                   Namelist               Description of what is controlled
-  !------------------------- ---------------------- -------------------------------------------------------------
+  !========================= ====================== =============================================================
   ! ``midas_energy``         ``NAMENERGYNORM``      The variable ``fullStates`` if input states are full or not.
   !                                                 You can apply a scaling to energy norm values with ``multiplicativeFactor``.
   ! ``timeCoord_mod``        ``NAMTIME``            assimilation time window length, temporal resolution of
   !                                                 the background state and increment
   ! ``gridStateVector_mod``  ``NAMSTATE``           set the variables to read
-  !------------------------- ---------------------- -------------------------------------------------------------
+  !========================= ====================== =============================================================
   !
   !
   use rmn_fnom

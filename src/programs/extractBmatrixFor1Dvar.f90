@@ -12,15 +12,15 @@ program midas_extractBmatrixFor1Dvar
   !
   !:File I/O: The required input files and produced output files are listed as follows.
   !
-  !---------------------------------------------- --------------------------------------------------------------
+  !============================================== ==============================================================
   ! Input and Output Files                          Description of file
-  !---------------------------------------------- --------------------------------------------------------------
+  !============================================== ==============================================================
   ! ``flnml``                                      In - Main namelist file with parameters user may modify
   ! ``flnml_static``                               In - The "static" namelist that should not be modified
   ! ``bgcov``                                      In - The B NMC matrix file
   ! ``analysisgrid``                               In - analysis grid
   ! ``Bmatrix.bin``                                Out - The Bmatrix binary file for 1DVar
-  !---------------------------------------------- --------------------------------------------------------------
+  !============================================== ==============================================================
   !
   !           --
   !

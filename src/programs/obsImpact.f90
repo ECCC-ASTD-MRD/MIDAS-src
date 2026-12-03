@@ -51,9 +51,9 @@ program midas_obsImpact
   !
   !           --
   !
-  !---------------------------------------------- --------------------------------------------------------------------
+  !============================================== ====================================================================
   ! Input and Output Files                         Description of file
-  !---------------------------------------------- --------------------------------------------------------------------
+  !============================================== ====================================================================
   ! ``flnml``                                      In - Main namelist file with parameters user may modify
   ! ``trlm_$NN`` (e.g. ``trlm_01``)                In - Background state (a.k.a. trial) files for each timestep
   ! ``anlm_$NN`` (e.g. ``anlm_01``)                In - Analysis state files for each timestep. Only needed for FSR mode.
@@ -73,7 +73,7 @@ program midas_obsImpact
   ! ``rttov_h2o_limits.dat``                       In - Min/Max humidity limits
   ! ``stats_tovs_symmetricObsErr``                 In - user-defined symmetric TOVS errors for all sky
   ! ``Cmat_$PLATFORM_$SENSOR.dat``                 In - Inter-channel observation-error correlations
-  !---------------------------------------------- --------------------------------------------------------------------
+  !============================================== ====================================================================
   !
   !           --
   !
@@ -161,14 +161,14 @@ program midas_obsImpact
   !            are listed in the following table:
   !
   !
-  !------------------------- ---------------------- -------------------------------------------------------------
+  !========================= ====================== =============================================================
   ! Module                   Namelist               Description of what is controlled
-  !------------------------- ---------------------- -------------------------------------------------------------
+  !========================= ====================== =============================================================
   ! ``timeCoord_mod``        ``NAMTIME``            assimilation time window length, temporal resolution of
   !                                                 the background state and increment
   ! ``bMatrixEnsemble_mod``  ``NAMBEN``             weight and other parameters for ensemble-based B matrix
   !                                                 component
-  !------------------------- ---------------------- -------------------------------------------------------------
+  !========================= ====================== =============================================================
   !
   !
   use midasMpi_mod

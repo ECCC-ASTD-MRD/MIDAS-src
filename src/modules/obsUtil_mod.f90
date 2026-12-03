@@ -335,9 +335,9 @@ contains
     !           complete common element, allowing for future expansion.
     !
     ! :Table of BURP satellite sensor indicator element #002048:
-    ! ------------------  -------------------------------
+    ! ==================  ===============================
     ! Satellite sensor    BURP satellite sensor indicator
-    ! ------------------  -------------------------------
+    ! ==================  ===============================
     !               HIRS                 0
     !                MSU                 1
     !                SSU                 2
@@ -349,7 +349,7 @@ contains
     !           SEAWINDS                 8
     !           Reserved                9-14
     !      Missing value                15
-    ! ------------------  -------------------------------
+    ! ==================  ===============================
     !
     implicit none
 

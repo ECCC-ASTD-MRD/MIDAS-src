@@ -25,9 +25,9 @@ program midas_obsSelection
   !
   !            --
   !
-  !---------------------------------------------- --------------------------------------------------------------
+  !============================================== ==============================================================
   ! Input and Output Files                        Description of file
-  !---------------------------------------------- --------------------------------------------------------------
+  !============================================== ==============================================================
   ! ``flnml``                                      In - Main namelist file with parameters that user may modify
   ! ``flnml_static``                               In - The "static" namelist that should not be modified
   ! ``trlm_$NN`` (e.g. ``trlm_01``) or ``trlm``    In - Background state (a.k.a. trial) files for each timestep, ``trlm`` file contains all time steps
@@ -45,7 +45,7 @@ program midas_obsSelection
   ! ``rtcoef_$PLATFORM_$SENSOR.dat``               In - RTTOV coefficient files
   ! ``rttov_h2o_limits.dat``                       In - Min/max humidity limits applied to analysis
   ! ``ozoneclim98``                                In - Ozone climatology
-  !---------------------------------------------- --------------------------------------------------------------
+  !============================================== ==============================================================
   !
   !           --
   !
@@ -125,9 +125,9 @@ program midas_obsSelection
   !          * Some of the other relevant namelist blocks used to configure the
   !            ``obsSelection`` are listed in the following table:
   !
-  !--------------------------- ------------------------- -----------------------------------------
+  !=========================== ========================= =========================================
   ! Module                      Namelist                  Description of what is controlled
-  !--------------------------- ------------------------- -----------------------------------------
+  !=========================== ========================= =========================================
   ! ``midas_obsSelection``      ``NAMOBSSELECTION``       whether thinning is performed or not.
   ! ``biasCorrectionConv_mod``  ``NAMBIASCONV``           variables to perform bias correction
   !                                                       for conventional observations.
@@ -178,7 +178,7 @@ program midas_obsSelection
   ! ``timeCoord_mod``           ``NAMTIME``               assimilation time window length,
   !                                                       temporal resolution of the background
   !                                                       state.
-  !--------------------------- ------------------------- -----------------------------------------
+  !=========================== ========================= =========================================
   !
   use version_mod
   use codePrecision_mod
