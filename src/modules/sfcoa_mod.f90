@@ -16,7 +16,6 @@ module sfcoa_brpparameters
   integer, parameter, public :: LTYPOA = 09
   integer, parameter, public :: LSTYPS = 00
   integer, parameter, public :: LSTYPA = 01
-  integer, parameter, public :: NBIT16 = 2**16-1
   real(4), parameter, public :: CONES = 1.0E-01
   real(4), parameter, public :: CONELEV = 400.
   real(4), parameter, public :: CONGZ = 1.0E-01
