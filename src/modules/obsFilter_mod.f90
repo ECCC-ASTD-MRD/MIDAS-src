@@ -160,23 +160,23 @@ contains
 
     filt_rlimlvhu    = rlimlvhu
 
-    if (nelems /= MPC_missingValue_INT) then
+    if (.not.utl_isMissing(nelems)) then
       call rti_abort('filt_setup: check NAMFILT namelist section; NELEMS should be removed')
     end if
     filt_nelems = 0
     do elementIndex = 1, nelemsMax
-      if (nlist(elementIndex) /= MPC_missingValue_INT) then
+      if (.not.utl_isMissing(nlist(elementIndex))) then
         filt_nlist(elementIndex) = nlist(elementIndex)
         filt_nelems = filt_nelems + 1
       end if
     end do
 
-    if (nflags /= MPC_missingValue_INT) then
+    if (.not.utl_isMissing(nflags)) then
       call rti_abort('filt_setup: check NAMFILT namelist section; NFLAGS should be removed')
     end if
     filt_nflags = 0
     do flagIndex = 1, nflagsMax
-      if (nlistflg(flagIndex) /= MPC_missingValue_INT) then
+      if (.not.utl_isMissing(nlistflg(flagIndex))) then
         filt_nlistflg(flagIndex) = nlistflg(flagIndex)
         filt_nflags = filt_nflags + 1
       end if
@@ -202,11 +202,11 @@ contains
     !
     !- Set values for altDiffMax
     !
-    if (nelems_altDiffMax /= MPC_missingValue_INT) then
+    if (.not.utl_isMissing(nelems_altDiffMax)) then
       call rti_abort('filt_setup: check namelist section NAMFILT: nelems_altDiffMax should be removed')
     end if
     do elem = 1, numElem
-      if ( list_altDiffMax(elem) /= MPC_missingValue_INT .and. .not. utl_isEqual(value_altDiffMax(elem), MPC_missingValue_R8) ) then
+      if ( .not.utl_isMissing(list_altDiffMax(elem)) .and. .not. utl_isMissing(value_altDiffMax(elem)) ) then
         elemIndex = findElemIndex(list_altDiffMax(elem))
         if ( elemIndex >= 1 .and. elemIndex <= numElem ) then
           altDiffMax(elemIndex) = value_altDiffMax(elem)
@@ -1184,7 +1184,7 @@ end subroutine filt_topoAISW
 
     if (discardLandSfcWind) then
       if (.not. discardLandSfcWind_all) then
-        if (list_discardLandSfcWind(1) == MPC_missingValue_INT) then
+        if (utl_isMissing(list_discardLandSfcWind(1))) then
           ! Default case, i.e. SWOB and Metar not blocked, as in IC4
           numCodTypWindLandRej = numCodTypWindLandRej_bug
           do codTypIndex = 1, numCodTypWindLandRej_bug
@@ -1194,7 +1194,7 @@ end subroutine filt_topoAISW
           ! Determine the number of user-defined codtyps from namelist
           numCodTypWindLandRej = 0
           do codTypIndex = 1, size(list_discardLandSfcWind)
-            if (list_discardLandSfcWind(codTypIndex) == MPC_missingValue_INT) exit
+            if (utl_isMissing(list_discardLandSfcWind(codTypIndex))) exit
             numCodTypWindLandRej = numCodTypWindLandRej + 1
           end do
           write(*,*) 'numCodTypWindLandRej = ', numCodTypWindLandRej
@@ -1736,7 +1736,7 @@ end subroutine filt_topoAISW
         if ( ierr /= 0 ) call rti_abort('filt_iceConcentration: Error reading namelist')
         if ( mmpi_myid == 0 ) write(*,nml=namPlatformIce)
         call rti_tmg_stop(181)
-        if (nPlatformIce /= MPC_missingValue_INT) then
+        if (.not.utl_isMissing(nPlatformIce)) then
           call rti_abort('filt_iceConcentration: check namPlatformIce namelist section: nPlatformIce should be removed')
         end if
         nPlatformIce = 0

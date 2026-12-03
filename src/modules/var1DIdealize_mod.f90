@@ -93,7 +93,7 @@ module var1DIdealize_mod
     call col_setVco(columnPertOnAnLev, vco_anl)
     call col_allocate(columnPertOnAnLev, col_getNumCol(columnTruthOnTrlLev), setToZero_opt=.true.)
 
-    if (col_varExist(columnPertOnAnLev, 'EMMW') .and. .not. utl_isEqual(inflateEmissErr,MPC_missingValue_R8)) then
+    if (col_varExist(columnPertOnAnLev, 'EMMW') .and. .not. utl_isMissing(inflateEmissErr)) then
       call bmat1D_sqrtB(controlVector, cvm_nvadim, columnPertOnAnLev, obsSpaceData, &
                         inflateEmissErr_opt = inflateEmissErr)
     else
@@ -714,7 +714,7 @@ module var1DIdealize_mod
       BODYCHCK: do bodyIndex = bodyIndexBeg, bodyIndexEnd
         columnValue = real(obs_bodyElem_r(obsSpaceData, OBS_HPHT, bodyIndex),4)
 
-        if (.not. utl_isEqual(columnValue, MPC_missingValue_R4)) then
+        if (.not. utl_isMissing(columnValue)) then
           nonEmptyBodyColumn = .true.
           exit HEADERCHCK
         end if
@@ -750,7 +750,7 @@ module var1DIdealize_mod
       call col_setVco(columnPertOnAnLev, vco_anl)
       call col_allocate(columnPertOnAnLev, obs_numheader(obsSpaceData), setToZero_opt=.true.)
 
-      if (col_varExist(columnPertOnAnLev, 'EMMW') .and. .not. utl_isEqual(inflateEmissErr, MPC_missingValue_R8)) then
+      if (col_varExist(columnPertOnAnLev, 'EMMW') .and. .not. utl_isMissing(inflateEmissErr)) then
         call bmat1D_sqrtB(controlVector, cvm_nvadim, columnPertOnAnLev, obsSpaceData, &
                         inflateEmissErr_opt = inflateEmissErr)
       else

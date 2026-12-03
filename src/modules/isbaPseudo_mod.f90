@@ -10,6 +10,7 @@ module isbaPseudo_mod
   use tdpack
   use runtimeInfo_mod
   use message_mod
+  use utilities_mod
 
   implicit none
 
@@ -526,10 +527,10 @@ contains
     !
     !             Dans les sections:
     !                Calculate the alpha and beta coefficients
-    !                 ncrements for soil water content (I1 field)
+    !                increments for soil water content (I1 field)
     !             On introduit respectivement les lignes:
-    !                if(rsmin(i,j).eq.0.0) rsmin(i,j)=1.0e-6
-    !                if(d2(i,j).eq.0.0) d2(i,j)=1.0e-6
+    !                if(utl_isZero(rsmin(i,j))) rsmin(i,j)=1.0e-6
+    !                if(utl_isZero(d2(i,j))) d2(i,j)=1.0e-6
     !             Pour eviter de generer des Nan pour beta1 (w2new)
     !             lorsque rsmin (d2) = 0.0.
     !             Avec l'ancien compilateur ca fonctionnait quand meme
@@ -1071,7 +1072,7 @@ contains
                        * (a0hint(i,j)+a1hint(i,j)*veg(i,j) &
                        + a2hint(i,j)*veg(i,j)**2)
 
-        if(rsmin(i,j).eq.0.0) rsmin(i,j)=1.0e-6
+        if(utl_isZero(rsmin(i,j))) rsmin(i,j)=1.0e-6
 
         beta1(i,j)  = (1.-veg(i,j))                        &
                        * (b0tint(i,j)+b1tint(i,j)*veg(i,j) &
@@ -1136,7 +1137,7 @@ contains
                      + ( alpha1(i,j) * deltt(i,j)        &
                      +   alpha2(i,j) * delhr(i,j) ) / d1
 
-        if(d2(i,j).eq.0.0) d2(i,j)=1.0e-6
+        if(utl_isZero(d2(i,j))) d2(i,j)=1.0e-6
 
         w2new(i,j) =  w2(i,j)                                &
                      + ( beta1(i,j) * deltt(i,j)             &

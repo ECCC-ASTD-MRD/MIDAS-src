@@ -71,7 +71,7 @@ contains
           end do
 
           ! Combine flags
-          if (flagExtra /= MPC_missingValue_INT) then
+          if (.not.utl_isMissing(flagExtra)) then
             mergedFlag = ior(flag,flagExtra)
           else
             call rti_abort('obsu_updateSourceVariablesFlag: could not find the wind companion variable')
@@ -314,7 +314,7 @@ contains
 
         varno = obs_bodyElem_i(obsdat, OBS_VNM, bodyIndex )
 
-        if ( varno == bufr_nezd .and. .not. utl_isEqual(obsv, real(MPC_missingValue_R8, pre_obsReal)) ) then
+        if ( varno == bufr_nezd .and. .not. utl_isMissing(obsv) ) then
           call obs_bodySet_r(obsdat, OBS_OER, bodyIndex, obsv )
           exit BODY2
         end if

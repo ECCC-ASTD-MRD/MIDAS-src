@@ -709,7 +709,7 @@ contains
     endif
 
     if(mmpi_myid == 0) write(*,nml=namosd)
-    if (numFamily /= MPC_missingValue_INT) then
+    if (.not.utl_isMissing(numFamily)) then
       call rti_abort('osd_setup: check NAMOSD namelist section: numFamily should be removed')
     end if
     numFamily = 0
@@ -717,7 +717,7 @@ contains
       if (familyList(familyIndex) == '  ') exit
        numFamily = numFamily + 1
     end do
-    if (numElement /= MPC_missingValue_INT) then
+    if (.not.utl_isMissing(numElement)) then
       call rti_abort('osd_setup: check NAMOSD namelist section: numElement should be removed')
     end if
     numElement = 0

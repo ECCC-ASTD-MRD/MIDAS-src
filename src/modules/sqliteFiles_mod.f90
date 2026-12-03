@@ -63,7 +63,7 @@ module sqliteFiles_mod
     call mmpi_allReduce(validDate, validDateRecv, mmpi_max)
     call mmpi_allReduce(validTime, validTimeRecv, mmpi_max)
 
-    if (validDateRecv == MPC_missingValue_INT .or. validTimeRecv == MPC_missingValue_INT) then
+    if (utl_isMissing(validDateRecv) .or. utl_isMissing(validTimeRecv)) then
       write(*,*) 'sqlf_getDateStamp: WARNING: Error in getting valid date and time!'
       dateStamp = 0
     else

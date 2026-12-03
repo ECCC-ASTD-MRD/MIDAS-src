@@ -772,7 +772,7 @@ program midas_letkf
     ! loop on this task's gridpoints
     do gridIndex = 1, size(enkfDFS%lat)
       ! only process gridpoints effectively processed by this task
-      if (enkfDFS%lnp(gridIndex) /= 0.0d0) then
+      if (.not. utl_isZero(enkfDFS%lnp(gridIndex))) then
         ! loop on this gridpoint's local observations
         do localBodyIndex = 1, size(enkfDFS%bodyIndex,2)
           obsIndex = enkfDFS%bodyIndex(gridIndex,localBodyIndex)
@@ -796,7 +796,7 @@ program midas_letkf
     ! loop on this task's gridpoints
     do gridIndex = 1, size(enkfDFS%lat)
       ! only output gridpoints effectively processed by this task
-      if (enkfDFS%lnp(gridIndex) /= 0.0d0) then
+      if (.not. utl_isZero(enkfDFS%lnp(gridIndex))) then
         write(funit,'(A3,1X,2(F7.3,1X),F12.4,1X,ES12.5)') 'gdp', &
               enkfDFS%lat(gridIndex)*MPC_DEGREES_PER_RADIAN_R8, &
               enkfDFS%lon(gridIndex)*MPC_DEGREES_PER_RADIAN_R8, &

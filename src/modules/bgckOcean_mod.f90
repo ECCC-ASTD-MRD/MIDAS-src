@@ -234,7 +234,7 @@ module bgckOcean_mod
           OER = obs_bodyElem_r(obsData, OBS_OER, bodyIndex)
           codeType = obs_headElem_i(obsData, obs_ity, headerIndex)
 
-          if (.not. utl_isEqual(FGE, MPC_missingValue_R8) .and. .not. utl_isEqual(OmP, MPC_missingValue_R8)) then
+          if (.not. utl_isMissing(FGE) .and. .not. utl_isMissing(OmP)) then
 
             numberObs = numberObs + 1
             if (codeType /= codtyp_get_codtyp('satob')) numberObsInsitu = numberObsInsitu + 1
@@ -444,7 +444,7 @@ module bgckOcean_mod
 
           OmP = obs_bodyElem_r(obsData, OBS_OMP, bodyIndex)
 
-          if (.not. utl_isEqual(OmP, MPC_missingValue_R8)) then
+          if (.not. utl_isMissing(OmP)) then
 
             numberObs(swathIndex) = numberObs(swathIndex) + 1
             rmsDiff(swathIndex) = rmsDiff(swathIndex) + real(OmP,4)**2

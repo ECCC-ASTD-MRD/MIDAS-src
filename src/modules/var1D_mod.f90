@@ -172,7 +172,7 @@ contains
           tag = 2 * taskIndex
           call mmpi_recv(lat, tag  , taskIndex)
           call mmpi_recv(lon, tag+1, taskIndex)
-          if (.not. utl_isEqual(lat, MPC_missingValue_R8) .and. .not. utl_isEqual(lon, MPC_missingValue_R8)) then
+          if (.not. utl_isMissing(lat) .and. .not. utl_isMissing(lon)) then
             globalObsIndex = obsIndex + obsOffset(taskIndex)
             hco_yGrid%lat2d_4(1, globalObsIndex) = real(lat,4)
             hco_yGrid%lon2d_4(1, globalObsIndex) = real(lon,4)
@@ -216,7 +216,7 @@ contains
           do taskIndex = 1,  mmpi_nprocs - 1
             tag = taskIndex
             call mmpi_recv(localColumn, tag, taskIndex, varDim)
-            if ( .not. any( utl_isEqual(localColumn, MPC_missingValue_R8) ) ) then
+            if ( .not. any( utl_isMissing(localColumn) ) ) then
               globalObsIndex = obsIndex + obsOffset(taskIndex)
               myField(1, globalObsIndex, :) = localColumn(:)
             end if

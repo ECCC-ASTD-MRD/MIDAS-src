@@ -332,7 +332,7 @@ module sqliteRead_mod
     end select
     call rti_tmg_stop(181)
 
-    if ( numberElem /= MPC_missingValue_INT ) then
+    if ( .not.utl_isMissing(numberElem) ) then
       call rti_abort('sqlr_readSqlite: check namelist, numberElem should be removed')
     end if
     numberElem = count(transfer(listElem, 'a', len(listElem)) == ',') + 1
@@ -642,9 +642,9 @@ module sqliteRead_mod
         if (trim(familyType) == 'TO') then
           if (instrument == 420) obsSat  = 784
           if (codeType == codtyp_get_codtyp('crisfsr') .and. instrument == 620) instrument = 2046
-          if (sensor == MPC_missingValue_INT) then
+          if (utl_isMissing(sensor)) then
             sensor = 0
-            if (instrument == MPC_missingValue_INT) instrument = 0
+            if (utl_isMissing(instrument)) instrument = 0
           else
             instrument = obsu_cvt_obs_instrum(sensor)
           end if
@@ -696,7 +696,7 @@ module sqliteRead_mod
             end if
           case('FLAG')
             obsFlag = int(bodyValues(rowIndex,columnIndex))
-            if (obsFlag == mpc_missingValue_INT) obsFlag = 0
+            if (utl_isMissing(obsFlag)) obsFlag = 0
             call obs_bodySet_i(obsdat, OBS_FLG, bodyIndex, obsFlag)
           case('SURF_EMISS')
             if (obs_columnActive_RB(obsdat,OBS_SEM)) then
@@ -944,13 +944,13 @@ module sqliteRead_mod
     if (ierr /= 0) call rti_abort('sqlr_updateSqlite: Error reading namelist')
     if (mmpi_myid == 0) write(*, nml = namSQLUpdate)
     call rti_tmg_stop(181)
-    if (numberUpdateBodyItems /= MPC_missingValue_INT) then
+    if (.not. utl_isMissing(numberUpdateBodyItems)) then
       call rti_abort('sqlr_updateSqlite: check namelist section namSQLUpdate, numberUpdateBodyItems should be removed')
     end if
-    if (numberUpdateHeaderItems /= MPC_missingValue_INT) then
+    if (.not. utl_isMissing(numberUpdateHeaderItems)) then
       call rti_abort('sqlr_updateSqlite: check namelist section namSQLUpdate, numberUpdateHeaderItems should be removed')
     end if
-    if (numberUpdateItemsRadar /= MPC_missingValue_INT) then
+    if (.not. utl_isMissing(numberUpdateItemsRadar)) then
       call rti_abort('sqlr_updateSqlite: check namelist section namSQLUpdate, numberUpdateItemsRadar should be removed')
     end if
 
@@ -1375,12 +1375,12 @@ module sqliteRead_mod
     if (ierr /= 0) call rti_abort('sqlr_insertSqlite: Error reading namelist')
     if (mmpi_myid == 0) write(*, nml = namSQLInsert)
     call rti_tmg_stop(181)
-    if (numberInsertItems /= MPC_missingValue_INT) then
+    if (.not. utl_isMissing(numberInsertItems)) then
       call rti_abort('sqlr_insertSqlite: check namSQLInsert namelist section, you need to remove numberInsertItems')
     end if
     numberInsertItems = 0
     do itemIndex = 1, maxNumberInsertItems
-      if ( itemInsertList(itemIndex) == MPC_missingValue_INT) exit
+      if ( utl_isMissing(itemInsertList(itemIndex))) exit
       numberInsertItems = numberInsertItems + 1
     end do
 

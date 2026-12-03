@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Added
 
+ * Improved comparison function for reals, added a function check for missing values (#1086)
+   * Minor impact on test results for `obsSelection/BgckAmsub`, `calcStats/lam`, `oMinusF/o-p_scatt` and `letkf/{lam,gem-h/24mem-gemh,lamI0I1}`
  * Add more possible SST obs filenames for backward compatibility with operational G6 (#1230 and !1162)
  * Add ability to specify topographic rejection criteria in namelist for MW radiances (#1010 and !1157)
  * Include the variable maxNumLocalGridptsSearch in the analysisErrorOI module namelist (#1226 and !1156)

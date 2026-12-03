@@ -689,14 +689,14 @@ contains
         if (bodyIndex < 0) exit BODY
 
         if (obs_bodyElem_i(obsSpaceData, OBS_ASS, bodyIndex) /= obs_assimilated) cycle BODY
-        if (utl_isEqual(obs_bodyElem_r(obsSpaceData, OBS_VAR, bodyIndex),MPC_missingValue_R8)) cycle BODY
+        if (utl_isMissing(obs_bodyElem_r(obsSpaceData, OBS_VAR, bodyIndex))) cycle BODY
 
         call bcs_getChannelIndex(obsSpaceData, iSensor, chanIndx, bodyIndex)
         if (chanindx > 0) then
           if ( bias(iSensor)%chans(chanIndx)%isDynamic .and. bias(iSensor)%numScan > 0 ) then
             numActivePredictors = bias(iSensor)%chans(chanIndx)%numActivePredictors
-            if ( .not. utl_isEqual(bias(iSensor)%chans(chanIndx)%coeff_fov(iScan),MPC_missingValue_R8) .and. &
-                 .not. any( utl_isEqual(bias(iSensor)%chans(chanIndx)%coeff(1:numActivePredictors),MPC_missingValue_R8) ) ) then
+            if ( .not. utl_isMissing(bias(iSensor)%chans(chanIndx)%coeff_fov(iScan)) .and. &
+                 .not. any( utl_isMissing(bias(iSensor)%chans(chanIndx)%coeff(1:numActivePredictors)) ) ) then
               biasCor = bias(iSensor)%chans(chanIndx)%coeff_fov(iScan) + bias(iSensor)%chans(chanIndx)%coeff(1)
               call bcs_getPredictors(predictor, headerIndex, chanIndx, obsSpaceData)
               do iPredictor = 2, bias(iSensor)%chans(chanIndx)%NumActivePredictors
@@ -705,7 +705,7 @@ contains
               end do
               biasCor = -1.d0 * biascor
               call obs_bodySet_r( obsSpaceData, OBS_BCOR, bodyIndex, biasCor)
-            end if ! if ( .not. utl_isEqual(bias(iSensor)%chans(chanIndx)%coeff_fov(iScan),MPC_missingValue_R8) ... )
+            end if ! if ( .not. utl_isMissing(bias(iSensor)%chans(chanIndx)%coeff_fov(iScan)) ... )
           end if ! if (bias(iSensor)%chans(chanIndx)%isDynamic .and. bias(iSensor)%numScan>0)
         end if ! if (chanindx > 0)
       end do BODY
@@ -897,8 +897,8 @@ contains
         if (bodyIndex < 0) exit BODY
         dataOffset(fileIndex) = dataOffset(fileIndex) + 1
         if (obs_bodyElem_i(obsSpaceData, OBS_ASS, bodyIndex) /= obs_assimilated) cycle BODY
-        if ( utl_isEqual(obs_bodyElem_r(obsSpaceData, OBS_VAR, bodyIndex), MPC_missingValue_R8) ) cycle BODY
-        if ( utl_isEqual(obs_bodyElem_r(obsSpaceData, OBS_OMP, bodyIndex), MPC_missingValue_R8) ) cycle BODY
+        if ( utl_isMissing(obs_bodyElem_r(obsSpaceData, OBS_VAR, bodyIndex)) ) cycle BODY
+        if ( utl_isMissing(obs_bodyElem_r(obsSpaceData, OBS_OMP, bodyIndex)) ) cycle BODY
         if (flg_flagIsOn(obsSpaceData, bodyIndex, flg_11rejSelect)) cycle BODY
 
         call bcs_getChannelIndex(obsSpaceData, sensorIndex, chanIndx, bodyIndex)
@@ -1063,7 +1063,7 @@ contains
           if (chanindx > 0) then
             OmF = obs_bodyElem_r(obsSpaceData, OBS_OMP, bodyIndex)
             bcor =  obs_bodyElem_r(obsSpaceData, OBS_BCOR, bodyIndex)
-            if (.not. utl_isEqual(OmF, MPC_missingValue_R8) .and. .not. utl_isEqual(bcor, MPC_missingValue_R8)) then
+            if (.not. utl_isMissing(OmF) .and. .not. utl_isMissing(bcor)) then
               tbias(chanIndx,iScan) = tbias(chanIndx,iScan) + (OmF + bcor)
               tstd(chanIndx,iScan) = tstd(chanIndx,iScan) + (OmF + bcor) ** 2
               tcount(chanIndx,iScan) = tcount(chanIndx,iScan) + 1
@@ -1187,7 +1187,7 @@ contains
             call bcs_getChannelIndex(obsSpaceData, iSensor, chanIndx, bodyIndex)
             if (chanindx > 0) then
               OmF = obs_bodyElem_r(obsSpaceData, OBS_OMP, bodyIndex)
-              if (.not. utl_isEqual(OmF, MPC_missingValue_R8)) then
+              if (.not. utl_isMissing(OmF)) then
                 tbias(chanIndx,timeindex) = tbias(chanIndx,timeindex) + OmF
                 tstd(chanIndx,timeindex) = tstd(chanIndx,timeindex) + (OmF ** 2)
                 tcount(chanIndx,timeindex) =  tcount(chanIndx,timeindex) + 1
@@ -2422,7 +2422,7 @@ contains
       if (obs_bodyElem_i(obsSpaceData, OBS_ASS, bodyIndex) /= obs_assimilated) cycle BODY
       biasCor = obs_bodyElem_r(obsSpaceData, OBS_BCOR, bodyIndex)
       Obs = obs_bodyElem_r(obsSpaceData, OBS_VAR, bodyIndex)
-      if (.not. utl_isEqual(biasCor, MPC_missingValue_R8) .and. .not. utl_isEqual(Obs, MPC_missingValue_R8)) then
+      if (.not. utl_isMissing(biasCor) .and. .not. utl_isMissing(Obs)) then
         call obs_bodySet_r(obsSpaceData, OBS_VAR, bodyIndex, real(Obs - biasCor, pre_obsReal))
         call obs_bodySet_r(obsSpaceData, OBS_BCOR, bodyIndex, real(0.d0, pre_obsReal))
         nbcor = nbcor + 1
@@ -2698,9 +2698,9 @@ contains
       if (bodyIndex < 0) exit BODY
       if (obs_bodyElem_i(obsSpaceData, OBS_ASS, bodyIndex) /= obs_assimilated) cycle BODY
       biasCor = obs_bodyElem_r(obsSpaceData, OBS_BCOR, bodyIndex)
-      if (.not. utl_isEqual(biasCor, MPC_missingValue_R8)) then
+      if (.not. utl_isMissing(biasCor)) then
         Obs = obs_bodyElem_r(obsSpaceData, column, bodyIndex)
-        if (.not. utl_isEqual(Obs, MPC_missingValue_R8)) then
+        if (.not. utl_isMissing(Obs)) then
           call obs_bodySet_r(obsSpaceData, column, bodyIndex, real(Obs + biasCor, pre_obsReal))
           call flg_setFlag(obsSpaceData, bodyIndex, flg_06biasCorr)
           nbcor = nbcor + 1

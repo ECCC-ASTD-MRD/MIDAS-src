@@ -222,6 +222,7 @@ MODULE mathPhysConstants_mod
    real(4), parameter :: MPC_missingValue_R4 = -999.
    real(8), parameter :: MPC_missingValue_R8 = -999.D0
    integer, parameter :: MPC_missingValue_INT = -999
+   integer, parameter :: MPC_missingValue_INT8 = -999_8
 
 contains
 

@@ -1181,7 +1181,7 @@ contains
       if (ierr /= 0) call rti_abort('oer_readObsErrorsOcean: Error reading namelist')
       if (mmpi_myid == 0) write(*,nml = namOceanObsErrors)
       call rti_tmg_stop(181)
-      if (numberOceanDatasets /= MPC_missingValue_INT) then
+      if (.not.utl_isMissing(numberOceanDatasets)) then
         call rti_abort('oer_readObsErrorsOcean: check namOceanObsErrors '// &
                        'namelist section: numberOceanDatasets should be removed')
       end if
@@ -1191,9 +1191,9 @@ contains
             trim(oceanDataParams(indexDataset)%instrument) == ""                   .and. &
             trim(oceanDataParams(indexDataset)%sensor)     == ""                   .and. &
             trim(oceanDataParams(indexDataset)%sensorType) == ""                   .and. &
-                 oceanDataParams(indexDataset)%codeType    == MPC_missingValue_INT .and. &
-                 utl_isEqual(oceanDataParams(indexDataset)%dayError  , MPC_missingValue_R8)  .and. &
-                 utl_isEqual(oceanDataParams(indexDataset)%nightError, MPC_missingValue_R8) ) exit
+                 utl_isMissing(oceanDataParams(indexDataset)%codeType) .and. &
+                 utl_isMissing(oceanDataParams(indexDataset)%dayError)  .and. &
+                 utl_isMissing(oceanDataParams(indexDataset)%nightError) ) exit
         numberOceanDatasets = numberOceanDatasets + 1
       end do
     else
@@ -1640,7 +1640,7 @@ contains
             else if (codeType == codtyp_get_codtyp('satob')) then
 
               solarZenith = obs_headElem_r(obsSpaceData, obs_sun, headerIndex)
-              if (utl_isEqual(solarZenith, MPC_missingValue_R8)) then
+              if (utl_isMissing(solarZenith)) then
                 write(*,*) 'oer_fillObsErrors: Solar zenith value is missing for satellite SST data ', &
                            cstnid, ', headerIndex: ', headerIndex,', bodyIndex: ', bodyIndex
                 call rti_abort('oer_fillObsErrors: Solar zenith value is missing!')
@@ -2414,9 +2414,9 @@ contains
 
       do levelIndex = 1, numLevels
         obsValIndex = obsValIndex + 1
-        if (obsVal(obsValIndex) == MPC_missingValue_R4) cycle ! skip missing values
+        if (utl_isMissing(obsVal(obsValIndex))) cycle ! skip missing values
         if (winds) then
-          if (obsVal(obsValIndex) == MPC_missingValue_R4) cycle ! skip missing values
+          if (utl_isMissing(obsVal(obsValIndex))) cycle ! skip missing values
         end if
         obsFgeIndex = obsFgeIndex + 1
         if (obsFgeIndex > obsCount) call rti_abort('readHBHTFromObsFileForUA: Something went wrong when reading obs file')

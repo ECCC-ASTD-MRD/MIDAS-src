@@ -25,7 +25,7 @@ module utilities_mod
   public :: utl_get_stringId, utl_get_Id
   public :: utl_reAllocate
   public :: utl_heapsort1d, utl_heapsort2d
-  public :: utl_isEqual
+  public :: utl_isEqual, utl_isMissing, utl_isZero
   public :: utl_combineString, utl_splitString, utl_removeEmptyStrings
   public :: utl_stringArrayToIntegerArray, utl_parseColumns
   public :: utl_removeCharFromString
@@ -98,6 +98,24 @@ module utilities_mod
     module procedure utl_isEqual_real4ArraysScalar
     module procedure utl_isEqual_real8ArraysScalar
   end interface utl_isEqual
+
+  interface utl_isZero
+    module procedure utl_isZero_real4
+    module procedure utl_isZero_real8
+    module procedure utl_isZero_real4Array
+    module procedure utl_isZero_real8Array
+  end interface utl_isZero
+
+  interface utl_isMissing
+    module procedure utl_isMissing_real4
+    module procedure utl_isMissing_real8
+    module procedure utl_isMissing_integer
+    module procedure utl_isMissing_integer8
+    module procedure utl_isMissing_real4Array
+    module procedure utl_isMissing_real8Array
+    module procedure utl_isMissing_integerArray
+    module procedure utl_isMissing_integer8Array
+  end interface utl_isMissing
 
   ! For namelist reading
   character(len=:), target, allocatable :: utl_flnml, utl_flnml_static
@@ -598,20 +616,20 @@ contains
                ink,inbits,idatyp2, kip1s(jlev),iip2, iip3, &
                cltypvar,clnomvar,cletiket,clgrtyp2, iig12, iig22,iig32 &
                ,iig42,iswa,ilng,idltf,iubc,iextra1, iextra2, iextra3)
-          llflag = (llflag.and.(idateo.eq.idateo2.or.idateo.eq.MPC_missingValue_INT))
-          llflag = (llflag.and.(ideet.eq.ideet2.or.ideet.eq.MPC_missingValue_INT))
-          llflag = (llflag.and.(inpas.eq.inpas2.or.inpas.eq.MPC_missingValue_INT))
+          llflag = (llflag .and. (idateo .eq. idateo2 .or. utl_isMissing(idateo)))
+          llflag = (llflag .and. (ideet .eq. ideet2 .or. utl_isMissing(ideet)))
+          llflag = (llflag .and. (inpas .eq. inpas2 .or. utl_isMissing(inpas)))
           !          llflag = (llflag.and.(cdetiket.eq.cletiket.or.cdetiket.eq.
           !     &         '-9999999'))
-          llflag = (llflag.and.(clgrtyp.eq.clgrtyp2.or.clgrtyp.eq.'-'))
-          llflag = (llflag.and.(kip2.eq.iip2.or.kip2.eq.MPC_missingValue_INT))
-          llflag = (llflag.and.(kip3.eq.iip3.or.kip3.eq.MPC_missingValue_INT))
-          llflag = (llflag.and.(cdtypvar.eq.cltypvar.or.cdtypvar.eq.'-'))
-          llflag = (llflag.and.(idatyp.eq.idatyp2.or.idatyp.eq.MPC_missingValue_INT))
-          llflag = (llflag.and.(iig1.eq.iig12.or.iig1.eq.MPC_missingValue_INT))
-          llflag = (llflag.and.(iig2.eq.iig22.or.iig2.eq.MPC_missingValue_INT))
-          llflag = (llflag.and.(iig3.eq.iig32.or.iig3.eq.MPC_missingValue_INT))
-          llflag = (llflag.and.(iig4.eq.iig42.or.iig4.eq.MPC_missingValue_INT))
+          llflag = (llflag .and. (clgrtyp .eq. clgrtyp2 .or. clgrtyp .eq. '-'))
+          llflag = (llflag .and. (kip2 .eq. iip2 .or. utl_isMissing(kip2)))
+          llflag = (llflag .and. (kip3 .eq. iip3 .or. utl_isMissing(kip3)))
+          llflag = (llflag .and. (cdtypvar .eq. cltypvar .or. cdtypvar .eq. '-'))
+          llflag = (llflag .and. (idatyp .eq. idatyp2 .or. utl_isMissing(idatyp)))
+          llflag = (llflag .and. (iig1 .eq. iig12 .or. utl_isMissing(iig1)))
+          llflag = (llflag .and. (iig2 .eq. iig22 .or. utl_isMissing(iig2)))
+          llflag = (llflag .and. (iig3 .eq. iig32 .or. utl_isMissing(iig3)))
+          llflag = (llflag .and. (iig4 .eq. iig42 .or. utl_isMissing(iig4)))
           if (llflag) then
              idateo = idateo2
              ideet = ideet2
@@ -2776,49 +2794,82 @@ contains
   !--------------------------------------------------------------------------
   ! utl_isEqual_real4
   !--------------------------------------------------------------------------
-  function utl_isEqual_real4(firstValue, secondValue) result(areTheyEqual)
+  function utl_isEqual_real4(firstValue, secondValue, rTolerance_opt, aTolerance_opt) &
+    result(areTheyEqual)
     !
     ! :Purpose: Checks if two real(4) values are equal according to the machine precision
     !           All arguments are in single precision floating point numbers, real(4).
+    !           Note: `utl_isEqual` uses a comparison criterion taking into account
+    !           the relative difference of two numbers; this becomes relevant for
+    !           numbers very small compared to unity.
     !
     implicit none
 
     ! Arguments:
-    real(4), intent(in) :: firstValue  ! First  real(4) value to compare with the second value
-    real(4), intent(in) :: secondValue ! Second real(4) value to compare with the first value
+    real(4), intent(in)           :: firstValue     ! First  real(4) value to compare with the second value
+    real(4), intent(in)           :: secondValue    ! Second real(4) value to compare with the first value
+    real(4), intent(in), optional :: rTolerance_opt ! Relative tolerance, default to `100 * epsilon(firstValue)
+    real(4), intent(in), optional :: aTolerance_opt ! Absolute tolerance, defaults to `epsilon(firstValue)`
     ! Result:
     logical :: areTheyEqual
 
-    ! tiny(X) returns the smallest positive (non zero) number in the model of the type of X.
-    areTheyEqual = abs(firstValue-secondValue) < tiny(firstValue)
+    ! Locals
+    real(4) :: rTolerance
+    real(4) :: aTolerance
+
+    rTolerance = 100.0 * epsilon(firstValue)
+    if (present(rTolerance_opt)) rTolerance=rTolerance_opt
+
+    aTolerance = epsilon(firstValue)
+    if (present(aTolerance_opt)) aTolerance=aTolerance_opt
+
+    areTheyEqual = abs(firstValue - secondValue) &
+          <= (aTolerance + rTolerance * max(abs(firstValue), abs(secondValue)))
 
   end function utl_isEqual_real4
 
   !--------------------------------------------------------------------------
   ! utl_isEqual_real8
   !--------------------------------------------------------------------------
-  function utl_isEqual_real8(firstValue, secondValue) result(areTheyEqual)
+  function utl_isEqual_real8(firstValue, secondValue, rTolerance_opt, aTolerance_opt) &
+    result(areTheyEqual)
     !
     ! :Purpose: Checks if two real(8) values are equal according to the machine precision
-    !           All arguments are double precision floating point numbers, real(8).
+    !           All arguments are in single precision floating point numbers, real(8).
+    !           Note: `utl_isEqual` uses a comparison criterion taking into account
+    !           the relative difference of two numbers; this becomes relevant for
+    !           numbers very small compared to unity.
     !
     implicit none
 
     ! Arguments:
-    real(8), intent(in) :: firstValue  ! First  real(8) value to compare with the second value
-    real(8), intent(in) :: secondValue ! Second real(8) value to compare with the first value
+    real(8), intent(in)           :: firstValue     ! First  real(8) value to compare with the second value
+    real(8), intent(in)           :: secondValue    ! Second real(8) value to compare with the first value
+    real(8), intent(in), optional :: rTolerance_opt ! Relative tolerance, default to `100 * epsilon(firstValue)
+    real(8), intent(in), optional :: aTolerance_opt ! Absolute tolerance, defaults to `epsilon(firstValue)`
     ! Result:
     logical :: areTheyEqual
 
-    ! tiny(X) returns the smallest positive (non zero) number in the model of the type of X.
-    areTheyEqual = abs(firstValue-secondValue) < tiny(firstValue)
+    ! Locals
+    real(8) :: rTolerance
+    real(8) :: aTolerance
+
+    rTolerance = 100.0 * epsilon(firstValue)
+    if (present(rTolerance_opt)) rTolerance=rTolerance_opt
+
+    aTolerance = epsilon(firstValue)
+    if (present(aTolerance_opt)) aTolerance=aTolerance_opt
+
+    areTheyEqual = abs(firstValue - secondValue) &
+          <= (aTolerance + rTolerance * max(abs(firstValue), abs(secondValue)))
 
   end function utl_isEqual_real8
 
   !--------------------------------------------------------------------------
   ! utl_isEqual_real4Arrays
   !--------------------------------------------------------------------------
-  function utl_isEqual_real4Arrays(firstArray, secondArray) result(areTheyEqual)
+  function utl_isEqual_real4Arrays(firstArray, secondArray, rTolerance_opt, aTolerance_opt) &
+    result(areTheyEqual)
     !
     ! :Purpose: Checks if two arrays of real(4) values are pair-wise
     !           equal according to the machine precision.
@@ -2830,8 +2881,10 @@ contains
     implicit none
 
     ! Arguments:
-    real(4), intent(in) :: firstArray(:)  ! First  array of real(4) values to compare with the second value
-    real(4), intent(in) :: secondArray(:) ! Second array of real(4) values to compare with the first value
+    real(4), intent(in)           :: firstArray(:)  ! First  array of real(4) values to compare with the second value
+    real(4), intent(in)           :: secondArray(:) ! Second array of real(4) values to compare with the first value
+    real(4), intent(in), optional :: rTolerance_opt ! Relative tolerance, default to `100 * epsilon(firstValue)
+    real(4), intent(in), optional :: aTolerance_opt ! Absolute tolerance, defaults to `epsilon(firstValue)`
     ! Result:
     logical :: areTheyEqual(size(firstArray)) ! Array of logical values
 
@@ -2845,7 +2898,8 @@ contains
     end if
 
     do arrayIndex = 1, size(firstArray)
-      areTheyEqual(arrayIndex) = utl_isEqual(firstArray(arrayIndex), secondArray(arrayIndex))
+      areTheyEqual(arrayIndex) = utl_isEqual(firstArray(arrayIndex), secondArray(arrayIndex), &
+                                             rTolerance_opt, aTolerance_opt)
     end do
 
     ! If we didn't catch any different value in the array, then the
@@ -2857,7 +2911,8 @@ contains
   !--------------------------------------------------------------------------
   ! utl_isEqual_real8Arrays
   !--------------------------------------------------------------------------
-  function utl_isEqual_real8Arrays(firstArray, secondArray) result(areTheyEqual)
+  function utl_isEqual_real8Arrays(firstArray, secondArray, rTolerance_opt, aTolerance_opt) &
+    result(areTheyEqual)
     !
     ! :Purpose: Checks if two arrays of real(8) values are pair-wise
     !           equal according to the machine precision.
@@ -2869,8 +2924,10 @@ contains
     implicit none
 
     ! Arguments:
-    real(8), intent(in) :: firstArray(:)  ! First  array of real(8) values to compare with the second value
-    real(8), intent(in) :: secondArray(:) ! Second array of real(8) values to compare with the first value
+    real(8), intent(in)           :: firstArray(:)  ! First  array of real(8) values to compare with the second value
+    real(8), intent(in)           :: secondArray(:) ! Second array of real(8) values to compare with the first value
+    real(8), intent(in), optional :: rTolerance_opt ! Relative tolerance, default to `100 * epsilon(firstValue)
+    real(8), intent(in), optional :: aTolerance_opt ! Absolute tolerance, defaults to `epsilon(firstValue)`
     ! Result:
     logical :: areTheyEqual(size(firstArray))
 
@@ -2884,7 +2941,8 @@ contains
     end if
 
     do arrayIndex = 1, size(firstArray)
-      areTheyEqual(arrayIndex) = utl_isEqual(firstArray(arrayIndex), secondArray(arrayIndex))
+      areTheyEqual(arrayIndex) = utl_isEqual(firstArray(arrayIndex), secondArray(arrayIndex), &
+                                             rTolerance_opt, aTolerance_opt)
     end do
 
   end function utl_isEqual_real8Arrays
@@ -2892,7 +2950,8 @@ contains
   !--------------------------------------------------------------------------
   ! utl_isEqual_real4ArraysScalar
   !--------------------------------------------------------------------------
-  function utl_isEqual_real4ArraysScalar(array, scalar) result(areTheyEqual)
+  function utl_isEqual_real4ArraysScalar(array, scalar, rTolerance_opt, aTolerance_opt) &
+    result(areTheyEqual)
     !
     ! :Purpose: Checks if values of an array of real(4) are equal to a scalar
     !           equal according to the machine precision.
@@ -2902,8 +2961,10 @@ contains
     implicit none
 
     ! Arguments:
-    real(4), intent(in) :: array(:) ! Array of real(4) values to compare with the second value
-    real(4), intent(in) :: scalar   ! A real(4)' scalar to compare with the values in the array
+    real(4), intent(in)           :: array(:) ! Array of real(4) values to compare with the second value
+    real(4), intent(in)           :: scalar   ! A real(4)' scalar to compare with the values in the array
+    real(4), intent(in), optional :: rTolerance_opt ! Relative tolerance, default to `100 * epsilon(firstValue)
+    real(4), intent(in), optional :: aTolerance_opt ! Absolute tolerance, defaults to `epsilon(firstValue)`
     ! Result:
     logical :: areTheyEqual(size(array))
 
@@ -2911,7 +2972,8 @@ contains
     integer :: arrayIndex
 
     do arrayIndex = 1, size(array)
-      areTheyEqual(arrayIndex) = utl_isEqual(array(arrayIndex), scalar)
+      areTheyEqual(arrayIndex) = utl_isEqual(array(arrayIndex), scalar, &
+                                             rTolerance_opt, aTolerance_opt)
     end do
 
   end function utl_isEqual_real4ArraysScalar
@@ -2919,7 +2981,8 @@ contains
   !--------------------------------------------------------------------------
   ! utl_isEqual_real8ArraysScalar
   !--------------------------------------------------------------------------
-  function utl_isEqual_real8ArraysScalar(array, scalar) result(areTheyEqual)
+  function utl_isEqual_real8ArraysScalar(array, scalar, rTolerance_opt, aTolerance_opt) &
+    result(areTheyEqual)
     !
     ! :Purpose: Checks if values of an array of real(8) are equal to a scalar
     !           equal according to the machine precision.
@@ -2929,8 +2992,10 @@ contains
     implicit none
 
     ! Arguments:
-    real(8), intent(in) :: array(:) ! Array of real(8) values to compare with the second value
-    real(8), intent(in) :: scalar   ! A real(8)' scalar to compare with the values in the array
+    real(8), intent(in)           :: array(:) ! Array of real(8) values to compare with the second value
+    real(8), intent(in)           :: scalar   ! A real(8)' scalar to compare with the values in the array
+    real(8), intent(in), optional :: rTolerance_opt ! Relative tolerance, default to `100 * epsilon(firstValue)
+    real(8), intent(in), optional :: aTolerance_opt ! Absolute tolerance, defaults to `epsilon(firstValue)`
     ! Result:
     logical :: areTheyEqual(size(array))
 
@@ -2938,9 +3003,271 @@ contains
     integer :: arrayIndex
 
     do arrayIndex = 1, size(array)
-      areTheyEqual(arrayIndex) = utl_isEqual(array(arrayIndex), scalar)
+      areTheyEqual(arrayIndex) = utl_isEqual(array(arrayIndex), scalar, &
+                                             rTolerance_opt, aTolerance_opt)
     end do
 
   end function utl_isEqual_real8ArraysScalar
 
+  !--------------------------------------------------------------------------
+  ! utl_isZero_real4
+  !--------------------------------------------------------------------------
+  function utl_isZero_real4(scalar, rTolerance_opt, aTolerance_opt) result(isZero)
+    !
+    ! :Purpose: Checks if a real(4) value is zero according to the machine precision.
+    !
+    implicit none
+
+    ! Arguments:
+    real(4), intent(in)           :: scalar         ! real(4) value to compare with machine precision
+    real(4), intent(in), optional :: rTolerance_opt ! Relative tolerance, default to `100 * epsilon(firstValue)
+    real(4), intent(in), optional :: aTolerance_opt ! Absolute tolerance, defaults to `epsilon(firstValue)`
+    ! Result:
+    logical :: isZero
+
+    isZero = utl_isEqual_real4(scalar, 0.0, rTolerance_opt, aTolerance_opt)
+
+  end function utl_isZero_real4
+
+  !--------------------------------------------------------------------------
+  ! utl_isZero_real8
+  !--------------------------------------------------------------------------
+  function utl_isZero_real8(scalar, rTolerance_opt, aTolerance_opt) result(isZero)
+    !
+    ! :Purpose: Checks if a real(8) value is zero according to the machine precision.
+    !
+    implicit none
+
+    ! Arguments:
+    real(8), intent(in)           :: scalar         ! real(8) value to compare with machine precision
+    real(8), intent(in), optional :: rTolerance_opt ! Relative tolerance, default to `100 * epsilon(firstValue)
+    real(8), intent(in), optional :: aTolerance_opt ! Absolute tolerance, defaults to `epsilon(firstValue)`
+    ! Result:
+    logical :: isZero
+
+    isZero = utl_isEqual_real8(scalar, 0.0D0, rTolerance_opt, aTolerance_opt)
+
+  end function utl_isZero_real8
+
+  !--------------------------------------------------------------------------
+  ! utl_isZero_real4Array
+  !--------------------------------------------------------------------------
+  function utl_isZero_real4Array(array, rTolerance_opt, aTolerance_opt) result(isZero)
+    !
+    ! :Purpose: Checks if elements of an array of real(4) are zero to machine precision.
+    !           It returns an array of logical values.
+    !
+    implicit none
+
+    ! Arguments:
+    real(4), intent(in)           :: array(:)       ! Array of real(4) values
+    real(4), intent(in), optional :: rTolerance_opt ! Relative tolerance, default to `100 * epsilon(firstValue)
+    real(4), intent(in), optional :: aTolerance_opt ! Absolute tolerance, defaults to `epsilon(firstValue)`
+    ! Result:
+    logical :: isZero(size(array))
+
+    ! Locals:
+    integer :: arrayIndex
+
+    do arrayIndex = 1, size(array)
+      isZero(arrayIndex) = utl_isZero_real4(array(arrayIndex), &
+                                            rTolerance_opt, aTolerance_opt)
+    end do
+
+  end function utl_isZero_real4Array
+
+  !--------------------------------------------------------------------------
+  ! utl_isZero_real8Array
+  !--------------------------------------------------------------------------
+  function utl_isZero_real8Array(array, rTolerance_opt, aTolerance_opt) result(isZero)
+    !
+    ! :Purpose: Checks if elements of an array of real(8) are zero to machine precision.
+    !           It returns an array of logical values.
+    !
+    implicit none
+
+    ! Arguments:
+    real(8), intent(in)           :: array(:)       ! Array of real(8) values
+    real(8), intent(in), optional :: rTolerance_opt ! Relative tolerance, default to `100 * epsilon(firstValue)
+    real(8), intent(in), optional :: aTolerance_opt ! Absolute tolerance, defaults to `epsilon(firstValue)`
+    ! Result:
+    logical :: isZero(size(array))
+
+    ! Locals:
+    integer :: arrayIndex
+
+    do arrayIndex = 1, size(array)
+      isZero(arrayIndex) = utl_isZero_real8(array(arrayIndex), &
+                                            rTolerance_opt, aTolerance_opt)
+    end do
+
+  end function utl_isZero_real8Array
+
+  !--------------------------------------------------------------------------
+  ! utl_isMissing_real4
+  !--------------------------------------------------------------------------
+  function utl_isMissing_real4(scalar) result(isMissing)
+    !
+    ! :Purpose: Check if the value correspond to the parameter indicating a missing value
+    !
+    implicit none
+
+    ! Arguments:
+    real(4), intent(in) :: scalar ! value to be checked if it is considered a missing value
+    ! Result:
+    logical :: isMissing
+
+    isMissing = utl_isEqual(scalar, MPC_missingValue_R4)
+
+  end function utl_isMissing_real4
+
+  !--------------------------------------------------------------------------
+  ! utl_isMissing_real8
+  !--------------------------------------------------------------------------
+  function utl_isMissing_real8(scalar) result(isMissing)
+    !
+    ! :Purpose: Check if the value correspond to the parameter indicating a missing value
+    !
+    implicit none
+
+    ! Arguments:
+    real(8), intent(in) :: scalar ! value to be checked if it is considered a missing value
+    ! Result:
+    logical :: isMissing
+
+    isMissing = utl_isEqual(scalar, MPC_missingValue_R8)
+
+  end function utl_isMissing_real8
+
+  !--------------------------------------------------------------------------
+  ! utl_isMissing_integer
+  !--------------------------------------------------------------------------
+  function utl_isMissing_integer(scalar) result(isMissing)
+    !
+    ! :Purpose: Check if the value correspond to the parameter indicating a missing value
+    !
+    implicit none
+
+    ! Arguments:
+    integer, intent(in) :: scalar ! value to be checked if it is considered a missing value
+    ! Result:
+    logical :: isMissing
+
+    isMissing = scalar == MPC_missingValue_INT
+
+  end function utl_isMissing_integer
+
+  !--------------------------------------------------------------------------
+  ! utl_isMissing_integer8
+  !--------------------------------------------------------------------------
+  function utl_isMissing_integer8(scalar) result(isMissing)
+    !
+    ! :Purpose: Check if the value correspond to the parameter indicating a missing value
+    !
+    implicit none
+
+    ! Arguments:
+    integer(8), intent(in) :: scalar ! value to be checked if it is considered a missing value
+    ! Result:
+    logical :: isMissing
+
+    isMissing = scalar == MPC_missingValue_INT8
+
+  end function utl_isMissing_integer8
+
+  !--------------------------------------------------------------------------
+  ! utl_isMissing_real4Array
+  !--------------------------------------------------------------------------
+  function utl_isMissing_real4Array(array) result(isMissing)
+    !
+    ! :Purpose: Checks if elements of a real(4) array are missing values.
+    !           It returns an array of logical values.
+    !
+    implicit none
+
+    ! Arguments:
+    real(4), intent(in) :: array(:) ! Array of real(4) values
+    ! Result:
+    logical :: isMissing(size(array))
+
+    ! Locals:
+    integer :: arrayIndex
+
+    do arrayIndex = 1, size(array)
+      isMissing(arrayIndex) = utl_isMissing_real4(array(arrayIndex))
+    end do
+
+  end function utl_isMissing_real4Array
+
+  !--------------------------------------------------------------------------
+  ! utl_isMissing_real8Array
+  !--------------------------------------------------------------------------
+  function utl_isMissing_real8Array(array) result(isMissing)
+    !
+    ! :Purpose: Checks if elements of a real(8) array are missing values.
+    !           It returns an array of logical values.
+    !
+    implicit none
+
+    ! Arguments:
+    real(8), intent(in) :: array(:) ! Array of real(8) values
+    ! Result:
+    logical :: isMissing(size(array))
+
+    ! Locals:
+    integer :: arrayIndex
+
+    do arrayIndex = 1, size(array)
+      isMissing(arrayIndex) = utl_isMissing_real8(array(arrayIndex))
+    end do
+
+  end function utl_isMissing_real8Array
+
+  !--------------------------------------------------------------------------
+  ! utl_isMissing_integerArray
+  !--------------------------------------------------------------------------
+  function utl_isMissing_integerArray(array) result(isMissing)
+    !
+    ! :Purpose: Checks if elements of an integer array are missing values.
+    !           It returns an array of logical values.
+    !
+    implicit none
+
+    ! Arguments:
+    integer, intent(in) :: array(:) ! Array of integer values
+    ! Result:
+    logical :: isMissing(size(array))
+
+    ! Locals:
+    integer :: arrayIndex
+
+    do arrayIndex = 1, size(array)
+      isMissing(arrayIndex) = utl_isMissing_integer(array(arrayIndex))
+    end do
+
+  end function utl_isMissing_integerArray
+
+  !--------------------------------------------------------------------------
+  ! utl_isMissing_integer8Array
+  !--------------------------------------------------------------------------
+  function utl_isMissing_integer8Array(array) result(isMissing)
+    !
+    ! :Purpose: Checks if elements of an integer(8) array are missing values.
+    !           It returns an array of logical values.
+    !
+    implicit none
+
+    ! Arguments:
+    integer(8), intent(in) :: array(:) ! Array of integer(8) values
+    ! Result:
+    logical :: isMissing(size(array))
+
+    ! Locals:
+    integer :: arrayIndex
+
+    do arrayIndex = 1, size(array)
+      isMissing(arrayIndex) = utl_isMissing_integer8(array(arrayIndex))
+    end do
+
+  end function utl_isMissing_integer8Array
 end module utilities_mod
