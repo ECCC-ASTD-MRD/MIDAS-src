@@ -17,7 +17,9 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Changed
 
- * Replace strings of `=` with as many `-` to prevent collision with git conflict separator (#1234 and !1167)
+ * Replace strings of `=` with as many `-` to prevent collision with the
+   git conflict separator, except the separator lines of reST simple
+   tables in docstrings, which must stay `=` for Sphinx (#1234 and !1167)
  * Simplify the explicit precision conversions (#1091 and !1166)
    * This impacts nearly all but lightly the results.
    * A script `maestro/suites/midas_system_tests/update_results.sh`
