@@ -66,14 +66,13 @@ program midas_calcStats
   !               - The I/O and number crunching is performed within the global and limited-area modules
   !
   !
-  !------------------------ ------------ --------------------------------------------------------------
-  ! Module                   Namelist     Description of what is controlled
-  !------------------------ ------------ --------------------------------------------------------------
-  ! ``timeCoord_mod``        ``NAMTIME``  date of validity of the ensemble of background-error estimates
-  !                                       the background state and increment
-  ! ``calcstatslglb_mod``    ``mode-dependent``  Too many to be listed here
-  ! ``calcstatslam_mod``     ``mode-dependent``  Too many to be listed here
-  !------------------------ ------------ --------------------------------------------------------------
+  !=====================  ==================  ==================================================================================================
+  !Module                 Namelist            Description of what is controlled
+  !=====================  ==================  ==================================================================================================
+  !``timeCoord_mod``      ``NAMTIME``         date of validity of the ensemble of background-error estimates, the background state and increment
+  !``calcstatslglb_mod``  ``mode-dependent``  Too many to be listed here
+  !``calcstatslam_mod``   ``mode-dependent``  Too many to be listed here
+  !=====================  ==================  ==================================================================================================
   !
   use midasMpi_mod
   use version_mod

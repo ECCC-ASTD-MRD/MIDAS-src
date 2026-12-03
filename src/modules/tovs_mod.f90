@@ -2314,9 +2314,9 @@ contains
     !
     ! :Table of  RTTOV platform identifier:
     !
-    ! --------          -------------------------
+    ! ========          =========================
     ! Platform          RTTOV platform identifier
-    ! --------          -------------------------
+    ! ========          =========================
     !     NOAA               1
     !     DMSP               2
     ! METEOSAT               3
@@ -2334,7 +2334,7 @@ contains
     !    MTSAT              15
     ! CORIOLIS              16
     !      NPP              17
-    ! --------          ---------------------------
+    ! ========          =========================
     !
     ! :Example:
     !          NOAA15, which has a BUFR satellite identifier value of 206,

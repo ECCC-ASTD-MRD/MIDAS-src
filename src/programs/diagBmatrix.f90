@@ -76,18 +76,14 @@ program midas_diagBmatrix
   !
   !               - Compute the zonal and domain mean standard deviations and output to the same file
   !
-  !------------------------ ------------ --------------------------------------------------------------
-  ! Module                   Namelist     Description of what is controlled
-  !------------------------ ------------ --------------------------------------------------------------
-  ! ``timeCoord_mod``        ``NAMTIME``  assimilation time window length, temporal resolution of
-  !                                       the background state and increment
-  ! ``bMatrixEnsemble_mod``  ``NAMBEN``   weight and other parameters for ensemble-based **B** matrix
-  !                                       component
-  ! ``bMatrixHI_mod``        ``NAMBHI``   weight and other parameters for the climatological **B** matrix
-  !                                       component based on homogeneous-isotropic covariances
-  !                                       represented in spectral space
-  ! Other **B** matrix modules   various      weight and other parameters for each type of **B** matrix
-  !------------------------ ------------ --------------------------------------------------------------
+  !==========================  ===========  ==================================================================================================================================================
+  !Module                      Namelist     Description of what is controlled
+  !==========================  ===========  ==================================================================================================================================================
+  !``timeCoord_mod``           ``NAMTIME``  assimilation time window length, temporal resolution of the background state and increment
+  !``bMatrixEnsemble_mod``     ``NAMBEN``   weight and other parameters for ensemble-based **B** matrix component
+  !``bMatrixHI_mod``           ``NAMBHI``   weight and other parameters for the climatological **B** matrix component based on homogeneous-isotropic covariances represented in spectral space
+  !Other **B** matrix modules  various      weight and other parameters for each type of **B** matrix
+  !==========================  ===========  ==================================================================================================================================================
   !
   use rmn_fnom
   use midasMpi_mod
