@@ -963,7 +963,7 @@ module bMatrixChem_mod
 
     ! Locals:
     real(8), allocatable :: cv_maxmpilocal(:)
-    real(8), pointer :: cv_allmaxmpilocal(:,:)
+    real(8), allocatable :: cv_allmaxmpilocal(:,:)
     integer, allocatable :: allnBeg(:),allnEnd(:),allnSkip(:)
     integer, allocatable :: allmBeg(:),allmEnd(:),allmSkip(:)
     integer :: levelIndex, jn, jm, jproc, ila_mpiglobal, jdim_mpilocal, jdim_mpiglobal, cvDim_maxmpilocal
@@ -977,7 +977,6 @@ module bMatrixChem_mod
 
     allocate(cv_maxmpilocal(cvDim_maxmpilocal))
 
-    nullify(cv_allmaxmpilocal)
     if (mmpi_myid == 0) then
       allocate(cv_allmaxmpilocal(cvDim_maxmpilocal,mmpi_nprocs))
     else
@@ -1093,7 +1092,7 @@ module bMatrixChem_mod
 
     ! Locals:
     real(4), allocatable :: cv_maxmpilocal(:)
-    real(4), pointer :: cv_allmaxmpilocal(:,:)
+    real(4), allocatable :: cv_allmaxmpilocal(:,:)
     integer, allocatable :: allnBeg(:),allnEnd(:),allnSkip(:)
     integer, allocatable :: allmBeg(:),allmEnd(:),allmSkip(:)
     integer :: levelIndex, jn, jm, jproc, ila_mpiglobal, jdim_mpilocal, jdim_mpiglobal, cvDim_maxmpilocal
@@ -1107,7 +1106,6 @@ module bMatrixChem_mod
 
     allocate(cv_maxmpilocal(cvDim_maxmpilocal))
 
-    nullify(cv_allmaxmpilocal)
     if (mmpi_myid == 0) then
       allocate(cv_allmaxmpilocal(cvDim_maxmpilocal,mmpi_nprocs))
     else
