@@ -475,15 +475,14 @@ contains
     !           to a its observation family.
     !
     !           Prefixes and families can be added through the namelist
-    !           section `namObsFiles` following this format:
-    !           ```
-    !            &namObsFiles
-    !           !#                       basename             family
-    !           appendFilenameFamily(1) = 'newobs1',            'TO'
-    !           appendFilenameFamily(2) = 'newobs2',            'UA'
-    !           appendFilenameFamily(3) = 'newobs3',            'SW'
-    !           /
-    !           ```
+    !           section `namObsFiles` following this format::
+    !
+    !             &namObsFiles
+    !             !#                       basename             family
+    !             appendFilenameFamily(1) = 'newobs1',            'TO'
+    !             appendFilenameFamily(2) = 'newobs2',            'UA'
+    !             appendFilenameFamily(3) = 'newobs3',            'SW'
+    !             /
     !
     implicit none
 

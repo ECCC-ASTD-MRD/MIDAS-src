@@ -740,7 +740,7 @@ contains
     !           :stnid_list:   List of unique stnids
     !           :varno_list:   List of unique varno
     !           :unilev_list:  List of unique uni/multi-level identifications
-    !           :num_elements: Number of unique elements in *_list arrrays
+    !           :num_elements: Number of unique elements in `*_list` arrrays
     !           :nset:         Integer indicating grouping, with values indicating
     !
     !                    - 1: group by stnid
@@ -850,7 +850,7 @@ contains
     !           :stnid_list_opt:   List of unique stnids
     !           :varno_list_opt:   List of unique varno
     !           :unilev_list_opt:  List of unique uni/multi-level identifications
-    !           :num_elements_opt: Number of unique elements in *_list arrrays
+    !           :num_elements_opt: Number of unique elements in `*_list` arrrays
     !
     implicit none
 

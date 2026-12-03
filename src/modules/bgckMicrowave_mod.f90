@@ -1879,7 +1879,7 @@ contains
     !            - 13) scattering index reject,
     !            - 14) radiance residual rogue check failure,
     !            - 15) channel reject (channel selection).
-    !            - **) set terrain type to sea ice given certain conditions
+    !            - 16) set terrain type to sea ice given certain conditions
     !
     implicit none
 
@@ -2090,7 +2090,7 @@ contains
     !            - 13) scattering index reject,
     !            - 14) radiance residual rogue check failure,
     !            - 15) channel reject (channel selection).
-    !            - **) set terrain type to sea ice given certain conditions
+    !            - 16) set terrain type to sea ice given certain conditions
     !
     implicit none
 
