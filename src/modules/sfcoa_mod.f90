@@ -16958,11 +16958,8 @@ contains
     integer :: I, J, LI, LJ, KASE
 
     !Constants:
-    integer, parameter :: GLOBAL=0
     integer, parameter :: NORTH=1
-    integer, parameter :: NORD=1
     integer, parameter :: SOUTH=2
-    integer, parameter :: SUD=2
 
     !Locals:
     LOGICAL :: RANGE
