@@ -5904,7 +5904,7 @@ contains
     ! Arguments:
     character(len=*), intent(in)    :: instrumName            ! instrument name of obs to consider
     type(struct_obs), intent(inout) :: obsdat                 ! obsSpace data object
-    logical,          intent(inout) :: valid(:)               ! indicates obs ok to keep
+    logical,          intent(inout), contiguous :: valid(:)   ! indicates obs ok to keep
     character(len=*), intent(in)    :: rarsDetectionCriterium ! criterium for identifying RARS data
 
     ! Locals:
@@ -7923,7 +7923,7 @@ contains
 
     ! Arguments:
     type(struct_obs), intent(inout) :: obsdat                 ! obsSpaceData object
-    logical,          intent(inout) :: valid(:)               ! indicates which obs are ok to keep
+    logical,          intent(inout), contiguous :: valid(:)   ! indicates which obs are ok to keep
     integer,          intent(in)    :: codtyp                 ! code type value of obs to be considered
     character(len=*), intent(in)    :: rarsDetectionCriterium ! criterium for identifying RARS data
 
