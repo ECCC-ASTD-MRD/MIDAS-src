@@ -17360,7 +17360,8 @@ contains
     IF (NREPTOT==0) THEN
       IER = FCLOS(IURESD)
       CLOSE(IUCOV)
-      call rti_abort('sfcoa_oachk: NO REPORTS NO REJECTS')
+      write(*,*) 'sfcoa_oachk: NO REPORTS NO REJECTS'
+      return
     END IF
 
     !_____READ COVARIANCES
