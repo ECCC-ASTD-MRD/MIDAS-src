@@ -5928,7 +5928,7 @@ contains
     ELSE
       WRITE(6,*)' RRLALO-LES RECORDS LA ET LO SONT MANQUANTS'
       ISTAT = 0
-      END IF
+    END IF
 
   end subroutine rrlalo
 
@@ -6074,92 +6074,88 @@ contains
       IF (KHEM == 0) KSYM=0
       CALL GGFILN(FLD(:,:,1),FLD(:,:,2),FACT,IEX,ILG1,NLATH,NLAT,KHEM, &
                   KSYM,ITEMZ,QFILT,NONDES,NTRUNC)
-      END IF
+    END IF
 
-      IF(KHEM == 1) THEN
-        CALL HAGG(FLD(:,:,1), FLD(:,:,1), ILG1, NLAT, NLATG, KHEM)
-        CALL GGSYM(FLD(:,:,1), ILG1, NLAT, NLATG, 0.0, KHEM, 1)
-      END IF
+    IF(KHEM == 1) THEN
+      CALL HAGG(FLD(:,:,1), FLD(:,:,1), ILG1, NLAT, NLATG, KHEM)
+      CALL GGSYM(FLD(:,:,1), ILG1, NLAT, NLATG, 0.0, KHEM, 1)
+    END IF
 
-      IER = FSTECR(FLD(:,:,1),WRK,NPACK,IUOUT,ITIME,          &
-                   IVALID,NPAS,ILG1,NLATG,1,LEVMB(1),IHOUR,0,  &
-                   CTYPVAR,'PN',CETIK,CGRTYP,0,0,0,0,1,.TRUE.)
+    IER = FSTECR(FLD(:,:,1),WRK,NPACK,IUOUT,ITIME,          &
+                 IVALID,NPAS,ILG1,NLATG,1,LEVMB(1),IHOUR,0,  &
+                 CTYPVAR,'PN',CETIK,CGRTYP,0,0,0,0,1,.TRUE.)
 
-      !_____DO SURFACE TEMPERATURE FIELD
-      IP1 = 12000
+    !_____DO SURFACE TEMPERATURE FIELD
+    IP1 = 12000
+    IREC = FSTINF(IUANL,ILG1,NLAT,NKX,-1,' ',IP1,NHR,-1,CTYPV,'TT')
+    IF (IREC < 0) THEN
+      IP1 = IP1_ALL(1.0,5)
       IREC = FSTINF(IUANL,ILG1,NLAT,NKX,-1,' ',IP1,NHR,-1,CTYPV,'TT')
       IF (IREC < 0) THEN
-        IP1 = IP1_ALL(1.0,5)
-        IREC = FSTINF(IUANL,ILG1,NLAT,NKX,-1,' ',IP1,NHR,-1,CTYPV,'TT')
-        IF (IREC < 0) THEN
-          ISTAT=0
-          CALL SENDMSG('PREPNGG','CHAMP TT NON DISPONIBLE',1)
-          WRITE(6,600) IP1,NHR,CTYPV,CNOMVAR(ITEMT)
-          RETURN
-        END IF
+        ISTAT=0
+        CALL SENDMSG('PREPNGG','CHAMP TT NON DISPONIBLE',1)
+        WRITE(6,600) IP1,NHR,CTYPV,CNOMVAR(ITEMT)
+        RETURN
       END IF
-      IER = FSTPRM(IREC,ITIME,IVALID,NPAS,ILG1,NLAT,NKX,NBITS,DTYP,      &
-                   LEVX,IHOUR,IXX2,CTYPVAR,CNOMX,CETIKET,CGRTYP,KHEM,   &
-                   IGX2,IGX3,IGX4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
-      IRR = FSTLIR(FLD(1,1,1),IUANL,ILG1,NLAT,NKX,-1,CETIKET,LEVX,IHOUR, &
-                   -1,CTYPVAR,'TT')
-      IF (QFILT) THEN
-        FACT = FACTLV(1,3)
-        IEX  = IEXLV(1,3)
-        IF (KHEM == 0) KSYM=0
-        CALL GGFILN(FLD(:,:,1),FLD(:,:,2),FACT,IEX,ILG1,NLATH,NLAT,      &
-                    KHEM,KSYM,ITEMT,QFILT,NONDES,NTRUNC)
-      END IF
+    END IF
+    IER = FSTPRM(IREC,ITIME,IVALID,NPAS,ILG1,NLAT,NKX,NBITS,DTYP,   &
+                 LEVX,IHOUR,IXX2,CTYPVAR,CNOMX,CETIKET,CGRTYP,KHEM, &
+                 IGX2,IGX3,IGX4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+    IRR = FSTLIR(FLD(1,1,1),IUANL,ILG1,NLAT,NKX,-1,CETIKET,LEVX,IHOUR,-1,CTYPVAR,'TT')
+    IF (QFILT) THEN
+      FACT = FACTLV(1,3)
+      IEX  = IEXLV(1,3)
+      IF (KHEM == 0) KSYM=0
+      CALL GGFILN(FLD(:,:,1),FLD(:,:,2),FACT,IEX,ILG1,NLATH,NLAT,      &
+                  KHEM,KSYM,ITEMT,QFILT,NONDES,NTRUNC)
+    END IF
 
+    IF(KHEM == 1) THEN
+      CALL HAGG(FLD(:,:,1),FLD(:,:,1),ILG1,NLAT,NLATG,KHEM)
+      CALL GGSYM(FLD(:,:,1), ILG1, NLAT, NLATG, 0.0, KHEM, 1)
+    END IF
+
+    IER = FSTECR(FLD(:,:,1),WRK,NPACK,IUOUT,ITIME,IVALID,NPAS,     &
+                 ILG1,NLATG,1,LEVMB(1),IHOUR,0,CTYPVAR,'TS',CETIK, &
+                 CGRTYP,0,0,0,0,1,.TRUE.)
+
+    !_____DO SURFACE HUMIDITY FIELD
+    IP1 = 12000
+    IREC = FSTINF(IUANL,ILG1,NLAT,NKX,-1,' ',IP1,NHR,-1,CTYPV,CNOMVAR(ITEMH))
+    IF (IREC < 0) THEN
+      IP1 = IP1_ALL(1.0,5)
+      IREC = FSTINF(IUANL,ILG1,NLAT,NKX,-1,' ',IP1,NHR,-1,CTYPV,CNOMVAR(ITEMH))
+      IF (IREC < 0) THEN
+        ISTAT=0
+        CALL SENDMSG('PREPNGG','CHAMP ES NON DISPONIBLE',1)
+        WRITE(6,600) IP1,NHR,CTYPV,CNOMVAR(ITEMH)
+        RETURN
+      END IF
+    END IF
+    IER = FSTPRM(IREC,ITIME,IVALID,NPAS,ILG1,NLAT,NKX,NBITS,DTYP,   &
+                 LEVX,IHOUR,IXX2,CTYPVAR,CNOMX,CETIKET,CGRTYP,KHEM, &
+                 IGX2,IGX3,IGX4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+    IRR = FSTLIR(FLD(1,1,1),IUANL,ILG1,NLAT,NKX,-1,CETIKET,LEVX,IHOUR,-1,CTYPVAR,'ES')
+    DO I=1,ILG1
+      DO J=1,NLAT
+        FLD(I,J,1) = MAX(0.0, FLD(I,J,1))
+        FLD(I,J,1) = MIN(30.0, FLD(I,J,1))
+      end DO
+    end DO
+    IF (QFILT) THEN
+      FACT = 1.0E-8
+      IEX  = 2
+      IF (KHEM == 0) KSYM=0
+      CALL GGFILN(FLD(:,:,1),FLD(:,:,2),FACT,IEX,ILG1,NLATH,NLAT,      &
+                  KHEM,KSYM,ITEMH,QFILT,NONDES,NTRUNC)
       IF(KHEM == 1) THEN
         CALL HAGG(FLD(:,:,1),FLD(:,:,1),ILG1,NLAT,NLATG,KHEM)
         CALL GGSYM(FLD(:,:,1), ILG1, NLAT, NLATG, 0.0, KHEM, 1)
       END IF
-
-      IER = FSTECR(FLD(:,:,1),WRK,NPACK,IUOUT,ITIME,IVALID,NPAS,    &
-                   ILG1,NLATG,1,LEVMB(1),IHOUR,0,CTYPVAR,'TS',CETIK, &
-                   CGRTYP,0,0,0,0,1,.TRUE.)
-
-      !_____DO SURFACE HUMIDITY FIELD
-      IP1 = 12000
-      IREC = FSTINF(IUANL,ILG1,NLAT,NKX,-1,' ',IP1,NHR,-1,CTYPV,   &
-                    CNOMVAR(ITEMH))
-      IF (IREC < 0) THEN
-        IP1 = IP1_ALL(1.0,5)
-        IREC = FSTINF(IUANL,ILG1,NLAT,NKX,-1,' ',IP1,NHR,-1,CTYPV, &
-                      CNOMVAR(ITEMH))
-        IF (IREC < 0) THEN
-          ISTAT=0
-          CALL SENDMSG('PREPNGG','CHAMP ES NON DISPONIBLE',1)
-          WRITE(6,600) IP1,NHR,CTYPV,CNOMVAR(ITEMH)
-          RETURN
-        END IF
-      END IF
-      IER = FSTPRM(IREC,ITIME,IVALID,NPAS,ILG1,NLAT,NKX,NBITS,DTYP,      &
-                   LEVX,IHOUR,IXX2,CTYPVAR,CNOMX,CETIKET,CGRTYP,KHEM,   &
-                   IGX2,IGX3,IGX4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
-      IRR = FSTLIR(FLD(1,1,1),IUANL,ILG1,NLAT,NKX,-1,CETIKET,LEVX,IHOUR, &
-                   -1,CTYPVAR,'ES')
-      DO I=1,ILG1
-        DO J=1,NLAT
-          FLD(I,J,1) = MAX(0.0, FLD(I,J,1))
-          FLD(I,J,1) = MIN(30.0, FLD(I,J,1))
-        end DO
-      end DO
-      IF (QFILT) THEN
-        FACT = 1.0E-8
-        IEX  = 2
-        IF (KHEM == 0) KSYM=0
-        CALL GGFILN(FLD(:,:,1),FLD(:,:,2),FACT,IEX,ILG1,NLATH,NLAT,      &
-                    KHEM,KSYM,ITEMH,QFILT,NONDES,NTRUNC)
-        IF(KHEM == 1) THEN
-          CALL HAGG(FLD(:,:,1),FLD(:,:,1),ILG1,NLAT,NLATG,KHEM)
-          CALL GGSYM(FLD(:,:,1), ILG1, NLAT, NLATG, 0.0, KHEM, 1)
-        END IF
-      END IF
-      IER = FSTECR(FLD(:,:,1),FLD(:,:,1),NPACK,IUOUT,ITIME,IVALID,NPAS, &
-                   ILG1,NLATG,1,LEVMB(1),IHOUR,0,CTYPVAR,'ES',CETIK,     &
-                   CGRTYP,0,0,0,0,1,.TRUE.)
+    END IF
+    IER = FSTECR(FLD(:,:,1),FLD(:,:,1),NPACK,IUOUT,ITIME,IVALID,NPAS, &
+                 ILG1,NLATG,1,LEVMB(1),IHOUR,0,CTYPVAR,'ES',CETIK,     &
+                 CGRTYP,0,0,0,0,1,.TRUE.)
 
   end subroutine prepngg
 
@@ -8582,416 +8578,415 @@ contains
       call rti_abort('sfcoa_oafyl: ABORT: AUCUNE STATS')
    END IF
 
-    !_____RESERVE L'ESPACE POUR LES TABLEAUX DES STATISTIQUES
-    NSYMTX=NLRES*(NLRES+1)/2
-    allocate(IBIAS(NLRES*NLBAND*sfcoa_ITEMS))
-    allocate(ROER(NSYMTX*NLBAND*ITEMS4))
-    allocate(SOER(NSYMTX*NLBAND*ITEMS4))
-    allocate(IWA(NSYMTX*NLBAND*ITEMS4))
-    allocate(IWC(NLRES*NLRES*NLBAND*ITEMS2))
-    allocate(CF(NLRES*NLBAND*NCONH*sfcoa_ITEMS))
-    allocate(AP(NSYMTX*NLBAND*ITEMS4))
-    allocate(CP(NLRES*NLRES*NLBAND*ITEMS2))
+   !_____RESERVE L'ESPACE POUR LES TABLEAUX DES STATISTIQUES
+   NSYMTX=NLRES*(NLRES+1)/2
+   allocate(IBIAS(NLRES*NLBAND*sfcoa_ITEMS))
+   allocate(ROER(NSYMTX*NLBAND*ITEMS4))
+   allocate(SOER(NSYMTX*NLBAND*ITEMS4))
+   allocate(IWA(NSYMTX*NLBAND*ITEMS4))
+   allocate(IWC(NLRES*NLRES*NLBAND*ITEMS2))
+   allocate(CF(NLRES*NLBAND*NCONH*sfcoa_ITEMS))
+   allocate(AP(NSYMTX*NLBAND*ITEMS4))
+   allocate(CP(NLRES*NLRES*NLBAND*ITEMS2))
 
-    CALL NRDCOV(IWA, IWC, QT, CF, QT, &
-                IBIAS, QT, AP, QT,    &
-                CP, QT, ROER, QT,     &
-                SOER, QT, LVRES,      &
-                NLRES,NLBAND,NCONH,QPRNT,ICOVS,ISTAT)
+   CALL NRDCOV(IWA, IWC, QT, CF, QT, &
+               IBIAS, QT, AP, QT,    &
+               CP, QT, ROER, QT,     &
+               SOER, QT, LVRES,      &
+               NLRES,NLBAND,NCONH,QPRNT,ICOVS,ISTAT)
 
-    deallocate(IWA)
-    deallocate(IWC)
-    deallocate(CF)
-    deallocate(AP)
-    deallocate(CP)
-    IF(ISTAT==0) THEN
-      call oafyl_closeAllFiles(IUTRL, ICOVM, INDERV, IOUTDER, ITEMP, IUOR, ICOVS)
-      call rti_abort('sfcoa_oafyl: ABORT')
-    END IF
+   deallocate(IWA)
+   deallocate(IWC)
+   deallocate(CF)
+   deallocate(AP)
+   deallocate(CP)
+   IF(ISTAT==0) THEN
+     call oafyl_closeAllFiles(IUTRL, ICOVM, INDERV, IOUTDER, ITEMP, IUOR, ICOVS)
+     call rti_abort('sfcoa_oafyl: ABORT')
+   END IF
 
-    !*******************************************************************
-    !
-    !_____EXTRACTION OF OBSERVED TO STATIONS
-    NWCOO  = ((NUMREP*3*5+NWSECT-1)  / NWSECT) * NWSECT
-    NWBOBS = ((MAXPLAC*12+NWSECT-1) / NWSECT) * NWSECT
-    allocate(IST(NLRES*sfcoa_ITEMS*NWSECT))
-    allocate(BCOORD(NWCOO))
-    allocate(IM15(NUMREP))
-    allocate(IDLL(4*NUMREP))
-    allocate(IOBS(NWBOBS))
-    allocate(TTRL(NITRL*NJTRL))
-    allocate(ZTRL(NITRL*NJTRL))
-    allocate(CMOT3(3*NUMREP))
-    allocate(CSPUSD(3*NUMREP))
-    allocate(OBSLA(NUMREP))
-    allocate(OBSLO(NUMREP))
-    allocate(EXTFLG(NUMREP))
+   !*******************************************************************
+   !
+   !_____EXTRACTION OF OBSERVED TO STATIONS
+   NWCOO  = ((NUMREP*3*5+NWSECT-1)  / NWSECT) * NWSECT
+   NWBOBS = ((MAXPLAC*12+NWSECT-1) / NWSECT) * NWSECT
+   allocate(IST(NLRES*sfcoa_ITEMS*NWSECT))
+   allocate(BCOORD(NWCOO))
+   allocate(IM15(NUMREP))
+   allocate(IDLL(4*NUMREP))
+   allocate(IOBS(NWBOBS))
+   allocate(TTRL(NITRL*NJTRL))
+   allocate(ZTRL(NITRL*NJTRL))
+   allocate(CMOT3(3*NUMREP))
+   allocate(CSPUSD(3*NUMREP))
+   allocate(OBSLA(NUMREP))
+   allocate(OBSLO(NUMREP))
+   allocate(EXTFLG(NUMREP))
 
-    IOBS(:) = 0
+   IOBS(:) = 0
 
-    !
-    IF (.NOT. QOASFC) THEN
-      NUM = FSTINF(IUTRL,NIX,NJX,NKX,-1,' ',LVRES(1),LFCST,-1,' ',CITRES(ITEMT))
-      IER = FSTINF(IUTRL,NIX,NJX,NKX,-1,' ',LVRES(1),LFCST,-1,' ',CITRES(ITEMZ))
-      IF(NUM >= 0 .AND. IER >= 0 ) THEN
-        IER = FSTPRM(NUM,IDATX,IDEETX,NPASX,NIX,NJX,NKX,NBITX,DTYP,  &
-                     IP1X,IP2X,IP3X,CTPVARX,CNOMX,CETIKX,CGRTYPX,    &
-                     IG1X,IG2X,IG3X,IG4X,SWA,LNG,DLTF,UBC,EXT1,EXT2, &
-                     EXT3)
+   IF (.NOT. QOASFC) THEN
+     NUM = FSTINF(IUTRL,NIX,NJX,NKX,-1,' ',LVRES(1),LFCST,-1,' ',CITRES(ITEMT))
+     IER = FSTINF(IUTRL,NIX,NJX,NKX,-1,' ',LVRES(1),LFCST,-1,' ',CITRES(ITEMZ))
+     IF(NUM >= 0 .AND. IER >= 0 ) THEN
+       IER = FSTPRM(NUM,IDATX,IDEETX,NPASX,NIX,NJX,NKX,NBITX,DTYP,  &
+                    IP1X,IP2X,IP3X,CTPVARX,CNOMX,CETIKX,CGRTYPX,    &
+                    IG1X,IG2X,IG3X,IG4X,SWA,LNG,DLTF,UBC,EXT1,EXT2, &
+                    EXT3)
 
-        NUM = FSTLIR(ZTRL,IUTRL,NIX,NJX,NKX,-1,' ',LVRES(1),LFCST,-1,' ',CITRES(ITEMZ))
-        NUM = FSTLIR(TTRL,IUTRL,NIX,NJX,NKX,-1,' ',LVRES(1),LFCST,-1,' ',CITRES(ITEMT))
+       NUM = FSTLIR(ZTRL,IUTRL,NIX,NJX,NKX,-1,' ',LVRES(1),LFCST,-1,' ',CITRES(ITEMZ))
+       NUM = FSTLIR(TTRL,IUTRL,NIX,NJX,NKX,-1,' ',LVRES(1),LFCST,-1,' ',CITRES(ITEMT))
 
-        CALL INTHOR1(TTRL,NITRL,NJTRL,IUTRL,IG1X,IG2X,  &
+       CALL INTHOR1(TTRL,NITRL,NJTRL,IUTRL,IG1X,IG2X,  &
+                    IG3X,IG4X,.TRUE.,IKOD,IHMPS,ISTAT,X,Y, &
+                    XIG1,XIG2,XIG3,XIG4,CGTPTRL,CGTYPX,XFAC,ROOTS)
+       IF (ISTAT == 0) THEN
+         call oafyl_closeAllFiles(IUTRL, ICOVM, INDERV, IOUTDER, ITEMP, IUOR, ICOVS)
+         call rti_abort('sfcoa_oafyl: ABORT')
+       END IF
+       CALL INTHOR1(ZTRL,NITRL,NJTRL,IUTRL,IG1X,IG2X,  &
                      IG3X,IG4X,.TRUE.,IKOD,IHMPS,ISTAT,X,Y, &
                      XIG1,XIG2,XIG3,XIG4,CGTPTRL,CGTYPX,XFAC,ROOTS)
-        IF (ISTAT == 0) THEN
-          call oafyl_closeAllFiles(IUTRL, ICOVM, INDERV, IOUTDER, ITEMP, IUOR, ICOVS)
-          call rti_abort('sfcoa_oafyl: ABORT')
-        END IF
-        CALL INTHOR1(ZTRL,NITRL,NJTRL,IUTRL,IG1X,IG2X,  &
-                     IG3X,IG4X,.TRUE.,IKOD,IHMPS,ISTAT,X,Y, &
-                     XIG1,XIG2,XIG3,XIG4,CGTPTRL,CGTYPX,XFAC,ROOTS)
-        IF (ISTAT == 0) THEN
-          call oafyl_closeAllFiles(IUTRL, ICOVM, INDERV, IOUTDER, ITEMP, IUOR, ICOVS)
-          call rti_abort('sfcoa_oafyl: ABORT')
-        END IF
-      ELSE
-        WRITE(6,*) ' OAFYL - CHAMPS D ESSAI DE GZ ET TT - PAS TROUVER'
-        WRITE(6,*) '       - AUCUNE EXTRAPOLATION DE PNM OU PSFC     '
-        WRITE(6,*) '       - QUAND TSFC MANQUE                       '
-        TTRL(:) = 999999.
-        ZTRL(:) = 999999.
-      END IF
-    ELSE
-      NUM = FSTINF(IUTRL,NIX,NJX,NKX,-1,' ',LVRES(1),LFCST,-1,' ',' ')
-      IER = FSTPRM(NUM,IDATX,IDEETX,NPASX,NIX,NJX,NKX,NBITX,DTYP,  &
-                   IP1X,IP2X,IP3X,CTPVARX,CNOMX,CETIKX,CGRTYPX,    &
-                   IG1X,IG2X,IG3X,IG4X,SWA,LNG,DLTF,UBC,EXT1,EXT2, &
-                   EXT3)
-      IF (CGRTYPX == 'Z' .OR. CGRTYPX == 'U') THEN
-        IG1MIN = IG1X
-        IG2MIN = IG2X
-        IG3MIN = IG3X
-        IG4MIN = IG4X
-        IF (CGRTYPX == 'Z') THEN
-          NUM = FSTINF(IUTRL,NIX,NJX,NKX,-1,' ',-1,-1,-1,' ','^^')
-        ELSE
-          NUM = FSTINF(IUTRL,NIX,NJX,NKX,-1,' ',-1,-1,-1,' ','^>')
-        END IF
-        IER = FSTPRM(NUM,IDATX,IDEETX,NPASX,NIX,NJX,NKX,NBITX,DTYP,  &
-                     IP1X,IP2X,IP3X,CTPVARX,CNOMX,CETIKX,CGTYPX,     &
-                     IG1X,IG2X,IG3X,IG4X,SWA,LNG,DLTF,UBC,EXT1,EXT2, &
-                     EXT3)
-        DO III=1, sfcoa_ITEMS
-          IF (CITRES(III) /= 'YY') CITREAD = CITRES(III)
-        END DO
-        NUM = FSTINF(IUTRL,NIX,NJX,NKX,-1,' ',LVRES(1),LFCST,-1,' ',CITREAD)
-        IER = FSTPRM(NUM,IDATX,IDEETX,NPASX,NIX,NJX,NKX,NBITX,DTYP,  &
-                     IP1X,IP2X,IP3X,CTPVARX,CNOMX,CETIKX,CGRTYPX,    &
-                     IG1X,IG2X,IG3X,IG4X,SWA,LNG,DLTF,UBC,EXT1,EXT2, &
-                     EXT3)
-        IER = FSTOPI('MSGLVL',2,0)
-        NUM = FSTLIR(TTRL,IUTRL,NIX,NJX,NKX,-1,' ',LVRES(1),LFCST,-1,' ',CNOMX)
-        CALL IDEXTRAP(INDERV,TTRL,NIX,NJX,IDA,LNMX,OBSLA,OBSLO,    &
-                      EXTFLG,NUMREP,NSTNS,IUTRL,CGRTYPX,IG1X,IG2X, &
-                      IG3X,IG4X)
-        QOBRGN = .TRUE.
-      ELSE
-        TTRL(:) = 999999.
-        ZTRL(:) = 999999.
-        EXTFLG(:) = 0.
-      END IF
-    END IF
+       IF (ISTAT == 0) THEN
+         call oafyl_closeAllFiles(IUTRL, ICOVM, INDERV, IOUTDER, ITEMP, IUOR, ICOVS)
+         call rti_abort('sfcoa_oafyl: ABORT')
+       END IF
+     ELSE
+       WRITE(6,*) ' OAFYL - CHAMPS D ESSAI DE GZ ET TT - PAS TROUVER'
+       WRITE(6,*) '       - AUCUNE EXTRAPOLATION DE PNM OU PSFC     '
+       WRITE(6,*) '       - QUAND TSFC MANQUE                       '
+       TTRL(:) = 999999.
+       ZTRL(:) = 999999.
+     END IF
+   ELSE
+     NUM = FSTINF(IUTRL,NIX,NJX,NKX,-1,' ',LVRES(1),LFCST,-1,' ',' ')
+     IER = FSTPRM(NUM,IDATX,IDEETX,NPASX,NIX,NJX,NKX,NBITX,DTYP,  &
+                  IP1X,IP2X,IP3X,CTPVARX,CNOMX,CETIKX,CGRTYPX,    &
+                  IG1X,IG2X,IG3X,IG4X,SWA,LNG,DLTF,UBC,EXT1,EXT2, &
+                  EXT3)
+     IF (CGRTYPX == 'Z' .OR. CGRTYPX == 'U') THEN
+       IG1MIN = IG1X
+       IG2MIN = IG2X
+       IG3MIN = IG3X
+       IG4MIN = IG4X
+       IF (CGRTYPX == 'Z') THEN
+         NUM = FSTINF(IUTRL,NIX,NJX,NKX,-1,' ',-1,-1,-1,' ','^^')
+       ELSE
+         NUM = FSTINF(IUTRL,NIX,NJX,NKX,-1,' ',-1,-1,-1,' ','^>')
+       END IF
+       IER = FSTPRM(NUM,IDATX,IDEETX,NPASX,NIX,NJX,NKX,NBITX,DTYP,  &
+                    IP1X,IP2X,IP3X,CTPVARX,CNOMX,CETIKX,CGTYPX,     &
+                    IG1X,IG2X,IG3X,IG4X,SWA,LNG,DLTF,UBC,EXT1,EXT2, &
+                    EXT3)
+       DO III=1, sfcoa_ITEMS
+         IF (CITRES(III) /= 'YY') CITREAD = CITRES(III)
+       END DO
+       NUM = FSTINF(IUTRL,NIX,NJX,NKX,-1,' ',LVRES(1),LFCST,-1,' ',CITREAD)
+       IER = FSTPRM(NUM,IDATX,IDEETX,NPASX,NIX,NJX,NKX,NBITX,DTYP,  &
+                    IP1X,IP2X,IP3X,CTPVARX,CNOMX,CETIKX,CGRTYPX,    &
+                    IG1X,IG2X,IG3X,IG4X,SWA,LNG,DLTF,UBC,EXT1,EXT2, &
+                    EXT3)
+       IER = FSTOPI('MSGLVL',2,0)
+       NUM = FSTLIR(TTRL,IUTRL,NIX,NJX,NKX,-1,' ',LVRES(1),LFCST,-1,' ',CNOMX)
+       CALL IDEXTRAP(INDERV,TTRL,NIX,NJX,IDA,LNMX,OBSLA,OBSLO,    &
+                     EXTFLG,NUMREP,NSTNS,IUTRL,CGRTYPX,IG1X,IG2X, &
+                     IG3X,IG4X)
+       QOBRGN = .TRUE.
+     ELSE
+       TTRL(:) = 999999.
+       ZTRL(:) = 999999.
+       EXTFLG(:) = 0.
+     END IF
+   END IF
 
-    !_____CALCULER LE NIVEAU SUPERIEUR DE L HUMIDITE
-    DO LV = 1,NLRES
-      IF(LVRES(LV)>=LIMLVHU) NLEVHU = LV
-    end DO
+   !_____CALCULER LE NIVEAU SUPERIEUR DE L HUMIDITE
+   DO LV = 1,NLRES
+     IF(LVRES(LV)>=LIMLVHU) NLEVHU = LV
+   end DO
 
-    WRITE(6,*)' **********************************************'
-    WRITE(6,*)' *                                            *'
-    WRITE(6,*)' *       DEBUT DE LA PARTIE DECODAGE          *'
-    WRITE(6,*)' *                                            *'
-    WRITE(6,*)' **********************************************'
+   WRITE(6,*)' **********************************************'
+   WRITE(6,*)' *                                            *'
+   WRITE(6,*)' *       DEBUT DE LA PARTIE DECODAGE          *'
+   WRITE(6,*)' *                                            *'
+   WRITE(6,*)' **********************************************'
 
-    IF(QOASFC) THEN
-      CALL SFCEXT(IOBS,BCOORD,IM15,CMOT3,DGRW,LSTTYP,LSTREP,  &
-                  IDA,IDB,LNMX,IPOSIT,INDERV,ITEMP,           &
-                  NREPTOT,NUMREP,MAXPLAC,NLRES,LVRES,         &
-                  NITRL,NJTRL,CITRES,                         &
-                  IG1TRL,IG2TRL,IG3TRL,IG4TRL,CGRTMIN,IG1MIN, &
-                  IDLL,XLIM,CPOISFC,EXTFLG,ISTAT,             &
-                  ADATA,OBSERR,BFLAGS,X,Y,CGTPTRL,CGTYPX)
-      IF (ISTAT == 0) THEN
-        call oafyl_closeAllFiles(IUTRL, ICOVM, INDERV, IOUTDER, ITEMP, IUOR, ICOVS)
-        call rti_abort('sfcoa_oafyl: ABORT: SFCEXT ERREUR')
-      END IF
-    END IF
+   IF(QOASFC) THEN
+     CALL SFCEXT(IOBS,BCOORD,IM15,CMOT3,DGRW,LSTTYP,LSTREP,  &
+                 IDA,IDB,LNMX,IPOSIT,INDERV,ITEMP,           &
+                 NREPTOT,NUMREP,MAXPLAC,NLRES,LVRES,         &
+                 NITRL,NJTRL,CITRES,                         &
+                 IG1TRL,IG2TRL,IG3TRL,IG4TRL,CGRTMIN,IG1MIN, &
+                 IDLL,XLIM,CPOISFC,EXTFLG,ISTAT,             &
+                 ADATA,OBSERR,BFLAGS,X,Y,CGTPTRL,CGTYPX)
+     IF (ISTAT == 0) THEN
+       call oafyl_closeAllFiles(IUTRL, ICOVM, INDERV, IOUTDER, ITEMP, IUOR, ICOVS)
+       call rti_abort('sfcoa_oafyl: ABORT: SFCEXT ERREUR')
+     END IF
+   END IF
 
-    IF (NREPTOT == 0) THEN
-      WRITE(6,*)' OAFYL-*****PROBLEME DECODAGE DES DONNEES '
-      WRITE(6,*)'       AUCUN RAPPORT NE PEUT ETRE DECODE  '
-      IF (CITRES(ITEMH) /= 'SD') THEN
-        call oafyl_closeAllFiles(IUTRL, ICOVM, INDERV, IOUTDER, ITEMP, IUOR, ICOVS)
-        call rti_abort('sfcoa_oafyl: ABORT: PROBLEME DECODAGE DES DONNEES')
-      END IF
-    END IF
+   IF (NREPTOT == 0) THEN
+     WRITE(6,*)' OAFYL-*****PROBLEME DECODAGE DES DONNEES '
+     WRITE(6,*)'       AUCUN RAPPORT NE PEUT ETRE DECODE  '
+     IF (CITRES(ITEMH) /= 'SD') THEN
+       call oafyl_closeAllFiles(IUTRL, ICOVM, INDERV, IOUTDER, ITEMP, IUOR, ICOVS)
+       call rti_abort('sfcoa_oafyl: ABORT: PROBLEME DECODAGE DES DONNEES')
+     END IF
+   END IF
 
-    allocate(IRES(NWBOBS))
-    DO I=1, NWBOBS
-      IRES(I) = IOBS(I)
-    end DO
+   allocate(IRES(NWBOBS))
+   DO I=1, NWBOBS
+     IRES(I) = IOBS(I)
+   end DO
 
-    WRITE(6,*)' **********************************************'
-    WRITE(6,*)' *                                            *'
-    WRITE(6,*)' *       FIN   DE LA PARTIE DECODAGE          *'
-    WRITE(6,*)' *                                            *'
-    WRITE(6,*)' **********************************************'
+   WRITE(6,*)' **********************************************'
+   WRITE(6,*)' *                                            *'
+   WRITE(6,*)' *       FIN   DE LA PARTIE DECODAGE          *'
+   WRITE(6,*)' *                                            *'
+   WRITE(6,*)' **********************************************'
 
-    !*****************************************************************
-    !_____COMPUTE RESIDUALS
-    WRITE(6,*)' **********************************************'
-    WRITE(6,*)' *                                            *'
-    WRITE(6,*)' *       DEBUT DE LA PARTIE CALCUL RESIDUS    *'
-    WRITE(6,*)' *                                            *'
-    WRITE(6,*)' **********************************************'
+   !*****************************************************************
+   !_____COMPUTE RESIDUALS
+   WRITE(6,*)' **********************************************'
+   WRITE(6,*)' *                                            *'
+   WRITE(6,*)' *       DEBUT DE LA PARTIE CALCUL RESIDUS    *'
+   WRITE(6,*)' *                                            *'
+   WRITE(6,*)' **********************************************'
 
-    IERREUR = 0
-    IF ( CITRES(ITEMT) == 'TM' .OR. CITRES(ITEMH) == 'SD'   .OR. &
-         CITRES(ITEMH) == 'UV' .OR. CITRES(ITEMH) == 'PR'   .OR. &
-         CITRES(ITEMH) == 'DM' .OR. CITRES(ITEMT) == 'BIAS' .OR. &
-         CITRES(ITEMT) == 'SSSA') THEN
-      allocate(FL(NITRL*NJTRL*2))
-    ELSE
-      allocate(FL(NITRL*NJTRL*5))
-    END IF
+   IERREUR = 0
+   IF ( CITRES(ITEMT) == 'TM' .OR. CITRES(ITEMH) == 'SD'   .OR. &
+        CITRES(ITEMH) == 'UV' .OR. CITRES(ITEMH) == 'PR'   .OR. &
+        CITRES(ITEMH) == 'DM' .OR. CITRES(ITEMT) == 'BIAS' .OR. &
+        CITRES(ITEMT) == 'SSSA') THEN
+     allocate(FL(NITRL*NJTRL*2))
+   ELSE
+     allocate(FL(NITRL*NJTRL*5))
+   END IF
 
-    IR1 = FSTLIR(XLAT,IUTRL,NITRL,NJTRL,NK,-1,'TRIAL',-1,-1,-1,'C','LA')
-    IR2 = FSTLIR(XLON,IUTRL,NITRL,NJTRL,NK,-1,'TRIAL',-1,-1,-1,'C','LO')
+   IR1 = FSTLIR(XLAT,IUTRL,NITRL,NJTRL,NK,-1,'TRIAL',-1,-1,-1,'C','LA')
+   IR2 = FSTLIR(XLON,IUTRL,NITRL,NJTRL,NK,-1,'TRIAL',-1,-1,-1,'C','LO')
 
-    IF (QOASFC .AND. QOBRGN) THEN
-      CALL RSFCRES(IRES,BCOORD,IUTRL,NUMREP,NREPTOT,QNOTRL, &
-                   ADATA,BFLAGS,OBSERR,DGRW,CITRES)
-    ELSE
-      CALL RESIDE(IRES,IOBS,IBIAS,BCOORD,LVRES,XLAT,XLON,FL,DGRW,ROER, &
-                  SOER,IUTRL,NPACK,NLRES,NITRL,NJTRL,NUMREP,NREPTOT,   &
-                  ADATA,BFLAGS,OBSERR,NLBAND,QNOTRL,LFCST,QBND,CITRES, &
-                  IKOD,IHMPS,X,Y,XIG1,XIG2,XIG3,XIG4,CGTPTRL,CGTYPX,XFAC,ROOTS,ISTAT)
-    END IF
-    IF (ISTAT == 0) THEN
-      call oafyl_closeAllFiles(IUTRL, ICOVM, INDERV, IOUTDER, ITEMP, IUOR, ICOVS)
-      call rti_abort('sfcoa_oafyl: ABORT')
-    END IF
-    IF(QNOTRL) THEN
-      call oafyl_closeAllFiles(IUTRL, ICOVM, INDERV, IOUTDER, ITEMP, IUOR, ICOVS)
-      call rti_abort('sfcoa_oafyl: ABORT: TRIAL FLD IS MISSING')
-    END IF
+   IF (QOASFC .AND. QOBRGN) THEN
+     CALL RSFCRES(IRES,BCOORD,IUTRL,NUMREP,NREPTOT,QNOTRL, &
+                  ADATA,BFLAGS,OBSERR,DGRW,CITRES)
+   ELSE
+     CALL RESIDE(IRES,IOBS,IBIAS,BCOORD,LVRES,XLAT,XLON,FL,DGRW,ROER, &
+                 SOER,IUTRL,NPACK,NLRES,NITRL,NJTRL,NUMREP,NREPTOT,   &
+                 ADATA,BFLAGS,OBSERR,NLBAND,QNOTRL,LFCST,QBND,CITRES, &
+                 IKOD,IHMPS,X,Y,XIG1,XIG2,XIG3,XIG4,CGTPTRL,CGTYPX,XFAC,ROOTS,ISTAT)
+   END IF
+   IF (ISTAT == 0) THEN
+     call oafyl_closeAllFiles(IUTRL, ICOVM, INDERV, IOUTDER, ITEMP, IUOR, ICOVS)
+     call rti_abort('sfcoa_oafyl: ABORT')
+   END IF
+   IF(QNOTRL) THEN
+     call oafyl_closeAllFiles(IUTRL, ICOVM, INDERV, IOUTDER, ITEMP, IUOR, ICOVS)
+     call rti_abort('sfcoa_oafyl: ABORT: TRIAL FLD IS MISSING')
+   END IF
 
-    WRITE(6,*)' **********************************************'
-    WRITE(6,*)' *                                            *'
-    WRITE(6,*)' *         FIN DE LA PARTIE CALCUL RESIDUS    *'
-    WRITE(6,*)' *                                            *'
-    WRITE(6,*)' **********************************************'
+   WRITE(6,*)' **********************************************'
+   WRITE(6,*)' *                                            *'
+   WRITE(6,*)' *         FIN DE LA PARTIE CALCUL RESIDUS    *'
+   WRITE(6,*)' *                                            *'
+   WRITE(6,*)' **********************************************'
 
-    INITOT = NREPTOT
+   INITOT = NREPTOT
 
-    WRITE(6,*)' **********************************************'
-    WRITE(6,*)' *                                            *'
-    WRITE(6,*)' *       DEBUT DE LA PARTIE SUPEROBS          *'
-    WRITE(6,*)' *                                            *'
-    WRITE(6,*)' **********************************************'
+   WRITE(6,*)' **********************************************'
+   WRITE(6,*)' *                                            *'
+   WRITE(6,*)' *       DEBUT DE LA PARTIE SUPEROBS          *'
+   WRITE(6,*)' *                                            *'
+   WRITE(6,*)' **********************************************'
 
-    ISTAT = -1
-    IF(QOAALT) THEN
-      CALL DOSUP(ITEMP,ISTAMP,IM15,CMOT3,IDLL,                &
-                 CSPUSD,IOBS,IRES,BCOORD,                     &
-                 LSTTYP,LSTREP,NUMREP,NREPTOT,IPOSIT,MAXPLAC, &
-                 NLRES,INITOT,9,19,IDA,IDB,LNMX,LVRES,        &
-                 QOAALT,QOASFC,CPOIALT,CITRES,QOBGLB,QOBRGN,ISTAT,DGRW)
-      IF(ISTAT==0) THEN
-        call oafyl_closeAllFiles(IUTRL, ICOVM, INDERV, IOUTDER, ITEMP, IUOR, ICOVS)
-        call rti_abort('sfcoa_oafyl: ABORT: PROBLEM WITH DOSUP')
-      END IF
+   ISTAT = -1
+   IF(QOAALT) THEN
+     CALL DOSUP(ITEMP,ISTAMP,IM15,CMOT3,IDLL,                &
+                CSPUSD,IOBS,IRES,BCOORD,                     &
+                LSTTYP,LSTREP,NUMREP,NREPTOT,IPOSIT,MAXPLAC, &
+                NLRES,INITOT,9,19,IDA,IDB,LNMX,LVRES,        &
+                QOAALT,QOASFC,CPOIALT,CITRES,QOBGLB,QOBRGN,ISTAT,DGRW)
+     IF(ISTAT==0) THEN
+       call oafyl_closeAllFiles(IUTRL, ICOVM, INDERV, IOUTDER, ITEMP, IUOR, ICOVS)
+       call rti_abort('sfcoa_oafyl: ABORT: PROBLEM WITH DOSUP')
+     END IF
 
-      CALL DOSUP(ITEMP,ISTAMP,IM15,CMOT3,IDLL,                &
-                 CSPUSD,IOBS,IRES,BCOORD,                     &
-                 LSTTYP,LSTREP,NUMREP,NREPTOT,IPOSIT,MAXPLAC, &
-                 NLRES,INITOT,5,6,IDA,IDB,LNMX,LVRES,         &
-                 QOAALT,QOASFC,CPOIALT,CITRES,QOBGLB,QOBRGN,ISTAT,DGRW)
-      IF(ISTAT==0) THEN
-        call oafyl_closeAllFiles(IUTRL, ICOVM, INDERV, IOUTDER, ITEMP, IUOR, ICOVS)
-        call rti_abort('sfcoa_oafyl: ABORT: PROBLEM WITH DOSUP')
-      END IF
-    END IF
+     CALL DOSUP(ITEMP,ISTAMP,IM15,CMOT3,IDLL,                &
+                CSPUSD,IOBS,IRES,BCOORD,                     &
+                LSTTYP,LSTREP,NUMREP,NREPTOT,IPOSIT,MAXPLAC, &
+                NLRES,INITOT,5,6,IDA,IDB,LNMX,LVRES,         &
+                QOAALT,QOASFC,CPOIALT,CITRES,QOBGLB,QOBRGN,ISTAT,DGRW)
+     IF(ISTAT==0) THEN
+       call oafyl_closeAllFiles(IUTRL, ICOVM, INDERV, IOUTDER, ITEMP, IUOR, ICOVS)
+       call rti_abort('sfcoa_oafyl: ABORT: PROBLEM WITH DOSUP')
+     END IF
+   END IF
 
-    IF (CITRES(ITEMT) == 'TM') THEN
-      CALL DOSUP(ITEMP,ISTAMP,IM15,CMOT3,IDLL,                &
-                 CSPUSD,IOBS,IRES,BCOORD,                     &
-                 LSTTYP,LSTREP,NUMREP,NREPTOT,IPOSIT,MAXPLAC, &
-                 NLRES,INITOT,12,13,IDA,IDB,LNMX,LVRES,       &
-                 QOAALT,QOASFC,CPOISFC,CITRES,QOBGLB,QOBRGN,ISTAT,DGRW)
-      IF (ISTAT == 0) THEN
-        call oafyl_closeAllFiles(IUTRL, ICOVM, INDERV, IOUTDER, ITEMP, IUOR, ICOVS)
-        call rti_abort('sfcoa_oafyl: ABORT: PROBLEM WITH DOSUP')
-      END IF
-      CALL DOSUP(ITEMP,ISTAMP,IM15,CMOT3,IDLL,                &
-                 CSPUSD,IOBS,IRES,BCOORD,                     &
-                 LSTTYP,LSTREP,NUMREP,NREPTOT,IPOSIT,MAXPLAC, &
-                 NLRES,INITOT,5,6,IDA,IDB,LNMX,LVRES,         &
-                 QOAALT,QOASFC,CPOISFC,CITRES,QOBGLB,QOBRGN,ISTAT,DGRW)
-      IF (ISTAT == 0) THEN
-        call oafyl_closeAllFiles(IUTRL, ICOVM, INDERV, IOUTDER, ITEMP, IUOR, ICOVS)
-        call rti_abort('sfcoa_oafyl: ABORT: PROBLEM WITH DOSUP')
-      END IF
-      CALL DOSUP(ITEMP,ISTAMP,IM15,CMOT3,IDLL,                &
-                 CSPUSD,IOBS,IRES,BCOORD,                     &
-                 LSTTYP,LSTREP,NUMREP,NREPTOT,IPOSIT,MAXPLAC, &
-                 NLRES,INITOT,8,19,IDA,IDB,LNMX,LVRES,        &
-                 QOAALT,QOASFC,CPOISFC,CITRES,QOBGLB,QOBRGN,ISTAT,DGRW)
-      IF (ISTAT == 0) THEN
-        call oafyl_closeAllFiles(IUTRL, ICOVM, INDERV, IOUTDER, ITEMP, IUOR, ICOVS)
-        call rti_abort('sfcoa_oafyl: ABORT: PROBLEM WITH DOSUP')
-      END IF
-    END IF
+   IF (CITRES(ITEMT) == 'TM') THEN
+     CALL DOSUP(ITEMP,ISTAMP,IM15,CMOT3,IDLL,                &
+                CSPUSD,IOBS,IRES,BCOORD,                     &
+                LSTTYP,LSTREP,NUMREP,NREPTOT,IPOSIT,MAXPLAC, &
+                NLRES,INITOT,12,13,IDA,IDB,LNMX,LVRES,       &
+                QOAALT,QOASFC,CPOISFC,CITRES,QOBGLB,QOBRGN,ISTAT,DGRW)
+     IF (ISTAT == 0) THEN
+       call oafyl_closeAllFiles(IUTRL, ICOVM, INDERV, IOUTDER, ITEMP, IUOR, ICOVS)
+       call rti_abort('sfcoa_oafyl: ABORT: PROBLEM WITH DOSUP')
+     END IF
+     CALL DOSUP(ITEMP,ISTAMP,IM15,CMOT3,IDLL,                &
+                CSPUSD,IOBS,IRES,BCOORD,                     &
+                LSTTYP,LSTREP,NUMREP,NREPTOT,IPOSIT,MAXPLAC, &
+                NLRES,INITOT,5,6,IDA,IDB,LNMX,LVRES,         &
+                QOAALT,QOASFC,CPOISFC,CITRES,QOBGLB,QOBRGN,ISTAT,DGRW)
+     IF (ISTAT == 0) THEN
+       call oafyl_closeAllFiles(IUTRL, ICOVM, INDERV, IOUTDER, ITEMP, IUOR, ICOVS)
+       call rti_abort('sfcoa_oafyl: ABORT: PROBLEM WITH DOSUP')
+     END IF
+     CALL DOSUP(ITEMP,ISTAMP,IM15,CMOT3,IDLL,                &
+                CSPUSD,IOBS,IRES,BCOORD,                     &
+                LSTTYP,LSTREP,NUMREP,NREPTOT,IPOSIT,MAXPLAC, &
+                NLRES,INITOT,8,19,IDA,IDB,LNMX,LVRES,        &
+                QOAALT,QOASFC,CPOISFC,CITRES,QOBGLB,QOBRGN,ISTAT,DGRW)
+     IF (ISTAT == 0) THEN
+       call oafyl_closeAllFiles(IUTRL, ICOVM, INDERV, IOUTDER, ITEMP, IUOR, ICOVS)
+       call rti_abort('sfcoa_oafyl: ABORT: PROBLEM WITH DOSUP')
+     END IF
+   END IF
 
-    WRITE(6,*)' **********************************************'
-    WRITE(6,*)' *                                            *'
-    WRITE(6,*)' *         FIN DE LA PARTIE SUPEROBS          *'
-    WRITE(6,*)' *                                            *'
-    WRITE(6,*)' **********************************************'
+   WRITE(6,*)' **********************************************'
+   WRITE(6,*)' *                                            *'
+   WRITE(6,*)' *         FIN DE LA PARTIE SUPEROBS          *'
+   WRITE(6,*)' *                                            *'
+   WRITE(6,*)' **********************************************'
 
-    CALL LINKOB(IOBS,IRES,IM15,BCOORD,                   &
-                NOEMAJ,LSTREP,LSTTYP,LVRES,NLRES,WIDTKM, &
-                CMOT3,NUMREP,IDLL,DGRW,D60KM,PI,PJ,NREPTOT)
+   CALL LINKOB(IOBS,IRES,IM15,BCOORD,                   &
+               NOEMAJ,LSTREP,LSTTYP,LVRES,NLRES,WIDTKM, &
+               CMOT3,NUMREP,IDLL,DGRW,D60KM,PI,PJ,NREPTOT)
 
-    !_____FAIRE LE LIEN ENTRE LE FICHIER PIVOT ET LE FICHIER DE SORTIE
-    CALL LINKBRP(IDA,LNMX,CMOT3,IDLL,NREPTOT,ITEMP,IOUTDER,ISTAT)
-    IF(ISTAT==0) THEN
-      CALL SENDMSG('OA','PROBLEME DANS LINKBRP ',2)
-      WRITE(6,*)' OAFYL - VA AFFECTER LE PROGRAMME OAREJ. '
-      WRITE(6,*)'         LES MARQUEURS DE REJET NE SERONT PAS '
-      WRITE(6,*)'         TOUS PRESENTS SUR LE FICHIER DE SORTIE '
-    END IF
+   !_____FAIRE LE LIEN ENTRE LE FICHIER PIVOT ET LE FICHIER DE SORTIE
+   CALL LINKBRP(IDA,LNMX,CMOT3,IDLL,NREPTOT,ITEMP,IOUTDER,ISTAT)
+   IF(ISTAT==0) THEN
+     CALL SENDMSG('OA','PROBLEME DANS LINKBRP ',2)
+     WRITE(6,*)' OAFYL - VA AFFECTER LE PROGRAMME OAREJ. '
+     WRITE(6,*)'         LES MARQUEURS DE REJET NE SERONT PAS '
+     WRITE(6,*)'         TOUS PRESENTS SUR LE FICHIER DE SORTIE '
+   END IF
 
-    !_____WRITE MAJOR GRID (P.S.)
-    ISMAJ = 2
-    CALL WRITDA(IUOR,NOEMAJ,NSMAJ,ISMAJ)
-    CALL CHECDA(IUOR)
+   !_____WRITE MAJOR GRID (P.S.)
+   ISMAJ = 2
+   CALL WRITDA(IUOR,NOEMAJ,NSMAJ,ISMAJ)
+   CALL CHECDA(IUOR)
 
-    !_____WRITE MINOR GRID (GAUSSIAN)
-    ISMIN = 2 + NSMAJ
-    NSMIN = (N1MIN*N2MIN*3*3 + NWSECT -1)/NWSECT
-    CALL WRITDA(IUOR,NOEMIN,NSMIN,ISMIN)
-    CALL CHECDA(IUOR)
+   !_____WRITE MINOR GRID (GAUSSIAN)
+   ISMIN = 2 + NSMAJ
+   NSMIN = (N1MIN*N2MIN*3*3 + NWSECT -1)/NWSECT
+   CALL WRITDA(IUOR,NOEMIN,NSMIN,ISMIN)
+   CALL CHECDA(IUOR)
 
-    !_____WRITE STATION COORDINATES
-    ISCOO = ISMIN + NSMIN
-    NSCOO = MAX(1, (NREPTOT*3*5 + NWSECT - 1)/NWSECT )
-    CALL WRITDA(IUOR,BCOORD,NSCOO,ISCOO)
-    CALL CHECDA(IUOR)
+   !_____WRITE STATION COORDINATES
+   ISCOO = ISMIN + NSMIN
+   NSCOO = MAX(1, (NREPTOT*3*5 + NWSECT - 1)/NWSECT )
+   CALL WRITDA(IUOR,BCOORD,NSCOO,ISCOO)
+   CALL CHECDA(IUOR)
 
-    !_____WRITE OBSERVATIONS
-    ISOBS = ISCOO + NSCOO
-    NWBOBS = (IPOSIT - 1) * 12
-    NSOBS = (NWBOBS + NWSECT - 1)/NWSECT
+   !_____WRITE OBSERVATIONS
+   ISOBS = ISCOO + NSCOO
+   NWBOBS = (IPOSIT - 1) * 12
+   NSOBS = (NWBOBS + NWSECT - 1)/NWSECT
 
-    !_____WRITE OBSERVATIONS
-    CALL WRITDA(IUOR,IOBS,NSOBS,ISOBS)
-    CALL CHECDA(IUOR)
+   !_____WRITE OBSERVATIONS
+   CALL WRITDA(IUOR,IOBS,NSOBS,ISOBS)
+   CALL CHECDA(IUOR)
 
-    !_____WRITE RESIDUALS
-    ISRES = ISOBS + NSOBS
-    NSRES = NSOBS
-    CALL WRITDA(IUOR,IRES,NSRES,ISRES)
-    CALL CHECDA(IUOR)
+   !_____WRITE RESIDUALS
+   ISRES = ISOBS + NSOBS
+   NSRES = NSOBS
+   CALL WRITDA(IUOR,IRES,NSRES,ISRES)
+   CALL CHECDA(IUOR)
 
-    !_____INITIALIZE IOBS TO ZERO
-    DO I=1,NWBOBS
-      IOBS(I) = 0
-    end DO
+   !_____INITIALIZE IOBS TO ZERO
+   DO I=1,NWBOBS
+     IOBS(I) = 0
+   end DO
 
-    !_____RESERVE SECTORS FOR OACHK
-    ISCHK = ISRES + NSRES
-    NSCHK = NSOBS
+   !_____RESERVE SECTORS FOR OACHK
+   ISCHK = ISRES + NSRES
+   NSCHK = NSOBS
 
-    CALL WRITDA(IUOR,IOBS,NSCHK,ISCHK)
-    CALL CHECDA(IUOR)
+   CALL WRITDA(IUOR,IOBS,NSCHK,ISCHK)
+   CALL CHECDA(IUOR)
 
-    !_____RESERVE SECTORS FOR OAVER
-    ISVER = ISCHK + NSCHK
-    NSVER = NSOBS
+   !_____RESERVE SECTORS FOR OAVER
+   ISVER = ISCHK + NSCHK
+   NSVER = NSOBS
 
-    CALL WRITDA(IUOR,IOBS,NSVER,ISVER)
-    CALL CHECDA(IUOR)
+   CALL WRITDA(IUOR,IOBS,NSVER,ISVER)
+   CALL CHECDA(IUOR)
 
-    !_____INTERPOLER LES FACTEURS D AMPLIFICATION DES ERREURS DE
-    !     PREVISION AUX STATIONS
-    NSEMOD = MAX(1, (NREPTOT*2 + NWSECT -1)/NWSECT )
-    ISEMOD = ISVER + NSVER
+   !_____INTERPOLER LES FACTEURS D AMPLIFICATION DES ERREURS DE
+   !     PREVISION AUX STATIONS
+   NSEMOD = MAX(1, (NREPTOT*2 + NWSECT -1)/NWSECT )
+   ISEMOD = ISVER + NSVER
 
-    allocate(EMOD(NSEMOD*NWSECT))
-    allocate(IEMOD(NSEMOD*NWSECT))
+   allocate(EMOD(NSEMOD*NWSECT))
+   allocate(IEMOD(NSEMOD*NWSECT))
 
-    !_____INITIALISER LES FACTEURS A 1
-    EMOD(:) = 1.0
+   !_____INITIALISER LES FACTEURS A 1
+   EMOD(:) = 1.0
 
-    NOEMIN(1)  = 99999
-    NOEMIN(2)  = 99999
-    NOEMIN(3)  = 99999
+   NOEMIN(1)  = 99999
+   NOEMIN(2)  = 99999
+   NOEMIN(3)  = 99999
 
-    !_____BOUCLE SUR LE NOMBRE DE FACTEURS (2)
-    factorLoop: DO N=1,2
-      J = 1 + (N-1) * NREPTOT
-      IF (QOASFC .AND. QOBRGN) THEN
-        CALL FACREG(EMOD(J),BCOORD,NREPTOT,CNMEMOD(N),IUTRL)
-      ELSE
-        IREC = FSTINF(IUTRL,NIX,NJX,NKX,-1,' ',-1,-1,-1,' ',CNMEMOD(N))
-        IF (IREC < 0) THEN     ! FACTEUR ABSENT
-          WRITE(6,630) CNMEMOD(N)
-          WRITE(6,640) CNMEMOD(N)
-          cycle factorLoop
-        END IF
+   !_____BOUCLE SUR LE NOMBRE DE FACTEURS (2)
+   factorLoop: DO N=1,2
+     J = 1 + (N-1) * NREPTOT
+     IF (QOASFC .AND. QOBRGN) THEN
+       CALL FACREG(EMOD(J),BCOORD,NREPTOT,CNMEMOD(N),IUTRL)
+     ELSE
+       IREC = FSTINF(IUTRL,NIX,NJX,NKX,-1,' ',-1,-1,-1,' ',CNMEMOD(N))
+       IF (IREC < 0) THEN     ! FACTEUR ABSENT
+         WRITE(6,630) CNMEMOD(N)
+         WRITE(6,640) CNMEMOD(N)
+         cycle factorLoop
+       END IF
 
-        IER = FSTPRM(IREC,IDATX,IDEETX,NPASX,NIX,NJX,NKX,NBITX,DTYP, &
-                     IP1X,IP2X,IP3X,CTPVARX,CNOMX,CETIKX,CGRTYPX,    &
-                     IG1X,IG2X,IG3X,IG4X,SWA,LNG,DLTF,UBC,EXT1,EXT2, &
-                     EXT3)
-        IF ( CGRTMIN/=CGRTYPX .OR. IG1MIN/=IG1X .OR. IG2MIN/=IG2X .OR. &
-              IG3MIN/=IG3X    .OR. IG4MIN/=IG4X ) THEN
-          WRITE(6,650) CGRTYPX,CNMEMOD(N),CGRTMIN,IG1X,IG1MIN
-          WRITE(6,640) CNMEMOD(N)
-          cycle factorLoop
-        ELSE     ! COMPATIBLE
-          WRITE(6,660) CNMEMOD(N)
-          allocate(FACP(NIX*NJX*NKX))
-          IREC = FSTLIR(FACP,IUTRL,NIX,NJX,NKX,IDATX,CETIKX, &
-                        IP1X,IP2X,IP3X,CTPVARX,CNOMX)
-          CALL INTEMOD(EMOD(J),NREPTOT,FACP,NIX,NJX,NOEMIN,BCOORD, &
-                       CGRTYPX,IG1X,IG2X,IG3X,IG4X,IUTRL)
-          IF (ISTAT == 0) THEN
-            CSTATUS = 'ABORT'
-            cycle factorLoop
-          END IF
-          deallocate(FACP)
-        END IF
-      END IF
-    end DO factorLoop
+       IER = FSTPRM(IREC,IDATX,IDEETX,NPASX,NIX,NJX,NKX,NBITX,DTYP, &
+                    IP1X,IP2X,IP3X,CTPVARX,CNOMX,CETIKX,CGRTYPX,    &
+                    IG1X,IG2X,IG3X,IG4X,SWA,LNG,DLTF,UBC,EXT1,EXT2, &
+                    EXT3)
+       IF ( CGRTMIN/=CGRTYPX .OR. IG1MIN/=IG1X .OR. IG2MIN/=IG2X .OR. &
+            IG3MIN/=IG3X    .OR. IG4MIN/=IG4X ) THEN
+         WRITE(6,650) CGRTYPX,CNMEMOD(N),CGRTMIN,IG1X,IG1MIN
+         WRITE(6,640) CNMEMOD(N)
+         cycle factorLoop
+       ELSE     ! COMPATIBLE
+         WRITE(6,660) CNMEMOD(N)
+         allocate(FACP(NIX*NJX*NKX))
+         IREC = FSTLIR(FACP,IUTRL,NIX,NJX,NKX,IDATX,CETIKX, &
+                       IP1X,IP2X,IP3X,CTPVARX,CNOMX)
+         CALL INTEMOD(EMOD(J),NREPTOT,FACP,NIX,NJX,NOEMIN,BCOORD, &
+                      CGRTYPX,IG1X,IG2X,IG3X,IG4X,IUTRL)
+         IF (ISTAT == 0) THEN
+           CSTATUS = 'ABORT'
+           cycle factorLoop
+         END IF
+         deallocate(FACP)
+       END IF
+     END IF
+   end DO factorLoop
 
-    !_____ECRIRE LE FACTEUR D AMPLIFICATION SUR LE FICHIER
-    IEMOD = TRANSFER(EMOD, IEMOD)
-    CALL WRITDA(IUOR,IEMOD,NSEMOD,ISEMOD)
-    CALL CHECDA(IUOR)
+   !_____ECRIRE LE FACTEUR D AMPLIFICATION SUR LE FICHIER
+   IEMOD = TRANSFER(EMOD, IEMOD)
+   CALL WRITDA(IUOR,IEMOD,NSEMOD,ISEMOD)
+   CALL CHECDA(IUOR)
 
-    !_____RE-WRITE LABEL
-    CALL WRITLBL(IUOR,CETIKET,CGRTMIN,CITANL,ITANL,NITANL,CITRES,ITRES,NITRES,  &
-                 DGRW,ICUTOFF,ISTAMP,ISMAJ,NSMAJ,ISMIN,NSMIN,ISCOO,NSCOO,       &
-                 ISOBS,NSOBS,ISRES,NSRES,ISCHK,NSCHK,ISVER,NSVER,ISEMOD,NSEMOD, &
-                 LVANL,NFHRS,NREPTOT,LVRES,NLRES,IG1MIN,IG2MIN,IG3MIN,IG4MIN)
+   !_____RE-WRITE LABEL
+   CALL WRITLBL(IUOR,CETIKET,CGRTMIN,CITANL,ITANL,NITANL,CITRES,ITRES,NITRES,  &
+                DGRW,ICUTOFF,ISTAMP,ISMAJ,NSMAJ,ISMIN,NSMIN,ISCOO,NSCOO,       &
+                ISOBS,NSOBS,ISRES,NSRES,ISCHK,NSCHK,ISVER,NSVER,ISEMOD,NSEMOD, &
+                LVANL,NFHRS,NREPTOT,LVRES,NLRES,IG1MIN,IG2MIN,IG3MIN,IG4MIN)
 
-    !******************************************************************
-    !_____END OF JOB, CLOSE ALL FILES
-    call oafyl_closeAllFiles(IUTRL, ICOVM, INDERV, IOUTDER, ITEMP, IUOR, ICOVS)
+   !******************************************************************
+   !_____END OF JOB, CLOSE ALL FILES
+   call oafyl_closeAllFiles(IUTRL, ICOVM, INDERV, IOUTDER, ITEMP, IUOR, ICOVS)
 
 601 FORMAT(1X,'DERIVATE DATE STAMP = ',I10,5X,'RUN STAMP = ',I10)
 610 FORMAT('1BEGIN OBJECTIVE ANALYSIS USING DATA VALID AT ',5A4,   &
@@ -9003,4501 +8998,4500 @@ contains
            ' AS TYPE ',A1,' EXPECTED. IG1=',I6,' INSTEAD OF ',I6)
 660 FORMAT(' FACTEUR D AMPLIFICATION ',A4,' LU DU FICHIER')
 
-  contains
+ contains
 
-    subroutine oafyl_closeAllFiles(IUTRL, ICOVM, INDERV, IOUTDER, ITEMP, IUOR, ICOVS)
-    !
-    !:Purpose: Close all files opened by 'sfcoa_oafyl'
-    !
-    implicit none
+   subroutine oafyl_closeAllFiles(IUTRL, ICOVM, INDERV, IOUTDER, ITEMP, IUOR, ICOVS)
+     !
+     !:Purpose: Close all files opened by 'sfcoa_oafyl'
+     !
+     implicit none
 
-    !Arguments:
-    integer, intent(in) :: IUTRL
-    integer, intent(in) :: ICOVM
-    integer, intent(in) :: INDERV
-    integer, intent(in) :: IOUTDER
-    integer, intent(in) :: ITEMP
-    integer, intent(in) :: IUOR
-    integer, intent(in) :: ICOVS
+     !Arguments:
+     integer, intent(in) :: IUTRL
+     integer, intent(in) :: ICOVM
+     integer, intent(in) :: INDERV
+     integer, intent(in) :: IOUTDER
+     integer, intent(in) :: ITEMP
+     integer, intent(in) :: IUOR
+     integer, intent(in) :: ICOVS
 
-    !Locals:
-    integer :: ier
+     !Locals:
+     integer :: ier
 
-    IER = FSTFRM(IUTRL)
-    IER = FSTFRM(ICOVM)
+     IER = FSTFRM(IUTRL)
+     IER = FSTFRM(ICOVM)
 
-    IER = MRFCLS(INDERV)
-    IER = MRFCLS(IOUTDER)
-    IER = MRFCLS(ITEMP)
+     IER = MRFCLS(INDERV)
+     IER = MRFCLS(IOUTDER)
+     IER = MRFCLS(ITEMP)
 
-    CALL CLOSDA(IUOR)
+     CALL CLOSDA(IUOR)
 
-    CLOSE(ICOVS)
+     CLOSE(ICOVS)
 
-    end subroutine oafyl_closeAllFiles
+   end subroutine oafyl_closeAllFiles
 
-  end subroutine sfcoa_oafyl
+ end subroutine sfcoa_oafyl
 
+ !--------------------------------------------------------------------------
+ ! writlbl (private)
+ !--------------------------------------------------------------------------
+ subroutine writlbl(IUOR,CETIKET,CGRTMIN,CITANL,ITANL,NITANL,CITRES,ITRES,NITRES,  &
+                    DGRW,ICUTOFF,ISTAMP,ISMAJ,NSMAJ,ISMIN,NSMIN,ISCOO,NSCOO,ISOBS,NSOBS, &
+                    ISRES,NSRES,ISCHK,NSCHK,ISVER,NSVER,ISEMOD,NSEMOD, &
+                    LVANL,NFHRS,NREPTOT,LVRES,NLRES,IG1MIN,IG2MIN,IG3MIN,IG4MIN)
+   !
+   !:Purpose: Group all this information passed as argument into a
+   !          single blob to write to a file.
+   !
+   !AUTEUR   - C. THIBEAULT  AVR 91
+   !
+   implicit none
 
-  !--------------------------------------------------------------------------
-  ! writlbl (private)
-  !--------------------------------------------------------------------------
-  subroutine writlbl(IUOR,CETIKET,CGRTMIN,CITANL,ITANL,NITANL,CITRES,ITRES,NITRES,  &
-                     DGRW,ICUTOFF,ISTAMP,ISMAJ,NSMAJ,ISMIN,NSMIN,ISCOO,NSCOO,ISOBS,NSOBS, &
-                     ISRES,NSRES,ISCHK,NSCHK,ISVER,NSVER,ISEMOD,NSEMOD, &
-                     LVANL,NFHRS,NREPTOT,LVRES,NLRES,IG1MIN,IG2MIN,IG3MIN,IG4MIN)
-    !
-    !:Purpose: Group all this information passed as argument into a
-    !          single blob to write to a file.
-    !
-    !AUTEUR   - C. THIBEAULT  AVR 91
-    !
-    implicit none
+   !Arguments:
+   integer, intent(in) :: IUOR ! NO. D'UNITE FICHIER OBS/RES
+   character(len=12), intent(in) :: CETIKET
+   character(len=1), intent(in) :: CGRTMIN
+   character(len=4), intent(in) :: CITANL(sfcoa_ITEMS)
+   character(len=4), intent(in) :: CITRES(sfcoa_ITEMS)
+   integer, intent(out) :: ITANL(sfcoa_ITEMS)
+   integer, intent(out) :: ITRES(sfcoa_ITEMS)
+   integer, intent(in) :: NITANL
+   integer, intent(in) :: NITRES
+   real,    intent(in) :: DGRW
+   integer, intent(in) :: ICUTOFF
+   integer, intent(in) :: ISTAMP
+   integer, intent(in) :: ISMAJ
+   integer, intent(in) :: NSMAJ
+   integer, intent(in) :: ISMIN
+   integer, intent(in) :: NSMIN
+   integer, intent(in) :: ISCOO
+   integer, intent(in) :: NSCOO
+   integer, intent(in) :: ISOBS
+   integer, intent(in) :: NSOBS
+   integer, intent(in) :: ISRES
+   integer, intent(in) :: NSRES
+   integer, intent(in) :: ISCHK
+   integer, intent(in) :: NSCHK
+   integer, intent(in) :: ISVER
+   integer, intent(in) :: NSVER
+   integer, intent(in) :: ISEMOD
+   integer, intent(in) :: NSEMOD
+   integer, intent(in) :: LVANL(MAXLEV)
+   integer, intent(in) :: NFHRS
+   integer, intent(in) :: NREPTOT
+   integer, intent(in) :: LVRES(MAXLEV)
+   integer, intent(in) :: NLRES
+   integer, intent(in) :: IG1MIN
+   integer, intent(in) :: IG2MIN
+   integer, intent(in) :: IG3MIN
+   integer, intent(in) :: IG4MIN
 
-    !Arguments:
-    integer, intent(in) :: IUOR ! NO. D'UNITE FICHIER OBS/RES
-    character(len=12), intent(in) :: CETIKET
-    character(len=1), intent(in) :: CGRTMIN
-    character(len=4), intent(in) :: CITANL(sfcoa_ITEMS)
-    character(len=4), intent(in) :: CITRES(sfcoa_ITEMS)
-    integer, intent(out) :: ITANL(sfcoa_ITEMS)
-    integer, intent(out) :: ITRES(sfcoa_ITEMS)
-    integer, intent(in) :: NITANL
-    integer, intent(in) :: NITRES
-    real,    intent(in) :: DGRW
-    integer, intent(in) :: ICUTOFF
-    integer, intent(in) :: ISTAMP
-    integer, intent(in) :: ISMAJ
-    integer, intent(in) :: NSMAJ
-    integer, intent(in) :: ISMIN
-    integer, intent(in) :: NSMIN
-    integer, intent(in) :: ISCOO
-    integer, intent(in) :: NSCOO
-    integer, intent(in) :: ISOBS
-    integer, intent(in) :: NSOBS
-    integer, intent(in) :: ISRES
-    integer, intent(in) :: NSRES
-    integer, intent(in) :: ISCHK
-    integer, intent(in) :: NSCHK
-    integer, intent(in) :: ISVER
-    integer, intent(in) :: NSVER
-    integer, intent(in) :: ISEMOD
-    integer, intent(in) :: NSEMOD
-    integer, intent(in) :: LVANL(MAXLEV)
-    integer, intent(in) :: NFHRS
-    integer, intent(in) :: NREPTOT
-    integer, intent(in) :: LVRES(MAXLEV)
-    integer, intent(in) :: NLRES
-    integer, intent(in) :: IG1MIN
-    integer, intent(in) :: IG2MIN
-    integer, intent(in) :: IG3MIN
-    integer, intent(in) :: IG4MIN
+   !Locals:
+   type(OALABEL_struct) :: oalabel
+   integer :: IT, ETIKET(3), GRTMIN, label(labelSize)
 
-    !Locals:
-    type(OALABEL_struct) :: oalabel
-    integer :: IT, ETIKET(3), GRTMIN, label(labelSize)
+   !_____ECRIRE LE LABEL
 
-    !_____ECRIRE LE LABEL
+   READ(CETIKET,'(A4,A4,A4)') ETIKET(1),ETIKET(2),ETIKET(3)
+   READ(CGRTMIN,'(A1)') GRTMIN
 
-    READ(CETIKET,'(A4,A4,A4)') ETIKET(1),ETIKET(2),ETIKET(3)
-    READ(CGRTMIN,'(A1)') GRTMIN
+   DO IT=1,NITANL
+     READ(CITANL(IT),'(A4)') ITANL(IT)
+   end DO
 
-    DO IT=1,NITANL
-      READ(CITANL(IT),'(A4)') ITANL(IT)
-    end DO
+   DO IT=1,NITRES
+     READ(CITRES(IT),'(A4)') ITRES(IT)
+   end DO
 
-    DO IT=1,NITRES
-      READ(CITRES(IT),'(A4)') ITRES(IT)
-    end DO
+   oaLabel%CMKM      = CMKM
+   oaLabel%DGRW      = DGRW
+   oaLabel%D60       = D60
+   oaLabel%D60KM     = D60KM
+   oaLabel%ICUTOFF   = ICUTOFF
+   oaLabel%ISTAMP    = ISTAMP
+   oaLabel%PI        = PI
+   oaLabel%PJ        = PJ
+   oaLabel%RE2KM     = RE2KM
 
-    oaLabel%CMKM      = CMKM
-    oaLabel%DGRW      = DGRW
-    oaLabel%D60       = D60
-    oaLabel%D60KM     = D60KM
-    oaLabel%ICUTOFF   = ICUTOFF
-    oaLabel%ISTAMP    = ISTAMP
-    oaLabel%PI        = PI
-    oaLabel%PJ        = PJ
-    oaLabel%RE2KM     = RE2KM
+   oaLabel%ISMAJ     = ISMAJ
+   oaLabel%NSMAJ     = NSMAJ
+   oaLabel%ISMIN     = ISMIN
+   oaLabel%NSMIN     = NSMIN
+   oaLabel%ISCOO     = ISCOO
+   oaLabel%NSCOO     = NSCOO
+   oaLabel%ISOBS     = ISOBS
+   oaLabel%NSOBS     = NSOBS
+   oaLabel%ISRES     = ISRES
+   oaLabel%NSRES     = NSRES
+   oaLabel%ISCHK     = ISCHK
+   oaLabel%NSCHK     = NSCHK
+   oaLabel%ISVER     = ISVER
+   oaLabel%NSVER     = NSVER
+   oaLabel%ISEMOD    = ISEMOD
+   oaLabel%NSEMOD    = NSEMOD
 
-    oaLabel%ISMAJ     = ISMAJ
-    oaLabel%NSMAJ     = NSMAJ
-    oaLabel%ISMIN     = ISMIN
-    oaLabel%NSMIN     = NSMIN
-    oaLabel%ISCOO     = ISCOO
-    oaLabel%NSCOO     = NSCOO
-    oaLabel%ISOBS     = ISOBS
-    oaLabel%NSOBS     = NSOBS
-    oaLabel%ISRES     = ISRES
-    oaLabel%NSRES     = NSRES
-    oaLabel%ISCHK     = ISCHK
-    oaLabel%NSCHK     = NSCHK
-    oaLabel%ISVER     = ISVER
-    oaLabel%NSVER     = NSVER
-    oaLabel%ISEMOD    = ISEMOD
-    oaLabel%NSEMOD    = NSEMOD
+   oaLabel%LIMLVHU   = LIMLVHU
+   oaLabel%LVANL(:)  = LVANL(:)
+   oaLabel%NLANL     = NLANL
+   oaLabel%NFHRS     = NFHRS
 
-    oaLabel%LIMLVHU   = LIMLVHU
-    oaLabel%LVANL(:)  = LVANL(:)
-    oaLabel%NLANL     = NLANL
-    oaLabel%NFHRS     = NFHRS
+   oaLabel%NREPTOT   = NREPTOT
+   oaLabel%ETIKET(:) = ETIKET(:)
 
-    oaLabel%NREPTOT   = NREPTOT
-    oaLabel%ETIKET(:) = ETIKET(:)
+   oaLabel%LVRES(:)  = LVRES(:)
+   oaLabel%NLRES     = NLRES
 
-    oaLabel%LVRES(:)  = LVRES(:)
-    oaLabel%NLRES     = NLRES
+   oaLabel%ITRES(:)  = ITRES(:)
+   oaLabel%NITRES    = NITRES
 
-    oaLabel%ITRES(:)  = ITRES(:)
-    oaLabel%NITRES    = NITRES
+   oaLabel%ITANL(:)  = ITANL(:)
+   oaLabel%NITANL    = NITANL
 
-    oaLabel%ITANL(:)  = ITANL(:)
-    oaLabel%NITANL    = NITANL
+   oaLabel%N1MIN     = N1MIN
+   oaLabel%N2MIN     = N2MIN
+   oaLabel%GRTMIN    = GRTMIN
+   oaLabel%IG1MIN    = IG1MIN
+   oaLabel%IG2MIN    = IG2MIN
+   oaLabel%IG3MIN    = IG3MIN
+   oaLabel%IG4MIN    = IG4MIN
 
-    oaLabel%N1MIN     = N1MIN
-    oaLabel%N2MIN     = N2MIN
-    oaLabel%GRTMIN    = GRTMIN
-    oaLabel%IG1MIN    = IG1MIN
-    oaLabel%IG2MIN    = IG2MIN
-    oaLabel%IG3MIN    = IG3MIN
-    oaLabel%IG4MIN    = IG4MIN
+   label(:) = 0
+   label = TRANSFER(oaLabel, label)
 
-    label(:) = 0
-    label = TRANSFER(oaLabel, label)
+   CALL WRITDA(IUOR,LABEL,1,1)
+   CALL CHECDA(IUOR)
 
-    CALL WRITDA(IUOR,LABEL,1,1)
-    CALL CHECDA(IUOR)
-
-    WRITE(6,600) CETIKET,CGRTMIN
-    WRITE(6,601) (CITANL(IT),IT=1,NITANL)
-    WRITE(6,602) (CITRES(IT),IT=1,NITRES)
+   WRITE(6,600) CETIKET,CGRTMIN
+   WRITE(6,601) (CITANL(IT),IT=1,NITANL)
+   WRITE(6,602) (CITRES(IT),IT=1,NITRES)
 
 600 FORMAT(1X,'CETIKET ',A12,2X,'CGRTMIN ',A1)
 601 FORMAT(1X,'CITANL ',5(A4,1X))
 602 FORMAT(1X,'CITRES ',5(A4,1X))
 
-  end subroutine writlbl
-
-  !--------------------------------------------------------------------------
-  ! oagrid (private)
-  !--------------------------------------------------------------------------
-  subroutine oagrid(NOEMAJ,NOEMIN,XLAT,XLON,NA,NMAJ,D60,D60KM,DGRW,PI,PJ)
-    !
-    !:Purpose:
-    !
-    !AUTEUR   - M. VALIN ET C. THIBEAULT  OCT 84
-    !
-    !REVISION 001 - C. THIBEAULT  AVR 91
-    !               CONVERSION UNIX
-    !
-    implicit none
-
-    !Arguments:
-    INTEGER, intent(in)  :: NA ! DIMENSION DE LA GRILLE MINEURE
-    INTEGER, intent(in)  :: NMAJ ! DIMENSION DE LA GRILLE MAJEURE
-    INTEGER, intent(out) :: NOEMAJ(NMAJ,NMAJ,3,3) ! GRILLE MAJEURE (P.S. NORD)
-    INTEGER, intent(out) :: NOEMIN(3,3,NA) ! GRILLE MINEURE
-    REAL,    intent(in)  :: D60 ! DISTANCE EN METRES ENTRE LES POINTS DE LA GRILLE MAJEURE A 60 DEGRES DE LATITUDE
-    REAL,    intent(in)  :: D60KM ! DISTANCE EN KILOMETRES ENTRE LES POINTS DE LA GRILLE A 60 DEGRES DE LATITUDE
-    REAL,    intent(in)  :: DGRW ! ANGLE ENTRE L'AXE X ET LE MERIDIEN DE GREENWICH
-    REAL,    intent(in)  :: PI ! COORDONNEES DU POLE DANS LA GRILLE MAJEURE
-    REAL,    intent(in)  :: PJ ! COORDONNEES DU POLE DANS LA GRILLE MAJEURE
-    REAL,    intent(in)  :: XLAT(NA) ! LATITUDES DE LA GRILLE MINEURE
-    REAL,    intent(in)  :: XLON(NA) ! LONGITUDES DE LA GRILLE MINEURE
-
-    !--------------------------------------------------------------------
-    ! BITS LAYOUT OF (NOEMAJ(1,1,N),N=1,3)
-    ! BIT 0 IS ON THE RIGHT OF THE WORD
-    !
-    ! NOEMAJ(1,1,1)   00-15     0
-    !                 16-39     LONGITUDE * 10000.
-    !                 40-63     (LATITUDE+90.) * 10000.
-    !
-    ! NOEMAJ(1,1,2)   00-15     LNKN2
-    !                 16-31     LNKN1
-    !                    32     FLAG
-    !                    33     FLAG
-    !                 34-43     0
-    !                 44-63     X COORD * 10. + 500000.
-    !
-    ! NOEMAJ(1,1,3)   00-15     LNKS2
-    !                 16-31     LNKS1
-    !                    32     FLAG
-    !                    33     FLAG
-    !                 34-43     0
-    !                 44-63     Y COORD * 10. + 500000.
-    !
-    ! NOEMAJ(1,1,1)   (LATITUDE+90.) * 10000.
-    ! NOEMAJ(1,1,2)   LONGITUDE * 10000.
-    ! NOEMAJ(1,1,3)   LNKN2
-    ! NOEMAJ(1,1,4)   LNKN1
-    ! NOEMAJ(1,1,5)   X COORD * 10. + 500000.
-    !
-    ! NOEMAJ(1,1,6)   LNKS2
-    ! NOEMAJ(1,1,7)   LNKS1
-    ! NOEMAJ(1,1,8)   Y COORD * 10. + 500000.
-    ! NOEMAJ(1,1,9)   FLAG FOR X AND Y (BITS 0,1,2,3)
-    !
-    !
-    ! NOEMAJ(1,1,1,1)   (LATITUDE+90.) * 10000.
-    ! NOEMAJ(1,1,1,2)   LONGITUDE * 10000.
-    ! NOEMAJ(1,1,1,3)   FLAG FOR X AND Y (BITS 0,1,2,3)
-    !
-    ! NOEMAJ(1,1,2,1)   LNKN2  (link to minor node, northern hem.)
-    ! NOEMAJ(1,1,2,2)   LNKN1  (link to observation, nrn. hem.)
-    ! NOEMAJ(1,1,2,3)   X COORD * 10. + 500000.
-    !
-    ! NOEMAJ(1,1,3,1)   LNKS2  (link to minor node, southern hem.)
-    ! NOEMAJ(1,1,3,2)   LNKS1  (link to observation, srn. hem.)
-    ! NOEMAJ(1,1,3,3)   Y COORD * 10. + 500000.
-    !
-    !  IN NEW WORD NOEMAJ(1,1,1,3), BIT PATTERN IS
-    !
-    !                 N. HEM.
-    !   BIT 0 <-  NOEMAJ(1,1,2) BIT 32
-    !   BIT 1 <-  NOEMAJ(1,1,2) BIT 33
-    !                 S. HEM.
-    !   BIT 2 <-  NOEMAJ(1,1,3) BIT 32
-    !   BIT 3 <-  NOEMAJ(1,1,3) BIT 33
-    !
-
-    !Locals:
-    INTEGER I,J,K0,K1
-    REAL    DLAT,DLON,X,Y
-
-    IF (NMAJ > 99) WRITE(6,*)' OAGRID-NMAJ > 99 ',NMAJ
-
-    DO J=1,NMAJ
-      DO I=1,NMAJ
-        NOEMAJ(I,J,1,3) = 0
-        NOEMAJ(I,J,2,1) = 0
-        NOEMAJ(I,J,2,2) = 0
-        NOEMAJ(I,J,3,1) = 0
-        NOEMAJ(I,J,3,2) = 0
-      end DO
-    end DO
-
-    DO J=1,NMAJ
-      Y = real(J) - PJ + .5
-      DO I=1,NMAJ
-        X = real(I) - PI + .5
-        CALL LLFXY(DLAT,DLON,X,Y,D60,DGRW,1)
-        IF(DLON<0.) DLON = DLON + 360.
-        K0 = NINT(10000.*(90. + DLAT))
-        K1 = NINT(10000.*DLON)
-        NOEMAJ(I,J,1,1) = K0
-        NOEMAJ(I,J,1,2) = K1
-        K0 = NINT(X * D60KM * 10. + 500000.)
-        K1 = NINT(Y * D60KM * 10. + 500000.)
-        NOEMAJ(I,J,2,3) = K0
-        NOEMAJ(I,J,3,3) = K1
-      end DO
-    end DO
-
-    CALL GRILMIN(NOEMAJ,NOEMIN,XLAT,XLON,NA,NMAJ,DGRW,D60KM,PI,PJ)
-
-  end subroutine oagrid
-
-  !--------------------------------------------------------------------------
-  ! grilmin (private)
-  !--------------------------------------------------------------------------
-  subroutine grilmin(NOEMAJ,NOEMIN,XLAT,XLON,NA,NMAJ,DGRW,D60KM,PI,PJ)
-    !
-    !:Purpose:
-    !
-    !AUTEUR   - M. VALIN ET C. THIBEAULT  OCT 84
-    !
-    !REVISION 001 - C CHARETTE  FEV 88
-    !               CHANGER APPEL A XYFLL POUR L'HEMISPHERE SUD
-    !
-    !REVISION 002 - C. THIBEAULT  AVR 91
-    !               CONVERSION UNIX
-    !
-    implicit none
-
-    !Arguments:
-    INTEGER, intent(in)  :: NA ! DIMENSION DE LA GRILLE MINEURE
-    INTEGER, intent(in)  :: NMAJ ! DIMENSION DE LA GRILLE MAJEURE
-    INTEGER, intent(inout) :: NOEMAJ(NMAJ,NMAJ,3,3) ! GRILLE MAJEURE (P.S. NORD)
-    INTEGER, intent(out) :: NOEMIN(3,3,NA) ! GRILLE MINEURE
-    REAL,    intent(in)  :: D60KM ! DISTANCE EN KILOMETRES ENTRE LES POINTS DE LA GRILLE A 60 DEGRES DE LATITUDE
-    REAL,    intent(in)  :: DGRW ! ANGLE ENTRE L'AXE X ET LE MERIDIEN DE GREENWICH
-    REAL,    intent(in)  :: PI ! COORDONNEES DU POLE DANS LA GRILLE MAJEURE
-    REAL,    intent(in)  :: PJ ! COORDONNEES DU POLE DANS LA GRILLE MAJEURE
-    REAL,    intent(in)  :: XLAT(NA) ! LATITUDES DE LA GRILLE MINEURE
-    REAL,    intent(in)  :: XLON(NA) ! LONGITUDES DE LA GRILLE MINEURE
-    !
-    ! BITS LAYOUT OF (NOEMAJ(1,1,N),N=1,3)
-    ! BIT 0 IS ON THE RIGHT OF THE WORD
-    !
-    ! NOEMAJ(1,1,1)   00-15     0
-    !                 16-39     LONGITUDE * 10000.
-    !                 40-63     (LATITUDE+90.) * 10000.
-    !
-    ! NOEMAJ(1,1,2)   00-15     LNKN2
-    !                 16-31     LNKN1
-    !                    32     FLAG
-    !                    33     FLAG
-    !                 34-43     0
-    !                 44-63     X COORD * 10. + 500000.
-    !
-    ! NOEMAJ(1,1,3)   00-15     LNKS2
-    !                 16-31     LNKS1
-    !                    32     FLAG
-    !                    33     FLAG
-    !                 34-43     0
-    !                 44-63     Y COORD * 10. + 500000.
-    !
-    ! NOEMAJ(1,1,1)   (LATITUDE+90.) * 10000.
-    ! NOEMAJ(1,1,2)   LONGITUDE * 10000.
-    ! NOEMAJ(1,1,3)   LNKN2
-    ! NOEMAJ(1,1,4)   LNKN1
-    ! NOEMAJ(1,1,5)   X COORD * 10. + 500000.
-    !
-    ! NOEMAJ(1,1,6)   LNKS2
-    ! NOEMAJ(1,1,7)   LNKS1
-    ! NOEMAJ(1,1,8)   Y COORD * 10. + 500000.
-    ! NOEMAJ(1,1,9)   FLAG FOR X AND Y (BITS 0,1,2,3)
-    !
-    !
-    ! NOEMAJ(1,1,1,1)   (LATITUDE+90.) * 10000.
-    ! NOEMAJ(1,1,1,2)   LONGITUDE * 10000.
-    ! NOEMAJ(1,1,1,3)   FLAG FOR X AND Y (BITS 0,1,2,3)
-    !
-    ! NOEMAJ(1,1,2,1)   LNKN2
-    ! NOEMAJ(1,1,2,2)   LNKN1
-    ! NOEMAJ(1,1,2,3)   X COORD * 10. + 500000.
-    !
-    ! NOEMAJ(1,1,3,1)   LNKS2
-    ! NOEMAJ(1,1,3,2)   LNKS1
-    ! NOEMAJ(1,1,3,3)   Y COORD * 10. + 500000.
-    !
-    !  IN NEW WORD NOEMAJ(1,1,1,3), BIT PATTERN IS
-    !
-    !                 N. HEM.
-    !   BIT 0 <-  NOEMAJ(1,1,2) BIT 32
-    !   BIT 1 <-  NOEMAJ(1,1,2) BIT 33
-    !                 S. HEM.
-    !   BIT 2 <-  NOEMAJ(1,1,3) BIT 32
-    !   BIT 3 <-  NOEMAJ(1,1,3) BIT 33
-    !
-    ! BITS LAYOUT OF (NOEMIN(N,1),N=1,3)
-    ! BIT 0 IS ON THE RIGHT OF THE WORD
-    !
-    ! NOEMIN(1,1)     00-15     NODE NUMBER
-    !                 16-39     LONGITUDE * 10000.
-    !                 40-63     (LATITUDE+90.) * 10000.
-    !
-    ! NOEMIN(2,1)     00-07     0
-    !                 08-23     LNKN2
-    !                 24-43     YN COORD * 10. + 500000.
-    !                 44-63     XN COORD * 10. + 500000.
-    !
-    ! NOEMIN(3,1)     00-07     0
-    !                 08-23     LNKS2
-    !                 24-43     YS COORD * 10. + 500000.
-    !                 44-63     XS COORD * 10. + 500000.
-    !
-    !
-    ! NOEMIN(1,1,1)   NODE NUMBER
-    ! NOEMIN(1,2,1)   (LATITUDE+90.) * 10000.
-    ! NOEMIN(1,3,1)   LONGITUDE * 10000.
-    !
-    ! NOEMIN(2,1,1)   LNKN2
-    ! NOEMIN(2,2,1)   YN COORD * 10. + 500000.
-    ! NOEMIN(2,3,1)   XN COORD * 10. + 500000.
-    !
-    ! NOEMIN(3,1,1)   LNKS2
-    ! NOEMIN(3,2,1)   YS COORD * 10. + 500000.
-    ! NOEMIN(3,3,1)   XS COORD * 10. + 500000.
-    !
-
-    !Locals:
-    INTEGER K0,K1,K3,NODE
-    REAL    XN,XS,YN,YS,YLON
-
-    DO NODE=1,NA
-      !_______NORD
-      K0 = NINT(10000.*(XLAT(NODE) + 90.))
-      K1 = NINT(10000.*XLON(NODE))
-      NOEMIN(1,1,NODE) = NODE
-      NOEMIN(1,2,NODE) = K0
-      NOEMIN(1,3,NODE) = K1
-
-      YLON = XLON(NODE)
-      IF (YLON > 180.) YLON = YLON-360.
-      IF (XLAT(NODE) >= 0.) THEN
-        CALL XYFLL(XN,YN,XLAT(NODE),YLON,1000.,DGRW,1)
-        K0 = int( XN / D60KM + PI )
-        K1 = int( YN / D60KM + PJ )
-        K3 = NOEMAJ(K0,K1,2,1)
-        NOEMAJ(K0,K1,2,1) = NODE
-        NOEMAJ(K0,K1,1,3) = IOR(1,NOEMAJ(K0,K1,1,3))
-
-        K0 = NINT(XN * 10. + 500000.)
-        K1 = NINT(YN * 10. + 500000.)
-        NOEMIN(2,1,NODE) = K3
-        NOEMIN(2,2,NODE) = K1
-        NOEMIN(2,3,NODE) = K0
-      ELSE
-        !_________SUD
-        CALL XYFLL(XS,YS,XLAT(NODE),YLON,1000.,-DGRW,2)
-        K0 = int( XS / D60KM + PI )
-        K1 = int( YS / D60KM + PJ )
-        K3 = NOEMAJ(K0,K1,3,1)
-        NOEMAJ(K0,K1,3,1) = NODE
-        NOEMAJ(K0,K1,1,3) = IOR(4,NOEMAJ(K0,K1,1,3))
-        K0 = NINT(XS * 10. + 500000.)
-        K1 = NINT(YS * 10. + 500000.)
-        NOEMIN(3,1,NODE) = K3
-        NOEMIN(3,2,NODE) = K1
-        NOEMIN(3,3,NODE) = K0
-      END IF
-    end DO
-
-  end subroutine grilmin
-
-  !--------------------------------------------------------------------------
-  ! oapren (private)
-  !--------------------------------------------------------------------------
-  subroutine oapren(IFIELD,IUN,QPRESEN,NI,NJ,NK,DATE,DEET,NPAS, &
-                    CETIKET,IP1,IP2,IP3,CTYPVAR,CNOMVAR,CGRTYP, &
-                    IG1,IG2,IG3,IG4)
-    !
-    !:Purpose: COMBINER EN UN SEUL APPEL LA S/R LIRE ET LA S/R PARAMS
-    !          CE QUI ALLEGE UN PEU LA PROGRAMMATION DE SS-PROGRAMME OU DOIT
-    !          LIRE DES CHAMPS AVEC DIFFERENTES GRILLES ET DONT LA PRESENCE N'EST
-    !          PAS ASSUREE AU DEPART
-    !          (VERSION MODIFIEE DU SOUS-PROGRAMME PRENDRE DU MODELE SDF)
-    !
-    !AUTEUR   - C. THIBEAULT - C. CHARETTE - SEP 86
-    !
-    !REVISION 001 - C. THIBEAULT  AVR 91
-    !               CONVERSION AUX FICHIERS STANDARDS 1989
-    implicit none
-
-    !Arguments:
-    INTEGER, intent(in)    :: IUN ! NUMERO D'UNITE FORTRAN
-    integer, intent(out)   :: NI ! 1-ERE DIMENSION DU CHAMP
-    integer, intent(out)   :: NJ ! 2-IEME DIMENSION DU CHAMP
-    integer, intent(out)   :: NK ! TROISIEME DIMENSION
-    integer, intent(out)   :: IFIELD(:) ! CHAMP LU, SI ABSENT LES VALEURS ORIGINALES RESTENT INTACTES
-    logical, intent(out)   :: QPRESEN ! INDICATEUR LOGIQUE INDIQUANT SI LA LECTURE EST FAITE
-    integer, intent(inout) :: DATE ! DATE DE VALIDATION
-    integer, intent(out)   :: DEET ! INTERVALLE DU PAS DE TEMPS
-    integer, intent(out)   :: NPAS ! NOMBRE DE PAS DE TEMPS
-    integer, intent(in)    :: IP1 ! DESCRIPTEUR 1 ( NORMALEMENT LE NIVEAU)
-    integer, intent(in)    :: IP2 ! DESCRIPTEUR 2 ( NORMALEMENT L'HEURE)
-    integer, intent(in)    :: IP3 ! DESCRIPTEUR 3 ( LIBRE )
-    integer, intent(out)   :: IG1 ! CARACTERISTIQUE 1 DE LA GRILLE
-    integer, intent(out)   :: IG2 ! CARACTERISTIQUE 2 DE LA GRILLE
-    integer, intent(out)   :: IG3 ! CARACTERISTIQUE 3 DE LA GRILLE
-    integer, intent(out)   :: IG4 ! CARACTERISTIQUE 4 DE LA GRILLE
-    character(len=12), intent(inout) :: CETIKET ! ETIQUETTE
-    character(len=1),  intent(out)   :: CGRTYP ! TYPE DE GRILLE
-    character(len=1),  intent(in)    :: CTYPVAR ! TYPE DE VARIABLE
-    character(len=4),  intent(in)    :: CNOMVAR ! LE NOM DE LA VARIABLE
-
-    !Locals:
-    INTEGER :: IELA,IER,NBITS
-    INTEGER :: IPD1,IPD2,IPD3
-    INTEGER :: DTYP,DUM1,DUM2,DUM3,DUM4,DUM5,DUM6,DUM7
-    CHARACTER(len=4) :: CNVAR
-    CHARACTER(len=1) :: CTVAR
-
-    IELA = FSTLIR(IFIELD,IUN,NI,NJ,NK,DATE,CETIKET,IP1,IP2,IP3,CTYPVAR,CNOMVAR)
-
-    QPRESEN = IELA >= 0
-
-    IF( QPRESEN ) THEN
-      IER = FSTPRM(IELA,DATE,DEET,NPAS,NI,NJ,NK,NBITS,DTYP,   &
-                   IPD1,IPD2,IPD3,CTVAR,CNVAR,CETIKET,CGRTYP, &
-                   IG1,IG2,IG3,IG4,                           &
-                   DUM1,DUM2,DUM3,DUM4,DUM5,DUM6,DUM7)
-    END IF
-
-  end subroutine oapren
-
-  !--------------------------------------------------------------------------
-  ! oapren_real (private)
-  !--------------------------------------------------------------------------
-  subroutine oapren_real(FIELD,IUN,QPRESEN,NI,NJ,NK,DATE,DEET,NPAS,      &
-                         CETIKET,IP1,IP2,IP3,CTYPVAR,CNOMVAR,CGRTYP, &
-                         IG1,IG2,IG3,IG4)
-    !
-    !:Purpose: COMBINER EN UN SEUL APPEL LA S/R LIRE ET LA S/R PARAMS
-    !          CE QUI ALLEGE UN PEU LA PROGRAMMATION DE SS-PROGRAMME OU DOIT
-    !          LIRE DES CHAMPS AVEC DIFFERENTES GRILLES ET DONT LA PRESENCE N'EST
-    !          PAS ASSUREE AU DEPART
-    !          (VERSION MODIFIEE DU SOUS-PROGRAMME PRENDRE DU MODELE SDF)
-    !
-    !AUTEUR   - C. THIBEAULT - C. CHARETTE - SEP 86
-    !
-    !REVISION 001 - C. THIBEAULT  AVR 91
-    !               CONVERSION AUX FICHIERS STANDARDS 1989
-    implicit none
-
-    !Arguments:
-    INTEGER, intent(in)    :: IUN ! NUMERO D'UNITE FORTRAN
-    integer, intent(out)   :: NI ! 1-ERE DIMENSION DU CHAMP
-    integer, intent(out)   :: NJ ! 2-IEME DIMENSION DU CHAMP
-    integer, intent(out)   :: NK ! TROISIEME DIMENSION
-    real,    intent(out)   :: FIELD(:) ! CHAMP LU, SI ABSENT LES VALEURS ORIGINALES RESTENT INTACTES
-    logical, intent(out)   :: QPRESEN ! INDICATEUR LOGIQUE INDIQUANT SI LA LECTURE EST FAITE
-    integer, intent(inout) :: DATE ! DATE DE VALIDATION
-    integer, intent(out)   :: DEET ! INTERVALLE DU PAS DE TEMPS
-    integer, intent(out)   :: NPAS ! NOMBRE DE PAS DE TEMPS
-    integer, intent(in)    :: IP1 ! DESCRIPTEUR 1 ( NORMALEMENT LE NIVEAU)
-    integer, intent(in)    :: IP2 ! DESCRIPTEUR 2 ( NORMALEMENT L'HEURE)
-    integer, intent(in)    :: IP3 ! DESCRIPTEUR 3 ( LIBRE )
-    integer, intent(out)   :: IG1 ! CARACTERISTIQUE 1 DE LA GRILLE
-    integer, intent(out)   :: IG2 ! CARACTERISTIQUE 2 DE LA GRILLE
-    integer, intent(out)   :: IG3 ! CARACTERISTIQUE 3 DE LA GRILLE
-    integer, intent(out)   :: IG4 ! CARACTERISTIQUE 4 DE LA GRILLE
-    character(len=*), intent(inout) :: CETIKET ! ETIQUETTE
-    character(len=*), intent(out)   :: CGRTYP ! TYPE DE GRILLE
-    character(len=*), intent(in)    :: CTYPVAR ! TYPE DE VARIABLE
-    character(len=*), intent(in)    :: CNOMVAR ! LE NOM DE LA VARIABLE
-
-    !Locals:
-    INTEGER :: IELA,IER,NBITS
-    INTEGER :: IPD1,IPD2,IPD3
-    INTEGER :: DTYP,DUM1,DUM2,DUM3,DUM4,DUM5,DUM6,DUM7
-    CHARACTER(len=4) :: CNVAR
-    CHARACTER(len=1) :: CTVAR
-
-    IELA = FSTLIR(FIELD,IUN,NI,NJ,NK,DATE,CETIKET,IP1,IP2,IP3,CTYPVAR,CNOMVAR)
-
-    QPRESEN = IELA >= 0
-
-    IF( ( QPRESEN )) THEN
-      IER = FSTPRM(IELA,DATE,DEET,NPAS,NI,NJ,NK,NBITS,DTYP,   &
-                   IPD1,IPD2,IPD3,CTVAR,CNVAR,CETIKET,CGRTYP, &
-                   IG1,IG2,IG3,IG4,                           &
-                   DUM1,DUM2,DUM3,DUM4,DUM5,DUM6,DUM7)
-    END IF
-
-  end subroutine oapren_real
-
-  !--------------------------------------------------------------------------
-  ! nxtcov (private)
-  !--------------------------------------------------------------------------
-  subroutine nxtcov(LISTNR,NLEVR,CETIKET,ICOVS,ICOVM,ISTAT,QBIAS)
-    !
-    !:Purpose: - EXTRAIT LES STATISTIQUES ET LES COEFFICIENTS
-    !            ASSOCIES AU MODELE DEFINI DANS 'CETIKET'.
-    !          - EN CAS DE PROBLEME UTILISE LES STATISTIQUES DE SOUTIEN.
-    !          - IMPRIME DIVERS MESSAGES D'ERREUR.
-    !
-    !AUTEUR   - C CHARETTE  RPN  DEC 88
-    !
-    !REVISION 001 - C. THIBEAULT  AVR 91
-    !               CONVERSION UNIX
-    !
-    !NOTE     - SI NLEVR=0, NLEVR EST MIS EGAL A NOMBRE DE NIVEAUX
-    !           DE STATISTIQUES LU DU FICHIER ICOVM. EN PLUS LA LISTE
-    !           DES NIVEAUX LUS EST COPIEE DANS LISTNR.
-    !
-    implicit none
-
-    !Arguments:
-    INTEGER, intent(inout) :: LISTNR(:) ! LISTE DE NIVEAUX DE RESIDUS OU DE STATISTIQUES SELON LE CAS
-    integer, intent(inout) :: NLEVR ! NOMBRE DE NIVEAUX DE RESIDUS OU DE STATISTIQUES SELON LE CAS
-    CHARACTER(len=12), intent(inout) :: CETIKET ! ETIKET DU MODELE DONT LES STATISTIQUES SONT DESIREES.
-    INTEGER, intent(in)    :: ICOVS ! UNITE DU FICHIER SEQ A ECRIRE
-    integer, intent(in)    :: ICOVM ! UNITE DU FICHIER STD A LIRE
-    integer, intent(out)   :: ISTAT ! INDICATEUR D'ERREUR FATALE (0 = ERREUR)
-    LOGICAL, intent(in)    :: QBIAS ! CLE LOGIQUE
-
-    !Constants:
-    INTEGER, parameter :: IDTYP(MAXIDTP) = (/1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19, &
-                                             20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35, &
-                                             36,37,38,39,40,41,42,43,44,45,46,47 /)
-    CHARACTER(len=4),  parameter :: CIT4(ITEMS4) = (/ 'UU' , 'GZ' , 'TT' , 'ES' /)
-    CHARACTER(len=4),  parameter :: CIT5(sfcoa_ITEMS)  = (/ 'UU' , 'VV' , 'GZ' , 'TT' , 'ES' /)
-    CHARACTER(len=40), parameter :: MSG1 = 'STATISTICS MISSING - NO BACKUP'
-    CHARACTER(len=40), parameter :: MSG2 = 'STATISTICS BAD OR MISSING - BCKUP USED'
-
-    !Locals:
-    INTEGER :: NCONH, NLEV,  NLBAND, NSYMTX
-    INTEGER :: INDTP,MEM,NSYMTR,NLVRSQR
-    INTEGER :: IREC,DATE,DEET,NPAS,NI,NJ,NK
-    INTEGER :: IG1,IG2,IG3,IG4
-    INTEGER :: ISTMPS
-    INTEGER :: I, J, K, MNS, MMR, IT
-    INTEGER :: LIST(MAXLEV)
-    INTEGER :: NHRS,DIMEN,LLL
-    real(8) :: xnhrs
-    REAL, allocatable :: INDB1(:), INDB2(:)
-    integer :: LISTNS(MAXLEV)
-    LOGICAL :: QPRESEN
-    CHARACTER(len=1)  :: CGRTYP
-
-    ISTAT =-1
-
-    !_____INITIALISE LIST
-    !
-    DO I=1,MAXLEV
-      LIST(I)=-1
-    end DO
-
-    !****************************************************************
-    !_____OBTENIR NLEV, NLBAND DU CHAMP 'GZ','H'
-    IREC = FSTINF(ICOVM,NI,NJ,NK,-1,CETIKET,-1,-1,IDTYP(1),'H','GZ')
-
-    IF(IREC<0)  THEN
-      ISTAT=0
-      WRITE(6,*)'DE NXTCOV - CHAMP  GZ, H -MANQUE  '
-      CALL SENDMSG('OA','NXTCOV-PROBLEME FICHIER DE STATISTIQUES',1)
-      RETURN
-    END IF
-
-    NLEV  =NI
-    NLBAND=NJ
-    NCONH =NK
-    NSYMTX=NLEV*(NLEV+1)/2
-    MEM = MAX(NSYMTX*NLBAND*ITEMS4,NLEV*NLEV*NLBAND*ITEMS2)
-
-    allocate(INDB1(MEM))
-    allocate(INDB2(MEM))
-    !****************************************************************
-    !_____OBTENIR LA LISTE DE NIVEAU DE STATS
-    DATE=-1
-    CALL OAPREN(LISTNS,ICOVM,QPRESEN,NI,NJ,NK,DATE,DEET,NPAS, &
-                CETIKET,-1,-1,IDTYP(1),'K','LV  ',CGRTYP,     &
-                IG1,IG2,IG3,IG4)
-    IF(.NOT.QPRESEN)THEN
-      ISTAT=0
-      WRITE(6,*)'DE NXTCOV - LISTE DE NIVEAUX DE STATS MANQUE-AVORTER'
-      RETURN
-    END IF
-
-    NHRS = (DEET*NPAS)/3600
-    XNHRS = NHRS
-    CALL INCDATR(ISTMPS,DATE,XNHRS)
-
-    WRITE(6,640)
-    WRITE(6,641) CETIKET,ISTMPS
-    WRITE(6,642) NLEV,NLBAND
-
-    !_____PROCESSING DES NIVEAUX
-    IF(NLEVR==0)THEN
-      !__________NIVEAUX DE RESIDUS = NIVEAUX DE STATISTIQUES
-      DO I=1,NLEV
-        LISTNR(I) = LISTNS(I)
-        LIST(I)   = LISTNS(I)
-      end DO
-      NLEVR=NLEV
-    ELSE
-      !__________NIVEAUX DE RESIDUS = SOUS-ENS DES NIEAUX DE STATS
-      iLoop: DO I=1,NLEVR
-        DO J=1,NLEV
-          IF(LISTNR(I)==LISTNS(J))THEN
-            LIST(J) = LISTNS(J)
-            cycle iLoop
-          END IF
-        end DO
-
-        !____________ERREUR DANS LES NIVEAUX DE RESIDUS
-        WRITE(6,600)
-        WRITE(6,630)
-        WRITE(6,610)(LISTNR(K),K=1,NLEVR)
-        WRITE(6,620)(LISTNS(K),K=1,NLEV)
-        ISTAT=0
-        RETURN
-      end DO iLoop
-    END IF
-
-    WRITE(6,630)
-    WRITE(6,610)(LISTNR(K),K=1,NLEVR)
-    WRITE(6,620)(LISTNS(K),K=1,NLEV)
-
-    !_____ECRIRE NLEVR,NLBAND,ISTMPS, NCONH SUR ICOVS
-    WRITE(ICOVS) NLEVR,NLBAND,ISTMPS,NCONH
-
-    NSYMTR=NLEVR*(NLEVR+1)/2
-    NLVRSQR=NLEVR*NLEVR
-    !****************************************************************
-    !_____LIRE NOMBRE DE STATIONS UTILISEES/BANDE/ITEM OU PAIRES D'ITEMS
-    !
-    !     AUTO COVARIANCES
-    INDTP = 1
-    MNS=NSYMTR*NLBAND*ITEMS4
-    DO IT=1,ITEMS4  ! LOOP SUR (UU-GZ-TT-ES)
-      DATE=ISTMPS
-      CALL OAPREN_real(INDB1(INDTP:INDTP+MNS-1),ICOVM,QPRESEN,NI,NJ,NK,DATE,DEET,NPAS, &
-                       CETIKET,-1,-1,IDTYP(1),'N',CIT4(IT),CGRTYP,IG1,IG2,IG3,IG4)
-
-      IF(.NOT.QPRESEN)THEN
-        WRITE(6,*)'DE NXTCOV - NOMBRE DE STATIONS MANQUE-MIS A ZERO'
-        CALL SENDMSG('OA',MSG2,2)
-        DO I=1,MNS
-          INDB1(INDTP+I-1)=0.0
-        end DO
-        NJ = NLBAND
-        exit
-      END IF
-      INDTP = INDTP + NI*NJ*NK
-    end DO
-
-    !_____ECRIRE LE NOMBRE MOYEN DE STATIONS POUR STATISTIQUES (UU,GZ,TT,ES)
-    CALL COMPRS(INDB1,NI,NSYMTR,NJ,ITEMS4,LIST,NLEV,ICOVS,1)
-
-    !_____AUTO COVARIANCES
-    INDTP = 1
-    DO IT=1,ITEMS2    ! LOOP SUR (ZT-TH)
-      DATE=ISTMPS
-      !        CALL OAPREN(INDB1(INDTP),ICOVM,QPRESEN,NI,NJ,NK,DATE,DEET,NPAS,
-      !     1              CETIKET,-1,-1,IDTYP(1),'N',CZTTH(IT),CGRTYP,
-      !     2              IG1,IG2,IG3,IG4)
-      !        IF(.NOT.QPRESEN)THEN
-      MNS=NLVRSQR*NLBAND*ITEMS2
-      !          WRITE(6,*)'DE NXTCOV - NOMBRE DE STATIONS MANQUE-MIS A ZERO'
-      !          CALL SENDMSG('OA',MSG2,2)
-      DO I=1,MNS
-        INDB1(INDTP+I-1)=0.0
-      end DO
-      NJ = NLBAND
-      exit
-      !        END IF
-      !        INDTP = INDTP + NI*NJ*NK
-    end DO
-
-    !_____ECRIRE LE NOMBRE MOYEN DE STATIONS POUR STATISTIQUES (ZT,TH)
-    CALL COMPRS(INDB1,NI,NLVRSQR,NJ,ITEMS2,LIST,NLEV,ICOVS,2)
-
-    !****************************************************************
-    !_____LIRE LES COEFFICIENTS HORIZONTAUX
-    DATE = ISTMPS
-    CALL OAPREN_real(INDB1,ICOVM,QPRESEN,NI,NJ,NK,DATE,DEET,NPAS, &
-                     CETIKET,-1,-1,IDTYP(1),'H',CIT4(1),CGRTYP,   &
-                     IG1,IG2,IG3,IG4)
-    IF(.NOT.QPRESEN) THEN
-      ISTAT=0
-      WRITE(6,*)'DE NXTCOV- COEFF FONCTIONS HORIZONTALES MANQUENT'
-      CALL SENDMSG('OA',MSG1,1)
-      RETURN
-    END IF
-
-    CALL COMPRS(INDB1,NI,NLEVR,NJ,NK,LIST,NLEV,ICOVS,0)
-
-    DATE = ISTMPS
-    CALL OAPREN_real(INDB1,ICOVM,QPRESEN,NI,NJ,NK,DATE,DEET,NPAS, &
-                     CETIKET,-1,-1,IDTYP(1),'H',CIT4(2),CGRTYP,   &
-                     IG1,IG2,IG3,IG4)
-    IF(.NOT.QPRESEN) THEN
-      ISTAT=0
-      WRITE(6,*)'DE NXTCOV- COEFF FONCTIONS HORIZONTALES MANQUENT'
-      CALL SENDMSG('OA',MSG1,1)
-      RETURN
-    END IF
-
-    CALL COMPRS(INDB1,NI,NLEVR,NJ,NK,LIST,NLEV,ICOVS,0)
-
-    DATE = ISTMPS
-    CALL OAPREN_real(INDB1,ICOVM,QPRESEN,NI,NJ,NK,DATE,DEET,NPAS, &
-                     CETIKET,-1,-1,IDTYP(1),'H',CIT4(3),CGRTYP,   &
-                     IG1,IG2,IG3,IG4)
-    IF(.NOT.QPRESEN) THEN
-      ISTAT=0
-      WRITE(6,*)'DE NXTCOV- COEFF FONCTIONS HORIZONTALES MANQUENT'
-      CALL SENDMSG('OA',MSG1,1)
-      RETURN
-    END IF
-
-    CALL COMPRS(INDB1,NI,NLEVR,NJ,NK,LIST,NLEV,ICOVS,0)
-    DATE = ISTMPS
-    CALL OAPREN_real(INDB1,ICOVM,QPRESEN,NI,NJ,NK,DATE,DEET,         &
-                     NPAS,CETIKET,-1,-1,IDTYP(1),'H',CIT4(4),CGRTYP, &
-                     IG1,IG2,IG3,IG4)
-    IF(.NOT.QPRESEN) THEN
-      ISTAT=0
-      WRITE(6,*)'DE NXTCOV- COEFF FONCTIONS HORIZONTALES MANQUENT'
-      CALL SENDMSG('OA',MSG1,1)
-      RETURN
-    END IF
-
-    CALL COMPRS(INDB1,NI,NLEVR,NJ,NK,LIST,NLEV,ICOVS,0)
-
-    !****************************************************************
-    !_____LIRE LES ERREURS DE PREVISION MOYENNES (BIAS)
-    INDTP = 1
-    MMR=NI*NJ*NK
-    DO IT=1,sfcoa_ITEMS   ! LOOP SUR (UU-VV-GZ-TT-ES)
-      IF (QBIAS) THEN
-        DATE = -1
-        CALL OAPREN_real(INDB1(INDTP:INDTP+MMR-1),ICOVM,QPRESEN,NI,NJ,NK, &
-                         DATE,DEET,NPAS,CETIKET,-1,-1,IDTYP(1),'M',       &
-                         CIT5(IT),CGRTYP,IG1,IG2,IG3,IG4)
-        IF (.NOT. QPRESEN) CALL SENDMSG('OA',MSG2,2)
-      ELSE
-        QPRESEN = .FALSE.
-      END IF
-
-      IF(.NOT. QPRESEN) THEN
-        WRITE(6,*)'AUCUNE CORRECTION DES CHAMPS D ESSAI PAR L ERREUR SYSTEMATIQUE (BIAS)'
-        NI=NLEV
-        NJ=NLBAND
-        NK=1
-        DO I=1,MMR
-          INDB1(INDTP+I-1)=0.0
-        end DO
-      END IF
-      INDTP = INDTP + NI*NJ*NK
-    end DO
-
-    CALL COMPRS(INDB1,NI,NLEVR,NJ,sfcoa_ITEMS,LIST,NLEV,ICOVS,0)
-
-    !****************************************************************
-    !
-    !_____LIRE L'AUTOCOV DES ERREURS DE PREVISION
-    INDTP = 1
-    DO IT=1,ITEMS4   ! LOOP SUR (UU-GZ-TT-ES)
-      DATE=ISTMPS
-      CALL OAPREN_real(INDB1(INDTP:INDTP+MMR-1),ICOVM,QPRESEN,NI,NJ,NK,DATE,DEET,NPAS, &
-                       CETIKET,-1,-1,IDTYP(1),'P',CIT4(IT),CGRTYP,                     &
-                       IG1,IG2,IG3,IG4)
-      IF(.NOT.QPRESEN) THEN
-        WRITE(6,*) 'NXTCOV - ERREUR DE PREVISION MANQUE - AVORTER'
-        ISTAT = 0
-        CALL SENDMSG('OA',MSG1,1)
-        RETURN
-      END IF
-      INDTP = INDTP + NI*NJ*NK
-    end DO
-
-    !****************************************************************
-    !_____LIRE LES ERREURS DE'OBSERVATIONS DES RADIO-SONDES
-    INDTP = 1
-    DO IT=1,ITEMS4   ! LOOP SUR (UU-GZ-TT-ES)
-      DATE=ISTMPS
-      CALL OAPREN_real(INDB2(INDTP:INDTP+MMR-1),ICOVM,QPRESEN,NI,NJ,NK,DATE,DEET,NPAS, &
-                       CETIKET,-1,-1,IDTYP(1),'O',CIT4(IT),CGRTYP,IG1,IG2,IG3,IG4)
-      IF(.NOT.QPRESEN) THEN
-        WRITE(6,*) 'NXTCOV - ERREUR D OBSERVATION MANQUE - AVORTER'
-        ISTAT = 0
-        CALL SENDMSG('OA',MSG1,1)
-        RETURN
-      END IF
-      INDTP = INDTP + NI*NJ*NK
-    end DO
-
-    DATE =-1
-
-    CALL COMPRS(INDB1,NI,NSYMTR,NJ,ITEMS4,LIST,NLEV,ICOVS,1)
-
-    CALL COMPRS(INDB2,NI,NSYMTR,NJ,ITEMS4,LIST,NLEV,ICOVS,1)
-
-    !****************************************************************
-    !
-    !_____LIRE LES COV-CROISEES DES ERREURS DE PREVISION
-
-    INDTP = 1
-    DO IT=1,ITEMS2   ! LOOP SUR (ZT-TH)
-      DATE=ISTMPS
-      !
-      !_______turn off satem temperatures (B. Brasnett July 2000)
-      !
-      !        CALL OAPREN(INDB1(INDTP),ICOVM,QPRESEN,NI,NJ,NK,DATE,DEET,NPAS,
-      !     1              CETIKET,-1,-1,IDTYP(1),'P',CZTTH(IT),CGRTYP,
-      !     2              IG1,IG2,IG3,IG4)
-      !        IF(.NOT. QPRESEN) THEN
-      !          WRITE(6,*) 'NXTCOV - COVARIANCE CROISEE MANQUE - AVORTER'
-      !          ISTAT = 0
-      !          CALL SENDMSG('OA',MSG1,1)
-      !          RETURN
-      !        END IF
-      DIMEN=NLBAND*NLEVR*NLEVR
-      DO LLL=1,DIMEN
-        INDB1(INDTP + LLL - 1) = 0.0
-      end DO
-      INDTP = INDTP + NI*NJ*NK
-    end DO
-
-    CALL COMPRS(INDB1,NI,NLVRSQR,NJ,ITEMS2,LIST,NLEV,ICOVS,2)
-
-    !****************************************************************
-    !
-    !_____LIRE LES ERREURS D"OBSERVATION DES SATELLITES
-    INDTP = 1
-    DO IT=1,ITEMS4   ! LOOP SUR (UU-GZ-TT-ES)
-      DATE=-1
-      !        CALL OAPREN(INDB1(INDTP),ICOVM,QPRESEN,NI,NJ,NK,DATE,DEET,NPAS,
-      !     1              CETIKET,-1,-1,IDTYP(7),'O',CIT4(IT),CGRTYP,
-      !     2              IG1,IG2,IG3,IG4)
-      !        IF(.NOT.QPRESEN) THEN
-      !            ISTAT=0
-      !            WRITE(6,*)'DE NXTCOV-OBSERR DE SATELLITE MANQUE'
-      !            CALL SENDMSG('OA',MSG1,1)
-      !            RETURN
-      !        END IF
-      !
-      !________SATEMS NO LONGER TREATED
-      !
-      DIMEN=NLBAND*NLEVR*(NLEVR+1)/2
-      DO LLL=1,DIMEN
-        INDB1(INDTP + LLL - 1) = 999.0
-      end DO
-      INDTP = INDTP + NI*NJ*NK
-    end DO
-    CALL COMPRS(INDB1,NI,NSYMTR,NLBAND,4,LIST,NLEV,ICOVS,1)
-
-    deallocate(INDB1)
-    deallocate(INDB2)
-!
-  600 FORMAT(1X,'*****AVORTEMENT******'/5X,'ERREUR NIVEAUX DE RESIDUS')
-  610 FORMAT(5X,'RESIDUS',21I5)
-  620 FORMAT(5X,'STATS  ',21I5)
-  630 FORMAT(1X,'LISTE DES NIVEAUX')
-  640 FORMAT(1X,//' ****SOMMAIRE STATISTIQUES********************')
-  641 FORMAT(1X,/' LES STATISTIQUES DU MODELE ',2X,A12,2X,'DE LA ',   &
-             'PERIODE TERMINANT LE ',2X,I10,2X,'SONT UTILISEES')
-  642 FORMAT(1X,' NOMBRE DE NIVEAUX',I10,/1X,' NOMBRE DE BANDES',I10)
-
-  end subroutine nxtcov
-
-  !--------------------------------------------------------------------------
-  ! comprs (private)
-  !--------------------------------------------------------------------------
-  subroutine comprs(A,NA1,NB1,N2,N3,LIST,NLEV,ICOVS,MTYPE)
-    !
-    !:Purpose:  FAIT LA COMPRESSION DES TABLEAUX DE COVARIANCE
-    !           SELON LES NIVEAUX CONTENUS DANS LE VECTEUR 'LIST'.
-    !           ECRIT LE TABLEAU REDUIT SUR LE FICHIER SEQ 'ICOVS'.
-    !
-    !AUTEUR   - C CHARETTE  RPN  OCT 1984
-    !
-    !REVISION 001 - C. THIBEAULT  AVR 91
-    !               CONVERSION UNIX
-    implicit none
-
-    !Arguments:
-    integer, intent(in) :: NA1 ! PREMIERE DIMENSION DU TABLEAU 'A'
-    integer, intent(in) :: NB1 ! PREMIERE DIMENSION DU TABLEAU 'B'
-    integer, intent(in) :: N2  ! DEUXIEME DIMENSION  DES TABLEAUX 'A' ET 'B'
-    integer, intent(in) :: N3  ! TROISIEME DIMENSION DES TABLEAUX 'A' ET 'B'
-    integer, intent(in) :: NLEV ! NOMBRE DE NIVEAUX ORIGINAUX CONTENUS DANS  'A'
-    integer, intent(in) :: ICOVS ! UNITE DU FICHIER DE SORTIE
-    integer, intent(in) :: MTYPE ! GENRE DE TABLEAUX IMPLIQUES
-    integer, intent(in) :: LIST(:) ! LISTE DES NIVEAUX(-1 INDIQUE NIV A ENLEVER)
-    real,    intent(in) :: A(NA1,N2,N3) ! TABLEAU A COMPRESSER A L'INPUT ET TABLEAU REDUIT EN OUTPUT
-
-    !Locals:
-    integer :: I, J, K, I1, I2, I1J1, I3, IIJJ, J1
-    real :: B(NB1,N2,N3)
-
-    IF (NA1==NB1) THEN
-      WRITE(ICOVS) A
-      return
-    END IF
-
-    DO I=1,N3
-      DO J=1,N2
-        DO K=1,min(NA1,NB1)
-          B(K,J,I)=A(K,J,I)
-        end DO
-      end DO
-    end DO
-
-    DO I3=1,N3
-      DO I2=1,N2
-        IIJJ=0
-        !_________LINEAIRE
-        IF(MTYPE==0)THEN
-          DO I1=1,NLEV
-            IF(LIST(I1)/=-1)THEN
-              IIJJ=IIJJ+1
-              B(IIJJ,I2,I3)=A(I1,I2,I3)
-            END IF
-          end DO
-        END IF
-
-        !_________TRIANGULAIRE
-        IF(MTYPE==1)THEN
-          DO I1=1,NLEV
-            IF(LIST(I1)/=-1)THEN
-              DO J1=1,I1
-                IF(LIST(J1)/=-1)THEN
-                  IIJJ=IIJJ+1
-                  I1J1=J1+I1*(I1-1)/2
-                  B(IIJJ,I2,I3)=A(I1J1,I2,I3)
-                END IF
-              end DO
-            END IF
-          end DO
-        END IF
-
-        !_________CARRE
-        IF(MTYPE==2)THEN
-          DO I1=1,NLEV
-            IF(LIST(I1)/=-1)THEN
-              DO J1=1,NLEV
-                IF(LIST(J1)/=-1)THEN
-                  IIJJ=IIJJ+1
-                  I1J1=NLEV*(I1-1)+J1
-                  B(IIJJ,I2,I3)=A(I1J1,I2,I3)
+ end subroutine writlbl
+
+ !--------------------------------------------------------------------------
+ ! oagrid (private)
+ !--------------------------------------------------------------------------
+ subroutine oagrid(NOEMAJ,NOEMIN,XLAT,XLON,NA,NMAJ,D60,D60KM,DGRW,PI,PJ)
+   !
+   !:Purpose:
+   !
+   !AUTEUR   - M. VALIN ET C. THIBEAULT  OCT 84
+   !
+   !REVISION 001 - C. THIBEAULT  AVR 91
+   !               CONVERSION UNIX
+   !
+   implicit none
+
+   !Arguments:
+   INTEGER, intent(in)  :: NA ! DIMENSION DE LA GRILLE MINEURE
+   INTEGER, intent(in)  :: NMAJ ! DIMENSION DE LA GRILLE MAJEURE
+   INTEGER, intent(out) :: NOEMAJ(NMAJ,NMAJ,3,3) ! GRILLE MAJEURE (P.S. NORD)
+   INTEGER, intent(out) :: NOEMIN(3,3,NA) ! GRILLE MINEURE
+   REAL,    intent(in)  :: D60 ! DISTANCE EN METRES ENTRE LES POINTS DE LA GRILLE MAJEURE A 60 DEGRES DE LATITUDE
+   REAL,    intent(in)  :: D60KM ! DISTANCE EN KILOMETRES ENTRE LES POINTS DE LA GRILLE A 60 DEGRES DE LATITUDE
+   REAL,    intent(in)  :: DGRW ! ANGLE ENTRE L'AXE X ET LE MERIDIEN DE GREENWICH
+   REAL,    intent(in)  :: PI ! COORDONNEES DU POLE DANS LA GRILLE MAJEURE
+   REAL,    intent(in)  :: PJ ! COORDONNEES DU POLE DANS LA GRILLE MAJEURE
+   REAL,    intent(in)  :: XLAT(NA) ! LATITUDES DE LA GRILLE MINEURE
+   REAL,    intent(in)  :: XLON(NA) ! LONGITUDES DE LA GRILLE MINEURE
+
+   !--------------------------------------------------------------------
+   ! BITS LAYOUT OF (NOEMAJ(1,1,N),N=1,3)
+   ! BIT 0 IS ON THE RIGHT OF THE WORD
+   !
+   ! NOEMAJ(1,1,1)   00-15     0
+   !                 16-39     LONGITUDE * 10000.
+   !                 40-63     (LATITUDE+90.) * 10000.
+   !
+   ! NOEMAJ(1,1,2)   00-15     LNKN2
+   !                 16-31     LNKN1
+   !                    32     FLAG
+   !                    33     FLAG
+   !                 34-43     0
+   !                 44-63     X COORD * 10. + 500000.
+   !
+   ! NOEMAJ(1,1,3)   00-15     LNKS2
+   !                 16-31     LNKS1
+   !                    32     FLAG
+   !                    33     FLAG
+   !                 34-43     0
+   !                 44-63     Y COORD * 10. + 500000.
+   !
+   ! NOEMAJ(1,1,1)   (LATITUDE+90.) * 10000.
+   ! NOEMAJ(1,1,2)   LONGITUDE * 10000.
+   ! NOEMAJ(1,1,3)   LNKN2
+   ! NOEMAJ(1,1,4)   LNKN1
+   ! NOEMAJ(1,1,5)   X COORD * 10. + 500000.
+   !
+   ! NOEMAJ(1,1,6)   LNKS2
+   ! NOEMAJ(1,1,7)   LNKS1
+   ! NOEMAJ(1,1,8)   Y COORD * 10. + 500000.
+   ! NOEMAJ(1,1,9)   FLAG FOR X AND Y (BITS 0,1,2,3)
+   !
+   !
+   ! NOEMAJ(1,1,1,1)   (LATITUDE+90.) * 10000.
+   ! NOEMAJ(1,1,1,2)   LONGITUDE * 10000.
+   ! NOEMAJ(1,1,1,3)   FLAG FOR X AND Y (BITS 0,1,2,3)
+   !
+   ! NOEMAJ(1,1,2,1)   LNKN2  (link to minor node, northern hem.)
+   ! NOEMAJ(1,1,2,2)   LNKN1  (link to observation, nrn. hem.)
+   ! NOEMAJ(1,1,2,3)   X COORD * 10. + 500000.
+   !
+   ! NOEMAJ(1,1,3,1)   LNKS2  (link to minor node, southern hem.)
+   ! NOEMAJ(1,1,3,2)   LNKS1  (link to observation, srn. hem.)
+   ! NOEMAJ(1,1,3,3)   Y COORD * 10. + 500000.
+   !
+   !  IN NEW WORD NOEMAJ(1,1,1,3), BIT PATTERN IS
+   !
+   !                 N. HEM.
+   !   BIT 0 <-  NOEMAJ(1,1,2) BIT 32
+   !   BIT 1 <-  NOEMAJ(1,1,2) BIT 33
+   !                 S. HEM.
+   !   BIT 2 <-  NOEMAJ(1,1,3) BIT 32
+   !   BIT 3 <-  NOEMAJ(1,1,3) BIT 33
+   !
+
+   !Locals:
+   INTEGER I,J,K0,K1
+   REAL    DLAT,DLON,X,Y
+
+   IF (NMAJ > 99) WRITE(6,*)' OAGRID-NMAJ > 99 ',NMAJ
+
+   DO J=1,NMAJ
+     DO I=1,NMAJ
+       NOEMAJ(I,J,1,3) = 0
+       NOEMAJ(I,J,2,1) = 0
+       NOEMAJ(I,J,2,2) = 0
+       NOEMAJ(I,J,3,1) = 0
+       NOEMAJ(I,J,3,2) = 0
+     end DO
+   end DO
+
+   DO J=1,NMAJ
+     Y = real(J) - PJ + .5
+     DO I=1,NMAJ
+       X = real(I) - PI + .5
+       CALL LLFXY(DLAT,DLON,X,Y,D60,DGRW,1)
+       IF(DLON<0.) DLON = DLON + 360.
+       K0 = NINT(10000.*(90. + DLAT))
+       K1 = NINT(10000.*DLON)
+       NOEMAJ(I,J,1,1) = K0
+       NOEMAJ(I,J,1,2) = K1
+       K0 = NINT(X * D60KM * 10. + 500000.)
+       K1 = NINT(Y * D60KM * 10. + 500000.)
+       NOEMAJ(I,J,2,3) = K0
+       NOEMAJ(I,J,3,3) = K1
+     end DO
+   end DO
+
+   CALL GRILMIN(NOEMAJ,NOEMIN,XLAT,XLON,NA,NMAJ,DGRW,D60KM,PI,PJ)
+
+ end subroutine oagrid
+
+ !--------------------------------------------------------------------------
+ ! grilmin (private)
+ !--------------------------------------------------------------------------
+ subroutine grilmin(NOEMAJ,NOEMIN,XLAT,XLON,NA,NMAJ,DGRW,D60KM,PI,PJ)
+   !
+   !:Purpose:
+   !
+   !AUTEUR   - M. VALIN ET C. THIBEAULT  OCT 84
+   !
+   !REVISION 001 - C CHARETTE  FEV 88
+   !               CHANGER APPEL A XYFLL POUR L'HEMISPHERE SUD
+   !
+   !REVISION 002 - C. THIBEAULT  AVR 91
+   !               CONVERSION UNIX
+   !
+   implicit none
+
+   !Arguments:
+   INTEGER, intent(in)  :: NA ! DIMENSION DE LA GRILLE MINEURE
+   INTEGER, intent(in)  :: NMAJ ! DIMENSION DE LA GRILLE MAJEURE
+   INTEGER, intent(inout) :: NOEMAJ(NMAJ,NMAJ,3,3) ! GRILLE MAJEURE (P.S. NORD)
+   INTEGER, intent(out) :: NOEMIN(3,3,NA) ! GRILLE MINEURE
+   REAL,    intent(in)  :: D60KM ! DISTANCE EN KILOMETRES ENTRE LES POINTS DE LA GRILLE A 60 DEGRES DE LATITUDE
+   REAL,    intent(in)  :: DGRW ! ANGLE ENTRE L'AXE X ET LE MERIDIEN DE GREENWICH
+   REAL,    intent(in)  :: PI ! COORDONNEES DU POLE DANS LA GRILLE MAJEURE
+   REAL,    intent(in)  :: PJ ! COORDONNEES DU POLE DANS LA GRILLE MAJEURE
+   REAL,    intent(in)  :: XLAT(NA) ! LATITUDES DE LA GRILLE MINEURE
+   REAL,    intent(in)  :: XLON(NA) ! LONGITUDES DE LA GRILLE MINEURE
+   !
+   ! BITS LAYOUT OF (NOEMAJ(1,1,N),N=1,3)
+   ! BIT 0 IS ON THE RIGHT OF THE WORD
+   !
+   ! NOEMAJ(1,1,1)   00-15     0
+   !                 16-39     LONGITUDE * 10000.
+   !                 40-63     (LATITUDE+90.) * 10000.
+   !
+   ! NOEMAJ(1,1,2)   00-15     LNKN2
+   !                 16-31     LNKN1
+   !                    32     FLAG
+   !                    33     FLAG
+   !                 34-43     0
+   !                 44-63     X COORD * 10. + 500000.
+   !
+   ! NOEMAJ(1,1,3)   00-15     LNKS2
+   !                 16-31     LNKS1
+   !                    32     FLAG
+   !                    33     FLAG
+   !                 34-43     0
+   !                 44-63     Y COORD * 10. + 500000.
+   !
+   ! NOEMAJ(1,1,1)   (LATITUDE+90.) * 10000.
+   ! NOEMAJ(1,1,2)   LONGITUDE * 10000.
+   ! NOEMAJ(1,1,3)   LNKN2
+   ! NOEMAJ(1,1,4)   LNKN1
+   ! NOEMAJ(1,1,5)   X COORD * 10. + 500000.
+   !
+   ! NOEMAJ(1,1,6)   LNKS2
+   ! NOEMAJ(1,1,7)   LNKS1
+   ! NOEMAJ(1,1,8)   Y COORD * 10. + 500000.
+   ! NOEMAJ(1,1,9)   FLAG FOR X AND Y (BITS 0,1,2,3)
+   !
+   !
+   ! NOEMAJ(1,1,1,1)   (LATITUDE+90.) * 10000.
+   ! NOEMAJ(1,1,1,2)   LONGITUDE * 10000.
+   ! NOEMAJ(1,1,1,3)   FLAG FOR X AND Y (BITS 0,1,2,3)
+   !
+   ! NOEMAJ(1,1,2,1)   LNKN2
+   ! NOEMAJ(1,1,2,2)   LNKN1
+   ! NOEMAJ(1,1,2,3)   X COORD * 10. + 500000.
+   !
+   ! NOEMAJ(1,1,3,1)   LNKS2
+   ! NOEMAJ(1,1,3,2)   LNKS1
+   ! NOEMAJ(1,1,3,3)   Y COORD * 10. + 500000.
+   !
+   !  IN NEW WORD NOEMAJ(1,1,1,3), BIT PATTERN IS
+   !
+   !                 N. HEM.
+   !   BIT 0 <-  NOEMAJ(1,1,2) BIT 32
+   !   BIT 1 <-  NOEMAJ(1,1,2) BIT 33
+   !                 S. HEM.
+   !   BIT 2 <-  NOEMAJ(1,1,3) BIT 32
+   !   BIT 3 <-  NOEMAJ(1,1,3) BIT 33
+   !
+   ! BITS LAYOUT OF (NOEMIN(N,1),N=1,3)
+   ! BIT 0 IS ON THE RIGHT OF THE WORD
+   !
+   ! NOEMIN(1,1)     00-15     NODE NUMBER
+   !                 16-39     LONGITUDE * 10000.
+   !                 40-63     (LATITUDE+90.) * 10000.
+   !
+   ! NOEMIN(2,1)     00-07     0
+   !                 08-23     LNKN2
+   !                 24-43     YN COORD * 10. + 500000.
+   !                 44-63     XN COORD * 10. + 500000.
+   !
+   ! NOEMIN(3,1)     00-07     0
+   !                 08-23     LNKS2
+   !                 24-43     YS COORD * 10. + 500000.
+   !                 44-63     XS COORD * 10. + 500000.
+   !
+   !
+   ! NOEMIN(1,1,1)   NODE NUMBER
+   ! NOEMIN(1,2,1)   (LATITUDE+90.) * 10000.
+   ! NOEMIN(1,3,1)   LONGITUDE * 10000.
+   !
+   ! NOEMIN(2,1,1)   LNKN2
+   ! NOEMIN(2,2,1)   YN COORD * 10. + 500000.
+   ! NOEMIN(2,3,1)   XN COORD * 10. + 500000.
+   !
+   ! NOEMIN(3,1,1)   LNKS2
+   ! NOEMIN(3,2,1)   YS COORD * 10. + 500000.
+   ! NOEMIN(3,3,1)   XS COORD * 10. + 500000.
+   !
+
+   !Locals:
+   INTEGER K0,K1,K3,NODE
+   REAL    XN,XS,YN,YS,YLON
+
+   DO NODE=1,NA
+     !_______NORD
+     K0 = NINT(10000.*(XLAT(NODE) + 90.))
+     K1 = NINT(10000.*XLON(NODE))
+     NOEMIN(1,1,NODE) = NODE
+     NOEMIN(1,2,NODE) = K0
+     NOEMIN(1,3,NODE) = K1
+
+     YLON = XLON(NODE)
+     IF (YLON > 180.) YLON = YLON-360.
+     IF (XLAT(NODE) >= 0.) THEN
+       CALL XYFLL(XN,YN,XLAT(NODE),YLON,1000.,DGRW,1)
+       K0 = int( XN / D60KM + PI )
+       K1 = int( YN / D60KM + PJ )
+       K3 = NOEMAJ(K0,K1,2,1)
+       NOEMAJ(K0,K1,2,1) = NODE
+       NOEMAJ(K0,K1,1,3) = IOR(1,NOEMAJ(K0,K1,1,3))
+
+       K0 = NINT(XN * 10. + 500000.)
+       K1 = NINT(YN * 10. + 500000.)
+       NOEMIN(2,1,NODE) = K3
+       NOEMIN(2,2,NODE) = K1
+       NOEMIN(2,3,NODE) = K0
+     ELSE
+       !_________SUD
+       CALL XYFLL(XS,YS,XLAT(NODE),YLON,1000.,-DGRW,2)
+       K0 = int( XS / D60KM + PI )
+       K1 = int( YS / D60KM + PJ )
+       K3 = NOEMAJ(K0,K1,3,1)
+       NOEMAJ(K0,K1,3,1) = NODE
+       NOEMAJ(K0,K1,1,3) = IOR(4,NOEMAJ(K0,K1,1,3))
+       K0 = NINT(XS * 10. + 500000.)
+       K1 = NINT(YS * 10. + 500000.)
+       NOEMIN(3,1,NODE) = K3
+       NOEMIN(3,2,NODE) = K1
+       NOEMIN(3,3,NODE) = K0
+     END IF
+   end DO
+
+ end subroutine grilmin
+
+ !--------------------------------------------------------------------------
+ ! oapren (private)
+ !--------------------------------------------------------------------------
+ subroutine oapren(IFIELD,IUN,QPRESEN,NI,NJ,NK,DATE,DEET,NPAS, &
+      CETIKET,IP1,IP2,IP3,CTYPVAR,CNOMVAR,CGRTYP, &
+      IG1,IG2,IG3,IG4)
+   !
+   !:Purpose: COMBINER EN UN SEUL APPEL LA S/R LIRE ET LA S/R PARAMS
+   !          CE QUI ALLEGE UN PEU LA PROGRAMMATION DE SS-PROGRAMME OU DOIT
+   !          LIRE DES CHAMPS AVEC DIFFERENTES GRILLES ET DONT LA PRESENCE N'EST
+   !          PAS ASSUREE AU DEPART
+   !          (VERSION MODIFIEE DU SOUS-PROGRAMME PRENDRE DU MODELE SDF)
+   !
+   !AUTEUR   - C. THIBEAULT - C. CHARETTE - SEP 86
+   !
+   !REVISION 001 - C. THIBEAULT  AVR 91
+   !               CONVERSION AUX FICHIERS STANDARDS 1989
+   implicit none
+
+   !Arguments:
+   INTEGER, intent(in)    :: IUN ! NUMERO D'UNITE FORTRAN
+   integer, intent(out)   :: NI ! 1-ERE DIMENSION DU CHAMP
+   integer, intent(out)   :: NJ ! 2-IEME DIMENSION DU CHAMP
+   integer, intent(out)   :: NK ! TROISIEME DIMENSION
+   integer, intent(out)   :: IFIELD(:) ! CHAMP LU, SI ABSENT LES VALEURS ORIGINALES RESTENT INTACTES
+   logical, intent(out)   :: QPRESEN ! INDICATEUR LOGIQUE INDIQUANT SI LA LECTURE EST FAITE
+   integer, intent(inout) :: DATE ! DATE DE VALIDATION
+   integer, intent(out)   :: DEET ! INTERVALLE DU PAS DE TEMPS
+   integer, intent(out)   :: NPAS ! NOMBRE DE PAS DE TEMPS
+   integer, intent(in)    :: IP1 ! DESCRIPTEUR 1 ( NORMALEMENT LE NIVEAU)
+   integer, intent(in)    :: IP2 ! DESCRIPTEUR 2 ( NORMALEMENT L'HEURE)
+   integer, intent(in)    :: IP3 ! DESCRIPTEUR 3 ( LIBRE )
+   integer, intent(out)   :: IG1 ! CARACTERISTIQUE 1 DE LA GRILLE
+   integer, intent(out)   :: IG2 ! CARACTERISTIQUE 2 DE LA GRILLE
+   integer, intent(out)   :: IG3 ! CARACTERISTIQUE 3 DE LA GRILLE
+   integer, intent(out)   :: IG4 ! CARACTERISTIQUE 4 DE LA GRILLE
+   character(len=12), intent(inout) :: CETIKET ! ETIQUETTE
+   character(len=1),  intent(out)   :: CGRTYP ! TYPE DE GRILLE
+   character(len=1),  intent(in)    :: CTYPVAR ! TYPE DE VARIABLE
+   character(len=4),  intent(in)    :: CNOMVAR ! LE NOM DE LA VARIABLE
+
+   !Locals:
+   INTEGER :: IELA,IER,NBITS
+   INTEGER :: IPD1,IPD2,IPD3
+   INTEGER :: DTYP,DUM1,DUM2,DUM3,DUM4,DUM5,DUM6,DUM7
+   CHARACTER(len=4) :: CNVAR
+   CHARACTER(len=1) :: CTVAR
+
+   IELA = FSTLIR(IFIELD,IUN,NI,NJ,NK,DATE,CETIKET,IP1,IP2,IP3,CTYPVAR,CNOMVAR)
+
+   QPRESEN = IELA >= 0
+
+   IF( QPRESEN ) THEN
+     IER = FSTPRM(IELA,DATE,DEET,NPAS,NI,NJ,NK,NBITS,DTYP,   &
+          IPD1,IPD2,IPD3,CTVAR,CNVAR,CETIKET,CGRTYP, &
+          IG1,IG2,IG3,IG4,                           &
+          DUM1,DUM2,DUM3,DUM4,DUM5,DUM6,DUM7)
+   END IF
+
+ end subroutine oapren
+
+ !--------------------------------------------------------------------------
+ ! oapren_real (private)
+ !--------------------------------------------------------------------------
+ subroutine oapren_real(FIELD,IUN,QPRESEN,NI,NJ,NK,DATE,DEET,NPAS,      &
+      CETIKET,IP1,IP2,IP3,CTYPVAR,CNOMVAR,CGRTYP, &
+      IG1,IG2,IG3,IG4)
+   !
+   !:Purpose: COMBINER EN UN SEUL APPEL LA S/R LIRE ET LA S/R PARAMS
+   !          CE QUI ALLEGE UN PEU LA PROGRAMMATION DE SS-PROGRAMME OU DOIT
+   !          LIRE DES CHAMPS AVEC DIFFERENTES GRILLES ET DONT LA PRESENCE N'EST
+   !          PAS ASSUREE AU DEPART
+   !          (VERSION MODIFIEE DU SOUS-PROGRAMME PRENDRE DU MODELE SDF)
+   !
+   !AUTEUR   - C. THIBEAULT - C. CHARETTE - SEP 86
+   !
+   !REVISION 001 - C. THIBEAULT  AVR 91
+   !               CONVERSION AUX FICHIERS STANDARDS 1989
+   implicit none
+
+   !Arguments:
+   INTEGER, intent(in)    :: IUN ! NUMERO D'UNITE FORTRAN
+   integer, intent(out)   :: NI ! 1-ERE DIMENSION DU CHAMP
+   integer, intent(out)   :: NJ ! 2-IEME DIMENSION DU CHAMP
+   integer, intent(out)   :: NK ! TROISIEME DIMENSION
+   real,    intent(out)   :: FIELD(:) ! CHAMP LU, SI ABSENT LES VALEURS ORIGINALES RESTENT INTACTES
+   logical, intent(out)   :: QPRESEN ! INDICATEUR LOGIQUE INDIQUANT SI LA LECTURE EST FAITE
+   integer, intent(inout) :: DATE ! DATE DE VALIDATION
+   integer, intent(out)   :: DEET ! INTERVALLE DU PAS DE TEMPS
+   integer, intent(out)   :: NPAS ! NOMBRE DE PAS DE TEMPS
+   integer, intent(in)    :: IP1 ! DESCRIPTEUR 1 ( NORMALEMENT LE NIVEAU)
+   integer, intent(in)    :: IP2 ! DESCRIPTEUR 2 ( NORMALEMENT L'HEURE)
+   integer, intent(in)    :: IP3 ! DESCRIPTEUR 3 ( LIBRE )
+   integer, intent(out)   :: IG1 ! CARACTERISTIQUE 1 DE LA GRILLE
+   integer, intent(out)   :: IG2 ! CARACTERISTIQUE 2 DE LA GRILLE
+   integer, intent(out)   :: IG3 ! CARACTERISTIQUE 3 DE LA GRILLE
+   integer, intent(out)   :: IG4 ! CARACTERISTIQUE 4 DE LA GRILLE
+   character(len=*), intent(inout) :: CETIKET ! ETIQUETTE
+   character(len=*), intent(out)   :: CGRTYP ! TYPE DE GRILLE
+   character(len=*), intent(in)    :: CTYPVAR ! TYPE DE VARIABLE
+   character(len=*), intent(in)    :: CNOMVAR ! LE NOM DE LA VARIABLE
+
+   !Locals:
+   INTEGER :: IELA,IER,NBITS
+   INTEGER :: IPD1,IPD2,IPD3
+   INTEGER :: DTYP,DUM1,DUM2,DUM3,DUM4,DUM5,DUM6,DUM7
+   CHARACTER(len=4) :: CNVAR
+   CHARACTER(len=1) :: CTVAR
+
+   IELA = FSTLIR(FIELD,IUN,NI,NJ,NK,DATE,CETIKET,IP1,IP2,IP3,CTYPVAR,CNOMVAR)
+
+   QPRESEN = IELA >= 0
+
+   IF( ( QPRESEN )) THEN
+     IER = FSTPRM(IELA,DATE,DEET,NPAS,NI,NJ,NK,NBITS,DTYP,   &
+          IPD1,IPD2,IPD3,CTVAR,CNVAR,CETIKET,CGRTYP, &
+          IG1,IG2,IG3,IG4,                           &
+          DUM1,DUM2,DUM3,DUM4,DUM5,DUM6,DUM7)
+   END IF
+
+ end subroutine oapren_real
+
+ !--------------------------------------------------------------------------
+ ! nxtcov (private)
+ !--------------------------------------------------------------------------
+ subroutine nxtcov(LISTNR,NLEVR,CETIKET,ICOVS,ICOVM,ISTAT,QBIAS)
+   !
+   !:Purpose: - EXTRAIT LES STATISTIQUES ET LES COEFFICIENTS
+   !            ASSOCIES AU MODELE DEFINI DANS 'CETIKET'.
+   !          - EN CAS DE PROBLEME UTILISE LES STATISTIQUES DE SOUTIEN.
+   !          - IMPRIME DIVERS MESSAGES D'ERREUR.
+   !
+   !AUTEUR   - C CHARETTE  RPN  DEC 88
+   !
+   !REVISION 001 - C. THIBEAULT  AVR 91
+   !               CONVERSION UNIX
+   !
+   !NOTE     - SI NLEVR=0, NLEVR EST MIS EGAL A NOMBRE DE NIVEAUX
+   !           DE STATISTIQUES LU DU FICHIER ICOVM. EN PLUS LA LISTE
+   !           DES NIVEAUX LUS EST COPIEE DANS LISTNR.
+   !
+   implicit none
+
+   !Arguments:
+   INTEGER, intent(inout) :: LISTNR(:) ! LISTE DE NIVEAUX DE RESIDUS OU DE STATISTIQUES SELON LE CAS
+   integer, intent(inout) :: NLEVR ! NOMBRE DE NIVEAUX DE RESIDUS OU DE STATISTIQUES SELON LE CAS
+   CHARACTER(len=12), intent(inout) :: CETIKET ! ETIKET DU MODELE DONT LES STATISTIQUES SONT DESIREES.
+   INTEGER, intent(in)    :: ICOVS ! UNITE DU FICHIER SEQ A ECRIRE
+   integer, intent(in)    :: ICOVM ! UNITE DU FICHIER STD A LIRE
+   integer, intent(out)   :: ISTAT ! INDICATEUR D'ERREUR FATALE (0 = ERREUR)
+   LOGICAL, intent(in)    :: QBIAS ! CLE LOGIQUE
+
+   !Constants:
+   INTEGER, parameter :: IDTYP(MAXIDTP) = (/1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19, &
+        20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35, &
+        36,37,38,39,40,41,42,43,44,45,46,47 /)
+   CHARACTER(len=4),  parameter :: CIT4(ITEMS4) = (/ 'UU' , 'GZ' , 'TT' , 'ES' /)
+   CHARACTER(len=4),  parameter :: CIT5(sfcoa_ITEMS)  = (/ 'UU' , 'VV' , 'GZ' , 'TT' , 'ES' /)
+   CHARACTER(len=40), parameter :: MSG1 = 'STATISTICS MISSING - NO BACKUP'
+   CHARACTER(len=40), parameter :: MSG2 = 'STATISTICS BAD OR MISSING - BCKUP USED'
+
+   !Locals:
+   INTEGER :: NCONH, NLEV,  NLBAND, NSYMTX
+   INTEGER :: INDTP,MEM,NSYMTR,NLVRSQR
+   INTEGER :: IREC,DATE,DEET,NPAS,NI,NJ,NK
+   INTEGER :: IG1,IG2,IG3,IG4
+   INTEGER :: ISTMPS
+   INTEGER :: I, J, K, MNS, MMR, IT
+   INTEGER :: LIST(MAXLEV)
+   INTEGER :: NHRS,DIMEN,LLL
+   real(8) :: xnhrs
+   REAL, allocatable :: INDB1(:), INDB2(:)
+   integer :: LISTNS(MAXLEV)
+   LOGICAL :: QPRESEN
+   CHARACTER(len=1)  :: CGRTYP
+
+   ISTAT =-1
+
+   !_____INITIALISE LIST
+   !
+   DO I=1,MAXLEV
+     LIST(I)=-1
+   end DO
+
+   !****************************************************************
+   !_____OBTENIR NLEV, NLBAND DU CHAMP 'GZ','H'
+   IREC = FSTINF(ICOVM,NI,NJ,NK,-1,CETIKET,-1,-1,IDTYP(1),'H','GZ')
+
+   IF(IREC<0)  THEN
+     ISTAT=0
+     WRITE(6,*)'DE NXTCOV - CHAMP  GZ, H -MANQUE  '
+     CALL SENDMSG('OA','NXTCOV-PROBLEME FICHIER DE STATISTIQUES',1)
+     RETURN
+   END IF
+
+   NLEV  =NI
+   NLBAND=NJ
+   NCONH =NK
+   NSYMTX=NLEV*(NLEV+1)/2
+   MEM = MAX(NSYMTX*NLBAND*ITEMS4,NLEV*NLEV*NLBAND*ITEMS2)
+
+   allocate(INDB1(MEM))
+   allocate(INDB2(MEM))
+   !****************************************************************
+   !_____OBTENIR LA LISTE DE NIVEAU DE STATS
+   DATE=-1
+   CALL OAPREN(LISTNS,ICOVM,QPRESEN,NI,NJ,NK,DATE,DEET,NPAS, &
+        CETIKET,-1,-1,IDTYP(1),'K','LV  ',CGRTYP,     &
+        IG1,IG2,IG3,IG4)
+   IF(.NOT.QPRESEN)THEN
+     ISTAT=0
+     WRITE(6,*)'DE NXTCOV - LISTE DE NIVEAUX DE STATS MANQUE-AVORTER'
+     RETURN
+   END IF
+
+   NHRS = (DEET*NPAS)/3600
+   XNHRS = NHRS
+   CALL INCDATR(ISTMPS,DATE,XNHRS)
+
+   WRITE(6,640)
+   WRITE(6,641) CETIKET,ISTMPS
+   WRITE(6,642) NLEV,NLBAND
+
+   !_____PROCESSING DES NIVEAUX
+   IF(NLEVR==0)THEN
+     !__________NIVEAUX DE RESIDUS = NIVEAUX DE STATISTIQUES
+     DO I=1,NLEV
+       LISTNR(I) = LISTNS(I)
+       LIST(I)   = LISTNS(I)
+     end DO
+     NLEVR=NLEV
+   ELSE
+     !__________NIVEAUX DE RESIDUS = SOUS-ENS DES NIEAUX DE STATS
+     iLoop: DO I=1,NLEVR
+       DO J=1,NLEV
+         IF(LISTNR(I)==LISTNS(J))THEN
+           LIST(J) = LISTNS(J)
+           cycle iLoop
+         END IF
+       end DO
+
+       !____________ERREUR DANS LES NIVEAUX DE RESIDUS
+       WRITE(6,600)
+       WRITE(6,630)
+       WRITE(6,610)(LISTNR(K),K=1,NLEVR)
+       WRITE(6,620)(LISTNS(K),K=1,NLEV)
+       ISTAT=0
+       RETURN
+     end DO iLoop
+   END IF
+
+   WRITE(6,630)
+   WRITE(6,610)(LISTNR(K),K=1,NLEVR)
+   WRITE(6,620)(LISTNS(K),K=1,NLEV)
+
+   !_____ECRIRE NLEVR,NLBAND,ISTMPS, NCONH SUR ICOVS
+   WRITE(ICOVS) NLEVR,NLBAND,ISTMPS,NCONH
+
+   NSYMTR=NLEVR*(NLEVR+1)/2
+   NLVRSQR=NLEVR*NLEVR
+   !****************************************************************
+   !_____LIRE NOMBRE DE STATIONS UTILISEES/BANDE/ITEM OU PAIRES D'ITEMS
+   !
+   !     AUTO COVARIANCES
+   INDTP = 1
+   MNS=NSYMTR*NLBAND*ITEMS4
+   DO IT=1,ITEMS4  ! LOOP SUR (UU-GZ-TT-ES)
+     DATE=ISTMPS
+     CALL OAPREN_real(INDB1(INDTP:INDTP+MNS-1),ICOVM,QPRESEN,NI,NJ,NK,DATE,DEET,NPAS, &
+          CETIKET,-1,-1,IDTYP(1),'N',CIT4(IT),CGRTYP,IG1,IG2,IG3,IG4)
+
+     IF(.NOT.QPRESEN)THEN
+       WRITE(6,*)'DE NXTCOV - NOMBRE DE STATIONS MANQUE-MIS A ZERO'
+       CALL SENDMSG('OA',MSG2,2)
+       DO I=1,MNS
+         INDB1(INDTP+I-1)=0.0
+       end DO
+       NJ = NLBAND
+       exit
+     END IF
+     INDTP = INDTP + NI*NJ*NK
+   end DO
+
+   !_____ECRIRE LE NOMBRE MOYEN DE STATIONS POUR STATISTIQUES (UU,GZ,TT,ES)
+   CALL COMPRS(INDB1,NI,NSYMTR,NJ,ITEMS4,LIST,NLEV,ICOVS,1)
+
+   !_____AUTO COVARIANCES
+   INDTP = 1
+   DO IT=1,ITEMS2    ! LOOP SUR (ZT-TH)
+     DATE=ISTMPS
+     !        CALL OAPREN(INDB1(INDTP),ICOVM,QPRESEN,NI,NJ,NK,DATE,DEET,NPAS,
+     !     1              CETIKET,-1,-1,IDTYP(1),'N',CZTTH(IT),CGRTYP,
+     !     2              IG1,IG2,IG3,IG4)
+     !        IF(.NOT.QPRESEN)THEN
+     MNS=NLVRSQR*NLBAND*ITEMS2
+     !          WRITE(6,*)'DE NXTCOV - NOMBRE DE STATIONS MANQUE-MIS A ZERO'
+     !          CALL SENDMSG('OA',MSG2,2)
+     DO I=1,MNS
+       INDB1(INDTP+I-1)=0.0
+     end DO
+     NJ = NLBAND
+     exit
+     !        END IF
+     !        INDTP = INDTP + NI*NJ*NK
+   end DO
+
+   !_____ECRIRE LE NOMBRE MOYEN DE STATIONS POUR STATISTIQUES (ZT,TH)
+   CALL COMPRS(INDB1,NI,NLVRSQR,NJ,ITEMS2,LIST,NLEV,ICOVS,2)
+
+   !****************************************************************
+   !_____LIRE LES COEFFICIENTS HORIZONTAUX
+   DATE = ISTMPS
+   CALL OAPREN_real(INDB1,ICOVM,QPRESEN,NI,NJ,NK,DATE,DEET,NPAS, &
+        CETIKET,-1,-1,IDTYP(1),'H',CIT4(1),CGRTYP,   &
+        IG1,IG2,IG3,IG4)
+   IF(.NOT.QPRESEN) THEN
+     ISTAT=0
+     WRITE(6,*)'DE NXTCOV- COEFF FONCTIONS HORIZONTALES MANQUENT'
+     CALL SENDMSG('OA',MSG1,1)
+     RETURN
+   END IF
+
+   CALL COMPRS(INDB1,NI,NLEVR,NJ,NK,LIST,NLEV,ICOVS,0)
+
+   DATE = ISTMPS
+   CALL OAPREN_real(INDB1,ICOVM,QPRESEN,NI,NJ,NK,DATE,DEET,NPAS, &
+        CETIKET,-1,-1,IDTYP(1),'H',CIT4(2),CGRTYP,   &
+        IG1,IG2,IG3,IG4)
+   IF(.NOT.QPRESEN) THEN
+     ISTAT=0
+     WRITE(6,*)'DE NXTCOV- COEFF FONCTIONS HORIZONTALES MANQUENT'
+     CALL SENDMSG('OA',MSG1,1)
+     RETURN
+   END IF
+
+   CALL COMPRS(INDB1,NI,NLEVR,NJ,NK,LIST,NLEV,ICOVS,0)
+
+   DATE = ISTMPS
+   CALL OAPREN_real(INDB1,ICOVM,QPRESEN,NI,NJ,NK,DATE,DEET,NPAS, &
+        CETIKET,-1,-1,IDTYP(1),'H',CIT4(3),CGRTYP,   &
+        IG1,IG2,IG3,IG4)
+   IF(.NOT.QPRESEN) THEN
+     ISTAT=0
+     WRITE(6,*)'DE NXTCOV- COEFF FONCTIONS HORIZONTALES MANQUENT'
+     CALL SENDMSG('OA',MSG1,1)
+     RETURN
+   END IF
+
+   CALL COMPRS(INDB1,NI,NLEVR,NJ,NK,LIST,NLEV,ICOVS,0)
+   DATE = ISTMPS
+   CALL OAPREN_real(INDB1,ICOVM,QPRESEN,NI,NJ,NK,DATE,DEET,         &
+        NPAS,CETIKET,-1,-1,IDTYP(1),'H',CIT4(4),CGRTYP, &
+        IG1,IG2,IG3,IG4)
+   IF(.NOT.QPRESEN) THEN
+     ISTAT=0
+     WRITE(6,*)'DE NXTCOV- COEFF FONCTIONS HORIZONTALES MANQUENT'
+     CALL SENDMSG('OA',MSG1,1)
+     RETURN
+   END IF
+
+   CALL COMPRS(INDB1,NI,NLEVR,NJ,NK,LIST,NLEV,ICOVS,0)
+
+   !****************************************************************
+   !_____LIRE LES ERREURS DE PREVISION MOYENNES (BIAS)
+   INDTP = 1
+   MMR=NI*NJ*NK
+   DO IT=1,sfcoa_ITEMS   ! LOOP SUR (UU-VV-GZ-TT-ES)
+     IF (QBIAS) THEN
+       DATE = -1
+       CALL OAPREN_real(INDB1(INDTP:INDTP+MMR-1),ICOVM,QPRESEN,NI,NJ,NK, &
+            DATE,DEET,NPAS,CETIKET,-1,-1,IDTYP(1),'M',       &
+            CIT5(IT),CGRTYP,IG1,IG2,IG3,IG4)
+       IF (.NOT. QPRESEN) CALL SENDMSG('OA',MSG2,2)
+     ELSE
+       QPRESEN = .FALSE.
+     END IF
+
+     IF(.NOT. QPRESEN) THEN
+       WRITE(6,*)'AUCUNE CORRECTION DES CHAMPS D ESSAI PAR L ERREUR SYSTEMATIQUE (BIAS)'
+       NI=NLEV
+       NJ=NLBAND
+       NK=1
+       DO I=1,MMR
+         INDB1(INDTP+I-1)=0.0
+       end DO
+     END IF
+     INDTP = INDTP + NI*NJ*NK
+   end DO
+
+   CALL COMPRS(INDB1,NI,NLEVR,NJ,sfcoa_ITEMS,LIST,NLEV,ICOVS,0)
+
+   !****************************************************************
+   !
+   !_____LIRE L'AUTOCOV DES ERREURS DE PREVISION
+   INDTP = 1
+   DO IT=1,ITEMS4   ! LOOP SUR (UU-GZ-TT-ES)
+     DATE=ISTMPS
+     CALL OAPREN_real(INDB1(INDTP:INDTP+MMR-1),ICOVM,QPRESEN,NI,NJ,NK,DATE,DEET,NPAS, &
+          CETIKET,-1,-1,IDTYP(1),'P',CIT4(IT),CGRTYP,                     &
+          IG1,IG2,IG3,IG4)
+     IF(.NOT.QPRESEN) THEN
+       WRITE(6,*) 'NXTCOV - ERREUR DE PREVISION MANQUE - AVORTER'
+       ISTAT = 0
+       CALL SENDMSG('OA',MSG1,1)
+       RETURN
+     END IF
+     INDTP = INDTP + NI*NJ*NK
+   end DO
+
+   !****************************************************************
+   !_____LIRE LES ERREURS DE'OBSERVATIONS DES RADIO-SONDES
+   INDTP = 1
+   DO IT=1,ITEMS4   ! LOOP SUR (UU-GZ-TT-ES)
+     DATE=ISTMPS
+     CALL OAPREN_real(INDB2(INDTP:INDTP+MMR-1),ICOVM,QPRESEN,NI,NJ,NK,DATE,DEET,NPAS, &
+          CETIKET,-1,-1,IDTYP(1),'O',CIT4(IT),CGRTYP,IG1,IG2,IG3,IG4)
+     IF(.NOT.QPRESEN) THEN
+       WRITE(6,*) 'NXTCOV - ERREUR D OBSERVATION MANQUE - AVORTER'
+       ISTAT = 0
+       CALL SENDMSG('OA',MSG1,1)
+       RETURN
+     END IF
+     INDTP = INDTP + NI*NJ*NK
+   end DO
+
+   DATE =-1
+
+   CALL COMPRS(INDB1,NI,NSYMTR,NJ,ITEMS4,LIST,NLEV,ICOVS,1)
+
+   CALL COMPRS(INDB2,NI,NSYMTR,NJ,ITEMS4,LIST,NLEV,ICOVS,1)
+
+   !****************************************************************
+   !
+   !_____LIRE LES COV-CROISEES DES ERREURS DE PREVISION
+
+   INDTP = 1
+   DO IT=1,ITEMS2   ! LOOP SUR (ZT-TH)
+     DATE=ISTMPS
+     !
+     !_______turn off satem temperatures (B. Brasnett July 2000)
+     !
+     !        CALL OAPREN(INDB1(INDTP),ICOVM,QPRESEN,NI,NJ,NK,DATE,DEET,NPAS,
+     !     1              CETIKET,-1,-1,IDTYP(1),'P',CZTTH(IT),CGRTYP,
+     !     2              IG1,IG2,IG3,IG4)
+     !        IF(.NOT. QPRESEN) THEN
+     !          WRITE(6,*) 'NXTCOV - COVARIANCE CROISEE MANQUE - AVORTER'
+     !          ISTAT = 0
+     !          CALL SENDMSG('OA',MSG1,1)
+     !          RETURN
+     !        END IF
+     DIMEN=NLBAND*NLEVR*NLEVR
+     DO LLL=1,DIMEN
+       INDB1(INDTP + LLL - 1) = 0.0
+     end DO
+     INDTP = INDTP + NI*NJ*NK
+   end DO
+
+   CALL COMPRS(INDB1,NI,NLVRSQR,NJ,ITEMS2,LIST,NLEV,ICOVS,2)
+
+   !****************************************************************
+   !
+   !_____LIRE LES ERREURS D"OBSERVATION DES SATELLITES
+   INDTP = 1
+   DO IT=1,ITEMS4   ! LOOP SUR (UU-GZ-TT-ES)
+     DATE=-1
+     !        CALL OAPREN(INDB1(INDTP),ICOVM,QPRESEN,NI,NJ,NK,DATE,DEET,NPAS,
+     !     1              CETIKET,-1,-1,IDTYP(7),'O',CIT4(IT),CGRTYP,
+     !     2              IG1,IG2,IG3,IG4)
+     !        IF(.NOT.QPRESEN) THEN
+     !            ISTAT=0
+     !            WRITE(6,*)'DE NXTCOV-OBSERR DE SATELLITE MANQUE'
+     !            CALL SENDMSG('OA',MSG1,1)
+     !            RETURN
+     !        END IF
+     !
+     !________SATEMS NO LONGER TREATED
+     !
+     DIMEN=NLBAND*NLEVR*(NLEVR+1)/2
+     DO LLL=1,DIMEN
+       INDB1(INDTP + LLL - 1) = 999.0
+     end DO
+     INDTP = INDTP + NI*NJ*NK
+   end DO
+   CALL COMPRS(INDB1,NI,NSYMTR,NLBAND,4,LIST,NLEV,ICOVS,1)
+
+   deallocate(INDB1)
+   deallocate(INDB2)
+   !
+600 FORMAT(1X,'*****AVORTEMENT******'/5X,'ERREUR NIVEAUX DE RESIDUS')
+610 FORMAT(5X,'RESIDUS',21I5)
+620 FORMAT(5X,'STATS  ',21I5)
+630 FORMAT(1X,'LISTE DES NIVEAUX')
+640 FORMAT(1X,//' ****SOMMAIRE STATISTIQUES********************')
+641 FORMAT(1X,/' LES STATISTIQUES DU MODELE ',2X,A12,2X,'DE LA ',   &
+        'PERIODE TERMINANT LE ',2X,I10,2X,'SONT UTILISEES')
+642 FORMAT(1X,' NOMBRE DE NIVEAUX',I10,/1X,' NOMBRE DE BANDES',I10)
+
+ end subroutine nxtcov
+
+ !--------------------------------------------------------------------------
+ ! comprs (private)
+ !--------------------------------------------------------------------------
+ subroutine comprs(A,NA1,NB1,N2,N3,LIST,NLEV,ICOVS,MTYPE)
+   !
+   !:Purpose:  FAIT LA COMPRESSION DES TABLEAUX DE COVARIANCE
+   !           SELON LES NIVEAUX CONTENUS DANS LE VECTEUR 'LIST'.
+   !           ECRIT LE TABLEAU REDUIT SUR LE FICHIER SEQ 'ICOVS'.
+   !
+   !AUTEUR   - C CHARETTE  RPN  OCT 1984
+   !
+   !REVISION 001 - C. THIBEAULT  AVR 91
+   !               CONVERSION UNIX
+   implicit none
+
+   !Arguments:
+   integer, intent(in) :: NA1 ! PREMIERE DIMENSION DU TABLEAU 'A'
+   integer, intent(in) :: NB1 ! PREMIERE DIMENSION DU TABLEAU 'B'
+   integer, intent(in) :: N2  ! DEUXIEME DIMENSION  DES TABLEAUX 'A' ET 'B'
+   integer, intent(in) :: N3  ! TROISIEME DIMENSION DES TABLEAUX 'A' ET 'B'
+   integer, intent(in) :: NLEV ! NOMBRE DE NIVEAUX ORIGINAUX CONTENUS DANS  'A'
+   integer, intent(in) :: ICOVS ! UNITE DU FICHIER DE SORTIE
+   integer, intent(in) :: MTYPE ! GENRE DE TABLEAUX IMPLIQUES
+   integer, intent(in) :: LIST(:) ! LISTE DES NIVEAUX(-1 INDIQUE NIV A ENLEVER)
+   real,    intent(in) :: A(NA1,N2,N3) ! TABLEAU A COMPRESSER A L'INPUT ET TABLEAU REDUIT EN OUTPUT
+
+   !Locals:
+   integer :: I, J, K, I1, I2, I1J1, I3, IIJJ, J1
+   real :: B(NB1,N2,N3)
+
+   IF (NA1==NB1) THEN
+     WRITE(ICOVS) A
+     return
+   END IF
+
+   DO I=1,N3
+     DO J=1,N2
+       DO K=1,min(NA1,NB1)
+         B(K,J,I)=A(K,J,I)
+       end DO
+     end DO
+   end DO
+
+   DO I3=1,N3
+     DO I2=1,N2
+       IIJJ=0
+       !_________LINEAIRE
+       IF(MTYPE==0)THEN
+         DO I1=1,NLEV
+           IF(LIST(I1)/=-1)THEN
+             IIJJ=IIJJ+1
+             B(IIJJ,I2,I3)=A(I1,I2,I3)
+           END IF
+         end DO
+       END IF
+
+       !_________TRIANGULAIRE
+       IF(MTYPE==1)THEN
+         DO I1=1,NLEV
+           IF(LIST(I1)/=-1)THEN
+             DO J1=1,I1
+               IF(LIST(J1)/=-1)THEN
+                 IIJJ=IIJJ+1
+                 I1J1=J1+I1*(I1-1)/2
+                 B(IIJJ,I2,I3)=A(I1J1,I2,I3)
                END IF
-              end DO
-            end IF
-          end DO
-        END IF
-      end DO
-    end DO
+             end DO
+           END IF
+         end DO
+       END IF
 
-    WRITE(ICOVS) B
+       !_________CARRE
+       IF(MTYPE==2)THEN
+         DO I1=1,NLEV
+           IF(LIST(I1)/=-1)THEN
+             DO J1=1,NLEV
+               IF(LIST(J1)/=-1)THEN
+                 IIJJ=IIJJ+1
+                 I1J1=NLEV*(I1-1)+J1
+                 B(IIJJ,I2,I3)=A(I1J1,I2,I3)
+               END IF
+             end DO
+           end IF
+         end DO
+       END IF
+     end DO
+   end DO
 
-  end subroutine comprs
+   WRITE(ICOVS) B
 
-  !--------------------------------------------------------------------------
-  ! nrdcov (private)
-  !--------------------------------------------------------------------------
-  subroutine nrdcov(WGTA,WGTC,QNS,CFLVL,QCF,AVG,QMR,ACOV,QAP, &
-                    CCOV,QCP,RAOBER,QRE,SATOBER,QSA,LISTNR,   &
-                    NLEVR,NLBAND,NCONH,QPRNT,ICOVS,ISTAT)
-    !
-    !:Purpose: - LIT LES CHAMPS DONT LES CLES SONT .T.
-    !          - CORRIGE LES COVARIANCES DES ERREURS DE PREVISION
-    !            SELON DES FACTEURS DETERMINES
-    !          - IMPRIME LES STATISTIQUES SI QPRNT = .T. ET
-    !            TOUTES LES CLES SONT AUSSI EGALES A .T.
-    !
-    !AUTEUR    - C CHARETTE RPN  DEC 88
-    !
-    !REVISION 001 - C. THIBEAULT  AVR 91
-    !               CONVERSION UNIX
-    !
-    implicit none
+ end subroutine comprs
 
-    !Arguments:
-    integer, intent(in) :: NLEVR ! NOMBRE DE NIVEAUX DE RESIDUS
-    integer, intent(in) :: NLBAND ! NOMBRE DE BANDES
-    integer, intent(in) :: NCONH ! NOMBRE DE CONSTANTES POUR LES FONCTIONS HORIZONTALES
-    integer, intent(in) :: ICOVS ! UNITE DU FICHIER SEQ A LIRE
-    integer, intent(in) :: LISTNR(NLEVR) ! LISTE DES NIVEAUX DE RESIDUS
-    integer, intent(out) :: ISTAT ! INDICATEUR D'ERREUR
-    integer, intent(out) :: WGTA(NLEVR*(NLEVR+1)/2,NLBAND,ITEMS4) ! NOMBRE MOYEN DE RAPPORTS POUR LES STATISTIQUES AUTO-VARIANCES
-    integer, intent(out) :: WGTC(NLEVR*NLEVR,NLBAND,ITEMS2) ! NOMBRE MOYEN DE RAPPORTS POUR LES COVARIANCES CROISEES
-    real,    intent(out) :: CFLVL(NLEVR,NLBAND,NCONH,sfcoa_ITEMS) ! COEFFICIENTS DES FONCTIONS HORIZ/NIV/ITEM/BANDE
-    real,    intent(out) :: AVG(NLEVR,NLBAND,sfcoa_ITEMS) ! MOYENNES ARITHMETIQUES DES ERREURS DE PREVISION /NIVEAU/BANDE/ITEM OU PAIRE D'ITEMS
-    real,    intent(out) :: ACOV((NLEVR*(NLEVR+1)/2),NLBAND,ITEMS4) ! TABLEAU DES AUTOCOV DES ERREURS DE PREVISION
-    real,    intent(out) :: CCOV(NLEVR*NLEVR,NLBAND,ITEMS2) ! COVARIANCES - CROISEES DES ERREURS DE PREVISION
-    real,    intent(out) :: RAOBER((NLEVR*(NLEVR+1)/2),NLBAND,ITEMS4) ! ERREURS D'OBSERVATION DES RADIO - SONDES
-    real,    intent(out) :: SATOBER((NLEVR*(NLEVR+1)/2),NLBAND,ITEMS4) ! ERREURS D'OBSERVATION DES SATELLITES
-    logical, intent(in) :: QNS ! CLE POUR LECTURE DU CHAMP WEIGHT
-    logical, intent(in) :: QCF ! CLE POUR LECTURE DU CHAMP CFLVL
-    logical, intent(in) :: QMR ! CLE POUR LECTURE DU CHAMP AVG
-    logical, intent(in) :: QAP ! CLE POUR LECTURE DU CHAMP ACOV
-    logical, intent(in) :: QCP ! CLE POUR LECTURE DU CHAMP CCOV
-    logical, intent(in) :: QRE ! CLE POUR LECTURE DU CHAMP RAOBER
-    logical, intent(in) :: QSA ! CLE POUR LECTURE DU CHAMP SATOBER
-    logical, intent(in) :: QPRNT ! CLES POUR ECRIRE LES STATS SUR UNITE 66
+ !--------------------------------------------------------------------------
+ ! nrdcov (private)
+ !--------------------------------------------------------------------------
+ subroutine nrdcov(WGTA,WGTC,QNS,CFLVL,QCF,AVG,QMR,ACOV,QAP, &
+      CCOV,QCP,RAOBER,QRE,SATOBER,QSA,LISTNR,   &
+      NLEVR,NLBAND,NCONH,QPRNT,ICOVS,ISTAT)
+   !
+   !:Purpose: - LIT LES CHAMPS DONT LES CLES SONT .T.
+   !          - CORRIGE LES COVARIANCES DES ERREURS DE PREVISION
+   !            SELON DES FACTEURS DETERMINES
+   !          - IMPRIME LES STATISTIQUES SI QPRNT = .T. ET
+   !            TOUTES LES CLES SONT AUSSI EGALES A .T.
+   !
+   !AUTEUR    - C CHARETTE RPN  DEC 88
+   !
+   !REVISION 001 - C. THIBEAULT  AVR 91
+   !               CONVERSION UNIX
+   !
+   implicit none
 
-    !Constants:
-    CHARACTER(len=8), parameter :: CNAME(ITEMS6) = (/ '  W-W  ','  Z-Z  ','  T-T  ', '  D-D  ','  Z-T  ','  T-D  ' /)
+   !Arguments:
+   integer, intent(in) :: NLEVR ! NOMBRE DE NIVEAUX DE RESIDUS
+   integer, intent(in) :: NLBAND ! NOMBRE DE BANDES
+   integer, intent(in) :: NCONH ! NOMBRE DE CONSTANTES POUR LES FONCTIONS HORIZONTALES
+   integer, intent(in) :: ICOVS ! UNITE DU FICHIER SEQ A LIRE
+   integer, intent(in) :: LISTNR(NLEVR) ! LISTE DES NIVEAUX DE RESIDUS
+   integer, intent(out) :: ISTAT ! INDICATEUR D'ERREUR
+   integer, intent(out) :: WGTA(NLEVR*(NLEVR+1)/2,NLBAND,ITEMS4) ! NOMBRE MOYEN DE RAPPORTS POUR LES STATISTIQUES AUTO-VARIANCES
+   integer, intent(out) :: WGTC(NLEVR*NLEVR,NLBAND,ITEMS2) ! NOMBRE MOYEN DE RAPPORTS POUR LES COVARIANCES CROISEES
+   real,    intent(out) :: CFLVL(NLEVR,NLBAND,NCONH,sfcoa_ITEMS) ! COEFFICIENTS DES FONCTIONS HORIZ/NIV/ITEM/BANDE
+   real,    intent(out) :: AVG(NLEVR,NLBAND,sfcoa_ITEMS) ! MOYENNES ARITHMETIQUES DES ERREURS DE PREVISION /NIVEAU/BANDE/ITEM OU PAIRE D'ITEMS
+   real,    intent(out) :: ACOV((NLEVR*(NLEVR+1)/2),NLBAND,ITEMS4) ! TABLEAU DES AUTOCOV DES ERREURS DE PREVISION
+   real,    intent(out) :: CCOV(NLEVR*NLEVR,NLBAND,ITEMS2) ! COVARIANCES - CROISEES DES ERREURS DE PREVISION
+   real,    intent(out) :: RAOBER((NLEVR*(NLEVR+1)/2),NLBAND,ITEMS4) ! ERREURS D'OBSERVATION DES RADIO - SONDES
+   real,    intent(out) :: SATOBER((NLEVR*(NLEVR+1)/2),NLBAND,ITEMS4) ! ERREURS D'OBSERVATION DES SATELLITES
+   logical, intent(in) :: QNS ! CLE POUR LECTURE DU CHAMP WEIGHT
+   logical, intent(in) :: QCF ! CLE POUR LECTURE DU CHAMP CFLVL
+   logical, intent(in) :: QMR ! CLE POUR LECTURE DU CHAMP AVG
+   logical, intent(in) :: QAP ! CLE POUR LECTURE DU CHAMP ACOV
+   logical, intent(in) :: QCP ! CLE POUR LECTURE DU CHAMP CCOV
+   logical, intent(in) :: QRE ! CLE POUR LECTURE DU CHAMP RAOBER
+   logical, intent(in) :: QSA ! CLE POUR LECTURE DU CHAMP SATOBER
+   logical, intent(in) :: QPRNT ! CLES POUR ECRIRE LES STATS SUR UNITE 66
 
-    !Locals:
-    INTEGER IDLAT, I, II, IT, ITT, J, JJ, K, LL
-    INTEGER LAT, LAT1, LAT2, LEV, LEV1, N
-    REAL    ROBSPR(MAXLEV),SOBSPR(MAXLEV)
-    REAL    WK(MAXLEV)
-    LOGICAL QPRNTIT
+   !Constants:
+   CHARACTER(len=8), parameter :: CNAME(ITEMS6) = (/ '  W-W  ','  Z-Z  ','  T-T  ', '  D-D  ','  Z-T  ','  T-D  ' /)
 
-    ISTAT=-1
-    REWIND ICOVS
+   !Locals:
+   INTEGER IDLAT, I, II, IT, ITT, J, JJ, K, LL
+   INTEGER LAT, LAT1, LAT2, LEV, LEV1, N
+   REAL    ROBSPR(MAXLEV),SOBSPR(MAXLEV)
+   REAL    WK(MAXLEV)
+   LOGICAL QPRNTIT
 
-    !_____SAUTER L'ENR NO.1
-    READ(ICOVS)
+   ISTAT=-1
+   REWIND ICOVS
 
-    IF(QNS) THEN
-      READ(ICOVS,END=500) WGTA
-      READ(ICOVS,END=500) WGTC
-    ELSE
-      READ(ICOVS)
-      READ(ICOVS)
-    END IF
+   !_____SAUTER L'ENR NO.1
+   READ(ICOVS)
 
-    !_____CONSTANTES DES FONCTIONS HORIZONTALES POUR UU-GZ-TT-ES
-    IF (QCF) THEN
-      READ(ICOVS,END=500) (((CFLVL(I,J,K,1),I=1,NLEVR),J=1,NLBAND),K=1,NCONH)
+   IF(QNS) THEN
+     READ(ICOVS,END=500) WGTA
+     READ(ICOVS,END=500) WGTC
+   ELSE
+     READ(ICOVS)
+     READ(ICOVS)
+   END IF
 
-      !_____COPIER LES VALEURS POUR LA COMPOSANTE 'VV'
-      DO I=1,NLEVR
-        DO J=1,NLBAND
-          DO K=1,NCONH
-            CFLVL(I,J,K,2) = CFLVL(I,J,K,1)
-          end DO
-        end DO
-      end DO
+   !_____CONSTANTES DES FONCTIONS HORIZONTALES POUR UU-GZ-TT-ES
+   IF (QCF) THEN
+     READ(ICOVS,END=500) (((CFLVL(I,J,K,1),I=1,NLEVR),J=1,NLBAND),K=1,NCONH)
 
-      READ(ICOVS,END=500) (((CFLVL(I,J,K,3),I=1,NLEVR),J=1,NLBAND),K=1,NCONH)
+     !_____COPIER LES VALEURS POUR LA COMPOSANTE 'VV'
+     DO I=1,NLEVR
+       DO J=1,NLBAND
+         DO K=1,NCONH
+           CFLVL(I,J,K,2) = CFLVL(I,J,K,1)
+         end DO
+       end DO
+     end DO
 
-      READ(ICOVS,END=500) (((CFLVL(I,J,K,4),I=1,NLEVR),J=1,NLBAND),K=1,NCONH)
+     READ(ICOVS,END=500) (((CFLVL(I,J,K,3),I=1,NLEVR),J=1,NLBAND),K=1,NCONH)
 
-      READ(ICOVS,END=500) (((CFLVL(I,J,K,5),I=1,NLEVR),J=1,NLBAND),K=1,NCONH)
+     READ(ICOVS,END=500) (((CFLVL(I,J,K,4),I=1,NLEVR),J=1,NLBAND),K=1,NCONH)
 
-    ELSE
-      READ(ICOVS)
-      READ(ICOVS)
-      READ(ICOVS)
-      READ(ICOVS)
-    END IF
+     READ(ICOVS,END=500) (((CFLVL(I,J,K,5),I=1,NLEVR),J=1,NLBAND),K=1,NCONH)
 
-    IF(QMR) READ(ICOVS,END=500) AVG
-    IF(.NOT.QMR) READ(ICOVS)
+   ELSE
+     READ(ICOVS)
+     READ(ICOVS)
+     READ(ICOVS)
+     READ(ICOVS)
+   END IF
 
-    IF(QAP) READ(ICOVS,END=500) ACOV
-    IF(.NOT.QAP) READ(ICOVS)
+   IF(QMR) READ(ICOVS,END=500) AVG
+   IF(.NOT.QMR) READ(ICOVS)
 
-    IF(QRE) READ(ICOVS,END=500) RAOBER
-    IF(.NOT.QRE) READ(ICOVS)
+   IF(QAP) READ(ICOVS,END=500) ACOV
+   IF(.NOT.QAP) READ(ICOVS)
 
-    IF(QCP) READ(ICOVS,END=500) CCOV
-    IF(.NOT.QCP) READ(ICOVS)
+   IF(QRE) READ(ICOVS,END=500) RAOBER
+   IF(.NOT.QRE) READ(ICOVS)
 
-    IF(QSA) READ(ICOVS,END=500) SATOBER
-    IF(.NOT.QSA) READ(ICOVS)
+   IF(QCP) READ(ICOVS,END=500) CCOV
+   IF(.NOT.QCP) READ(ICOVS)
 
-    QPRNTIT=QPRNT.AND.QNS.AND.QCF.AND.QMR.AND.QAP.AND.QRE.AND.QCP.AND.QSA
-    IF (QPRNTIT)  THEN
-      IDLAT=180/NLBAND
-      DO IT = 1,ITEMS4      ! ITEMS
-        WRITE (66,620) CNAME(IT)
-        DO LAT=1,NLBAND    ! BANDES
-          LAT1=(LAT-1)*IDLAT
-          LAT2= LAT*IDLAT
-          WRITE (66,600) LAT1,LAT2
-          WRITE(66,640)(LISTNR(I),I=1,NLEVR)
-          I = 1
-          !___________NOMBRE DE STATIONS PAR ITEMS OU PAIRES D'ITEMS
-          WRITE(66,*)' NUMBER OF STATIONS '
-          DO LEV = 1,NLEVR
-            I = I + LEV - 1
-            J = I + LEV - 1
-            WRITE (66,615) LISTNR(LEV),(WGTA(II,LAT,IT),II=I,J)
-          end DO
-          I = 1
+   IF(QSA) READ(ICOVS,END=500) SATOBER
+   IF(.NOT.QSA) READ(ICOVS)
 
-          !___________AUTOCOV DES ERREURS DE PREVISION
-          WRITE(66,*)' FCST ERROR AUTO COVARIANCES '
-          DO LEV = 1,NLEVR
-            I = I + LEV - 1
-            J = I + LEV - 1
-            ROBSPR(LEV) = RAOBER(J,LAT,IT)
-            SOBSPR(LEV)=SATOBER(J,LAT,IT)
-            WRITE (66,610) LISTNR(LEV),(ACOV(II,LAT,IT),II=I,J)
-          end DO
+   QPRNTIT=QPRNT.AND.QNS.AND.QCF.AND.QMR.AND.QAP.AND.QRE.AND.QCP.AND.QSA
+   IF (QPRNTIT)  THEN
+     IDLAT=180/NLBAND
+     DO IT = 1,ITEMS4      ! ITEMS
+       WRITE (66,620) CNAME(IT)
+       DO LAT=1,NLBAND    ! BANDES
+         LAT1=(LAT-1)*IDLAT
+         LAT2= LAT*IDLAT
+         WRITE (66,600) LAT1,LAT2
+         WRITE(66,640)(LISTNR(I),I=1,NLEVR)
+         I = 1
+         !___________NOMBRE DE STATIONS PAR ITEMS OU PAIRES D'ITEMS
+         WRITE(66,*)' NUMBER OF STATIONS '
+         DO LEV = 1,NLEVR
+           I = I + LEV - 1
+           J = I + LEV - 1
+           WRITE (66,615) LISTNR(LEV),(WGTA(II,LAT,IT),II=I,J)
+         end DO
+         I = 1
 
-          I = 1
-          WRITE(66,*) 'RAOB OBS ERROR VARIANCES'
-          DO LEV = 1,NLEVR
-            I = I + LEV - 1
-            J = I + LEV - 1
-            WRITE (66,610) LISTNR(LEV),(RAOBER(II,LAT,IT),II=I,J)
-          end DO
-          !           WRITE (66,630) (ROBSPR(LL),LL=1,NLEVR)
-          WRITE (66,631) (SOBSPR(LL),LL=1,NLEVR)
-          IF (IT==1)THEN
-            WRITE (66,634) (AVG(LEV,LAT,IT),LEV=1,NLEVR)
-            WRITE (66,633) (AVG(LEV,LAT,IT+1),LEV=1,NLEVR)
-          ELSE
-            WRITE (66,635) (AVG(LEV,LAT,IT+1),LEV=1,NLEVR)
-          END IF
+         !___________AUTOCOV DES ERREURS DE PREVISION
+         WRITE(66,*)' FCST ERROR AUTO COVARIANCES '
+         DO LEV = 1,NLEVR
+           I = I + LEV - 1
+           J = I + LEV - 1
+           ROBSPR(LEV) = RAOBER(J,LAT,IT)
+           SOBSPR(LEV)=SATOBER(J,LAT,IT)
+           WRITE (66,610) LISTNR(LEV),(ACOV(II,LAT,IT),II=I,J)
+         end DO
 
-          IF (IT == 1) THEN
-            ITT = IT         ! UU
-          ELSE
-            ITT = IT+1       ! GZ-TT-ES
-          END IF
-          DO N=1,NCONH
-            DO LL=1,NLEVR
-              WK(LL) = CFLVL(LL,LAT,N,ITT) * 100000
-            end DO
-            WRITE(66,660) (WK(LL),LL=1,NLEVR)
-          end DO
-        end DO
-      end DO
+         I = 1
+         WRITE(66,*) 'RAOB OBS ERROR VARIANCES'
+         DO LEV = 1,NLEVR
+           I = I + LEV - 1
+           J = I + LEV - 1
+           WRITE (66,610) LISTNR(LEV),(RAOBER(II,LAT,IT),II=I,J)
+         end DO
+         !           WRITE (66,630) (ROBSPR(LL),LL=1,NLEVR)
+         WRITE (66,631) (SOBSPR(LL),LL=1,NLEVR)
+         IF (IT==1)THEN
+           WRITE (66,634) (AVG(LEV,LAT,IT),LEV=1,NLEVR)
+           WRITE (66,633) (AVG(LEV,LAT,IT+1),LEV=1,NLEVR)
+         ELSE
+           WRITE (66,635) (AVG(LEV,LAT,IT+1),LEV=1,NLEVR)
+         END IF
 
-      IT = ITEMS4 + 1
-      WRITE (66,620) CNAME(IT)
+         IF (IT == 1) THEN
+           ITT = IT         ! UU
+         ELSE
+           ITT = IT+1       ! GZ-TT-ES
+         END IF
+         DO N=1,NCONH
+           DO LL=1,NLEVR
+             WK(LL) = CFLVL(LL,LAT,N,ITT) * 100000
+           end DO
+           WRITE(66,660) (WK(LL),LL=1,NLEVR)
+         end DO
+       end DO
+     end DO
 
-      DO LAT = 1,NLBAND
-        LAT1=(LAT-1)*IDLAT
-        LAT2= LAT*IDLAT
-        WRITE (66,600) LAT1,LAT2
-        WRITE(66,640)(LISTNR(I),I=1,NLEVR)
+     IT = ITEMS4 + 1
+     WRITE (66,620) CNAME(IT)
 
-        !_________COV-CROISEES  Z-T
-        WRITE(66,*)' NUMBER OF STATIONS '
+     DO LAT = 1,NLBAND
+       LAT1=(LAT-1)*IDLAT
+       LAT2= LAT*IDLAT
+       WRITE (66,600) LAT1,LAT2
+       WRITE(66,640)(LISTNR(I),I=1,NLEVR)
 
-        DO LEV1 = 1,NLEVR
-          II=(LEV1-1)*NLEVR+1
-          JJ=II+NLEVR-1
-          WRITE (66,615) LISTNR(LEV1),(WGTC(LEV,LAT,ITEMS2-1),LEV=II,JJ)
-        end DO
+       !_________COV-CROISEES  Z-T
+       WRITE(66,*)' NUMBER OF STATIONS '
 
-        WRITE(66,*) ' FCST ERROR CROSS-COVARIANCES '
+       DO LEV1 = 1,NLEVR
+         II=(LEV1-1)*NLEVR+1
+         JJ=II+NLEVR-1
+         WRITE (66,615) LISTNR(LEV1),(WGTC(LEV,LAT,ITEMS2-1),LEV=II,JJ)
+       end DO
 
-        DO LEV1 = 1,NLEVR
-          II=(LEV1-1)*NLEVR+1
-          JJ=II+NLEVR-1
-          WRITE (66,610) LISTNR(LEV1),(CCOV(LEV,LAT,ITEMS2-1),LEV=II,JJ)
-        end DO
-      end DO
+       WRITE(66,*) ' FCST ERROR CROSS-COVARIANCES '
 
-      IT = IT + 1
-      WRITE (66,620) CNAME(IT)
+       DO LEV1 = 1,NLEVR
+         II=(LEV1-1)*NLEVR+1
+         JJ=II+NLEVR-1
+         WRITE (66,610) LISTNR(LEV1),(CCOV(LEV,LAT,ITEMS2-1),LEV=II,JJ)
+       end DO
+     end DO
 
-      DO LAT=1,NLBAND
-        LAT1=(LAT-1)*IDLAT
-        LAT2= LAT*IDLAT
-        WRITE (66,600) LAT1,LAT2
-        WRITE(66,640)(LISTNR(I),I=1,NLEVR)
-        !_________COV-CROISEES  T-D
-        WRITE(66,*) ' NUMBER OF STATIONS '
+     IT = IT + 1
+     WRITE (66,620) CNAME(IT)
 
-        DO LEV1 = 1,NLEVR
-          II=(LEV1-1)*NLEVR+1
-          JJ=II+NLEVR-1
-          WRITE (66,615) LISTNR(LEV1),(WGTC(LEV,LAT,ITEMS2),LEV=II,JJ)
-        end DO
+     DO LAT=1,NLBAND
+       LAT1=(LAT-1)*IDLAT
+       LAT2= LAT*IDLAT
+       WRITE (66,600) LAT1,LAT2
+       WRITE(66,640)(LISTNR(I),I=1,NLEVR)
+       !_________COV-CROISEES  T-D
+       WRITE(66,*) ' NUMBER OF STATIONS '
 
-        WRITE(66,*) ' FCST ERROR CROSS COVARIANCES '
+       DO LEV1 = 1,NLEVR
+         II=(LEV1-1)*NLEVR+1
+         JJ=II+NLEVR-1
+         WRITE (66,615) LISTNR(LEV1),(WGTC(LEV,LAT,ITEMS2),LEV=II,JJ)
+       end DO
 
-        DO LEV1 = 1,NLEVR
-          II=(LEV1-1)*NLEVR+1
-          JJ=II+NLEVR-1
-          WRITE (66,610) LISTNR(LEV1),(CCOV(LEV,LAT,ITEMS2),LEV=II,JJ)
-        end DO
-      end DO
-    END IF
+       WRITE(66,*) ' FCST ERROR CROSS COVARIANCES '
 
-  600 FORMAT('0COLATITUDE BAND',5X,I3,' - ',I3,5X,'DEGREES')
-  610 FORMAT(' ',I7, 2X,21F6.1)
-  615 FORMAT(' ',I7, 2X,21I6)
-  620 FORMAT('1',A8,'STATISTICS AND COEFFICIENTS')
-  631 FORMAT(' ','SATEL OBS ERROR VARIANCES'/5X,21F6.1)
-  634 FORMAT(' ','FORECAST BIAS ERROR'/04X,'U',5X,21F6.1)
-  633 FORMAT(' ','FORECAST BIAS ERROR'/04X,'V',5X,21F6.1)
-  635 FORMAT(' ','FORECAST BIAS ERROR'/5X,21F6.1)
-  640 FORMAT('0  LEVEL',2X,21I6)
-  660 FORMAT(' ','COEFFICIENT FUNCT ATOCOV HORIONTAL * 100000'/5X,21(1X,F5.0))
-      RETURN
+       DO LEV1 = 1,NLEVR
+         II=(LEV1-1)*NLEVR+1
+         JJ=II+NLEVR-1
+         WRITE (66,610) LISTNR(LEV1),(CCOV(LEV,LAT,ITEMS2),LEV=II,JJ)
+       end DO
+     end DO
+   END IF
 
-  500 ISTAT=0
+600 FORMAT('0COLATITUDE BAND',5X,I3,' - ',I3,5X,'DEGREES')
+610 FORMAT(' ',I7, 2X,21F6.1)
+615 FORMAT(' ',I7, 2X,21I6)
+620 FORMAT('1',A8,'STATISTICS AND COEFFICIENTS')
+631 FORMAT(' ','SATEL OBS ERROR VARIANCES'/5X,21F6.1)
+634 FORMAT(' ','FORECAST BIAS ERROR'/04X,'U',5X,21F6.1)
+633 FORMAT(' ','FORECAST BIAS ERROR'/04X,'V',5X,21F6.1)
+635 FORMAT(' ','FORECAST BIAS ERROR'/5X,21F6.1)
+640 FORMAT('0  LEVEL',2X,21I6)
+660 FORMAT(' ','COEFFICIENT FUNCT ATOCOV HORIONTAL * 100000'/5X,21(1X,F5.0))
+   RETURN
 
-  end subroutine nrdcov
+500 ISTAT=0
 
-  !--------------------------------------------------------------------------
-  ! inthor1 (private)
-  !--------------------------------------------------------------------------
-  subroutine inthor1(ZI,NI,NJ,IUTRL,IG1,IG2,IG3,IG4,SYM,IKOD,IHMPS,ISTAT, &
-                     X,Y,XIG1,XIG2,XIG3,XIG4,CGTPTRL,CGTYPX,XFAC,ROOTS)
-    !
-    !:Purpose: PREPARATION POUR L'INTERPOLATION HORIZONTALE
-    !
-    !AUTEUR   - C. CHOUINARD  C. THIBEAULT   MARS 88
-    !
-    !REVISION 001 - C. THIBEAULT  AVR 91
-    !               CONVERSION UNIX
-    !
-    !NOTES    -
-    !         - XX      - VECTEUR DES POSITIONS X DE LA GRILLE
-    !         - YY      - VECTEUR DES POSITIONS Y DE LA GRILLE
-    !         - CGTPTRL - TYPE DE GRILLE
-    !
-    implicit none
+ end subroutine nrdcov
 
-    !Arguments:
-    integer, intent(in) :: IG1 ! DESCRIPTEUR DE GRILLE
-    integer, intent(in) :: IG2 ! DESCRIPTEUR DE GRILLE
-    integer, intent(in) :: IG3 ! DESCRIPTEUR DE GRILLE
-    integer, intent(in) :: IG4 ! DESCRIPTEUR DE GRILLE
-    integer, intent(out) :: ISTAT ! INDICATEUR D'ERREUR
-    integer, intent(in) :: IUTRL ! NO. D'UNITE
-    integer, intent(in) :: NI ! NOMBRE DE POINTS DANS LA DIRECTION X
-    integer, intent(in) :: NJ ! NOMBRE DE POINTS DANS LA DIRECTION Y
-    real   , intent(in) :: ZI(NI,NJ) ! CHAMP SOURCE
-    logical, intent(in) :: SYM ! INDICATEUR DE SYMETRIE, TRUE  = VARIABLE SYMETRIQUE, FALSE = PAS DE SYMETRIE
-    integer, intent(out) :: IKOD !
-    integer, intent(out) :: IHMPS !
-    ! from 'valxy2.cdk'
-    real,    intent(out) :: X(NX)
-    real,    intent(out) :: Y(NY)
-    integer, intent(out) :: XIG1
-    integer, intent(out) :: XIG2
-    integer, intent(out) :: XIG3
-    integer, intent(out) :: XIG4
-    character(len=1), intent(in) :: CGTPTRL
-    character(len=1), intent(out) :: CGTYPX
-    real,    intent(out) :: XFAC !
-    real,    intent(out) :: ROOTS(MAXROOT)
+ !--------------------------------------------------------------------------
+ ! inthor1 (private)
+ !--------------------------------------------------------------------------
+ subroutine inthor1(ZI,NI,NJ,IUTRL,IG1,IG2,IG3,IG4,SYM,IKOD,IHMPS,ISTAT, &
+      X,Y,XIG1,XIG2,XIG3,XIG4,CGTPTRL,CGTYPX,XFAC,ROOTS)
+   !
+   !:Purpose: PREPARATION POUR L'INTERPOLATION HORIZONTALE
+   !
+   !AUTEUR   - C. CHOUINARD  C. THIBEAULT   MARS 88
+   !
+   !REVISION 001 - C. THIBEAULT  AVR 91
+   !               CONVERSION UNIX
+   !
+   !NOTES    -
+   !         - XX      - VECTEUR DES POSITIONS X DE LA GRILLE
+   !         - YY      - VECTEUR DES POSITIONS Y DE LA GRILLE
+   !         - CGTPTRL - TYPE DE GRILLE
+   !
+   implicit none
 
-    !Locals:
-    INTEGER DATE,GDEET,GNPAS,XNBITS,XDTYP,XIP1,XIP2,XIP3,NIX,NJX,NKX
-    INTEGER XSWA,XLNG,XDLTF,XUBC,XEXT1,XEXT2,XEXT3,NUM,IER
-    CHARACTER(len=1)  :: CTYPVX
-    CHARACTER(len=4)  :: CNOMVX
-    CHARACTER(len=12) :: CETIKVX
+   !Arguments:
+   integer, intent(in) :: IG1 ! DESCRIPTEUR DE GRILLE
+   integer, intent(in) :: IG2 ! DESCRIPTEUR DE GRILLE
+   integer, intent(in) :: IG3 ! DESCRIPTEUR DE GRILLE
+   integer, intent(in) :: IG4 ! DESCRIPTEUR DE GRILLE
+   integer, intent(out) :: ISTAT ! INDICATEUR D'ERREUR
+   integer, intent(in) :: IUTRL ! NO. D'UNITE
+   integer, intent(in) :: NI ! NOMBRE DE POINTS DANS LA DIRECTION X
+   integer, intent(in) :: NJ ! NOMBRE DE POINTS DANS LA DIRECTION Y
+   real   , intent(in) :: ZI(NI,NJ) ! CHAMP SOURCE
+   logical, intent(in) :: SYM ! INDICATEUR DE SYMETRIE, TRUE  = VARIABLE SYMETRIQUE, FALSE = PAS DE SYMETRIE
+   integer, intent(out) :: IKOD !
+   integer, intent(out) :: IHMPS !
+   ! from 'valxy2.cdk'
+   real,    intent(out) :: X(NX)
+   real,    intent(out) :: Y(NY)
+   integer, intent(out) :: XIG1
+   integer, intent(out) :: XIG2
+   integer, intent(out) :: XIG3
+   integer, intent(out) :: XIG4
+   character(len=1), intent(in) :: CGTPTRL
+   character(len=1), intent(out) :: CGTYPX
+   real,    intent(out) :: XFAC !
+   real,    intent(out) :: ROOTS(MAXROOT)
 
-    !_____EMBRANCHEMENT REGIONAL OU HEMISPHERIQUE
+   !Locals:
+   INTEGER DATE,GDEET,GNPAS,XNBITS,XDTYP,XIP1,XIP2,XIP3,NIX,NJX,NKX
+   INTEGER XSWA,XLNG,XDLTF,XUBC,XEXT1,XEXT2,XEXT3,NUM,IER
+   CHARACTER(len=1)  :: CTYPVX
+   CHARACTER(len=4)  :: CNOMVX
+   CHARACTER(len=12) :: CETIKVX
 
-    WRITE(6,600)IUTRL ,CGTPTRL
+   !_____EMBRANCHEMENT REGIONAL OU HEMISPHERIQUE
+
+   WRITE(6,600)IUTRL ,CGTPTRL
 600 FORMAT(' INTHOR1-IUTRL',I5,', CGTPTRL=',A1)
-    IF (CGTPTRL == 'G') THEN
-      WRITE(6,*)' INTHOR1- BRANCHE G '
-      CALL SCINT1(ZI,NI,NJ,CGTPTRL,IG1,IG2,IG3,IG4,IKOD,IHMPS,XFAC,ROOTS,SYM)
-    ELSE IF (CGTPTRL == 'B') THEN
-      WRITE(6,*)' INTHOR1- BRANCHE B '
-      CALL SCINT1(ZI,NI,NJ,CGTPTRL,IG1,IG2,IG3,IG4,IKOD,IHMPS,XFAC,ROOTS,SYM)
-    ELSE IF (CGTPTRL=='N' .OR. CGTPTRL=='Z') THEN
-      NUM = FSTINF(IUTRL,NIX,NJX,NKX,-1,' ',-1,-1,-1,' ','^^')
-      IF (NUM < 0) THEN
-        WRITE(6,*)' CHAMP ^^ INEXISTANT'
-        ISTAT = 0
-      ELSE
-        IER = FSTPRM(NUM,DATE,GDEET,GNPAS,NIX,NJX,NKX,XNBITS,XDTYP,  &
-                     XIP1,XIP2,XIP3,CTYPVX,CNOMVX,CETIKVX,CGTYPX,    &
-                     XIG1,XIG2,XIG3,XIG4,XSWA,XLNG,XDLTF,XUBC,XEXT1, &
-                     XEXT2,XEXT3)
+   IF (CGTPTRL == 'G') THEN
+     WRITE(6,*)' INTHOR1- BRANCHE G '
+     CALL SCINT1(ZI,NI,NJ,CGTPTRL,IG1,IG2,IG3,IG4,IKOD,IHMPS,XFAC,ROOTS,SYM)
+   ELSE IF (CGTPTRL == 'B') THEN
+     WRITE(6,*)' INTHOR1- BRANCHE B '
+     CALL SCINT1(ZI,NI,NJ,CGTPTRL,IG1,IG2,IG3,IG4,IKOD,IHMPS,XFAC,ROOTS,SYM)
+   ELSE IF (CGTPTRL=='N' .OR. CGTPTRL=='Z') THEN
+     NUM = FSTINF(IUTRL,NIX,NJX,NKX,-1,' ',-1,-1,-1,' ','^^')
+     IF (NUM < 0) THEN
+       WRITE(6,*)' CHAMP ^^ INEXISTANT'
+       ISTAT = 0
+     ELSE
+       IER = FSTPRM(NUM,DATE,GDEET,GNPAS,NIX,NJX,NKX,XNBITS,XDTYP,  &
+            XIP1,XIP2,XIP3,CTYPVX,CNOMVX,CETIKVX,CGTYPX,    &
+            XIG1,XIG2,XIG3,XIG4,XSWA,XLNG,XDLTF,XUBC,XEXT1, &
+            XEXT2,XEXT3)
 
-        NUM = FSTLIR(Y,IUTRL,NIX,NJX,NKX,-1,' ',-1,-1,-1,' ','^^')
+       NUM = FSTLIR(Y,IUTRL,NIX,NJX,NKX,-1,' ',-1,-1,-1,' ','^^')
 
-        NUM = FSTLIR(X,IUTRL,NIX,NJX,NKX,-1,' ',-1,-1,-1,' ','>>')
-        !          CALL RGOPTC('INTERP','LINEAIR',.TRUE.)
-        IF (NUM < 0) THEN
-          WRITE(6,*)' CHAMP >> INEXISTANT'
-          ISTAT = 0
-        END IF
-      END IF
-      !        WRITE(6,*)' INTHOR1- BRANCHE N '
-      !        CALL SCINT1Z(X,Y,NI,NJ,IUTRL,ISTAT)
-    ELSE
-      WRITE(6,*)' INTHOR1-TYPE DE GRILLE INCONNU'
-      ISTAT = 0
-    END IF
+       NUM = FSTLIR(X,IUTRL,NIX,NJX,NKX,-1,' ',-1,-1,-1,' ','>>')
+       !          CALL RGOPTC('INTERP','LINEAIR',.TRUE.)
+       IF (NUM < 0) THEN
+         WRITE(6,*)' CHAMP >> INEXISTANT'
+         ISTAT = 0
+       END IF
+     END IF
+     !        WRITE(6,*)' INTHOR1- BRANCHE N '
+     !        CALL SCINT1Z(X,Y,NI,NJ,IUTRL,ISTAT)
+   ELSE
+     WRITE(6,*)' INTHOR1-TYPE DE GRILLE INCONNU'
+     ISTAT = 0
+   END IF
 
-  end subroutine inthor1
+ end subroutine inthor1
 
-  !--------------------------------------------------------------------------
-  ! scint1 (private)
-  !--------------------------------------------------------------------------
-  subroutine scint1(ZI,NI,NJ,CGTYP,IG1,IG2,IG3,IG4,IKOD,IHMPS,XFAC,ROOTS,SYM)
-    !
-    !:Purpose: INTERPOLATION D'UNE GRILLE A UNE AUTRE HORIZONTALEMENT
-    !          VERIFIER LA SORTE DE GRILLE, RENVERSER LE CHAMP AU BESOIN.
-    !
-    !
-    !AUTEUR   - M. VALIN  -  AOU 84
-    !
-    !
-    !NOTES    - LE CHAMP D'ENTREE ZI PEUT ETRE DETRUIT AU COURS
-    !           DE L'INTERPOLATION
-    implicit none
+ !--------------------------------------------------------------------------
+ ! scint1 (private)
+ !--------------------------------------------------------------------------
+ subroutine scint1(ZI,NI,NJ,CGTYP,IG1,IG2,IG3,IG4,IKOD,IHMPS,XFAC,ROOTS,SYM)
+   !
+   !:Purpose: INTERPOLATION D'UNE GRILLE A UNE AUTRE HORIZONTALEMENT
+   !          VERIFIER LA SORTE DE GRILLE, RENVERSER LE CHAMP AU BESOIN.
+   !
+   !
+   !AUTEUR   - M. VALIN  -  AOU 84
+   !
+   !
+   !NOTES    - LE CHAMP D'ENTREE ZI PEUT ETRE DETRUIT AU COURS
+   !           DE L'INTERPOLATION
+   implicit none
 
-    !Arguments:
+   !Arguments:
 
-    !Locals:
-    integer, intent(in) :: NI ! NOMBRE DE POINTS DANS DIRECTION EST - OUEST
-    integer, intent(in) :: NJ ! NOMBRE DE POINTS DANS DIRECTION NORD - SUD
-    REAL,    intent(in) :: ZI(NI,NJ) ! CHAMP D'ENTREE (NI,NJ)
-    CHARACTER(len=1), intent(in) :: CGTYP ! TYPE DE GRILLE(ZI)
-    integer, intent(in) :: IG1 ! VOIR OUVRIR DESCRIPTEUR DE GRILLE (GRILLE D'ENTREE)
-    integer, intent(in) :: IG2 ! VOIR OUVRIR DESCRIPTEUR DE GRILLE (GRILLE D'ENTREE)
-    integer, intent(in) :: IG3 ! VOIR OUVRIR DESCRIPTEUR DE GRILLE (GRILLE D'ENTREE)
-    integer, intent(in) :: IG4 ! VOIR OUVRIR DESCRIPTEUR DE GRILLE (GRILLE D'ENTREE)
-    LOGICAL, intent(in) :: SYM ! INDICATEUR DE SYMETRIE (VRAI SI VARIABLE EST SYMETRIE)
-    integer, intent(out) :: IKOD !
-    integer, intent(out) :: IHMPS !
-    real,    intent(out) :: XFAC
-    real,    intent(out) :: ROOTS(MAXROOT)
+   !Locals:
+   integer, intent(in) :: NI ! NOMBRE DE POINTS DANS DIRECTION EST - OUEST
+   integer, intent(in) :: NJ ! NOMBRE DE POINTS DANS DIRECTION NORD - SUD
+   REAL,    intent(in) :: ZI(NI,NJ) ! CHAMP D'ENTREE (NI,NJ)
+   CHARACTER(len=1), intent(in) :: CGTYP ! TYPE DE GRILLE(ZI)
+   integer, intent(in) :: IG1 ! VOIR OUVRIR DESCRIPTEUR DE GRILLE (GRILLE D'ENTREE)
+   integer, intent(in) :: IG2 ! VOIR OUVRIR DESCRIPTEUR DE GRILLE (GRILLE D'ENTREE)
+   integer, intent(in) :: IG3 ! VOIR OUVRIR DESCRIPTEUR DE GRILLE (GRILLE D'ENTREE)
+   integer, intent(in) :: IG4 ! VOIR OUVRIR DESCRIPTEUR DE GRILLE (GRILLE D'ENTREE)
+   LOGICAL, intent(in) :: SYM ! INDICATEUR DE SYMETRIE (VRAI SI VARIABLE EST SYMETRIE)
+   integer, intent(out) :: IKOD !
+   integer, intent(out) :: IHMPS !
+   real,    intent(out) :: XFAC
+   real,    intent(out) :: ROOTS(MAXROOT)
 
-    !Externals:
-    logical, external :: valide
+   !Externals:
+   logical, external :: valide
 
-    !Constants:
-    !COMMON /XYZROOT/ ROOTS(MAXROOT)
+   !Constants:
+   !COMMON /XYZROOT/ ROOTS(MAXROOT)
 
-    !COMMON /SCT12/  IKOD,IHMPS,DGRW,DLAT,DLON,D60,PI,PJ,XFAC,XLA0,LO0
-    !EQUIVALENCE (PHI1,XLA0),(PHI2,XLO0),(DS,D60),(DGRW,LAMDA0)
+   !COMMON /SCT12/  IKOD,IHMPS,DGRW,DLAT,DLON,D60,PI,PJ,XFAC,XLA0,LO0
+   !EQUIVALENCE (PHI1,XLA0),(PHI2,XLO0),(DS,D60),(DGRW,LAMDA0)
 
-    !Locals:
-    logical :: OK
-    real :: DLAT,DLON,XLA0,XLO0,DGRW
+   !Locals:
+   logical :: OK
+   real :: DLAT,DLON,XLA0,XLO0,DGRW
 
-    OK = .TRUE.
-    XFAC = -1.0
-    IF(CGTYP=='N'.OR.CGTYP=='S'.OR.CGTYP=='F')THEN
-      IKOD = 7
-      CALL CIGAXG(CGTYP,PI,PJ,D60,DGRW,IG1,IG2,IG3,IG4)
-      IF(CGTYP/='S')THEN
-        IHMPS=1
-      ELSE
-        IHMPS=2
-      END IF
-    ELSE
-      IF(CGTYP=='A')THEN
-        OK = OK .AND. VALIDE('IG1',IG1,0,2)
-        OK = OK .AND. VALIDE('IG2',IG2,0,1)
-        IF((IG1==SOUTH))THEN
-          XFAC=1.0
-          IF((IG2==1))THEN
-            CALL PERMUT(ZI,NI,NJ)
-          END IF
-        ELSE
-          IF((IG2==0))THEN
-            CALL PERMUT(ZI,NI,NJ)
-          END IF
-        END IF
-        IF((IG1==GLOBAL))THEN
-          IKOD=1
-        ELSE
-          IF((SYM))THEN
-            IKOD=2
-          ELSE
-            IKOD=3
-          END IF
-        END IF
-      ELSE
-        IF(CGTYP=='H')THEN
-          !IKOD = 10
-          !CALL CIGAXG(CGTYP,XG1,PHI0,DS,LAMDA0,IG1,IG2,IG3,IG4)
-          !PHI2= .5*MOD(IG3,200)
-          !PHI1 = .5*(IG3/200)
-          !CALL XYFLCC(PI,PJ,PHI0,LAMDA0,PHI2,PHI2,LAMDA0,DS,1)
-          !PI = .5*(NI+1) - PI
-          !PJ = .5*(NJ+1) - PJ
-          call rti_abort('scint1 - CGTYP = ''H'' is no longer supported')
-        ELSE
-          IF(CGTYP=='G')THEN
-            OK=OK.AND.VALIDE('IG1',IG1,0,2)
-            OK=OK.AND.VALIDE('IG2',IG2,0,1)
-            IF((IG1==SOUTH))THEN
-              XFAC=1.0
-              IF((IG2==1))THEN
-                CALL PERMUT(ZI,NI,NJ)
-              END IF
-            ELSE
-              IF((IG2==0))THEN
-                CALL PERMUT(ZI,NI,NJ)
-              END IF
-            END IF
-            IF((IG1==GLOBAL))THEN
-              IKOD=4
-            ELSE
-              IF((SYM))THEN
-                IKOD=5
-              ELSE
-                IKOD=6
-              END IF
-            END IF
-          ELSE
-            IF(CGTYP=='L'.OR.CGTYP=='C') THEN
-              IKOD = 9
-              CALL CIGAXG(CGTYP,XLA0,XLO0,DLAT,DLON,IG1,IG2,IG3,IG4)
-            ELSE
-              IF(CGTYP=='B')THEN
-                IKOD = 9
-                DLON = 360./real(NI-1)
-                XLO0 = 0.0
-                IF( (IG1==GLOBAL))THEN
-                  DLAT = 180./REAL(NJ-1)
-                  XLA0 = -90.
-                ELSE
-                  IF( (IG1==NORD))THEN
-                    DLAT = 90.0/REAL(NJ-1)
-                    XLA0 = 0.0
-                  ELSE
-                    IF( (IG1==SUD))THEN
-                      DLAT = 90.0/REAL(NJ-1)
-                      XLA0 = -90.0
-                    END IF
-                  END IF
-                END IF
-                IF( (IG2==1))THEN
-                  CALL PERMUT(ZI,NI,NJ)
-                END IF
-                WRITE(6,605)CGTYP
-605             FORMAT(' INTERPOLATING FROM CGTYP=',A1)
-              ELSE
-                WRITE(6,600)
-600             FORMAT(' LA GRILLE SOURCE N EST PAS POLAIRE STEREOGRAPHIQUE,')
-                WRITE(6,601)
-601             FORMAT(' GAUSSIENNE OU LATLON STANDARD (SCINT)')
-                IKOD=8
-              END IF
-            END IF
-          END IF
-        END IF
-      END IF
-    END IF
+   OK = .TRUE.
+   XFAC = -1.0
+   IF(CGTYP=='N'.OR.CGTYP=='S'.OR.CGTYP=='F')THEN
+     IKOD = 7
+     CALL CIGAXG(CGTYP,PI,PJ,D60,DGRW,IG1,IG2,IG3,IG4)
+     IF(CGTYP/='S')THEN
+       IHMPS=1
+     ELSE
+       IHMPS=2
+     END IF
+   ELSE
+     IF(CGTYP=='A')THEN
+       OK = OK .AND. VALIDE('IG1',IG1,0,2)
+       OK = OK .AND. VALIDE('IG2',IG2,0,1)
+       IF((IG1==SOUTH))THEN
+         XFAC=1.0
+         IF((IG2==1))THEN
+           CALL PERMUT(ZI,NI,NJ)
+         END IF
+       ELSE
+         IF((IG2==0))THEN
+           CALL PERMUT(ZI,NI,NJ)
+         END IF
+       END IF
+       IF((IG1==GLOBAL))THEN
+         IKOD=1
+       ELSE
+         IF((SYM))THEN
+           IKOD=2
+         ELSE
+           IKOD=3
+         END IF
+       END IF
+     ELSE
+       IF(CGTYP=='H')THEN
+         !IKOD = 10
+         !CALL CIGAXG(CGTYP,XG1,PHI0,DS,LAMDA0,IG1,IG2,IG3,IG4)
+         !PHI2= .5*MOD(IG3,200)
+         !PHI1 = .5*(IG3/200)
+         !CALL XYFLCC(PI,PJ,PHI0,LAMDA0,PHI2,PHI2,LAMDA0,DS,1)
+         !PI = .5*(NI+1) - PI
+         !PJ = .5*(NJ+1) - PJ
+         call rti_abort('scint1 - CGTYP = ''H'' is no longer supported')
+       ELSE
+         IF(CGTYP=='G')THEN
+           OK=OK.AND.VALIDE('IG1',IG1,0,2)
+           OK=OK.AND.VALIDE('IG2',IG2,0,1)
+           IF((IG1==SOUTH))THEN
+             XFAC=1.0
+             IF((IG2==1))THEN
+               CALL PERMUT(ZI,NI,NJ)
+             END IF
+           ELSE
+             IF((IG2==0))THEN
+               CALL PERMUT(ZI,NI,NJ)
+             END IF
+           END IF
+           IF((IG1==GLOBAL))THEN
+             IKOD=4
+           ELSE
+             IF((SYM))THEN
+               IKOD=5
+             ELSE
+               IKOD=6
+             END IF
+           END IF
+         ELSE
+           IF(CGTYP=='L'.OR.CGTYP=='C') THEN
+             IKOD = 9
+             CALL CIGAXG(CGTYP,XLA0,XLO0,DLAT,DLON,IG1,IG2,IG3,IG4)
+           ELSE
+             IF(CGTYP=='B')THEN
+               IKOD = 9
+               DLON = 360./real(NI-1)
+               XLO0 = 0.0
+               IF( (IG1==GLOBAL))THEN
+                 DLAT = 180./REAL(NJ-1)
+                 XLA0 = -90.
+               ELSE
+                 IF( (IG1==NORD))THEN
+                   DLAT = 90.0/REAL(NJ-1)
+                   XLA0 = 0.0
+                 ELSE
+                   IF( (IG1==SUD))THEN
+                     DLAT = 90.0/REAL(NJ-1)
+                     XLA0 = -90.0
+                   END IF
+                 END IF
+               END IF
+               IF( (IG2==1))THEN
+                 CALL PERMUT(ZI,NI,NJ)
+               END IF
+               WRITE(6,605)CGTYP
+605            FORMAT(' INTERPOLATING FROM CGTYP=',A1)
+             ELSE
+               WRITE(6,600)
+600            FORMAT(' LA GRILLE SOURCE N EST PAS POLAIRE STEREOGRAPHIQUE,')
+               WRITE(6,601)
+601            FORMAT(' GAUSSIENNE OU LATLON STANDARD (SCINT)')
+               IKOD=8
+             END IF
+           END IF
+         END IF
+       END IF
+     END IF
+   END IF
 
-    IF((.NOT.OK))THEN
-      IKOD=8
-    END IF
+   IF((.NOT.OK))THEN
+     IKOD=8
+   END IF
 
-    ROOTS(1) = 100.0
-    IF(CGTYP=='G'.AND. NJ>MAXROOT)THEN
-      IKOD=8
-      WRITE(6,602)
-602   FORMAT(' TROP DE LATITUDES DANS LA GRILLE GAUSSIENNE')
-      WRITE(6,603) NJ
-603   FORMAT(' SOURCE  NLATS=',I10,' (SCINT)')
-    END IF
+   ROOTS(1) = 100.0
+   IF(CGTYP=='G'.AND. NJ>MAXROOT)THEN
+     IKOD=8
+     WRITE(6,602)
+602  FORMAT(' TROP DE LATITUDES DANS LA GRILLE GAUSSIENNE')
+     WRITE(6,603) NJ
+603  FORMAT(' SOURCE  NLATS=',I10,' (SCINT)')
+   END IF
 
-  end subroutine scint1
+ end subroutine scint1
 
-  !--------------------------------------------------------------------------
-  ! idextrap (private)
-  !--------------------------------------------------------------------------
-  subroutine idextrap(IUIN,TTRL,NIX,NJX,IDA,LNMX,LAT,LON,EXTFLG, &
-                      NUMREP,NSTNS,IUTRL,CGRTYP,IG1,IG2,IG3,IG4)
-    !
-    !:Purpose: TO READ ALL OBSERVATIONS ON IUIN AND INTERPOLATE THE
-    !          TRIAL FIELD TO THE OBSERVATION LOCATIONS, SPECIFYING -99999
-    !          AS THE INTERPOLATED VALUE IF THE OBSERVATION LIES OUTSIDE
-    !          THE DOMAIN
-    !
-    !AUTHOR:  B. BRASNETT  NOVEMBER 2005
-    !
-    implicit none
+ !--------------------------------------------------------------------------
+ ! idextrap (private)
+ !--------------------------------------------------------------------------
+ subroutine idextrap(IUIN,TTRL,NIX,NJX,IDA,LNMX,LAT,LON,EXTFLG, &
+      NUMREP,NSTNS,IUTRL,CGRTYP,IG1,IG2,IG3,IG4)
+   !
+   !:Purpose: TO READ ALL OBSERVATIONS ON IUIN AND INTERPOLATE THE
+   !          TRIAL FIELD TO THE OBSERVATION LOCATIONS, SPECIFYING -99999
+   !          AS THE INTERPOLATED VALUE IF THE OBSERVATION LIES OUTSIDE
+   !          THE DOMAIN
+   !
+   !AUTHOR:  B. BRASNETT  NOVEMBER 2005
+   !
+   implicit none
 
-    !Arguments:
-    integer, intent(in) :: IUIN ! UNIT NUMBER FOR INPUT FILE
-    integer, intent(in) :: NUMREP ! LENGTH OF ARRAYS LAT AND LON IN THEIR ORIGINAL DEFINITIONS
-    integer, intent(out) :: NSTNS !
-    integer, intent(in) :: LNMX ! LENGTH OF IDA
-    integer, intent(in) :: NIX !
-    integer, intent(in) :: NJX !
-    integer, intent(in) :: IUTRL ! LOGICAL UNIT NUMBER OF TRIAL FIELD
-    integer, intent(in) :: IG1 !
-    integer, intent(in) :: IG2 !
-    integer, intent(in) :: IG3 !
-    integer, intent(in) :: IG4
-    real,    intent(in) :: TTRL(NIX,NJX)
-    real,    intent(in) :: EXTFLG(NUMREP) ! BACKGROUND INTERPOLATED (EXTRAPOLATED) TO OBSERVATION LOCATIONS
-    real,    intent(out) :: LAT(NUMREP) ! SPACE TO SAVE A LIST OF REPORT LONGITUDES
-    real,    intent(out) :: LON(NUMREP) ! SPACE TO SAVE A LIST OF REPORT LONGITUDES
-    integer, intent(in) :: IDA(LNMX) ! WORK ARRAY TO HOLD BURP RECORDS
-    character(len=1), intent(in) :: CGRTYP
+   !Arguments:
+   integer, intent(in) :: IUIN ! UNIT NUMBER FOR INPUT FILE
+   integer, intent(in) :: NUMREP ! LENGTH OF ARRAYS LAT AND LON IN THEIR ORIGINAL DEFINITIONS
+   integer, intent(out) :: NSTNS !
+   integer, intent(in) :: LNMX ! LENGTH OF IDA
+   integer, intent(in) :: NIX !
+   integer, intent(in) :: NJX !
+   integer, intent(in) :: IUTRL ! LOGICAL UNIT NUMBER OF TRIAL FIELD
+   integer, intent(in) :: IG1 !
+   integer, intent(in) :: IG2 !
+   integer, intent(in) :: IG3 !
+   integer, intent(in) :: IG4
+   real,    intent(in) :: TTRL(NIX,NJX)
+   real,    intent(in) :: EXTFLG(NUMREP) ! BACKGROUND INTERPOLATED (EXTRAPOLATED) TO OBSERVATION LOCATIONS
+   real,    intent(out) :: LAT(NUMREP) ! SPACE TO SAVE A LIST OF REPORT LONGITUDES
+   real,    intent(out) :: LON(NUMREP) ! SPACE TO SAVE A LIST OF REPORT LONGITUDES
+   integer, intent(in) :: IDA(LNMX) ! WORK ARRAY TO HOLD BURP RECORDS
+   character(len=1), intent(in) :: CGRTYP
 
-    !Externals:
-    integer, external :: MRFOPC, MRFLOC, MRFGET, MRBHDR
-    integer, external :: EZQKDEF, EZSETOPT, EZSETVAL
-    integer, external :: EZGDEF, EZDEFSET, EZSINT
+   !Externals:
+   integer, external :: MRFOPC, MRFLOC, MRFGET, MRBHDR
+   integer, external :: EZQKDEF, EZSETOPT, EZSETVAL
+   integer, external :: EZGDEF, EZDEFSET, EZSINT
 
-    !Locals:
-    CHARACTER(len=9) :: STNID
-    INTEGER IER,TEMPS,ELEV,DRCV,OARS,RUNN,NBLK
-    INTEGER SUP,NSUP,XAUX,NXAUX,HANDLE,GFLGS,IDTYP,LATI,LONG,DX,DY
-    INTEGER YMD,GDGEM
-    INTEGER IG1LA,IG2LA,IG3LA,IG4LA,GDOUT
+   !Locals:
+   CHARACTER(len=9) :: STNID
+   INTEGER IER,TEMPS,ELEV,DRCV,OARS,RUNN,NBLK
+   INTEGER SUP,NSUP,XAUX,NXAUX,HANDLE,GFLGS,IDTYP,LATI,LONG,DX,DY
+   INTEGER YMD,GDGEM
+   INTEGER IG1LA,IG2LA,IG3LA,IG4LA,GDOUT
 
-    !_____NORMAL OPTION FOR BURP DIAGNOSTIC MESSAGES
-    IER = MRFOPC('MSGLVL','WARNING')
-    SUP  = 0
-    XAUX = 0
-    NSUP   = 0
-    NXAUX  = 0
-    NSTNS  = 0
-    HANDLE = 0
-5   HANDLE = MRFLOC(IUIN,HANDLE,'*********',-1,-1,-1,-1,-1,-1,NSUP)
-    IF (HANDLE >= 0) THEN
-      IER = MRFGET(HANDLE,IDA)
-      IER = MRBHDR(IDA,TEMPS,GFLGS,STNID,IDTYP,LATI,LONG,            &
-                   DX,DY,ELEV,DRCV,YMD,OARS,RUNN,NBLK,SUP,NSUP,XAUX, &
-                   NXAUX)
-      IF (STNID(1:2) /= '>>') THEN
-        NSTNS = NSTNS + 1
-        LAT(NSTNS) = 0.01*REAL(LATI - 9000)
-        LON(NSTNS) = 0.01*REAL(LONG)
-      END IF
-      GO TO 5
-    END IF
-    WRITE(6,600) NSTNS,NUMREP
+   !_____NORMAL OPTION FOR BURP DIAGNOSTIC MESSAGES
+   IER = MRFOPC('MSGLVL','WARNING')
+   SUP  = 0
+   XAUX = 0
+   NSUP   = 0
+   NXAUX  = 0
+   NSTNS  = 0
+   HANDLE = 0
+5  HANDLE = MRFLOC(IUIN,HANDLE,'*********',-1,-1,-1,-1,-1,-1,NSUP)
+   IF (HANDLE >= 0) THEN
+     IER = MRFGET(HANDLE,IDA)
+     IER = MRBHDR(IDA,TEMPS,GFLGS,STNID,IDTYP,LATI,LONG,            &
+          DX,DY,ELEV,DRCV,YMD,OARS,RUNN,NBLK,SUP,NSUP,XAUX, &
+          NXAUX)
+     IF (STNID(1:2) /= '>>') THEN
+       NSTNS = NSTNS + 1
+       LAT(NSTNS) = 0.01*REAL(LATI - 9000)
+       LON(NSTNS) = 0.01*REAL(LONG)
+     END IF
+     GO TO 5
+   END IF
+   WRITE(6,600) NSTNS,NUMREP
 
 600 FORMAT(/'NSTNS=',I9,', NUMREP (SPECIFIED ON EXECUTION LINE)=',I9/)
 
-    !_________DEFINE INPUT GRID
-    GDGEM = EZQKDEF(NIX,NJX,CGRTYP,IG1,IG2,IG3,IG4,IUTRL)
-    IER = EZSETOPT('INTERP_DEGREE','LINEAR')
-    IER = EZSETVAL('EXTRAP_VALUE',-99999.)
-    IER = EZSETOPT ('EXTRAP_DEGREE','VALUE')
-    IF (NSTNS > 0) THEN
-      CALL CXGAIG('L',IG1LA,IG2LA,IG3LA,IG4LA,0.,0.,1.0,1.0)
-      GDOUT = EZGDEF(NSTNS,1,'Y','L',IG1LA,IG2LA,IG3LA,IG4LA,LON,LAT)
-      IER = EZDEFSET(GDOUT, GDGEM)
-      IER = EZSINT(EXTFLG,TTRL)
-    END IF
+   !_________DEFINE INPUT GRID
+   GDGEM = EZQKDEF(NIX,NJX,CGRTYP,IG1,IG2,IG3,IG4,IUTRL)
+   IER = EZSETOPT('INTERP_DEGREE','LINEAR')
+   IER = EZSETVAL('EXTRAP_VALUE',-99999.)
+   IER = EZSETOPT ('EXTRAP_DEGREE','VALUE')
+   IF (NSTNS > 0) THEN
+     CALL CXGAIG('L',IG1LA,IG2LA,IG3LA,IG4LA,0.,0.,1.0,1.0)
+     GDOUT = EZGDEF(NSTNS,1,'Y','L',IG1LA,IG2LA,IG3LA,IG4LA,LON,LAT)
+     IER = EZDEFSET(GDOUT, GDGEM)
+     IER = EZSINT(EXTFLG,TTRL)
+   END IF
 
-    IER = FSTOPI('MSGLVL',6,0)
+   IER = FSTOPI('MSGLVL',6,0)
 
-  end subroutine idextrap
+ end subroutine idextrap
 
-  !--------------------------------------------------------------------------
-  ! sfcext (private)
-  !--------------------------------------------------------------------------
-  subroutine sfcext(BOBS,BCOORD,MOT15,CMOT3,DGRW,LSTTYP,LSTREP, &
-                    BUFIN,BUFOUT,LNMX,IPOSIT,INDERV,IOUTDER,    &
-                    NREPTOT,NUMREP,MAXPLAC,NLRES,LVRES,         &
-                    NITRL,NJTRL,CITRES,IG1TRL,IG2TRL,IG3TRL,    &
-                    IG4TRL,CGTPMIN,IG1MIN,IDLTLO,XLIM,          &
-                    CPOISFC,EXTFLG,ISTAT,ADATA,OBSERR,BFLAGS,   &
-                    X,Y,CGTPTRL,CGTYPX)
-    !
-    !:Purpose: DECODE LES RAPPORTS DU FICHIER DES DONNEES DERIVATE
-    !          EN SURFACE. DETERMINE LES RAPPORTS ACCEPTABLES SELON
-    !          LE TYPE DE L ANALYSE. PREPARE LE FICHIER DE POINTAGE.
-    !          COMPACTE LES DONNEES DECODEES POUR LE FICHIER PIVOT.
-    !          IMPRIME DIVERS TABLEAUX D INFORMATION SUR LES
-    !          RAPPORTS ET LES DONNEES ACCEPTEES.
-    !
-    !AUTHOR   - B. BRASNETT AND C. CHARETTE  JAN. 92
-    !
-    !REVISION 001 - ADD DECODING OF DEWPOINT TEMPERATURE AND ENCODING
-    !               OF DEWPOINT DEPRESSION ON OUTPUT DERIVATE
-    !
-    use bitFlags_mod
-    use burpElements_mod
+ !--------------------------------------------------------------------------
+ ! sfcext (private)
+ !--------------------------------------------------------------------------
+ subroutine sfcext(BOBS,BCOORD,MOT15,CMOT3,DGRW,LSTTYP,LSTREP, &
+      BUFIN,BUFOUT,LNMX,IPOSIT,INDERV,IOUTDER,    &
+      NREPTOT,NUMREP,MAXPLAC,NLRES,LVRES,         &
+      NITRL,NJTRL,CITRES,IG1TRL,IG2TRL,IG3TRL,    &
+      IG4TRL,CGTPMIN,IG1MIN,IDLTLO,XLIM,          &
+      CPOISFC,EXTFLG,ISTAT,ADATA,OBSERR,BFLAGS,   &
+      X,Y,CGTPTRL,CGTYPX)
+   !
+   !:Purpose: DECODE LES RAPPORTS DU FICHIER DES DONNEES DERIVATE
+   !          EN SURFACE. DETERMINE LES RAPPORTS ACCEPTABLES SELON
+   !          LE TYPE DE L ANALYSE. PREPARE LE FICHIER DE POINTAGE.
+   !          COMPACTE LES DONNEES DECODEES POUR LE FICHIER PIVOT.
+   !          IMPRIME DIVERS TABLEAUX D INFORMATION SUR LES
+   !          RAPPORTS ET LES DONNEES ACCEPTEES.
+   !
+   !AUTHOR   - B. BRASNETT AND C. CHARETTE  JAN. 92
+   !
+   !REVISION 001 - ADD DECODING OF DEWPOINT TEMPERATURE AND ENCODING
+   !               OF DEWPOINT DEPRESSION ON OUTPUT DERIVATE
+   !
+   use bitFlags_mod
+   use burpElements_mod
 
-    implicit none
+   implicit none
 
-    !Arguments:
-    real,    intent(in)  :: DGRW ! ORIENTATION DE LA GRILLE MAJEURE
-    integer, intent(out) :: IPOSIT ! POINTEUR D UN RAPPORT DANS LA LISTE DES DONNEES COMPACTEES(VOIR DOC DANS OAFYL ET PACDATA)
-    integer, intent(in)  :: INDERV ! NUMERO D UNITE FICHIER DERIVATE ENTREE
-    integer, intent(in)  :: IOUTDER ! NUMERO D UNITE FICHIER DERIVATE SORTIE
-    integer, intent(out) :: NREPTOT ! NOMBRE DE RAPPORTS ACCEPTES
-    integer, intent(in)  :: NUMREP ! NOMBRE MAXIMUM DE RAPPORTS A ACCEPTER
-    integer, intent(in)  :: MAXPLAC ! ESPACE MAXIMALE MEMOIRE (NUMREP*NOMBRE DE NIVEAUX)
-    integer, intent(in)  :: NLRES ! NOMBRE DE NIVEAUX DE RESIDUS A CONSIDERER
-    integer, intent(in)  :: IG1MIN ! DESCRIPTEUR DE LA GRILLE DE TRAVAIL
-    integer, intent(in)  :: IG1TRL ! DESCRIPTEUR DE LA GRILLE DU CHAMP D ESSAI
-    integer, intent(in)  :: IG2TRL ! DESCRIPTEUR DE LA GRILLE DU CHAMP D ESSAI
-    integer, intent(in)  :: IG3TRL ! DESCRIPTEUR DE LA GRILLE DU CHAMP D ESSAI
-    integer, intent(in)  :: IG4TRL ! DESCRIPTEUR DE LA GRILLE DU CHAMP D ESSAI
-    integer, intent(in)  :: LNMX ! LONGUEUR MAXIMALE D UN ENREGISTREMENT DE DERIVATE
-    integer, intent(out) :: ISTAT ! INDICATEUR D ERREUR D EXECUTION
-    integer, intent(in)  :: NITRL ! DIMENSION-X DU CHAMP D ESSAI
-    integer, intent(in)  :: NJTRL ! DIMENSION-Y DU CHAMP D ESSAI
-    integer, intent(out) :: BOBS(12,NUMREP) ! DONNEES COMPACTEES (VOIR PACDATA POUR DESCRIPTION)
-    integer, intent(out) :: BCOORD(3,5,NUMREP) ! COORDONNEES SUR CHAQUE STATION
-    integer, intent(out) :: IDLTLO(4,NUMREP) !
-    integer, intent(out) :: MOT15(NUMREP) ! INFO POUR SUPEROBBING DES RAPPORTS (=0 POUR RAPPORT A NE PAS CONSIDERER POUR SUPOBS)
-    integer, intent(out) :: LSTTYP(MAXIDTP) ! TABLEAU DES DONNEES ACCEPTEES PAR ITEM, PAR NIVEAU
-    integer, intent(out) :: LSTREP(MAXIDTP,sfcoa_ITEMS,MAXLEV) ! TABLEAU DES DONNEES ACCEPTEES PAR ITEM, PAR NIVEAU
-    integer, intent(in)  :: BUFIN(LNMX) ! TABLEAU POUR STORER UN ENREGISTREMENT LU DE DERIVATE ENTREE
-    integer, intent(in)  :: BUFOUT(LNMX) ! TABLEAU POUR STORE UN ENREGISTREMENT A ECRIRE SUR DERIVATE SORTIE
-    real,    intent(out) :: ADATA(MAXLEV,sfcoa_ITEMS)
-    real,    intent(out) :: OBSERR(MAXLEV,sfcoa_ITEMS)
-    integer, intent(out) :: BFLAGS(2,MAXLEV)
-    integer, intent(in)  :: LVRES(NLRES) ! LISTE DES NIVEAUX DE RESIDUS EN MB
-    real,    intent(in)  :: XLIM(:) ! QUATRE PARAMETRES DEFINISSANT DES LARGEURS DE BANDES OU  AUCUNE EXTRACTION DE DONNEES NE SERA FAITE (ANALYSE REGIONALE)
-    real,    intent(in)  :: EXTFLG(NUMREP)
-    character(len=1), intent(in)  :: CGTPMIN ! TYPE DE LA GRILLE DE TRAVAIL (GRILLE MINEURE)
-    character(len=9), intent(in)  :: CPOISFC ! ETIQUETTE DU FICHIER DERIVATE SORTIE
-    character(len=4), intent(in)  :: CITRES(sfcoa_ITEMS) ! NOM DES ITEMS A CONSIDER (CAR *2)
-    character(len=9), intent(out) :: CMOT3(NUMREP) ! STNID DE CHAQUE STATION SELECTIONNEE
-    ! from 'valxy2.cdk'
-    real,    intent(in) :: X(NX)
-    real,    intent(in) :: Y(NY)
-    character(len=1), intent(in) :: CGTPTRL
-    character(len=1), intent(in) :: CGTYPX
+   !Arguments:
+   real,    intent(in)  :: DGRW ! ORIENTATION DE LA GRILLE MAJEURE
+   integer, intent(out) :: IPOSIT ! POINTEUR D UN RAPPORT DANS LA LISTE DES DONNEES COMPACTEES(VOIR DOC DANS OAFYL ET PACDATA)
+   integer, intent(in)  :: INDERV ! NUMERO D UNITE FICHIER DERIVATE ENTREE
+   integer, intent(in)  :: IOUTDER ! NUMERO D UNITE FICHIER DERIVATE SORTIE
+   integer, intent(out) :: NREPTOT ! NOMBRE DE RAPPORTS ACCEPTES
+   integer, intent(in)  :: NUMREP ! NOMBRE MAXIMUM DE RAPPORTS A ACCEPTER
+   integer, intent(in)  :: MAXPLAC ! ESPACE MAXIMALE MEMOIRE (NUMREP*NOMBRE DE NIVEAUX)
+   integer, intent(in)  :: NLRES ! NOMBRE DE NIVEAUX DE RESIDUS A CONSIDERER
+   integer, intent(in)  :: IG1MIN ! DESCRIPTEUR DE LA GRILLE DE TRAVAIL
+   integer, intent(in)  :: IG1TRL ! DESCRIPTEUR DE LA GRILLE DU CHAMP D ESSAI
+   integer, intent(in)  :: IG2TRL ! DESCRIPTEUR DE LA GRILLE DU CHAMP D ESSAI
+   integer, intent(in)  :: IG3TRL ! DESCRIPTEUR DE LA GRILLE DU CHAMP D ESSAI
+   integer, intent(in)  :: IG4TRL ! DESCRIPTEUR DE LA GRILLE DU CHAMP D ESSAI
+   integer, intent(in)  :: LNMX ! LONGUEUR MAXIMALE D UN ENREGISTREMENT DE DERIVATE
+   integer, intent(out) :: ISTAT ! INDICATEUR D ERREUR D EXECUTION
+   integer, intent(in)  :: NITRL ! DIMENSION-X DU CHAMP D ESSAI
+   integer, intent(in)  :: NJTRL ! DIMENSION-Y DU CHAMP D ESSAI
+   integer, intent(out) :: BOBS(12,NUMREP) ! DONNEES COMPACTEES (VOIR PACDATA POUR DESCRIPTION)
+   integer, intent(out) :: BCOORD(3,5,NUMREP) ! COORDONNEES SUR CHAQUE STATION
+   integer, intent(out) :: IDLTLO(4,NUMREP) !
+   integer, intent(out) :: MOT15(NUMREP) ! INFO POUR SUPEROBBING DES RAPPORTS (=0 POUR RAPPORT A NE PAS CONSIDERER POUR SUPOBS)
+   integer, intent(out) :: LSTTYP(MAXIDTP) ! TABLEAU DES DONNEES ACCEPTEES PAR ITEM, PAR NIVEAU
+   integer, intent(out) :: LSTREP(MAXIDTP,sfcoa_ITEMS,MAXLEV) ! TABLEAU DES DONNEES ACCEPTEES PAR ITEM, PAR NIVEAU
+   integer, intent(in)  :: BUFIN(LNMX) ! TABLEAU POUR STORER UN ENREGISTREMENT LU DE DERIVATE ENTREE
+   integer, intent(in)  :: BUFOUT(LNMX) ! TABLEAU POUR STORE UN ENREGISTREMENT A ECRIRE SUR DERIVATE SORTIE
+   real,    intent(out) :: ADATA(MAXLEV,sfcoa_ITEMS)
+   real,    intent(out) :: OBSERR(MAXLEV,sfcoa_ITEMS)
+   integer, intent(out) :: BFLAGS(2,MAXLEV)
+   integer, intent(in)  :: LVRES(NLRES) ! LISTE DES NIVEAUX DE RESIDUS EN MB
+   real,    intent(in)  :: XLIM(:) ! QUATRE PARAMETRES DEFINISSANT DES LARGEURS DE BANDES OU  AUCUNE EXTRACTION DE DONNEES NE SERA FAITE (ANALYSE REGIONALE)
+   real,    intent(in)  :: EXTFLG(NUMREP)
+   character(len=1), intent(in)  :: CGTPMIN ! TYPE DE LA GRILLE DE TRAVAIL (GRILLE MINEURE)
+   character(len=9), intent(in)  :: CPOISFC ! ETIQUETTE DU FICHIER DERIVATE SORTIE
+   character(len=4), intent(in)  :: CITRES(sfcoa_ITEMS) ! NOM DES ITEMS A CONSIDER (CAR *2)
+   character(len=9), intent(out) :: CMOT3(NUMREP) ! STNID DE CHAQUE STATION SELECTIONNEE
+   ! from 'valxy2.cdk'
+   real,    intent(in) :: X(NX)
+   real,    intent(in) :: Y(NY)
+   character(len=1), intent(in) :: CGTPTRL
+   character(len=1), intent(in) :: CGTYPX
 
-    !Externals:
-    integer, external :: MRBPRM, MRBINI, MRBCOL, MRBADD, MRBXTR, MRBDCL
-    integer, external :: MRBCVT, MRBUPD, MRBLOC, MRBTYP, MRBHDR
-    integer, external :: MRFPUT, MRFOPC, MRFGOR, MRFLOC, MRFGET, MRFPRM
+   !Externals:
+   integer, external :: MRBPRM, MRBINI, MRBCOL, MRBADD, MRBXTR, MRBDCL
+   integer, external :: MRBCVT, MRBUPD, MRBLOC, MRBTYP, MRBHDR
+   integer, external :: MRFPUT, MRFOPC, MRFGOR, MRFLOC, MRFGET, MRFPRM
 
-    !***********************************************************************
-    !
-    ! DESCRIPTION OF INTERNAL O.A. FLAG SYSTEM
-    !
-    !***********************************************************************
-    !
-    ! INTEGER VARIABLE   -    IDTYP
-    !
-    ! VALUE         MEANING
-    !
-    ! 0             NOTHING
-    ! 1             LAND RAWINSONDE
-    ! 2             SHIP RAWINSONDE
-    ! 3             LAND PIBAL
-    ! 4             SHIP PIBAL
-    ! 5             LAND SURFACE
-    ! 6             SHIP SURFACE
-    ! 7             SATELLITE VTPR
-    ! 8             SATELLITE WIND
-    ! 9             AIREP
-    ! 10            ANALYSIS BOGUS
-    ! 11            REPAIR BOGUS
-    ! 12            BUOY
-    ! 13            DRIFTING BUOY
-    ! 14            DROP SONDE
-    ! 15            SUPER AIREPS
-    ! 16            SUPER LAND SURFACE
-    ! 17            AMSR-E SST
-    ! 18            BATHY
-    ! 19            AMDARS/ACARS
-    ! 20            CONSTANT LEVEL BALLOONS
-    ! 21            ATSR - DAY
-    ! 22            ATSR - NIGHT
-    ! 23            MCSST - DAY
-    ! 24            MCSST - NIGHT
-    ! 25            TESAC
-    ! 26-63         FOR FUTURE USE
-    ! 63            BAD FLAG
-    !
-    !***********************************************************************
+   !***********************************************************************
+   !
+   ! DESCRIPTION OF INTERNAL O.A. FLAG SYSTEM
+   !
+   !***********************************************************************
+   !
+   ! INTEGER VARIABLE   -    IDTYP
+   !
+   ! VALUE         MEANING
+   !
+   ! 0             NOTHING
+   ! 1             LAND RAWINSONDE
+   ! 2             SHIP RAWINSONDE
+   ! 3             LAND PIBAL
+   ! 4             SHIP PIBAL
+   ! 5             LAND SURFACE
+   ! 6             SHIP SURFACE
+   ! 7             SATELLITE VTPR
+   ! 8             SATELLITE WIND
+   ! 9             AIREP
+   ! 10            ANALYSIS BOGUS
+   ! 11            REPAIR BOGUS
+   ! 12            BUOY
+   ! 13            DRIFTING BUOY
+   ! 14            DROP SONDE
+   ! 15            SUPER AIREPS
+   ! 16            SUPER LAND SURFACE
+   ! 17            AMSR-E SST
+   ! 18            BATHY
+   ! 19            AMDARS/ACARS
+   ! 20            CONSTANT LEVEL BALLOONS
+   ! 21            ATSR - DAY
+   ! 22            ATSR - NIGHT
+   ! 23            MCSST - DAY
+   ! 24            MCSST - NIGHT
+   ! 25            TESAC
+   ! 26-63         FOR FUTURE USE
+   ! 63            BAD FLAG
+   !
+   !***********************************************************************
 
-    !Constants:
-    integer, parameter :: LATTROP = 20
-    integer, parameter :: MINONE = -1
-    integer, parameter :: INDLAT = -1
-    integer, parameter :: INDLON = -1
-    integer, parameter :: NATDATA = 0
-    integer, parameter :: NATMARK = 3
-    integer, parameter :: TYPGLOB = 4
-    integer, parameter :: TYPRGNL = 5
-    integer, parameter :: NATMDAT = 4
-    integer, parameter :: NATMMAR = 7
-    integer, parameter :: TYPSATG = 68
-    integer, parameter :: TYPSATR = 69
-    integer, parameter :: NATDA3D = 6
-    integer, parameter :: BITEXT = 5
-    integer, parameter :: BITEVA = 8
-    integer, parameter :: BITVUOA = 12
-    integer, parameter :: BITLAND = 0
+   !Constants:
+   integer, parameter :: LATTROP = 20
+   integer, parameter :: MINONE = -1
+   integer, parameter :: INDLAT = -1
+   integer, parameter :: INDLON = -1
+   integer, parameter :: NATDATA = 0
+   integer, parameter :: NATMARK = 3
+   integer, parameter :: TYPGLOB = 4
+   integer, parameter :: TYPRGNL = 5
+   integer, parameter :: NATMDAT = 4
+   integer, parameter :: NATMMAR = 7
+   integer, parameter :: TYPSATG = 68
+   integer, parameter :: TYPSATR = 69
+   integer, parameter :: NATDA3D = 6
+   integer, parameter :: BITEXT = 5
+   integer, parameter :: BITEVA = 8
+   integer, parameter :: BITVUOA = 12
+   integer, parameter :: BITLAND = 0
 
-    ! TEMPORAIRE POUR CONTOURNER LE PROBLEME
-    INTEGER, PARAMETER :: MXQLIM = MXNT
+   ! TEMPORAIRE POUR CONTOURNER LE PROBLEME
+   INTEGER, PARAMETER :: MXQLIM = MXNT
 
-    !Locals:
-    INTEGER LSELM(MXELM),ELDOUT(MXELM),ELMOUT(MXELM)
-    INTEGER MARKER(MXELM*MXVAL*MXNT)
-    INTEGER ELDALT(MXELM),ELMALT(MXELM),DATAELM(MXELM),ELMARK(MXELM)
-    INTEGER HRSTN,LATSTN,LONSTN,NSCAN,HOLDCLN
-    INTEGER MARIALT(MXELM*MXVAL*MXNT),TBVALD(MXELM*MXVAL*MXNT)
-    INTEGER I,IDTYP,IER,IT,HR,LEV,L,YEAR,MONTH,DAY,JULI,JUL50
-    INTEGER NP,NPOP,NRJLALO,ICLGRP,ICLNO,NR,NRAPP,NTOT,ICOUNT
-    INTEGER HANDCL,LATCL(MAXREP),LONCL(MAXREP)
-    INTEGER DATE,DX,DY,HANDLE,IDBURP,LATI,LONG,LNGR,NSUP,SUP
-    INTEGER DRCV,ELEV,GFLGS,GFLENR,NBLK,NXAUX,OARS,RUNN,TEMPS,XAUX
-    INTEGER BDESC,BFAM,BIT0,BKNO,BKNOUT,BLK0,BTYP,BTYPDS,DATYP
-    INTEGER BTYPMS,NBITD,NBITM,BTYPD,BTYPM
-    INTEGER DATYPD,CSTAT,NELDA,NELDS,NELMA,NTDA,NTDS,NVALDS
-    INTEGER LNAT,LSTYP,LTYP,NELMX,NTX,NVALX
-    INTEGER DATEX,DXX,DYX,TEMPSX,GFLGSX,NELDO,NVALDO
-    INTEGER DBLKNO,MBLKNO,TYPVUOA
-    REAL    DONIALT(MXELM*MXVAL*MXNT)
-    REAL    BDATA(MXELM),DUMMY(1,1,1)
-    REAL    DLO,DLT,DGRWTRL,D60TRL,XMSDATA,PITRL,PJTRL
-    REAL    XLIM1,XLIM2,YLIM1,YLIM2
-    LOGICAL QCLUST,QDCLUS,QGROUP,QLIM(MXQLIM)
-    LOGICAL QRJENR,QPROB,QPROFIL,QDATA,QDELETE,QGLOBAL,QLAND
-    LOGICAL BTEST,QSUDONE,QSET
-    CHARACTER(len=9) :: CIDENT,STNID
+   !Locals:
+   INTEGER LSELM(MXELM),ELDOUT(MXELM),ELMOUT(MXELM)
+   INTEGER MARKER(MXELM*MXVAL*MXNT)
+   INTEGER ELDALT(MXELM),ELMALT(MXELM),DATAELM(MXELM),ELMARK(MXELM)
+   INTEGER HRSTN,LATSTN,LONSTN,NSCAN,HOLDCLN
+   INTEGER MARIALT(MXELM*MXVAL*MXNT),TBVALD(MXELM*MXVAL*MXNT)
+   INTEGER I,IDTYP,IER,IT,HR,LEV,L,YEAR,MONTH,DAY,JULI,JUL50
+   INTEGER NP,NPOP,NRJLALO,ICLGRP,ICLNO,NR,NRAPP,NTOT,ICOUNT
+   INTEGER HANDCL,LATCL(MAXREP),LONCL(MAXREP)
+   INTEGER DATE,DX,DY,HANDLE,IDBURP,LATI,LONG,LNGR,NSUP,SUP
+   INTEGER DRCV,ELEV,GFLGS,GFLENR,NBLK,NXAUX,OARS,RUNN,TEMPS,XAUX
+   INTEGER BDESC,BFAM,BIT0,BKNO,BKNOUT,BLK0,BTYP,BTYPDS,DATYP
+   INTEGER BTYPMS,NBITD,NBITM,BTYPD,BTYPM
+   INTEGER DATYPD,CSTAT,NELDA,NELDS,NELMA,NTDA,NTDS,NVALDS
+   INTEGER LNAT,LSTYP,LTYP,NELMX,NTX,NVALX
+   INTEGER DATEX,DXX,DYX,TEMPSX,GFLGSX,NELDO,NVALDO
+   INTEGER DBLKNO,MBLKNO,TYPVUOA
+   REAL    DONIALT(MXELM*MXVAL*MXNT)
+   REAL    BDATA(MXELM),DUMMY(1,1,1)
+   REAL    DLO,DLT,DGRWTRL,D60TRL,XMSDATA,PITRL,PJTRL
+   REAL    XLIM1,XLIM2,YLIM1,YLIM2
+   LOGICAL QCLUST,QDCLUS,QGROUP,QLIM(MXQLIM)
+   LOGICAL QRJENR,QPROB,QPROFIL,QDATA,QDELETE,QGLOBAL,QLAND
+   LOGICAL BTEST,QSUDONE,QSET
+   CHARACTER(len=9) :: CIDENT,STNID
 
-    !----------------------------------------------------------------
-    QSUDONE = .FALSE.
-    QSET = .TRUE.
-    HANDLE = 0
-    HOLDCLN = 0
-    SUP    = 0
-    XAUX   = 0
-    NSUP   = 0
-    NXAUX  = 0
-    WRITE(6,*)' SFCEXT-D60KM ',D60KM
-    CSTAT = MRFOPC('MSGLVL','WARNING')
+   !----------------------------------------------------------------
+   QSUDONE = .FALSE.
+   QSET = .TRUE.
+   HANDLE = 0
+   HOLDCLN = 0
+   SUP    = 0
+   XAUX   = 0
+   NSUP   = 0
+   NXAUX  = 0
+   WRITE(6,*)' SFCEXT-D60KM ',D60KM
+   CSTAT = MRFOPC('MSGLVL','WARNING')
 
-    DO L=1,MAXLEV
-      DO I=1, MAXIDTP
-        DO IT =1,sfcoa_ITEMS
-          LSTREP(I,IT,L) = 0
-        end DO
-      end DO
-    end DO
+   DO L=1,MAXLEV
+     DO I=1, MAXIDTP
+       DO IT =1,sfcoa_ITEMS
+         LSTREP(I,IT,L) = 0
+       end DO
+     end DO
+   end DO
 
-    !_____LEV IS THE LEVEL INDEX.  FOR THIS APPLICATION (SURFACE
-    !     ANALYSIS) ALL DATA IS SINGLE LEVEL, AND THE ANALYSIS TREATS
-    !     THE DATA LIKE 1000MB DATA
-    LEV = 0
-    DO L=1,NLRES
-      IF (LVRES(L) == 1000) LEV = L
-    end DO
-    IF (LEV /= 1) THEN
-      CALL SENDMSG('OA','SFCEXT - LVRES MUST BE 1000 FOR SFC OA',1)
-      ISTAT = 0
-      RETURN
-    END IF
+   !_____LEV IS THE LEVEL INDEX.  FOR THIS APPLICATION (SURFACE
+   !     ANALYSIS) ALL DATA IS SINGLE LEVEL, AND THE ANALYSIS TREATS
+   !     THE DATA LIKE 1000MB DATA
+   LEV = 0
+   DO L=1,NLRES
+     IF (LVRES(L) == 1000) LEV = L
+   end DO
+   IF (LEV /= 1) THEN
+     CALL SENDMSG('OA','SFCEXT - LVRES MUST BE 1000 FOR SFC OA',1)
+     ISTAT = 0
+     RETURN
+   END IF
 
-    IPOSIT = 1
-    NTOT = 0
-    NREPTOT = 0
-    QGLOBAL = .FALSE.
-    IF (CGTPMIN == 'G' .OR. CGTPMIN == 'B') QGLOBAL = .TRUE.
-    !_____GRILLE IMPOSSIBLE
-    IF ( CGTPTRL/='G' .AND. CGTPTRL/='N' .AND.                 &
-         CGTPTRL/='Z' .AND. CGTPTRL/='B' .AND. CGTPTRL /= 'U') THEN
-      CALL SENDMSG('OA','SFCEXT-TYPE DE GRILLE TRIAL IMPOSSIBLE',1)
-      ISTAT = 0
-      RETURN
-    END IF
+   IPOSIT = 1
+   NTOT = 0
+   NREPTOT = 0
+   QGLOBAL = .FALSE.
+   IF (CGTPMIN == 'G' .OR. CGTPMIN == 'B') QGLOBAL = .TRUE.
+   !_____GRILLE IMPOSSIBLE
+   IF ( CGTPTRL/='G' .AND. CGTPTRL/='N' .AND.                 &
+        CGTPTRL/='Z' .AND. CGTPTRL/='B' .AND. CGTPTRL /= 'U') THEN
+     CALL SENDMSG('OA','SFCEXT-TYPE DE GRILLE TRIAL IMPOSSIBLE',1)
+     ISTAT = 0
+     RETURN
+   END IF
 
-    !_____GRILLE TRIAL GLOBALE
-    IF (CGTPTRL == 'G' .OR. CGTPTRL == 'B') THEN
-      XLIM1 = 0.
-      XLIM2 = 360.
-      IF ((CGTPMIN=='G' .OR. CGTPMIN == 'B') .AND. IG1MIN==0) THEN
-        YLIM1 = -90.
-        YLIM2 =  90.
-      ELSE IF((CGTPMIN=='G' .OR. CGTPMIN == 'B') .AND. IG1MIN==1) THEN
-        YLIM1 = -REAL(LATTROP)
-        YLIM2 =  90.
-      ELSE IF((CGTPMIN=='G' .OR. CGTPMIN == 'B') .AND. IG1MIN==2) THEN
-        YLIM1 = -90.
-        YLIM2 =  REAL(LATTROP)
-      ELSE IF(CGTPMIN=='N' .OR. CGTPMIN=='Z' .OR. CGTPMIN=='Y')    THEN
-        YLIM1 = -REAL(LATTROP)
-        YLIM2 = 90.
-      ELSE
-        CALL SENDMSG('OA','SFCEXT-TYPE DE GRILLE TRAVAIL IMPOSSIBLE',1)
-        ISTAT = 0
-        RETURN
-      END IF
-    END IF
+   !_____GRILLE TRIAL GLOBALE
+   IF (CGTPTRL == 'G' .OR. CGTPTRL == 'B') THEN
+     XLIM1 = 0.
+     XLIM2 = 360.
+     IF ((CGTPMIN=='G' .OR. CGTPMIN == 'B') .AND. IG1MIN==0) THEN
+       YLIM1 = -90.
+       YLIM2 =  90.
+     ELSE IF((CGTPMIN=='G' .OR. CGTPMIN == 'B') .AND. IG1MIN==1) THEN
+       YLIM1 = -REAL(LATTROP)
+       YLIM2 =  90.
+     ELSE IF((CGTPMIN=='G' .OR. CGTPMIN == 'B') .AND. IG1MIN==2) THEN
+       YLIM1 = -90.
+       YLIM2 =  REAL(LATTROP)
+     ELSE IF(CGTPMIN=='N' .OR. CGTPMIN=='Z' .OR. CGTPMIN=='Y')    THEN
+       YLIM1 = -REAL(LATTROP)
+       YLIM2 = 90.
+     ELSE
+       CALL SENDMSG('OA','SFCEXT-TYPE DE GRILLE TRAVAIL IMPOSSIBLE',1)
+       ISTAT = 0
+       RETURN
+     END IF
+   END IF
 
-    !_____GRILLE TRIAL HEMISPHERIQUE NORD
-    IF (CGTPTRL == 'N') THEN
-      XLIM1 = 1.0
-      XLIM2 = NITRL
-      YLIM1 = 1.0
-      YLIM2 = NJTRL
+   !_____GRILLE TRIAL HEMISPHERIQUE NORD
+   IF (CGTPTRL == 'N') THEN
+     XLIM1 = 1.0
+     XLIM2 = NITRL
+     YLIM1 = 1.0
+     YLIM2 = NJTRL
 
-      PJTRL   = IG1TRL/10.
-      PITRL   = IG2TRL/10.
-      D60TRL  = IG4TRL*100.
-      DGRWTRL = IG3TRL/100.
-    ELSE IF(CGTPTRL == 'Z' .OR. CGTPTRL == 'U') THEN
-      !_______CGTYPX IS A DESCRIPTOR OF THE REFERENCE GRID FOR THE TRIAL
-      !       GRID (E.G. EFR GRID USES A REFERENCE GRID WHICH IS POLAR
-      !       STEREOGRAPHIC)
-      IF (CGTYPX == 'E' .OR. CGTYPX == 'F') THEN
-        XLIM1 = 0.
-        XLIM2 = 360.
-        YLIM1 = -90.
-        YLIM2 =  90.
-      ELSE IF (CGTYPX == 'N') THEN
-        !_______ON AJUSTE LA REGION D'EXTRACTION PAR RAPPORT AU CADRE
-        !       DE LA GRILLE 'Z' AVEC QUATRE LARGEURS DE BANDE PASSER PAR
-        !       LE PROGRAMME OAFYL XLIM(1)..(4) SONT RESPECTIVEMENT
-        !       LES LARGEURS DES COTES OUEST, EST, SUD, NORD.
-        XLIM1 = X(1) + XLIM(1)
-        XLIM2 = X(NITRL) - XLIM(2)
-        YLIM1 = Y(1) + XLIM(3)
-        YLIM2 = Y(NJTRL) - XLIM(4)
-        DGRWTRL = DGRW
-        WRITE(6,*)'DGRWTRL,XLIM1,XLIM2,YLIM1,YLIM2',DGRWTRL,XLIM1,XLIM2,YLIM1,YLIM2
-      ELSE
-        WRITE(6,605)CGTPTRL,CGTYPX
-      END IF
-    END IF
+     PJTRL   = IG1TRL/10.
+     PITRL   = IG2TRL/10.
+     D60TRL  = IG4TRL*100.
+     DGRWTRL = IG3TRL/100.
+   ELSE IF(CGTPTRL == 'Z' .OR. CGTPTRL == 'U') THEN
+     !_______CGTYPX IS A DESCRIPTOR OF THE REFERENCE GRID FOR THE TRIAL
+     !       GRID (E.G. EFR GRID USES A REFERENCE GRID WHICH IS POLAR
+     !       STEREOGRAPHIC)
+     IF (CGTYPX == 'E' .OR. CGTYPX == 'F') THEN
+       XLIM1 = 0.
+       XLIM2 = 360.
+       YLIM1 = -90.
+       YLIM2 =  90.
+     ELSE IF (CGTYPX == 'N') THEN
+       !_______ON AJUSTE LA REGION D'EXTRACTION PAR RAPPORT AU CADRE
+       !       DE LA GRILLE 'Z' AVEC QUATRE LARGEURS DE BANDE PASSER PAR
+       !       LE PROGRAMME OAFYL XLIM(1)..(4) SONT RESPECTIVEMENT
+       !       LES LARGEURS DES COTES OUEST, EST, SUD, NORD.
+       XLIM1 = X(1) + XLIM(1)
+       XLIM2 = X(NITRL) - XLIM(2)
+       YLIM1 = Y(1) + XLIM(3)
+       YLIM2 = Y(NJTRL) - XLIM(4)
+       DGRWTRL = DGRW
+       WRITE(6,*)'DGRWTRL,XLIM1,XLIM2,YLIM1,YLIM2',DGRWTRL,XLIM1,XLIM2,YLIM1,YLIM2
+     ELSE
+       WRITE(6,605)CGTPTRL,CGTYPX
+     END IF
+   END IF
 
-    !_____LOOP OVER INPUT DATA FILE
-    !     TOP OF LOOP
-    NRJLALO = 0
-    HANDLE  = 0
-    ICOUNT  = 0
-    XMSDATA = 0.
-    IER     = MRFGOR('MISSING',XMSDATA)
-20  HANDLE = MRFLOC(INDERV,HANDLE,'*********',-1,-1,-1,-1,-1,SUP,NSUP)
-    IF(HANDLE < 0 ) GO TO 400
-    QCLUST  = .FALSE.
-    QDCLUS  = .FALSE.
-    QGROUP = .FALSE.
+   !_____LOOP OVER INPUT DATA FILE
+   !     TOP OF LOOP
+   NRJLALO = 0
+   HANDLE  = 0
+   ICOUNT  = 0
+   XMSDATA = 0.
+   IER     = MRFGOR('MISSING',XMSDATA)
+20 HANDLE = MRFLOC(INDERV,HANDLE,'*********',-1,-1,-1,-1,-1,SUP,NSUP)
+   IF(HANDLE < 0 ) GO TO 400
+   QCLUST  = .FALSE.
+   QDCLUS  = .FALSE.
+   QGROUP = .FALSE.
 
-    IER = MRFGET(HANDLE,BUFIN)
-    IER = MRBHDR(BUFIN,TEMPS,GFLGS,STNID,IDBURP,LATI,LONG,DX,DY,    &
-                 ELEV,DRCV,DATE,OARS,RUNN,NBLK,SUP,NSUP,XAUX,NXAUX)
-    IF (STNID(1:2) /= '>>') ICOUNT = ICOUNT + 1
+   IER = MRFGET(HANDLE,BUFIN)
+   IER = MRBHDR(BUFIN,TEMPS,GFLGS,STNID,IDBURP,LATI,LONG,DX,DY,    &
+        ELEV,DRCV,DATE,OARS,RUNN,NBLK,SUP,NSUP,XAUX,NXAUX)
+   IF (STNID(1:2) /= '>>') ICOUNT = ICOUNT + 1
 
-    !_____SUMMARY RECORD
-    IF(STNID(1:2) == '>>') THEN
-      WRITE(6,665) DATE,TEMPS,STNID
-      IER = MRBUPD(IOUTDER,BUFIN,-1,-1,CPOISFC,-1,-1,-1,-1,-1,-1,   &
-                   -1,-1,-1,-1,SUP,NSUP,XAUX,NXAUX)
-      IF (.NOT. QSUDONE) THEN
-        IER = MRFPUT(IOUTDER,0,BUFIN)
-        QSUDONE = .TRUE.
-        WRITE(6,670) DATE,TEMPS,CPOISFC
-      END IF
-      GO TO 20
-    END IF
+   !_____SUMMARY RECORD
+   IF(STNID(1:2) == '>>') THEN
+     WRITE(6,665) DATE,TEMPS,STNID
+     IER = MRBUPD(IOUTDER,BUFIN,-1,-1,CPOISFC,-1,-1,-1,-1,-1,-1,   &
+          -1,-1,-1,-1,SUP,NSUP,XAUX,NXAUX)
+     IF (.NOT. QSUDONE) THEN
+       IER = MRFPUT(IOUTDER,0,BUFIN)
+       QSUDONE = .TRUE.
+       WRITE(6,670) DATE,TEMPS,CPOISFC
+     END IF
+     GO TO 20
+   END IF
 
-    NRAPP     = 1
-    LATCL(1) = LATI
-    LONCL(1) = LONG
+   NRAPP     = 1
+   LATCL(1) = LATI
+   LONCL(1) = LONG
 
-    !_____VERIFIER SI ON A UN ENR. DE RAPPORTS GROUPES
-    IF(STNID(1:1) == '^') QGROUP = .TRUE.
+   !_____VERIFIER SI ON A UN ENR. DE RAPPORTS GROUPES
+   IF(STNID(1:1) == '^') QGROUP = .TRUE.
 
-    !_____VERIFIER SI ON A UN 'CLUSTER'
-    !
-    !     DY   = NUMBER OF REPORTS REMAINING IN CLUSTER
-    !     DX   = CLUSTER NUMBER
-    !     OARS = NUMERO DU GROUPE DE 'CLUSTER'
-    !
-    !     SI LES 16 BITS RESERVES POUR OARS SONT A '1',
-    !     LE RAPPORT N EST PAS MEMBRE D UN 'CLUSTER'
-    !
-    !      IF(OARS  < 2**16 - 1) THEN
-    IF (DX  /= 0) THEN
-      NRAPP  = DY + 1
-      ICLNO  = DX
-      ICLGRP = OARS
-      QCLUST = .TRUE.
-      !_______EXTRAIRE LAT, LON DES MEMBRES DU 'CLUSTER'
-      !       ASSUME QUE LES RAPPORTS SE SUIVENT SUR LE FICHIER
-      HANDCL   = HANDLE
-      DO NR = 2,NRAPP
-        HANDCL = MRFLOC(INDERV,HANDCL,'*********',-1,-1,-1,-1,-1,SUP,NSUP)
-        IF(HANDCL < 0 ) GO TO 400
-        IER  = MRFPRM(HANDCL,STNID,IDBURP,LATCL(NR),LONCL(NR), &
-                      DXX,DYX,DATEX,TEMPSX,GFLGSX,SUP,NSUP,LNGR)
-      end DO
-    END IF
+   !_____VERIFIER SI ON A UN 'CLUSTER'
+   !
+   !     DY   = NUMBER OF REPORTS REMAINING IN CLUSTER
+   !     DX   = CLUSTER NUMBER
+   !     OARS = NUMERO DU GROUPE DE 'CLUSTER'
+   !
+   !     SI LES 16 BITS RESERVES POUR OARS SONT A '1',
+   !     LE RAPPORT N EST PAS MEMBRE D UN 'CLUSTER'
+   !
+   !      IF(OARS  < 2**16 - 1) THEN
+   IF (DX  /= 0) THEN
+     NRAPP  = DY + 1
+     ICLNO  = DX
+     ICLGRP = OARS
+     QCLUST = .TRUE.
+     !_______EXTRAIRE LAT, LON DES MEMBRES DU 'CLUSTER'
+     !       ASSUME QUE LES RAPPORTS SE SUIVENT SUR LE FICHIER
+     HANDCL   = HANDLE
+     DO NR = 2,NRAPP
+       HANDCL = MRFLOC(INDERV,HANDCL,'*********',-1,-1,-1,-1,-1,SUP,NSUP)
+       IF(HANDCL < 0 ) GO TO 400
+       IER  = MRFPRM(HANDCL,STNID,IDBURP,LATCL(NR),LONCL(NR), &
+            DXX,DYX,DATEX,TEMPSX,GFLGSX,SUP,NSUP,LNGR)
+     end DO
+   END IF
 
-    !_____VERIFIER SI LE RAPPORT SIMPLE EST A L INTERIEUR DU DOMAINE.
-    !     VERIFIER SI LES MEMBRES DU 'CLUSTER' SONT A L INTERIEUR DU
-    !     DOMAINE.
-    IF(.NOT.QGROUP) THEN
-      IF (EXTFLG(ICOUNT) < -99998.) THEN
-        NRJLALO = NRJLALO + 1
-        QLIM(1) = .TRUE.
-      ELSE
-        CALL LIMITE(DUMMY,1,1,1,0,NRAPP,NRJLALO,INDLAT,INDLON,LATCL, &
-                    LONCL,QLIM,QGROUP,QCLUST,QDCLUS,LATTROP,CGTPTRL, &
-                    CGTYPX,D60TRL,DGRWTRL,PITRL,PJTRL,XLIM1,XLIM2,   &
-                    YLIM1,YLIM2)
-      END IF
-    END IF
+   !_____VERIFIER SI LE RAPPORT SIMPLE EST A L INTERIEUR DU DOMAINE.
+   !     VERIFIER SI LES MEMBRES DU 'CLUSTER' SONT A L INTERIEUR DU
+   !     DOMAINE.
+   IF(.NOT.QGROUP) THEN
+     IF (EXTFLG(ICOUNT) < -99998.) THEN
+       NRJLALO = NRJLALO + 1
+       QLIM(1) = .TRUE.
+     ELSE
+       CALL LIMITE(DUMMY,1,1,1,0,NRAPP,NRJLALO,INDLAT,INDLON,LATCL, &
+            LONCL,QLIM,QGROUP,QCLUST,QDCLUS,LATTROP,CGTPTRL, &
+            CGTYPX,D60TRL,DGRWTRL,PITRL,PJTRL,XLIM1,XLIM2,   &
+            YLIM1,YLIM2)
+     END IF
+   END IF
 
-    NR_LOOP: DO NR = 1,NRAPP
-      IF(NR>1) THEN
-        HANDLE = MRFLOC(INDERV,HANDLE,'*********',-1,-1,-1,-1,-1,SUP,NSUP)
-        IER    = MRFGET(HANDLE,BUFIN)
-      END IF
-      NPOP   = 1
-      IF(.NOT.QGROUP) QLIM(1) = QLIM(NR)
-      NELDA  = 1
-      NTDA   = 1
-      NELDS  = 1
-      NVALDS = 1
-      LTYP   = 0
-      LNAT   = 0
-      LSTYP  = 0
+   NR_LOOP: DO NR = 1,NRAPP
+     IF(NR>1) THEN
+       HANDLE = MRFLOC(INDERV,HANDLE,'*********',-1,-1,-1,-1,-1,SUP,NSUP)
+       IER    = MRFGET(HANDLE,BUFIN)
+     END IF
+     NPOP   = 1
+     IF(.NOT.QGROUP) QLIM(1) = QLIM(NR)
+     NELDA  = 1
+     NTDA   = 1
+     NELDS  = 1
+     NVALDS = 1
+     LTYP   = 0
+     LNAT   = 0
+     LSTYP  = 0
 
-      DO I = 1,MXELM
-        ELDALT(I) = -1
-        ELMALT(I) = -1
-        ELDOUT(I) = -1
-        ELMOUT(I) = -1
-        DATAELM(I) = -1
-        ELMARK(I) = -1
-        BDATA(I) = XMSDATA
-        MARKER (I) = 0
-      end DO
+     DO I = 1,MXELM
+       ELDALT(I) = -1
+       ELMALT(I) = -1
+       ELDOUT(I) = -1
+       ELMOUT(I) = -1
+       DATAELM(I) = -1
+       ELMARK(I) = -1
+       BDATA(I) = XMSDATA
+       MARKER (I) = 0
+     end DO
 
-      IER  = MRFPRM(HANDLE,STNID,IDBURP,LATI,LONG,DX,DY,DATE,TEMPS,GFLGS,SUP,NSUP,LNGR)
+     IER  = MRFPRM(HANDLE,STNID,IDBURP,LATI,LONG,DX,DY,DATE,TEMPS,GFLGS,SUP,NSUP,LNGR)
 
-      GFLENR = GFLGS
+     GFLENR = GFLGS
 
-      !_______DECODER L'IDTYP ET VERIFIER S'IL EST VALIDE
-      IDTYP = IDTYPOA(IDBURP)
-      IF(IDTYP == 63 ) THEN
-        WRITE(6,*)' SFCEXT-**ATTN**-INVALID BURP IDTYP-STN-ID-LAT-LON ', STNID,IDBURP,LATI,LONG
-        IER  = MRFPUT(IOUTDER,0,BUFIN)
-        cycle NR_LOOP
-      END IF
+     !_______DECODER L'IDTYP ET VERIFIER S'IL EST VALIDE
+     IDTYP = IDTYPOA(IDBURP)
+     IF(IDTYP == 63 ) THEN
+       WRITE(6,*)' SFCEXT-**ATTN**-INVALID BURP IDTYP-STN-ID-LAT-LON ', STNID,IDBURP,LATI,LONG
+       IER  = MRFPUT(IOUTDER,0,BUFIN)
+       cycle NR_LOOP
+     END IF
 
-      IF(BTEST(GFLGS,BITEVA)) THEN ! STATION A EVALUER
-        WRITE(6,*)' SFCEXT-**ATTN**-STATION A EVALUER-STN-ID-LAT-LON ', STNID,IDBURP,LATI,LONG
-        IER    = MRFPUT(IOUTDER,0,BUFIN)
-        cycle NR_LOOP
-      END IF
+     IF(BTEST(GFLGS,BITEVA)) THEN ! STATION A EVALUER
+       WRITE(6,*)' SFCEXT-**ATTN**-STATION A EVALUER-STN-ID-LAT-LON ', STNID,IDBURP,LATI,LONG
+       IER    = MRFPUT(IOUTDER,0,BUFIN)
+       cycle NR_LOOP
+     END IF
 
-      !_______USE TYPES 7 AND 8 (SATEMS AND SATOBS) ONLY IF OVER WATER AND
-      !       ONLY IN THE SST ANALYSIS
-      QLAND = BTEST(GFLGS,BITLAND)
-      IF (IDTYP == 7 .OR. IDTYP == 8) THEN
-        IF (CITRES(4) == 'TS' .OR. CITRES(4) == 'TT2M') cycle
-        IF (QLAND .AND. CITRES(4) == 'TM') cycle
-      END IF
+     !_______USE TYPES 7 AND 8 (SATEMS AND SATOBS) ONLY IF OVER WATER AND
+     !       ONLY IN THE SST ANALYSIS
+     QLAND = BTEST(GFLGS,BITLAND)
+     IF (IDTYP == 7 .OR. IDTYP == 8) THEN
+       IF (CITRES(4) == 'TS' .OR. CITRES(4) == 'TT2M') cycle
+       IF (QLAND .AND. CITRES(4) == 'TM') cycle
+     END IF
 
-      IER = MRBHDR(BUFIN,TEMPS,GFLGS,STNID,IDBURP,LATI,LONG,DX,DY,   &
-                   ELEV,DRCV,DATE,OARS,RUNN,NBLK,SUP,NSUP,XAUX,NXAUX)
+     IER = MRBHDR(BUFIN,TEMPS,GFLGS,STNID,IDBURP,LATI,LONG,DX,DY,   &
+          ELEV,DRCV,DATE,OARS,RUNN,NBLK,SUP,NSUP,XAUX,NXAUX)
 
-      !_______VALIDITY TEST FOR THE NATURE, TYPE AND SUB-TYPE OF THE BLOCK.
-      !       FOR SURFACE APPLICATIONS, THE NATURE MUST BE (IN BINARY)
-      !       0000 FOR DATA, OR 0011 FOR MARKERS.  THE TYPE MUST BE:
-      !       0000100 SURFACE GLOBAL, OR 0000101 SURFACE REGIONAL, EXCEPT
-      !       FOR SATEMS AND SATOBS FOR WHICH THE TYPE IS 1000100 (GLOBAL)
-      !       AND 1000101 (REGIONAL)
+     !_______VALIDITY TEST FOR THE NATURE, TYPE AND SUB-TYPE OF THE BLOCK.
+     !       FOR SURFACE APPLICATIONS, THE NATURE MUST BE (IN BINARY)
+     !       0000 FOR DATA, OR 0011 FOR MARKERS.  THE TYPE MUST BE:
+     !       0000100 SURFACE GLOBAL, OR 0000101 SURFACE REGIONAL, EXCEPT
+     !       FOR SATEMS AND SATOBS FOR WHICH THE TYPE IS 1000100 (GLOBAL)
+     !       AND 1000101 (REGIONAL)
 
-      QPROFIL = .FALSE.
-      QPROB   = .FALSE.
-      QDATA   = .FALSE.
-      DBLKNO  = 0
-      MBLKNO  = 0
-      DO I = 1,NBLK
-        BLK0 = I-1
-        BKNO = MRBLOC(BUFIN,-1,-1,-1,BLK0)
-        IER  = MRBPRM(BUFIN,BKNO,NELMX,NVALX,NTX,BFAM,BDESC,BTYP,NBITD,BIT0,DATYP)
-        IER  = MRBTYP(LNAT,LTYP,LSTYP,BTYP)
+     QPROFIL = .FALSE.
+     QPROB   = .FALSE.
+     QDATA   = .FALSE.
+     DBLKNO  = 0
+     MBLKNO  = 0
+     DO I = 1,NBLK
+       BLK0 = I-1
+       BKNO = MRBLOC(BUFIN,-1,-1,-1,BLK0)
+       IER  = MRBPRM(BUFIN,BKNO,NELMX,NVALX,NTX,BFAM,BDESC,BTYP,NBITD,BIT0,DATYP)
+       IER  = MRBTYP(LNAT,LTYP,LSTYP,BTYP)
 
-        !_________BLOCKS CODED AS MULTI-LEVEL (LNAT GE 4) CONTAIN PRESENT WX,
-        !         OR CLOUD, ETC. SINCE THESE ELEMENTS ARE NOT NEEDED BY THE
-        !         ANALYSIS, THEY WILL BE IGNORED FOR NOW, AND WRITTEN TO THE
-        !         OUTPUT FILE LATER.  THE EXCEPTION IS FOR SATEMS, WHICH ARE
-        !         MULTI-LEVEL IN NATURE AND MUST BE HANDLED AS A SPECIAL CASE.
-        !         INFO BLOCKS (LNAT=1) CONTAIN NO ESSENTIAL INFORMATION FOR THE
-        !         SURFACE OA AND ARE BYPASSED
-        IF (LNAT /= 1) THEN
-          IF (LNAT < 4) THEN
-            IF (NVALX /= 1) QPROFIL = .TRUE.
-            IF((LTYP == TYPGLOB .OR. LTYP == TYPSATG .OR.    &
-                 LTYP == TYPRGNL .OR. LTYP == TYPSATR) .AND. &
-                 LSTYP==0) THEN
-              TYPVUOA = LTYP + 4
-              IF(LNAT == NATDATA) THEN
-                QDATA = .TRUE.
-                DBLKNO = BKNO
-              ELSE IF(LNAT == NATMARK) THEN
-                MBLKNO = BKNO
-              ELSE
-                QPROB = .TRUE.
-              END IF
-            ELSE
-              QPROB = .TRUE.
-            END IF
-          ELSE
-            IF (IDTYP == 7) THEN
-              IF((LTYP == TYPSATG .OR. LTYP == TYPSATR) .AND. LSTYP==0) THEN
-                TYPVUOA = LTYP + 4
-                IF(LNAT == NATMDAT) THEN
-                  QDATA = .TRUE.
-                  DBLKNO = BKNO
-                ELSE IF(LNAT == NATMMAR) THEN
-                  MBLKNO = BKNO
-                ELSE
-                  QPROB = .TRUE.
-                END IF
-              ELSE
-                QPROB = .TRUE.
-              END IF
-            ELSE IF(IDTYP == 13) THEN
-              IF (LNAT == NATDA3D) THEN
-                QDATA = .TRUE.
-                DBLKNO = BKNO
-                TYPVUOA = LTYP + 4
-              ELSE
-                QPROB = .TRUE.
-              END IF
-            END IF
-          END IF
-        END IF
-      end DO
+       !_________BLOCKS CODED AS MULTI-LEVEL (LNAT GE 4) CONTAIN PRESENT WX,
+       !         OR CLOUD, ETC. SINCE THESE ELEMENTS ARE NOT NEEDED BY THE
+       !         ANALYSIS, THEY WILL BE IGNORED FOR NOW, AND WRITTEN TO THE
+       !         OUTPUT FILE LATER.  THE EXCEPTION IS FOR SATEMS, WHICH ARE
+       !         MULTI-LEVEL IN NATURE AND MUST BE HANDLED AS A SPECIAL CASE.
+       !         INFO BLOCKS (LNAT=1) CONTAIN NO ESSENTIAL INFORMATION FOR THE
+       !         SURFACE OA AND ARE BYPASSED
+       IF (LNAT /= 1) THEN
+         IF (LNAT < 4) THEN
+           IF (NVALX /= 1) QPROFIL = .TRUE.
+           IF((LTYP == TYPGLOB .OR. LTYP == TYPSATG .OR.    &
+                LTYP == TYPRGNL .OR. LTYP == TYPSATR) .AND. &
+                LSTYP==0) THEN
+             TYPVUOA = LTYP + 4
+             IF(LNAT == NATDATA) THEN
+               QDATA = .TRUE.
+               DBLKNO = BKNO
+             ELSE IF(LNAT == NATMARK) THEN
+               MBLKNO = BKNO
+             ELSE
+               QPROB = .TRUE.
+             END IF
+           ELSE
+             QPROB = .TRUE.
+           END IF
+         ELSE
+           IF (IDTYP == 7) THEN
+             IF((LTYP == TYPSATG .OR. LTYP == TYPSATR) .AND. LSTYP==0) THEN
+               TYPVUOA = LTYP + 4
+               IF(LNAT == NATMDAT) THEN
+                 QDATA = .TRUE.
+                 DBLKNO = BKNO
+               ELSE IF(LNAT == NATMMAR) THEN
+                 MBLKNO = BKNO
+               ELSE
+                 QPROB = .TRUE.
+               END IF
+             ELSE
+               QPROB = .TRUE.
+             END IF
+           ELSE IF(IDTYP == 13) THEN
+             IF (LNAT == NATDA3D) THEN
+               QDATA = .TRUE.
+               DBLKNO = BKNO
+               TYPVUOA = LTYP + 4
+             ELSE
+               QPROB = .TRUE.
+             END IF
+           END IF
+         END IF
+       END IF
+     end DO
 
-      IF (QDATA .AND. (.NOT. QPROB) .AND. (.NOT. QPROFIL)) THEN
-        !_________EXTRACT MARKER
-        IF(MBLKNO > 0 ) THEN
-          IER  = MRBPRM(BUFIN,MBLKNO,NELMA,NVALDS,NTDS,BFAM, &
-                        BDESC,BTYPMS,NBITM,BIT0,DATYP)
-          IER  = MRBXTR(BUFIN,MBLKNO,LSELM,MARKER)
-          IER  = MRBDCL(LSELM,ELMARK,NELMA)
-        ELSE
-          WRITE(6,*)' SFCEXT-NO MARKER BLOCK FOR STATION-', STNID,IDTYP,LATI,LONG
-        END IF
+     IF (QDATA .AND. (.NOT. QPROB) .AND. (.NOT. QPROFIL)) THEN
+       !_________EXTRACT MARKER
+       IF(MBLKNO > 0 ) THEN
+         IER  = MRBPRM(BUFIN,MBLKNO,NELMA,NVALDS,NTDS,BFAM, &
+              BDESC,BTYPMS,NBITM,BIT0,DATYP)
+         IER  = MRBXTR(BUFIN,MBLKNO,LSELM,MARKER)
+         IER  = MRBDCL(LSELM,ELMARK,NELMA)
+       ELSE
+         WRITE(6,*)' SFCEXT-NO MARKER BLOCK FOR STATION-', STNID,IDTYP,LATI,LONG
+       END IF
 
-        !_________EXTRACT DATA
-        IER  = MRBPRM(BUFIN,DBLKNO,NELDS,NVALDS,NTDS,BFAM,BDESC, &
-                      BTYPDS,NBITD,BIT0,DATYP)
-        IER  = MRBXTR(BUFIN,DBLKNO,LSELM,TBVALD)
-        IER  = MRBCVT(LSELM,TBVALD,BDATA,NELDS,NVALDS,NTDS,0)
-        IER  = MRBDCL(LSELM,DATAELM,NELDS)
-        NVALDO = NVALDS
-        IF (BFAM /= 0) THEN
-          WRITE(6,660)STNID,BFAM,NBLK
-        END IF
+       !_________EXTRACT DATA
+       IER  = MRBPRM(BUFIN,DBLKNO,NELDS,NVALDS,NTDS,BFAM,BDESC, &
+            BTYPDS,NBITD,BIT0,DATYP)
+       IER  = MRBXTR(BUFIN,DBLKNO,LSELM,TBVALD)
+       IER  = MRBCVT(LSELM,TBVALD,BDATA,NELDS,NVALDS,NTDS,0)
+       IER  = MRBDCL(LSELM,DATAELM,NELDS)
+       NVALDO = NVALDS
+       IF (BFAM /= 0) THEN
+         WRITE(6,660)STNID,BFAM,NBLK
+       END IF
 
-        !_______VERIFIER SI TOUT L ENREGISTREMENT EST A L EXTERIEUR DES LIMITES
-        QRJENR = .TRUE.
-        DO NP = 1,NPOP
-          IF(.NOT.QLIM(NP)) QRJENR = .FALSE.
-        end DO
+       !_______VERIFIER SI TOUT L ENREGISTREMENT EST A L EXTERIEUR DES LIMITES
+       QRJENR = .TRUE.
+       DO NP = 1,NPOP
+         IF(.NOT.QLIM(NP)) QRJENR = .FALSE.
+       end DO
 
-        IF(QRJENR) THEN
+       IF(QRJENR) THEN
 
-          !_________IF THE REPORT IS OUTSIDE THE DOMAIN, SET FLAG
-          GFLGS = IBSET(GFLGS,BITEXT)
-          IER = MRBUPD(IOUTDER,BUFIN,-1,GFLGS,'*********',-1, &
-                       -1,-1,-1,-1,-1,-1,-1,-1,-1,            &
-                       SUP,NSUP,XAUX,NXAUX)
-          IER = MRFPUT(IOUTDER,0,BUFIN)
-          cycle
-        END IF
-        YEAR = DATE/10000
-        MONTH = (DATE - YEAR*10000)/100
-        DAY = DATE - YEAR*10000 - MONTH*100
-        CALL JDATEC(JULI,YEAR,MONTH,DAY)
-        CALL JDATEC(JUL50,1950,1,1)
-        HR = (JULI - JUL50)*2400 + TEMPS
+         !_________IF THE REPORT IS OUTSIDE THE DOMAIN, SET FLAG
+         GFLGS = IBSET(GFLGS,BITEXT)
+         IER = MRBUPD(IOUTDER,BUFIN,-1,GFLGS,'*********',-1, &
+              -1,-1,-1,-1,-1,-1,-1,-1,-1,            &
+              SUP,NSUP,XAUX,NXAUX)
+         IER = MRFPUT(IOUTDER,0,BUFIN)
+         cycle
+       END IF
+       YEAR = DATE/10000
+       MONTH = (DATE - YEAR*10000)/100
+       DAY = DATE - YEAR*10000 - MONTH*100
+       CALL JDATEC(JULI,YEAR,MONTH,DAY)
+       CALL JDATEC(JUL50,1950,1,1)
+       HR = (JULI - JUL50)*2400 + TEMPS
 
-        !_______DECODE THE GROUPED REPORTS FIRST
-        NP_LOOP: DO NP=1,NPOP
-          IF(QGROUP) THEN
-            GFLGS = GFLENR
-            CALL ALTXGRP(TBVALD,DONIALT,MARIALT,ELDALT,ELMALT,     &
-                         NELDA,NELMA,NTDA,BDATA,MARKER,            &
-                         DATAELM,ELMARK,NP,CIDENT,DLT,DLO,HR,NELDS)
-            NELDO = NELDS
-            NELMA = NELDS - 1
-            NVALDO = 1
-            DO I = 1,MXELM
-              ELDOUT(I) = DATAELM(I)
-              ELMOUT(I) = ELMARK(I)
-            end DO
-          ELSE
-            CIDENT = STNID
-            DLT = REAL(LATI)/100.0-90.
-            DLO = REAL(LONG)/100.0
-          END IF
+       !_______DECODE THE GROUPED REPORTS FIRST
+       NP_LOOP: DO NP=1,NPOP
+         IF(QGROUP) THEN
+           GFLGS = GFLENR
+           CALL ALTXGRP(TBVALD,DONIALT,MARIALT,ELDALT,ELMALT,     &
+                NELDA,NELMA,NTDA,BDATA,MARKER,            &
+                DATAELM,ELMARK,NP,CIDENT,DLT,DLO,HR,NELDS)
+           NELDO = NELDS
+           NELMA = NELDS - 1
+           NVALDO = 1
+           DO I = 1,MXELM
+             ELDOUT(I) = DATAELM(I)
+             ELMOUT(I) = ELMARK(I)
+           end DO
+         ELSE
+           CIDENT = STNID
+           DLT = REAL(LATI)/100.0-90.
+           DLO = REAL(LONG)/100.0
+         END IF
 
-          GFLGS = IBSET(GFLGS,BITVUOA)
-          ! IF (.NOT. QGLOBAL) RUNN = IBSET(RUNN,7)
-          IF (.NOT. QGLOBAL) RUNN = IBSET(RUNN,6)
-          DATYPD = 2
-          BTYPD = MRBTYP(NATDATA,TYPVUOA,LSTYP,MINONE)
-          BTYPM = MRBTYP(NATMARK,TYPVUOA,LSTYP,MINONE)
-          IF (.NOT.QLIM(NP))  THEN
-            !___________DECODE MSL PRESSURE
-            !           DECODE WIND DIRECTION AND SPEED (DDDSP) CONVERT TO U,V VECTOR
-            !           DECODE TEMPERATURE AND DEW-POINT DEPRESSION (TPDPD)
-            !           DECODE SST OR SNOW DEPENDING ON APPLICATION
-            CALL SFCDECO(TBVALD,NELDS,NVALDS,NTDS,DATAELM,         &
-                         BDATA,MARKER,ELMARK,NELMA,DLT,DLO,CIDENT, &
-                         IDTYP,LSTREP,CITRES,DGRW,                 &
-                         GFLGS,XMSDATA,ADATA,OBSERR,BFLAGS,QDELETE,QLAND,ELEV)
-            IF (.NOT. QDELETE) THEN
-              NREPTOT=NREPTOT+1
-              IF(NREPTOT>NUMREP) THEN
-                WRITE(6,*)' SFCEXT-LIMITE DE NUMREP ATTEINTE '
-                CALL SENDMSG('SFCEXT','LIMITE DE NUMREP ATTEINTE',1)
-                ISTAT = 0
-                RETURN
-              END IF
+         GFLGS = IBSET(GFLGS,BITVUOA)
+         ! IF (.NOT. QGLOBAL) RUNN = IBSET(RUNN,7)
+         IF (.NOT. QGLOBAL) RUNN = IBSET(RUNN,6)
+         DATYPD = 2
+         BTYPD = MRBTYP(NATDATA,TYPVUOA,LSTYP,MINONE)
+         BTYPM = MRBTYP(NATMARK,TYPVUOA,LSTYP,MINONE)
+         IF (.NOT.QLIM(NP))  THEN
+           !___________DECODE MSL PRESSURE
+           !           DECODE WIND DIRECTION AND SPEED (DDDSP) CONVERT TO U,V VECTOR
+           !           DECODE TEMPERATURE AND DEW-POINT DEPRESSION (TPDPD)
+           !           DECODE SST OR SNOW DEPENDING ON APPLICATION
+           CALL SFCDECO(TBVALD,NELDS,NVALDS,NTDS,DATAELM,         &
+                BDATA,MARKER,ELMARK,NELMA,DLT,DLO,CIDENT, &
+                IDTYP,LSTREP,CITRES,DGRW,                 &
+                GFLGS,XMSDATA,ADATA,OBSERR,BFLAGS,QDELETE,QLAND,ELEV)
+           IF (.NOT. QDELETE) THEN
+             NREPTOT=NREPTOT+1
+             IF(NREPTOT>NUMREP) THEN
+               WRITE(6,*)' SFCEXT-LIMITE DE NUMREP ATTEINTE '
+               CALL SENDMSG('SFCEXT','LIMITE DE NUMREP ATTEINTE',1)
+               ISTAT = 0
+               RETURN
+             END IF
 
-              !___________LIMITE DE MAXPLAC ATTEINTE
-              IF((IPOSIT+1)>MAXPLAC ) THEN
-                WRITE(6,*) ' SFCEXT- LIMITE DE MAXPLAC ATTEINTE.',      &
-                           ' DOIT ETRE > OU = NOMBRE TOTAL DE NIVEAUX ', &
-                           ' DANS LES NUMREP RAPPORTS A CONSIDERER. '
-                CALL SENDMSG('SFCEXT','LIMITE DE MAXPLAC ATTEINTE',1)
-                ISTAT = 0
-                RETURN
-              END IF
+             !___________LIMITE DE MAXPLAC ATTEINTE
+             IF((IPOSIT+1)>MAXPLAC ) THEN
+               WRITE(6,*) ' SFCEXT- LIMITE DE MAXPLAC ATTEINTE.',      &
+                    ' DOIT ETRE > OU = NOMBRE TOTAL DE NIVEAUX ', &
+                    ' DANS LES NUMREP RAPPORTS A CONSIDERER. '
+               CALL SENDMSG('SFCEXT','LIMITE DE MAXPLAC ATTEINTE',1)
+               ISTAT = 0
+               RETURN
+             END IF
 
-              !___________SET COUNTERS FOR EACH TYPE OF REPORT
-              IF (IDTYP >= 1 .AND. IDTYP < MAXIDTP) THEN
-                LSTTYP(IDTYP) = LSTTYP(IDTYP) + 1
-                NTOT = NTOT+1
-              ELSE
-                WRITE(6,649)IDTYP,STNID,NELMA,MXELM
-                LSTTYP(MAXIDTP) = LSTTYP(MAXIDTP) + 1
-              END IF
+             !___________SET COUNTERS FOR EACH TYPE OF REPORT
+             IF (IDTYP >= 1 .AND. IDTYP < MAXIDTP) THEN
+               LSTTYP(IDTYP) = LSTTYP(IDTYP) + 1
+               NTOT = NTOT+1
+             ELSE
+               WRITE(6,649)IDTYP,STNID,NELMA,MXELM
+               LSTTYP(MAXIDTP) = LSTTYP(MAXIDTP) + 1
+             END IF
 
-              !___________COMPACTER LES DONNEES POUR LE FICHIER PIVOT
-              IF (LONG >= 36000) THEN
-                DLO = REAL(LONG - 36000)/100.0
-                LONG = NINT(DLO * 100.)
-              END IF
-              CALL PACSTN(BOBS,BCOORD,ADATA,BFLAGS,OBSERR,IPOSIT,NREPTOT,DLT,DLO, &
-                          HR,LEV,LEV,LATTROP,ELEV,NUMREP)
-              IPOSIT = IPOSIT+1
-              IF(QGROUP) THEN
-                DX   = 0
-                DY   = 0
-                DRCV = 0
-                LATSTN  = NINT((DLT + 90.) * 100.)
-                LONSTN  = NINT(DLO * 100.)
-                HRSTN   = HR * 100
-              ELSE
-                !                  OARS = 2**16 - 1
-                DX   = 0
-                DY   = 0
-                DRCV = 0
-                LATSTN = LATI
-                LONSTN = LONG
-                HRSTN  = TEMPS
-              END IF
+             !___________COMPACTER LES DONNEES POUR LE FICHIER PIVOT
+             IF (LONG >= 36000) THEN
+               DLO = REAL(LONG - 36000)/100.0
+               LONG = NINT(DLO * 100.)
+             END IF
+             CALL PACSTN(BOBS,BCOORD,ADATA,BFLAGS,OBSERR,IPOSIT,NREPTOT,DLT,DLO, &
+                  HR,LEV,LEV,LATTROP,ELEV,NUMREP)
+             IPOSIT = IPOSIT+1
+             IF(QGROUP) THEN
+               DX   = 0
+               DY   = 0
+               DRCV = 0
+               LATSTN  = NINT((DLT + 90.) * 100.)
+               LONSTN  = NINT(DLO * 100.)
+               HRSTN   = HR * 100
+             ELSE
+               !                  OARS = 2**16 - 1
+               DX   = 0
+               DY   = 0
+               DRCV = 0
+               LATSTN = LATI
+               LONSTN = LONG
+               HRSTN  = TEMPS
+             END IF
 
-              !___________DEFINITION DU MOT15(NREPTOT)
-              !
-              !           LE MOT15 DE CHAQUE MEMBRE D UN 'CLUSTER' CONTIENT DE L INFO
-              !           QUI PERMET DE FAIRE LE LIEN AVEC LES AUTRES MEMBRES.
-              !           8/IDTYP,12/ICLNO/,8/CLPOP,3/ICLGRP,1/FLAG
-              !           0-7    ,8-19     ,20-27  ,28-30   ,31
-              IF (ICLNO == HOLDCLN .AND. QCLUST) QDCLUS = .TRUE.
-              IF(.NOT.QCLUST .OR. QDCLUS) THEN
-                MOT15(NREPTOT) = 0
-              ELSE IF(QCLUST .AND. .NOT.QDCLUS) THEN
-                MOT15(NREPTOT) = IOR(IOR(IOR(ISHFT(ICLGRP,28),  &
-                                             ISHFT(NRAPP ,20)), &
-                                         ISHFT(ICLNO,08)),IDTYP)
-              END IF
-              CMOT3(NREPTOT) = CIDENT
-              IDLTLO(1,NREPTOT) = IDBURP
-              IDLTLO(2,NREPTOT) = LATSTN
-              IDLTLO(3,NREPTOT) = LONSTN
-              IDLTLO(4,NREPTOT) = HR
+             !___________DEFINITION DU MOT15(NREPTOT)
+             !
+             !           LE MOT15 DE CHAQUE MEMBRE D UN 'CLUSTER' CONTIENT DE L INFO
+             !           QUI PERMET DE FAIRE LE LIEN AVEC LES AUTRES MEMBRES.
+             !           8/IDTYP,12/ICLNO/,8/CLPOP,3/ICLGRP,1/FLAG
+             !           0-7    ,8-19     ,20-27  ,28-30   ,31
+             IF (ICLNO == HOLDCLN .AND. QCLUST) QDCLUS = .TRUE.
+             IF(.NOT.QCLUST .OR. QDCLUS) THEN
+               MOT15(NREPTOT) = 0
+             ELSE IF(QCLUST .AND. .NOT.QDCLUS) THEN
+               MOT15(NREPTOT) = IOR(IOR(IOR(ISHFT(ICLGRP,28),  &
+                    ISHFT(NRAPP ,20)), &
+                    ISHFT(ICLNO,08)),IDTYP)
+             END IF
+             CMOT3(NREPTOT) = CIDENT
+             IDLTLO(1,NREPTOT) = IDBURP
+             IDLTLO(2,NREPTOT) = LATSTN
+             IDLTLO(3,NREPTOT) = LONSTN
+             IDLTLO(4,NREPTOT) = HR
 
-              !_____________WRITE ACCEPTED OBSERVATIONS TO THE OUTPUT DERIVATE FILE
-              !             STARTING WITH THE SINGLE LEVEL DATA AND MARKER BLOCKS
-              !             AND THEN ADDING ALL MULTI-LEVEL BLOCKS
-              IER = MRBINI(IOUTDER,BUFOUT,HRSTN,GFLGS,CIDENT,IDBURP,   &
-                           LATSTN,LONSTN,DX,DY,ELEV,DRCV,DATE,OARS,    &
-                           RUNN,SUP,NSUP,XAUX,NXAUX)
-              IER = MRBCOL(DATAELM,LSELM,NELDS)
-              IER = MRBCVT(LSELM,TBVALD,BDATA,NELDS,NVALDS,NTDS,1)
-              IER = MRBADD(BUFOUT,BKNOUT,NELDS,NVALDS,NTDS,BFAM,       &
-                           BDESC,BTYPD,NBITD,BIT0,DATYPD,LSELM,TBVALD)
-              NBITM = 13
-              IER = MRBCOL(ELMARK,LSELM,NELMA)
-              IER = MRBADD(BUFOUT,BKNOUT,NELMA,NVALDS,NTDS,BFAM,BDESC, &
-                           BTYPM,NBITM,BIT0,DATYPD,LSELM,MARKER)
-              IF (NBLK > 2) THEN
-                DO I=1, NBLK
-                  IF (I /= DBLKNO .AND. I /= MBLKNO) THEN
-                    IER = MRBPRM(BUFIN,I,NELDS,NVALDS,NTDS,BFAM,BDESC, &
-                                 BTYP,NBITD,BIT0,DATYP)
-                    IER = MRBTYP(LNAT,LTYP,LSTYP,BTYP)
-                    BTYP = MRBTYP(LNAT,TYPVUOA,LSTYP,MINONE)
-                    IER = MRBXTR(BUFIN,I,LSELM,TBVALD)
-                    IER = MRBADD(BUFOUT,BKNOUT,NELDS,NVALDS,NTDS,BFAM, &
-                                 BDESC,BTYP,NBITD,BIT0,DATYP,LSELM,    &
-                                 TBVALD)
-                  END IF
-                end DO
-              END IF
-              IF(IER < 0) THEN
-                WRITE(6,*)' SFCEXT- ERROR IN CODING BURP RECORD ',CIDENT,IDBURP,IER
-                ISTAT = 0
-                RETURN
-              END IF
+             !_____________WRITE ACCEPTED OBSERVATIONS TO THE OUTPUT DERIVATE FILE
+             !             STARTING WITH THE SINGLE LEVEL DATA AND MARKER BLOCKS
+             !             AND THEN ADDING ALL MULTI-LEVEL BLOCKS
+             IER = MRBINI(IOUTDER,BUFOUT,HRSTN,GFLGS,CIDENT,IDBURP,   &
+                  LATSTN,LONSTN,DX,DY,ELEV,DRCV,DATE,OARS,    &
+                  RUNN,SUP,NSUP,XAUX,NXAUX)
+             IER = MRBCOL(DATAELM,LSELM,NELDS)
+             IER = MRBCVT(LSELM,TBVALD,BDATA,NELDS,NVALDS,NTDS,1)
+             IER = MRBADD(BUFOUT,BKNOUT,NELDS,NVALDS,NTDS,BFAM,       &
+                  BDESC,BTYPD,NBITD,BIT0,DATYPD,LSELM,TBVALD)
+             NBITM = 13
+             IER = MRBCOL(ELMARK,LSELM,NELMA)
+             IER = MRBADD(BUFOUT,BKNOUT,NELMA,NVALDS,NTDS,BFAM,BDESC, &
+                  BTYPM,NBITM,BIT0,DATYPD,LSELM,MARKER)
+             IF (NBLK > 2) THEN
+               DO I=1, NBLK
+                 IF (I /= DBLKNO .AND. I /= MBLKNO) THEN
+                   IER = MRBPRM(BUFIN,I,NELDS,NVALDS,NTDS,BFAM,BDESC, &
+                        BTYP,NBITD,BIT0,DATYP)
+                   IER = MRBTYP(LNAT,LTYP,LSTYP,BTYP)
+                   BTYP = MRBTYP(LNAT,TYPVUOA,LSTYP,MINONE)
+                   IER = MRBXTR(BUFIN,I,LSELM,TBVALD)
+                   IER = MRBADD(BUFOUT,BKNOUT,NELDS,NVALDS,NTDS,BFAM, &
+                        BDESC,BTYP,NBITD,BIT0,DATYP,LSELM,    &
+                        TBVALD)
+                 END IF
+               end DO
+             END IF
+             IF(IER < 0) THEN
+               WRITE(6,*)' SFCEXT- ERROR IN CODING BURP RECORD ',CIDENT,IDBURP,IER
+               ISTAT = 0
+               RETURN
+             END IF
 
-              IER = MRFPUT(IOUTDER,0,BUFOUT)
-            ELSE
-              IF (QCLUST) THEN
-                NSCAN = NREPTOT
-150             CONTINUE
-                IF (NSCAN > 0) THEN
-                  IF (ICLNO == IBITS(MOT15(NSCAN),8,12)) THEN
-                    MOT15(NSCAN) = 0
-                    NSCAN = NSCAN - 1
-                    GO TO 150
-                  END IF
-                END IF
-                HOLDCLN = ICLNO
-              END IF
-            END IF
-          ELSE
+             IER = MRFPUT(IOUTDER,0,BUFOUT)
+           ELSE
+             IF (QCLUST) THEN
+               NSCAN = NREPTOT
+150            CONTINUE
+               IF (NSCAN > 0) THEN
+                 IF (ICLNO == IBITS(MOT15(NSCAN),8,12)) THEN
+                   MOT15(NSCAN) = 0
+                   NSCAN = NSCAN - 1
+                   GO TO 150
+                 END IF
+               END IF
+               HOLDCLN = ICLNO
+             END IF
+           END IF
+         ELSE
 
-            !___________NOW OUTPUT STATIONS NOT RETAINED BECAUSE THEY ARE OUTSIDE
-            !           THE DOMAIN
-            IF(QGROUP) THEN
-              ! OARS = 2**16 - 1
-              DX   = 0
-              DY   = 0
-              DRCV = 0
-              LATSTN  = NINT((DLT + 90.) * 100.)
-              LONSTN  = NINT(DLO * 100.)
-              HRSTN   = HR * 100
-            ELSE
-              ! OARS = 2**16 - 1
-              DX   = 0
-              DY   = 0
-              DRCV = 0
-              LATSTN = LATI
-              LONSTN = LONG
-              HRSTN  = TEMPS
-            END IF
-            GFLGS = IBSET(GFLGS,BITEXT)
-            IER = MRBINI(IOUTDER,BUFOUT,HRSTN,GFLGS,CIDENT,IDBURP,   &
-                         LATSTN,LONSTN,DX,DY,ELEV,DRCV,DATE,OARS,    &
-                         RUNN,SUP,NSUP,XAUX,NXAUX)
-            IER = MRBCOL(DATAELM,LSELM,NELDS)
-            IER = MRBCVT(LSELM,TBVALD,BDATA,NELDS,NVALDS,NTDS,1)
-            IER = MRBADD(BUFOUT,BKNOUT,NELDS,NVALDS,NTDS,BFAM,       &
-                         BDESC,BTYPD,NBITD,BIT0,DATYPD,LSELM,TBVALD)
-            NBITM = 13
-            IER = MRBCOL(ELMARK,LSELM,NELMA)
-            IER = MRBADD(BUFOUT,BKNOUT,NELMA,NVALDS,NTDS,BFAM,BDESC, &
-                         BTYPM,NBITM,BIT0,DATYPD,LSELM,MARKER)
-            IF (NBLK > 2) THEN
-              DO I=1, NBLK
-                IF (I /= DBLKNO .AND. I /= MBLKNO) THEN
-                  IER = MRBPRM(BUFIN,I,NELDS,NVALDS,NTDS,BFAM,BDESC, &
-                               BTYP,NBITD,BIT0,DATYP)
-                  IER = MRBTYP(LNAT,LTYP,LSTYP,BTYP)
-                  BTYP = MRBTYP(LNAT,TYPVUOA,LSTYP,MINONE)
-                  IER = MRBXTR(BUFIN,I,LSELM,TBVALD)
-                  IER = MRBADD(BUFOUT,BKNOUT,NELDS,NVALDS,NTDS,BFAM, &
-                               BDESC,BTYP,NBITD,BIT0,DATYP,LSELM,    &
-                               TBVALD)
-                END IF
-              end DO
-            END IF
-            IF(IER < 0) THEN
-              WRITE(6,*)' SFCEXT- ERROR IN CODING BURP RECORD ',CIDENT,IDBURP,IER
-              ISTAT = 0
-              RETURN
-            END IF
-            IER = MRFPUT(IOUTDER,0,BUFOUT)
-          END IF
-          !                      LINE 200 ENDS LOOP NP=1, NPOP
-        end DO NP_LOOP
-      ELSE
-        IF (QPROB) THEN
-          WRITE(6,610)STNID,IDBURP,LNAT,LTYP,LSTYP
-        ELSE IF (QPROFIL) THEN
-          WRITE(6,620)NVALX,STNID,IDTYP
-        ELSE IF (.NOT. QDATA) THEN
-          WRITE(6,630) STNID,IDTYP,LATI,LONG,NBLK,LNAT,LTYP
-        END IF
-      END IF
-    end DO NR_LOOP
+           !___________NOW OUTPUT STATIONS NOT RETAINED BECAUSE THEY ARE OUTSIDE
+           !           THE DOMAIN
+           IF(QGROUP) THEN
+             ! OARS = 2**16 - 1
+             DX   = 0
+             DY   = 0
+             DRCV = 0
+             LATSTN  = NINT((DLT + 90.) * 100.)
+             LONSTN  = NINT(DLO * 100.)
+             HRSTN   = HR * 100
+           ELSE
+             ! OARS = 2**16 - 1
+             DX   = 0
+             DY   = 0
+             DRCV = 0
+             LATSTN = LATI
+             LONSTN = LONG
+             HRSTN  = TEMPS
+           END IF
+           GFLGS = IBSET(GFLGS,BITEXT)
+           IER = MRBINI(IOUTDER,BUFOUT,HRSTN,GFLGS,CIDENT,IDBURP,   &
+                LATSTN,LONSTN,DX,DY,ELEV,DRCV,DATE,OARS,    &
+                RUNN,SUP,NSUP,XAUX,NXAUX)
+           IER = MRBCOL(DATAELM,LSELM,NELDS)
+           IER = MRBCVT(LSELM,TBVALD,BDATA,NELDS,NVALDS,NTDS,1)
+           IER = MRBADD(BUFOUT,BKNOUT,NELDS,NVALDS,NTDS,BFAM,       &
+                BDESC,BTYPD,NBITD,BIT0,DATYPD,LSELM,TBVALD)
+           NBITM = 13
+           IER = MRBCOL(ELMARK,LSELM,NELMA)
+           IER = MRBADD(BUFOUT,BKNOUT,NELMA,NVALDS,NTDS,BFAM,BDESC, &
+                BTYPM,NBITM,BIT0,DATYPD,LSELM,MARKER)
+           IF (NBLK > 2) THEN
+             DO I=1, NBLK
+               IF (I /= DBLKNO .AND. I /= MBLKNO) THEN
+                 IER = MRBPRM(BUFIN,I,NELDS,NVALDS,NTDS,BFAM,BDESC, &
+                      BTYP,NBITD,BIT0,DATYP)
+                 IER = MRBTYP(LNAT,LTYP,LSTYP,BTYP)
+                 BTYP = MRBTYP(LNAT,TYPVUOA,LSTYP,MINONE)
+                 IER = MRBXTR(BUFIN,I,LSELM,TBVALD)
+                 IER = MRBADD(BUFOUT,BKNOUT,NELDS,NVALDS,NTDS,BFAM, &
+                      BDESC,BTYP,NBITD,BIT0,DATYP,LSELM,    &
+                      TBVALD)
+               END IF
+             end DO
+           END IF
+           IF(IER < 0) THEN
+             WRITE(6,*)' SFCEXT- ERROR IN CODING BURP RECORD ',CIDENT,IDBURP,IER
+             ISTAT = 0
+             RETURN
+           END IF
+           IER = MRFPUT(IOUTDER,0,BUFOUT)
+         END IF
+         !                      LINE 200 ENDS LOOP NP=1, NPOP
+       end DO NP_LOOP
+     ELSE
+       IF (QPROB) THEN
+         WRITE(6,610)STNID,IDBURP,LNAT,LTYP,LSTYP
+       ELSE IF (QPROFIL) THEN
+         WRITE(6,620)NVALX,STNID,IDTYP
+       ELSE IF (.NOT. QDATA) THEN
+         WRITE(6,630) STNID,IDTYP,LATI,LONG,NBLK,LNAT,LTYP
+       END IF
+     END IF
+   end DO NR_LOOP
 
-    !_____BOTTOM OF LOOP OVER RECORDS. RETURN TO READ THE NEXT RECORD
-    GO TO 20
+   !_____BOTTOM OF LOOP OVER RECORDS. RETURN TO READ THE NEXT RECORD
+   GO TO 20
 
-    !  400 IF (NREPTOT == 0 .AND. CITRES(ITEMH) /= 'SD') THEN
+   !  400 IF (NREPTOT == 0 .AND. CITRES(ITEMH) /= 'SD') THEN
 400 IF (NREPTOT == 0 .AND. NRJLALO == 0) THEN
-      CALL SENDMSG('SFCEXT','NO REPORTS, INVESTIGATE',0)
-    END IF
-    IF (NREPTOT == 0 .AND. NRJLALO > 0) THEN
-      CALL SENDMSG('SFCEXT','ALL OBSERVATIONS OUTSIDE DOMAIN',0)
-    END IF
+     CALL SENDMSG('SFCEXT','NO REPORTS, INVESTIGATE',0)
+   END IF
+   IF (NREPTOT == 0 .AND. NRJLALO > 0) THEN
+     CALL SENDMSG('SFCEXT','ALL OBSERVATIONS OUTSIDE DOMAIN',0)
+   END IF
 
-    !_____ECRIRE LES STATS SUR LES RAPPORTS REJETES ET ACCEPTES
-    WRITE(6,682) NRJLALO
+   !_____ECRIRE LES STATS SUR LES RAPPORTS REJETES ET ACCEPTES
+   WRITE(6,682) NRJLALO
 
-    CALL TABLE(LSTREP,LSTTYP,LVRES,NTOT,NLRES)
+   CALL TABLE(LSTREP,LSTTYP,LVRES,NTOT,NLRES)
 
 605 FORMAT(' TRIAL GRID TYPE ',A1,' AND REFERENCE TYPE ',A1,          &
-         ' NOT PERMITTED.')
+        ' NOT PERMITTED.')
 610 FORMAT(' QUESTIONABLE RECORD. BTYP NOT VALID',                    &
-         '. STNID=',A9,', IDBURP=',I9,', LNAT=',I2,', LTYP=',I2,    &
-         ', LSTYP=',I4)
+        '. STNID=',A9,', IDBURP=',I9,', LNAT=',I2,', LTYP=',I2,    &
+        ', LSTYP=',I4)
 620 FORMAT(' NVAL HAS VALUE:',I7,'. NVAL MUST BE 1 FOR SFC ',         &
-         'APPLICATIONS. STNID=',A9,', IDTYP=',I2)
+        'APPLICATIONS. STNID=',A9,', IDTYP=',I2)
 630 FORMAT(' STATION ',A9,' HAS NO DATA BLOCK. IDTYP=',I2,', LAT=',   &
-         I6,', LONG=',I6,', NBLKS=',I2,', NATURE=',I2,', TYPE=',I2)
+        I6,', LONG=',I6,', NBLKS=',I2,', NATURE=',I2,', TYPE=',I2)
 649 FORMAT(' ***IDTYP OUT OF RANGE. IDTYP=',I2,', STNID=',A9,/,       &
-         ' NUMBER OF ELEMENTS=',I3,', MAXIMUM NO. OF ELEMNTS=',I3)
+        ' NUMBER OF ELEMENTS=',I3,', MAXIMUM NO. OF ELEMNTS=',I3)
 660 FORMAT (' REPORT WITH BFAM /= 0. STATION=',A9,', BFAM=',I2,     &
-         ', NUMBER OF BLOCKS=',I2)
+        ', NUMBER OF BLOCKS=',I2)
 665 FORMAT (' SUMMARY RECORD BEING READ.    DATE=',I8,', TIME=',I6,   &
-         ', LABEL=',A9)
+        ', LABEL=',A9)
 670 FORMAT (' SUMMARY RECORD BEING WRITTEN. DATE=',I8,', TIME=',I6,   &
-         ', LABEL=',A9)
+        ', LABEL=',A9)
 682 FORMAT(//' A TOTAL OF',I10,' REPORTS WERE OUTSIDE THE DOMAIN'//)
 
-  end subroutine sfcext
+ end subroutine sfcext
 
-  !--------------------------------------------------------------------------
-  ! limite (private)
-  !--------------------------------------------------------------------------
-  subroutine limite(DONIALT,NELE,NVAL,NT,NPOP,NRAPP,             &
-                    NRJLALO,INDLAT,INDLON,LAT,LON,QLIM,QGROUP,   &
-                    QCLUST,QDCLUS,LATTROP,CGTPTRL,CGRREF,D60TRL, &
-                    DGRWTRL,PITRL,PJTRL,XLIM1,XLIM2,YLIM1,YLIM2)
-    !
-    !:Purpose: ON TESTE POUR S'ASSURER QUE LA DONNEE EST A L'INTERIEUR
-    !          DU DOMAINE SINON ON INDIQUE...QLIM=.TRUE.,
-    !          QDCLUS=.TRUE.
-    !
-    !AUTEUR   - C. CHARETTE RPN JUL 91
-    !
-    implicit none
+ !--------------------------------------------------------------------------
+ ! limite (private)
+ !--------------------------------------------------------------------------
+ subroutine limite(DONIALT,NELE,NVAL,NT,NPOP,NRAPP,             &
+      NRJLALO,INDLAT,INDLON,LAT,LON,QLIM,QGROUP,   &
+      QCLUST,QDCLUS,LATTROP,CGTPTRL,CGRREF,D60TRL, &
+      DGRWTRL,PITRL,PJTRL,XLIM1,XLIM2,YLIM1,YLIM2)
+   !
+   !:Purpose: ON TESTE POUR S'ASSURER QUE LA DONNEE EST A L'INTERIEUR
+   !          DU DOMAINE SINON ON INDIQUE...QLIM=.TRUE.,
+   !          QDCLUS=.TRUE.
+   !
+   !AUTEUR   - C. CHARETTE RPN JUL 91
+   !
+   implicit none
 
-    !Arguments:
-    integer, intent(in) :: INDLAT ! INDEX DE LA LATITUDE (DONNEES REGROUPEES)
-    integer, intent(in) :: INDLON ! INDEX DE LA LONGITUDE (DONNEES REGROUPEES)
-    integer, intent(in) :: NELE ! NOMBRE DES ELEMENTS DE DONNEES A CONSIDERER (1 IERE DIMENSION DE DONOALT)
-    integer, intent(in) :: NPOP ! NOMBRE DE RAPPORTS REGROUPES
-    integer, intent(in) :: NRAPP ! NOMBRE DE RAPPORTS NON REGROUPES
-    integer, intent(inout) :: NRJLALO ! COMPTEUR DES RAPPORTS A L EXTERIEUR DU DOMAINE
-    integer, intent(in) :: NT ! 3 IEME DIMENSION DE DONOALT
-    integer, intent(in) :: NVAL ! 2 IEME DIMENSION DE DONOALT
-    integer, intent(in) :: LATTROP ! LATITUDE QUI DETERMINE LA FRONTIERE DU DOMAINE D EXTRACTION DES RAPPORTS POUR CERTAINES ANALYSES
-    integer, intent(in) :: LAT(:) ! LISTES DES LATITUDES (RAPPORT NON REGROUPE)
-    integer, intent(in) :: LON(:) ! LISTE DES LONGITUDES (RAPPORT NON REGROUPE)
-    real, intent(in) :: DGRWTRL ! ORIENTATION DE LA GRILLE DU CHAMP D'ESSAI (ANALYSE REGIONALE)
-    real, intent(in) :: D60TRL ! LONGUEUR DE GRILLE DU CHAMP D'ESSAI (ANALYSE REGIONALE)
-    real, intent(in) :: DONIALT(NELE,NVAL,NT) ! TABLEAU DES DONNEES (REGROUPEES OU NON)
-    real, intent(in) :: PITRL ! COORDONNEE DU POLE
-    real, intent(in) :: PJTRL ! COORDONNEE DU POLE
-    real, intent(in) :: XLIM1 ! LIMITE INFERIEURE GAUCHE DU DOMAINE
-    real, intent(in) :: XLIM2 ! LIMITE SUPERIEURE DROITE DU DOMAINE
-    real, intent(in) :: YLIM1 ! LIMITE INFERIEURE BAS    DU DOMAINE
-    real, intent(in) :: YLIM2 ! LIMITE INFERIEURE HAUT   DU DOMAINE
-    character(len=1), intent(in) :: CGTPTRL
-    character(len=1), intent(in) :: CGRREF
-    logical, intent(in) :: QCLUST
-    logical, intent(out) :: QDCLUS
-    logical, intent(in) :: QGROUP ! CLE LOGIQUE = .TRUE.--DONNEES REGROUPEES
-    logical, intent(out) :: QLIM(:)
+   !Arguments:
+   integer, intent(in) :: INDLAT ! INDEX DE LA LATITUDE (DONNEES REGROUPEES)
+   integer, intent(in) :: INDLON ! INDEX DE LA LONGITUDE (DONNEES REGROUPEES)
+   integer, intent(in) :: NELE ! NOMBRE DES ELEMENTS DE DONNEES A CONSIDERER (1 IERE DIMENSION DE DONOALT)
+   integer, intent(in) :: NPOP ! NOMBRE DE RAPPORTS REGROUPES
+   integer, intent(in) :: NRAPP ! NOMBRE DE RAPPORTS NON REGROUPES
+   integer, intent(inout) :: NRJLALO ! COMPTEUR DES RAPPORTS A L EXTERIEUR DU DOMAINE
+   integer, intent(in) :: NT ! 3 IEME DIMENSION DE DONOALT
+   integer, intent(in) :: NVAL ! 2 IEME DIMENSION DE DONOALT
+   integer, intent(in) :: LATTROP ! LATITUDE QUI DETERMINE LA FRONTIERE DU DOMAINE D EXTRACTION DES RAPPORTS POUR CERTAINES ANALYSES
+   integer, intent(in) :: LAT(:) ! LISTES DES LATITUDES (RAPPORT NON REGROUPE)
+   integer, intent(in) :: LON(:) ! LISTE DES LONGITUDES (RAPPORT NON REGROUPE)
+   real, intent(in) :: DGRWTRL ! ORIENTATION DE LA GRILLE DU CHAMP D'ESSAI (ANALYSE REGIONALE)
+   real, intent(in) :: D60TRL ! LONGUEUR DE GRILLE DU CHAMP D'ESSAI (ANALYSE REGIONALE)
+   real, intent(in) :: DONIALT(NELE,NVAL,NT) ! TABLEAU DES DONNEES (REGROUPEES OU NON)
+   real, intent(in) :: PITRL ! COORDONNEE DU POLE
+   real, intent(in) :: PJTRL ! COORDONNEE DU POLE
+   real, intent(in) :: XLIM1 ! LIMITE INFERIEURE GAUCHE DU DOMAINE
+   real, intent(in) :: XLIM2 ! LIMITE SUPERIEURE DROITE DU DOMAINE
+   real, intent(in) :: YLIM1 ! LIMITE INFERIEURE BAS    DU DOMAINE
+   real, intent(in) :: YLIM2 ! LIMITE INFERIEURE HAUT   DU DOMAINE
+   character(len=1), intent(in) :: CGTPTRL
+   character(len=1), intent(in) :: CGRREF
+   logical, intent(in) :: QCLUST
+   logical, intent(out) :: QDCLUS
+   logical, intent(in) :: QGROUP ! CLE LOGIQUE = .TRUE.--DONNEES REGROUPEES
+   logical, intent(out) :: QLIM(:)
 
-    !Locals:
-    INTEGER MXSTN,NP
-    REAL    DLT,DLO,TMPDLO,XSTN,YSTN
+   !Locals:
+   INTEGER MXSTN,NP
+   REAL    DLT,DLO,TMPDLO,XSTN,YSTN
 
-    MXSTN = NRAPP
-    IF(QGROUP) MXSTN = NPOP
-    DO NP=1,MXSTN
-      QLIM(NP) = .FALSE.
-      IF(QGROUP) THEN
-        DLT = DONIALT(INDLAT,1,NP) - 90.0
-        DLO = DONIALT(INDLON,1,NP)
-      ELSE
-        DLT = REAL(LAT(NP))/100.0-90.
-        DLO = REAL(LON(NP))/100.0
-      END IF
+   MXSTN = NRAPP
+   IF(QGROUP) MXSTN = NPOP
+   DO NP=1,MXSTN
+     QLIM(NP) = .FALSE.
+     IF(QGROUP) THEN
+       DLT = DONIALT(INDLAT,1,NP) - 90.0
+       DLO = DONIALT(INDLON,1,NP)
+     ELSE
+       DLT = REAL(LAT(NP))/100.0-90.
+       DLO = REAL(LON(NP))/100.0
+     END IF
 
-      !_______V E R I F I E R *** LATITUDE LONGITUDE
-      IF(ABS(DLT)>90.0 .OR. DLO<0.0 .OR. DLO>360.0) THEN
-        write(6,777) np
-777     format('qlim(',i3,')=.true.')
-        QLIM(NP) = .TRUE.
-        NRJLALO  = NRJLALO + 1
-        IF(QCLUST) QDCLUS = .TRUE.
-        cycle
-      END IF
+     !_______V E R I F I E R *** LATITUDE LONGITUDE
+     IF(ABS(DLT)>90.0 .OR. DLO<0.0 .OR. DLO>360.0) THEN
+       write(6,777) np
+777    format('qlim(',i3,')=.true.')
+       QLIM(NP) = .TRUE.
+       NRJLALO  = NRJLALO + 1
+       IF(QCLUST) QDCLUS = .TRUE.
+       cycle
+     END IF
 
-      XSTN = 9999999.
-      YSTN = 9999999.
+     XSTN = 9999999.
+     YSTN = 9999999.
 
-      !___A T T E N T I O N*** AU 'CLUSTERS' PRES DES LIMITES DE LA GRILLE
-      !                        QUAND CGTPTRL = 'N'.
-      IF (CGTPTRL == 'N' .AND. DLT > -REAL(LATTROP)) THEN
-        TMPDLO = DLO
-        IF (DLO > 180.) TMPDLO = DLO-360.
-        CALL XYFLL(XSTN,YSTN,DLT,TMPDLO,D60TRL,DGRWTRL,1)
-        XSTN = XSTN + PITRL
-        YSTN = YSTN + PJTRL
-      ELSE IF (CGTPTRL == 'G') THEN
-        XSTN = DLO
-        YSTN = DLT
-      ELSE IF (CGTPTRL == 'B') THEN
-        XSTN = DLO
-        YSTN = DLT
-      ELSE IF (CGTPTRL == 'Z' .OR. CGTPTRL == 'U') THEN
-        IF (CGRREF == 'E' .OR. CGRREF == 'F') THEN
-          XSTN = DLO
-          YSTN = DLT
-        ELSE IF (CGRREF == 'N') THEN
-          !___________SPECIFY WINDOW OF ACCEPTABLE OBSERVATIONS FOR
-          !           REGIONAL PCPN ANALYSIS ON PS GRID
-          IF (DLT > 25. .AND. (DLO > 190. .AND. DLO < 340)) THEN
-            XSTN = 0.
-            YSTN = 0.
-          END IF
-        ELSE IF (DLT > -REAL(LATTROP)) THEN
-          TMPDLO = DLO
-          IF (DLO > 180.) TMPDLO = DLO-360.
-          CALL XYFLL(XSTN,YSTN,DLT,TMPDLO,1000.,DGRWTRL,1)
-        END IF
-      END IF
-      !        write(6,*)' limite-xst-yst-xl1-xl2-yl1-yl2 ',xstn,ystn,
-      !                    xlim1,xlim2,ylim1,ylim2
-      IF ( NINT(XSTN*100.)<NINT(XLIM1*100.) .OR. &
-           NINT(XSTN*100.)>NINT(XLIM2*100.) .OR. &
-           NINT(YSTN*100.)<NINT(YLIM1*100.) .OR. &
-           NINT(YSTN*100.)>NINT(YLIM2*100.)) THEN
-        QLIM(NP) = .TRUE.
-        NRJLALO  = NRJLALO + 1
-        IF(QCLUST) QDCLUS   = .TRUE.
-      END IF
-    end DO
+     !___A T T E N T I O N*** AU 'CLUSTERS' PRES DES LIMITES DE LA GRILLE
+     !                        QUAND CGTPTRL = 'N'.
+     IF (CGTPTRL == 'N' .AND. DLT > -REAL(LATTROP)) THEN
+       TMPDLO = DLO
+       IF (DLO > 180.) TMPDLO = DLO-360.
+       CALL XYFLL(XSTN,YSTN,DLT,TMPDLO,D60TRL,DGRWTRL,1)
+       XSTN = XSTN + PITRL
+       YSTN = YSTN + PJTRL
+     ELSE IF (CGTPTRL == 'G') THEN
+       XSTN = DLO
+       YSTN = DLT
+     ELSE IF (CGTPTRL == 'B') THEN
+       XSTN = DLO
+       YSTN = DLT
+     ELSE IF (CGTPTRL == 'Z' .OR. CGTPTRL == 'U') THEN
+       IF (CGRREF == 'E' .OR. CGRREF == 'F') THEN
+         XSTN = DLO
+         YSTN = DLT
+       ELSE IF (CGRREF == 'N') THEN
+         !___________SPECIFY WINDOW OF ACCEPTABLE OBSERVATIONS FOR
+         !           REGIONAL PCPN ANALYSIS ON PS GRID
+         IF (DLT > 25. .AND. (DLO > 190. .AND. DLO < 340)) THEN
+           XSTN = 0.
+           YSTN = 0.
+         END IF
+       ELSE IF (DLT > -REAL(LATTROP)) THEN
+         TMPDLO = DLO
+         IF (DLO > 180.) TMPDLO = DLO-360.
+         CALL XYFLL(XSTN,YSTN,DLT,TMPDLO,1000.,DGRWTRL,1)
+       END IF
+     END IF
+     !        write(6,*)' limite-xst-yst-xl1-xl2-yl1-yl2 ',xstn,ystn,
+     !                    xlim1,xlim2,ylim1,ylim2
+     IF ( NINT(XSTN*100.)<NINT(XLIM1*100.) .OR. &
+          NINT(XSTN*100.)>NINT(XLIM2*100.) .OR. &
+          NINT(YSTN*100.)<NINT(YLIM1*100.) .OR. &
+          NINT(YSTN*100.)>NINT(YLIM2*100.)) THEN
+       QLIM(NP) = .TRUE.
+       NRJLALO  = NRJLALO + 1
+       IF(QCLUST) QDCLUS   = .TRUE.
+     END IF
+   end DO
 
-  end subroutine limite
+ end subroutine limite
 
-  !--------------------------------------------------------------------------
-  ! altxgrp (private)
-  !--------------------------------------------------------------------------
-  subroutine altxgrp(TBVALD,DONIALT,MARIALT,ELDALT,ELMALT, &
-                     NELDA,NELMA,NT,DATAONE,MARONE,        &
-                     ELDONE,ELMONE,NP,CIDENT,DLT,DLO,TEMPS,NELDO)
-    !
-    !:Purpose:
-    !
-    !AUTEUR   - C. CHARETTE   OCT 91
-    !
-    use burpElements_mod
+ !--------------------------------------------------------------------------
+ ! altxgrp (private)
+ !--------------------------------------------------------------------------
+ subroutine altxgrp(TBVALD,DONIALT,MARIALT,ELDALT,ELMALT, &
+      NELDA,NELMA,NT,DATAONE,MARONE,        &
+      ELDONE,ELMONE,NP,CIDENT,DLT,DLO,TEMPS,NELDO)
+   !
+   !:Purpose:
+   !
+   !AUTEUR   - C. CHARETTE   OCT 91
+   !
+   use burpElements_mod
 
-    implicit none
+   implicit none
 
-    !Arguments:
-    INTEGER, intent(in) :: NELDA !
-    integer, intent(out) :: NELDO ! NOMBRE D'ELEMENTS DES DONNEES DU RAPPORT
-    integer, intent(in) :: NELMA ! NOMBRE D'ELEMENTS DES MARQUEURS
-    integer, intent(in) :: NP ! INDEX DU RAPPORT A EXTRAIRE
-    integer, intent(in) :: NT ! NOMBRE TOTAL DE RAPPORTS REGROUPES
-    integer, intent(out) :: TEMPS ! HEURE D'OBSERVATION DU RAPPORT(HHMM)
-    integer, intent(in) :: ELDALT(NELDA) ! LISTE DES ELEMENTS DES DONNEES
-    integer, intent(out) :: ELDONE(NELDA) !
-    integer, intent(in) :: TBVALD(NELDA,NT) ! TABLEAU DES DONNEES COMPACTEES DES RAPPORTS REGROUPES
-    integer, intent(in) :: ELMALT(NELMA) ! LISTE DES ELEMENTS DES MARQUEURS
-    integer, intent(out) :: ELMONE(NELMA) !
-    integer, intent(in) :: MARIALT(NELMA,NT) ! TABLEAU DES MARQUEURS DES RAPPORTS REGROUPES
-    integer, intent(out) :: MARONE(NELDA) ! TABLEAU DES MARQUEURS DU RAPPORT
-    real, intent(out) :: DLT ! LATITUDE DU RAPPORT
-    real, intent(out) :: DLO ! LONGITUDE DU RAPPORT
-    real, intent(in) :: DONIALT(NELDA,NT) ! TABLEAU DES DONNEES DECOMPACTEES DES RAPPORTS REGROUPES
-    real, intent(out) :: DATAONE(NELDA) ! ABLEAU DES DONNEES DU RAPPORT EXTRAIT
-    CHARACTER(len=9), intent(out) :: CIDENT !
+   !Arguments:
+   INTEGER, intent(in) :: NELDA !
+   integer, intent(out) :: NELDO ! NOMBRE D'ELEMENTS DES DONNEES DU RAPPORT
+   integer, intent(in) :: NELMA ! NOMBRE D'ELEMENTS DES MARQUEURS
+   integer, intent(in) :: NP ! INDEX DU RAPPORT A EXTRAIRE
+   integer, intent(in) :: NT ! NOMBRE TOTAL DE RAPPORTS REGROUPES
+   integer, intent(out) :: TEMPS ! HEURE D'OBSERVATION DU RAPPORT(HHMM)
+   integer, intent(in) :: ELDALT(NELDA) ! LISTE DES ELEMENTS DES DONNEES
+   integer, intent(out) :: ELDONE(NELDA) !
+   integer, intent(in) :: TBVALD(NELDA,NT) ! TABLEAU DES DONNEES COMPACTEES DES RAPPORTS REGROUPES
+   integer, intent(in) :: ELMALT(NELMA) ! LISTE DES ELEMENTS DES MARQUEURS
+   integer, intent(out) :: ELMONE(NELMA) !
+   integer, intent(in) :: MARIALT(NELMA,NT) ! TABLEAU DES MARQUEURS DES RAPPORTS REGROUPES
+   integer, intent(out) :: MARONE(NELDA) ! TABLEAU DES MARQUEURS DU RAPPORT
+   real, intent(out) :: DLT ! LATITUDE DU RAPPORT
+   real, intent(out) :: DLO ! LONGITUDE DU RAPPORT
+   real, intent(in) :: DONIALT(NELDA,NT) ! TABLEAU DES DONNEES DECOMPACTEES DES RAPPORTS REGROUPES
+   real, intent(out) :: DATAONE(NELDA) ! ABLEAU DES DONNEES DU RAPPORT EXTRAIT
+   CHARACTER(len=9), intent(out) :: CIDENT !
 
-    !Locals:
-    INTEGER I,INDHRE,INDIDT,INDLAT,INDLON,INDSTN(3),N
-    INTEGER IDADR,IDAES,IDAGZ,IDAPA,IDAPP,IDATT,IDAVT
-    INTEGER IMADR,IMAES,IMAGZ,IMAPP,IMATT,IMAVT
-    CHARACTER(len=3) :: STID(3)
-    LOGICAL QDR,QES,QGZ,QHRE,QLAT,QLON,QPA,QPP,QSTN,QTT,QVT
+   !Locals:
+   INTEGER I,INDHRE,INDIDT,INDLAT,INDLON,INDSTN(3),N
+   INTEGER IDADR,IDAES,IDAGZ,IDAPA,IDAPP,IDATT,IDAVT
+   INTEGER IMADR,IMAES,IMAGZ,IMAPP,IMATT,IMAVT
+   CHARACTER(len=3) :: STID(3)
+   LOGICAL QDR,QES,QGZ,QHRE,QLAT,QLON,QPA,QPP,QSTN,QTT,QVT
 
-    IDADR  = -1
-    IDAES  = -1
-    IDAGZ  = -1
-    IDAPP  = -1
-    IDAPA  = -1
-    IDATT  = -1
-    IDAVT  = -1
-    IMADR  = -1
-    IMAES  = -1
-    IMAGZ  = -1
-    IMAPP  = -1
-    IMATT  = -1
-    IMAVT  = -1
-    INDIDT = -1
-    INDLAT = -1
-    INDLON = -1
-    INDHRE = -1
-    INDSTN(1) = -1
-    INDSTN(2) = -1
-    INDSTN(3) = -1
-    QPA   = .FALSE.
-    QPP   = .FALSE.
-    QGZ   = .FALSE.
-    QTT   = .FALSE.
-    QES   = .FALSE.
-    QDR   = .FALSE.
-    QVT   = .FALSE.
-    QHRE  = .FALSE.
-    QLAT  = .FALSE.
-    QLON  = .FALSE.
-    QSTN  = .FALSE.
+   IDADR  = -1
+   IDAES  = -1
+   IDAGZ  = -1
+   IDAPP  = -1
+   IDAPA  = -1
+   IDATT  = -1
+   IDAVT  = -1
+   IMADR  = -1
+   IMAES  = -1
+   IMAGZ  = -1
+   IMAPP  = -1
+   IMATT  = -1
+   IMAVT  = -1
+   INDIDT = -1
+   INDLAT = -1
+   INDLON = -1
+   INDHRE = -1
+   INDSTN(1) = -1
+   INDSTN(2) = -1
+   INDSTN(3) = -1
+   QPA   = .FALSE.
+   QPP   = .FALSE.
+   QGZ   = .FALSE.
+   QTT   = .FALSE.
+   QES   = .FALSE.
+   QDR   = .FALSE.
+   QVT   = .FALSE.
+   QHRE  = .FALSE.
+   QLAT  = .FALSE.
+   QLON  = .FALSE.
+   QSTN  = .FALSE.
 
-    !_____TROUVER LES INDEX DES ELEMENTS
-    DO N = 1,NELDA
-      IF(ELDALT(N) == burpElements_ELEMENT(burpElements_ELMPA )) IDAPA     = N
-      IF(ELDALT(N) == burpElements_ELEMENT(burpElements_ELMPP )) IDAPP     = N
-      IF(ELDALT(N) == burpElements_ELEMENT(burpElements_ELMGZ )) IDAGZ     = N
-      IF(ELDALT(N) == burpElements_ELEMENT(burpElements_ELMTT )) IDATT     = N
-      IF(ELDALT(N) == burpElements_ELEMENT(burpElements_ELMES )) IDAES     = N
-      IF(ELDALT(N) == burpElements_ELEMENT(burpElements_ELMDR )) IDADR     = N
-      IF(ELDALT(N) == burpElements_ELEMENT(burpElements_ELMVT )) IDAVT     = N
-      IF(ELDALT(N) == burpElements_ELEMENT(burpElements_ELMID )) INDIDT    = N
-      IF(ELDALT(N) == burpElements_ELEMENT(burpElements_ELMLT )) INDLAT    = N
-      IF(ELDALT(N) == burpElements_ELEMENT(burpElements_ELMLO )) INDLON    = N
-      IF(ELDALT(N) == burpElements_ELEMENT(burpElements_ELMHH )) INDHRE    = N
-      IF(ELDALT(N) == burpElements_ELEMENT(burpElements_ELMST1)) INDSTN(1) = N
-      IF(ELDALT(N) == burpElements_ELEMENT(burpElements_ELMST2)) INDSTN(2) = N
-      IF(ELDALT(N) == burpElements_ELEMENT(burpElements_ELMST3)) INDSTN(3) = N
-    end DO
-    DO N = 1,NELMA
-      IF(ELMALT(N) == burpElements_ELEMENT(burpElements_ELMGZ) + burpElements_MARCON ) IMAGZ = N
-      IF(ELMALT(N) == burpElements_ELEMENT(burpElements_ELMPP) + burpElements_MARCON ) IMAPP = N
-      IF(ELMALT(N) == burpElements_ELEMENT(burpElements_ELMTT) + burpElements_MARCON ) IMATT = N
-      IF(ELMALT(N) == burpElements_ELEMENT(burpElements_ELMES) + burpElements_MARCON ) IMAES = N
-      IF(ELMALT(N) == burpElements_ELEMENT(burpElements_ELMDR) + burpElements_MARCON ) IMADR = N
-      IF(ELMALT(N) == burpElements_ELEMENT(burpElements_ELMVT) + burpElements_MARCON ) IMAVT = N
-    end DO
-    IF(IDAPA/=-1     ) QPA   = .TRUE.
-    IF(IDAPP/=-1     ) QPP   = .TRUE.
-    IF(IDAGZ/=-1     ) QGZ   = .TRUE.
-    IF(IDATT/=-1     ) QTT   = .TRUE.
-    IF(IDAES/=-1     ) QES   = .TRUE.
-    IF(IDADR/=-1     ) QDR   = .TRUE.
-    IF(IDAVT/=-1     ) QVT   = .TRUE.
-    IF(INDLAT/=-1    ) QLAT  = .TRUE.
-    IF(INDLON/=-1    ) QLON  = .TRUE.
-    IF(INDHRE/=-1    ) QHRE  = .TRUE.
-    IF(INDSTN(1)/=-1 ) QSTN  = .TRUE.
+   !_____TROUVER LES INDEX DES ELEMENTS
+   DO N = 1,NELDA
+     IF(ELDALT(N) == burpElements_ELEMENT(burpElements_ELMPA )) IDAPA     = N
+     IF(ELDALT(N) == burpElements_ELEMENT(burpElements_ELMPP )) IDAPP     = N
+     IF(ELDALT(N) == burpElements_ELEMENT(burpElements_ELMGZ )) IDAGZ     = N
+     IF(ELDALT(N) == burpElements_ELEMENT(burpElements_ELMTT )) IDATT     = N
+     IF(ELDALT(N) == burpElements_ELEMENT(burpElements_ELMES )) IDAES     = N
+     IF(ELDALT(N) == burpElements_ELEMENT(burpElements_ELMDR )) IDADR     = N
+     IF(ELDALT(N) == burpElements_ELEMENT(burpElements_ELMVT )) IDAVT     = N
+     IF(ELDALT(N) == burpElements_ELEMENT(burpElements_ELMID )) INDIDT    = N
+     IF(ELDALT(N) == burpElements_ELEMENT(burpElements_ELMLT )) INDLAT    = N
+     IF(ELDALT(N) == burpElements_ELEMENT(burpElements_ELMLO )) INDLON    = N
+     IF(ELDALT(N) == burpElements_ELEMENT(burpElements_ELMHH )) INDHRE    = N
+     IF(ELDALT(N) == burpElements_ELEMENT(burpElements_ELMST1)) INDSTN(1) = N
+     IF(ELDALT(N) == burpElements_ELEMENT(burpElements_ELMST2)) INDSTN(2) = N
+     IF(ELDALT(N) == burpElements_ELEMENT(burpElements_ELMST3)) INDSTN(3) = N
+   end DO
+   DO N = 1,NELMA
+     IF(ELMALT(N) == burpElements_ELEMENT(burpElements_ELMGZ) + burpElements_MARCON ) IMAGZ = N
+     IF(ELMALT(N) == burpElements_ELEMENT(burpElements_ELMPP) + burpElements_MARCON ) IMAPP = N
+     IF(ELMALT(N) == burpElements_ELEMENT(burpElements_ELMTT) + burpElements_MARCON ) IMATT = N
+     IF(ELMALT(N) == burpElements_ELEMENT(burpElements_ELMES) + burpElements_MARCON ) IMAES = N
+     IF(ELMALT(N) == burpElements_ELEMENT(burpElements_ELMDR) + burpElements_MARCON ) IMADR = N
+     IF(ELMALT(N) == burpElements_ELEMENT(burpElements_ELMVT) + burpElements_MARCON ) IMAVT = N
+   end DO
+   IF(IDAPA/=-1     ) QPA   = .TRUE.
+   IF(IDAPP/=-1     ) QPP   = .TRUE.
+   IF(IDAGZ/=-1     ) QGZ   = .TRUE.
+   IF(IDATT/=-1     ) QTT   = .TRUE.
+   IF(IDAES/=-1     ) QES   = .TRUE.
+   IF(IDADR/=-1     ) QDR   = .TRUE.
+   IF(IDAVT/=-1     ) QVT   = .TRUE.
+   IF(INDLAT/=-1    ) QLAT  = .TRUE.
+   IF(INDLON/=-1    ) QLON  = .TRUE.
+   IF(INDHRE/=-1    ) QHRE  = .TRUE.
+   IF(INDSTN(1)/=-1 ) QSTN  = .TRUE.
 
-    !_____EXTRAIRE LA LATITUDE, LA LONGITUDE ET L HEURE DU RAPPORT
-    TEMPS = -1
-    DLT   = -1
-    DLO   = -1
-    IF(QLAT .AND. QLON) THEN
-      DLT = DONIALT(INDLAT,NP) - 90.
-      DLO = DONIALT(INDLON,NP)
-    END IF
-    IF(QHRE) THEN
-      TEMPS  = TBVALD(INDHRE,NP)
-    END IF
+   !_____EXTRAIRE LA LATITUDE, LA LONGITUDE ET L HEURE DU RAPPORT
+   TEMPS = -1
+   DLT   = -1
+   DLO   = -1
+   IF(QLAT .AND. QLON) THEN
+     DLT = DONIALT(INDLAT,NP) - 90.
+     DLO = DONIALT(INDLON,NP)
+   END IF
+   IF(QHRE) THEN
+     TEMPS  = TBVALD(INDHRE,NP)
+   END IF
 
-    !_______MAUVAIS RAPPORT
-    IF(.NOT.QPP) THEN
-      WRITE(6,*)' ALTXGRP-***PRESSION MANQUE*** '
-      RETURN
-    END IF
+   !_______MAUVAIS RAPPORT
+   IF(.NOT.QPP) THEN
+     WRITE(6,*)' ALTXGRP-***PRESSION MANQUE*** '
+     RETURN
+   END IF
 
-    !_______COPIER LES ELEMENTS ET LES DONNEES
-    !       POUR ECRIRE UN ENREGISTREMENT DE CE RAPPORT
-    N = 0
-    NELDO = 0
-    IF (QPP) THEN
-      N = N + 1
-      ELDONE(N) = burpElements_ELEMENT(burpElements_ELMPP)
-      ELMONE(N) = burpElements_ELEMENT(burpElements_ELMPP) + burpElements_MARCON
-      DATAONE(N) = DONIALT(IDAPP,NP)
-      MARONE (N) = MARIALT(IMAPP,NP)
-    END IF
+   !_______COPIER LES ELEMENTS ET LES DONNEES
+   !       POUR ECRIRE UN ENREGISTREMENT DE CE RAPPORT
+   N = 0
+   NELDO = 0
+   IF (QPP) THEN
+     N = N + 1
+     ELDONE(N) = burpElements_ELEMENT(burpElements_ELMPP)
+     ELMONE(N) = burpElements_ELEMENT(burpElements_ELMPP) + burpElements_MARCON
+     DATAONE(N) = DONIALT(IDAPP,NP)
+     MARONE (N) = MARIALT(IMAPP,NP)
+   END IF
 
-    IF (QPA) THEN
-      N = N + 1
-      ELDONE(N) = burpElements_ELEMENT(burpElements_ELMPA)
-      DATAONE(N) = DONIALT(IDAPA,NP)
-    END IF
+   IF (QPA) THEN
+     N = N + 1
+     ELDONE(N) = burpElements_ELEMENT(burpElements_ELMPA)
+     DATAONE(N) = DONIALT(IDAPA,NP)
+   END IF
 
-    IF(QGZ ) THEN
-      N = N + 1
-      ELDONE(N) = burpElements_ELEMENT(burpElements_ELMGZ)
-      ELMONE(N) = burpElements_ELEMENT(burpElements_ELMGZ) + burpElements_MARCON
-      DATAONE(N) = DONIALT(IDAGZ,NP)
-      MARONE(N)  = MARIALT(IMAGZ,NP)
-    END IF
+   IF(QGZ ) THEN
+     N = N + 1
+     ELDONE(N) = burpElements_ELEMENT(burpElements_ELMGZ)
+     ELMONE(N) = burpElements_ELEMENT(burpElements_ELMGZ) + burpElements_MARCON
+     DATAONE(N) = DONIALT(IDAGZ,NP)
+     MARONE(N)  = MARIALT(IMAGZ,NP)
+   END IF
 
-    IF(QTT ) THEN
-      N = N + 1
-      ELDONE(N) = burpElements_ELEMENT(burpElements_ELMTT)
-      ELMONE(N) = burpElements_ELEMENT(burpElements_ELMTT) + burpElements_MARCON
-      DATAONE(N) = DONIALT(IDATT,NP)
-      MARONE(N)  = MARIALT(IMATT,NP)
-    END IF
+   IF(QTT ) THEN
+     N = N + 1
+     ELDONE(N) = burpElements_ELEMENT(burpElements_ELMTT)
+     ELMONE(N) = burpElements_ELEMENT(burpElements_ELMTT) + burpElements_MARCON
+     DATAONE(N) = DONIALT(IDATT,NP)
+     MARONE(N)  = MARIALT(IMATT,NP)
+   END IF
 
-    IF(QES ) THEN
-      N = N + 1
-      ELDONE(N) = burpElements_ELEMENT(burpElements_ELMES)
-      ELMONE(N) = burpElements_ELEMENT(burpElements_ELMES) + burpElements_MARCON
-      DATAONE(N) = DONIALT(IDAES,NP)
-      MARONE(N)  = MARIALT(IMAES,NP)
-    END IF
+   IF(QES ) THEN
+     N = N + 1
+     ELDONE(N) = burpElements_ELEMENT(burpElements_ELMES)
+     ELMONE(N) = burpElements_ELEMENT(burpElements_ELMES) + burpElements_MARCON
+     DATAONE(N) = DONIALT(IDAES,NP)
+     MARONE(N)  = MARIALT(IMAES,NP)
+   END IF
 
-    IF(QDR ) THEN
-      N = N + 1
-      ELDONE(N) = burpElements_ELEMENT(burpElements_ELMDR)
-      ELMONE(N) = burpElements_ELEMENT(burpElements_ELMDR) + burpElements_MARCON
-      DATAONE(N) = DONIALT(IDADR,NP)
-      MARONE(N)  = MARIALT(IMADR,NP)
-    END IF
+   IF(QDR ) THEN
+     N = N + 1
+     ELDONE(N) = burpElements_ELEMENT(burpElements_ELMDR)
+     ELMONE(N) = burpElements_ELEMENT(burpElements_ELMDR) + burpElements_MARCON
+     DATAONE(N) = DONIALT(IDADR,NP)
+     MARONE(N)  = MARIALT(IMADR,NP)
+   END IF
 
-    IF(QVT ) THEN
-      N = N + 1
-      ELDONE(N) = burpElements_ELEMENT(burpElements_ELMVT)
-      ELMONE(N) = burpElements_ELEMENT(burpElements_ELMVT) + burpElements_MARCON
-      DATAONE(N) = DONIALT(IDAVT,NP)
-      MARONE(N)  = MARIALT(IMAVT,NP)
-    END IF
+   IF(QVT ) THEN
+     N = N + 1
+     ELDONE(N) = burpElements_ELEMENT(burpElements_ELMVT)
+     ELMONE(N) = burpElements_ELEMENT(burpElements_ELMVT) + burpElements_MARCON
+     DATAONE(N) = DONIALT(IDAVT,NP)
+     MARONE(N)  = MARIALT(IMAVT,NP)
+   END IF
 
-    NELDO = N
+   NELDO = N
 
-    !_______DECODER LE STNID
-    IF(QSTN)    THEN
-      DO I=1,3
-        STID(I) = '   '
-        CALL ITOC40(STID(I),TBVALD(INDSTN(I),NP),3)
-      end DO
-      CIDENT = STID(1)//STID(2)//STID(3)
-    ELSE
-      CIDENT = '*INCONNU*'
-    END IF
+   !_______DECODER LE STNID
+   IF(QSTN)    THEN
+     DO I=1,3
+       STID(I) = '   '
+       CALL ITOC40(STID(I),TBVALD(INDSTN(I),NP),3)
+     end DO
+     CIDENT = STID(1)//STID(2)//STID(3)
+   ELSE
+     CIDENT = '*INCONNU*'
+   END IF
 
-  end subroutine altxgrp
+ end subroutine altxgrp
 
-  !--------------------------------------------------------------------------
-  ! itoc40 (private)
-  !--------------------------------------------------------------------------
-  subroutine itoc40(STR,N,NC)
-    !
-    !:Purpose:
-    !
-    ! ...  AUTEUR: TOVIESSI, JOSEPH PIERRE
-    !              CMCOF - 421 4686
-    !
-    ! ...  DATE: AOUT 1991
-    !
-    ! ... REMARQUE: ON RETOURNE DES BLANCS DANS STR SI NC EST 0 OU NEGATIF
-    !
-    implicit none
+ !--------------------------------------------------------------------------
+ ! itoc40 (private)
+ !--------------------------------------------------------------------------
+ subroutine itoc40(STR,N,NC)
+   !
+   !:Purpose:
+   !
+   ! ...  AUTEUR: TOVIESSI, JOSEPH PIERRE
+   !              CMCOF - 421 4686
+   !
+   ! ...  DATE: AOUT 1991
+   !
+   ! ... REMARQUE: ON RETOURNE DES BLANCS DANS STR SI NC EST 0 OU NEGATIF
+   !
+   implicit none
 
-    !Arguments:
-    integer, intent(in) :: N ! NOMBRE ENTIER EN BASE 40
-    integer, intent(in) :: NC ! LONGUEUR DE LA CHAINE STR
-    CHARACTER(len=*), intent(out) :: STR ! CHAINE DE CARACTERES DE LONGUEUR NC (5 CARACTERES AU MAXIMUM)
+   !Arguments:
+   integer, intent(in) :: N ! NOMBRE ENTIER EN BASE 40
+   integer, intent(in) :: NC ! LONGUEUR DE LA CHAINE STR
+   CHARACTER(len=*), intent(out) :: STR ! CHAINE DE CARACTERES DE LONGUEUR NC (5 CARACTERES AU MAXIMUM)
 
-    !Constants
-    CHARACTER(len=30), parameter :: REF1 = ' -*/ABCDEFGHIJKLMNOPQRSTUVWXYZ'
-    CHARACTER(len=10), parameter :: REF2 = '0123456789'
-    CHARACTER(len=26), parameter :: REF3 = 'abcdefghijklmnopqrstuvwxyz'
-    CHARACTER(len=66), parameter :: REF = REF1 // REF2 // REF3
-    CHARACTER(len=5),  parameter :: BLANC = '    '
-    INTEGER, parameter :: IREF(66) = (/  1,  2,  3,  4,                         &
-                                         5,  6,  7,  8,  9, 10, 11, 12,         &
-                                        13, 14, 15, 16, 17, 18, 19, 20, 21,     &
-                                        22, 23, 24, 25, 26, 27, 28, 29, 30,     &
-                                        31, 32, 33, 34, 35, 36, 37, 38, 39, 40, &
-                                         5,  6,  7,  8,  9, 10, 11, 12,         &
-                                        13, 14, 15, 16, 17, 18, 19, 20, 21,     &
-                                        22, 23, 24, 25, 26, 27, 28, 29, 30/)
+   !Constants
+   CHARACTER(len=30), parameter :: REF1 = ' -*/ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+   CHARACTER(len=10), parameter :: REF2 = '0123456789'
+   CHARACTER(len=26), parameter :: REF3 = 'abcdefghijklmnopqrstuvwxyz'
+   CHARACTER(len=66), parameter :: REF = REF1 // REF2 // REF3
+   CHARACTER(len=5),  parameter :: BLANC = '    '
+   INTEGER, parameter :: IREF(66) = (/  1,  2,  3,  4,                         &
+        5,  6,  7,  8,  9, 10, 11, 12,         &
+        13, 14, 15, 16, 17, 18, 19, 20, 21,     &
+        22, 23, 24, 25, 26, 27, 28, 29, 30,     &
+        31, 32, 33, 34, 35, 36, 37, 38, 39, 40, &
+        5,  6,  7,  8,  9, 10, 11, 12,         &
+        13, 14, 15, 16, 17, 18, 19, 20, 21,     &
+        22, 23, 24, 25, 26, 27, 28, 29, 30/)
 
-    !Locals:
-    CHARACTER(len=5)  :: CI
-    INTEGER :: I,I1,J,K,NN,NCI
+   !Locals:
+   CHARACTER(len=5)  :: CI
+   INTEGER :: I,I1,J,K,NN,NCI
 
-    K = NC
-    IF (K >5) THEN
-      J = 6
-      WRITE(6,110)
-    ELSE IF (K > 0) THEN
-      J = K
-    ELSE
-      WRITE(6, 100)
-      STR = BLANC
-      RETURN
-    END IF
+   K = NC
+   IF (K >5) THEN
+     J = 6
+     WRITE(6,110)
+   ELSE IF (K > 0) THEN
+     J = K
+   ELSE
+     WRITE(6, 100)
+     STR = BLANC
+     RETURN
+   END IF
 100 FORMAT(5X,' ******ITOC40: CHAINE DE LONGUEUR NULLE OU NEGATIVE')
 110 FORMAT(5X,' ******ITOC40: CHAINE TRONQUEE A 5 CARACTERES')
 120 FORMAT(5X,' ******ITOC40: VALEUR B40 NEGATIVE POUR LA CHAINE')
-    NN = N
-    IF (NN<0) THEN
-      WRITE(6, 120)
-      STR = BLANC
-      RETURN
-    END IF
-    DO I = 1,5
-      I1 = 1 + MOD(NN,40)
-      K = IREF(I1)
-      CI(I:I) = REF(K:K)
-      NN = NN / 40
-      IF (NN<=0) THEN
-        NCI = I
-        GO TO 20
-      END IF
-    end DO
-20  CONTINUE
-    J = MIN(J,NCI)
-    DO I = 1,J
-      STR(I:I) = CI((NCI-I+1):(NCI-I+1))
-    end DO
+   NN = N
+   IF (NN<0) THEN
+     WRITE(6, 120)
+     STR = BLANC
+     RETURN
+   END IF
+   DO I = 1,5
+     I1 = 1 + MOD(NN,40)
+     K = IREF(I1)
+     CI(I:I) = REF(K:K)
+     NN = NN / 40
+     IF (NN<=0) THEN
+       NCI = I
+       GO TO 20
+     END IF
+   end DO
+20 CONTINUE
+   J = MIN(J,NCI)
+   DO I = 1,J
+     STR(I:I) = CI((NCI-I+1):(NCI-I+1))
+   end DO
 
-  end subroutine itoc40
+ end subroutine itoc40
 
-  !--------------------------------------------------------------------------
-  ! sfcdeco (private)
-  !--------------------------------------------------------------------------
-  subroutine sfcdeco(TBVALD,NELDS,NVALDS,NTDS,DATAELM,         &
-                     BDATA,MARKER,ELMARK,NELMA,DLT,DLO,CIDENT, &
-                     IDTYP,LSTREP,CITRES,DGRW,GFLGS,           &
-                     XMSDATA,ADATA,OBSERR,BFLAGS,QDELETE,QLAND,ELEV)
-    !
-    !:Purpose: DECODE UN RAPPORT DU DERIVATE EN SURFACE
-    !
-    !AUTHOR   - B. BRASNETT JAN 92 (ADAPTED FROM ALTDECO)
-    !
-    !REVISION 001 - ADD DECODING OF DEWPOINT TEMPERATURE AND ENCODING
-    !               OF DEWPOINT DEPRESSION ON OUTPUT DERIVATE
-    !
-    use burpElements_mod
-    use bitFlags_mod
+ !--------------------------------------------------------------------------
+ ! sfcdeco (private)
+ !--------------------------------------------------------------------------
+ subroutine sfcdeco(TBVALD,NELDS,NVALDS,NTDS,DATAELM,         &
+      BDATA,MARKER,ELMARK,NELMA,DLT,DLO,CIDENT, &
+      IDTYP,LSTREP,CITRES,DGRW,GFLGS,           &
+      XMSDATA,ADATA,OBSERR,BFLAGS,QDELETE,QLAND,ELEV)
+   !
+   !:Purpose: DECODE UN RAPPORT DU DERIVATE EN SURFACE
+   !
+   !AUTHOR   - B. BRASNETT JAN 92 (ADAPTED FROM ALTDECO)
+   !
+   !REVISION 001 - ADD DECODING OF DEWPOINT TEMPERATURE AND ENCODING
+   !               OF DEWPOINT DEPRESSION ON OUTPUT DERIVATE
+   !
+   use burpElements_mod
+   use bitFlags_mod
 
-    implicit none
+   implicit none
 
-    !Arguments:
-    integer, intent(inout) :: IDTYP ! TYPE DE RAPPORT (CONVENTION AO)
-    integer, intent(inout) :: NELDS ! ACTUAL NUMBER OF ELEMENTS IN CURRENT REPORT
-    integer, intent(in) :: NVALDS ! NUMBER OF LEVELS IN DATA BLOCK (NORMALLY 1 FOR DATA BLOCKS HANDLED HERE)
-    integer, intent(in) :: NTDS ! NUMBER OF TIME SERIES (NORMALLY 1)
-    integer, intent(inout) :: NELMA ! NUMBER OF MARKER ELEMENTS
-    integer, intent(in) :: ELEV ! ELEVATION OF STATION FROM REPORT HEADER
-    integer, intent(inout) :: LSTREP(MAXIDTP,sfcoa_ITEMS,MAXLEV) ! TABLEAU D INFO SUR LES RAPPORTS ACCEPTES
-    integer, intent(inout) :: DATAELM(MXELM) ! LIST OF ELEMENT DESCRIPTORS FOR DATA
-    real,    intent(inout) :: BDATA(MXELM) ! OBSERVATIONS IN FLOATING POINT FORM (MKS UNITS)
-    integer, intent(inout) :: ELMARK(MXELM) ! LIST OF ELEMENT DESCRIPTORS FOR MARKERS
-    integer, intent(inout) :: MARKER(MXELM) ! TABLE OF MARKERS FOR EACH ELEMENT ON INPUT,TABLE OF MODIFIED MARKERS ON OUPUT
-    integer, intent(inout) :: TBVALD(MXELM,NVALDS,NTDS) ! OBSERVATIONS CODED IN UNSIGNED INTEGER FORM
-    integer, intent(inout) :: GFLGS ! INDICATEURS GLOBAUX DE L ENTETE DU RAPPORT
-    real,    intent(in) :: DLT ! LATITUDE DU RAPPORT A CONSIDERER
-    real,    intent(in) :: DLO ! LONGITUDE DU RAPPORT A CONSIDERER
-    real,    intent(in) :: XMSDATA ! INDIQUE UNE DONNEE NON RAPPORTEE DANS LE TABLEAU DE DONNEES
-    real,    intent(out) :: ADATA(MAXLEV,sfcoa_ITEMS)
-    real,    intent(out) :: OBSERR(MAXLEV,sfcoa_ITEMS)
-    integer, intent(out) :: BFLAGS(2,MAXLEV)
-    real,    intent(in) :: DGRW ! ORIENTATION DE LA GRILLE MAJEURE PS
-    logical, intent(out) :: QDELETE ! FLAG INDICATING THE CURRENT REPORT CONTAINS NO INFORMATION FOR THE CURRENT ANALYSIS
-    logical, intent(in) :: QLAND ! REPORT IS OVER LAND
-    CHARACTER(len=9), intent(in) :: CIDENT ! STNID DU RAPPORT A CONSIDERER
-    CHARACTER(len=4), intent(in) :: CITRES(sfcoa_ITEMS) ! NOM DES ITEMS A CONSIDER (CAR *2)
+   !Arguments:
+   integer, intent(inout) :: IDTYP ! TYPE DE RAPPORT (CONVENTION AO)
+   integer, intent(inout) :: NELDS ! ACTUAL NUMBER OF ELEMENTS IN CURRENT REPORT
+   integer, intent(in) :: NVALDS ! NUMBER OF LEVELS IN DATA BLOCK (NORMALLY 1 FOR DATA BLOCKS HANDLED HERE)
+   integer, intent(in) :: NTDS ! NUMBER OF TIME SERIES (NORMALLY 1)
+   integer, intent(inout) :: NELMA ! NUMBER OF MARKER ELEMENTS
+   integer, intent(in) :: ELEV ! ELEVATION OF STATION FROM REPORT HEADER
+   integer, intent(inout) :: LSTREP(MAXIDTP,sfcoa_ITEMS,MAXLEV) ! TABLEAU D INFO SUR LES RAPPORTS ACCEPTES
+   integer, intent(inout) :: DATAELM(MXELM) ! LIST OF ELEMENT DESCRIPTORS FOR DATA
+   real,    intent(inout) :: BDATA(MXELM) ! OBSERVATIONS IN FLOATING POINT FORM (MKS UNITS)
+   integer, intent(inout) :: ELMARK(MXELM) ! LIST OF ELEMENT DESCRIPTORS FOR MARKERS
+   integer, intent(inout) :: MARKER(MXELM) ! TABLE OF MARKERS FOR EACH ELEMENT ON INPUT,TABLE OF MODIFIED MARKERS ON OUPUT
+   integer, intent(inout) :: TBVALD(MXELM,NVALDS,NTDS) ! OBSERVATIONS CODED IN UNSIGNED INTEGER FORM
+   integer, intent(inout) :: GFLGS ! INDICATEURS GLOBAUX DE L ENTETE DU RAPPORT
+   real,    intent(in) :: DLT ! LATITUDE DU RAPPORT A CONSIDERER
+   real,    intent(in) :: DLO ! LONGITUDE DU RAPPORT A CONSIDERER
+   real,    intent(in) :: XMSDATA ! INDIQUE UNE DONNEE NON RAPPORTEE DANS LE TABLEAU DE DONNEES
+   real,    intent(out) :: ADATA(MAXLEV,sfcoa_ITEMS)
+   real,    intent(out) :: OBSERR(MAXLEV,sfcoa_ITEMS)
+   integer, intent(out) :: BFLAGS(2,MAXLEV)
+   real,    intent(in) :: DGRW ! ORIENTATION DE LA GRILLE MAJEURE PS
+   logical, intent(out) :: QDELETE ! FLAG INDICATING THE CURRENT REPORT CONTAINS NO INFORMATION FOR THE CURRENT ANALYSIS
+   logical, intent(in) :: QLAND ! REPORT IS OVER LAND
+   CHARACTER(len=9), intent(in) :: CIDENT ! STNID DU RAPPORT A CONSIDERER
+   CHARACTER(len=4), intent(in) :: CITRES(sfcoa_ITEMS) ! NOM DES ITEMS A CONSIDER (CAR *2)
 
-    !Constants:
-    real, parameter :: ZTHRESH = 90.0
+   !Constants:
+   real, parameter :: ZTHRESH = 90.0
 
-    integer, parameter :: DESCTM = 022042
-    integer, parameter :: DESCSD = 013013
-    integer, parameter :: DESCANO = 022192
-    integer, parameter :: DESCPR6 = 013021
-    integer, parameter :: DESCPRT = 013014
-    integer, parameter :: BITBLAK = 7
-    integer, parameter :: MARKBL = 8
-    integer, parameter :: MARKGEN = 10
-    integer, parameter :: DESMKTM = 222042
-    integer, parameter :: DESMKVT = 211012
-    integer, parameter :: DESMKDR = 211011
-    integer, parameter :: DSIGNIF = 8003
-    integer, parameter :: DESMKAN = 222192
-    integer, parameter :: DESCP12 = 13022
-    integer, parameter :: DESZEN = 7025
-    integer, parameter :: descps = 10004
-    integer, parameter :: deschr = 13215
-    integer, parameter :: descsssa = 22064
-    integer, parameter :: desmsss = 222064
-    real,    parameter :: LPROFFS = 1.0
-    real,    parameter :: SALOFF = 40.0
+   integer, parameter :: DESCTM = 022042
+   integer, parameter :: DESCSD = 013013
+   integer, parameter :: DESCANO = 022192
+   integer, parameter :: DESCPR6 = 013021
+   integer, parameter :: DESCPRT = 013014
+   integer, parameter :: BITBLAK = 7
+   integer, parameter :: MARKBL = 8
+   integer, parameter :: MARKGEN = 10
+   integer, parameter :: DESMKTM = 222042
+   integer, parameter :: DESMKVT = 211012
+   integer, parameter :: DESMKDR = 211011
+   integer, parameter :: DSIGNIF = 8003
+   integer, parameter :: DESMKAN = 222192
+   integer, parameter :: DESCP12 = 13022
+   integer, parameter :: DESZEN = 7025
+   integer, parameter :: descps = 10004
+   integer, parameter :: deschr = 13215
+   integer, parameter :: descsssa = 22064
+   integer, parameter :: desmsss = 222064
+   real,    parameter :: LPROFFS = 1.0
+   real,    parameter :: SALOFF = 40.0
 
-    !Locals:
-    INTEGER I,IDXPN,IDXDR,IDXTD,IDXVT,IDXTS,IDXTM,IDXSD,IDXTT,IDXZEN
-    INTEGER IDXANO,XFLAG,IT,BFLAGS2,IITYP
-    INTEGER IMXANO,IMXTM,IMXVT,IMXDR,IDXSI,IDXP12
-    INTEGER IDXPS,COUNTR,LLL
-    INTEGER IDXPR,IDXPRT
-    logical QSTD, QPN, QSVT, QUSEUV
-    REAL    DDD,DGTORD,SPEED,THETA,TMTD,ESOBS,PRDATA
-    REAL    SPECIFIC,LNPS,HR
-    LOGICAL QSDR,QOMITED,QBLACKL,QH2OANDICE,QPASSTT
+   !Locals:
+   INTEGER I,IDXPN,IDXDR,IDXTD,IDXVT,IDXTS,IDXTM,IDXSD,IDXTT,IDXZEN
+   INTEGER IDXANO,XFLAG,IT,BFLAGS2,IITYP
+   INTEGER IMXANO,IMXTM,IMXVT,IMXDR,IDXSI,IDXP12
+   INTEGER IDXPS,COUNTR,LLL
+   INTEGER IDXPR,IDXPRT
+   logical QSTD, QPN, QSVT, QUSEUV
+   REAL    DDD,DGTORD,SPEED,THETA,TMTD,ESOBS,PRDATA
+   REAL    SPECIFIC,LNPS,HR
+   LOGICAL QSDR,QOMITED,QBLACKL,QH2OANDICE,QPASSTT
 
-    IDXSI = -1
-    IDXPN = -1
-    IDXDR = -1
-    IDXVT = -1
-    QPN   = .FALSE.
-    QSTD  = .FALSE.
-    QSDR  = .FALSE.
-    QSVT  = .FALSE.
-    QDELETE = .TRUE.
+   IDXSI = -1
+   IDXPN = -1
+   IDXDR = -1
+   IDXVT = -1
+   QPN   = .FALSE.
+   QSTD  = .FALSE.
+   QSDR  = .FALSE.
+   QSVT  = .FALSE.
+   QDELETE = .TRUE.
 
-    QOMITED = .FALSE.
-    DGTORD = ACOS(-1.)/180.
+   QOMITED = .FALSE.
+   DGTORD = ACOS(-1.)/180.
 
-    !_____FILL ARRAY ADATA WITH MISSING INDICATOR
-    !     FILL ARRAY OBSERR WITH ZERO
-    DO IT=1,sfcoa_ITEMS
-      ADATA(1,IT) = -1000000.
-      OBSERR(1,IT) = 0.
-    end DO
+   !_____FILL ARRAY ADATA WITH MISSING INDICATOR
+   !     FILL ARRAY OBSERR WITH ZERO
+   DO IT=1,sfcoa_ITEMS
+     ADATA(1,IT) = -1000000.
+     OBSERR(1,IT) = 0.
+   end DO
 
-    !_____CONSISTENCY CHECK.  SHIPS MUST BE IN WATER.
-    !
-    IF (IDTYP == 6 .AND. QLAND) THEN
-      GFLGS = IBSET(GFLGS,BITBLAK)
-      WRITE(6,630) CIDENT,DLT,DLO
-    ELSE
-      IF (CITRES(ITEMZ) == 'PN') THEN
-        !_____FIND THE INDICES OF THE DATA PERTINENT TO THE MSL ANALYSIS
-        DO I = 1,NELDS
-          IF(DATAELM(I)==burpElements_ELEMENT(burpElements_ELMPN )) IDXPN  = I
-          IF(DATAELM(I)==burpElements_ELEMENT(burpElements_ELMSDR)) IDXDR  = I
-          IF(DATAELM(I)==burpElements_ELEMENT(burpElements_ELMSVT)) IDXVT  = I
-        end DO
-        IF(IDXPN /= -1) QPN   = .TRUE.
-        IF(IDXDR /= -1) QSDR  = .TRUE.
-        IF(IDXVT /= -1) QSVT  = .TRUE.
-        DO I=1,NELMA
-          IF (ELMARK(I) == DESMKVT) IMXVT = I
-          IF (ELMARK(I) == DESMKDR) IMXDR = I
-        end DO
+   !_____CONSISTENCY CHECK.  SHIPS MUST BE IN WATER.
+   !
+   IF (IDTYP == 6 .AND. QLAND) THEN
+     GFLGS = IBSET(GFLGS,BITBLAK)
+     WRITE(6,630) CIDENT,DLT,DLO
+   ELSE
+     IF (CITRES(ITEMZ) == 'PN') THEN
+       !_____FIND THE INDICES OF THE DATA PERTINENT TO THE MSL ANALYSIS
+       DO I = 1,NELDS
+         IF(DATAELM(I)==burpElements_ELEMENT(burpElements_ELMPN )) IDXPN  = I
+         IF(DATAELM(I)==burpElements_ELEMENT(burpElements_ELMSDR)) IDXDR  = I
+         IF(DATAELM(I)==burpElements_ELEMENT(burpElements_ELMSVT)) IDXVT  = I
+       end DO
+       IF(IDXPN /= -1) QPN   = .TRUE.
+       IF(IDXDR /= -1) QSDR  = .TRUE.
+       IF(IDXVT /= -1) QSVT  = .TRUE.
+       DO I=1,NELMA
+         IF (ELMARK(I) == DESMKVT) IMXVT = I
+         IF (ELMARK(I) == DESMKDR) IMXDR = I
+       end DO
 
-        !_______DECODER LES VENTS.
-        !       CHANGER DIRECTION VITESSE EN M/S A
-        !       COMPOSANTES U,V (NOEUDS) PAR RAPPORT A PS (DGRW)
-        QUSEUV = .TRUE.
-        IF (IDTYP == 5 .AND. .NOT. BTEST(GFLGS,1)) QUSEUV = .FALSE.
-        IF (CITRES(ITEMU)/='YY' .AND. QUSEUV) THEN
-          IF(QSDR .AND. QSVT) THEN
-            QDELETE = .FALSE.
-            DDD   = real(TBVALD(IDXDR,1,1))
-            SPEED = TBVALD(IDXVT,1,1)*0.1*CONVV
+       !_______DECODER LES VENTS.
+       !       CHANGER DIRECTION VITESSE EN M/S A
+       !       COMPOSANTES U,V (NOEUDS) PAR RAPPORT A PS (DGRW)
+       QUSEUV = .TRUE.
+       IF (IDTYP == 5 .AND. .NOT. BTEST(GFLGS,1)) QUSEUV = .FALSE.
+       IF (CITRES(ITEMU)/='YY' .AND. QUSEUV) THEN
+         IF(QSDR .AND. QSVT) THEN
+           QDELETE = .FALSE.
+           DDD   = real(TBVALD(IDXDR,1,1))
+           SPEED = TBVALD(IDXVT,1,1)*0.1*CONVV
 
-            !___________REJETE UN VENT AVEC UNE DIRECTION DE 000 ET UNE
-            !           VITESSE NON NULLE
-            !___________REJETE UN VENT AVEC UNE DIRECTION NEGATIVE OU PLUS GRANDE QUE 360.
-            !           SI LA VITESSE EGALE ZERO, ON ASSUME QUE LE VENT EST CALME.
-            IF (SPEED==0.0) THEN
-              DDD = 0.
-            END IF
+           !___________REJETE UN VENT AVEC UNE DIRECTION DE 000 ET UNE
+           !           VITESSE NON NULLE
+           !___________REJETE UN VENT AVEC UNE DIRECTION NEGATIVE OU PLUS GRANDE QUE 360.
+           !           SI LA VITESSE EGALE ZERO, ON ASSUME QUE LE VENT EST CALME.
+           IF (SPEED==0.0) THEN
+             DDD = 0.
+           END IF
 
-            IF ((DDD>360. .OR. DDD<0.) .OR. (DDD==0. .AND. SPEED>0.)) THEN
-              IF (DDD > 998. .AND. SPEED < 5.0) THEN
-                SPEED = 0.0
-              ELSE
-                WRITE(6,*) ' SFCDECO-VENT REJETE-STN-LT-LO-DIR-VIT ', CIDENT,DLT,DLO,DDD,SPEED
-                DDD   = XMSDATA
-                SPEED = XMSDATA
-                MARKER(IMXVT) = IBSET(MARKER(IMXVT),MARKBL)
-                MARKER(IMXDR) = IBSET(MARKER(IMXDR),MARKBL)
-                GFLGS = IBSET(GFLGS,BITBLAK)
-              END IF
-            END IF
+           IF ((DDD>360. .OR. DDD<0.) .OR. (DDD==0. .AND. SPEED>0.)) THEN
+             IF (DDD > 998. .AND. SPEED < 5.0) THEN
+               SPEED = 0.0
+             ELSE
+               WRITE(6,*) ' SFCDECO-VENT REJETE-STN-LT-LO-DIR-VIT ', CIDENT,DLT,DLO,DDD,SPEED
+               DDD   = XMSDATA
+               SPEED = XMSDATA
+               MARKER(IMXVT) = IBSET(MARKER(IMXVT),MARKBL)
+               MARKER(IMXDR) = IBSET(MARKER(IMXDR),MARKBL)
+               GFLGS = IBSET(GFLGS,BITBLAK)
+             END IF
+           END IF
 
-            IF(DDD /= XMSDATA .AND.  &
-                 .NOT.(DDD == 0. .AND. SPEED /= 0.) .AND. &
-                 .NOT.(DDD /= 0. .AND. SPEED == 0.)) THEN
-              IF (DLT >= -0.0001) THEN
-                THETA=(DGRW + DLO -DDD)*DGTORD
-              ELSE
-                THETA=(-DGRW+180. - DLO -DDD)*DGTORD
-              END IF
-              ADATA(1,ITEMU)=SPEED*COS(THETA)
-              ADATA(1,ITEMV)=SPEED*SIN(THETA)
-            END IF
-          END IF
-        END IF
+           IF(DDD /= XMSDATA .AND.  &
+                .NOT.(DDD == 0. .AND. SPEED /= 0.) .AND. &
+                .NOT.(DDD /= 0. .AND. SPEED == 0.)) THEN
+             IF (DLT >= -0.0001) THEN
+               THETA=(DGRW + DLO -DDD)*DGTORD
+             ELSE
+               THETA=(-DGRW+180. - DLO -DDD)*DGTORD
+             END IF
+             ADATA(1,ITEMU)=SPEED*COS(THETA)
+             ADATA(1,ITEMV)=SPEED*SIN(THETA)
+           END IF
+         END IF
+       END IF
 
-        !_______DECODE MEAN SEA LEVEL PRESSURE
-        IF (QPN) THEN
-          ADATA(1,ITEMZ) = TBVALD(IDXPN,1,1) * 0.1
-          QDELETE = .FALSE.
-        END IF
-      END IF
+       !_______DECODE MEAN SEA LEVEL PRESSURE
+       IF (QPN) THEN
+         ADATA(1,ITEMZ) = TBVALD(IDXPN,1,1) * 0.1
+         QDELETE = .FALSE.
+       END IF
+     END IF
 
-      !_______DECODE THE SURFACE TEMPERATURE AND CONVERT TO CELCIUS
-      IF (CITRES(ITEMT) == 'TS') THEN
-        IDXTS = -1
-        IDXTT = -1
-        DO I=1, NELDS
-          IF(DATAELM(I)==burpElements_ELEMENT(burpElements_ELMTS )) IDXTS  = I
-          IF(DATAELM(I)==burpElements_ELEMENT(burpElements_ELMTT))  IDXTT  = I
-          IF(DATAELM(I)==DSIGNIF)         IDXSI  = I
-        end DO
-        IF (IDXSI /= -1) THEN
-          IF (TBVALD(IDXSI,1,1) ==0) IDXTS = IDXTT
-        END IF
-        IF (IDXTS /= -1) THEN
-          QDELETE = .FALSE.
-          ADATA(1,ITEMT) = TBVALD(IDXTS,1,1)*0.1 - CONTT
-        END IF
-        IF (IDXTT /= -1 .AND. CITRES(ITEMH) == 'HR') THEN
-          QDELETE = .FALSE.
-          ADATA(1,ITEMT) = TBVALD(IDXTT,1,1)*0.1 - CONTT
-        END IF
-      END IF
+     !_______DECODE THE SURFACE TEMPERATURE AND CONVERT TO CELCIUS
+     IF (CITRES(ITEMT) == 'TS') THEN
+       IDXTS = -1
+       IDXTT = -1
+       DO I=1, NELDS
+         IF(DATAELM(I)==burpElements_ELEMENT(burpElements_ELMTS )) IDXTS  = I
+         IF(DATAELM(I)==burpElements_ELEMENT(burpElements_ELMTT))  IDXTT  = I
+         IF(DATAELM(I)==DSIGNIF)         IDXSI  = I
+       end DO
+       IF (IDXSI /= -1) THEN
+         IF (TBVALD(IDXSI,1,1) ==0) IDXTS = IDXTT
+       END IF
+       IF (IDXTS /= -1) THEN
+         QDELETE = .FALSE.
+         ADATA(1,ITEMT) = TBVALD(IDXTS,1,1)*0.1 - CONTT
+       END IF
+       IF (IDXTT /= -1 .AND. CITRES(ITEMH) == 'HR') THEN
+         QDELETE = .FALSE.
+         ADATA(1,ITEMT) = TBVALD(IDXTT,1,1)*0.1 - CONTT
+       END IF
+     END IF
 
-      !_______DECODE T-TD
-      IF (CITRES(ITEMH) == 'ES') THEN
-        IDXTS = -1
-        IDXTD = -1
-        DO I=1, NELDS
-          IF(DATAELM(I)==burpElements_ELEMENT(burpElements_ELMTD )) IDXTD  = I
-          IF(DATAELM(I)==burpElements_ELEMENT(burpElements_ELMTS )) IDXTS  = I
-        end DO
+     !_______DECODE T-TD
+     IF (CITRES(ITEMH) == 'ES') THEN
+       IDXTS = -1
+       IDXTD = -1
+       DO I=1, NELDS
+         IF(DATAELM(I)==burpElements_ELEMENT(burpElements_ELMTD )) IDXTD  = I
+         IF(DATAELM(I)==burpElements_ELEMENT(burpElements_ELMTS )) IDXTS  = I
+       end DO
 
-        IF (IDXTD /= -1 .AND. IDXTS /= -1) THEN
-          QDELETE = .FALSE.
-          TMTD  = BDATA(IDXTS) - BDATA(IDXTD)
-          ESOBS = TMTD
-          ESOBS = MIN (30.0, ESOBS)
-          ESOBS = MAX (00.0, ESOBS)
-          ADATA(1,ITEMH) = ESOBS
-          NELDS = NELDS + 1
-          BDATA(NELDS) = ESOBS
-          NELMA = NELMA + 1
-          MARKER(NELMA) = IBSET(0,MARKGEN)
-          DATAELM(NELDS) = burpElements_ELEMENT(burpElements_ELMES)
-          ELMARK(NELMA) = burpElements_MARCON + burpElements_ELEMENT(burpElements_ELMES)
-        END IF
-      END IF
+       IF (IDXTD /= -1 .AND. IDXTS /= -1) THEN
+         QDELETE = .FALSE.
+         TMTD  = BDATA(IDXTS) - BDATA(IDXTD)
+         ESOBS = TMTD
+         ESOBS = MIN (30.0, ESOBS)
+         ESOBS = MAX (00.0, ESOBS)
+         ADATA(1,ITEMH) = ESOBS
+         NELDS = NELDS + 1
+         BDATA(NELDS) = ESOBS
+         NELMA = NELMA + 1
+         MARKER(NELMA) = IBSET(0,MARKGEN)
+         DATAELM(NELDS) = burpElements_ELEMENT(burpElements_ELMES)
+         ELMARK(NELMA) = burpElements_MARCON + burpElements_ELEMENT(burpElements_ELMES)
+       END IF
+     END IF
 
-      !_______DECODE TD
-      IF (CITRES(ITEMH) == 'TD') THEN
-        IDXTD = -1
-        DO I=1, NELDS
-          IF(DATAELM(I)==burpElements_ELEMENT(burpElements_ELMTD )) IDXTD  = I
-        end DO
-        IF (IDXTD /= -1) THEN
-          QDELETE = .FALSE.
-          ADATA(1,ITEMH) = BDATA(IDXTD) - CONTT
-        END IF
-      END IF
+     !_______DECODE TD
+     IF (CITRES(ITEMH) == 'TD') THEN
+       IDXTD = -1
+       DO I=1, NELDS
+         IF(DATAELM(I)==burpElements_ELEMENT(burpElements_ELMTD )) IDXTD  = I
+       end DO
+       IF (IDXTD /= -1) THEN
+         QDELETE = .FALSE.
+         ADATA(1,ITEMH) = BDATA(IDXTD) - CONTT
+       END IF
+     END IF
 
-      !_______DECODE TT2M
-      IF (CITRES(ITEMT) == 'TT2M') THEN
-        IDXTS = -1
-        IDXTT = -1
-        DO I=1, NELDS
-          IF(DATAELM(I)==burpElements_ELEMENT(burpElements_ELMTS )) IDXTS  = I
-          IF(DATAELM(I)==burpElements_ELEMENT(burpElements_ELMTT))  IDXTT  = I
-          IF(DATAELM(I)==DSIGNIF)         IDXSI  = I
-        end DO
-        IF (IDXSI /= -1) THEN
-          IF (TBVALD(IDXSI,1,1) ==0) IDXTS = IDXTT
-        END IF
-        IF (IDXTS /= -1) THEN
-          QDELETE = .FALSE.
-          ADATA(1,ITEMT) = TBVALD(IDXTS,1,1)*0.1 - CONTT
-        END IF
-        IF (IDXTT /= -1 .AND. CITRES(ITEMH) == 'HR') THEN
-          QDELETE = .FALSE.
-          ADATA(1,ITEMT) = TBVALD(IDXTT,1,1)*0.1 - CONTT
-        END IF
-      END IF
+     !_______DECODE TT2M
+     IF (CITRES(ITEMT) == 'TT2M') THEN
+       IDXTS = -1
+       IDXTT = -1
+       DO I=1, NELDS
+         IF(DATAELM(I)==burpElements_ELEMENT(burpElements_ELMTS )) IDXTS  = I
+         IF(DATAELM(I)==burpElements_ELEMENT(burpElements_ELMTT))  IDXTT  = I
+         IF(DATAELM(I)==DSIGNIF)         IDXSI  = I
+       end DO
+       IF (IDXSI /= -1) THEN
+         IF (TBVALD(IDXSI,1,1) ==0) IDXTS = IDXTT
+       END IF
+       IF (IDXTS /= -1) THEN
+         QDELETE = .FALSE.
+         ADATA(1,ITEMT) = TBVALD(IDXTS,1,1)*0.1 - CONTT
+       END IF
+       IF (IDXTT /= -1 .AND. CITRES(ITEMH) == 'HR') THEN
+         QDELETE = .FALSE.
+         ADATA(1,ITEMT) = TBVALD(IDXTT,1,1)*0.1 - CONTT
+       END IF
+     END IF
 
-      !_____DECODE SEA-SURFACE TEMPERATURE
-      IF (CITRES(ITEMT) == 'TM') THEN
-        IDXTM = -1
-        IDXANO = -1
-        IDXTT = -1
-        IDXSI = -1
-        IDXZEN = -1
-        IMXANO = -1
-        IMXTM = -1
-        DO I=1,NELDS
-          IF(DATAELM(I)== DESCTM)        IDXTM  = I
-          IF(DATAELM(I)== DESCANO)       IDXANO = I
-          IF(DATAELM(I)== burpElements_ELEMENT(burpElements_ELMTT)) IDXTT = I
-          IF(DATAELM(I)== DSIGNIF)       IDXSI  = I
-          IF(DATAELM(I)== DESZEN)        IDXZEN = I
-        end DO
-        IF (IDXSI /= -1) THEN
-          IF ((IDTYP == 7 .OR. IDTYP == 8) .AND. TBVALD(IDXSI,1,1) == 0) IDXTM = IDXTT
-        END IF
-        IF(IDXTM /= -1) THEN
-          QBLACKL = BTEST(GFLGS,BITBLAK)
-          IF (.NOT. QBLACKL) THEN
-            DO I = 1,NELMA
-              IF(ELMARK(I)== DESMKAN) IMXANO = I
-              IF(ELMARK(I)== DESMKTM) IMXTM = I
-            end DO
-            IF (IDXANO /= -1) THEN
-              QDELETE = .FALSE.
-              ADATA(1,ITEMT) = BDATA(IDXANO)
-              IF (IDXZEN /= -1 .AND. ( CIDENT(1:4) == 'ATSR'    .OR. &
-                                         CIDENT(1:7) == 'ENVISAT' .OR. &
-                     (IDTYP == 8 .AND. CIDENT(1:2) == 'PD'))) THEN
-                IF (BDATA(IDXZEN) < ZTHRESH) THEN
-                  !                   TYPE 21  ATSR - DAY
-                  IDTYP = 21
-                ELSE
-                  !                   TYPE 22  ATSR - NIGHT
-                  IDTYP = 22
-                END IF
-              END IF
-              IF (IDXZEN /= -1 .AND. (CIDENT(1:4) == 'NOAA' .OR. &
-                                        CIDENT(1:3) == 'MET')) THEN
-                IF (BDATA(IDXZEN) < ZTHRESH) THEN
-                  !                   TYPE 23  MCSST - DAY
-                  IDTYP = 23
-                ELSE
-                  !                   TYPE 24  MCSST - NIGHT
-                  IDTYP = 24
-                END IF
-              END IF
-              IF (CIDENT(1:4) == 'AMSR') THEN
-                !                 TYPE 17  AMSR SST
-                IDTYP = 17
-              END IF
-              IF (CIDENT(1:4) == 'TRMM') THEN
-                !                 TYPE 20  TRMM SST
-                IDTYP = 20
-              END IF
-              IF (CIDENT(1:4) == 'WSAT') THEN
-                !                 TYPE 15  WSAT SST
-                IDTYP = 15
-              END IF
-              IF (CIDENT(1:4) == 'MODI') THEN
-                !                 TYPE 26  MODIS 4u
-                IDTYP = 26
-              END IF
-            END IF
-          END IF
-        END IF
-      END IF
+     !_____DECODE SEA-SURFACE TEMPERATURE
+     IF (CITRES(ITEMT) == 'TM') THEN
+       IDXTM = -1
+       IDXANO = -1
+       IDXTT = -1
+       IDXSI = -1
+       IDXZEN = -1
+       IMXANO = -1
+       IMXTM = -1
+       DO I=1,NELDS
+         IF(DATAELM(I)== DESCTM)        IDXTM  = I
+         IF(DATAELM(I)== DESCANO)       IDXANO = I
+         IF(DATAELM(I)== burpElements_ELEMENT(burpElements_ELMTT)) IDXTT = I
+         IF(DATAELM(I)== DSIGNIF)       IDXSI  = I
+         IF(DATAELM(I)== DESZEN)        IDXZEN = I
+       end DO
+       IF (IDXSI /= -1) THEN
+         IF ((IDTYP == 7 .OR. IDTYP == 8) .AND. TBVALD(IDXSI,1,1) == 0) IDXTM = IDXTT
+       END IF
+       IF(IDXTM /= -1) THEN
+         QBLACKL = BTEST(GFLGS,BITBLAK)
+         IF (.NOT. QBLACKL) THEN
+           DO I = 1,NELMA
+             IF(ELMARK(I)== DESMKAN) IMXANO = I
+             IF(ELMARK(I)== DESMKTM) IMXTM = I
+           end DO
+           IF (IDXANO /= -1) THEN
+             QDELETE = .FALSE.
+             ADATA(1,ITEMT) = BDATA(IDXANO)
+             IF (IDXZEN /= -1 .AND. ( CIDENT(1:4) == 'ATSR'    .OR. &
+                  CIDENT(1:7) == 'ENVISAT' .OR. &
+                  (IDTYP == 8 .AND. CIDENT(1:2) == 'PD'))) THEN
+               IF (BDATA(IDXZEN) < ZTHRESH) THEN
+                 !                   TYPE 21  ATSR - DAY
+                 IDTYP = 21
+               ELSE
+                 !                   TYPE 22  ATSR - NIGHT
+                 IDTYP = 22
+               END IF
+             END IF
+             IF (IDXZEN /= -1 .AND. (CIDENT(1:4) == 'NOAA' .OR. &
+                  CIDENT(1:3) == 'MET')) THEN
+               IF (BDATA(IDXZEN) < ZTHRESH) THEN
+                 !                   TYPE 23  MCSST - DAY
+                 IDTYP = 23
+               ELSE
+                 !                   TYPE 24  MCSST - NIGHT
+                 IDTYP = 24
+               END IF
+             END IF
+             IF (CIDENT(1:4) == 'AMSR') THEN
+               !                 TYPE 17  AMSR SST
+               IDTYP = 17
+             END IF
+             IF (CIDENT(1:4) == 'TRMM') THEN
+               !                 TYPE 20  TRMM SST
+               IDTYP = 20
+             END IF
+             IF (CIDENT(1:4) == 'WSAT') THEN
+               !                 TYPE 15  WSAT SST
+               IDTYP = 15
+             END IF
+             IF (CIDENT(1:4) == 'MODI') THEN
+               !                 TYPE 26  MODIS 4u
+               IDTYP = 26
+             END IF
+           END IF
+         END IF
+       END IF
+     END IF
 
-      !_____DECODE SEA-SURFACE TEMPERATURE BIAS
-      IF (CITRES(ITEMT) == 'BIAS') THEN
-        IDXANO = -1
-        IDXTM = -1
-        IMXANO = -1
-        IMXTM = -1
-        IDXZEN = -1
-        DO I=1,NELDS
-          IF(DATAELM(I)== DESCTM)        IDXTM  = I
-          IF(DATAELM(I)== DESCANO)       IDXANO = I
-          IF(DATAELM(I)== burpElements_ELEMENT(burpElements_ELMTT)) IDXTT = I
-          IF(DATAELM(I)== DSIGNIF)       IDXSI  = I
-          IF(DATAELM(I)== DESZEN)        IDXZEN = I
-        end DO
-        IF ((IDTYP == 7 .OR. IDTYP == 8) .AND. TBVALD(IDXSI,1,1) == 0) IDXTM = IDXTT
-        IF(IDXTM /= -1) THEN
-          QBLACKL = BTEST(GFLGS,BITBLAK)
-          IF (.NOT. QBLACKL) THEN
-            DO I = 1,NELMA
-              IF(ELMARK(I)== DESMKAN) IMXANO = I
-              IF(ELMARK(I)== DESMKTM) IMXTM = I
-            end DO
-            IF (IDXANO /= -1) THEN
-              QDELETE = .FALSE.
-              ADATA(1,ITEMT) = BDATA(IDXANO)
-              IF (IDXZEN /= -1 .AND. (CIDENT(1:4) == 'ATSR' .OR. (IDTYP == 8 .AND. CIDENT(1:2) == 'PD'))) THEN
-                IF (BDATA(IDXZEN) < ZTHRESH) THEN
-                  !                   TYPE 21  ATSR - DAY
-                  IDTYP = 21
-                ELSE
-                  !                   TYPE 22  ATSR - NIGHT
-                  IDTYP = 22
-                END IF
-              END IF
-              IF (IDXZEN /= -1 .AND. (CIDENT(1:4) == 'NOAA' .OR. CIDENT(1:3) == 'MET')) THEN
-                IF (BDATA(IDXZEN) < ZTHRESH) THEN
-                  !                   TYPE 23  MCSST - DAY
-                  IDTYP = 23
-                ELSE
-                  !                   TYPE 24  MCSST - NIGHT
-                  IDTYP = 24
-                END IF
-              END IF
-              IF (CIDENT(1:4) == 'AMSR') THEN
-                !                 TYPE 17  AMSR SST
-                IDTYP = 17
-              END IF
-              IF (CIDENT(1:4) == 'TRMM') THEN
-                !                 TYPE 20  TRMM SST
-                IDTYP = 20
-              END IF
-              IF (CIDENT(1:4) == 'WSAT') THEN
-                !                 TYPE 15  WSAT SST
-                IDTYP = 15
-              END IF
-              IF (CIDENT(1:4) == 'MODI') THEN
-                !                 TYPE 26  MODIS 4u
-                IDTYP = 26
-              END IF
-            END IF
-          END IF
-        END IF
-      END IF
+     !_____DECODE SEA-SURFACE TEMPERATURE BIAS
+     IF (CITRES(ITEMT) == 'BIAS') THEN
+       IDXANO = -1
+       IDXTM = -1
+       IMXANO = -1
+       IMXTM = -1
+       IDXZEN = -1
+       DO I=1,NELDS
+         IF(DATAELM(I)== DESCTM)        IDXTM  = I
+         IF(DATAELM(I)== DESCANO)       IDXANO = I
+         IF(DATAELM(I)== burpElements_ELEMENT(burpElements_ELMTT)) IDXTT = I
+         IF(DATAELM(I)== DSIGNIF)       IDXSI  = I
+         IF(DATAELM(I)== DESZEN)        IDXZEN = I
+       end DO
+       IF ((IDTYP == 7 .OR. IDTYP == 8) .AND. TBVALD(IDXSI,1,1) == 0) IDXTM = IDXTT
+       IF(IDXTM /= -1) THEN
+         QBLACKL = BTEST(GFLGS,BITBLAK)
+         IF (.NOT. QBLACKL) THEN
+           DO I = 1,NELMA
+             IF(ELMARK(I)== DESMKAN) IMXANO = I
+             IF(ELMARK(I)== DESMKTM) IMXTM = I
+           end DO
+           IF (IDXANO /= -1) THEN
+             QDELETE = .FALSE.
+             ADATA(1,ITEMT) = BDATA(IDXANO)
+             IF (IDXZEN /= -1 .AND. (CIDENT(1:4) == 'ATSR' .OR. (IDTYP == 8 .AND. CIDENT(1:2) == 'PD'))) THEN
+               IF (BDATA(IDXZEN) < ZTHRESH) THEN
+                 !                   TYPE 21  ATSR - DAY
+                 IDTYP = 21
+               ELSE
+                 !                   TYPE 22  ATSR - NIGHT
+                 IDTYP = 22
+               END IF
+             END IF
+             IF (IDXZEN /= -1 .AND. (CIDENT(1:4) == 'NOAA' .OR. CIDENT(1:3) == 'MET')) THEN
+               IF (BDATA(IDXZEN) < ZTHRESH) THEN
+                 !                   TYPE 23  MCSST - DAY
+                 IDTYP = 23
+               ELSE
+                 !                   TYPE 24  MCSST - NIGHT
+                 IDTYP = 24
+               END IF
+             END IF
+             IF (CIDENT(1:4) == 'AMSR') THEN
+               !                 TYPE 17  AMSR SST
+               IDTYP = 17
+             END IF
+             IF (CIDENT(1:4) == 'TRMM') THEN
+               !                 TYPE 20  TRMM SST
+               IDTYP = 20
+             END IF
+             IF (CIDENT(1:4) == 'WSAT') THEN
+               !                 TYPE 15  WSAT SST
+               IDTYP = 15
+             END IF
+             IF (CIDENT(1:4) == 'MODI') THEN
+               !                 TYPE 26  MODIS 4u
+               IDTYP = 26
+             END IF
+           END IF
+         END IF
+       END IF
+     END IF
 
-      !_____DECODE SEA-SURFACE SALINITY
-      IF (CITRES(ITEMT) == 'SSSA') THEN
-        IDXANO = -1
-        IMXANO = -1
-        DO I=1,NELMA
-          IF (ELMARK(I)== DESMSSS) IDXANO = I
-        end DO
-        IF ( .not. BTEST(MARKER(IDXANO),8)) THEN
-          DO I=1,NELDS
-            IF(DATAELM(I)== DESCSSSA) IDXANO = I
-          end DO
-          IF (IDXANO /= -1) THEN
-            QDELETE = .FALSE.
-            ADATA(1,ITEMT) = BDATA(IDXANO) - SALOFF
-          END IF
-        END IF
-      END IF
+     !_____DECODE SEA-SURFACE SALINITY
+     IF (CITRES(ITEMT) == 'SSSA') THEN
+       IDXANO = -1
+       IMXANO = -1
+       DO I=1,NELMA
+         IF (ELMARK(I)== DESMSSS) IDXANO = I
+       end DO
+       IF ( .not. BTEST(MARKER(IDXANO),8)) THEN
+         DO I=1,NELDS
+           IF(DATAELM(I)== DESCSSSA) IDXANO = I
+         end DO
+         IF (IDXANO /= -1) THEN
+           QDELETE = .FALSE.
+           ADATA(1,ITEMT) = BDATA(IDXANO) - SALOFF
+         END IF
+       END IF
+     END IF
 
-      !_____DECODE THE SNOW DEPTH
-      IF (CITRES(ITEMH) == 'SD') THEN
-        IDXSD = -1
-        DO I=1, NELDS
-          IF (DATAELM(I) == DESCSD) IDXSD = I
-        end DO
-        IF (IDXSD /= -1) THEN
-          QDELETE = .FALSE.
-          !___________DECODE PATCHY SNOW (DEPTH -0.02 METRES) AND
-          !           A TRACE OF SNOW (DEPTH -0.01 METRES) AS 1CM OF SNOW
-          IF (BDATA(IDXSD) < -0.005)BDATA(IDXSD) = 0.01
-          ADATA(1,ITEMH) = BDATA(IDXSD)*100.0
-        END IF
-      END IF
+     !_____DECODE THE SNOW DEPTH
+     IF (CITRES(ITEMH) == 'SD') THEN
+       IDXSD = -1
+       DO I=1, NELDS
+         IF (DATAELM(I) == DESCSD) IDXSD = I
+       end DO
+       IF (IDXSD /= -1) THEN
+         QDELETE = .FALSE.
+         !___________DECODE PATCHY SNOW (DEPTH -0.02 METRES) AND
+         !           A TRACE OF SNOW (DEPTH -0.01 METRES) AS 1CM OF SNOW
+         IF (BDATA(IDXSD) < -0.005)BDATA(IDXSD) = 0.01
+         ADATA(1,ITEMH) = BDATA(IDXSD)*100.0
+       END IF
+     END IF
 
-      !_____DECODE THE PRECIPITATION
-      IF (CITRES(ITEMH) == 'PR') THEN
-        IDXPR = -1
-        IDXP12 = -1
-        IDXPRT = -1
-        DO I=1, NELDS
-          IF (DATAELM(I) == DESCPR6) IDXPR = I
-          IF (DATAELM(I) == DESCP12) IDXP12 = I
-          IF (DATAELM(I) == DESCPRT) IDXPRT = I
-        end DO
-        IF (IDXPR /= -1) THEN
-          QDELETE = .FALSE.
-          ADATA(1,ITEMH) = BDATA(IDXPR)
-        ELSE IF (IDXPRT /= -1) THEN
-          !         CONVERT FROM PRECIP RATE (MM/S) TO 6 HOUR ACCUMULATION (MM)
-          ADATA(1,ITEMH) = 6.*60.*60.*BDATA(IDXPRT)
-          IF (IDXP12 /= -1) THEN
-            IF (ADATA(1,ITEMH) > BDATA(IDXP12))THEN
-              WRITE(6,625)ADATA(1,ITEMH),BDATA(IDXP12)
-625           FORMAT('6H PCPN COMPUTED FROM RAIN RATE > REPORTED 12H', &
-                     ' PCPN. USING 12H PCPN. 6HPCPN=',F8.2,            &
-                     ', 12HPCPN=',F8.2)
-              QDELETE = .FALSE.
-              ADATA(1,ITEMH) = BDATA(IDXP12)
-            END IF
-          END IF
-        END IF
-        IF (.NOT.(IDXPR == -1 .AND. IDXPRT == -1)) THEN
-          !___________THE PRECIP DATA FROM BURP IS NOW IN UNITS OF MM.
-          !           PRECISION OF SYNOPTIC PRECIPITATION MEASUREMENTS IS 0.1MM.
-          !           TRACE PRECIP IS CODED AS -0.1MM.
-          !           FOR TAKING LOGARITHMS OF PRECIP FIELD, ASSUME AN OFFSET IS
-          !           APPLIED WITH A VALUE OF LPROFFS.
-          !           A TRANSFORM IS THEREFORE APPLIED TO PRECIPITATION WITH THE
-          !           FORM ALOG(PRECIP + OFFSET).
-          !           AFTER ANALYSIS OF PRECIP. THE INVERSE TRANSFORM MUST BE
-          !           APPLIED.
-          !
-          !           DO LOG TRANSFORM, ADDING OFFSET LPROFFS
-          PRDATA = MAX(ADATA(1,ITEMH),0.0) + LPROFFS
-          ADATA(1,ITEMH) = LOG(PRDATA)
-        END IF
-      END IF
+     !_____DECODE THE PRECIPITATION
+     IF (CITRES(ITEMH) == 'PR') THEN
+       IDXPR = -1
+       IDXP12 = -1
+       IDXPRT = -1
+       DO I=1, NELDS
+         IF (DATAELM(I) == DESCPR6) IDXPR = I
+         IF (DATAELM(I) == DESCP12) IDXP12 = I
+         IF (DATAELM(I) == DESCPRT) IDXPRT = I
+       end DO
+       IF (IDXPR /= -1) THEN
+         QDELETE = .FALSE.
+         ADATA(1,ITEMH) = BDATA(IDXPR)
+       ELSE IF (IDXPRT /= -1) THEN
+         !         CONVERT FROM PRECIP RATE (MM/S) TO 6 HOUR ACCUMULATION (MM)
+         ADATA(1,ITEMH) = 6.*60.*60.*BDATA(IDXPRT)
+         IF (IDXP12 /= -1) THEN
+           IF (ADATA(1,ITEMH) > BDATA(IDXP12))THEN
+             WRITE(6,625)ADATA(1,ITEMH),BDATA(IDXP12)
+625          FORMAT('6H PCPN COMPUTED FROM RAIN RATE > REPORTED 12H', &
+                  ' PCPN. USING 12H PCPN. 6HPCPN=',F8.2,            &
+                  ', 12HPCPN=',F8.2)
+             QDELETE = .FALSE.
+             ADATA(1,ITEMH) = BDATA(IDXP12)
+           END IF
+         END IF
+       END IF
+       IF (.NOT.(IDXPR == -1 .AND. IDXPRT == -1)) THEN
+         !___________THE PRECIP DATA FROM BURP IS NOW IN UNITS OF MM.
+         !           PRECISION OF SYNOPTIC PRECIPITATION MEASUREMENTS IS 0.1MM.
+         !           TRACE PRECIP IS CODED AS -0.1MM.
+         !           FOR TAKING LOGARITHMS OF PRECIP FIELD, ASSUME AN OFFSET IS
+         !           APPLIED WITH A VALUE OF LPROFFS.
+         !           A TRANSFORM IS THEREFORE APPLIED TO PRECIPITATION WITH THE
+         !           FORM ALOG(PRECIP + OFFSET).
+         !           AFTER ANALYSIS OF PRECIP. THE INVERSE TRANSFORM MUST BE
+         !           APPLIED.
+         !
+         !           DO LOG TRANSFORM, ADDING OFFSET LPROFFS
+         PRDATA = MAX(ADATA(1,ITEMH),0.0) + LPROFFS
+         ADATA(1,ITEMH) = LOG(PRDATA)
+       END IF
+     END IF
 
-      !_____DECODE STATION ELEVATION
-      IF (CITRES(ITEMH) == 'DM') THEN
-        ADATA(1,ITEMH) = 10.*LOG(REAL(ELEV))
-        QDELETE = .FALSE.
-        NELDS = NELDS + 1
-        DATAELM(NELDS) = 7001
-        BDATA(NELDS) = REAL(ELEV - 400)
-        NELMA = NELMA + 1
-        ELMARK(NELMA) = 207001
-        MARKER(NELMA) = IBSET(0,MARKGEN)
-      END IF
+     !_____DECODE STATION ELEVATION
+     IF (CITRES(ITEMH) == 'DM') THEN
+       ADATA(1,ITEMH) = 10.*LOG(REAL(ELEV))
+       QDELETE = .FALSE.
+       NELDS = NELDS + 1
+       DATAELM(NELDS) = 7001
+       BDATA(NELDS) = REAL(ELEV - 400)
+       NELMA = NELMA + 1
+       ELMARK(NELMA) = 207001
+       MARKER(NELMA) = IBSET(0,MARKGEN)
+     END IF
 
-      !_____DECODE WIND SPEED AND MSL FOR SHIPS, BUOYS AND DRIFTERS
-      IF (CITRES(ITEMH) == 'UV') THEN
-        IF (IDTYP /= 5 .AND. IDTYP /= 7 .AND. IDTYP /= 8) THEN
-          DO I=1, NELDS
-            IF (DATAELM(I) == burpElements_ELEMENT(burpElements_ELMSVT)) IDXVT = I
-            IF (DATAELM(I) == burpElements_ELEMENT(burpElements_ELMPN))  IDXPN = I
-          end DO
-          IF (IDXVT /= -1) THEN
-            QDELETE = .FALSE.
-            ADATA(1,ITEMH) = TBVALD(IDXVT,1,1) * 0.1
-          END IF
-          IF (IDXPN /= -1) THEN
-            QDELETE = .FALSE.
-            ADATA(1,ITEMZ) = TBVALD(IDXPN,1,1) * 0.1
-          END IF
-        END IF
-      END IF
+     !_____DECODE WIND SPEED AND MSL FOR SHIPS, BUOYS AND DRIFTERS
+     IF (CITRES(ITEMH) == 'UV') THEN
+       IF (IDTYP /= 5 .AND. IDTYP /= 7 .AND. IDTYP /= 8) THEN
+         DO I=1, NELDS
+           IF (DATAELM(I) == burpElements_ELEMENT(burpElements_ELMSVT)) IDXVT = I
+           IF (DATAELM(I) == burpElements_ELEMENT(burpElements_ELMPN))  IDXPN = I
+         end DO
+         IF (IDXVT /= -1) THEN
+           QDELETE = .FALSE.
+           ADATA(1,ITEMH) = TBVALD(IDXVT,1,1) * 0.1
+         END IF
+         IF (IDXPN /= -1) THEN
+           QDELETE = .FALSE.
+           ADATA(1,ITEMZ) = TBVALD(IDXPN,1,1) * 0.1
+         END IF
+       END IF
+     END IF
 
-      !_____DECODE TEMPERATURE, PRESSURE AND DEWPOINT TO COMPUTE
-      !     RELATIVE HUMIDITY
-      IF (CITRES(ITEMH) == 'HR') THEN
-        QH2OANDICE = .FALSE.
-        QPASSTT = .TRUE.
-        IDXPS = -1
-        IDXTS = -1
-        IDXTD = -1
-        DO I=1, NELDS
-          IF(DATAELM(I)==burpElements_ELEMENT(burpElements_ELMTD )) IDXTD  = I
-          IF(DATAELM(I)==burpElements_ELEMENT(burpElements_ELMTS )) IDXTS  = I
-          IF(DATAELM(I)==DESCPS         ) IDXPS  = I
-        end DO
-        IF (IDXTD /= -1 .AND. IDXTS /= -1 .AND. IDXPS /= -1) THEN
-          QDELETE = .FALSE.
-          TMTD  = BDATA(IDXTS) - BDATA(IDXTD)
-          ESOBS = TMTD
-          ESOBS = MIN (30.0, ESOBS)
-          ESOBS = MAX (00.0, ESOBS)
-          lnps = 0.
-          SPECIFIC = SESAHU(ESOBS,BDATA(IDXTS),BDATA(IDXPS),LNPS,0,QPASSTT,QH2OANDICE)
-          HR = SHUAHR(SPECIFIC,BDATA(IDXTS),BDATA(IDXPS),LNPS,0,QPASSTT,QH2OANDICE)
-          ADATA(1,ITEMH) = HR
-          NELDS = NELDS + 1
-          !___________burp unit for relative humidity is percent
-          BDATA(NELDS) = HR*100.
-          NELMA = NELMA + 1
-          MARKER(NELMA) = IBSET(0,MARKGEN)
-          DATAELM(NELDS) = DESCHR
-          ELMARK(NELMA) = burpElements_MARCON + DESCHR
-        END IF
-      END IF
-    END IF
+     !_____DECODE TEMPERATURE, PRESSURE AND DEWPOINT TO COMPUTE
+     !     RELATIVE HUMIDITY
+     IF (CITRES(ITEMH) == 'HR') THEN
+       QH2OANDICE = .FALSE.
+       QPASSTT = .TRUE.
+       IDXPS = -1
+       IDXTS = -1
+       IDXTD = -1
+       DO I=1, NELDS
+         IF(DATAELM(I)==burpElements_ELEMENT(burpElements_ELMTD )) IDXTD  = I
+         IF(DATAELM(I)==burpElements_ELEMENT(burpElements_ELMTS )) IDXTS  = I
+         IF(DATAELM(I)==DESCPS         ) IDXPS  = I
+       end DO
+       IF (IDXTD /= -1 .AND. IDXTS /= -1 .AND. IDXPS /= -1) THEN
+         QDELETE = .FALSE.
+         TMTD  = BDATA(IDXTS) - BDATA(IDXTD)
+         ESOBS = TMTD
+         ESOBS = MIN (30.0, ESOBS)
+         ESOBS = MAX (00.0, ESOBS)
+         lnps = 0.
+         SPECIFIC = SESAHU(ESOBS,BDATA(IDXTS),BDATA(IDXPS),LNPS,0,QPASSTT,QH2OANDICE)
+         HR = SHUAHR(SPECIFIC,BDATA(IDXTS),BDATA(IDXPS),LNPS,0,QPASSTT,QH2OANDICE)
+         ADATA(1,ITEMH) = HR
+         NELDS = NELDS + 1
+         !___________burp unit for relative humidity is percent
+         BDATA(NELDS) = HR*100.
+         NELMA = NELMA + 1
+         MARKER(NELMA) = IBSET(0,MARKGEN)
+         DATAELM(NELDS) = DESCHR
+         ELMARK(NELMA) = burpElements_MARCON + DESCHR
+       END IF
+     END IF
+   END IF
 
-    IITYP = IDTYP
-    IF (IITYP<1 .OR. IITYP>MAXIDTP) IITYP = MAXIDTP
+   IITYP = IDTYP
+   IF (IITYP<1 .OR. IITYP>MAXIDTP) IITYP = MAXIDTP
 
-    !___SET INTERNAL O. A. FLAGS
-    BFLAGS(1,1) = IITYP
+   !___SET INTERNAL O. A. FLAGS
+   BFLAGS(1,1) = IITYP
 
-    BFLAGS2 = 0
-    DO IT = 1,sfcoa_ITEMS
-      !_______SET INTERNAL OA FLAGS
-      !       CHECK FOR OBJECTIVE BOGUS
-      !       CHECK FOR MISSING DATA
-      QOMITED = .FALSE.
-      IF (ADATA(1,IT)<-999999.) THEN
-        QOMITED = .TRUE.
-        IF (CITRES(IT)/='YY') THEN
-          COUNTR = 0
-          DO LLL = 1,sfcoa_ITEMS
-            IF (CITRES(LLL) /= 'YY') COUNTR = COUNTR + 1
-          END DO
-          IF (COUNTR == 1) THEN
-            QDELETE = .TRUE.
-          END IF
-        END IF
-      END IF
-      IF (.NOT. QOMITED) THEN
-        LSTREP(IITYP,IT,1) = LSTREP(IITYP,IT,1) + 1
-      ELSE
-        XFLAG = 0
-        CALL MVBITS(BOMITED,0,7,XFLAG,7*MAX(0,(IT-2)))
-        BFLAGS2 = IOR(XFLAG,BFLAGS2)
-      END IF
-    end DO
-    BFLAGS(2,1) = BFLAGS2
+   BFLAGS2 = 0
+   DO IT = 1,sfcoa_ITEMS
+     !_______SET INTERNAL OA FLAGS
+     !       CHECK FOR OBJECTIVE BOGUS
+     !       CHECK FOR MISSING DATA
+     QOMITED = .FALSE.
+     IF (ADATA(1,IT)<-999999.) THEN
+       QOMITED = .TRUE.
+       IF (CITRES(IT)/='YY') THEN
+         COUNTR = 0
+         DO LLL = 1,sfcoa_ITEMS
+           IF (CITRES(LLL) /= 'YY') COUNTR = COUNTR + 1
+         END DO
+         IF (COUNTR == 1) THEN
+           QDELETE = .TRUE.
+         END IF
+       END IF
+     END IF
+     IF (.NOT. QOMITED) THEN
+       LSTREP(IITYP,IT,1) = LSTREP(IITYP,IT,1) + 1
+     ELSE
+       XFLAG = 0
+       CALL MVBITS(BOMITED,0,7,XFLAG,7*MAX(0,(IT-2)))
+       BFLAGS2 = IOR(XFLAG,BFLAGS2)
+     END IF
+   end DO
+   BFLAGS(2,1) = BFLAGS2
 
 630 FORMAT(' SHIP REPORT ',A9,', WITH LAT=',F7.1,', AND LONG=',F7.1,' IS OVER LAND. NOT USED.')
 
-  end subroutine sfcdeco
-
-  !--------------------------------------------------------------------------
-  ! sesahu (private)
-  !--------------------------------------------------------------------------
-  function sesahu(ES,TX,PX,LNPS,MODP,SWTT,SWPH) result(HUS)
-    !
-    !:Purpose: PASSAGE DE ES A HU
-    !
-    !Author
-    !          N. Brunet  (Jan91)
-    !
-    !Revision 01 - N. Brunet (May 1994) - Improved iteration for tx=tv
-    !
-    !Object
-    !          to calculate specific humidity from dew point
-    !          depression, temperature and pressure.
-    implicit none
-
-    !Arguments:
-    real, intent(in) :: ES ! dew point depression in degrees Celsius
-    real, intent(in) :: TX ! temperature or virtual temperature in Kelvins
-    real, intent(in) :: PX ! see MODP
-    real, intent(in) :: LNPS ! see MODP
-    INTEGER, intent(in) :: MODP ! pressure mode(SI units only):
-                                !     =0; pressure level in PX
-                                !     =1; sigma level in PX and PS(surface pressure) in LNPS
-                                !     =2; sigma level in PX and logarithm of sigma level in LNPS
-                                !     =3; all points of pressure in LNPS(NI,*) in Pascals
-                                !     =4; sigma level in PX and logarithm of sigma level in
-                                !         LNPS (in millibars unless using SI units)
-                                !     =5; logarithm of pressure level in PX(in millibars unless using SI units)
-    LOGICAL, intent(in) :: SWTT ! .TRUE. to pass TT for argument, .FALSE. to pass TV for argument
-    LOGICAL, intent(in) :: SWPH ! .TRUE. to consider water and ice phase, .FALSE. to consider water phase only
-
-    !Result:
-    real :: HUS
-
-    !Locals:
-    REAL E, TD, TP, PN
-    REAL TG, EPSIL
-    INTEGER ITER, NITER
-
-    !#include "modpr1.cdk90"
-    IF(MODP==0)THEN
-      PN = PX
-    ELSE IF(MODP==1)THEN
-      PN = PX * LNPS
-    ELSE IF(MODP==2)THEN
-      PN = EXP(PX + LNPS)
-    ELSE IF(MODP==3)THEN
-      PN = LNPS
-    ELSE IF(MODP==4)THEN
-      PN = EXP(PX + LNPS) * 100.
-    ELSE IF(MODP==5)THEN
-      PN = EXP(PX) * 100.
-    ELSE
-      call rti_abort('SESAHU: ***** MAUVAISE SPECIFICATION DE MODP ****  MODP = ' //str(MODP))
-    END IF
-
-    TP = TX
-    TD = TP - ES
-    IF(SWPH)THEN
-      E = FOEW(TD)
-    ELSE
-      E = FOEWA(TD)
-    END IF
-    HUS = FOQFE(E,PN)
-    TP = FOTTV(TX,HUS)
-
-    IF(SWTT)THEN
-      RETURN
-    END IF
-
-    NITER = 25
-    EPSIL = 0.001
-    TG = 0.5 * (TX + TP)
-
-    DO ITER=1,NITER
-      TD = TG - ES
-      IF(SWPH)THEN
-        E = FOEW(TD)
-      ELSE
-        E = FOEWA(TD)
-      END IF
-      HUS = FOQFE(E,PN)
-      TP = FOTTV(TX,HUS)
-
-      IF(ABS(TP-TG) < EPSIL)THEN
-        RETURN
-      END IF
-      ! TG = 0.5*(TP + TG)
-    end DO
-
-  end function sesahu
-
-  !--------------------------------------------------------------------------
-  ! shuahr (private)
-  !--------------------------------------------------------------------------
-  function shuahr(HU,TX,PX,LNPS,MODP,SWTT,SWPH) result(HR)
-    !
-    !:Purpose: to return relative humidity(fraction) calculated from
-    !          specific humidity, temperature and pressure
-    !
-    implicit none
-
-    !Arguments:
-    real, intent(in) :: HU   ! specific humidity in kg/kg
-    real, intent(in) :: TX   ! temperature or virtual temperature in Kelvins
-    real, intent(in) :: PX   ! see MODP
-    real, intent(in) :: LNPS ! see MODP
-    integer, intent(in) :: MODP ! pressure mode(SI units only):
-                                !     =0; pressure level in PX
-                                !     =1; sigma level in PX and PS(surface pressure) in LNPS
-                                !     =2; sigma level in PX and logarithm of sigma level in LNPS
-                                !     =3; all points of pressure in LNPS(NI,*) in Pascals
-                                !     =4; sigma level in PX and logarithm of sigma level in
-                                !         LNPS (in millibars unless using SI units)
-                                !     =5; logarithm of pressure level in PX(in millibars unless using SI units)
-    logical, intent(in) :: SWTT ! .TRUE. to pass TT for argument, .FALSE. to pass TV for argument
-    logical, intent(in) :: SWPH ! .TRUE. to consider water and ice phase, .FALSE. to consider water phase only
-
-    !Results
-    real :: HR
-
-    !Locals:
-    real :: PN, TP
-
-    IF(MODP==0)THEN
-      PN = PX
-    ELSE IF(MODP==1)THEN
-      PN = PX * LNPS
-    ELSE IF(MODP==2)THEN
-      PN = EXP(PX + LNPS)
-    ELSE IF(MODP==3)THEN
-      PN = LNPS
-    ELSE IF(MODP==4)THEN
-      PN = EXP(PX + LNPS) * 100.
-    ELSE IF(MODP==5)THEN
-      PN = EXP(PX) * 100.
-    ELSE
-      call rti_abort('SHUAHR: ***** MAUVAISE SPECIFICATION DE MODP ****  MODP = ' //str(MODP))
-    END IF
-
-    IF(SWTT)THEN
-      TP = TX
-    ELSE
-      TP = FOTTV(TX,HU)
-    END IF
-    IF(SWPH)THEN
-      HR = FOHR(HU,TP,PN)
-    ELSE
-      HR = FOHRA(HU,TP,PN)
-    END IF
-
-  end function shuahr
-
-  !--------------------------------------------------------------------------
-  ! FOEW (private)
-  !--------------------------------------------------------------------------
-  function FOEW(TTT)
-    !
-    !:Purpose: FONCTION DE TENSION DE VAPEUR SATURANTE (TETENS) - EW OU EI SELON TT
-    !
-    !   DEFINITION DES FONCTIONS THERMODYNAMIQUES DE BASE
-    !   POUR LES CONSTANTES, UTILISER LE COMMON /CTESDYN/
-    !     NOTE: TOUTES LES FONCTIONS TRAVAILLENT AVEC LES UNITES S.I.
-    !           I.E. TTT EN DEG K, PRS EN PA, QQQ EN KG/KG
-    !          *** N. BRUNET - MAI 90 ***
-    !
-    implicit none
-
-    !Arguments:
-    real, intent(in) :: TTT
-
-    !Results
-    real :: FOEW
-
-    FOEW = 610.78*EXP( MIN(SIGN(17.269,TTT-TRPL),SIGN              &
-           (21.875,TTT-TRPL))*ABS(TTT-TRPL)/(TTT-35.86+MAX(0.,SIGN &
-           (28.2,TRPL-TTT))))
-
-  end function FOEW
-
-  !--------------------------------------------------------------------------
-  ! FOQFE (private)
-  !--------------------------------------------------------------------------
-  function FOQFE(EEE,PRS)
-    !
-    !:Purpose: FONCTION CALCULANT HUM SP (QQQ) DE TENS. VAP (EEE) ET PRES (PRS)
-    !
-    !   DEFINITION DES FONCTIONS THERMODYNAMIQUES DE BASE
-    !   POUR LES CONSTANTES, UTILISER LE COMMON /CTESDYN/
-    !     NOTE: TOUTES LES FONCTIONS TRAVAILLENT AVEC LES UNITES S.I.
-    !           I.E. TTT EN DEG K, PRS EN PA, QQQ EN KG/KG
-    !          *** N. BRUNET - MAI 90 ***
-    !
-    implicit none
-
-    !Arguments:
-    real, intent(in) :: EEE
-    real, intent(in) :: PRS
-
-    !Results
-    real :: FOQFE
-
-    FOQFE = EPS1*EEE / (PRS-EPS2*EEE)
-
-  end function FOQFE
-
-  !--------------------------------------------------------------------------
-  ! FOTTV (private)
-  !--------------------------------------------------------------------------
-  function FOTTV(TVI,QQQ)
-    !
-    !:Purpose: FONCTION CALCULANT TTT DE TEMP VIRT. (TVI) ET HUM SP (QQQ)
-    !
-    !   DEFINITION DES FONCTIONS THERMODYNAMIQUES DE BASE
-    !   POUR LES CONSTANTES, UTILISER LE COMMON /CTESDYN/
-    !     NOTE: TOUTES LES FONCTIONS TRAVAILLENT AVEC LES UNITES S.I.
-    !           I.E. TTT EN DEG K, PRS EN PA, QQQ EN KG/KG
-    !          *** N. BRUNET - MAI 90 ***
-    !
-    implicit none
-
-    !Arguments:
-    real, intent(in) :: TVI
-    real, intent(in) :: QQQ
-
-    !Results
-    real :: FOTTV
-
-    FOTTV = TVI / (1.0 + DELTA*QQQ)
-
-  end function FOTTV
-
-  !--------------------------------------------------------------------------
-  ! FOEWA (private)
-  !--------------------------------------------------------------------------
-  function FOEWA(TTT)
-    !
-    !:Purpose: LES 5 FONCTIONS SUIVANTES SONT VALIDES DANS LE CONTEXTE OU ON
-    !          NE DESIRE PAS TENIR COMPTE DE LA PHASE GLACE DANS LES CALCULS
-    !          DE SATURATION.
-    !          FONCTION DE VAPEUR SATURANTE (TETENS)
-    !
-    !   DEFINITION DES FONCTIONS THERMODYNAMIQUES DE BASE
-    !   POUR LES CONSTANTES, UTILISER LE COMMON /CTESDYN/
-    !     NOTE: TOUTES LES FONCTIONS TRAVAILLENT AVEC LES UNITES S.I.
-    !           I.E. TTT EN DEG K, PRS EN PA, QQQ EN KG/KG
-    !          *** N. BRUNET - MAI 90 ***
-    !
-    implicit none
-
-    !Arguments:
-    real, intent(in) :: TTT
-
-    !Results
-    real :: FOEWA
-
-    FOEWA = 610.78*EXP(17.269*(TTT-TRPL)/(TTT-35.86))
-
-  end function FOEWA
-
-  !--------------------------------------------------------------------------
-  ! FOHR (private)
-  !--------------------------------------------------------------------------
-  function FOHR(QQQ,TTT,PRS)
-    !
-    !:Purpose: FONCTION CALCULANT HUM REL DE HUM SP (QQQ), TEMP (TTT) ET PRES (PRS)
-    !           HR = E/ESAT
-    !
-    !   DEFINITION DES FONCTIONS THERMODYNAMIQUES DE BASE
-    !   POUR LES CONSTANTES, UTILISER LE COMMON /CTESDYN/
-    !     NOTE: TOUTES LES FONCTIONS TRAVAILLENT AVEC LES UNITES S.I.
-    !           I.E. TTT EN DEG K, PRS EN PA, QQQ EN KG/KG
-    !          *** N. BRUNET - MAI 90 ***
-    !
-    implicit none
-
-    !Arguments:
-    real, intent(in) :: QQQ
-    real, intent(in) :: TTT
-    real, intent(in) :: PRS
-
-    !Results
-    real :: FOHR
-
-    FOHR = FOEFQ(QQQ,PRS) / FOEW(TTT)
-
-  end function FOHR
-
-  !--------------------------------------------------------------------------
-  ! FOHRA (private)
-  !--------------------------------------------------------------------------
-  function FOHRA(QQQ,TTT,PRS)
-    !
-    !:Purpose: FONCTION CALCULANT L'HUMIDITE RELATIVE
-    !
-    !   DEFINITION DES FONCTIONS THERMODYNAMIQUES DE BASE
-    !   POUR LES CONSTANTES, UTILISER LE COMMON /CTESDYN/
-    !     NOTE: TOUTES LES FONCTIONS TRAVAILLENT AVEC LES UNITES S.I.
-    !           I.E. TTT EN DEG K, PRS EN PA, QQQ EN KG/KG
-    !          *** N. BRUNET - MAI 90 ***
-    !
-    implicit none
-
-    !Arguments:
-    real, intent(in) :: QQQ
-    real, intent(in) :: TTT
-    real, intent(in) :: PRS
-
-    !Results
-    real :: FOHRA
-
-    FOHRA = FOEFQ(QQQ,PRS)/FOEWA(TTT)
-
-  end function FOHRA
-
-  !--------------------------------------------------------------------------
-  ! FOEFQ (private)
-  !--------------------------------------------------------------------------
-  function FOEFQ(QQQ,PRS)
-    !
-    !:Purpose: FONCTION CALCULANT TENSION VAP (EEE) FN DE HUM SP (QQQ) ET PRS
-    !
-    implicit none
-
-    !Arguments:
-    real, intent(in) :: QQQ
-    real, intent(in) :: PRS
-
-    !Results
-    real :: FOEFQ
-
-    FOEFQ = (QQQ*PRS) / (EPS1 + EPS2*QQQ)
-
-  end function FOEFQ
-
-!  !--------------------------------------------------------------------------
-!  !  (private)
-!  !--------------------------------------------------------------------------
-!  function
-!    !
-!    !:Purpose:
-!    !
-!
-!    implicit none
-!
-!    !Arguments:
-!
-!    !Results
-!
-!  end function
-
-  !--------------------------------------------------------------------------
-  ! pacstn (private)
-  !--------------------------------------------------------------------------
-  subroutine pacstn(BOBS,BCOORD,ADATA,BFLAGS,OBSERR,IPOSIT,NREPTOT,DLT,DLO, &
-                    HR,LEV1,LEV2,LATTROP,ELEV,NUMREP)
-    !
-    !:Purpose:
-    !
-    !AUTEUR   - C. CHARETTE  RPN NOV 91
-    !
-    !REVISED: B. BRASNETT MAY 1997
-    !         STORE STATION ELEVATION IN BCOORD(1,5)
-    !
-    implicit none
-
-    !Arguments:
-    INTEGER, intent(in) :: HR ! HEURE D OBSERVATION DU RAPPORT
-    integer, intent(in) :: IPOSIT ! INDEX DU RAPPORT A COMPACTER
-    integer, intent(in) :: LATTROP ! SERT POUR DETERMINER LES MARQUEURS ASSOCIES AUX STATIONS DANS LA REGION TROPICALE.
-    integer, intent(in) :: LEV1 ! NUMERO DU NIVEAU INFERIEUR
-    integer, intent(in) :: LEV2 ! NUMERO DU NIVEAU SUPERIEUR
-    integer, intent(in) :: NREPTOT ! NUMRERO DU RAPPORT A COMPACTER
-    integer, intent(in) :: NUMREP ! MAXIMUM NUMBER OF REPORTS PERMISSIBLE
-    integer, intent(in) :: ELEV !
-    INTEGER, intent(out) :: BCOORD(3,5,NREPTOT) ! TABLEAU CONTENANT LES COORDONNEES COMPACTEES
-    integer, intent(out) :: BOBS(12,NUMREP) !TABLEAU CONTENANT LES DONNEES COMPACTEES
-    integer, intent(in) :: BFLAGS(2,MAXLEV) ! CHAMP D'INDICATEURS
-    REAL,    intent(in) :: ADATA(MAXLEV,sfcoa_ITEMS)
-    REAL,    intent(in) :: OBSERR(MAXLEV,sfcoa_ITEMS)
-    real,    intent(in) :: DLO ! LONGITUDE DU RAPPORT
-    real,    intent(in) :: DLT ! LATITUDE DU RAPPORT
-
-    !Locals:
-    INTEGER K0,K1
-    real :: longitude
-
-    BCOORD(1,1,NREPTOT) = IPOSIT
-
-    !_____COMPUTE  X,Y COORDINATE FROM LAT LON
-    !     CHECK VALUE OF LAT LON
-    IF (DLO < 0.) then
-      longitude = DLO+360.
-    else
-      longitude = DLO
-    end IF
-
-    K0 = NINT(10000. * (DLT+90.))
-    K1 = NINT(10000. * longitude)
-
-    BCOORD(1,2,NREPTOT) = K0
-    BCOORD(1,3,NREPTOT) = K1
-    BCOORD(1,4,NREPTOT) = HR
-    BCOORD(1,5,NREPTOT) = ELEV - 400
-    BCOORD(2,1,NREPTOT) = LEV1
-    BCOORD(3,1,NREPTOT) = LEV2
-
-    !_____METTRE L'INDICATEUR APPROPRIE POUR LES STATIONS
-    !     DANS LES TROPIQUES CET INDICATEUR VA SERVIR POUR TRANSFORMER
-    !     LES COMPOSANTES DANS STNGTHR.
-    !
-    !     METTRE UN INDICATEUR DANS BCOORD POUR LES STATIONS
-    !     SITUEE DANS LA ZONE TROPICALE. IL VA SERVIR DANS
-    !     'STNGTHR' POUR FAIRE LA ROTATION DES COMPOSANTES
-    !     DU VENT LORSQU'UNE STATION SERT DE VOISIN POUR
-    !     L'ANALYSE A UN POINT DANS L'HEM OPPOSEE.
-    !
-    BCOORD(2,2,NREPTOT) = 0
-    BCOORD(3,2,NREPTOT) = 0
-    IF(DLT>=-REAL(LATTROP) .AND. DLT<-0.0001) THEN
-      BCOORD(2,2,NREPTOT) = 1
-    ELSE IF(DLT>=-0.0001 .AND. DLT<=REAL(LATTROP)) THEN
-      BCOORD(3,2,NREPTOT) = 1
-    END IF
-
-    CALL PACDATA(BOBS(1,IPOSIT),ADATA,BFLAGS,OBSERR,sfcoa_ITEMS,LEV1,LEV2,MAXLEV,NUMREP)
-
-  end subroutine pacstn
-
-  !--------------------------------------------------------------------------
-  ! pacdata (private)
-  !--------------------------------------------------------------------------
-  subroutine pacdata(BOBS,ADATA,BFLAGS,OBSERR,ITEMS,LEV1,LEV2,MAXLEV,NUMREP)
-    !
-    !:Purpose:
-    !
-    !AUTEUR   - M. VALIN ET C. THIBEAULT  OCT 84
-    !
-    !REVISION 001 - C. THIBEAULT OCT. 86
-    !               CORRECTION D'UNE ERREUR DE TRONCATURE
-    !               LORS DE LA COMPACTION
-    !
-
-    implicit none
-
-    !Arguments:
-    integer, intent(in) :: ITEMS ! NOMBRE D'ITEMS
-    integer, intent(in) :: LEV1 ! PREMIER NIVEAU OBSERVE
-    integer, intent(in) :: LEV2 ! DERNIER NIVEAU OBSERVE
-    integer, intent(in) :: MAXLEV ! NOMBRE MAXIMUM DE NIVEAUX
-    integer, intent(in) :: NUMREP ! MAXIMUM NUMBER OF REPORTS PERMISSIBLE
-    integer, intent(in) :: BFLAGS(2,MAXLEV) ! CHAMP D'INDICATEURS
-    integer, intent(out) :: BOBS(12,NUMREP) ! CHAMP A COMPACTER/DE-COMPACTER
-    real,    intent(in) :: ADATA(MAXLEV,ITEMS) ! CHAMP DE DONNEES
-    real,    intent(in) :: OBSERR(MAXLEV,ITEMS) ! CHAMP D'ERREURS D'OBSERVATION (DANS LE CAS OFFLEV, HAUTEUR D'OBSERVATION EN MB)
-
-    ! Description of old 64-bit array
-    ! REPRESENTATION DES BITS DANS LES MOTS 1-4 DE BOBS
-    ! LA BIT 0 EST LA PREMIERE A DROITE DU MOT
-    !
-    ! MOT  1    0-19     Z * 100. + 500000              (DAM)
-    !          20-39     UERR * 100.
-    !          40-59     UOBS * 100. + 500000.          (NOEUDS)
-    !          60-63     0
-    !
-    ! MOT  2    0-19     ZERR * 100.
-    !          20-39     VERR * 100.
-    !          40-59     V OBS * 100 + 500000.          (NOEUDS)
-    !          60-63     0
-    !
-    ! MOT  3    0-19     TDERR * 100.
-    !          20-39     TERR * 100.
-    !          40-59     T OBS * 100. + 500000.         (CELSIUS)
-    !          60-63     0
-    !
-    ! MOT  4    0-11     GLOBAL FLAGS
-    !          12-18     UV FLAGS
-    !          19-25     Z FLAGS
-    !          26-32     T FLAGS
-    !          33-39     TD FLAGS
-    !          40-59     TD OBS * 100. + 500000.        (CELSIUS)
-    !          60-63     0
-    !MODIFIED
-    ! MOT  1   Z * 100. + 500000              (DAM)
-    ! MOT  2   UERR * 100.
-    ! MOT  3   UOBS * 100. + 500000.          (NOEUDS)
-    !
-    ! MOT  4   ZERR * 100.
-    ! MOT  5   VERR * 100.
-    ! MOT  6   V OBS * 100 + 500000.          (NOEUDS)
-    !
-    ! MOT  7   TDERR * 100.
-    ! MOT  8   TERR * 100.
-    ! MOT  9   T OBS * 100. + 500000.         (CELSIUS)
-    !
-    ! MOT 10   FIRST FLAG WORD
-    !            BITS    0-11     GLOBAL FLAGS
-    ! MOT 11   SECOND FLAG WORD
-    !            BITS    0-6      UV FLAGS
-    !                    7-13     Z FLAGS
-    !                   14-20     T FLAGS
-    !                   21-27     TD FLAGS
-    ! MOT 12   TD OBS * 100. + 500000.        (CELSIUS)
-    !
-    !
-    ! INDICATEURS GLOBAUX
-    !           0-5      IDTYP
-    !           6        SPARE
-    !           7        SPARE
-    !           8        SHPUNC
-    !           9        ASYMETRIC TEST
-    !           10,11    SPARE
-    !
-    ! INDICATEURS INDIVIDUELS (UV + 16, Z + 22, T + 28, TD + 34)
-    !
-    !           0        REJITM
-    !           1        VTERP
-    !           2        HREACC
-    !           3        VREACC
-    !           4        OMITED
-    !           5        OBBOG
-    !           6        VREJEC
-    !
-    !********************************************************
-    !
-    ! REPRESENTATION DES BITS DANS BFLAGS
-    ! LA BIT 0 EST LA PREMIERE A DROITE DU MOT
-    !
-    !           0-11     GLOBAL FLAGS
-    !          12-18     U
-    !          19-25     V
-    !          26-32     Z
-    !          33-39     T
-    !          40-46     TD
-    !          47-63     0
-    !
-    !---------------------------------------------------------
-    !
-
-    !Constants:
-    ! Correction par Andre Plante juillet 2015 pour floating invalid cause par NINT d'un reel trop grand
-    !    Le plus grand entier a 32 bits est 2**31 - 1 = 2147483647
-    !    On utilise donc 1.0E+09
-    real, parameter :: maxval = 1.0E+09
-
-    !Locals:
-    INTEGER L,LV1,LV2,IW1,IW2,IW3
-
-    !_____COMPACTER LES DONNEES
-
-    LV1 = LEV1
-    LV2 = LEV2
-    IF (LV1 == 0) LV1 = LEV2
-    IF (LV2 == 0) LV2 = LEV1
-    IF ((LEV2+LEV1) == 0) THEN
-      WRITE(6,*)'PACDATA - LEV1, LEV2 = 0.... IMPOSSIBLE '
-      RETURN
-    END IF
-    !
-    DO L=LV1,LV2
-      IW1 = NINT(MAX(0.,min(maxval, ADATA(L,ITEMZ) * 100. + 500000.)))
-      IW2 = NINT(MAX(0.,min(maxval, OBSERR(L,ITEMU) * 100.)))
-      IW3 = NINT(MAX(0.,min(maxval, ADATA(L,ITEMU) *100. + 500000.)))
-      BOBS(1,L-LV1+1) = IW1
-      BOBS(2,L-LV1+1) = IW2
-      BOBS(3,L-LV1+1) = IW3
-      !
-      IW1 = NINT(MAX(0.,min(maxval, OBSERR(L,ITEMZ) * 100.)))
-      IW2 = NINT(MAX(0.,min(maxval, OBSERR(L,ITEMV) * 100.)))
-      IW3 = NINT(MAX(0.,min(maxval, ADATA(L,ITEMV) * 100. + 500000.)))
-      BOBS(4,L-LV1+1) = IW1
-      BOBS(5,L-LV1+1) = IW2
-      BOBS(6,L-LV1+1) = IW3
-      !
-      IW1 = NINT(MAX(0.,min(maxval, OBSERR(L,ITEMH) * 100.)))
-      IW2 = NINT(MAX(0.,min(maxval, OBSERR(L,ITEMT) * 100.)))
-      IW3 = NINT(MAX(0.,min(maxval, ADATA(L,ITEMT) * 100. + 500000.)))
-      BOBS(7,L-LV1+1) = IW1
-      BOBS(8,L-LV1+1) = IW2
-      BOBS(9,L-LV1+1) = IW3
-      !
-      IW1 = BFLAGS(1,L)
-      IW2 = BFLAGS(2,L)
-      IW3 = NINT(MAX(0.,min(maxval, ADATA(L,ITEMH) * 100. + 500000.)))
-      BOBS(10,L-LV1+1) = IW1
-      BOBS(11,L-LV1+1) = IW2
-      BOBS(12,L-LV1+1) = IW3
-    end DO
-
-  end subroutine pacdata
-
-  !--------------------------------------------------------------------------
-  ! intemod (private)
-  !--------------------------------------------------------------------------
-  subroutine intemod(EMOD,N,FLD,NI,NJ,BMIN,BCOORD,  &
-                     CGRTP,IG1,IG2,IG3,IG4,IUFAC)
-    !
-    !:Purpose:
-    !
-    !AUTEUR   - C. CHARETTE  C. THIBEAULT  FEV 90
-    !
-    !REVISION 001 - C. THIBEAULT  AVR 91
-    !               CONVERSION UNIX
-    !               CORRECTIONS DES BUG SUR BSLICE ET DE LA DECLARATION DE B
-    !REVISION 002 - R. HOGUE  MAI 92
-    !               CORRECTIONS CAS REGIONAL:
-    !                  - MODIF. DU TEST QUI VERIFIE SI INTERPOLATION EST
-    !                    NECESSAIRE
-    !                  - LA VARIABLE FLD EST DEFINIE REAL AU LIEU D'INTEGER
-    !                  - DANS LE CAS SANS INTERP. EMOD = FLD * FLD
-    use bitFlags_mod
-    implicit none
-
-    !Arguments:
-    INTEGER, intent(in) :: IG1 ! DESCRIPTEUR DE LA GRILLE DU CHAMP A INTERPOLER
-    integer, intent(in) :: IG2 ! DESCRIPTEUR DE LA GRILLE DU CHAMP A INTERPOLER
-    integer, intent(in) :: IG3 ! DESCRIPTEUR DE LA GRILLE DU CHAMP A INTERPOLER
-    integer, intent(in) :: IG4 ! DESCRIPTEUR DE LA GRILLE DU CHAMP A INTERPOLER
-    integer, intent(in) :: IUFAC ! FICHIER QUI SERT A L INTERPOLATION
-    integer, intent(in) :: N ! NOMBRE DE POINTS CIBLES
-    integer, intent(in) :: NI ! DIMENSION DE LA GRILLE
-    integer, intent(in) :: NJ ! DIMENSION DE LA GRILLE
-    INTEGER, intent(in) :: BCOORD(3,5,*) ! DESCRIPTEURS DES STATIONS (UTILISE QUAND L'APPEL PROVIENT DE OAFYL)
-    INTEGER, intent(in) :: BMIN(3,3,*) ! DESCRIPTEUR DE LA GRILLE MINEURE (UTILISE QUAND L'APPEL PROVIENT DE OAHOR) AUTREMENT BMIN(1,1) = 99999
-    REAL,    intent(in) :: FLD(NI,NJ) ! FACTEUR D'AMPLIFICATION DE L'ERREUR DE PREVISION SUR LA GRILLE
-    REAL,    intent(out) :: EMOD(N) ! FACTEUR D'AMPLIFICATION DE L'ERREUR DE PREVISION INTERPOLE AUX POINTS CIBLES
-    CHARACTER(len=1), intent(in) :: CGRTP ! DESCRIPTEUR DE LA GRILLE DU CHAMP A INTERPOLER
-
-    !
-    ! NOEMAJ(1,1,1,1)   (LATITUDE+90.) * 10000.
-    ! NOEMAJ(1,1,1,2)   LONGITUDE * 10000.
-    ! NOEMAJ(1,1,1,3)   FLAG FOR X AND Y (BITS 0,1,2,3)
-    !
-    ! NOEMAJ(1,1,2,1)   LNKN2
-    ! NOEMAJ(1,1,2,2)   LNKN1
-    ! NOEMAJ(1,1,2,3)   X COORD * 10. + 500000.
-    !
-    ! NOEMAJ(1,1,3,1)   LNKS2
-    ! NOEMAJ(1,1,3,2)   LNKS1
-    ! NOEMAJ(1,1,3,3)   Y COORD * 10. + 500000.
-    !
-    !  IN NEW WORD NOEMAJ(1,1,1,3), BIT PATTERN IS
-    !
-    !                 N. HEM.
-    !   BIT 0 <-  NOEMAJ(1,1,2) BIT 32
-    !   BIT 1 <-  NOEMAJ(1,1,2) BIT 33
-    !                 S. HEM.
-    !   BIT 2 <-  NOEMAJ(1,1,3) BIT 32
-    !   BIT 3 <-  NOEMAJ(1,1,3) BIT 33
-    !
-    !
-    ! NEW LAYOUT OF (BCOORD(3,5,N),N=1,NREP) (STATIONS)
-    !
-    ! BCOORD(1,1,1)   POSITION NUMBER
-    ! BCOORD(1,2,1)   (LATITUDE + 90.) * 10000.
-    ! BCOORD(1,3,1)   LONGITUDE * 10000.
-    ! BCOORD(1,4,1)   HOUR OF OBSERVATION
-    ! BCOORD(1,5,1)   ELEVATION (M)
-    !
-    ! BCOORD(2,1,1)   STARTING LEVEL
-    ! BCOORD(2,2,1)   -20<= LAT < 0
-    ! BCOORD(2,3,1)   LNKN1
-    ! BCOORD(2,4,1)   YN COORD * 10. + 500000.
-    ! BCOORD(2,5,1)   XN COORD * 10. + 500000.
-    !
-    ! BCOORD(3,1,1)   ENDING LEVEL
-    ! BCOORD(3,2,1)   0<= LAT =< 20
-    ! BCOORD(3,3,1)   LNKS1
-    ! BCOORD(3,4,1)   YS COORD * 10. + 500000.
-    ! BCOORD(3,5,1)   XS COORD * 10. + 500000.
-    !
-    !
-    !
-    ! NOEMIN(1,1,1)   NODE NUMBER
-    ! NOEMIN(1,2,1)   (LATITUDE+90.) * 10000.
-    ! NOEMIN(1,3,1)   LONGITUDE * 10000.
-    !
-    ! NOEMIN(2,1,1)   LNKN2
-    ! NOEMIN(2,2,1)   YN COORD * 10. + 500000.
-    ! NOEMIN(2,3,1)   XN COORD * 10. + 500000.
-    !
-    ! NOEMIN(3,1,1)   LNKS2
-    ! NOEMIN(3,2,1)   YS COORD * 10. + 500000.
-    ! NOEMIN(3,3,1)   XS COORD * 10. + 500000.
-    !
-
-    !Externals:
-    integer, external :: EZQKDEF,EZSETOPT,GDLLSVAL
-
-    !Locals:
-    INTEGER I,J,LAT,LON,IER,GDGEM,RDCDDIM
-    REAL, allocatable :: XLAT(:),XLON(:),TAR(:)
-    LOGICAL QMIN,QSTN
-
-    !_____ON DOIT GARDER L EQUIVALENT ENTIER DU TYPE DE GRILLE POUR
-    !     LES ROUTINES SCINT1 ET SCINT2 DANS RMNLIB. CES DEUX ROUTINES
-    !     NE SERONT PAS DISPONIBLES SUR UNIX.
-
-    QMIN = .FALSE.
-    QSTN = .FALSE.
-    IF (BMIN(1,1,1)   /= 99999) QMIN = .TRUE.
-    IF (BCOORD(1,1,1) /= 99999) QSTN = .TRUE.
-
-    IF (QMIN) THEN
-      IF (NI*NJ == N) THEN
-        WRITE(6,*)'INTERPOLATION DU FACTEUR FD EST NON REQUISE'
-        DO J=1,NJ
-          DO I=1,NI
-            EMOD(I+(J-1)*NI) = FLD(I,J)*FLD(I,J)
-          end DO
-        end DO
-      ELSE
-        RDCDDIM = (NI-1)*NJ
-        IF (CGRTP == 'B' .AND. RDCDDIM == N) THEN
-          DO J=1,NJ
-            DO I=1,NI-1
-              EMOD(I+(J-1)*(NI-1)) = FLD(I,J)*FLD(I,J)
-            end DO
-          end DO
-        ELSE
-          IF (N > 0) THEN
-            allocate(XLAT(N))
-            allocate(XLON(N))
-            allocate(TAR(N))
-          END IF
-          DO I=1, N
-            LAT   = BMIN(1,2,I)
-            LON   = BMIN(1,3,I)
-            XLAT(I)  = 0.0001 * LAT - 90.
-            XLON(I)  = LON * 0.0001
-          end DO
-
-          !_________DEFINE INPUT GRID
-          GDGEM = EZQKDEF(NI,NJ,CGRTP,IG1,IG2,IG3,IG4,IUFAC)
-          IER = EZSETOPT('INTERP_DEGREE','LINEAR')
-          IF (N > 0) THEN
-            IER = GDLLSVAL(GDGEM,TAR,FLD,XLAT,XLON,N)
-            DO I=1, N
-              EMOD(I) = TAR(I)*TAR(I)
-            end DO
-          END IF
-          IF (N > 0) THEN
-            deallocate(XLAT)
-            deallocate(XLON)
-            deallocate(TAR)
-          END IF
-        END IF
-      END IF
-    END IF
-
-    IF (QSTN) THEN
-      IF (N > 0) THEN
-        allocate(XLAT(N))
-        allocate(XLON(N))
-        allocate(TAR(N))
-      END IF
-      DO I=1, N
-        XLAT(I) = 0.01*real(BCOORD(1,2,I)/100 - 9000)
-        XLON(I) = 0.01*real(BCOORD(1,3,I)/100)
-      end DO
-
-      !_________DEFINE INPUT GRID
-      GDGEM = EZQKDEF(NI,NJ,CGRTP,IG1,IG2,IG3,IG4,IUFAC)
-      IER = EZSETOPT('INTERP_DEGREE','LINEAR')
-      IF (N > 0) THEN
-        IER = GDLLSVAL(GDGEM,TAR,FLD,XLAT,XLON,N)
-        DO I=1, N
-          EMOD(I) = TAR(I)*TAR(I)
-        end DO
-      END IF
-      IF (N > 0) THEN
-        deallocate(XLAT)
-        deallocate(XLON)
-        deallocate(TAR)
-      END IF
-    END IF
-
-  end subroutine intemod
-
-  !--------------------------------------------------------------------------
-  ! rsfcres (private)
-  !--------------------------------------------------------------------------
-  subroutine rsfcres(BRES,BCOORD,IUTRL,NUMREP,NREPTOT,QNOTRL, &
-                     ADATA,BFLAGS,OBSERR,DGRW,CITRES)
-    !
-    !:Purpose: FOR A SURFACE ANALYSIS (REGIONAL CASE)
-    !          COMPUTES RESIDUALS FOR ALL STATIONS AND ITEMS
-    !
-    !AUTHOR   - B. Brasnett  Oct. 2001 (Based on routine reside)
-    !
-    implicit none
-
-    !Arguments:
-    INTEGER, intent(in) :: IUTRL ! FILE UNIT NO. FOR THE TRIAL FIELD
-    integer, intent(in) :: NUMREP ! MAXIMUM NUMBER OF REPORTS PERMISSIBLE
-    integer, intent(in) :: NREPTOT !
-    INTEGER, intent(in) :: BCOORD(3,5,NREPTOT) ! VARIOUS INFO. ON STATIONS (LAT-LON-X-Y-LINK)
-    integer, intent(out) :: BRES(12,NUMREP) ! PACKED OBSERVATIONS (SEE PACDATA FOR DESCRIPTION)
-    real,    intent(out) :: ADATA(MAXLEV,sfcoa_ITEMS)
-    real,    intent(out) :: OBSERR(MAXLEV,sfcoa_ITEMS)
-    integer, intent(out) :: BFLAGS(2,MAXLEV)
-    LOGICAL, intent(out) :: QNOTRL !
-    real,    intent(in) :: DGRW ! ORIENTATION DE LA GRILLE MAJEURE PS
-    CHARACTER(len=4), intent(in) :: CITRES(sfcoa_ITEMS) ! NOM DES ITEMS A CONSIDER (CAR *2)
-
-    !Externals:
-    integer, external :: EZQKDEF,EZSETOPT,GDLLSVAL,GDLLWDVAL
-
-    !***********************************************************************
-    !
-    ! DESCRIPTION OF INTERNAL O.A. FLAG SYSTEM
-    !
-    !***********************************************************************
-    !
-    ! INTEGER VARIABLE   -    IDTYP
-    !
-    ! VALUE         MEANING
-    !
-    ! 0             NOTHING
-    ! 1             LAND RAWINSONDE
-    ! 2             SHIP RAWINSONDE
-    ! 3             LAND PIBAL
-    ! 4             SHIP PIBAL
-    ! 5             LAND SURFACE
-    ! 6             SHIP SURFACE
-    ! 7             SATELLITE VTPR
-    ! 8             SATELLITE WIND
-    ! 9             AIREP
-    ! 10            ANALYSIS BOGUS
-    ! 11            REPAIR BOGUS
-    ! 12            BUOY
-    ! 13            DRIFTING BUOY
-    ! 14            DROP SONDE
-    ! 15            SUPER AIREPS
-    ! 16            SUPER LAND SURFACE
-    ! 17            AMSR-E SST
-    ! 18            BATHY
-    ! 19            AMDARS/ACARS
-    ! 20            CONSTANT LEVEL BALLOONS
-    ! 21            ATSR - DAY
-    ! 22            ATSR - NIGHT
-    ! 23            MCSST - DAY
-    ! 24            MCSST - NIGHT
-    ! 25            TESAC
-    ! 26-63         FOR FUTURE USE
-    ! 63            BAD FLAG
-    !
-    !***********************************************************************
-
-    !Constants:
-    real, parameter :: XMISS = -1000000.
-    real, parameter :: XMISST = -4999.
-
-    !Locals:
-    INTEGER IDTYP,INITPT
-    INTEGER IT,LEV,L1,LL1,L2,LL2
-    REAL    DGTORD,THETA,UUTRL,VVTRL
-    INTEGER IER,IREC,IP2,IP3,LEVEL,DATYP,NBITS,NIX,NJX,NKX,IREC2
-    INTEGER IG1,IG2,IG3,IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3
-    INTEGER STIME,SVALID,NPAS,DIM,NI,NJ,NK,ISTN,GDGEM
-    CHARACTER(len=1) :: CGRTYP,CTYP
-    CHARACTER(len=4) :: CNOM
-    CHARACTER(len=12) :: CETIK
-    REAL, allocatable :: XLATT(:),XLONT(:),TAR(:),ZGEM(:),TAR2(:),ZGEM2(:)
-
-    IER = FSTOPI('MSGLVL',2,0)
-
-    IF (NREPTOT > 0) THEN
-      allocate(XLATT(NREPTOT))
-      allocate(XLONT(NREPTOT))
-      allocate(TAR(NREPTOT))
-      allocate(TAR2(NREPTOT))
-    END IF
-
-    !_____STORE COORDINATES OF TARGET POINTS IN VECTORS XLATT, XLONT
-    DO ISTN = 1,NREPTOT
-      XLATT(ISTN) = 0.01*real(BCOORD(1,2,ISTN)/100 - 9000)
-      XLONT(ISTN) = 0.01*real(BCOORD(1,3,ISTN)/100)
-    end DO
-
-    LEV = 1
-
-    !_____LOOP OVER ALL ITEMS  (PRESENTLY U,V,Z,T,HU)
-    !     PROCESS U AND V TOGETHER
-    QNOTRL = .FALSE.
-    DO IT=3,sfcoa_ITEMS
-      IF (CITRES(IT) /= 'YY') THEN
-        IREC = FSTINF(IUTRL,NI,NJ,NK,-1,' ',-1,-1,-1,' ',CITRES(IT))
-        IF (IREC < 0) THEN
-
-          !_______FILE EMPTY, ABORT
-          !
-          WRITE (6,610)CITRES(IT),IUTRL
-610       FORMAT('FIELD ',A4,' NOT FOUND ON UNIT NUMBER',I6)
-          QNOTRL = .TRUE.
-        ELSE
-          IER = FSTPRM(IREC,STIME,SVALID,NPAS,NIX,NJX,NKX,NBITS,DATYP, &
-                       LEVEL,IP2,IP3,CTYP,CNOM,CETIK,CGRTYP,IG1,IG2,   &
-                       IG3,IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
-          DIM = NIX*NJX
-          allocate(ZGEM(DIM))
-          IER = FSTLIR(ZGEM,IUTRL,NIX,NJX,NKX,-1,' ',-1,-1,-1,CTYP,CNOM)
-
-          !_________DEFINE INPUT GRID
-          GDGEM = EZQKDEF(NIX,NJX,CGRTYP,IG1,IG2,IG3,IG4,IUTRL)
-          IER = EZSETOPT('INTERP_DEGREE','LINEAR')
-          IF (NREPTOT > 0) THEN
-            IER = GDLLSVAL(GDGEM,TAR,ZGEM,XLATT,XLONT,NREPTOT)
-          END IF
-          DO ISTN = 1,NREPTOT
-            L1 = BCOORD(2,1,ISTN)
-            L2 = BCOORD(3,1,ISTN)
-            INITPT = BCOORD(1,1,ISTN)
-
-            LL1 = L1
-            LL2 = L2
-
-            !           1- L1=0 MEANS THAT OBSERVATION LEVEL IS BELOW
-            !              ASSIGNED LEVEL 'L2'. IN THIS CASE 'LL1=LL2=L2-1'
-            !
-            !           2- L2=0 MEANS THAT OBSERVATION LEVEL IS ABOVE
-            !              ASSIGNED LEVEL 'L1'. IN THIS CASE 'LL1=LL2=L1'
-            !
-            IF (LL1 == 0) THEN
-              LL1 = L2-1
-              LL2 = LL1
-            END IF
-            IF (LL2 == 0) THEN
-              LL2 = LL1
-            END IF
-
-            IF (LEV >= LL1 .AND. LEV <= LL2) THEN
-
-              !_____________UNPACK OBSERVATION
-              CALL UNPDATA(BRES(1,INITPT+LEV-LL1),ADATA,BFLAGS,OBSERR, &
-                           sfcoa_ITEMS,LEV,LEV,MAXLEV,NUMREP)
-
-              IDTYP = IBITS(BFLAGS(1,LEV),0,6)
-              IF ( IDTYP<1 .OR. IDTYP>MAXIDTP.OR.ADATA(LEV,IT)<XMISST) THEN
-                ADATA(LEV,IT)  = XMISS
-                OBSERR(LEV,IT) = 0.0
-              ELSE
-                ADATA(LEV,IT) = ADATA(LEV,IT) - TAR(ISTN)
-
-                !_______________FOR SST ANALYSIS, SET OBSERVATIONAL ERROR
-                IF (CITRES(ITEMT) == 'TM') THEN
-                  IF (IDTYP == 6) OBSERR(LEV,IT) = 0.64
-                  IF (IDTYP == 7) OBSERR(LEV,IT) = 6.0
-                  IF (IDTYP == 8) OBSERR(LEV,IT) = 0.8
-                  IF (IDTYP == 10) OBSERR(LEV,IT) = 1.0
-                  IF (IDTYP == 11) OBSERR(LEV,IT) = 1.0
-                  !                   TYPE 12 - BUOY
-                  IF (IDTYP == 12) OBSERR(LEV,IT) = 0.49
-                  !                   TYPE 13 - DRIFTER
-                  IF (IDTYP == 13) OBSERR(LEV,IT) = 0.36
-                  !                   TYPE 15 - WSAT
-                  IF (IDTYP == 15) OBSERR(LEV,IT) = 0.8
-                  !                   TYPE 17 - AMSR
-                  IF (IDTYP == 17) OBSERR(LEV,IT) = 0.8
-                  !                   TYPE 18 - BATHY
-                  IF (IDTYP == 18) OBSERR(LEV,IT) = 0.09
-                  !                   TYPE 20 - TRMM
-                  IF (IDTYP == 20) OBSERR(LEV,IT) = 1.21
-                  !                   TYPE 21 - ATSR - DAY
-                  IF (IDTYP == 21) OBSERR(LEV,IT) = 0.8
-                  !                   TYPE 22 - ATSR - NIGHT
-                  IF (IDTYP == 22) OBSERR(LEV,IT) = 0.16
-                  !                   TYPE 23 - MCSST - DAY
-                  IF (IDTYP == 23) OBSERR(LEV,IT) = 1.0
-                  !                   TYPE 24 - MCSST - NIGHT
-                  IF (IDTYP == 24) OBSERR(LEV,IT) = 0.64
-                END IF
-
-                !_______________FOR PRECIPITATION ANALYSIS, SET OBSERVATIONAL ERROR
-                IF(IT==ITEMH .AND. CITRES(ITEMH)=='PR') THEN
-                  !___________________SPECIFY THE OBSERVATIONAL ERROR VARIANCE
-                  OBSERR(LEV,IT) = 0.02
-                  !jfm
-                  !                    OBSERR(LEV,IT) = 0.60*0.60
-                  !jfm
-                END IF
-                IF (CITRES(IT) == 'PN') THEN
-                  IF(TAR(ISTN) < 1000.                           &
-                       .AND. ADATA(LEV,ITEMZ) < 0.0              &
-                       .AND. (IDTYP ==  5 .OR. IDTYP ==  6 .OR. &
-                       IDTYP == 12 .OR. IDTYP == 13))     &
-                       BFLAGS(1,LEV) = IBSET(BFLAGS(1,LEV),9)
-                END IF
-                IF (CITRES(ITEMZ) == 'PN' .OR. CITRES(ITEMT) == 'TS' .OR. &
-                     CITRES(ITEMT) == 'TT2M') THEN
-                  IF (IT == ITEMH) THEN
-                    IF (CITRES(ITEMH) == 'TD') THEN
-                      OBSERR(LEV,IT) = 4.0
-                    ELSE
-                      OBSERR(LEV,IT) = 4.50
-                    END IF
-                  END IF
-                END IF
-              END IF
-
-              !_____________PACK RESIDUALS AND ASSOCIATED OBSERVATION ERRORS
-              !             AND FLAGS
-              IF (CITRES(IT) == 'PN')   OBSERR(LEV,IT) = 0.5
-              IF (CITRES(IT) == 'UV')   OBSERR(LEV,IT) = 2.75
-              IF (CITRES(IT) == 'SD')   OBSERR(LEV,IT) = 6.0
-              IF (CITRES(IT) == 'DM')   OBSERR(LEV,IT) = 1.0
-              IF (CITRES(IT) == 'TS')   OBSERR(LEV,IT) = 2.25
-              IF (CITRES(IT) == 'TT2M') OBSERR(LEV,IT) = 2.25
-              IF (CITRES(IT) == 'HR')   OBSERR(LEV,IT) = 0.01
-
-              CALL PACDATA(BRES(1,INITPT+LEV-LL1),ADATA,BFLAGS,OBSERR,sfcoa_ITEMS,LEV,LEV,MAXLEV,NUMREP)
-            END IF
-          end DO
-          deallocate(ZGEM)
-        END IF
-      END IF
-
-      !_______NEXT ITEM
-    end DO
-
-    !_____now do winds if required
-    IF (CITRES(1) == 'UU') THEN
-      IREC = FSTINF(IUTRL,NI,NJ,NK,-1,' ',-1,-1,-1,' ','UU')
-      IREC2 = FSTINF(IUTRL,NI,NJ,NK,-1,' ',-1,-1,-1,' ','VV')
-      IF (IREC < 0 .OR. IREC2 < 0) THEN
-        !_______FILE EMPTY, ABORT
-        WRITE (6,620)IUTRL
-620     FORMAT('UU AND VV FIELDS NOT FOUND ON UNIT NUMBER',I6)
-        QNOTRL = .TRUE.
-      ELSE
-        DGTORD = ACOS(-1.)/180.
-        IER = FSTPRM(IREC,STIME,SVALID,NPAS,NIX,NJX,NKX,NBITS,DATYP, &
-                     LEVEL,IP2,IP3,CTYP,CNOM,CETIK,CGRTYP,IG1,IG2,   &
-                     IG3,IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
-        DIM = NIX*NJX
-        allocate(ZGEM(DIM))
-        allocate(ZGEM2(DIM))
-        IER = FSTLIR(ZGEM2,IUTRL,NIX,NJX,NKX,-1,' ',-1,-1,-1,CTYP,'VV')
-        IER = FSTLIR(ZGEM,IUTRL,NIX,NJX,NKX,-1,' ',-1,-1,-1,CTYP,'UU')
-        GDGEM = EZQKDEF(NIX,NJX,CGRTYP,IG1,IG2,IG3,IG4,IUTRL)
-        IER = EZSETOPT('INTERP_DEGREE','LINEAR')
-
-        !_________interpolate u and v components as a vector and convert
-        !         to meteorological speed and direction
-        ier = gdllwdval(gdgem,tar,tar2,zgem,zgem2,xlatt,xlont,nreptot)
-        DO ISTN = 1,NREPTOT
-          L1 = BCOORD(2,1,ISTN)
-          L2 = BCOORD(3,1,ISTN)
-          INITPT = BCOORD(1,1,ISTN)
-
-          LL1 = L1
-          LL2 = L2
-
-          !           1- L1=0 MEANS THAT OBSERVATION LEVEL IS BELOW
-          !              ASSIGNED LEVEL 'L2'. IN THIS CASE 'LL1=LL2=L2-1'
-          !
-          !           2- L2=0 MEANS THAT OBSERVATION LEVEL IS ABOVE
-          !              ASSIGNED LEVEL 'L1'. IN THIS CASE 'LL1=LL2=L1'
-          IF (LL1 == 0) THEN
-            LL1 = L2-1
-            LL2 = LL1
-          END IF
-          IF (LL2 == 0) THEN
-            LL2 = LL1
-          END IF
-
-          IF (LEV >= LL1 .AND. LEV <= LL2) THEN
-            !_______________UNPACK OBSERVATION
-            CALL UNPDATA(BRES(1,INITPT+LEV-LL1),ADATA,BFLAGS,OBSERR,sfcoa_ITEMS,LEV,LEV,MAXLEV,NUMREP)
-
-            IDTYP = IBITS(BFLAGS(1,LEV),0,6)
-            IF ( IDTYP<1 .OR. IDTYP>MAXIDTP.OR.ADATA(LEV,2)<XMISST) THEN
-              ADATA(LEV,2)  = XMISS
-              OBSERR(LEV,2) = 0.0
-              ADATA(LEV,1)  = XMISS
-              OBSERR(LEV,1) = 0.0
-            ELSE
-              IF (XLATT(ISTN) >= -0.0001) THEN
-                THETA=(DGRW + XLONT(ISTN) - TAR2(ISTN))*DGTORD
-              ELSE
-                THETA=(-DGRW+180. - XLONT(ISTN) - TAR2(ISTN))*DGTORD
-              END IF
-              UUTRL = TAR(ISTN)*COS(THETA)
-              VVTRL = TAR(ISTN)*SIN(THETA)
-              ADATA(LEV,2) = ADATA(LEV,2) - VVTRL
-              ADATA(LEV,1) = ADATA(LEV,1) - UUTRL
-              OBSERR(LEV,ITEMU) = 32.0
-              OBSERR(LEV,ITEMV) = 32.0
-              IF (IDTYP == 5) THEN
-                OBSERR(LEV,ITEMU) = 25.0
-                OBSERR(LEV,ITEMV) = 25.0
-              END IF
-            END IF
-
-            !_____________PACK RESIDUALS AND ASSOCIATED OBSERVATION ERRORS
-            !             AND FLAGS
-            CALL PACDATA(BRES(1,INITPT+LEV-LL1),ADATA,BFLAGS,OBSERR,sfcoa_ITEMS,LEV,LEV,MAXLEV,NUMREP)
-          END IF
-        end DO
-        deallocate(ZGEM)
-        deallocate(ZGEM2)
-      END IF
-    END IF
-
-    IF (NREPTOT > 0) THEN
-      deallocate(XLATT)
-      deallocate(XLONT)
-      deallocate(TAR)
-      deallocate(TAR2)
-    END IF
-
-    IER = FSTOPI('MSGLVL',6,0)
-
-  end subroutine rsfcres
+ end subroutine sfcdeco
+
+ !--------------------------------------------------------------------------
+ ! sesahu (private)
+ !--------------------------------------------------------------------------
+ function sesahu(ES,TX,PX,LNPS,MODP,SWTT,SWPH) result(HUS)
+   !
+   !:Purpose: PASSAGE DE ES A HU
+   !
+   !Author
+   !          N. Brunet  (Jan91)
+   !
+   !Revision 01 - N. Brunet (May 1994) - Improved iteration for tx=tv
+   !
+   !Object
+   !          to calculate specific humidity from dew point
+   !          depression, temperature and pressure.
+   implicit none
+
+   !Arguments:
+   real, intent(in) :: ES ! dew point depression in degrees Celsius
+   real, intent(in) :: TX ! temperature or virtual temperature in Kelvins
+   real, intent(in) :: PX ! see MODP
+   real, intent(in) :: LNPS ! see MODP
+   INTEGER, intent(in) :: MODP ! pressure mode(SI units only):
+   !     =0; pressure level in PX
+   !     =1; sigma level in PX and PS(surface pressure) in LNPS
+   !     =2; sigma level in PX and logarithm of sigma level in LNPS
+   !     =3; all points of pressure in LNPS(NI,*) in Pascals
+   !     =4; sigma level in PX and logarithm of sigma level in
+   !         LNPS (in millibars unless using SI units)
+   !     =5; logarithm of pressure level in PX(in millibars unless using SI units)
+   LOGICAL, intent(in) :: SWTT ! .TRUE. to pass TT for argument, .FALSE. to pass TV for argument
+   LOGICAL, intent(in) :: SWPH ! .TRUE. to consider water and ice phase, .FALSE. to consider water phase only
+
+   !Result:
+   real :: HUS
+
+   !Locals:
+   REAL E, TD, TP, PN
+   REAL TG, EPSIL
+   INTEGER ITER, NITER
+
+   !#include "modpr1.cdk90"
+   IF(MODP==0)THEN
+     PN = PX
+   ELSE IF(MODP==1)THEN
+     PN = PX * LNPS
+   ELSE IF(MODP==2)THEN
+     PN = EXP(PX + LNPS)
+   ELSE IF(MODP==3)THEN
+     PN = LNPS
+   ELSE IF(MODP==4)THEN
+     PN = EXP(PX + LNPS) * 100.
+   ELSE IF(MODP==5)THEN
+     PN = EXP(PX) * 100.
+   ELSE
+     call rti_abort('SESAHU: ***** MAUVAISE SPECIFICATION DE MODP ****  MODP = ' //str(MODP))
+   END IF
+
+   TP = TX
+   TD = TP - ES
+   IF(SWPH)THEN
+     E = FOEW(TD)
+   ELSE
+     E = FOEWA(TD)
+   END IF
+   HUS = FOQFE(E,PN)
+   TP = FOTTV(TX,HUS)
+
+   IF(SWTT)THEN
+     RETURN
+   END IF
+
+   NITER = 25
+   EPSIL = 0.001
+   TG = 0.5 * (TX + TP)
+
+   DO ITER=1,NITER
+     TD = TG - ES
+     IF(SWPH)THEN
+       E = FOEW(TD)
+     ELSE
+       E = FOEWA(TD)
+     END IF
+     HUS = FOQFE(E,PN)
+     TP = FOTTV(TX,HUS)
+
+     IF(ABS(TP-TG) < EPSIL)THEN
+       RETURN
+     END IF
+     ! TG = 0.5*(TP + TG)
+   end DO
+
+ end function sesahu
+
+ !--------------------------------------------------------------------------
+ ! shuahr (private)
+ !--------------------------------------------------------------------------
+ function shuahr(HU,TX,PX,LNPS,MODP,SWTT,SWPH) result(HR)
+   !
+   !:Purpose: to return relative humidity(fraction) calculated from
+   !          specific humidity, temperature and pressure
+   !
+   implicit none
+
+   !Arguments:
+   real, intent(in) :: HU   ! specific humidity in kg/kg
+   real, intent(in) :: TX   ! temperature or virtual temperature in Kelvins
+   real, intent(in) :: PX   ! see MODP
+   real, intent(in) :: LNPS ! see MODP
+   integer, intent(in) :: MODP ! pressure mode(SI units only):
+   !     =0; pressure level in PX
+   !     =1; sigma level in PX and PS(surface pressure) in LNPS
+   !     =2; sigma level in PX and logarithm of sigma level in LNPS
+   !     =3; all points of pressure in LNPS(NI,*) in Pascals
+   !     =4; sigma level in PX and logarithm of sigma level in
+   !         LNPS (in millibars unless using SI units)
+   !     =5; logarithm of pressure level in PX(in millibars unless using SI units)
+   logical, intent(in) :: SWTT ! .TRUE. to pass TT for argument, .FALSE. to pass TV for argument
+   logical, intent(in) :: SWPH ! .TRUE. to consider water and ice phase, .FALSE. to consider water phase only
+
+   !Results
+   real :: HR
+
+   !Locals:
+   real :: PN, TP
+
+   IF(MODP==0)THEN
+     PN = PX
+   ELSE IF(MODP==1)THEN
+     PN = PX * LNPS
+   ELSE IF(MODP==2)THEN
+     PN = EXP(PX + LNPS)
+   ELSE IF(MODP==3)THEN
+     PN = LNPS
+   ELSE IF(MODP==4)THEN
+     PN = EXP(PX + LNPS) * 100.
+   ELSE IF(MODP==5)THEN
+     PN = EXP(PX) * 100.
+   ELSE
+     call rti_abort('SHUAHR: ***** MAUVAISE SPECIFICATION DE MODP ****  MODP = ' //str(MODP))
+   END IF
+
+   IF(SWTT)THEN
+     TP = TX
+   ELSE
+     TP = FOTTV(TX,HU)
+   END IF
+   IF(SWPH)THEN
+     HR = FOHR(HU,TP,PN)
+   ELSE
+     HR = FOHRA(HU,TP,PN)
+   END IF
+
+ end function shuahr
+
+ !--------------------------------------------------------------------------
+ ! FOEW (private)
+ !--------------------------------------------------------------------------
+ function FOEW(TTT)
+   !
+   !:Purpose: FONCTION DE TENSION DE VAPEUR SATURANTE (TETENS) - EW OU EI SELON TT
+   !
+   !   DEFINITION DES FONCTIONS THERMODYNAMIQUES DE BASE
+   !   POUR LES CONSTANTES, UTILISER LE COMMON /CTESDYN/
+   !     NOTE: TOUTES LES FONCTIONS TRAVAILLENT AVEC LES UNITES S.I.
+   !           I.E. TTT EN DEG K, PRS EN PA, QQQ EN KG/KG
+   !          *** N. BRUNET - MAI 90 ***
+   !
+   implicit none
+
+   !Arguments:
+   real, intent(in) :: TTT
+
+   !Results
+   real :: FOEW
+
+   FOEW = 610.78*EXP( MIN(SIGN(17.269,TTT-TRPL),SIGN              &
+        (21.875,TTT-TRPL))*ABS(TTT-TRPL)/(TTT-35.86+MAX(0.,SIGN &
+        (28.2,TRPL-TTT))))
+
+ end function FOEW
+
+ !--------------------------------------------------------------------------
+ ! FOQFE (private)
+ !--------------------------------------------------------------------------
+ function FOQFE(EEE,PRS)
+   !
+   !:Purpose: FONCTION CALCULANT HUM SP (QQQ) DE TENS. VAP (EEE) ET PRES (PRS)
+   !
+   !   DEFINITION DES FONCTIONS THERMODYNAMIQUES DE BASE
+   !   POUR LES CONSTANTES, UTILISER LE COMMON /CTESDYN/
+   !     NOTE: TOUTES LES FONCTIONS TRAVAILLENT AVEC LES UNITES S.I.
+   !           I.E. TTT EN DEG K, PRS EN PA, QQQ EN KG/KG
+   !          *** N. BRUNET - MAI 90 ***
+   !
+   implicit none
+
+   !Arguments:
+   real, intent(in) :: EEE
+   real, intent(in) :: PRS
+
+   !Results
+   real :: FOQFE
+
+   FOQFE = EPS1*EEE / (PRS-EPS2*EEE)
+
+ end function FOQFE
+
+ !--------------------------------------------------------------------------
+ ! FOTTV (private)
+ !--------------------------------------------------------------------------
+ function FOTTV(TVI,QQQ)
+   !
+   !:Purpose: FONCTION CALCULANT TTT DE TEMP VIRT. (TVI) ET HUM SP (QQQ)
+   !
+   !   DEFINITION DES FONCTIONS THERMODYNAMIQUES DE BASE
+   !   POUR LES CONSTANTES, UTILISER LE COMMON /CTESDYN/
+   !     NOTE: TOUTES LES FONCTIONS TRAVAILLENT AVEC LES UNITES S.I.
+   !           I.E. TTT EN DEG K, PRS EN PA, QQQ EN KG/KG
+   !          *** N. BRUNET - MAI 90 ***
+   !
+   implicit none
+
+   !Arguments:
+   real, intent(in) :: TVI
+   real, intent(in) :: QQQ
+
+   !Results
+   real :: FOTTV
+
+   FOTTV = TVI / (1.0 + DELTA*QQQ)
+
+ end function FOTTV
+
+ !--------------------------------------------------------------------------
+ ! FOEWA (private)
+ !--------------------------------------------------------------------------
+ function FOEWA(TTT)
+   !
+   !:Purpose: LES 5 FONCTIONS SUIVANTES SONT VALIDES DANS LE CONTEXTE OU ON
+   !          NE DESIRE PAS TENIR COMPTE DE LA PHASE GLACE DANS LES CALCULS
+   !          DE SATURATION.
+   !          FONCTION DE VAPEUR SATURANTE (TETENS)
+   !
+   !   DEFINITION DES FONCTIONS THERMODYNAMIQUES DE BASE
+   !   POUR LES CONSTANTES, UTILISER LE COMMON /CTESDYN/
+   !     NOTE: TOUTES LES FONCTIONS TRAVAILLENT AVEC LES UNITES S.I.
+   !           I.E. TTT EN DEG K, PRS EN PA, QQQ EN KG/KG
+   !          *** N. BRUNET - MAI 90 ***
+   !
+   implicit none
+
+   !Arguments:
+   real, intent(in) :: TTT
+
+   !Results
+   real :: FOEWA
+
+   FOEWA = 610.78*EXP(17.269*(TTT-TRPL)/(TTT-35.86))
+
+ end function FOEWA
+
+ !--------------------------------------------------------------------------
+ ! FOHR (private)
+ !--------------------------------------------------------------------------
+ function FOHR(QQQ,TTT,PRS)
+   !
+   !:Purpose: FONCTION CALCULANT HUM REL DE HUM SP (QQQ), TEMP (TTT) ET PRES (PRS)
+   !           HR = E/ESAT
+   !
+   !   DEFINITION DES FONCTIONS THERMODYNAMIQUES DE BASE
+   !   POUR LES CONSTANTES, UTILISER LE COMMON /CTESDYN/
+   !     NOTE: TOUTES LES FONCTIONS TRAVAILLENT AVEC LES UNITES S.I.
+   !           I.E. TTT EN DEG K, PRS EN PA, QQQ EN KG/KG
+   !          *** N. BRUNET - MAI 90 ***
+   !
+   implicit none
+
+   !Arguments:
+   real, intent(in) :: QQQ
+   real, intent(in) :: TTT
+   real, intent(in) :: PRS
+
+   !Results
+   real :: FOHR
+
+   FOHR = FOEFQ(QQQ,PRS) / FOEW(TTT)
+
+ end function FOHR
+
+ !--------------------------------------------------------------------------
+ ! FOHRA (private)
+ !--------------------------------------------------------------------------
+ function FOHRA(QQQ,TTT,PRS)
+   !
+   !:Purpose: FONCTION CALCULANT L'HUMIDITE RELATIVE
+   !
+   !   DEFINITION DES FONCTIONS THERMODYNAMIQUES DE BASE
+   !   POUR LES CONSTANTES, UTILISER LE COMMON /CTESDYN/
+   !     NOTE: TOUTES LES FONCTIONS TRAVAILLENT AVEC LES UNITES S.I.
+   !           I.E. TTT EN DEG K, PRS EN PA, QQQ EN KG/KG
+   !          *** N. BRUNET - MAI 90 ***
+   !
+   implicit none
+
+   !Arguments:
+   real, intent(in) :: QQQ
+   real, intent(in) :: TTT
+   real, intent(in) :: PRS
+
+   !Results
+   real :: FOHRA
+
+   FOHRA = FOEFQ(QQQ,PRS)/FOEWA(TTT)
+
+ end function FOHRA
+
+ !--------------------------------------------------------------------------
+ ! FOEFQ (private)
+ !--------------------------------------------------------------------------
+ function FOEFQ(QQQ,PRS)
+   !
+   !:Purpose: FONCTION CALCULANT TENSION VAP (EEE) FN DE HUM SP (QQQ) ET PRS
+   !
+   implicit none
+
+   !Arguments:
+   real, intent(in) :: QQQ
+   real, intent(in) :: PRS
+
+   !Results
+   real :: FOEFQ
+
+   FOEFQ = (QQQ*PRS) / (EPS1 + EPS2*QQQ)
+
+ end function FOEFQ
+
+ !  !--------------------------------------------------------------------------
+ !  !  (private)
+ !  !--------------------------------------------------------------------------
+ !  function
+ !    !
+ !    !:Purpose:
+ !    !
+ !
+ !    implicit none
+ !
+ !    !Arguments:
+ !
+ !    !Results
+ !
+ !  end function
+
+ !--------------------------------------------------------------------------
+ ! pacstn (private)
+ !--------------------------------------------------------------------------
+ subroutine pacstn(BOBS,BCOORD,ADATA,BFLAGS,OBSERR,IPOSIT,NREPTOT,DLT,DLO, &
+      HR,LEV1,LEV2,LATTROP,ELEV,NUMREP)
+   !
+   !:Purpose:
+   !
+   !AUTEUR   - C. CHARETTE  RPN NOV 91
+   !
+   !REVISED: B. BRASNETT MAY 1997
+   !         STORE STATION ELEVATION IN BCOORD(1,5)
+   !
+   implicit none
+
+   !Arguments:
+   INTEGER, intent(in) :: HR ! HEURE D OBSERVATION DU RAPPORT
+   integer, intent(in) :: IPOSIT ! INDEX DU RAPPORT A COMPACTER
+   integer, intent(in) :: LATTROP ! SERT POUR DETERMINER LES MARQUEURS ASSOCIES AUX STATIONS DANS LA REGION TROPICALE.
+   integer, intent(in) :: LEV1 ! NUMERO DU NIVEAU INFERIEUR
+   integer, intent(in) :: LEV2 ! NUMERO DU NIVEAU SUPERIEUR
+   integer, intent(in) :: NREPTOT ! NUMRERO DU RAPPORT A COMPACTER
+   integer, intent(in) :: NUMREP ! MAXIMUM NUMBER OF REPORTS PERMISSIBLE
+   integer, intent(in) :: ELEV !
+   INTEGER, intent(out) :: BCOORD(3,5,NREPTOT) ! TABLEAU CONTENANT LES COORDONNEES COMPACTEES
+   integer, intent(out) :: BOBS(12,NUMREP) !TABLEAU CONTENANT LES DONNEES COMPACTEES
+   integer, intent(in) :: BFLAGS(2,MAXLEV) ! CHAMP D'INDICATEURS
+   REAL,    intent(in) :: ADATA(MAXLEV,sfcoa_ITEMS)
+   REAL,    intent(in) :: OBSERR(MAXLEV,sfcoa_ITEMS)
+   real,    intent(in) :: DLO ! LONGITUDE DU RAPPORT
+   real,    intent(in) :: DLT ! LATITUDE DU RAPPORT
+
+   !Locals:
+   INTEGER K0,K1
+   real :: longitude
+
+   BCOORD(1,1,NREPTOT) = IPOSIT
+
+   !_____COMPUTE  X,Y COORDINATE FROM LAT LON
+   !     CHECK VALUE OF LAT LON
+   IF (DLO < 0.) then
+     longitude = DLO+360.
+   else
+     longitude = DLO
+   end IF
+
+   K0 = NINT(10000. * (DLT+90.))
+   K1 = NINT(10000. * longitude)
+
+   BCOORD(1,2,NREPTOT) = K0
+   BCOORD(1,3,NREPTOT) = K1
+   BCOORD(1,4,NREPTOT) = HR
+   BCOORD(1,5,NREPTOT) = ELEV - 400
+   BCOORD(2,1,NREPTOT) = LEV1
+   BCOORD(3,1,NREPTOT) = LEV2
+
+   !_____METTRE L'INDICATEUR APPROPRIE POUR LES STATIONS
+   !     DANS LES TROPIQUES CET INDICATEUR VA SERVIR POUR TRANSFORMER
+   !     LES COMPOSANTES DANS STNGTHR.
+   !
+   !     METTRE UN INDICATEUR DANS BCOORD POUR LES STATIONS
+   !     SITUEE DANS LA ZONE TROPICALE. IL VA SERVIR DANS
+   !     'STNGTHR' POUR FAIRE LA ROTATION DES COMPOSANTES
+   !     DU VENT LORSQU'UNE STATION SERT DE VOISIN POUR
+   !     L'ANALYSE A UN POINT DANS L'HEM OPPOSEE.
+   !
+   BCOORD(2,2,NREPTOT) = 0
+   BCOORD(3,2,NREPTOT) = 0
+   IF(DLT>=-REAL(LATTROP) .AND. DLT<-0.0001) THEN
+     BCOORD(2,2,NREPTOT) = 1
+   ELSE IF(DLT>=-0.0001 .AND. DLT<=REAL(LATTROP)) THEN
+     BCOORD(3,2,NREPTOT) = 1
+   END IF
+
+   CALL PACDATA(BOBS(1,IPOSIT),ADATA,BFLAGS,OBSERR,sfcoa_ITEMS,LEV1,LEV2,MAXLEV,NUMREP)
+
+ end subroutine pacstn
+
+ !--------------------------------------------------------------------------
+ ! pacdata (private)
+ !--------------------------------------------------------------------------
+ subroutine pacdata(BOBS,ADATA,BFLAGS,OBSERR,ITEMS,LEV1,LEV2,MAXLEV,NUMREP)
+   !
+   !:Purpose:
+   !
+   !AUTEUR   - M. VALIN ET C. THIBEAULT  OCT 84
+   !
+   !REVISION 001 - C. THIBEAULT OCT. 86
+   !               CORRECTION D'UNE ERREUR DE TRONCATURE
+   !               LORS DE LA COMPACTION
+   !
+
+   implicit none
+
+   !Arguments:
+   integer, intent(in) :: ITEMS ! NOMBRE D'ITEMS
+   integer, intent(in) :: LEV1 ! PREMIER NIVEAU OBSERVE
+   integer, intent(in) :: LEV2 ! DERNIER NIVEAU OBSERVE
+   integer, intent(in) :: MAXLEV ! NOMBRE MAXIMUM DE NIVEAUX
+   integer, intent(in) :: NUMREP ! MAXIMUM NUMBER OF REPORTS PERMISSIBLE
+   integer, intent(in) :: BFLAGS(2,MAXLEV) ! CHAMP D'INDICATEURS
+   integer, intent(out) :: BOBS(12,NUMREP) ! CHAMP A COMPACTER/DE-COMPACTER
+   real,    intent(in) :: ADATA(MAXLEV,ITEMS) ! CHAMP DE DONNEES
+   real,    intent(in) :: OBSERR(MAXLEV,ITEMS) ! CHAMP D'ERREURS D'OBSERVATION (DANS LE CAS OFFLEV, HAUTEUR D'OBSERVATION EN MB)
+
+   ! Description of old 64-bit array
+   ! REPRESENTATION DES BITS DANS LES MOTS 1-4 DE BOBS
+   ! LA BIT 0 EST LA PREMIERE A DROITE DU MOT
+   !
+   ! MOT  1    0-19     Z * 100. + 500000              (DAM)
+   !          20-39     UERR * 100.
+   !          40-59     UOBS * 100. + 500000.          (NOEUDS)
+   !          60-63     0
+   !
+   ! MOT  2    0-19     ZERR * 100.
+   !          20-39     VERR * 100.
+   !          40-59     V OBS * 100 + 500000.          (NOEUDS)
+   !          60-63     0
+   !
+   ! MOT  3    0-19     TDERR * 100.
+   !          20-39     TERR * 100.
+   !          40-59     T OBS * 100. + 500000.         (CELSIUS)
+   !          60-63     0
+   !
+   ! MOT  4    0-11     GLOBAL FLAGS
+   !          12-18     UV FLAGS
+   !          19-25     Z FLAGS
+   !          26-32     T FLAGS
+   !          33-39     TD FLAGS
+   !          40-59     TD OBS * 100. + 500000.        (CELSIUS)
+   !          60-63     0
+   !MODIFIED
+   ! MOT  1   Z * 100. + 500000              (DAM)
+   ! MOT  2   UERR * 100.
+   ! MOT  3   UOBS * 100. + 500000.          (NOEUDS)
+   !
+   ! MOT  4   ZERR * 100.
+   ! MOT  5   VERR * 100.
+   ! MOT  6   V OBS * 100 + 500000.          (NOEUDS)
+   !
+   ! MOT  7   TDERR * 100.
+   ! MOT  8   TERR * 100.
+   ! MOT  9   T OBS * 100. + 500000.         (CELSIUS)
+   !
+   ! MOT 10   FIRST FLAG WORD
+   !            BITS    0-11     GLOBAL FLAGS
+   ! MOT 11   SECOND FLAG WORD
+   !            BITS    0-6      UV FLAGS
+   !                    7-13     Z FLAGS
+   !                   14-20     T FLAGS
+   !                   21-27     TD FLAGS
+   ! MOT 12   TD OBS * 100. + 500000.        (CELSIUS)
+   !
+   !
+   ! INDICATEURS GLOBAUX
+   !           0-5      IDTYP
+   !           6        SPARE
+   !           7        SPARE
+   !           8        SHPUNC
+   !           9        ASYMETRIC TEST
+   !           10,11    SPARE
+   !
+   ! INDICATEURS INDIVIDUELS (UV + 16, Z + 22, T + 28, TD + 34)
+   !
+   !           0        REJITM
+   !           1        VTERP
+   !           2        HREACC
+   !           3        VREACC
+   !           4        OMITED
+   !           5        OBBOG
+   !           6        VREJEC
+   !
+   !********************************************************
+   !
+   ! REPRESENTATION DES BITS DANS BFLAGS
+   ! LA BIT 0 EST LA PREMIERE A DROITE DU MOT
+   !
+   !           0-11     GLOBAL FLAGS
+   !          12-18     U
+   !          19-25     V
+   !          26-32     Z
+   !          33-39     T
+   !          40-46     TD
+   !          47-63     0
+   !
+   !---------------------------------------------------------
+   !
+
+   !Constants:
+   ! Correction par Andre Plante juillet 2015 pour floating invalid cause par NINT d'un reel trop grand
+   !    Le plus grand entier a 32 bits est 2**31 - 1 = 2147483647
+   !    On utilise donc 1.0E+09
+   real, parameter :: maxval = 1.0E+09
+
+   !Locals:
+   INTEGER L,LV1,LV2,IW1,IW2,IW3
+
+   !_____COMPACTER LES DONNEES
+
+   LV1 = LEV1
+   LV2 = LEV2
+   IF (LV1 == 0) LV1 = LEV2
+   IF (LV2 == 0) LV2 = LEV1
+   IF ((LEV2+LEV1) == 0) THEN
+     WRITE(6,*)'PACDATA - LEV1, LEV2 = 0.... IMPOSSIBLE '
+     RETURN
+   END IF
+   !
+   DO L=LV1,LV2
+     IW1 = NINT(MAX(0.,min(maxval, ADATA(L,ITEMZ) * 100. + 500000.)))
+     IW2 = NINT(MAX(0.,min(maxval, OBSERR(L,ITEMU) * 100.)))
+     IW3 = NINT(MAX(0.,min(maxval, ADATA(L,ITEMU) *100. + 500000.)))
+     BOBS(1,L-LV1+1) = IW1
+     BOBS(2,L-LV1+1) = IW2
+     BOBS(3,L-LV1+1) = IW3
+     !
+     IW1 = NINT(MAX(0.,min(maxval, OBSERR(L,ITEMZ) * 100.)))
+     IW2 = NINT(MAX(0.,min(maxval, OBSERR(L,ITEMV) * 100.)))
+     IW3 = NINT(MAX(0.,min(maxval, ADATA(L,ITEMV) * 100. + 500000.)))
+     BOBS(4,L-LV1+1) = IW1
+     BOBS(5,L-LV1+1) = IW2
+     BOBS(6,L-LV1+1) = IW3
+     !
+     IW1 = NINT(MAX(0.,min(maxval, OBSERR(L,ITEMH) * 100.)))
+     IW2 = NINT(MAX(0.,min(maxval, OBSERR(L,ITEMT) * 100.)))
+     IW3 = NINT(MAX(0.,min(maxval, ADATA(L,ITEMT) * 100. + 500000.)))
+     BOBS(7,L-LV1+1) = IW1
+     BOBS(8,L-LV1+1) = IW2
+     BOBS(9,L-LV1+1) = IW3
+     !
+     IW1 = BFLAGS(1,L)
+     IW2 = BFLAGS(2,L)
+     IW3 = NINT(MAX(0.,min(maxval, ADATA(L,ITEMH) * 100. + 500000.)))
+     BOBS(10,L-LV1+1) = IW1
+     BOBS(11,L-LV1+1) = IW2
+     BOBS(12,L-LV1+1) = IW3
+   end DO
+
+ end subroutine pacdata
+
+ !--------------------------------------------------------------------------
+ ! intemod (private)
+ !--------------------------------------------------------------------------
+ subroutine intemod(EMOD,N,FLD,NI,NJ,BMIN,BCOORD,  &
+      CGRTP,IG1,IG2,IG3,IG4,IUFAC)
+   !
+   !:Purpose:
+   !
+   !AUTEUR   - C. CHARETTE  C. THIBEAULT  FEV 90
+   !
+   !REVISION 001 - C. THIBEAULT  AVR 91
+   !               CONVERSION UNIX
+   !               CORRECTIONS DES BUG SUR BSLICE ET DE LA DECLARATION DE B
+   !REVISION 002 - R. HOGUE  MAI 92
+   !               CORRECTIONS CAS REGIONAL:
+   !                  - MODIF. DU TEST QUI VERIFIE SI INTERPOLATION EST
+   !                    NECESSAIRE
+   !                  - LA VARIABLE FLD EST DEFINIE REAL AU LIEU D'INTEGER
+   !                  - DANS LE CAS SANS INTERP. EMOD = FLD * FLD
+   use bitFlags_mod
+   implicit none
+
+   !Arguments:
+   INTEGER, intent(in) :: IG1 ! DESCRIPTEUR DE LA GRILLE DU CHAMP A INTERPOLER
+   integer, intent(in) :: IG2 ! DESCRIPTEUR DE LA GRILLE DU CHAMP A INTERPOLER
+   integer, intent(in) :: IG3 ! DESCRIPTEUR DE LA GRILLE DU CHAMP A INTERPOLER
+   integer, intent(in) :: IG4 ! DESCRIPTEUR DE LA GRILLE DU CHAMP A INTERPOLER
+   integer, intent(in) :: IUFAC ! FICHIER QUI SERT A L INTERPOLATION
+   integer, intent(in) :: N ! NOMBRE DE POINTS CIBLES
+   integer, intent(in) :: NI ! DIMENSION DE LA GRILLE
+   integer, intent(in) :: NJ ! DIMENSION DE LA GRILLE
+   INTEGER, intent(in) :: BCOORD(3,5,*) ! DESCRIPTEURS DES STATIONS (UTILISE QUAND L'APPEL PROVIENT DE OAFYL)
+   INTEGER, intent(in) :: BMIN(3,3,*) ! DESCRIPTEUR DE LA GRILLE MINEURE (UTILISE QUAND L'APPEL PROVIENT DE OAHOR) AUTREMENT BMIN(1,1) = 99999
+   REAL,    intent(in) :: FLD(NI,NJ) ! FACTEUR D'AMPLIFICATION DE L'ERREUR DE PREVISION SUR LA GRILLE
+   REAL,    intent(out) :: EMOD(N) ! FACTEUR D'AMPLIFICATION DE L'ERREUR DE PREVISION INTERPOLE AUX POINTS CIBLES
+   CHARACTER(len=1), intent(in) :: CGRTP ! DESCRIPTEUR DE LA GRILLE DU CHAMP A INTERPOLER
+
+   !
+   ! NOEMAJ(1,1,1,1)   (LATITUDE+90.) * 10000.
+   ! NOEMAJ(1,1,1,2)   LONGITUDE * 10000.
+   ! NOEMAJ(1,1,1,3)   FLAG FOR X AND Y (BITS 0,1,2,3)
+   !
+   ! NOEMAJ(1,1,2,1)   LNKN2
+   ! NOEMAJ(1,1,2,2)   LNKN1
+   ! NOEMAJ(1,1,2,3)   X COORD * 10. + 500000.
+   !
+   ! NOEMAJ(1,1,3,1)   LNKS2
+   ! NOEMAJ(1,1,3,2)   LNKS1
+   ! NOEMAJ(1,1,3,3)   Y COORD * 10. + 500000.
+   !
+   !  IN NEW WORD NOEMAJ(1,1,1,3), BIT PATTERN IS
+   !
+   !                 N. HEM.
+   !   BIT 0 <-  NOEMAJ(1,1,2) BIT 32
+   !   BIT 1 <-  NOEMAJ(1,1,2) BIT 33
+   !                 S. HEM.
+   !   BIT 2 <-  NOEMAJ(1,1,3) BIT 32
+   !   BIT 3 <-  NOEMAJ(1,1,3) BIT 33
+   !
+   !
+   ! NEW LAYOUT OF (BCOORD(3,5,N),N=1,NREP) (STATIONS)
+   !
+   ! BCOORD(1,1,1)   POSITION NUMBER
+   ! BCOORD(1,2,1)   (LATITUDE + 90.) * 10000.
+   ! BCOORD(1,3,1)   LONGITUDE * 10000.
+   ! BCOORD(1,4,1)   HOUR OF OBSERVATION
+   ! BCOORD(1,5,1)   ELEVATION (M)
+   !
+   ! BCOORD(2,1,1)   STARTING LEVEL
+   ! BCOORD(2,2,1)   -20<= LAT < 0
+   ! BCOORD(2,3,1)   LNKN1
+   ! BCOORD(2,4,1)   YN COORD * 10. + 500000.
+   ! BCOORD(2,5,1)   XN COORD * 10. + 500000.
+   !
+   ! BCOORD(3,1,1)   ENDING LEVEL
+   ! BCOORD(3,2,1)   0<= LAT =< 20
+   ! BCOORD(3,3,1)   LNKS1
+   ! BCOORD(3,4,1)   YS COORD * 10. + 500000.
+   ! BCOORD(3,5,1)   XS COORD * 10. + 500000.
+   !
+   !
+   !
+   ! NOEMIN(1,1,1)   NODE NUMBER
+   ! NOEMIN(1,2,1)   (LATITUDE+90.) * 10000.
+   ! NOEMIN(1,3,1)   LONGITUDE * 10000.
+   !
+   ! NOEMIN(2,1,1)   LNKN2
+   ! NOEMIN(2,2,1)   YN COORD * 10. + 500000.
+   ! NOEMIN(2,3,1)   XN COORD * 10. + 500000.
+   !
+   ! NOEMIN(3,1,1)   LNKS2
+   ! NOEMIN(3,2,1)   YS COORD * 10. + 500000.
+   ! NOEMIN(3,3,1)   XS COORD * 10. + 500000.
+   !
+
+   !Externals:
+   integer, external :: EZQKDEF,EZSETOPT,GDLLSVAL
+
+   !Locals:
+   INTEGER I,J,LAT,LON,IER,GDGEM,RDCDDIM
+   REAL, allocatable :: XLAT(:),XLON(:),TAR(:)
+   LOGICAL QMIN,QSTN
+
+   !_____ON DOIT GARDER L EQUIVALENT ENTIER DU TYPE DE GRILLE POUR
+   !     LES ROUTINES SCINT1 ET SCINT2 DANS RMNLIB. CES DEUX ROUTINES
+   !     NE SERONT PAS DISPONIBLES SUR UNIX.
+
+   QMIN = .FALSE.
+   QSTN = .FALSE.
+   IF (BMIN(1,1,1)   /= 99999) QMIN = .TRUE.
+   IF (BCOORD(1,1,1) /= 99999) QSTN = .TRUE.
+
+   IF (QMIN) THEN
+     IF (NI*NJ == N) THEN
+       WRITE(6,*)'INTERPOLATION DU FACTEUR FD EST NON REQUISE'
+       DO J=1,NJ
+         DO I=1,NI
+           EMOD(I+(J-1)*NI) = FLD(I,J)*FLD(I,J)
+         end DO
+       end DO
+     ELSE
+       RDCDDIM = (NI-1)*NJ
+       IF (CGRTP == 'B' .AND. RDCDDIM == N) THEN
+         DO J=1,NJ
+           DO I=1,NI-1
+             EMOD(I+(J-1)*(NI-1)) = FLD(I,J)*FLD(I,J)
+           end DO
+         end DO
+       ELSE
+         IF (N > 0) THEN
+           allocate(XLAT(N))
+           allocate(XLON(N))
+           allocate(TAR(N))
+         END IF
+         DO I=1, N
+           LAT   = BMIN(1,2,I)
+           LON   = BMIN(1,3,I)
+           XLAT(I)  = 0.0001 * LAT - 90.
+           XLON(I)  = LON * 0.0001
+         end DO
+
+         !_________DEFINE INPUT GRID
+         GDGEM = EZQKDEF(NI,NJ,CGRTP,IG1,IG2,IG3,IG4,IUFAC)
+         IER = EZSETOPT('INTERP_DEGREE','LINEAR')
+         IF (N > 0) THEN
+           IER = GDLLSVAL(GDGEM,TAR,FLD,XLAT,XLON,N)
+           DO I=1, N
+             EMOD(I) = TAR(I)*TAR(I)
+           end DO
+         END IF
+         IF (N > 0) THEN
+           deallocate(XLAT)
+           deallocate(XLON)
+           deallocate(TAR)
+         END IF
+       END IF
+     END IF
+   END IF
+
+   IF (QSTN) THEN
+     IF (N > 0) THEN
+       allocate(XLAT(N))
+       allocate(XLON(N))
+       allocate(TAR(N))
+     END IF
+     DO I=1, N
+       XLAT(I) = 0.01*real(BCOORD(1,2,I)/100 - 9000)
+       XLON(I) = 0.01*real(BCOORD(1,3,I)/100)
+     end DO
+
+     !_________DEFINE INPUT GRID
+     GDGEM = EZQKDEF(NI,NJ,CGRTP,IG1,IG2,IG3,IG4,IUFAC)
+     IER = EZSETOPT('INTERP_DEGREE','LINEAR')
+     IF (N > 0) THEN
+       IER = GDLLSVAL(GDGEM,TAR,FLD,XLAT,XLON,N)
+       DO I=1, N
+         EMOD(I) = TAR(I)*TAR(I)
+       end DO
+     END IF
+     IF (N > 0) THEN
+       deallocate(XLAT)
+       deallocate(XLON)
+       deallocate(TAR)
+     END IF
+   END IF
+
+ end subroutine intemod
+
+ !--------------------------------------------------------------------------
+ ! rsfcres (private)
+ !--------------------------------------------------------------------------
+ subroutine rsfcres(BRES,BCOORD,IUTRL,NUMREP,NREPTOT,QNOTRL, &
+      ADATA,BFLAGS,OBSERR,DGRW,CITRES)
+   !
+   !:Purpose: FOR A SURFACE ANALYSIS (REGIONAL CASE)
+   !          COMPUTES RESIDUALS FOR ALL STATIONS AND ITEMS
+   !
+   !AUTHOR   - B. Brasnett  Oct. 2001 (Based on routine reside)
+   !
+   implicit none
+
+   !Arguments:
+   INTEGER, intent(in) :: IUTRL ! FILE UNIT NO. FOR THE TRIAL FIELD
+   integer, intent(in) :: NUMREP ! MAXIMUM NUMBER OF REPORTS PERMISSIBLE
+   integer, intent(in) :: NREPTOT !
+   INTEGER, intent(in) :: BCOORD(3,5,NREPTOT) ! VARIOUS INFO. ON STATIONS (LAT-LON-X-Y-LINK)
+   integer, intent(out) :: BRES(12,NUMREP) ! PACKED OBSERVATIONS (SEE PACDATA FOR DESCRIPTION)
+   real,    intent(out) :: ADATA(MAXLEV,sfcoa_ITEMS)
+   real,    intent(out) :: OBSERR(MAXLEV,sfcoa_ITEMS)
+   integer, intent(out) :: BFLAGS(2,MAXLEV)
+   LOGICAL, intent(out) :: QNOTRL !
+   real,    intent(in) :: DGRW ! ORIENTATION DE LA GRILLE MAJEURE PS
+   CHARACTER(len=4), intent(in) :: CITRES(sfcoa_ITEMS) ! NOM DES ITEMS A CONSIDER (CAR *2)
+
+   !Externals:
+   integer, external :: EZQKDEF,EZSETOPT,GDLLSVAL,GDLLWDVAL
+
+   !***********************************************************************
+   !
+   ! DESCRIPTION OF INTERNAL O.A. FLAG SYSTEM
+   !
+   !***********************************************************************
+   !
+   ! INTEGER VARIABLE   -    IDTYP
+   !
+   ! VALUE         MEANING
+   !
+   ! 0             NOTHING
+   ! 1             LAND RAWINSONDE
+   ! 2             SHIP RAWINSONDE
+   ! 3             LAND PIBAL
+   ! 4             SHIP PIBAL
+   ! 5             LAND SURFACE
+   ! 6             SHIP SURFACE
+   ! 7             SATELLITE VTPR
+   ! 8             SATELLITE WIND
+   ! 9             AIREP
+   ! 10            ANALYSIS BOGUS
+   ! 11            REPAIR BOGUS
+   ! 12            BUOY
+   ! 13            DRIFTING BUOY
+   ! 14            DROP SONDE
+   ! 15            SUPER AIREPS
+   ! 16            SUPER LAND SURFACE
+   ! 17            AMSR-E SST
+   ! 18            BATHY
+   ! 19            AMDARS/ACARS
+   ! 20            CONSTANT LEVEL BALLOONS
+   ! 21            ATSR - DAY
+   ! 22            ATSR - NIGHT
+   ! 23            MCSST - DAY
+   ! 24            MCSST - NIGHT
+   ! 25            TESAC
+   ! 26-63         FOR FUTURE USE
+   ! 63            BAD FLAG
+   !
+   !***********************************************************************
+
+   !Constants:
+   real, parameter :: XMISS = -1000000.
+   real, parameter :: XMISST = -4999.
+
+   !Locals:
+   INTEGER IDTYP,INITPT
+   INTEGER IT,LEV,L1,LL1,L2,LL2
+   REAL    DGTORD,THETA,UUTRL,VVTRL
+   INTEGER IER,IREC,IP2,IP3,LEVEL,DATYP,NBITS,NIX,NJX,NKX,IREC2
+   INTEGER IG1,IG2,IG3,IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3
+   INTEGER STIME,SVALID,NPAS,DIM,NI,NJ,NK,ISTN,GDGEM
+   CHARACTER(len=1) :: CGRTYP,CTYP
+   CHARACTER(len=4) :: CNOM
+   CHARACTER(len=12) :: CETIK
+   REAL, allocatable :: XLATT(:),XLONT(:),TAR(:),ZGEM(:),TAR2(:),ZGEM2(:)
+
+   IER = FSTOPI('MSGLVL',2,0)
+
+   IF (NREPTOT > 0) THEN
+     allocate(XLATT(NREPTOT))
+     allocate(XLONT(NREPTOT))
+     allocate(TAR(NREPTOT))
+     allocate(TAR2(NREPTOT))
+   END IF
+
+   !_____STORE COORDINATES OF TARGET POINTS IN VECTORS XLATT, XLONT
+   DO ISTN = 1,NREPTOT
+     XLATT(ISTN) = 0.01*real(BCOORD(1,2,ISTN)/100 - 9000)
+     XLONT(ISTN) = 0.01*real(BCOORD(1,3,ISTN)/100)
+   end DO
+
+   LEV = 1
+
+   !_____LOOP OVER ALL ITEMS  (PRESENTLY U,V,Z,T,HU)
+   !     PROCESS U AND V TOGETHER
+   QNOTRL = .FALSE.
+   DO IT=3,sfcoa_ITEMS
+     IF (CITRES(IT) /= 'YY') THEN
+       IREC = FSTINF(IUTRL,NI,NJ,NK,-1,' ',-1,-1,-1,' ',CITRES(IT))
+       IF (IREC < 0) THEN
+
+         !_______FILE EMPTY, ABORT
+         !
+         WRITE (6,610)CITRES(IT),IUTRL
+610      FORMAT('FIELD ',A4,' NOT FOUND ON UNIT NUMBER',I6)
+         QNOTRL = .TRUE.
+       ELSE
+         IER = FSTPRM(IREC,STIME,SVALID,NPAS,NIX,NJX,NKX,NBITS,DATYP, &
+              LEVEL,IP2,IP3,CTYP,CNOM,CETIK,CGRTYP,IG1,IG2,   &
+              IG3,IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+         DIM = NIX*NJX
+         allocate(ZGEM(DIM))
+         IER = FSTLIR(ZGEM,IUTRL,NIX,NJX,NKX,-1,' ',-1,-1,-1,CTYP,CNOM)
+
+         !_________DEFINE INPUT GRID
+         GDGEM = EZQKDEF(NIX,NJX,CGRTYP,IG1,IG2,IG3,IG4,IUTRL)
+         IER = EZSETOPT('INTERP_DEGREE','LINEAR')
+         IF (NREPTOT > 0) THEN
+           IER = GDLLSVAL(GDGEM,TAR,ZGEM,XLATT,XLONT,NREPTOT)
+         END IF
+         DO ISTN = 1,NREPTOT
+           L1 = BCOORD(2,1,ISTN)
+           L2 = BCOORD(3,1,ISTN)
+           INITPT = BCOORD(1,1,ISTN)
+
+           LL1 = L1
+           LL2 = L2
+
+           !           1- L1=0 MEANS THAT OBSERVATION LEVEL IS BELOW
+           !              ASSIGNED LEVEL 'L2'. IN THIS CASE 'LL1=LL2=L2-1'
+           !
+           !           2- L2=0 MEANS THAT OBSERVATION LEVEL IS ABOVE
+           !              ASSIGNED LEVEL 'L1'. IN THIS CASE 'LL1=LL2=L1'
+           !
+           IF (LL1 == 0) THEN
+             LL1 = L2-1
+             LL2 = LL1
+           END IF
+           IF (LL2 == 0) THEN
+             LL2 = LL1
+           END IF
+
+           IF (LEV >= LL1 .AND. LEV <= LL2) THEN
+
+             !_____________UNPACK OBSERVATION
+             CALL UNPDATA(BRES(1,INITPT+LEV-LL1),ADATA,BFLAGS,OBSERR, &
+                  sfcoa_ITEMS,LEV,LEV,MAXLEV,NUMREP)
+
+             IDTYP = IBITS(BFLAGS(1,LEV),0,6)
+             IF ( IDTYP<1 .OR. IDTYP>MAXIDTP.OR.ADATA(LEV,IT)<XMISST) THEN
+               ADATA(LEV,IT)  = XMISS
+               OBSERR(LEV,IT) = 0.0
+             ELSE
+               ADATA(LEV,IT) = ADATA(LEV,IT) - TAR(ISTN)
+
+               !_______________FOR SST ANALYSIS, SET OBSERVATIONAL ERROR
+               IF (CITRES(ITEMT) == 'TM') THEN
+                 IF (IDTYP == 6) OBSERR(LEV,IT) = 0.64
+                 IF (IDTYP == 7) OBSERR(LEV,IT) = 6.0
+                 IF (IDTYP == 8) OBSERR(LEV,IT) = 0.8
+                 IF (IDTYP == 10) OBSERR(LEV,IT) = 1.0
+                 IF (IDTYP == 11) OBSERR(LEV,IT) = 1.0
+                 !                   TYPE 12 - BUOY
+                 IF (IDTYP == 12) OBSERR(LEV,IT) = 0.49
+                 !                   TYPE 13 - DRIFTER
+                 IF (IDTYP == 13) OBSERR(LEV,IT) = 0.36
+                 !                   TYPE 15 - WSAT
+                 IF (IDTYP == 15) OBSERR(LEV,IT) = 0.8
+                 !                   TYPE 17 - AMSR
+                 IF (IDTYP == 17) OBSERR(LEV,IT) = 0.8
+                 !                   TYPE 18 - BATHY
+                 IF (IDTYP == 18) OBSERR(LEV,IT) = 0.09
+                 !                   TYPE 20 - TRMM
+                 IF (IDTYP == 20) OBSERR(LEV,IT) = 1.21
+                 !                   TYPE 21 - ATSR - DAY
+                 IF (IDTYP == 21) OBSERR(LEV,IT) = 0.8
+                 !                   TYPE 22 - ATSR - NIGHT
+                 IF (IDTYP == 22) OBSERR(LEV,IT) = 0.16
+                 !                   TYPE 23 - MCSST - DAY
+                 IF (IDTYP == 23) OBSERR(LEV,IT) = 1.0
+                 !                   TYPE 24 - MCSST - NIGHT
+                 IF (IDTYP == 24) OBSERR(LEV,IT) = 0.64
+               END IF
+
+               !_______________FOR PRECIPITATION ANALYSIS, SET OBSERVATIONAL ERROR
+               IF(IT==ITEMH .AND. CITRES(ITEMH)=='PR') THEN
+                 !___________________SPECIFY THE OBSERVATIONAL ERROR VARIANCE
+                 OBSERR(LEV,IT) = 0.02
+                 !jfm
+                 !                    OBSERR(LEV,IT) = 0.60*0.60
+                 !jfm
+               END IF
+               IF (CITRES(IT) == 'PN') THEN
+                 IF(TAR(ISTN) < 1000.                           &
+                      .AND. ADATA(LEV,ITEMZ) < 0.0              &
+                      .AND. (IDTYP ==  5 .OR. IDTYP ==  6 .OR. &
+                      IDTYP == 12 .OR. IDTYP == 13))     &
+                      BFLAGS(1,LEV) = IBSET(BFLAGS(1,LEV),9)
+               END IF
+               IF (CITRES(ITEMZ) == 'PN' .OR. CITRES(ITEMT) == 'TS' .OR. &
+                    CITRES(ITEMT) == 'TT2M') THEN
+                 IF (IT == ITEMH) THEN
+                   IF (CITRES(ITEMH) == 'TD') THEN
+                     OBSERR(LEV,IT) = 4.0
+                   ELSE
+                     OBSERR(LEV,IT) = 4.50
+                   END IF
+                 END IF
+               END IF
+             END IF
+
+             !_____________PACK RESIDUALS AND ASSOCIATED OBSERVATION ERRORS
+             !             AND FLAGS
+             IF (CITRES(IT) == 'PN')   OBSERR(LEV,IT) = 0.5
+             IF (CITRES(IT) == 'UV')   OBSERR(LEV,IT) = 2.75
+             IF (CITRES(IT) == 'SD')   OBSERR(LEV,IT) = 6.0
+             IF (CITRES(IT) == 'DM')   OBSERR(LEV,IT) = 1.0
+             IF (CITRES(IT) == 'TS')   OBSERR(LEV,IT) = 2.25
+             IF (CITRES(IT) == 'TT2M') OBSERR(LEV,IT) = 2.25
+             IF (CITRES(IT) == 'HR')   OBSERR(LEV,IT) = 0.01
+
+             CALL PACDATA(BRES(1,INITPT+LEV-LL1),ADATA,BFLAGS,OBSERR,sfcoa_ITEMS,LEV,LEV,MAXLEV,NUMREP)
+           END IF
+         end DO
+         deallocate(ZGEM)
+       END IF
+     END IF
+
+     !_______NEXT ITEM
+   end DO
+
+   !_____now do winds if required
+   IF (CITRES(1) == 'UU') THEN
+     IREC = FSTINF(IUTRL,NI,NJ,NK,-1,' ',-1,-1,-1,' ','UU')
+     IREC2 = FSTINF(IUTRL,NI,NJ,NK,-1,' ',-1,-1,-1,' ','VV')
+     IF (IREC < 0 .OR. IREC2 < 0) THEN
+       !_______FILE EMPTY, ABORT
+       WRITE (6,620)IUTRL
+620    FORMAT('UU AND VV FIELDS NOT FOUND ON UNIT NUMBER',I6)
+       QNOTRL = .TRUE.
+     ELSE
+       DGTORD = ACOS(-1.)/180.
+       IER = FSTPRM(IREC,STIME,SVALID,NPAS,NIX,NJX,NKX,NBITS,DATYP, &
+            LEVEL,IP2,IP3,CTYP,CNOM,CETIK,CGRTYP,IG1,IG2,   &
+            IG3,IG4,SWA,LNG,DLTF,UBC,EXT1,EXT2,EXT3)
+       DIM = NIX*NJX
+       allocate(ZGEM(DIM))
+       allocate(ZGEM2(DIM))
+       IER = FSTLIR(ZGEM2,IUTRL,NIX,NJX,NKX,-1,' ',-1,-1,-1,CTYP,'VV')
+       IER = FSTLIR(ZGEM,IUTRL,NIX,NJX,NKX,-1,' ',-1,-1,-1,CTYP,'UU')
+       GDGEM = EZQKDEF(NIX,NJX,CGRTYP,IG1,IG2,IG3,IG4,IUTRL)
+       IER = EZSETOPT('INTERP_DEGREE','LINEAR')
+
+       !_________interpolate u and v components as a vector and convert
+       !         to meteorological speed and direction
+       ier = gdllwdval(gdgem,tar,tar2,zgem,zgem2,xlatt,xlont,nreptot)
+       DO ISTN = 1,NREPTOT
+         L1 = BCOORD(2,1,ISTN)
+         L2 = BCOORD(3,1,ISTN)
+         INITPT = BCOORD(1,1,ISTN)
+
+         LL1 = L1
+         LL2 = L2
+
+         !           1- L1=0 MEANS THAT OBSERVATION LEVEL IS BELOW
+         !              ASSIGNED LEVEL 'L2'. IN THIS CASE 'LL1=LL2=L2-1'
+         !
+         !           2- L2=0 MEANS THAT OBSERVATION LEVEL IS ABOVE
+         !              ASSIGNED LEVEL 'L1'. IN THIS CASE 'LL1=LL2=L1'
+         IF (LL1 == 0) THEN
+           LL1 = L2-1
+           LL2 = LL1
+         END IF
+         IF (LL2 == 0) THEN
+           LL2 = LL1
+         END IF
+
+         IF (LEV >= LL1 .AND. LEV <= LL2) THEN
+           !_______________UNPACK OBSERVATION
+           CALL UNPDATA(BRES(1,INITPT+LEV-LL1),ADATA,BFLAGS,OBSERR,sfcoa_ITEMS,LEV,LEV,MAXLEV,NUMREP)
+
+           IDTYP = IBITS(BFLAGS(1,LEV),0,6)
+           IF ( IDTYP<1 .OR. IDTYP>MAXIDTP.OR.ADATA(LEV,2)<XMISST) THEN
+             ADATA(LEV,2)  = XMISS
+             OBSERR(LEV,2) = 0.0
+             ADATA(LEV,1)  = XMISS
+             OBSERR(LEV,1) = 0.0
+           ELSE
+             IF (XLATT(ISTN) >= -0.0001) THEN
+               THETA=(DGRW + XLONT(ISTN) - TAR2(ISTN))*DGTORD
+             ELSE
+               THETA=(-DGRW+180. - XLONT(ISTN) - TAR2(ISTN))*DGTORD
+             END IF
+             UUTRL = TAR(ISTN)*COS(THETA)
+             VVTRL = TAR(ISTN)*SIN(THETA)
+             ADATA(LEV,2) = ADATA(LEV,2) - VVTRL
+             ADATA(LEV,1) = ADATA(LEV,1) - UUTRL
+             OBSERR(LEV,ITEMU) = 32.0
+             OBSERR(LEV,ITEMV) = 32.0
+             IF (IDTYP == 5) THEN
+               OBSERR(LEV,ITEMU) = 25.0
+               OBSERR(LEV,ITEMV) = 25.0
+             END IF
+           END IF
+
+           !_____________PACK RESIDUALS AND ASSOCIATED OBSERVATION ERRORS
+           !             AND FLAGS
+           CALL PACDATA(BRES(1,INITPT+LEV-LL1),ADATA,BFLAGS,OBSERR,sfcoa_ITEMS,LEV,LEV,MAXLEV,NUMREP)
+         END IF
+       end DO
+       deallocate(ZGEM)
+       deallocate(ZGEM2)
+     END IF
+   END IF
+
+   IF (NREPTOT > 0) THEN
+     deallocate(XLATT)
+     deallocate(XLONT)
+     deallocate(TAR)
+     deallocate(TAR2)
+   END IF
+
+   IER = FSTOPI('MSGLVL',6,0)
+
+ end subroutine rsfcres
 
   !--------------------------------------------------------------------------
   ! dosup (private)
@@ -15256,7 +15250,7 @@ contains
       END IF
     end DO
 
-   20 IDTYP = IDOA(INDEX)
+20  IDTYP = IDOA(INDEX)
 
     !_____BAD FLAG
     IF (IWRD==0 .OR. IDTYP<=0 .OR. INDEX==-1) IDTYP = 63
@@ -15499,17 +15493,17 @@ contains
     INTEGER, intent(out) :: BUFIN(LNMX) ! TABLEAU CONTENANT UN ENREGISTREMENT DE BURP
     integer, intent(in) :: IDLTLO(4,NREPTOT) ! STNID,LAT,LON DES STATIONS SUR LE FICHIER PIVOT
     CHARACTER(len=9), intent(in) :: CMOT3(NREPTOT) ! LISTE DES STNID DES STATIONS SUR LE FICHIER PIVOT
-!
-!ARGUMENTS-
-!    E/S  - BUFIN    - TABLEAU CONTENANT UN ENREGISTREMENT DE BURP
-!    E    - LNMX     - LONGUEUR DE BUFIN
-!    E    - CMOT3    - LISTE DES STNID DES STATIONS SUR LE FICHIER PIVOT
-!    E    - IDLTLO   - STNID,LAT,LON DES STATIONS SUR LE FICHIER PIVOT
-!    E    - ITEMP    - UNIT NUMBER OF SCRATCH FILE HOLDING BURP RECORDS
-!    E    - NREPTOT  - NOMBRE DE STATIONS DANS LE FICHIER PIVOT
-!    E    - IOUTDER  - NUMERO D UNITE DU FICHIER DERIVATE DE SORTIE
-!    E    - ISTAT    - INDICATEUR D ERREUR D EXECUTION
-!
+    !
+    !ARGUMENTS-
+    !    E/S  - BUFIN    - TABLEAU CONTENANT UN ENREGISTREMENT DE BURP
+    !    E    - LNMX     - LONGUEUR DE BUFIN
+    !    E    - CMOT3    - LISTE DES STNID DES STATIONS SUR LE FICHIER PIVOT
+    !    E    - IDLTLO   - STNID,LAT,LON DES STATIONS SUR LE FICHIER PIVOT
+    !    E    - ITEMP    - UNIT NUMBER OF SCRATCH FILE HOLDING BURP RECORDS
+    !    E    - NREPTOT  - NOMBRE DE STATIONS DANS LE FICHIER PIVOT
+    !    E    - IOUTDER  - NUMERO D UNITE DU FICHIER DERIVATE DE SORTIE
+    !    E    - ISTAT    - INDICATEUR D ERREUR D EXECUTION
+    !
     !MODULES
     !Externals:
     integer, external :: MRFGET,MRFLOC,MRFPUT
