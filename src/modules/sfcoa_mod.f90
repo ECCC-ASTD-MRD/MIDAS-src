@@ -577,48 +577,35 @@ contains
     QTD = .FALSE.
     QHR = .FALSE.
     QSSS = .FALSE.
-    IF (nomvar == 'PN') THEN
-      QPN = .TRUE.
-    ELSE
-      IF (nomvar == 'TM') THEN
-        QTM = .TRUE.
-      ELSE
-        IF (nomvar == 'SD') THEN
-          QSD = .TRUE.
-        ELSE
-          IF (nomvar == 'UV') THEN
-            QUV = .TRUE.
-          ELSE
-            IF (nomvar == 'PR') THEN
-              QPR = .TRUE.
-            ELSE
-              IF (nomvar == 'BIAS') THEN
-                QBIAS = .TRUE.
-              ELSE
-                IF (nomvar == 'HR') THEN
-                  QHR = .TRUE.
-                ELSE
-                  IF (nomvar == 'TD') THEN
-                    QTD = .TRUE.
-                  ELSE
-                    IF (nomvar == 'SSSA') THEN
-                      QSSS = .TRUE.
-                    ELSE
-                      IER = FSTFRM(IUCOV)
-                      IER = FSTFRM(IUOUT)
-                      IER = FCLOS(IUCOV)
-                      IER = FCLOS(IUOUT)
 
-                      call rti_abort('sfcoa_sfcsta: QAPPLIC' // trim(nomvar) // ' MUST BE UV, PN, TM, PR, BIAS, TD, SD, HR OR SSSA')
-                    END IF
-                  END IF
-                END IF
-              END IF
-            END IF
-          END IF
-        END IF
-      END IF
-    END IF
+    select case (nomvar)
+    case ('PN')
+      QPN = .TRUE.
+    case ('TM')
+      QTM = .TRUE.
+    case ('SD')
+      QSD = .TRUE.
+    case ('UV')
+      QUV = .TRUE.
+    case ('PR')
+      QPR = .TRUE.
+    case ('BIAS')
+      QBIAS = .TRUE.
+    case ('HR')
+      QHR = .TRUE.
+    case ('TD')
+      QTD = .TRUE.
+    case ('SSSA')
+      QSSS = .TRUE.
+    case default
+      IER = FSTFRM(IUCOV)
+      IER = FSTFRM(IUOUT)
+      IER = FCLOS(IUCOV)
+      IER = FCLOS(IUOUT)
+
+      call rti_abort('sfcoa_sfcsta: QAPPLIC' // trim(nomvar) // ' MUST BE UV, PN, TM, PR, BIAS, TD, SD, HR OR SSSA')
+    end select ! nomvar
+
     !
     !___VA CHERCHER LA LISTE DE NIVEAUX EN SE SERVANT DE 'K', 'LV'
     !
