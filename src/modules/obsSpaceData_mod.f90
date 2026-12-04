@@ -4332,6 +4332,7 @@ contains
       !
       ! :Purpose: re-construct observation data object by
       !          giving local Obs TAG.
+      !
       !      To retain in the observation object only those data that are
       !      pertinent to the present mpi processor, i.e. convert from mpiglobal
       !      to mpilocal.

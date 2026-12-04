@@ -982,6 +982,7 @@ contains
     !
     ! :Arguments: input:  (x, y):   longitude, latitude of the cell
     !                              center point,
+    !
     !                     np:      workspace,
     !            output: (xi, yi): longitude, latitude of the
     !                              intersection point.

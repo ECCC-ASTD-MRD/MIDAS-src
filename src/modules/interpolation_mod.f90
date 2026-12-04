@@ -1177,7 +1177,9 @@ contains
     !           based on target vertical descriptor vcode.
     !           * When target vertical coordinates are pressure (interpolating
     !             to GEM-P), log(P) is used;
+    !
     !           * When they are height (interpolating to GEM-H), height is used.
+    !
     !           Call to ``calcHeightAndPressure_mod`` will return required
     !           interpolation coordinates (log is then applied when required).
     !

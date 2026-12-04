@@ -55,6 +55,7 @@ program midas_extractBmatrixFor1Dvar
   !                      - get the corresponding column of the B matrix
   !
   !                   - write the resulting B matrix to file
+  !
   !           --
   !:Options: `List of namelist blocks <../namelists_in_each_program.html#extractbmatrixfor1dvar>`_
   !          that can affect the ``extractBmatrixFor1Dvar`` program.

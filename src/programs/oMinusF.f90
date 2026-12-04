@@ -88,6 +88,7 @@ program midas_oMinusF
   !          that can affect the ``oMinusF`` program.
   !
   !          * The use of ``oMinusF`` program is controlled by the namelist block
+  !
   !           ``&NAMOMF`` read by the ``oMinusF`` program.
   !
   !          * Some of the other relevant namelist blocks used to configure the

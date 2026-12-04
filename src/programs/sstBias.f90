@@ -73,6 +73,7 @@ program midas_sstBias
   !             - ``sstb_getGriddedBias`` compute bias estimation for each sensor,
   !                for day time or night time on a regular grid,
   !                and save the results into an output standard file.
+  !
   !           --
   !
   !:Options: `List of namelist blocks <../namelists_in_each_program.html#sstbias>`_

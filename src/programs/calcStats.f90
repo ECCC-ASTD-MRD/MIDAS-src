@@ -29,6 +29,7 @@ program midas_calcStats
   !                - Power spectra
   !                Note that the above options are not all available in both global and limited-area
   !                applications.
+  !
   !            ---
   !
   !            Vertical coordinates input for the atmospheric case (i.e., when !! is provided): When the ensemble

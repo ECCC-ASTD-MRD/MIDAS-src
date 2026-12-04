@@ -498,6 +498,7 @@ module obsOperatorsChem_mod
     !                           'LayerAvg'      'default'        Simple layer averaging (default)
     !                                           'genOper'        Weighted vertical layer averaging for increments;
     !                                                            For TL and adjoint only; See 'genOper*' parameters
+    !
     !                           ------------------------------------------------------------------------------------
     !
     !                           Notes:
@@ -3205,6 +3206,7 @@ module obsOperatorsChem_mod
     !     :incr_opt:       indicates if model_col is actually an increment
     !                      (optional, .false. by default). Needed for non-linear
     !                      transformations (i.e. for 'HU')
+    !
     !     :model_col       Array to be converted. Either trial or increment-related.
     !
     !:Comments:
@@ -3259,6 +3261,7 @@ module obsOperatorsChem_mod
     !                                             P=rho*Rd*T = [n*m_air*0.001 kg/g]*Rd*T
     !                                                        = n*[m_air*0.001*Rd]*T
     !                                                        = nRT
+    !
     ! Further changes required for generalization
     !
     !  1) Conversion for surface emissions not included as yet (if any is
