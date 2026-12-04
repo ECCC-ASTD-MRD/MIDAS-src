@@ -429,6 +429,9 @@ module sfcoa_mod
   real, parameter :: TRPL  = 0.273160000E+03
   real, parameter :: DELTA = 0.6077686814144
 
+  ! Size of 'OALABEL_struct' without its padding
+  integer, parameter :: oalabelSize = 94
+
   ! This is the content of 'oalabe2.cdk90' in the original code
   type OALABEL_struct
     SEQUENCE
@@ -468,10 +471,9 @@ module sfcoa_mod
     integer :: GRTMIN
     integer :: IG1MIN,IG2MIN,IG3MIN,IG4MIN
 
+    !! zeroed; completes the sector
+    integer :: null(NWSECT - oalabelSize) = 0
   end type OALABEL_struct
-
-  !Constants:
-  integer, parameter :: labelSize = 512
 
 contains
 
@@ -9076,7 +9078,7 @@ contains
 
    !Locals:
    type(OALABEL_struct) :: oalabel
-   integer :: IT, ETIKET(3), GRTMIN, label(labelSize)
+   integer :: IT, ETIKET(3), GRTMIN, label(NWSECT)
 
    !_____ECRIRE LE LABEL
 
@@ -17605,7 +17607,7 @@ contains
 
     !Locals:
     type(OALABEL_struct) :: oalabel
-    integer :: IT, ETIKET(3), GRTMIN, label(labelSize)
+    integer :: IT, ETIKET(3), GRTMIN, label(NWSECT)
 
     label(:) = 0
 
