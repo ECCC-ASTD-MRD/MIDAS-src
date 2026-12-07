@@ -86,7 +86,7 @@ contains
     real(8), allocatable :: ensPertSP(:,:,:)
     real(8), allocatable :: ensPertSPfiltered(:,:,:)
     real(8), allocatable :: ensPertGD(:,:,:)
-    real(4), pointer     :: ptr4d_r4(:,:,:,:)
+    real(4), pointer     :: ptr4d_r4(:,:,:,:), ptr4d2_r4(:,:,:,:)
     integer, allocatable :: nIndex_vec(:)
     integer :: totwvnb, totwvnbMax
     integer :: myLonBeg, myLonEnd, myLatBeg, myLatEnd
@@ -101,6 +101,8 @@ contains
     character(len=19)  :: kind
     logical :: writeResponseFunction
 
+    call rti_tmg_start(189,'scd_horizontal')
+    
     if ( mmpi_myid == 0 ) then
       write(*,*)
       write(*,*) 'Horizontal scale decomposition of ensemble'
@@ -358,24 +360,24 @@ contains
     !
     if (trim(decompositionMode) == 'Split') then
 
-      allocate(bandSum(myLonBeg:myLonEnd,myLatBeg:myLatEnd))
-      do stepIndex = 1, ens_getNumStep(ensembleStateVector(1))
-        !$OMP PARALLEL DO PRIVATE (memberIndex,levIndex,latIndex,lonIndex,horizWaveBandIndex,bandsum,ptr4d_r4)
-        do levIndex = 1, ens_getNumVarLev(ensembleStateVector(1))
-          do memberIndex = 1, nEns
+      allocate(bandSum(nEns,ens_getNumStep(ensembleStateVector(1))))
+      do levIndex = 1, ens_getNumVarLev(ensembleStateVector(1))
+        ptr4d_r4  => ens_getOneLev_r4(ensembleStateVector(1),levIndex) ! full scale
+        !$OMP PARALLEL DO PRIVATE (memberIndex,stepIndex,lonIndex,latIndex,horizWaveBandIndex,bandSum,ptr4d2_r4)
+        do latIndex = myLatBeg, myLatEnd
+          do lonIndex = myLonBeg, myLonEnd
             bandSum(:,:) = 0.d0
             do horizWaveBandIndex = 2, nHorizWaveBand
-              ptr4d_r4 => ens_getOneLev_r4(ensembleStateVector(horizWaveBandIndex),levIndex)
-              do latIndex = myLatBeg, myLatEnd
-                do lonIndex = myLonBeg, myLonEnd
-                  bandSum(lonIndex,latIndex) = bandSum(lonIndex,latIndex) + real(ptr4d_r4(memberIndex,stepIndex,lonIndex,latIndex),8)
+              ptr4d2_r4 => ens_getOneLev_r4(ensembleStateVector(horizWaveBandIndex),levIndex) ! other scale
+              do stepIndex = 1, ens_getNumStep(ensembleStateVector(1))
+                do memberIndex = 1, nEns
+                  bandSum(memberIndex,stepIndex) = bandSum(memberIndex,stepIndex) + real(ptr4d2_r4(memberIndex,stepIndex,lonIndex,latIndex),8)
                 end do
               end do
             end do
-            ptr4d_r4 => ens_getOneLev_r4(ensembleStateVector(1),levIndex)
-            do latIndex = myLatBeg, myLatEnd
-              do lonIndex = myLonBeg, myLonEnd
-                ptr4d_r4(memberIndex,stepIndex,lonIndex,latIndex) = real(real(ptr4d_r4(memberIndex,stepIndex,lonIndex,latIndex),8) - bandSum(lonIndex,latIndex), 4)
+            do stepIndex = 1, ens_getNumStep(ensembleStateVector(1))
+              do memberIndex = 1, nEns
+                ptr4d_r4(memberIndex,stepIndex,lonIndex,latIndex) = real(real(ptr4d_r4(memberIndex,stepIndex,lonIndex,latIndex),8) - bandSum(memberIndex,stepIndex),4)
               end do
             end do
           end do
@@ -386,6 +388,8 @@ contains
 
     end if
 
+    call rti_tmg_stop(189)
+    
   end subroutine scd_horizontal
 
   !--------------------------------------------------------------------------
@@ -397,7 +401,7 @@ contains
                           decompositionMode, decompositionType,              &
                           vertWaveBandIndexSelected_opt,                     &
                           writeResponseFunction_opt, writeTransformInfo_opt, &
-                          TGhandling_opt)
+                          TGhandling_opt, decompose3dPressure_opt)
     !
     ! :Purpose: Perform a vertical scale decomposition of an ensemble state vector
     !
@@ -438,7 +442,8 @@ contains
     logical, optional,          intent(in)    :: writeResponseFunction_opt ! Option to write the filter response functions to text files
     logical, optional,          intent(in)    :: writeTransformInfo_opt ! Option to write the eigenvectors to text files
     character(len=*), optional, intent(in)    :: TGhandling_opt ! Option related to the handling of the 2D field TG
-
+    logical, optional,          intent(in)    :: decompose3Dpressure_opt ! Decompose P_T/M if present
+    
     ! Locals:
     type(struct_gsv), allocatable :: gridStateVector_oneMember(:)
     type(struct_gsv) :: gridStateVector_ensScaling
@@ -449,7 +454,7 @@ contains
     real(8), pointer     :: ptr4d_r8(:,:,:,:)
     real(8), allocatable :: responseFunction(:,:)
     real(8), allocatable :: bandSum(:,:)
-    real(4), pointer     :: ptr4d_r4(:,:,:,:)
+    real(4), pointer     :: ptr4d_r4(:,:,:,:), ptr4d2_r4(:,:,:,:)
     character(len=4), pointer :: varNamesList(:)
     character(len=128) :: outfilename
     character(len=2)   :: wbnum
@@ -468,6 +473,7 @@ contains
     logical :: writeResponseFunction
     logical :: writeTransformInfo
     logical :: expanded2dfield
+    logical :: decompose3dPressure
     type(struct_vms), save :: vModes
     logical,          save :: firstTime = .true.
 
@@ -481,9 +487,13 @@ contains
       end do
     end if
 
+    call rti_tmg_start(190,'scd_vertical')
+    
     !
     !- 1.  Setup some variables
     !
+    call rti_tmg_start(191,'scd_vertical-setup')
+    
     if (present(vertWaveBandIndexSelected_opt)) then
       vertWaveBandIndexSelected = vertWaveBandIndexSelected_opt
     else
@@ -496,6 +506,12 @@ contains
       TGhandling='fullPertsInMediumScales'
     end if
 
+    if (present(decompose3Dpressure_opt)) then
+      decompose3Dpressure=decompose3Dpressure_opt
+    else
+      decompose3Dpressure=.false.
+    end if
+     
     if (trim(decompositionMode) == 'Split') then
       mTrunc = vertWaveBandPeaks(1)
       vertWaveBandIndexStart     = 2 ! Skip the shallowest scales
@@ -591,7 +607,7 @@ contains
       end if
       firstTime = .false.
     end if
-
+    
     !
     !- 3.  Vertical scale decomposition
     !
@@ -631,12 +647,27 @@ contains
       end if
     end if
 
+    call rti_tmg_stop(191) !  scd_vertical-setup
+    
+    call rti_tmg_start(192,'scd_vertical-scaleDecompLoop')
+    
     do memberIndex = 1, ens_getNumMembers(ensembleStateVector(1))
+
+      call rti_tmg_start(193,'scd_vertical-scaleDecompLoop-copyMember')
       call ens_copyMember(ensembleStateVector(1), gridStateVector_oneMember(1), memberIndex) ! extract all the vertical scales
-
+      call rti_tmg_stop(193)
+      
       do varIndex = 1, numVar
-
+       
         varNameForTransform = varNamesList(varIndex)
+
+        if ( (varNameForTransform == 'P_T' .or. varNameForTransform == 'P_M') .and. &
+             .not. decompose3dPressure) then
+          cycle
+        end if
+        
+        if (memberIndex == 1) write(*,*) 'JFC varname for transform', 1, varNameForTransform
+        
         expanded2dfield = .false.
         nullify(ptr4d_r8)
         if (vnl_varLevelFromVarName(trim(varNamesList(varIndex))).eq.'MM' .or. &
@@ -646,11 +677,15 @@ contains
           else
             nLev  = nLev_T
           end if
+          call rti_tmg_start(194,'scd_vertical-scaleDecompLoop-extract3d')
           call extract3d(gridStateVector_oneMember(1), gridState4d, nLev, &
                          trim(varNamesList(varIndex)))
+          call rti_tmg_stop(194)
           ptr4d_r8 => gridState4d
           if (isScalingNeeded(decompositionType,varNameForTransform)) then
+            call rti_tmg_start(195,'scd_vertical-scaleDecompLoop-scaling')
             call ensPertScaling(ptr4d_r8, gridStateVector_ensScaling, varNameForTransform, 'scale')
+            call rti_tmg_stop(195)
           end if
         else
           if (trim(varNamesList(varIndex)) == 'TG') then
@@ -675,9 +710,12 @@ contains
             write(*,*) 'varlevel = ', vnl_varLevelFromVarName(trim(varNamesList(varIndex)))
             call rti_abort('scd_vertical: variable not handle yet')
           end if
+          call rti_tmg_start(196,'scd_vertical-scaleDecompLoop-expand2dto3d')
+          if (memberIndex == 1) write(*,*) 'JFC before expand2dto3d', varNameForTransform
           call expand2dto3d(gridStateVector_oneMember(1), gridState4d, nLev, &
                             varNamesList(varIndex), varNameForTransform,     &
                             gridStateVector_ensScaling, decompositionType)
+          call rti_tmg_stop(196)
           expanded2dfield = .true.
           ptr4d_r8 => gridState4d
         end if
@@ -687,12 +725,14 @@ contains
         allocate(vertModesState4d(myLonBeg:myLonEnd,myLatBeg:myLatEnd,nMode,numStep))
 
         !- GridPoint space -> Vertical modes space
+        call rti_tmg_start(197,'scd_vertical-scaleDecompLoop-GridPointToVertModes')
         do stepIndex = 1, numStep ! Loop on ensemble time bin
           call vms_transform(vModes, vertModesState4d(:,:,:,stepIndex),         &
                              ptr4d_r8(:,:,:,stepIndex), 'GridPointToVertModes', &
                              myLonBeg, myLonEnd, myLatBeg, myLatEnd, nLev,      &
                              varNameForTransform, modeEnd_opt=mTrunc)
         end do
+        call rti_tmg_stop(197)
 
         !- Filtering
         if (allocated(vertModesState4dFiltered)) deallocate(vertModesState4dFiltered)
@@ -721,6 +761,7 @@ contains
 
           do stepIndex = 1, numStep ! Loop on ensemble time bin
 
+            call rti_tmg_start(198,'scd_vertical-scaleDecompLoop-filtering')
             !$OMP PARALLEL DO PRIVATE (modeIndex,latIndex,lonIndex)
             do modeIndex = modeBeg, modeEnd
               do latIndex = myLatBeg, myLatEnd
@@ -732,17 +773,22 @@ contains
               end do
             end do
             !$OMP END PARALLEL DO
-
+            call rti_tmg_stop(198)
+            
             !- Vertical modes space -> GridPoint space
+            call rti_tmg_start(199,'scd_vertical-scaleDecompLoop-VertModesToGridPoint')
             call vms_transform(vModes, vertModesState4dFiltered(:,:,:,stepIndex), &
                                ptr4d_r8(:,:,:,stepIndex), 'VertModesToGridPoint', &
                                myLonBeg, myLonEnd, myLatBeg, myLatEnd, nLev,      &
                                varNameForTransform, modeBeg_opt=modeBeg,          &
                                modeEnd_opt=modeEnd)
-
+            call rti_tmg_stop(199)
+            
           end do ! stepIndex
 
           if (expanded2dfield) then
+            call rti_tmg_start(196,'scd_vertical-scaleDecompLoop-expand2dto3d')
+            if (memberIndex == 1) write(*,*) 'JFC before extract2dFrom3d', varNameForTransform
             if (trim(decompositionMode) == 'Split') then
               call extract2dFrom3d(gridStateVector_oneMember(vertWaveBandIndex), ptr4d_r8, nLev, &
                                    varNamesList(varIndex), gridStateVector_ensScaling, decompositionType)
@@ -750,8 +796,11 @@ contains
               call extract2dFrom3d(gridStateVector_oneMember(1), ptr4d_r8, nLev, &
                                    varNamesList(varIndex), gridStateVector_ensScaling, decompositionType)
             end if
+            call rti_tmg_stop(196)
           else if (isScalingNeeded(decompositionType,varNameForTransform)) then
-              call ensPertScaling(ptr4d_r8, gridStateVector_ensScaling, varNameForTransform, 'unscale')
+            call rti_tmg_start(195,'scd_vertical-scaleDecompLoop-scaling')
+            call ensPertScaling(ptr4d_r8, gridStateVector_ensScaling, varNameForTransform, 'unscale')
+            call rti_tmg_stop(195)
           end if
 
         end do ! vertWaveBandIndex
@@ -763,6 +812,7 @@ contains
                                   vertWaveBandIndexLoopDirection, nVertWaveBand)
       end if
 
+      call rti_tmg_start(193,'scd_vertical-scaleDecompLoop-copyMember')
       if (trim(decompositionMode) == 'Split') then
         do vertWaveBandIndex = vertWaveBandIndexLoopStart, vertWaveBandIndexLoopEnd, vertWaveBandIndexLoopDirection
           call ens_insertMember(ensembleStateVector(vertWaveBandIndex),                  &
@@ -771,9 +821,12 @@ contains
       else ! Select
         call ens_insertMember(ensembleStateVector(1), gridStateVector_oneMember(1), memberIndex)
       end if
+      call rti_tmg_stop(193)
 
     end do ! memberIndex
 
+    call rti_tmg_stop(192) ! scd_vertical-scaleDecompLoop
+    
     deallocate(vertModesState4dFiltered)
     deallocate(vertModesState4d)
     if (trim(decompositionMode) == 'Split') then
@@ -791,36 +844,65 @@ contains
     !
     !- 3.  In split mode, isolate the shallowest scales in vertWaveBandIndex = 1 by difference in grid point space
     !
+    
     if (trim(decompositionMode) == 'Split') then
+      
+      call rti_tmg_start(200,'scd_vertical-smallScaleIsolation')
 
-      allocate(bandSum(myLonBeg:myLonEnd,myLatBeg:myLatEnd))
-      do stepIndex = 1, ens_getNumStep(ensembleStateVector(1))
-        !$OMP PARALLEL DO PRIVATE (memberIndex,levIndex,latIndex,lonIndex,vertWaveBandIndex,bandsum,ptr4d_r4)
+      if (nVertWaveBand == 2) then
+
         do levIndex = 1, ens_getNumVarLev(ensembleStateVector(1))
-          do memberIndex = 1, ens_getNumMembers(ensembleStateVector(1))
-            bandSum(:,:) = 0.d0
-            do vertWaveBandIndex = 2, nVertWaveBand
-              ptr4d_r4 => ens_getOneLev_r4(ensembleStateVector(vertWaveBandIndex),levIndex)
-              do latIndex = myLatBeg, myLatEnd
-                do lonIndex = myLonBeg, myLonEnd
-                  bandSum(lonIndex,latIndex) = bandSum(lonIndex,latIndex) + real(ptr4d_r4(memberIndex,stepIndex,lonIndex,latIndex),8)
+          ptr4d_r4  => ens_getOneLev_r4(ensembleStateVector(1),levIndex) ! full scale
+          ptr4d2_r4 => ens_getOneLev_r4(ensembleStateVector(2),levIndex) ! deep scale
+          !$OMP PARALLEL DO PRIVATE (memberIndex,stepIndex,lonIndex,latIndex)
+          do latIndex = myLatBeg, myLatEnd
+            do lonIndex = myLonBeg, myLonEnd
+              do stepIndex = 1, ens_getNumStep(ensembleStateVector(1))                
+                do memberIndex = 1, ens_getNumMembers(ensembleStateVector(1))
+                  ptr4d_r4(memberIndex,stepIndex,lonIndex,latIndex) = ptr4d_r4(memberIndex,stepIndex,lonIndex,latIndex) - ptr4d2_r4(memberIndex,stepIndex,lonIndex,latIndex)
                 end do
               end do
             end do
-            ptr4d_r4 => ens_getOneLev_r4(ensembleStateVector(1),levIndex)
-            do latIndex = myLatBeg, myLatEnd
-              do lonIndex = myLonBeg, myLonEnd
-                ptr4d_r4(memberIndex,stepIndex,lonIndex,latIndex) = real(real(ptr4d_r4(memberIndex,stepIndex,lonIndex,latIndex),8) - bandSum(lonIndex,latIndex),4)
+          end do
+          !$OMP END PARALLEL DO
+        end do
+        
+      else
+
+        allocate(bandSum(ens_getNumMembers(ensembleStateVector(1)),ens_getNumStep(ensembleStateVector(1))))
+        do levIndex = 1, ens_getNumVarLev(ensembleStateVector(1))
+          ptr4d_r4  => ens_getOneLev_r4(ensembleStateVector(1),levIndex) ! full scale
+          !$OMP PARALLEL DO PRIVATE (memberIndex,stepIndex,lonIndex,latIndex,vertWaveBandIndex,bandSum,ptr4d2_r4)
+          do latIndex = myLatBeg, myLatEnd
+            do lonIndex = myLonBeg, myLonEnd
+              bandSum(:,:) = 0.d0
+              do vertWaveBandIndex = 2, nVertWaveBand
+                ptr4d2_r4 => ens_getOneLev_r4(ensembleStateVector(vertWaveBandIndex),levIndex) ! other scale
+                do stepIndex = 1, ens_getNumStep(ensembleStateVector(1))
+                  do memberIndex = 1, ens_getNumMembers(ensembleStateVector(1))
+                    bandSum(memberIndex,stepIndex) = bandSum(memberIndex,stepIndex) + real(ptr4d2_r4(memberIndex,stepIndex,lonIndex,latIndex),8)
+                  end do
+                end do
+              end do
+              do stepIndex = 1, ens_getNumStep(ensembleStateVector(1))
+                do memberIndex = 1, ens_getNumMembers(ensembleStateVector(1))
+                  ptr4d_r4(memberIndex,stepIndex,lonIndex,latIndex) = real(real(ptr4d_r4(memberIndex,stepIndex,lonIndex,latIndex),8) - bandSum(memberIndex,stepIndex),4)
+                end do
               end do
             end do
           end do
+          !$OMP END PARALLEL DO
         end do
-        !$OMP END PARALLEL DO
-      end do
-      deallocate(bandSum)
+        deallocate(bandSum)
 
+      end if
+        
+      call rti_tmg_stop(200)
+      
     end if
 
+    call rti_tmg_stop(190) ! scd_vertical
+    
   end subroutine scd_vertical
 
   !--------------------------------------------------------------------------
