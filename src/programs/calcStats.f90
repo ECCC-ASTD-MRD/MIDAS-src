@@ -29,6 +29,7 @@ program midas_calcStats
   !                - Power spectra
   !                Note that the above options are not all available in both global and limited-area
   !                applications.
+  !
   !            ---
   !
   !            Vertical coordinates input for the atmospheric case (i.e., when !! is provided): When the ensemble
@@ -66,14 +67,13 @@ program midas_calcStats
   !               - The I/O and number crunching is performed within the global and limited-area modules
   !
   !
-  !======================== ============ ==============================================================
-  ! Module                   Namelist     Description of what is controlled
-  !======================== ============ ==============================================================
-  ! ``timeCoord_mod``        ``NAMTIME``  date of validity of the ensemble of background-error estimates
-  !                                       the background state and increment
-  ! ``calcstatslglb_mod``    ``mode-dependent``  Too many to be listed here
-  ! ``calcstatslam_mod``     ``mode-dependent``  Too many to be listed here
-  !======================== ============ ==============================================================
+  !=====================  ==================  ==================================================================================================
+  !Module                 Namelist            Description of what is controlled
+  !=====================  ==================  ==================================================================================================
+  !``timeCoord_mod``      ``NAMTIME``         date of validity of the ensemble of background-error estimates, the background state and increment
+  !``calcstatslglb_mod``  ``mode-dependent``  Too many to be listed here
+  !``calcstatslam_mod``   ``mode-dependent``  Too many to be listed here
+  !=====================  ==================  ==================================================================================================
   !
   use midasMpi_mod
   use version_mod

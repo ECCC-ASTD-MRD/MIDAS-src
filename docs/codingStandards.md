@@ -81,6 +81,13 @@ mind is provided [here](codingStd_top10.md).
   subroutine/function represents or does (also easier later to
   grep/search for these names as compared with a variable named i, for
   example).
+- Avoid lines that start with 7 or more `=` characters (and similarly
+  `>>>>>>>` or `<<<<<<<`), since such a line at column 0 collides with
+  the git merge conflict separator.  This does not apply to `=` inside a
+  `!` comment or a string literal, nor to the separator lines of reST
+  simple tables in docstrings, which must remain `=` for Sphinx to
+  render them (see #1234).  For decorative header and separator
+  comments, use `-` instead.
 
 ### Provided Functionalities to Use
 

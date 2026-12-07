@@ -848,6 +848,7 @@ contains
     !          Acceptable conditions are:
     !            - both over ocean (landQualifierIndice=1; mg<0.01), new threshold 0.20, jh dec 2000,
     !            - both over land  (landQualifierIndice=0; mg>0.80), new threshold 0.50, jh dec 2000.
+    !
     !          All other conditions are unacceptable.
     !
     implicit none
@@ -1697,6 +1698,7 @@ contains
     !            - = 0 blacklisted,
     !            - = 1 assmilate,
     !            - = 2 assimilate over open water only
+    !
     !          We set QC flag bits 7 and 9 ON for channels with oer_tovutil=2
     !          over land or sea-ice.
     !
@@ -1879,7 +1881,7 @@ contains
     !            - 13) scattering index reject,
     !            - 14) radiance residual rogue check failure,
     !            - 15) channel reject (channel selection).
-    !            - **) set terrain type to sea ice given certain conditions
+    !            - 16) set terrain type to sea ice given certain conditions
     !
     implicit none
 
@@ -2090,7 +2092,7 @@ contains
     !            - 13) scattering index reject,
     !            - 14) radiance residual rogue check failure,
     !            - 15) channel reject (channel selection).
-    !            - **) set terrain type to sea ice given certain conditions
+    !            - 16) set terrain type to sea ice given certain conditions
     !
     implicit none
 
@@ -2485,6 +2487,7 @@ contains
     !            1) l'indicateur terre/mer indique l'ocean (landQualifierIndice=1),
     !            2) le "terrain type" est manquant (terrainTypeIndice=-1),
     !            3) le modele indique de la glace (gl >= 0.01),
+    !
     !          on specifie "sea ice" pour le "terrain type" (terrainTypeIndice=0).
     !
     implicit none
@@ -4037,6 +4040,7 @@ contains
     !            - MX est la topographie filtree avec unites en m2/s2  (geopotential topography).
     !            - Glace de Mer (GL)
     !            - Masque Terre-Mer (MG)
+    !
     !          Then Interpolate Those variables to observation location
     !
     implicit none

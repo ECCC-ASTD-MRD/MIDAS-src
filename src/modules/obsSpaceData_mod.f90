@@ -4332,6 +4332,7 @@ contains
       !
       ! :Purpose: re-construct observation data object by
       !          giving local Obs TAG.
+      !
       !      To retain in the observation object only those data that are
       !      pertinent to the present mpi processor, i.e. convert from mpiglobal
       !      to mpilocal.
@@ -4357,7 +4358,7 @@ contains
       integer :: column_index
 
       !!---------------------------------------------------------------
-      WRITE(*,*) '============= Enter obs_reduceToMpiLocal =============='
+      WRITE(*,*) '------------- Enter obs_reduceToMpiLocal --------------'
 
       if(obsdat%mpi_local)then
          call obs_abort('OBS_REDUCETOMPILOCAL() has been called, but the ' &
@@ -4548,7 +4549,7 @@ contains
 
       obsdat%mpi_local = .true.
 
-      write(*,*) '============= Leave obs_reduceToMpiLocal =============='
+      write(*,*) '------------- Leave obs_reduceToMpiLocal --------------'
 
       return
    end subroutine obs_reduceToMpiLocal
@@ -4573,7 +4574,7 @@ contains
       integer :: bodyIndex, headerIndex, active_index, column_index
       integer :: idataend, idata
 
-      write(*,*) '============= Enter obs_squeeze =============='
+      write(*,*) '------------- Enter obs_squeeze --------------'
 
       if(obsdat%numHeader_max == obsdat%numHeader .and. &
          obsdat%numBody_max == obsdat%numBody)then
@@ -4703,7 +4704,7 @@ contains
          deallocate(intBodies_tmp)
       endif BODY
 
-      write(*,*) '============= Leave obs_squeeze =============='
+      write(*,*) '------------- Leave obs_squeeze --------------'
 
    end subroutine obs_squeeze
 
@@ -4739,7 +4740,7 @@ contains
       logical :: needToRedistribute, needToRedistribute_mpiglobal
 
       call msg_memUsage('obs_MpiRedistribute')
-      write(*,*) '============= Enter obs_MpiRedistribute =============='
+      write(*,*) '------------- Enter obs_MpiRedistribute --------------'
       write(*,*) 'redistribute data according to mpi task ID stored in column :', &
                  ocn_ColumnNameList_IH(target_ip_index)
 
@@ -5147,7 +5148,7 @@ contains
       call obs_copy(obsdat_tmp,obsdat_inout)
       call obs_finalize(obsdat_tmp)
 
-      write(*,*) '============= Leave obs_MpiRedistribute =============='
+      write(*,*) '------------- Leave obs_MpiRedistribute --------------'
       call msg_memUsage('obs_MpiRedistribute')
 
       return

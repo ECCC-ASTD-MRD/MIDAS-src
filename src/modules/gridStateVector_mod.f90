@@ -1267,7 +1267,7 @@ module gridStateVector_mod
       numCalls = numCalls + 1
       if (mmpi_myid == 0 .and. (numCalls <= 5)) then
         call msg('gsv_checkMpiDistribution', &
-            new_line('')//'=============================================================' &
+            new_line('')//'-------------------------------------------------------------' &
           //new_line('')//'WARNING: bad choice of mpi topology!' &
           //new_line('')//'   mpi x, y dimensions = '//str(mmpi_npex)//', '//str(mmpi_npey) &
           //new_line('')//'   min(lonPerPE) = '//str(minval(statevector%allLonPerPE)) &
@@ -1310,7 +1310,7 @@ module gridStateVector_mod
           end do
         end if
 
-        call msg('gsv_checkMpiDistribution', new_line('')//'=============================================================', mpiAll_opt=.false.)
+        call msg('gsv_checkMpiDistribution', new_line('')//'-------------------------------------------------------------', mpiAll_opt=.false.)
       else
         ! After 5 calls, just give a short message
         call msg('gsv_checkMpiDistribution','WARNING: bad choice of mpi topology!', mpiAll_opt=.false.)

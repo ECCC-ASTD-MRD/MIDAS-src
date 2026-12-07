@@ -2313,6 +2313,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
       !
       ! :Purpose: Compute simulated ocean temperature/salinity observations (Hdx)
       !           from profiled model increments.
+      !
       ! Handles:
       !     (1) Diurnal surface temperature: model level 1
       !     (2) Foundation SST             : model level 2
@@ -3156,6 +3157,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
       !
       ! :Purpose: Adjoint of the observation operator for ocean temperature/salinity data.
       !           It distributes residuals (from OBS_WORK) back to model increments.
+      !
       ! Handles:
       !    (1) Diurnal surface temperature     : model level 1
       !    (2) Foundation SST                  : model level 2

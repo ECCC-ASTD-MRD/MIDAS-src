@@ -2996,8 +2996,8 @@ contains
         levIndex = numLev
         presBottom = presInterp(stationIndex,levIndex)
         write (*,*) ' '
-        write (*,'(a40,I8,a40)') '      ==================== Station no. ', &
-             stationIndex,' =============================='
+        write (*,'(a40,I8,a40)') '      -------------------- Station no. ', &
+             stationIndex,' ------------------------------'
         write (*,*) ' '
         write (*,'(a80,f10.2,i10)') 'lowest model layer-------------> ',presBottom,levIndex
         do while(obsValues(varIndexPres,obsLevOffset(stationIndex)+1) < presBottom)
@@ -5075,10 +5075,10 @@ contains
     end do
     write(*,'(a50,i10)')' Total number of rejects = ', sum(rejectCountMpi)
     write(*,*)
-    write(*,'(a50,i10)') '====nb AIREP = ', aiTypeCountMpi(1)
-    write(*,'(a50,i10)') '====nb AMDAR = ', aiTypeCountMpi(2)
-    write(*,'(a50,i10)') '====nb ACARS = ', aiTypeCountMpi(3)
-    write(*,'(a50,i10)') '====nb ADS = ',   aiTypeCountMpi(4)
+    write(*,'(a50,i10)') '----nb AIREP = ', aiTypeCountMpi(1)
+    write(*,'(a50,i10)') '----nb AMDAR = ', aiTypeCountMpi(2)
+    write(*,'(a50,i10)') '----nb ACARS = ', aiTypeCountMpi(3)
+    write(*,'(a50,i10)') '----nb ADS = ',   aiTypeCountMpi(4)
     write(*,*)
 
     allocate(handlesGrid(numLat,numLon,numLev))

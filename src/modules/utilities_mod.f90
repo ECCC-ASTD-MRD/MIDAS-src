@@ -188,9 +188,9 @@ contains
       ! print to the listing
       if (myid == 0) then
         write(*,*)
-        write(*,*) '============BEGIN CONTENTS OF FLNML================'
+        write(*,*) '------------BEGIN CONTENTS OF FLNML----------------'
         write(*,'(A)') utl_flnml
-        write(*,*) '============END   CONTENTS OF FLNML================'
+        write(*,*) '------------END   CONTENTS OF FLNML----------------'
       end if
 
       ! Check for and remove comments
@@ -231,9 +231,9 @@ contains
       ! print to the listing
       if (myid == 0) then
         write(*,*)
-        write(*,*) '============BEGIN CONTENTS OF FLNML_STATIC================'
+        write(*,*) '------------BEGIN CONTENTS OF FLNML_STATIC----------------'
         write(*,'(A)') utl_flnml_static
-        write(*,*) '============END   CONTENTS OF FLNML_STATIC================'
+        write(*,*) '------------END   CONTENTS OF FLNML_STATIC----------------'
       end if
 
       ! Check for and remove comments
@@ -2808,7 +2808,7 @@ contains
     ! Arguments:
     real(4), intent(in)           :: firstValue     ! First  real(4) value to compare with the second value
     real(4), intent(in)           :: secondValue    ! Second real(4) value to compare with the first value
-    real(4), intent(in), optional :: rTolerance_opt ! Relative tolerance, default to `100 * epsilon(firstValue)
+    real(4), intent(in), optional :: rTolerance_opt ! Relative tolerance, default to ``100 * epsilon(firstValue)``
     real(4), intent(in), optional :: aTolerance_opt ! Absolute tolerance, defaults to `epsilon(firstValue)`
     ! Result:
     logical :: areTheyEqual
@@ -2845,7 +2845,7 @@ contains
     ! Arguments:
     real(8), intent(in)           :: firstValue     ! First  real(8) value to compare with the second value
     real(8), intent(in)           :: secondValue    ! Second real(8) value to compare with the first value
-    real(8), intent(in), optional :: rTolerance_opt ! Relative tolerance, default to `100 * epsilon(firstValue)
+    real(8), intent(in), optional :: rTolerance_opt ! Relative tolerance, default to ``100 * epsilon(firstValue)``
     real(8), intent(in), optional :: aTolerance_opt ! Absolute tolerance, defaults to `epsilon(firstValue)`
     ! Result:
     logical :: areTheyEqual
@@ -2883,7 +2883,7 @@ contains
     ! Arguments:
     real(4), intent(in)           :: firstArray(:)  ! First  array of real(4) values to compare with the second value
     real(4), intent(in)           :: secondArray(:) ! Second array of real(4) values to compare with the first value
-    real(4), intent(in), optional :: rTolerance_opt ! Relative tolerance, default to `100 * epsilon(firstValue)
+    real(4), intent(in), optional :: rTolerance_opt ! Relative tolerance, default to ``100 * epsilon(firstValue)``
     real(4), intent(in), optional :: aTolerance_opt ! Absolute tolerance, defaults to `epsilon(firstValue)`
     ! Result:
     logical :: areTheyEqual(size(firstArray)) ! Array of logical values
@@ -2926,7 +2926,7 @@ contains
     ! Arguments:
     real(8), intent(in)           :: firstArray(:)  ! First  array of real(8) values to compare with the second value
     real(8), intent(in)           :: secondArray(:) ! Second array of real(8) values to compare with the first value
-    real(8), intent(in), optional :: rTolerance_opt ! Relative tolerance, default to `100 * epsilon(firstValue)
+    real(8), intent(in), optional :: rTolerance_opt ! Relative tolerance, default to ``100 * epsilon(firstValue)``
     real(8), intent(in), optional :: aTolerance_opt ! Absolute tolerance, defaults to `epsilon(firstValue)`
     ! Result:
     logical :: areTheyEqual(size(firstArray))
@@ -2963,7 +2963,7 @@ contains
     ! Arguments:
     real(4), intent(in)           :: array(:) ! Array of real(4) values to compare with the second value
     real(4), intent(in)           :: scalar   ! A real(4)' scalar to compare with the values in the array
-    real(4), intent(in), optional :: rTolerance_opt ! Relative tolerance, default to `100 * epsilon(firstValue)
+    real(4), intent(in), optional :: rTolerance_opt ! Relative tolerance, default to ``100 * epsilon(firstValue)``
     real(4), intent(in), optional :: aTolerance_opt ! Absolute tolerance, defaults to `epsilon(firstValue)`
     ! Result:
     logical :: areTheyEqual(size(array))
@@ -2994,7 +2994,7 @@ contains
     ! Arguments:
     real(8), intent(in)           :: array(:) ! Array of real(8) values to compare with the second value
     real(8), intent(in)           :: scalar   ! A real(8)' scalar to compare with the values in the array
-    real(8), intent(in), optional :: rTolerance_opt ! Relative tolerance, default to `100 * epsilon(firstValue)
+    real(8), intent(in), optional :: rTolerance_opt ! Relative tolerance, default to ``100 * epsilon(firstValue)``
     real(8), intent(in), optional :: aTolerance_opt ! Absolute tolerance, defaults to `epsilon(firstValue)`
     ! Result:
     logical :: areTheyEqual(size(array))
@@ -3020,7 +3020,7 @@ contains
 
     ! Arguments:
     real(4), intent(in)           :: scalar         ! real(4) value to compare with machine precision
-    real(4), intent(in), optional :: rTolerance_opt ! Relative tolerance, default to `100 * epsilon(firstValue)
+    real(4), intent(in), optional :: rTolerance_opt ! Relative tolerance, default to ``100 * epsilon(firstValue)``
     real(4), intent(in), optional :: aTolerance_opt ! Absolute tolerance, defaults to `epsilon(firstValue)`
     ! Result:
     logical :: isZero
@@ -3040,7 +3040,7 @@ contains
 
     ! Arguments:
     real(8), intent(in)           :: scalar         ! real(8) value to compare with machine precision
-    real(8), intent(in), optional :: rTolerance_opt ! Relative tolerance, default to `100 * epsilon(firstValue)
+    real(8), intent(in), optional :: rTolerance_opt ! Relative tolerance, default to ``100 * epsilon(firstValue)``
     real(8), intent(in), optional :: aTolerance_opt ! Absolute tolerance, defaults to `epsilon(firstValue)`
     ! Result:
     logical :: isZero
@@ -3061,7 +3061,7 @@ contains
 
     ! Arguments:
     real(4), intent(in)           :: array(:)       ! Array of real(4) values
-    real(4), intent(in), optional :: rTolerance_opt ! Relative tolerance, default to `100 * epsilon(firstValue)
+    real(4), intent(in), optional :: rTolerance_opt ! Relative tolerance, default to ``100 * epsilon(firstValue)``
     real(4), intent(in), optional :: aTolerance_opt ! Absolute tolerance, defaults to `epsilon(firstValue)`
     ! Result:
     logical :: isZero(size(array))
@@ -3088,7 +3088,7 @@ contains
 
     ! Arguments:
     real(8), intent(in)           :: array(:)       ! Array of real(8) values
-    real(8), intent(in), optional :: rTolerance_opt ! Relative tolerance, default to `100 * epsilon(firstValue)
+    real(8), intent(in), optional :: rTolerance_opt ! Relative tolerance, default to ``100 * epsilon(firstValue)``
     real(8), intent(in), optional :: aTolerance_opt ! Absolute tolerance, defaults to `epsilon(firstValue)`
     ! Result:
     logical :: isZero(size(array))

@@ -170,9 +170,9 @@ module sqliteFiles_mod
     write(*,*)'  closed database -->', trim(FileName)
     call fSQL_close(db, statusSqlite)
     write(*,*)' '
-    write(*,*)'================================================='
+    write(*,*)'-------------------------------------------------'
     write(*,*)'                '//trim(myName)//'    END               '
-    write(*,*)'================================================='
+    write(*,*)'-------------------------------------------------'
     write(*,*)' '
     call rti_tmg_stop(13)
 

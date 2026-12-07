@@ -55,6 +55,7 @@ program midas_extractBmatrixFor1Dvar
   !                      - get the corresponding column of the B matrix
   !
   !                   - write the resulting B matrix to file
+  !
   !           --
   !:Options: `List of namelist blocks <../namelists_in_each_program.html#extractbmatrixfor1dvar>`_
   !          that can affect the ``extractBmatrixFor1Dvar`` program.
@@ -202,9 +203,9 @@ program midas_extractBmatrixFor1Dvar
   call msg_memUsage('midas-extractBmatrixFor1Dvar')
 
   !
-  !==============================================
+  !----------------------------------------------
   !- Compute columns of B matrix
-  !==============================================
+  !----------------------------------------------
   !
   select case(trim(stepBinExtract))
   case ('first')

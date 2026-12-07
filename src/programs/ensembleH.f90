@@ -90,6 +90,7 @@ program midas_ensembleH
   !          that can affect the ``ensembleH`` program.
   !
   !          * The use of ``ensembleH`` program is controlled by the namelist block
+  !
   !           ``&NAMENSEMBLEH`` read by the ``ensembleH`` program.
   !
   !          * Some of the other relevant namelist blocks used to configure the

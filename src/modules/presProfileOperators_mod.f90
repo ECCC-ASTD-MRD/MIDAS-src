@@ -307,7 +307,7 @@ contains
 
   end subroutine ppo_getColumn
 
-  !==========================================================================
+  !--------------------------------------------------------------------------
   !---- Stand-alone interpolation routine providing interpolation weights ---
   ! For weights W(:,:) and initial vector X(:), the integrated values would be W*X.
 
@@ -1409,7 +1409,7 @@ contains
 
   end subroutine ppo_sublayerInterpWgts
 
-  !==========================================================================
+  !--------------------------------------------------------------------------
   !--- Stand-alone integration (and averaging) routines providing weights ---
   ! For weights W(:,:) and initial vector X(:), the integrated (or average)
   ! values would be W*X.

@@ -122,6 +122,7 @@ program midas_obsImpact
   !                                In the purely ensemble mode (EFSO or EFSR), it computes
   !                                       :math:`\hat{a}=A_{t}^{T/2}*C*(e_{t}^{fa}+e_{t}^{fb})` (in EFSO mode), or
   !                                       :math:`\hat{a}=A_{t}^{T/2}*C*e_{t}^{fa}` (in EFSR mode)
+  !
   !                                where :math:`A_{t}^{1/2}` is the forecast ensemble perturbations valid at time :math:`t`
   !                                (with model-space localization applied) initialized from the analysis ensemble valid at time 0,
   !                                and the minimization is skipped.

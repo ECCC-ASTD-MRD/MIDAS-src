@@ -120,6 +120,7 @@ program midas_obsSelection
   !          that can affect the ``obsSelection`` program.
   !
   !          * The use of ``obsSelection`` program is controlled by the namelist block
+  !
   !           ``&NAMOBSSELECTION`` read by the ``obsSelection`` program.
   !
   !          * Some of the other relevant namelist blocks used to configure the

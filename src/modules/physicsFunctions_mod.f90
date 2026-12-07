@@ -730,7 +730,7 @@ contains
         phf_FQBRANCH= 0.5D0+SIGN(0.5D0,1.D0-(QQQ))
   end function phf_FQBRANCH
 
-  !=============================================================================
+  !-----------------------------------------------------------------------------
   !
   !     TLM  of  THERMODYNAMIC FUNCTIONS USED IN 3DVAR
   !     CONSTANTS FROM COMMON /CTESDYN/
@@ -789,7 +789,7 @@ contains
         phf_fotvvl=(1 + MPC_DELTA_R8*qqq)*ttl + MPC_DELTA_R8*qqq*ttt*plnql
   end function phf_fotvvl
 
-  !=============================================================================
+  !-----------------------------------------------------------------------------
   !
   !   DEFINITION OF ADJOINTS OF THERMODYNAMIC  FUNCTIONS
   !   CONSTANTS AS IN COMMON /CTESDYN/

@@ -202,10 +202,10 @@ module obsOperatorsChem_mod
     !                         Currently relevant only for averaging kernels:
     !
     !                           Type name          Description
-    !                           ============================================================
+    !                           ------------------------------------------------------------
     !                           'default'          No special treatment (default)
     !                           'log'              Application of log-space averaging kernel
-    !                           ============================================================
+    !                           ------------------------------------------------------------
     !
     integer ::  n_stnid
     character(len=12), allocatable :: stnids(:)
@@ -374,7 +374,7 @@ module obsOperatorsChem_mod
     !                           or layer averaging (generalized observation)
     !                           operator.
     !                           Relevant for operatorSubType(2,i)='genOper*'.
-    !                           ================================================
+    !                           ------------------------------------------------
     !                           'Trial'  use trial field xb for mass weighted
     !                                    increment distribution (default)
     !                           'Climat' use climatology (or other reference) field
@@ -385,7 +385,7 @@ module obsOperatorsChem_mod
     !                                    depending on the size of
     !                                    sum[(xc-xb)/sig(xb)]^2 over the profile
     !                                    Use 'xc' for interpolation operators.
-    !                            ==============================================
+    !                            ----------------------------------------------
     !
     !     :genOperHCorrlenExpnt: Used with operatorSubType(2,i) ='genOper'
     !                           Exponent for partially mitigating the effect of
@@ -484,7 +484,7 @@ module obsOperatorsChem_mod
     !
     !                           Operator        Sub-type name    Description
     !                           Category
-    !                           =============  =====================================================================
+    !                           -------------  ---------------------------------------------------------------------
     !                           'Interp'        'default'        Piecewise linear interpolation (default)
     !                                           'wgtAvg'         Piecewise weighted averaging  interpolator
     !                                           'wgtAvgInnov'    'wgtAvg' applied for increments (TL and adjoint);
@@ -498,7 +498,8 @@ module obsOperatorsChem_mod
     !                           'LayerAvg'      'default'        Simple layer averaging (default)
     !                                           'genOper'        Weighted vertical layer averaging for increments;
     !                                                            For TL and adjoint only; See 'genOper*' parameters
-    !                           ====================================================================================
+    !
+    !                           ------------------------------------------------------------------------------------
     !
     !                           Notes:
     !
@@ -1472,7 +1473,7 @@ module obsOperatorsChem_mod
     !    +------+-----+-----+-----+-----+-----+-----+-----+-----+-----+-----+-----+
     !    | mode  |kmode|       Mode of         |             Results               |
     !    |       |     | Observation Operator  |                                   |
-    !    +=======+=====+=======================+===================================+
+    !    +-------+-----+-----------------------+-----------------------------------+
     !    |  nl   |  0  |for general simulation |OmP and total Jo(x_background)     |
     !    |       |     |operator               |for CH. OmP saved in destObsColumn |
     !    |       |     |(non-linear and linear)|of obsSpaceData                    |
@@ -3205,6 +3206,7 @@ module obsOperatorsChem_mod
     !     :incr_opt:       indicates if model_col is actually an increment
     !                      (optional, .false. by default). Needed for non-linear
     !                      transformations (i.e. for 'HU')
+    !
     !     :model_col       Array to be converted. Either trial or increment-related.
     !
     !:Comments:
@@ -3259,6 +3261,7 @@ module obsOperatorsChem_mod
     !                                             P=rho*Rd*T = [n*m_air*0.001 kg/g]*Rd*T
     !                                                        = n*[m_air*0.001*Rd]*T
     !                                                        = nRT
+    !
     ! Further changes required for generalization
     !
     !  1) Conversion for surface emissions not included as yet (if any is

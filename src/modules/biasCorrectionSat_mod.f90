@@ -3474,7 +3474,7 @@ contains
     !   3     S     C      2    T3    T4    XX    XX    XX    XX
     ! ....
     ! ....
-    ! ===================  24 APRIL 2014    LIST-DIRECTED I/O VERSION ==============================================
+    ! -------------------  24 APRIL 2014    LIST-DIRECTED I/O VERSION ----------------------------------------------
     !   CALL read_bcif(bcifFileName, isHyperSpectral, ncan, can, bcmode, bctype, npred, pred, global_opt, exitCode)
     !
     !  global_opt = NON    Read channel-specific data for ALL ncan channels from BCIF (channel 0 ignored)

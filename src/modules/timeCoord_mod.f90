@@ -84,27 +84,27 @@ contains
 
     ! Possibly set the datestamp (except when set later from burp files)
     if (dateStampEnvVar /= 0) then
-      write(*,*) 'tim_setup: ====================================================='
+      write(*,*) 'tim_setup: -----------------------------------------------------'
       write(*,*) 'tim_setup: DATESTAMP set by value in supplied MIDAS_DATE'
-      write(*,*) 'tim_setup: ====================================================='
+      write(*,*) 'tim_setup: -----------------------------------------------------'
       tim_dateStamp = dateStampEnvVar
       call tim_dateStampToYYYYMMDDHH(tim_datestamp, prntdate, prnttime)
       write(*,*) 'tim_setup: printdate = ', prntdate
       write(*,*) 'tim_setup: printtime = ', prnttime
       write(*,*) 'tim_setup: datestamp = ', tim_datestamp
     else if (present(fileNameForDate_opt)) then
-      write(*,*) 'tim_setup: ====================================================='
+      write(*,*) 'tim_setup: -----------------------------------------------------'
       write(*,*) 'tim_setup: DATESTAMP set by value in supplied file'
-      write(*,*) 'tim_setup: ====================================================='
+      write(*,*) 'tim_setup: -----------------------------------------------------'
       tim_datestamp = tim_getDatestampFromFile(fileNameForDate_opt)
       call tim_dateStampToYYYYMMDDHH(tim_datestamp, prntdate, prnttime)
       write(*,*) 'tim_setup: printdate = ', prntdate
       write(*,*) 'tim_setup: printtime = ', prnttime
       write(*,*) 'tim_setup: datestamp = ', tim_datestamp
     else
-      write(*,*) 'tim_setup: =========================================================='
+      write(*,*) 'tim_setup: ----------------------------------------------------------'
       write(*,*) 'tim_setup: DATESTAMP not set in this subroutine, use tim_setDateStamp'
-      write(*,*) 'tim_setup: =========================================================='
+      write(*,*) 'tim_setup: ----------------------------------------------------------'
     end if
 
     if (mmpi_myid == 0) write(*,*) 'tim_setup: dobs_windowsize   = ', tim_windowsize
