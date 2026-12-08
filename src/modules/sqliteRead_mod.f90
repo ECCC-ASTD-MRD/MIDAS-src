@@ -1,4 +1,3 @@
-
 module sqliteRead_mod
   ! MODULE sqliteRead_mod (prefix='sqlr' category='3. Observation input/output')
   !
@@ -200,7 +199,7 @@ module sqliteRead_mod
     character(len=256)       :: sqlExtraHeader_sat! same as sqlExtraHeader, but only for SST satellite obs
     integer                  :: codtyp_sat(10)    ! list of codtyp values of SST satellite obs (default is 88)
     character(len=256)       :: sqlNull           ! can be used e.g. for ' and obsvalue is not null '
-
+    
     namelist /NAMSQLtovs/ numberElem,listElem,sqlExtraDat,sqlExtraHeader,sqlNull
     namelist /NAMSQLua/   numberElem,listElem,sqlExtraDat,sqlExtraHeader,sqlNull
     namelist /NAMSQLai/   numberElem,listElem,sqlExtraDat,sqlExtraHeader,sqlNull

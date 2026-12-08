@@ -774,9 +774,14 @@ CONTAINS
       call mpi_win_fence(0, ensObs_mpiglobal%randPert_window, ierr)
     end if
 
-    write(*,*) 'eob_allGather: Yb_r4(1,1), Yb_r4(end,0.5*end) = ', &
-               ensObs_mpiglobal%Yb_r4(1,1), &
-               ensObs_mpiglobal%Yb_r4(ensObs_mpiglobal%numMembers,nint(0.5*ensObs_mpiglobal%numObs))
+    if (ensObs_mpiglobal%numObs > 0) then
+      write(*,*) 'eob_allGather: Yb_r4(1,1), Yb_r4(end,0.5*end) = ', &
+             ensObs_mpiglobal%Yb_r4(1,1), &
+             ensObs_mpiglobal%Yb_r4(ensObs_mpiglobal%numMembers, &
+                                     max(1,nint(0.5d0*ensObs_mpiglobal%numObs)))
+    else
+      call msg('eob_allGather', 'no observations in global object')
+    end if
 
     if (associated(ensObs_mpiglobal%randPert_r4)) then
       write(*,*) 'eob_allGather: randPert_r4(1,1), randPert_r4(end,0.5*end) = ', &
@@ -1869,7 +1874,9 @@ CONTAINS
 
       else if (varNumber(obsIndex) == bufr_sst   .or. &
                varNumber(obsIndex) == bufr_tprof .or. &
-               varNumber(obsIndex) == bufr_sprof) then
+               varNumber(obsIndex) == bufr_sprof .or. &
+               varNumber(obsIndex) == bufr_sla   .or. &
+               varNumber(obsIndex) == bufr_adt) then
 
         if (ensObs%typeVertCoord /= 'depth') then
           call rti_abort('eob_setVertLocation: Ocean obs only compatible with ocean depth coordinate')

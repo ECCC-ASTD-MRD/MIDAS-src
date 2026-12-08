@@ -114,6 +114,7 @@ module midasMpi_mod
     module procedure mmpi_alltoallv_integer
     module procedure mmpi_alltoallv_real4
     module procedure mmpi_alltoallv_real8
+    module procedure mmpi_alltoallv_logical
   end interface mmpi_alltoallv
 
   ! general interface for mpi_allReduce
@@ -1795,6 +1796,40 @@ contains
     call handleMpiError(ierr, 'mmpi_alltoallv_real8')
 
   end subroutine mmpi_alltoallv_real8
+
+  !--------------------------------------------------------------------------
+  ! mmpi_alltoallv_logical
+  !--------------------------------------------------------------------------
+  subroutine mmpi_alltoallv_logical(sending,   sendsizes, senddispls, &
+                                    receiving, recvsizes, recvdispls, &
+                                    communicator_opt)
+    !
+    !:Purpose: Calling 'mpi_alltoallv' for a logical scalar or array
+    !
+    implicit none
+
+    ! Arguments:
+    logical,        contiguous, intent(in)  :: sending(..)      ! logical data sent to all MPI ranks
+    integer,                    intent(in)  :: sendsizes(:)     ! array containing the size of each array to be sent
+    integer,                    intent(in)  :: senddispls(:)    ! displacement offsets in the input array
+    logical,        contiguous, intent(out) :: receiving(..)    ! logical array which stores the data received
+    integer,                    intent(in)  :: recvsizes(:)     ! array containing the size of each array to be received
+    integer,                    intent(in)  :: recvdispls(:)    ! displacement offsets in the output array
+    type(mpi_comm), optional,   intent(in)  :: communicator_opt ! the MPI communicator
+
+    ! Locals:
+    integer :: ierr
+    type(mpi_comm) :: communicator
+
+    communicator = handleCommunicator(communicator_opt)
+
+    call mpi_alltoallv(sending,   sendsizes, senddispls, mmpi_logical, &
+                       receiving, recvsizes, recvdispls, mmpi_logical, &
+                       communicator, ierr)
+
+    call handleMpiError(ierr, 'mmpi_alltoallv_logical')
+
+  end subroutine mmpi_alltoallv_logical
 
   !--------------------------------------------------------------------------
   ! mmpi_allReduce_logical

@@ -31,6 +31,7 @@ module obsErrors_mod
   use satWind_mod
   use obsFlags_mod
   use codePrecision_mod
+  use message_mod
 
   implicit none
   save
@@ -70,22 +71,23 @@ module obsErrors_mod
   integer :: numInstrumInflateErrAllskyTt, numInstrumInflateErrAllskyHu
   character(len=15) :: instrumentNamesInflateErrAllskyTt(tvs_maxNumberOfSensors)
   character(len=15) :: instrumentNamesInflateErrAllskyHu(tvs_maxNumberOfSensors)
-
   ! Ocean data
   type oceanDataParamsType
     character(len=20) :: dataType   = '' ! type of data: insitu, satellite, pseudo
     character(len=20) :: instrument = '' ! instrument: drifts, bouys, ships, AVHRR, VIIRS, AMSR2
     character(len=20) :: sensor     = '' ! sensor of satellite data: NOAA19, NOAA20,...
     character(len=20) :: sensorType = '' ! type of satellite data sensors: infrared, microwave,..
+    integer           :: bufrCode = MPC_missingValue_INT ! bufr code for ocean variables (22042,...), varno in obs.files 
+ 
     integer           :: codeType   = MPC_missingValue_INT ! data codtype
     real(8)           :: dayError   = MPC_missingValue_R8  ! data error for daytime
     real(8)           :: nightError = MPC_missingValue_R8  ! data error for nighttime
   end type oceanDataParamsType
-  integer, parameter :: maxNumberOceanDatasets = 15
+  integer, parameter :: maxNumberOceanDatasets = 30
 
   ! Ocean namelist variables
-  integer :: numberOceanDatasets = MPC_missingValue_INT            ! MUST NOT BE INCLUDED IN NAMELIST!
-  type(oceanDataParamsType) :: oceanDataParams(maxnumberOceanDatasets) ! list of oceanDataParamsType defining SST obs errors
+  integer :: numberOceanDatasets = MPC_missingValue_INT                ! MUST NOT BE INCLUDED IN NAMELIST!
+  type(oceanDataParamsType) :: oceanDataParams(maxnumberOceanDatasets) ! list of oceanDataParamsType defining ocean obs errors
 
   ! CONVENTIONAL OBS ERRORS
   real(8) :: xstd_ua_ai_sw(20,11)
@@ -327,10 +329,11 @@ contains
     end if
 
     !- 2.5 Ocean data
-    if (obs_famexist(obsSpaceData,'OS')) then
+    if (obs_famexist(obsSpaceData,'OS') .or. &
+        obs_famexist(obsSpaceData,'SH')) then
       call oer_readObsErrorsOcean
     else
-      write(*,*) "oer_setObsErrors: No ocean state observations found."
+      call msg('oer_setObsErrors', 'No ocean state observations found.')
     end if
 
     !- 2.6 Hydrology
@@ -1168,7 +1171,7 @@ contains
   !--------------------------------------------------------------------------
   subroutine oer_readObsErrorsOcean
     !
-    ! :Purpose: read observation errors for SST data
+    ! :Purpose: read observation errors for ocean state data
     !
     implicit none
 
@@ -1179,7 +1182,7 @@ contains
     if (utl_isNamelistPresent('namOceanObsErrors','./flnml')) then
       call rti_tmg_start(181,'low-level--readNML')
       read (utl_flnml, nml = namOceanObsErrors, iostat = ierr)
-      if (ierr /= 0) call rti_abort('oer_readObsErrorsOcean: Error reading namelist')
+      if (ierr /= 0) call rti_abort('oer_readObsErrorsOcean: Error reading namelist: namOceanObsErrors')
       if (mmpi_myid == 0) write(*,nml = namOceanObsErrors)
       call rti_tmg_stop(181)
       if (.not.utl_isMissing(numberOceanDatasets)) then
@@ -1188,17 +1191,23 @@ contains
       end if
       numberOceanDatasets = 0
       do indexDataset = 1, maxnumberOceanDatasets
-        if (trim(oceanDataParams(indexDataset)%dataType)   == ""                   .and. &
-            trim(oceanDataParams(indexDataset)%instrument) == ""                   .and. &
-            trim(oceanDataParams(indexDataset)%sensor)     == ""                   .and. &
-            trim(oceanDataParams(indexDataset)%sensorType) == ""                   .and. &
-                 utl_isMissing(oceanDataParams(indexDataset)%codeType) .and. &
-                 utl_isMissing(oceanDataParams(indexDataset)%dayError)  .and. &
-                 utl_isMissing(oceanDataParams(indexDataset)%nightError) ) exit
+        if (trim(oceanDataParams(indexDataset)%dataType)   == "" .and. &
+            trim(oceanDataParams(indexDataset)%instrument) == "" .and. &
+            trim(oceanDataParams(indexDataset)%sensor)     == "" .and. &
+            trim(oceanDataParams(indexDataset)%sensorType) == "" .and. &
+                 oceanDataParams(indexDataset)%bufrCode  == &
+                 MPC_missingValue_INT .and. &
+                 oceanDataParams(indexDataset)%codeType  == &
+                 MPC_missingValue_INT .and. &
+                 utl_isEqual(oceanDataParams(indexDataset)%dayError  , &
+                             MPC_missingValue_R8) .and. &
+                 utl_isEqual(oceanDataParams(indexDataset)%nightError, &
+                             MPC_missingValue_R8)) exit
         numberOceanDatasets = numberOceanDatasets + 1
       end do
     else
-       call rti_abort('oer_readObsErrorsOcean: namOceanObsErrors is missing in the namelist.')
+       call rti_abort('oer_readObsErrorsOcean: '// &
+                      'namOceanObsErrors is missing in the namelist.')
     end if
 
   end subroutine oer_readObsErrorsOcean
@@ -1255,7 +1264,7 @@ contains
     type(struct_obs), intent(inout) :: obsSpaceData
 
     ! Locals:
-    integer :: jn, JI, bodyIndex, headerIndex, ityp, iass, idata, idatend, codeType
+    integer :: jn, JI, bodyIndex, headerIndex, bufrCode, iass, idata, idatend, codeType
     integer :: sensorIndex
     integer :: isat, channelNumber, iplatf, instr, iplatform, instrum
     integer :: ilev, nlev, idate, itime
@@ -1295,9 +1304,9 @@ contains
 
       BODY: do bodyIndex  = idata, idatend
 
-        ityp  = obs_bodyElem_i(obsSpaceData, OBS_VNM, bodyIndex)
-        iass  = obs_bodyElem_i(obsSpaceData, OBS_ASS, bodyIndex)
-        zval  = obs_bodyElem_r(obsSpaceData, OBS_VAR, bodyIndex)
+        bufrCode = obs_bodyElem_i(obsSpaceData, OBS_VNM, bodyIndex)
+        iass     = obs_bodyElem_i(obsSpaceData, OBS_ASS, bodyIndex)
+        zval     = obs_bodyElem_r(obsSpaceData, OBS_VAR, bodyIndex)
 
         if (iass == obs_assimilated) then
 
@@ -1306,9 +1315,9 @@ contains
           !***********************************************************************
           if (cfam == 'TO') then
 
-            if (ityp == BUFR_NBT1 .or. &
-                ityp == BUFR_NBT2 .or. &
-                ityp == BUFR_NBT3) then
+            if (bufrCode == BUFR_NBT1 .or. &
+                bufrCode == BUFR_NBT2 .or. &
+                bufrCode == BUFR_NBT3) then
 
               channelNumber = NINT(obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex))
               call tvs_mapSat(iplatf, iplatform, isat)
@@ -1362,29 +1371,29 @@ contains
 
             zlev = obs_bodyElem_r(obsSpaceData, OBS_PPP, bodyIndex)
 
-            if ((ityp == BUFR_NEUS) .or. (ityp == BUFR_NEVS)) then
+            if ((bufrCode == BUFR_NEUS) .or. (bufrCode == BUFR_NEVS)) then
               sigmaObsErrUsed = xstd_sf(1,4)
 
-            else if (ityp == BUFR_NETS) then
+            else if (bufrCode == BUFR_NETS) then
               sigmaObsErrUsed = xstd_sf(1,2)
 
-            else if (ityp == BUFR_NESS) then
+            else if (bufrCode == BUFR_NESS) then
               sigmaObsErrUsed = xstd_sf(1,3)
 
-            else if (ityp == BUFR_NEPS) then
+            else if (bufrCode == BUFR_NEPS) then
               sigmaObsErrUsed = xstd_sf(1,1)
 
-            else if (ityp == BUFR_NEPN) then
+            else if (bufrCode == BUFR_NEPN) then
               sigmaObsErrUsed = xstd_sf(1,1)
 
             else
-              if ((ityp == BUFR_NEUU) .or. (ityp == BUFR_NEVV)) then
+              if ((bufrCode == BUFR_NEUU) .or. (bufrCode == BUFR_NEVV)) then
                 ielem = 4
-              else if (ityp == BUFR_NETT) then
+              else if (bufrCode == BUFR_NETT) then
                 ielem = 2
-              else if (ityp == BUFR_NEES) then
+              else if (bufrCode == BUFR_NEES) then
                 ielem = 3
-              else if (ityp == BUFR_NEGZ) then
+              else if (bufrCode == BUFR_NEGZ) then
                 ielem = 5
               end if
 
@@ -1414,23 +1423,23 @@ contains
 
             if (codeType == codtyp_get_codtyp('windsbufr')) then ! AMV
 
-              if ((ityp == BUFR_NEUU) .or. (ityp == BUFR_NEVV)) ielem = 11
+              if ((bufrCode == BUFR_NEUU) .or. (bufrCode == BUFR_NEVV)) ielem = 11
 
             else if (codeType == codtyp_get_codtyp('airep')) then ! AIREP
-              if ((ityp == BUFR_NEUU) .or. (ityp == BUFR_NEVV)) then
+              if ((bufrCode == BUFR_NEUU) .or. (bufrCode == BUFR_NEVV)) then
                 ielem = 7
-              else if (ityp == BUFR_NETT) then
+              else if (bufrCode == BUFR_NETT) then
                 ielem = 6
               end if
 
             else if (codeType == codtyp_get_codtyp('amdar') .or. &
                      codeType == codtyp_get_codtyp('acars') .or. &
                      codeType == codtyp_get_codtyp('ads')) then
-              if (ityp == BUFR_NEUU .or. ityp == BUFR_NEVV) then
+              if (bufrCode == BUFR_NEUU .or. bufrCode == BUFR_NEVV) then
                 ielem = 10
-              else if (ityp == BUFR_NETT) then
+              else if (bufrCode == BUFR_NETT) then
                 ielem = 8
-              else if (ityp == BUFR_NEES) then
+              else if (bufrCode == BUFR_NEES) then
                 ielem = 9
               end if
             end if
@@ -1465,43 +1474,44 @@ contains
             if (codeType == codtyp_get_codtyp('synoppatrol'))  icodtyp = 6 ! STATION AUTOMATIQUE
             if (codeType == codtyp_get_codtyp('asynopauto'))   icodtyp = 7 ! ASYNOP
             if (codeType == codtyp_get_codtyp('ashipauto'))    icodtyp = 8 ! ASHIP
-            if (ityp == BUFR_NEUU .or. ityp == BUFR_NEVV .or. &
-                ityp == BUFR_NEGZ .or. ityp == BUFR_NETT .or. ityp == BUFR_NEES) icodtyp = 9  ! Others
-            if (ityp == BUFR_NEUS .or. ityp == BUFR_NEVS) then
+            if (bufrCode == BUFR_NEUU .or. bufrCode == BUFR_NEVV .or. &
+                bufrCode == BUFR_NEGZ .or. bufrCode == BUFR_NETT .or. &
+                bufrCode == BUFR_NEES) icodtyp = 9  ! Others
+            if (bufrCode == BUFR_NEUS .or. bufrCode == BUFR_NEVS) then
               call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, xstd_sf(icodtyp, 4))
-            else if (ityp == BUFR_NETS) then
+            else if (bufrCode == BUFR_NETS) then
               call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, xstd_sf(icodtyp, 2))
-            else if (ityp == BUFR_NESS) then
+            else if (bufrCode == BUFR_NESS) then
               call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, xstd_sf(icodtyp, 3))
-            else if (ityp == BUFR_NEPS) then
+            else if (bufrCode == BUFR_NEPS) then
               call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, xstd_sf(icodtyp, 1))
-            else if (ityp == BUFR_NEPN) then
+            else if (bufrCode == BUFR_NEPN) then
               if (icodtyp == 2  .or. icodtyp == 7) then
                 call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, xstd_sf(1, 1))
               else
                 call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, xstd_sf(icodtyp, 1))
               end if
-            else if ((ityp == BUFR_NEUU) .or. (ityp == BUFR_NEVV))then
+            else if ((bufrCode == BUFR_NEUU) .or. (bufrCode == BUFR_NEVV))then
               call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, xstd_sf(icodtyp, 4))
-            else if (ityp == BUFR_NEGZ) then
+            else if (bufrCode == BUFR_NEGZ) then
               call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, xstd_sf(icodtyp, 1))
-            else if (ityp == BUFR_NETT) then
+            else if (bufrCode == BUFR_NETT) then
               call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, xstd_sf(icodtyp, 2))
-            else if (ityp == BUFR_NEES) then
+            else if (bufrCode == BUFR_NEES) then
               call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, xstd_sf(icodtyp, 3))
-            else if (ityp == bufr_vis .or. ityp == bufr_logVis) then
+            else if (bufrCode == bufr_vis .or. bufrCode == bufr_logVis) then
               if (surfaceObsTypeNumber >= 5) then
                 call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, xstd_sf(icodtyp, 5))
               else
                 call rti_abort('oer_fillObsErrors: observation error missing for visibility')
               end if
-            else if (ityp == bufr_gust) then
+            else if (bufrCode == bufr_gust) then
               if (surfaceObsTypeNumber >= 6) then
                 call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, xstd_sf(icodtyp, 6))
               else
                 call rti_abort('oer_fillObsErrors: observation error missing for wind gust')
               end if
-            else if (ityp == BUFR_NEFS) then ! SAR wind speed
+            else if (bufrCode == BUFR_NEFS) then ! SAR wind speed
               call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, 2.0d0)
             end if
 
@@ -1511,16 +1521,16 @@ contains
           else if (cfam == 'RO') then
             ! Process only refractivity data (codtyp 169)
             if (codeType == codtyp_get_codtyp('ro')) then
-              if (ityp == BUFR_NEPS) then
+              if (bufrCode == BUFR_NEPS) then
                 call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, 50.D0)
               end if
-              if (ityp == BUFR_NETT) then
+              if (bufrCode == BUFR_NETT) then
                 call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, 10.D0)
               end if
-              if (ityp == BUFR_NERF) then
+              if (bufrCode == BUFR_NERF) then
                 call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, 500.D0)
               end if
-              if (ityp == BUFR_NEBD) then
+              if (bufrCode == BUFR_NEBD) then
                 call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, 0.08D0)
               end if
             end if
@@ -1534,18 +1544,18 @@ contains
           !
           else if (cfam == 'GP') then
 
-            if (ityp == BUFR_NEPS) then ! Psfc Error (Pa)
+            if (bufrCode == BUFR_NEPS) then ! Psfc Error (Pa)
               call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, xstd_sf(2, 1))
             end if
-            if (ityp == BUFR_NETS) then ! Tsfc Error (K)
+            if (bufrCode == BUFR_NETS) then ! Tsfc Error (K)
               call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, xstd_sf(2, 2))
             end if
-            if (ityp == BUFR_NESS) then ! T-Td Error (K)
+            if (bufrCode == BUFR_NESS) then ! T-Td Error (K)
               call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, xstd_sf(2, 3))
             end if
                 ! ZTD Error (m) (value is formal error, real error set later in s/r seterrgpsgb)
                 ! If error is missing, set to dummy value (1 m).
-            if (ityp == BUFR_NEZD) then
+            if (bufrCode == BUFR_NEZD) then
               if (obs_bodyElem_r(obsSpaceData, OBS_OER, bodyIndex) <=  0.0D0) then
                 call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, 1.0D0)
               end if
@@ -1604,71 +1614,246 @@ contains
                 if (obs_bodyElem_i(obsSpaceData, OBS_VNM, ji) /= BUFR_SCALE_EXPONENT) ilev = ilev+1
               end do
 
-              obs_err_stddev = chm_get_obs_err_stddev(cstnid, nlev, ityp, zlat, zlon, idate, itime, zval, zlev, ilev, ifirst)
+              obs_err_stddev = chm_get_obs_err_stddev(cstnid, nlev, bufrCode, &
+                                 zlat, zlon, idate, itime, zval, zlev, ilev, ifirst)
               call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, obs_err_stddev)
 
             end if
 
           !***********************************************************************
-          !               Ocean Temperature and salinity
+          !               Ocean State
           !***********************************************************************
-          else if (cfam == 'OS') then
+          else if (cfam == 'OS' .or. cfam == 'SH') then
 
-            if (obs_bodyElem_i(obsSpaceData, obs_vnm, bodyIndex) /= bufr_sst   .and. &
-                obs_bodyElem_i(obsSpaceData, obs_vnm, bodyIndex) /= bufr_tprof .and. &
-                obs_bodyElem_i(obsSpaceData, obs_vnm, bodyIndex) /= bufr_sprof) cycle BODY
+            !---------------------------------------------------------------------
+            ! Only valid ocean variables handled here:
+            !
+            !   22041 = ocean temperature profile
+            !   22042 = SST
+            !   22043 = salinity profile
+            !   22044 = SLA
+            !   22045 = ADT
+            !---------------------------------------------------------------------
+            if (bufrCode /= bufr_tprof .and. &
+                bufrCode /= bufr_sprof .and. &
+                bufrCode /= bufr_sst   .and. &
+                bufrCode /= bufr_sla   .and. &
+                bufrCode /= bufr_adt) cycle BODY
 
-            if (codeType == codtyp_get_codtyp('drifter')   .or. codeType == codtyp_get_codtyp('shipnonauto') .or. &
-                codeType == codtyp_get_codtyp('ashipauto') .or. codeType == codtyp_get_codtyp('pseudosfc')   .or. &
-                codeType == codtyp_get_codtyp('oceanprofile')) then
+            !*********************************************************************
+            ! SLA / ADT ALTIMETRY
+            !
+            ! SLA : varno = 22044, codeType = 221
+            ! ADT : varno = 22045, codeType = 221
+            !
+            ! SLA and ADT therefore share the same altimetry codeType,
+            ! but are distinguished by their different bufr codes (VARNOs).
+            ! The error is selected using:
+            !
+            !       codeType + bufrCode + sensor
+            !
+            !*********************************************************************
+            if (codeType == codtyp_get_codtyp('altimetry')) then
 
-              unsupportedCodeType = .true.
-              dataset_loop: do indexDataset = 1, numberOceanDatasets
-                if(codeType == oceanDataParams(indexDataset)%codeType) then
-                  unsupportedCodeType = .false.
-                  call obs_bodySet_r(obsSpaceData, obs_oer, bodyIndex, oceanDataParams(indexDataset)%dayError)
-                  exit dataset_loop
+              unsupportedSensor = .true.
+
+              altimetry_loop: do indexDataset = 1, numberOceanDatasets
+
+                if (codeType  == oceanDataParams(indexDataset)%codeType .and. &
+                    bufrCode  == oceanDataParams(indexDataset)%bufrCode .and. &
+                    trim(cstnid) == trim(oceanDataParams(indexDataset)%sensor)) then
+
+                  unsupportedSensor = .false.
+
+                  ! Check that the requested varno is consistent with the altimetry codeType.
+                  if (codeType == codtyp_get_codtyp('altimetry_sla') .and. &
+                      bufrCode /= bufr_sla) then
+                    call msg('oer_fillObsErrors', &
+                             'ERROR: SLA code type matched with wrong '// &
+                             'bufrCode: '//str(codeType)//' /'//str(bufrCode))
+                    call rti_abort('oer_fillObsErrors: '// &
+                                   'inconsistent SLA codeType/bufrCode')
+                  end if
+
+                  if (codeType == codtyp_get_codtyp('altimetry_adt') .and. &
+                      bufrCode /= bufr_adt) then
+                    call msg('oer_fillObsErrors', &
+                             'ERROR: ADT code type matched with wrong '// &
+                             'bufrCode: '//str(codeType)//' / '//str(bufrCode))
+                    call rti_abort('oer_fillObsErrors: '// &
+                                   'inconsistent ADT codeType/bufrCode')
+                  end if
+
+                  if (oceanDataParams(indexDataset)%dayError < 0.0) then
+                    call msg('oer_fillObsErrors', &
+                    'ERROR: negative altimetry error for varno '// &
+                    str(bufrCode)//', codeType '//str(codeType)// &
+                    ', sensor '// trim(cstnid))
+                    call rti_abort('oer_fillObsErrors: '// &
+                                   'invalid altimetry observation error')
+                  end if
+
+                  ! Altimetry has no day/night distinction.
+                  call obs_bodySet_r(obsSpaceData, obs_oer, bodyIndex, &
+                                     oceanDataParams(indexDataset)%dayError)
+                  exit altimetry_loop
+
                 end if
-              end do dataset_loop
 
-              if(unsupportedCodeType) then
-                write(*,'(a,i5,3a,2i5)') 'oer_fillObsErrors: unsupported ocean data, codtype ', codeType,', cstnid ', &
-                                         cstnid,' found in ocean datasets, where oceanDataParams(indexDataset)%codeType: ', &
-                                         oceanDataParams(indexDataset)%codeType, indexDataset
-                call rti_abort('oer_fillObsErrors: unsupported codeType!')
+              end do altimetry_loop
+
+              if (unsupportedSensor) then
+                call msg('oer_fillObsErrors', &
+                         'ERROR: unsupported altimetry: bufrCode: '// &
+                         str(bufrCode)//', codeType: '//str(codeType)// &
+                         ', sensor = '// trim(cstnid))
+                call rti_abort('oer_fillObsErrors: ' // &
+                               'unsupported altimetry sensor/codeType/bufrCode')
               end if
 
+            !*********************************************************************
+            ! IN-SITU OCEAN OBSERVATIONS
+            !
+            ! IMPORTANT:
+            !
+            ! codeType = 220 is shared by temperature and salinity.
+            ! Therefore we MUST use bufrCode:
+            !
+            !   22041 -> temperature profile
+            !   22043 -> salinity profile
+            !
+            ! The sensor/instrument information is also used so that, for example,
+            ! Argo and Drifter errors can be specified independently.
+            !*********************************************************************
+            else if (codeType == codtyp_get_codtyp('drifter')      .or. &
+                     codeType == codtyp_get_codtyp('shipnonauto')  .or. &
+                     codeType == codtyp_get_codtyp('ashipauto')    .or. &
+                     codeType == codtyp_get_codtyp('pseudosfc')    .or. &
+                     codeType == codtyp_get_codtyp('oceanprofile')) then
+
+              unsupportedCodeType = .true.
+
+              insitu_loop: do indexDataset = 1, numberOceanDatasets
+
+                if (codeType == oceanDataParams(indexDataset)%codeType .and. &
+                    bufrCode == oceanDataParams(indexDataset)%bufrCode) then
+
+                  unsupportedCodeType = .false.
+
+                  ! Day/night distinction is not applicable to in-situ data.
+                  if (oceanDataParams(indexDataset)%dayError < 0.0) then
+                    call msg('oer_fillObsErrors', &
+                             'ERROR: negative in-situ error: '// &
+                             'varno: '// str(bufrCode)// &
+                             ', codeType: '// str(codeType)// &
+                             ', sensor: ' // trim(cstnid))
+                    call rti_abort('oer_fillObsErrors: ' // &
+                                   'invalid in-situ observation error')
+                  end if
+
+                  call obs_bodySet_r(obsSpaceData, obs_oer, bodyIndex, &
+                                     oceanDataParams(indexDataset)%dayError)
+                  exit insitu_loop
+     
+                end if
+ 
+              end do insitu_loop
+
+              if (unsupportedCodeType) then
+                call msg('oer_fillObsErrors', &
+                'ERROR: unsupported in-situ observation: '// &
+                'varno: ' // str(bufrCode) // &
+                ', codeType: ' // str(codeType) // &
+                ', sensor: ' // trim(cstnid))
+                call rti_abort('oer_fillObsErrors: ' // &
+                               'unsupported in-situ observation')
+              end if
+
+            !*********************************************************************
+            ! SATELLITE SST
+            !
+            ! varno    = 22042
+            ! codeType = 88
+            !
+            ! Both dayError and nightError MUST be valid (> 0).
+            ! The appropriate one is selected using solar zenith.
+            !*********************************************************************
             else if (codeType == codtyp_get_codtyp('satob')) then
 
+              if (bufrCode /= bufr_sst) then
+                call msg('oer_fillObsErrors', &
+                'ERROR: satellite SST codeType: '// &
+                str(codtyp_get_codtyp('satob')) // &
+                ' but bufr code: ' // str(bufrCode))
+                call rti_abort('oer_fillObsErrors: '// &
+                               'inconsistent satellite SST bufr code')
+              end if
+
               solarZenith = obs_headElem_r(obsSpaceData, obs_sun, headerIndex)
-              if (utl_isMissing(solarZenith)) then
-                write(*,*) 'oer_fillObsErrors: Solar zenith value is missing for satellite SST data ', &
-                           cstnid, ', headerIndex: ', headerIndex,', bodyIndex: ', bodyIndex
-                call rti_abort('oer_fillObsErrors: Solar zenith value is missing!')
+
+              if (utl_isEqual(solarZenith, MPC_missingValue_R8)) then
+                call msg('oer_fillObsErrors', &
+                'ERROR: Solar zenith missing for satellite SST: ' // &
+                trim(cstnid)// ', headerIndex: '// str(headerIndex)// &
+                ', bodyIndex: '// str(bodyIndex))
+                call rti_abort('oer_fillObsErrors: '// &
+                               'Solar zenith value is missing!')
               end if
 
               unsupportedSensor = .true.
+
               sensor_loop: do indexSensor = 1, numberOceanDatasets
-                if (cstnid == trim(oceanDataParams(indexSensor)%sensor)) then
+
+                if (codeType == oceanDataParams(indexSensor)%codeType .and. &
+                    bufrCode == oceanDataParams(indexSensor)%bufrCode .and. &
+                    trim(cstnid) == trim(oceanDataParams(indexSensor)%sensor)) then
+
                   unsupportedSensor = .false.
-                  if (solarZenith <= 90.) then ! day
-                    call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, oceanDataParams(indexSensor)%dayError)
-                  else ! night
-                    call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, oceanDataParams(indexSensor)%nightError)
+
+                  !---------------------------------------------------------------
+                  ! Both day and night errors MUST be valid for satellite SST.
+                  !---------------------------------------------------------------
+                  if (oceanDataParams(indexSensor)%dayError   <= 0.0 .or. &
+                      oceanDataParams(indexSensor)%nightError <= 0.0) then
+                    call msg('oer_fillObsErrors', &
+                    'ERROR: invalid satellite SST errors:' // &
+                    'sensor    : ' // trim(cstnid)  // &
+                    'varno     : ' // str(bufrCode) // &
+                    'codeType  : ' // str(codeType) // &
+                    'dayError  : ' // &
+                    str(oceanDataParams(indexSensor)%dayError) // &
+                    'nightError: ' // &
+                    str(oceanDataParams(indexSensor)%nightError))
+                    call rti_abort('oer_fillObsErrors: ' // &
+                                   'both dayError and nightError ' // &
+                                   'must be valid for satellite SST')
+                  end if
+
+                  !---------------------------------------------------------------
+                  ! Select day/night error.
+                  !---------------------------------------------------------------
+                  if (solarZenith <= 90.0) then
+                    call obs_bodySet_r(obsSpaceData, obs_oer, bodyIndex, &
+                                       oceanDataParams(indexSensor)%dayError)
+                  else
+                    call obs_bodySet_r(obsSpaceData, obs_oer, bodyIndex, &
+                                       oceanDataParams(indexSensor)%nightError)
                   end if
                   exit sensor_loop
+
                 end if
+
               end do sensor_loop
 
-              if(unsupportedSensor) then
-                write(*,'(3a)') 'oer_fillObsErrors: unsupported satellite SST data sensor ', cstnid,' found in sensor_loop!'
-                call rti_abort('oer_fillObsErrors: unsupported satellite SST data sensor!')
+              if (unsupportedSensor) then
+                call msg('oer_fillObsErrors', &
+                         'ERROR: unsupported satellite SST: ' // &
+                         'bufrCode: ' // str(bufrCode) // &
+                         ', codeType: ' // str(codeType)// &
+                         ', sensor: ' // trim(cstnid))
+                call rti_abort('oer_fillObsErrors: '// &
+                               'unsupported satellite SST sensor')
               end if
-
-            else
-
-              write(*,'(a,i5,2a)') 'oer_fillObsErrors: unsupported SST data, codtype ', codeType,', cstnid ', cstnid,' found!'
-              call rti_abort('oer_fillObsErrors: unsupported codeType!')
 
             end if
 
@@ -1689,15 +1874,15 @@ contains
             else if (cstnid == 'GCOM-W1' .or. cstnid == 'SAT-0142' .or. cstnid == 'GOSAT-GW') then
               call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, xstd_sic(3))
             else if (cstnid(1:6) == 'METOP-') then
-              if (ityp == BUFR_ICEP) then
+              if (bufrCode == BUFR_ICEP) then
                  call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, xstd_sic(4))
-              else if (ityp == BUFR_ICES) then
+              else if (bufrCode == BUFR_ICES) then
                  ! This is backscatter anisotropy, obs-error will be set in oer_setErrBackScatAnisIce
                  ! because the need of background ice concentration.
                  ! For now just put a large positive value
                  call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, 1000.0)
               else
-                 call rti_abort('oer_fillObsErrors: UNKNOWN varno: '// trim(utl_str(ityp)) // 'station id: '//cstnid)
+                 call rti_abort('oer_fillObsErrors: UNKNOWN varno: '// trim(utl_str(bufrCode)) // 'station id: '//cstnid)
               end if
             else if (cstnid == 'noaa-19') then
               call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, xstd_sic(5))
@@ -1733,29 +1918,29 @@ contains
             if (codeType == 12) then ! pseudo-SYNOP
               obsValue = obs_bodyElem_r(obsSpaceData, OBS_VAR, bodyIndex)
               obsStdDevError = obsValue * xstd_hydro(1)
-              write(*,*) 'Hydro observation std dev error: ', bodyIndex, obsValue, xstd_hydro(1), obsStdDevError
+              call msg('oer_fillObsError', 'Hydro observation std dev error: '//str(bodyIndex)//', '//str(obsValue)//', '//str(xstd_hydro(1))//', '//str(obsStdDevError))
               call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, obsStdDevError)
             else
-              write(*,*) 'oer_fillObsErrors: unsupported codeType for hydro data found in the observations: ', codeType
+              call msg('oer_fillObsErrors', 'unsupported codeType for hydro data found in the observations: '//str(codeType))
               call rti_abort('oer_fillObsErrors: unsupported codeType')
             end if
 
           else if (cfam == 'RA') then
 
-            if (ityp == BUFR_radarPrecip .or. ityp == BUFR_logRadarPrecip) then
+            if (bufrCode == BUFR_radarPrecip .or. bufrCode == BUFR_logRadarPrecip) then
               ! Temporary hardcoded value for log-transformed radar precipitation
               call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, 1.0D0)
-            else if (ityp == bufr_radvel) then
+            else if (bufrCode == bufr_radvel) then
               ! Temporary hardcoded value for radar Doppler velocity
               call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, 1.0D0)
             else
-              write(*,*) 'varnum = ', ityp
+              call msg('oer_fillObsErrors', 'varnum = '//str(bufrCode))
               call rti_abort('oer_fillObsErrors: unknown varnum for RA family')
             end if
 
           else
 
-            write(*,*) 'oer_fillObsErrors: UNKNOWN DATA FAMILY:',cfam
+            call msg('oer_fillObsErrors', 'UNKNOWN DATA FAMILY:'//str(cfam))
 
           end if
 
@@ -1767,17 +1952,20 @@ contains
           obsOER = obs_bodyElem_r(obsSpaceData,OBS_OER,bodyIndex)
           if (obsOER  <=  0.0D0) then
 
-            write(*,*)'  PROBLEM OBSERR VARIANCE FAM= ',cfam
+            call msg('oer_fillObsError', &
+                     'PROBLEM OBSERR VARIANCE FAM = '//cfam)
 
-            write(*,'(1X,"STNID= ",A10,"codeType= ",I5," LAT= ",F10.2," LON = ",F10.2)') &
-                 cstnid,    &
-                 codeType,                                           &
-                 zlat*MPC_DEGREES_PER_RADIAN_R8,                   &
-                 zlon*MPC_DEGREES_PER_RADIAN_R8
+            call msg('oer_fillObsError', &
+                     'STNID = '//str(cstnid)//&
+                     ', codeType = '//str(codeType)// &
+                     ', LAT = '//str(zlat*MPC_DEGREES_PER_RADIAN_R8)// &
+                     ', LON = '//str(zlon*MPC_DEGREES_PER_RADIAN_R8))
 
             obsPPP = obs_bodyElem_r(obsSpaceData,OBS_PPP,bodyIndex)
-            write(*,'(1X,"ELEMENT= ",I6," LEVEL= ",F10.2," OBSERR = ",E10.2)')         &
-                 ityp, obsPPP, obsOER
+            call msg('oer_fillObsError', &
+                     'ELEMENT = '//str(bufrCode)//&
+                     ', LEVEL = '//str(obsPPP)//&
+                     ', OBSERR = '//str(obsOER))
 
             call rti_abort('oer_fillObsErrors: PROBLEM OBSERR VARIANCE.')
 
@@ -4152,6 +4340,8 @@ contains
       select case(trim(item))
         case('codeType')
           value = oceanDataParams(itemIndex_opt)%codeType
+        case('bufrCode')
+          value = oceanDataParams(itemIndex_opt)%bufrCode
         case default
           call rti_abort('oer_getOceanDataParam_int: invalid item '//(trim(item)))
       end select

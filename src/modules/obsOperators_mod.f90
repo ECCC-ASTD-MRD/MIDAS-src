@@ -27,6 +27,7 @@ module obsOperators_mod
   use satWind_mod
   use calcHeightAndPressure_mod
   use codtyp_mod
+  use oceanMask_mod
 
   implicit none
   save
@@ -36,7 +37,7 @@ module obsOperators_mod
   public :: oop_ppp_nl, oop_sfc_nl, oop_zzz_nl, oop_gpsro_nl, oop_hydro_nl
   public :: oop_gpsgb_nl, oop_tovs_nl, oop_chm_nl, oop_ice_nl, oop_raDvel_nl
   public :: oop_Htl, oop_Had, oop_vobslyrs, oop_iceScaling
-  public :: oop_oceanTS_nl, oop_calcGPSROJacobian, oop_testZTDop
+  public :: oop_oceanState_nl, oop_calcGPSROJacobian, oop_testZTDop
 
   ! Public variables
   public :: oop_vRO_Jacobian4, oop_vRO_lJac4
@@ -47,6 +48,9 @@ module obsOperators_mod
   real(8),  allocatable :: oop_vRO_Jacobian4(:,:,:)
   logical,  allocatable :: oop_vRO_lJac4(:)
   real(8),  allocatable :: oop_vZTD_Jacobian(:,:)
+
+  ! For Sea Level Anomaly altimetry data:
+  logical                 :: mdtInitialized = .false.
 
 contains
 
@@ -801,64 +805,79 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
   end subroutine oop_sfc_nl
 
   !--------------------------------------------------------------------------
-  ! oop_oceanTS_nl
+  ! oop_oceanState_nl
   !--------------------------------------------------------------------------
-  subroutine oop_oceanTS_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, destObsColumn)
+  subroutine oop_oceanState_nl(columnTrlOnTrlLev, obsSpaceData, &
+                               beSilent, destObsColumn, columnMDT_opt)
     !
     ! :Purpose:
-    !   Compute innovations for all types of ocean temperature/salinity observations:
+    !   Compute innovations for all types of ocean temperature/salinity and ADT observations:
     !     (1) Diurnal surface temperature     : NEMO model level 1  (~0.5 m)
     !     (2) Foundation SST (non-diurnal)    : NEMO model level 2  (~1.5 m) or level 1 if only one level (SST programs)
     !     (3) Vertical profiles of T/S: linear interpolation using layer index and weight from oop_vobslyrs
-    !
-    !  :Algorithm: It uses col_getVco(column)%depths(:) to locate the layer bracket [k, k+1]
-    !              that contains the observation depth and then computes
-    !              :math:`(T,S)_{obs}(model) = (1 - w) (T,S)_{k} + w (T,S)_{k+1}`,
-    !              where :math:`w = (z_{obs} - z_{k}) / (z_{k+1} - z_{k})`
+    !     (4) Absolute Dynamic Topography (ADT) altimetry observations:
+    !         compare observed ADT with the model surface SSH.
+    !     (5) Sea Level Anomaly (SLA) altimetry observations: 
+    !         For each observation, :math:`ADT_{obs} = SLA_{obs} + MDT`
+    !           where :math:`SLA_{obs}` is the observed along-track sea level anomaly;
+    !                 :math:`MDT` is a static Mean Dynamic Topography field
+    !                 defined on the model grid and
+    !                 interpolated to the observation locations.
+    !           The model equivalent becomes :math:`H(x)=SSH_{model}`
+    !           and the innovation is therefore
+    !           :math:`d = ADT_{obs} - SSH_{model}`.
+    ! :Algorithm: For vertical T/S observations, the layer bracket [k, k+1]
+    !             is provided by obs_lyr, as computed by oop_vobslyrs.
+    !             The interpolation weight is then computed from the model
+    !             layer depths using:
+    !             :math:`w = (z_obs - z_k) / (z_{k+1} - z_k)`
+    !             and the model value is:
+    !             :math:`(T,S)_model = (1-w) (T,S)_k + w (T,S)_{k+1}`.
     !
     implicit none
 
     ! Arguments:
-    type(struct_columnData), intent(in)    :: columnTrlOnTrlLev
-    type(struct_obs)       , intent(inout) :: obsSpaceData
-    logical                , intent(in)    :: beSilent
-    integer                , intent(in)    :: destObsColumn
+    type(struct_columnData)          , intent(in)    :: columnTrlOnTrlLev ! model value column
+    type(struct_obs)                 , intent(inout) :: obsSpaceData 
+    logical                          , intent(in)    :: beSilent
+    integer                          , intent(in)    :: destObsColumn
+    type(struct_columnData), optional, intent(in)    :: columnMDT_opt ! required for SLA observations only
 
     ! Locals:
-    integer           :: bufrCode, headerIndex, bodyIndex
+    integer           :: bufrCode, headerIndex, bodyIndex, codeType
     integer           :: verticalLevelIndex, layerIndex
-    real(8)           :: obsValue, modelValue
+    real(8)           :: obsValue, modelValue, mdtValue
     character(len=4)  :: varName
     real(pre_obsReal) :: obsDepth_r ! raw (pre_obsReal) value returned by obs API
     real(8)           :: obsDepth   ! double precision working copy
-    integer           :: numberVerticalLevels
+    integer           :: numberVerticalLevels ! number of vertical levels in cobservation column
     real(8), pointer  :: allDepths(:)
     integer, pointer  :: allVerticalLevelIndexes(:)
     integer           :: nDepths, indexObsDepth
-    logical           :: found, debugOceanInterp
+    logical           :: found
     character(len=50) :: charDataType
     real(8)           :: weight
 
+    call msg('oop_oceanState_nl:', ' starting...', verb_opt = 3)
     if (.not. beSilent) then
-      write(*,*) 'Entering oop_oceanTS_nl...'
       nDepths = 0
       ! Allocate aux vectors for diagnostic output:
       allocate(allDepths(0))
       allocate(allVerticalLevelIndexes(0))
     end if
 
-    ! Loop over all headers
-    call obs_set_current_header_list(obsSpaceData)
+    ! Get the number of vertical levels    
+    numberVerticalLevels = col_getNumLev(columnTrlOnTrlLev, 'DP')
 
-    ! get the number of vertical levels in the column
-    numberVerticalLevels = col_getNumVarLev(columnTrlOnTrlLev)
+    ! Set the current header list
+    call obs_set_current_header_list(obsSpaceData)
 
     HEADER: do
 
       headerIndex = obs_getHeaderIndex(obsSpaceData)
       if (headerIndex < 0) exit HEADER
 
-      ! loop over all body indices for this headerIndex
+      ! Set the current body list corresponding to the current header index
       call obs_set_current_body_list(obsSpaceData, headerIndex)
 
       BODY: do
@@ -866,139 +885,231 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
         bodyIndex = obs_getBodyIndex(obsSpaceData)
         if (bodyIndex < 0) exit BODY
 
-        ! only process observations flagged to be assimilated
-        if (obs_bodyElem_i(obsSpaceData, obs_ass, bodyIndex) /= obs_assimilated) cycle BODY
+        ! Only process observations flagged to be assimilated
+        if (obs_bodyElem_i(obsSpaceData, obs_ass, bodyIndex) /= &
+            obs_assimilated) cycle BODY
 
-        bufrCode = obs_bodyElem_i(obsSpaceData, OBS_VNM, bodyIndex)
-        if (bufrCode /= bufr_sst .and. bufrCode /= bufr_tprof &
-                                 .and. bufrCode /= bufr_sprof) cycle BODY
+        ! Determine the model variable and codeType corresponding to the observation
+        bufrCode = obs_bodyElem_i(obsSpaceData, obs_vnm, bodyIndex)
+        codeType = obs_headElem_i(obsSpaceData, obs_ity, headerIndex)
 
-        if (bufrCode == bufr_sst .or. bufrCode == bufr_tprof) then
-          if (col_varExist(columnTrlOnTrlLev, 'TM')) then
-            varName = 'TM'
-          else
-            varName = 'TG'
-          end if
-        else if (bufrCode == bufr_sprof) then
-          varName = 'SALW'
-        end if
+        select case (bufrCode)
+          case (bufr_sst, bufr_tprof)
+            if (col_varExist(columnTrlOnTrlLev, 'TM')) then
+              varName = 'TM'
+            else
+              varName = 'TG'
+            end if
+          case (bufr_sprof)
+            varName = 'SALW'
+          case (bufr_adt, bufr_sla)
+            varName = 'SSH'
+          case default
+            ! Observation type is not handled by this operator
+            cycle BODY
+        end select
 
-        ! read obs value
+        ! Read obs value
         obsValue = obs_bodyElem_r(obsSpaceData, obs_var, bodyIndex)
 
-        ! Read raw obsDepth
-        obsDepth_r = obs_bodyElem_r(obsSpaceData, obs_ppp, bodyIndex)
-        if (utl_isEqual(obsDepth_r, obs_missingValue_R)) then
-          if (.not. beSilent) then
-            write(*,*) 'oop_oceanTS_nl: WARNING: vcoord is missing for: ', &
-                       bodyIndex, obsDepth_r, obsValue, bufrCode, varName
+        if (codeType == codtyp_get_codtyp('altimetry')) then
+
+          ! using interpolated ocean mask 
+          if (.not. col_getOceanMaskElem(columnTrlOnTrlLev, 1, &
+                                         headerIndex)) then
+            call obs_bodySet_i(obsSpaceData, obs_ass, bodyIndex, &
+                               obs_notAssimilated)
+            cycle BODY
           end if
-          if (bufrCode == bufr_sst) then
-            obsDepth = obs_pppFoundationSST   ! default when vcoord is not present in obs files
-          else if (bufrCode == bufr_tprof .or. bufrCode == bufr_sprof) then
-            call obs_bodySet_i(obsSpaceData, obs_ass, bodyIndex, obs_notAssimilated)
-            exit BODY
+
+          ! Altimetry is a two-dimensional surface observation and does not
+          ! require a vertical coordinate.
+          modelValue = col_getElem(columnTrlOnTrlLev, 1, headerIndex, &
+                                   varName_opt = varName)
+          if (bufrCode == bufr_sla) then
+            ! read MDT value
+            mdtValue = col_getElem(columnMDT_opt    , 1, headerIndex, &
+                                   varName_opt = 'MDT')
           end if
+
         else
-          obsDepth = real(obsDepth_r,8)
-        end if
 
+          ! Read raw obsDepth
+          obsDepth_r = obs_bodyElem_r(obsSpaceData, obs_ppp, bodyIndex)
 
-        ! Define vertical level index from obs depth to compute the corresponding model value
-        if (utl_isEqual(obsDepth, obs_pppDiurnalSST)) then
-          ! (1) Diurnal SST: use model level 1 (~0.5m)
-          verticalLevelIndex = 1
-          modelValue = col_getElem(columnTrlOnTrlLev, verticalLevelIndex, &
-                                   headerIndex, varName_opt = varName)
-        else if(utl_isEqual(obsDepth, obs_pppFoundationSST)) then
-          ! (2) Foundation SST: model level 2 (~1.5m)
-          verticalLevelIndex = 2
-          ! In 2D background configurations, only one vertical level is available,
-          ! so the vertical level index must always be set to 1.
-          if (numberVerticalLevels == 1) verticalLevelIndex = 1
-          modelValue = col_getElem(columnTrlOnTrlLev, verticalLevelIndex, &
-                                   headerIndex, varName_opt = varName)
-        else if(obsDepth >= 0.0d0) then
-          ! (3) Vertical profiles of ocean temperature or salinity
-          ! layerIndex is computed within oop_vobslyrs
-          ! layerIndex is the upper level of the bracket such that:
-          ! depth(layerIndex) <= obsDepth <= depth(layerIndex+1)
-          layerIndex = obs_bodyElem_i(obsSpaceData, obs_lyr, bodyIndex)
-          ! for diagnostic output
-          verticalLevelIndex = layerIndex
-          ! compute interpolation weight
-          weight = (obsDepth - col_getDepth(columnTrlOnTrlLev, layerIndex, 'DP')) / &
-                   (col_getDepth(columnTrlOnTrlLev, layerIndex + 1, 'DP') - &
-                    col_getDepth(columnTrlOnTrlLev, layerIndex    , 'DP'))
-          weight = max(0.0d0, min(1.0d0, weight))   ! safety clamp
+          if (utl_isEqual(obsDepth_r, obs_missingValue_R)) then
+        
+            if (bufrCode == bufr_sst) then
 
-          modelValue = (1.0d0 - weight) * col_getElem(columnTrlOnTrlLev, layerIndex    , &
-                                                      headerIndex, varName) + &
-                                weight  * col_getElem(columnTrlOnTrlLev, layerIndex + 1, &
-                                                      headerIndex, varName)
-        else
-          ! unexpected negative obs depth
-          call rti_abort('oop_oceanTS_nl: undefined obs depth: '//str(obsDepth))
-        end if ! different types of obsDepth: diurnal SST, foundation SST or vertical T/S profile
+              ! Default when vcoord is not present in obs files
+              obsDepth = obs_pppFoundationSST
 
-        ! Compute innovation (observation minus model)
-        call obs_bodySet_r(obsSpaceData, destObsColumn, bodyIndex, obsValue - modelValue)
+            else if (bufrCode == bufr_tprof .or. bufrCode == bufr_sprof) then
 
-        if (.not. beSilent) then
-          ! Debugging info:
-          debugOceanInterp = .true.
-          if (debugOceanInterp .and. obsDepth >= 0.0d0) then
-            write(*,'(a, i6, a, i6, a, f8.3, a, 2f8.3, a, f6.3, a, f8.3, a, f8.3)') &
-            'DEBUG(oceanInterp): body index: ', bodyIndex, ' layer index: ',  layerIndex, &
-            ' depth=', obsDepth, '  z1,z2= ', col_getDepth(columnTrlOnTrlLev, layerIndex    , 'DP'), &
-                                              col_getDepth(columnTrlOnTrlLev, layerIndex + 1, 'DP'), &
-            '  w= ', weight, '  model: ', modelValue, '  obs: ', obsValue
-          end if
+              call obs_bodySet_i(obsSpaceData, obs_ass, bodyIndex, &
+                                 obs_notAssimilated)
+              cycle BODY
 
-          ! Collect distinct observation depths and vertical level index values
-          found = .false.
-          do indexObsDepth = 1, nDepths
-            if (abs(allDepths(indexObsDepth) - obsDepth) < 1.0d-6) then
-              found = .true.
-              exit
             end if
-          end do
-          if (.not. found) then
-            ! resize array by 1: tmpDepths -> new array, copy, replace allVerticalLevelIndexes
-            nDepths = nDepths + 1
-            call utl_resize(allDepths, nDepths)
-            call utl_resize(allVerticalLevelIndexes, nDepths)
-            allDepths(nDepths) = obsDepth
-            allVerticalLevelIndexes(nDepths) = verticalLevelIndex
+  
+          else
+      
+            obsDepth = real(obsDepth_r,8)
+
           end if
+
+          ! Define vertical level index from obs depth to compute the corresponding model value
+          if (utl_isEqual(obsDepth, obs_pppDiurnalSST)) then
+
+            ! (1) Diurnal SST: use model level 1 (~0.5m)
+            verticalLevelIndex = 1
+
+            ! using interpolated ocean mask
+            if (.not. col_getOceanMaskElem(columnTrlOnTrlLev, &
+                                           verticalLevelIndex, &
+                                           headerIndex)) then
+              call obs_bodySet_i(obsSpaceData, obs_ass, bodyIndex, &
+                                 obs_notAssimilated)
+              cycle BODY
+            end if
+
+            modelValue = col_getElem(columnTrlOnTrlLev, verticalLevelIndex, &
+                                     headerIndex, varName_opt = varName)
+
+          else if(utl_isEqual(obsDepth, obs_pppFoundationSST)) then
+  
+            ! (2) Foundation SST: model level 2 (~1.5m)
+            verticalLevelIndex = 2
+
+            ! In 2D background configurations, only one vertical level is available,
+            ! so the vertical level index must always be set to 1.
+            if (numberVerticalLevels == 1) verticalLevelIndex = 1
+
+            ! using interpolated ocean mask
+            if (.not. col_getOceanMaskElem(columnTrlOnTrlLev, &
+                                           verticalLevelIndex, &
+                                           headerIndex)) then
+              call obs_bodySet_i(obsSpaceData, obs_ass, bodyIndex, &
+                                 obs_notAssimilated)
+              cycle BODY
+            end if
+
+            modelValue = col_getElem(columnTrlOnTrlLev, verticalLevelIndex, &
+                                     headerIndex, varName_opt = varName)
+          else if(obsDepth >= 0.0d0) then
+  
+            ! (3) Vertical profiles of ocean temperature or salinity
+            ! layerIndex is computed within oop_vobslyrs
+            ! layerIndex is the upper level of the bracket such that:
+            ! depth(layerIndex) <= obsDepth <= depth(layerIndex+1)
+            layerIndex = obs_bodyElem_i(obsSpaceData, obs_lyr, bodyIndex)
+            
+             ! for diagnostic output
+            verticalLevelIndex = layerIndex
+
+            ! using interpolated ocean mask
+            if (.not. col_getOceanMaskElem(columnTrlOnTrlLev, &
+                                           layerIndex, &
+                                           headerIndex) .or. &
+                .not. col_getOceanMaskElem(columnTrlOnTrlLev, &
+                                           layerIndex + 1, &
+                                           headerIndex)) then
+
+              call obs_bodySet_i(obsSpaceData, obs_ass, bodyIndex, &
+                                 obs_notAssimilated)
+              cycle BODY
+            end if
+
+           ! Compute interpolation weight
+            weight = (obsDepth - col_getDepth(columnTrlOnTrlLev, layerIndex, &
+                                                                      'DP')) / &
+                     (col_getDepth(columnTrlOnTrlLev, layerIndex + 1, 'DP') - &
+                      col_getDepth(columnTrlOnTrlLev, layerIndex    , 'DP'))
+          
+            weight = max(0.0d0, min(1.0d0, weight))   ! safety clamp
+
+            modelValue = (1.0d0 - weight) * col_getElem(columnTrlOnTrlLev, &
+                                                        layerIndex    , &
+                                                        headerIndex, varName) +&
+                                  weight  * col_getElem(columnTrlOnTrlLev, &
+                                                        layerIndex + 1, &
+                                                        headerIndex, varName)
+          else
+          
+            ! unexpected negative obs depth
+            call rti_abort('oop_oceanState_nl: undefined obs depth: '&
+                           //str(obsDepth))
+
+          end if ! different types of obsDepth: diurnal SST, foundation SST or vertical T/S profile
+
+        end if! Surface or depth-related variables 
+
+        if (bufrCode == bufr_sla) then
+          ! Compute innovation: ADT observation minus model SSH
+          call obs_bodySet_r(obsSpaceData, destObsColumn, bodyIndex, &
+                             obsValue + mdtValue - modelValue)
+        else 
+          ! Compute innovation (Observation minus Model Background)
+          call obs_bodySet_r(obsSpaceData, destObsColumn, bodyIndex, &
+                             obsValue - modelValue)
         end if
+
+        if (codeType /= codtyp_get_codtyp('altimetry')) then
+
+          if (.not. beSilent) then  
+
+            ! Collect distinct observation depths and vertical level index values
+            found = .false.
+            do indexObsDepth = 1, nDepths
+              if (abs(allDepths(indexObsDepth) - obsDepth) < 1.0d-6) then
+                found = .true.
+                exit
+              end if
+            end do
+            if (.not. found) then
+              ! Resize array by 1: tmpDepths -> new array, copy, replace allVerticalLevelIndexes
+              nDepths = nDepths + 1
+              call utl_resize(allDepths, nDepths)
+              call utl_resize(allVerticalLevelIndexes, nDepths)
+              allDepths(nDepths) = obsDepth
+              allVerticalLevelIndexes(nDepths) = verticalLevelIndex
+            end if
+          end if
+
+        end if ! Debugging info for depth-related variables
 
       end do BODY
     end do HEADER
 
     if (.not. beSilent) then
       if (nDepths == 0) then
-        write(*,*) 'No ocean T/S observations were found.'
+        call msg('oop_oceanState_nl', &
+                 'No ocean T/S observations were found.')
       else
-        write(*,*) 'Distinct model vertical level index / obsDepth / type values (count = ', nDepths, '):'
+        call msg('oop_oceanState_nl', &
+                 'Distinct model vertical level index /'// &
+                 ' obsDepth / type values (count = '//utl_str(nDepths)//'):')
         do indexObsDepth = 1, nDepths
-          if (allDepths(indexObsDepth) == obs_pppDiurnalSST) then
+          if (utl_isEqual(allDepths(indexObsDepth), obs_pppDiurnalSST)) then
             charDataType = 'Diurnal SST observations'
-          else if (allDepths(indexObsDepth) == obs_pppFoundationSST) then
+          else if (utl_isEqual(allDepths(indexObsDepth), &
+                   obs_pppFoundationSST)) then
             charDataType = 'Foundation SST observations'
           else if (allDepths(indexObsDepth) > 0.0d0) then
             charDataType = 'Vertical profile of ocean T/S observations'
           end if
-          write(*,'(1x,i5,1x,f10.3,1x,a)') allVerticalLevelIndexes(indexObsDepth), &
-                                           allDepths(indexObsDepth), trim(charDataType)
+          call msg('oop_oceanState_nl', &
+                   str(allVerticalLevelIndexes(indexObsDepth))//' '// &
+                   str(allDepths(indexObsDepth))//' '// &
+                   trim(charDataType))
         end do
       end if
       deallocate(allDepths)
       deallocate(allVerticalLevelIndexes)
-      write(*,*) 'oop_oceanTS_nl completed.'
+      call msg('oop_oceanState_nl',' Completed.')
     end if ! if (.not. beSilent)
 
-  end subroutine oop_oceanTS_nl
+  end subroutine oop_oceanState_nl
 
   !--------------------------------------------------------------------------
   ! oop_hydro_nl
@@ -2040,7 +2151,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
 
     call oop_Hchm()          ! fill in OBS_WORK : Hdx
 
-    call oop_HoceanTS()      ! fill in OBS_WORK : Hdx
+    call oop_HoceanState()   ! fill in OBS_WORK : Hdx
 
     call oop_Hice()          ! fill in OBS_WORK : Hdx
 
@@ -2307,17 +2418,18 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
     end subroutine oop_Hsf
 
     !--------------------------------------------------------------------------
-    ! oop_HoceanTS
+    ! oop_HoceanState
     !--------------------------------------------------------------------------
-    subroutine oop_HoceanTS()
+    subroutine oop_HoceanState()
       !
-      ! :Purpose: Compute simulated ocean temperature/salinity observations (Hdx)
+      ! :Purpose: Compute simulated ocean temperature/salinity/SSH observations (Hdx)
       !           from profiled model increments.
       !
       ! Handles:
       !     (1) Diurnal surface temperature: model level 1
       !     (2) Foundation SST             : model level 2
       !     (3) Subsurface T/S             : linear interpolation between layer k and k+1
+      !     (4) Sea Surface Height         : surface model variable
       !
       !   Result is written into OBS_WORK.
       !
@@ -2331,89 +2443,131 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
       real(8)           :: obsDepth, weight, modelPert
       integer           :: numberVerticalLevels
 
-      ! Loop over all headers
+      ! Set the current body list
       call obs_set_current_body_list(obsSpaceData)
 
-      ! get the number of vertical levels in the increments column
-      numberVerticalLevels = col_getNumVarLev(columnAnlInc)
+      ! Get the number of vertical levels in the increments column
+      numberVerticalLevels = col_getNumLev(columnAnlInc, 'DP')
 
       BODY: do
+
         bodyIndex = obs_getBodyIndex(obsSpaceData)
         if (bodyIndex < 0) exit BODY
-
 
         ! Process only assimilated obs
         if (obs_bodyElem_i(obsSpaceData, obs_ass, bodyIndex) /= obs_assimilated) cycle BODY
 
+        ! Determine the model variable corresponding to the observation
         bufrCode = obs_bodyElem_i(obsSpaceData, obs_vnm, bodyIndex)
-        if (bufrCode /= bufr_sst .and. bufrCode /= bufr_tprof &
-                                 .and. bufrCode /= bufr_sprof) cycle BODY
-
-        if (bufrCode == bufr_sst .or. bufrCode == bufr_tprof) then
-          if (col_varExist(columnAnlInc, 'TM')) then
-            varName = 'TM'
-          else
-            varName = 'TG'
-          end if
-        else if (bufrCode == bufr_sprof) then
-          varName = 'SALW'
-        end if
+        
+        select case (bufrCode)
+          case (bufr_sst, bufr_tprof)
+            if (col_varExist(columnAnlInc, 'TM')) then
+              varName = 'TM'
+            else
+              varName = 'TG'
+            end if
+          case (bufr_sprof)
+            varName = 'SALW'
+          case (bufr_sla, bufr_adt)
+            varName = 'SSH'
+          case default
+            ! Observation type is not handled by this operator
+            cycle BODY
+        end select
 
         headerIndex = obs_bodyElem_i(obsSpaceData, obs_hind, bodyIndex)
 
-        ! Read raw obsDepth
-        obsDepth_r = obs_bodyElem_r(obsSpaceData, obs_ppp, bodyIndex)
-        if (utl_isEqual(obsDepth_r, obs_missingValue_R)) then
-          if (bufrCode == bufr_sst) then
-            obsDepth = obs_pppFoundationSST   ! default when vcoord is not present in obs files
-          else if (bufrCode == bufr_tprof .or. bufrCode == bufr_sprof) then
-            call obs_bodySet_i(obsSpaceData, obs_ass, bodyIndex, obs_notAssimilated)
-            exit BODY
+        if (bufrCode == bufr_sla .or. bufrCode == bufr_adt) then
+          
+          ! SSH/ADT is a two-dimensional surface observation and does not
+          ! require a vertical coordinate.
+          modelPert = col_getElem(columnAnlInc, 1, headerIndex, &
+                                  varName_opt = varName)
+
+        else
+
+          ! Read raw obsDepth
+          obsDepth_r = obs_bodyElem_r(obsSpaceData, obs_ppp, bodyIndex)
+
+          if (utl_isEqual(obsDepth_r, obs_missingValue_R)) then
+
+            if (bufrCode == bufr_sst) then
+
+              ! Default when vcoord is not present in obs files
+              obsDepth = obs_pppFoundationSST
+
+            else if (bufrCode == bufr_tprof .or. bufrCode == bufr_sprof) then
+
+              ! No valid vertical coordinate: do not process the observation
+              cycle BODY
+
+            end if
+
+          else
+
+            obsDepth = real(obsDepth_r,8)
+
           end if
-        else
-          obsDepth = real(obsDepth_r,8)
-        end if
 
-        ! Define vertical level index from obs depth to compute the corresponding model value
-        if (utl_isEqual(obsDepth, obs_pppDiurnalSST)) then
-          ! (1) Diurnal SST: use model level 1 (~0.5m)
-          verticalLevelIndex = 1
-          modelPert = col_getElem(columnAnlInc, verticalLevelIndex, &
-                                  headerIndex, varName_opt = varName)
-        else if (utl_isEqual(obsDepth, obs_pppFoundationSST)) then
-          ! (2) Foundation SST: model level 2 (~1.5m)
-          verticalLevelIndex = 2
-          ! In 2D background configurations, only one vertical level is available,
-          ! so the vertical level index must always be set to 1.
-          if (numberVerticalLevels == 1) verticalLevelIndex = 1
-          modelPert = col_getElem(columnAnlInc, verticalLevelIndex, &
-                                  headerIndex, varName_opt = varName)
-        else if (obsDepth > 0.0d0) then
-          ! (3) Vertical profiles of ocean T/S - linear interpolation between k and k+1
-          ! layerIndex is computed within oop_vobslyrs
-          ! layerIndex is the upper level of the bracket such that:
-          ! depth(layerIndex) <= obsDepth <= depth(layerIndex+1)
-          layerIndex = obs_bodyElem_i(obsSpaceData, obs_lyr, bodyIndex)
-          ! compute interpolation weight
-          weight = (obsDepth - col_getDepth(columnAnlInc, layerIndex, 'DP')) / &
-                   (col_getDepth(columnAnlInc, layerIndex + 1, 'DP') - &
-                    col_getDepth(columnAnlInc, layerIndex    , 'DP'))
-          weight = max(0.0d0, min(1.0d0, weight))   ! safety clamp
+          ! Define vertical level index from obs depth to compute the corresponding model value
+          if (utl_isEqual(obsDepth, obs_pppDiurnalSST)) then
 
-          ! Tangent-linear operator: H(dx) = (1-w)*dx_k + w*dx_k+1
-          modelPert = (1.0d0 - weight) * col_getElem(columnAnlInc, layerIndex    , &
-                                                     headerIndex, varName_opt = varName) + &
-                               weight  * col_getElem(columnAnlInc, layerIndex + 1, &
-                                                     headerIndex, varName_opt = varName)
-        else
-          call rti_abort('oop_HoceanTS: undefined obs depth: '//str(obsDepth))
-        end if
+            ! (1) Diurnal SST: use model level 1 (~0.5m)
+            verticalLevelIndex = 1
+
+            modelPert = col_getElem(columnAnlInc, verticalLevelIndex, &
+                                    headerIndex, varName_opt = varName)
+
+          else if (utl_isEqual(obsDepth, obs_pppFoundationSST)) then
+
+            ! (2) Foundation SST: model level 2 (~1.5m)
+            verticalLevelIndex = 2
+
+            ! In 2D background configurations, only one vertical level is available,
+            ! so the vertical level index must always be set to 1.
+            if (numberVerticalLevels == 1) verticalLevelIndex = 1
+
+            modelPert = col_getElem(columnAnlInc, verticalLevelIndex, &
+                                    headerIndex, varName_opt = varName)
+
+          else if (obsDepth > 0.0d0) then
+
+            ! (3) Vertical profiles of ocean T/S - linear interpolation between k and k+1
+            ! layerIndex is computed within oop_vobslyrs
+            ! layerIndex is the upper level of the bracket such that:
+            ! depth(layerIndex) <= obsDepth <= depth(layerIndex+1)
+            layerIndex = obs_bodyElem_i(obsSpaceData, obs_lyr, bodyIndex)
+
+            ! Compute interpolation weight
+            weight = (obsDepth - col_getDepth(columnAnlInc, layerIndex, 'DP'))/&
+                     (col_getDepth(columnAnlInc, layerIndex + 1, 'DP') - &
+                      col_getDepth(columnAnlInc, layerIndex    , 'DP'))
+
+            weight = max(0.0d0, min(1.0d0, weight))   ! safety clamp
+
+            ! Tangent-linear operator: H(dx) = (1-w)*dx_k + w*dx_k+1
+            modelPert = (1.0d0 - weight) * col_getElem(columnAnlInc,   &
+                                                       layerIndex,     &
+                                                       headerIndex,    &
+                                                       varName_opt = varName) +&
+                                 weight  * col_getElem(columnAnlInc,   &
+                                                       layerIndex + 1, &
+                                                       headerIndex,    &
+                                                       varName_opt = varName)
+          else
+
+            call rti_abort('oop_HoceanState: undefined obs depth: '//str(obsDepth))
+
+          end if
+
+        end if ! surface SSH or depth-related T/S
 
         call obs_bodySet_r(obsSpaceData, obs_work, bodyIndex, modelPert)
 
       end do BODY
 
-    end subroutine oop_HoceanTS
+    end subroutine oop_HoceanState
 
     !--------------------------------------------------------------------------
     ! oop_Hhydro
@@ -2903,7 +3057,7 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
 
     call oop_HTpp()
 
-    call oop_HToceanTS()
+    call oop_HToceanState()
 
     call oop_HTice
 
@@ -3151,24 +3305,25 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
     end subroutine oop_HTsf
 
     !---------------------------------------------------------------
-    ! oop_HToceanTS
+    ! oop_HToceanState
     !---------------------------------------------------------------
-    subroutine oop_HToceanTS()
+    subroutine oop_HToceanState()
       !
-      ! :Purpose: Adjoint of the observation operator for ocean temperature/salinity data.
+      ! :Purpose: Adjoint of the observation operator for ocean temperature/salinity/SSH.
       !           It distributes residuals (from OBS_WORK) back to model increments.
       !
       ! Handles:
       !    (1) Diurnal surface temperature     : model level 1
       !    (2) Foundation SST                  : model level 2
       !    (3) Vertical profiles of temperature: linear interpolation between k and k+1
+      !    (4) Sea Surface Height              : surface model variable
       !
       implicit none
 
       ! Locals:
       real(8)          :: residual
       integer          :: headerIndex, bodyIndex, bufrCode
-      real(8), pointer :: columnOceanTS(:)
+      real(8), pointer :: columnOceanState(:)
       character(len=4) :: varName
       integer          :: verticalLevelIndex, layerIndex
       real(pre_obsReal) :: obsDepth_r ! raw (pre_obsReal) value returned by obs API
@@ -3176,11 +3331,11 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
       integer           :: numberVerticalLevels
       real(8)           :: weight
 
-      ! Loop over all headers
+      ! Set the current body list
       call obs_set_current_body_list(obsSpaceData)
 
       ! get the number of vertical levels in the increments column
-      numberVerticalLevels = col_getNumVarLev(columnAnlInc)
+      numberVerticalLevels = col_getNumLev(columnAnlInc, 'DP')
 
       BODY: do
 
@@ -3188,75 +3343,114 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
         if (bodyIndex < 0) exit BODY
 
         ! Process only assimilated obs
-        if (obs_bodyElem_i(obsSpaceData, obs_ass, bodyIndex) /= obs_assimilated) cycle BODY
+        if (obs_bodyElem_i(obsSpaceData, obs_ass, bodyIndex) /= &
+            obs_assimilated) cycle BODY
 
+        ! Determine the model variable corresponding to the observation
         bufrCode = obs_bodyElem_i(obsSpaceData, obs_vnm, bodyIndex)
-        if (bufrCode /= bufr_sst .and. bufrCode /= bufr_tprof &
-                                 .and. bufrCode /= bufr_sprof) cycle BODY
 
-        if (bufrCode == bufr_sst .or. bufrCode == bufr_tprof) then
-          if (col_varExist(columnAnlInc, 'TM')) then
-            varName = 'TM'
-          else
-            varName = 'TG'
-          end if
-        else if (bufrCode == bufr_sprof) then
-          varName = 'SALW'
-        end if
+        select case (bufrCode)
+          case (bufr_sst, bufr_tprof)
+            if (col_varExist(columnAnlInc, 'TM')) then
+              varName = 'TM'
+            else
+              varName = 'TG'
+            end if
+          case (bufr_sprof)
+            varName = 'SALW'
+          case (bufr_sla, bufr_adt)
+            varName = 'SSH'
+          case default
+            ! Observation type is not handled by this operator
+            cycle BODY
+        end select
 
         headerIndex = obs_bodyElem_i(obsSpaceData, obs_hind, bodyIndex)
 
-
-        ! Read raw obsDepth
-        obsDepth_r = obs_bodyElem_r(obsSpaceData, obs_ppp, bodyIndex)
-        if (utl_isEqual(obsDepth_r, obs_missingValue_R)) then
-          if (bufrCode == bufr_sst) then
-            obsDepth = obs_pppFoundationSST   ! default when vcoord is not present in obs files
-          else if (bufrCode == bufr_tprof .or. bufrCode == bufr_sprof) then
-            call obs_bodySet_i(obsSpaceData, obs_ass, bodyIndex, obs_notAssimilated)
-            exit BODY
-          end if
-        else
-          obsDepth = real(obsDepth_r,8)
-        end if
-
-        ! read residual
+        ! Read residual
         residual = obs_bodyElem_r(obsSpaceData, obs_work, bodyIndex)
 
-        ! get column pointer for increments (adjoint target)
-        columnOceanTS => col_getColumn(columnAnlInc, headerIndex, varName_opt = varName)
+        ! Get column pointer for increments (adjoint target)
+        columnOceanState => col_getColumn(columnAnlInc, headerIndex, &
+                                          varName_opt = varName)
 
-        ! Decide how to distribute residual
-        if (utl_isEqual(obsDepth, obs_pppDiurnalSST)) then
-          ! (1) Diurnal SST -> add to model level 1
-          columnOceanTS(1) = columnOceanTS(1) + residual
-        else if (utl_isEqual(obsDepth, obs_pppFoundationSST)) then
-          ! (2) Foundation SST -> add to model level 2 (or 1 if only one level)
-          verticalLevelIndex = 2
-          if (numberVerticalLevels == 1) verticalLevelIndex = 1
-          columnOceanTS(verticalLevelIndex) = columnOceanTS(verticalLevelIndex) + residual
-        else if (obsDepth > 0.0d0) then
-          ! (3) Profile observation: distribute to layerIndex and layerIndex+1 using same weight as NL/TL
-          ! layerIndex is computed within oop_vobslyrs
-          ! layerIndex is the upper level of the bracket such that:
-          ! depth(layerIndex) <= obsDepth <= depth(layerIndex+1)
-          layerIndex = obs_bodyElem_i(obsSpaceData, obs_lyr, bodyIndex)
-          ! compute interpolation weight
-          weight = (obsDepth - col_getDepth(columnAnlInc, layerIndex, 'DP')) / &
-                   (col_getDepth(columnAnlInc, layerIndex + 1, 'DP') - &
-                    col_getDepth(columnAnlInc, layerIndex    , 'DP'))
-          weight = max(0.0d0, min(1.0d0, weight))
+        if (bufrCode == bufr_sla .or. bufrCode == bufr_adt) then
 
-          ! distribute residual to layerIndex and layerIndex + 1
-          columnOceanTS(layerIndex)     = columnOceanTS(layerIndex)     + (1.0d0 - weight) * residual
-          columnOceanTS(layerIndex + 1) = columnOceanTS(layerIndex + 1) +          weight  * residual
+          ! SSH/ADT is a two-dimensional surface variable and does not
+          ! require a vertical coordinate.
+          columnOceanState(1) = columnOceanState(1) + residual
+
         else
-          call rti_abort('oop_HToceanTS: undefined obs depth: '//str(obsDepth))
-        end if
+
+          ! Read raw obsDepth
+          obsDepth_r = obs_bodyElem_r(obsSpaceData, obs_ppp, bodyIndex)
+
+          if (utl_isEqual(obsDepth_r, obs_missingValue_R)) then
+
+            if (bufrCode == bufr_sla .or. bufrCode == bufr_adt) then
+              
+              ! default when vcoord is not present in obs files
+              obsDepth = obs_pppSurfaceSSH
+
+            else if (bufrCode == bufr_tprof .or. bufrCode == bufr_sprof) then
+
+              ! No valid vertical coordinate: do not process the observation
+              cycle BODY
+
+            end if
+
+          else
+
+            obsDepth = real(obsDepth_r,8)
+
+          end if
+ 
+          ! Decide how to distribute residual
+          if (utl_isEqual(obsDepth, obs_pppDiurnalSST)) then
+
+            ! (1) Diurnal SST -> add to model level 1
+            columnOceanState(1) = columnOceanState(1) + residual
+
+          else if (utl_isEqual(obsDepth, obs_pppFoundationSST)) then
+
+            ! (2) Foundation SST -> add to model level 2 (or 1 if only one level)
+            verticalLevelIndex = 2
+            if (numberVerticalLevels == 1) verticalLevelIndex = 1
+
+            columnOceanState(verticalLevelIndex) = &
+              columnOceanState(verticalLevelIndex) + residual
+
+          else if (obsDepth > 0.0d0) then
+
+            ! (3) Profile observation: distribute to layerIndex and layerIndex+1 using same weight as NL/TL
+            ! layerIndex is computed within oop_vobslyrs
+            ! layerIndex is the upper level of the bracket such that:
+            ! depth(layerIndex) <= obsDepth <= depth(layerIndex+1)
+            layerIndex = obs_bodyElem_i(obsSpaceData, obs_lyr, bodyIndex)
+
+            ! Compute interpolation weight
+            weight = (obsDepth - col_getDepth(columnAnlInc, layerIndex, 'DP'))/&
+                     (col_getDepth(columnAnlInc, layerIndex + 1, 'DP') - &
+                      col_getDepth(columnAnlInc, layerIndex    , 'DP'))
+
+            weight = max(0.0d0, min(1.0d0, weight))
+
+            ! Distribute residual to layerIndex and layerIndex + 1
+            columnOceanState(layerIndex)   = columnOceanState(layerIndex) + &
+                                               (1.0d0 - weight) * residual
+            columnOceanState(layerIndex+1) = columnOceanState(layerIndex+1) + &
+                                                        weight  * residual
+
+          else
+            call rti_abort('oop_HToceanState: undefined obs depth: '// &
+                           str(obsDepth))
+          end if
+
+        end if ! SSH or depth-related T/S variables
 
       end do BODY
 
-    end subroutine oop_HToceanTS
+    end subroutine oop_HToceanState
 
     !--------------------------------------------------------------------------
     ! oop_HThydro
@@ -3805,7 +3999,8 @@ subroutine oop_vobslyrs(columnTrl, obsSpaceData, beSilent)
   !--------------------------------------------------------------------------
   ! oop_calcGPSROJacobian
   !--------------------------------------------------------------------------
-  subroutine oop_calcGPSROJacobian( columnTrlOnAnlIncLev, obsSpaceData, initializeLinearization_opt )
+  subroutine oop_calcGPSROJacobian(columnTrlOnAnlIncLev, obsSpaceData, &
+                                   initializeLinearization_opt)
     !
     ! :Purpose: Calculating the Jacobians of refractivity for oop_Hro/oop_HTro
     implicit none

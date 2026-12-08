@@ -14,6 +14,7 @@ module verticalCoord_mod
   use varNameList_mod
   use utilities_mod
   use mathPhysConstants_mod, only: MPC_missingValue_INT
+  use message_mod
 
   implicit none
   private
@@ -625,12 +626,14 @@ contains
 
     ! Check if ocean depth levels are in correct order (ascending in value)
     if (vco%nLev_depth > 1) then
-      if (any(vco%depths(2:vco%nLev_depth) - vco%depths(1:(vco%nLev_depth-1)) < 0.0)) then
-        call rti_abort('vco_setupOceanFromFile: some depth levels not in ascending order')
+      if (any(vco%depths(2:vco%nLev_depth) <= &
+              vco%depths(1:(vco%nLev_depth-1)))) then
+        call rti_abort('vco_setupOceanFromFile: ' // &
+                       'Some depth levels not in ascending order')
       end if
     end if
 
-    write(*,*) 'vco_setupOceanFromFile: Finished'
+    call msg('vco_setupOceanFromFile', 'Completed')
 
   end subroutine vco_setupOceanFromFile
 
@@ -657,8 +660,10 @@ contains
     character(len=20) :: varName
     character(len=10) :: blk_S, depthVariable
 
-    if (.not. beSilent) &
-    write(*,*) 'vco_setupOceanFromNetCdfFile: found NetCDF (ocean) file', trim(templateFile)
+    if (.not. beSilent) then
+      call msg('vco_setupOceanFromNetCdfFile', &
+               'Found NetCDF (ocean) file' // trim(templateFile))
+    end if
 
     ! initialize some components of vco
     vco%vgridPresent = .false.
@@ -677,23 +682,31 @@ contains
 
     NODEPTHT: if (trim(depthVariable) == 'none') then
 
-      if (.not. beSilent) &
-      write(*,*) 'vco_setupOceanFromNetCdfFile: WARNING: NEMO deptht is missing from file: ', &
-                  trim(templateFile)
-
-      if (utl_varPresentInNetcdfFile('tos', trim(templateFile))) then
-        if (.not. beSilent) &
-          write(*,*) 'vco_setupOceanFromNetCdfFile: SST found in file: ', trim(templateFile)
-      else if (utl_varPresentInNetcdfFile('sss', trim(templateFile))) then
-        if (.not. beSilent) &
-          write(*,*) 'vco_setupOceanFromNetCdfFile: SSS found in file: ', trim(templateFile)
-      else
-        call rti_abort('vco_setupOceanFromNetCdfFile: no deptht nor SST/SSS found in file: '//trim(templateFile))
+      if (.not. beSilent) then
+        call msg('vco_setupOceanFromNetCdfFile', &
+                 'WARNING: NEMO deptht is missing from file: '// &
+                 trim(templateFile))
       end if
 
-      if (.not. beSilent) &
-      write(*,*) 'vco_setupOceanFromNetCdfFile: WARNING: vertical coordinate object '//&
-                 'is not required for SST/SSS.'
+      if (utl_varPresentInNetcdfFile('tos', trim(templateFile))) then
+        if (.not. beSilent) call msg('vco_setupOceanFromNetCdfFile', &
+                                     'SST found in file: '//trim(templateFile))
+      else if (utl_varPresentInNetcdfFile('sss', trim(templateFile))) then
+        if (.not. beSilent) call msg('vco_setupOceanFromNetCdfFile', &
+                                     'SSS found in file: ' //trim(templateFile))
+      else if (utl_varPresentInNetcdfFile('mssh', trim(templateFile))) then
+        if (.not. beSilent) call msg('vco_setupOceanFromNetCdfFile',    &
+                                     'vco_setupOceanFromNetCdfFile: '// &
+                                     'MDT found in file: '//trim(templateFile))
+      else
+        call rti_abort('vco_setupOceanFromNetCdfFile: '// &
+                       'no deptht nor SST/SSS/MDT found in file: '// &
+                       trim(templateFile))
+      end if
+
+      if (.not. beSilent) call msg('vco_setupOceanFromNetCdfFile', &
+                                   'WARNING: vertical coordinate object '//&
+                                   'is not required for SST/SSS/MDT.')
 
       vco%nLev_depth = 1
       allocate(vco%depths(vco%nLev_depth))
@@ -706,33 +719,40 @@ contains
       call convip(ip1Value, real(vco%depths(1), 4), 0, 2, blk_s, .false.)
       vco%ip1_depth(1) = ip1Value
 
-      if (mmpi_myid == 0 .and..not. beSilent) then
-        write(*,*)''
-        write(*,*) 'vco_setupOceanFromNetCdfFile: number of vertical levels = ', &
-                    vco%nLev_depth
-        write(*,*)''
+      if (mmpi_myid == 0 .and. .not. beSilent) then
+        call msg('vco_setupOceanFromNetCdfFile', &
+                 'number of vertical levels = ' // str(vco%nLev_depth))
         do levIndex = 1, vco%nLev_depth
-          write(*,*) 'vco_setupOceanFromNetCdfFile: index, depth, ip1: ',  &
-                     levIndex, vco%depths(levIndex), vco%ip1_depth(levIndex)
+          call msg('vco_setupOceanFromNetCdfFile', &
+                   'index, depth, ip1: '//  &
+                   str(levIndex)//', '// &
+                   str(vco%depths(levIndex))//', '// &
+                   str(vco%ip1_depth(levIndex)))
         end do
       end if
 
     else
 
       ! Open the template file
-      write(*,*) 'vco_setupOceanFromNetCdfFile: reading depth variable ', &
-                 trim(depthVariable),' from file: ', trim(templateFile)
-      call utl_checkNetCDFstatus(nf90_open(templateFile, nf90_nowrite, ncid))
+      call msg('vco_setupOceanFromNetCdfFile', &
+               'Reading depth variable ' // &
+               trim(depthVariable) // &
+               ' from file: ' // trim(templateFile))
+      call utl_checkNetCDFstatus( &
+           nf90_open(templateFile, nf90_nowrite, ncid))
 
       ! Get the number of levels, i.e. length of depthVariable dimension
-      call utl_checkNetCDFstatus(nf90_inq_varid(ncid, trim(depthVariable), varID))
-      call utl_checkNetCDFstatus(nf90_inquire_variable(ncid, varID, varName, &
-                                                       xtype, nDims, dimids, nAtts))
+      call utl_checkNetCDFstatus( &
+           nf90_inq_varid(ncid, trim(depthVariable), varID))
+      call utl_checkNetCDFstatus( &
+           nf90_inquire_variable(ncid, varID, varName, &
+                                 xtype, nDims, dimids, nAtts))
       vco%nLev_depth = -1
       do dimIndex = 1, nDims
 
-        call utl_checkNetCDFstatus(nf90_inquire_dimension(ncid, dimids(dimIndex), &
-                                                          dimName, dimLength(dimIndex)))
+        call utl_checkNetCDFstatus( &
+             nf90_inquire_dimension(ncid, dimids(dimIndex), &
+                                    dimName, dimLength(dimIndex)))
 
         if (trim(dimName) == 'deptht' .or. trim(dimName) == 'z') then
           vco%nLev_depth = dimLength(dimIndex)
@@ -741,42 +761,52 @@ contains
       enddo
 
       if (vco%nLev_depth < 0) then
-        call rti_abort('vco_setupOceanFromNetCdfFile: not able to find depth variable dimension in NetCDF file')
+        call rti_abort('vco_setupOceanFromNetCdfFile: ' // &
+                       'not able to find depth variable ' // &
+                       'dimension in NetCDF file')
       end if
 
       allocate(vco%depths(vco%nLev_depth))
       allocate(vco%ip1_depth(vco%nLev_depth))
 
       ! Read 1D vector of depth values (in meters) and put it into vco%depths
-      call utl_checkNetCDFstatus(nf90_inq_varid(ncid, trim(depthVariable), varID))
-      call utl_checkNetCDFstatus(nf90_get_var(ncid, varID, vco%depths))
+      call utl_checkNetCDFstatus( &
+           nf90_inq_varid(ncid, trim(depthVariable), varID))
+      call utl_checkNetCDFstatus( & 
+           nf90_get_var(ncid, varID, vco%depths))
 
       ! Close the file
       call utl_checkNetCDFstatus(nf90_close(ncid))
 
       ! Set ip1 values from depths
       do levIndex = 1, vco%nLev_depth
-        call convip(ip1Value, real(vco%depths(levIndex),4), 0, 2, blk_s, .false.)
+        call convip(ip1Value, &
+                    real(vco%depths(levIndex),4), 0, 2, blk_s, .false.)
         vco%ip1_depth(levIndex) = ip1Value
       end do
 
       if (.not. beSilent) then
         do levIndex = 1, vco%nLev_depth
-          write(*,*) 'vco_setupOceanFromNetCdfFile: depth level, ip1 value = ',  &
-                     levIndex, vco%depths(levIndex), vco%ip1_depth(levIndex)
+          call msg('vco_setupOceanFromNetCdfFile', &
+                   'depth level, ip1 value: '//  &
+                   str(levIndex)//', '// &
+                   str(vco%depths(levIndex))//', '// &
+                   str(vco%ip1_depth(levIndex)))
         end do
       end if
 
       ! Check if ocean depth levels are in correct order (ascending in value)
-      if ( vco%nLev_depth > 1 ) then
-        if ( any(vco%depths(2:vco%nLev_depth)-vco%depths(1:(vco%nLev_depth-1)) < 0.0) ) then
-          call rti_abort('vco_setupOceanFromNetCdfFile: some depth levels not in ascending order')
+      if (vco%nLev_depth > 1) then
+        if (any(vco%depths(2 : vco%nLev_depth) <= &
+                vco%depths(1 : (vco%nLev_depth - 1)))) then
+          call rti_abort('vco_setupOceanFromNetCdfFile: ' // &
+                         'Some depth levels not in ascending order')
         end if
       end if
 
     end if NODEPTHT
 
-    write(*,*) 'vco_setupOceanFromNetCdfFile: completed'
+    call msg('vco_setupOceanFromNetCdfFile', 'Completed')
 
   end subroutine vco_setupOceanFromNetCdfFile
 
@@ -1084,10 +1114,16 @@ contains
     end if
 
     ! For ocean fields, check depth levels
-    if (vco1%nLev_depth > 0) then
-      equal = all(abs(vco1%depths(:)- vco2%depths(:)) < 0.01)
+    if (size(vco1%depths) /= size(vco2%depths)) then
+       call msg('vco_equal', 'depth arrays have different sizes: ' // &
+                str(size(vco1%depths)) // ', ' // &
+                str(size(vco2%depths)))
+       return
+    end if
+    if (size(vco1%depths) > 0) then
+      equal = all(abs(vco1%depths - vco2%depths) < 0.01)
       if (.not. equal) then
-        write(*,*) 'vco_equal: ocean depth levels are not equal'
+        call msg('vco_equal', 'ocean depth levels are not equal')
         return
       end if
     end if

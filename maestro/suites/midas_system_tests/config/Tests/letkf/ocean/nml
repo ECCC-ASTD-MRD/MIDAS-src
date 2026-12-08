@@ -34,7 +34,8 @@
 /
  &NAMSTATE
    anlvar(1) = 'TM'
-   anlvar(2) = 'SSH'
+   anlvar(2) = 'SALW'
+   anlvar(3) = 'SSH'
 /
  &NAMDIMO
    NMXOBS  = 1500000
@@ -43,6 +44,9 @@
  &NAMFILT
   NLIST(1)=22042
   NLIST(2)=22041
+  NLIST(3)=22043
+  NLIST(4)=22044
+  NLIST(5)=22045
   NLISTFLG(1)=2
   NLISTFLG(2)=3
   NLISTFLG(3)=4
@@ -51,25 +55,29 @@
   NLISTFLG(6)=12
 /
  &NAMSQLocean
-  listElem='22042, 22041'
+  listElem='22041,22042,22043,22044,22045'
   sqlNull=' and obsvalue is not null '
   sqlExtraDat_sat=' and id_obs in (select id_obs from header where id_stn in ("METO-A","METO-B","NOAA19","N20","NPP","AMSR2")) '
   sqlExtraHeader_sat=' id_stn in ("METO-A","METO-B","NOAA19","N20","NPP","AMSR2") '
 /
  &namOceanObsErrors
-   !#                     dataType ,    instrument ,   sensor ,  sensorType , codetype , dayError , nightError
-   oceanDataParams(1)  =    'insitu' ,     'drifter' ,       '' ,          '' ,       18 ,     0.36 ,       0.36
-   oceanDataParams(2)  =    'insitu' ,        'ship' ,       '' ,          '' ,       13 ,     0.64 ,       0.64
-   oceanDataParams(3)  =    'insitu' , 'moored buoy' ,       '' ,          '' ,      147 ,     0.49 ,       0.49
-   oceanDataParams(4)  = 'satellite' ,       'AVHRR' , 'NOAA19' ,  'infrared' ,       88 ,     0.80 ,       0.49
-   oceanDataParams(5)  = 'satellite' ,       'AVHRR' , 'METO-A' ,  'infrared' ,       88 ,     0.80 ,       0.49
-   oceanDataParams(6)  = 'satellite' ,       'AVHRR' , 'METO-B' ,  'infrared' ,       88 ,     0.80 ,       0.49
-   oceanDataParams(7)  = 'satellite' ,       'AVHRR' , 'METO-C' ,  'infrared' ,       88 ,     0.80 ,       0.49
-   oceanDataParams(8)  = 'satellite' ,       'VIIRS' ,    'N20' ,  'infrared' ,       88 ,     0.80 ,       0.49
-   oceanDataParams(9)  = 'satellite' ,       'VIIRS' ,    'NPP' ,  'infrared' ,       88 ,     0.80 ,       0.49
-   oceanDataParams(10) = 'satellite' ,       'AMSR2' ,  'AMSR2' , 'microwave' ,       88 ,     0.80 ,       0.80
-   oceanDataParams(11) =    'pseudo' ,       'Bogus' ,       '' ,          '' ,      150 ,     1.00 ,       1.00
-   oceanDataParams(12) =    'insitu' ,       'Argo' ,       '' ,          '' ,       220 ,     0.49 ,       0.49
+   !#                        dataType ,      instrument ,   sensor ,  sensorType ,   bufrCode , codeType , dayError , nightError
+   !# SST
+   oceanDataParams(1)  =     'insitu' ,       'drifter' ,       '' ,          '' ,      22042 ,       18 ,     0.36 ,       -1.0
+   oceanDataParams(2)  =     'insitu' ,          'ship' ,       '' ,          '' ,      22042 ,       13 ,     0.64 ,       -1.0
+   oceanDataParams(3)  =     'insitu' ,   'moored buoy' ,       '' ,          '' ,      22042 ,      147 ,     0.49 ,       -1.0
+   oceanDataParams(4) =   'satellite' ,         'VIIRS' ,    'N20' ,  'infrared' ,      22042 ,       88 ,     0.80 ,       0.49
+   oceanDataParams(5) =   'satellite' ,         'VIIRS' ,    'NPP' ,  'infrared' ,      22042 ,       88 ,     0.80 ,       0.49
+   oceanDataParams(6) =      'pseudo' ,         'Bogus' ,       '' ,          '' ,      22042 ,      150 ,     1.00 ,       1.00
+   !# Temperature profiles
+   oceanDataParams(7) =      'insitu' ,       'Argo VP' ,  'PR_PF' ,          '' ,      22041 ,      220 ,     0.36 ,       -1.0
+   oceanDataParams(8) =      'insitu' ,  'Drifter buoy' ,  'TS_DB' ,          '' ,      22041 ,      220 ,     0.36 ,       -1.0
+   !# Salinity profiles
+   oceanDataParams(9) =      'insitu' ,       'Argo VP' ,  'PR_PF' ,          '' ,      22043 ,      220 ,     0.80 ,       -1.0
+   oceanDataParams(10) =     'insitu' ,  'Drifter buoy' ,  'TS_DB' ,          '' ,      22043 ,      220 ,     0.80 ,       -1.0
+   !# Altimetry
+   oceanDataParams(11) =  'satellite' , 'SLA altimetry' ,     'AL' ,          '' ,      22044 ,      221 ,     0.50 ,       -1.0
+   oceanDataParams(12) =  'satellite' , 'ADT altimetry' ,     'AL' ,          '' ,      22045 ,      221 ,     0.50 ,       -1.0
 /
  &namSQLUpdate
   itemUpdateBodyList(1)='OMP'
@@ -83,6 +91,7 @@
 /
  &nams2c
   rejectObsOutsideGlobalGrid = .true.
+  mpiMode                    = 'TILES'
 /
  &namensstate
  maxVarLevGroups = 1

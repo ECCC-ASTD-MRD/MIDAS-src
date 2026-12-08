@@ -49,17 +49,17 @@
    NDATAMX=1500000
 /
  &namOceanObsErrors
-   !#                     dataType ,    instrument ,   sensor ,  sensorType , codetype , dayError , nightError
-   oceanDataParams(1)  =    'insitu' ,     'drifter' ,       '' ,          '' ,       18 ,     0.36 ,       0.36
-   oceanDataParams(2)  =    'insitu' ,        'ship' ,       '' ,          '' ,       13 ,     0.64 ,       0.64
-   oceanDataParams(3)  =    'insitu' , 'moored buoy' ,       '' ,          '' ,      147 ,     0.49 ,       0.49
-   oceanDataParams(4)  = 'satellite' ,       'AVHRR' , 'NOAA19' ,  'infrared' ,       88 ,     0.80 ,       0.49
-   oceanDataParams(5)  = 'satellite' ,       'AVHRR' , 'METO-A' ,  'infrared' ,       88 ,     0.80 ,       0.49
-   oceanDataParams(6)  = 'satellite' ,       'AVHRR' , 'METO-B' ,  'infrared' ,       88 ,     0.80 ,       0.49
-   oceanDataParams(7)  = 'satellite' ,       'AVHRR' , 'METO-C' ,  'infrared' ,       88 ,     0.80 ,       0.49
-   oceanDataParams(8)  = 'satellite' ,       'VIIRS' ,    'N20' ,  'infrared' ,       88 ,     0.80 ,       0.49
-   oceanDataParams(9)  = 'satellite' ,       'VIIRS' ,    'NPP' ,  'infrared' ,       88 ,     0.80 ,       0.49
-   oceanDataParams(10) = 'satellite' ,       'AMSR2' ,  'AMSR2' , 'microwave' ,       88 ,     0.80 ,       0.80
+   !#                       dataType ,    instrument ,   sensor ,  sensorType ,   bufrCode , codeType , dayError , nightError
+   oceanDataParams(1)  =    'insitu' ,     'drifter' ,       '' ,          '' ,	     22042 ,       18 ,     0.36 ,	0.36
+   oceanDataParams(2)  =    'insitu' ,        'ship' ,       '' ,          '' ,      22042 ,       13 ,     0.64 ,	0.64
+   oceanDataParams(3)  =    'insitu' , 'moored buoy' ,       '' ,          '' ,      22042 ,      147 ,     0.49 ,	0.49
+   oceanDataParams(4)  = 'satellite' ,       'AVHRR' , 'NOAA19' ,  'infrared' ,      22042 ,       88 ,     0.80 ,	0.49
+   oceanDataParams(5)  = 'satellite' ,       'AVHRR' , 'METO-A' ,  'infrared' ,      22042 ,       88 ,     0.80 ,	0.49
+   oceanDataParams(6)  = 'satellite' ,       'AVHRR' , 'METO-B' ,  'infrared' ,      22042 ,       88 ,     0.80 ,	0.49
+   oceanDataParams(7)  = 'satellite' ,       'AVHRR' , 'METO-C' ,  'infrared' ,      22042 ,	   88 ,     0.80 ,	0.49
+   oceanDataParams(8)  = 'satellite' ,       'VIIRS' ,    'N20' ,  'infrared' ,      22042 ,       88 ,     0.80 ,	0.49
+   oceanDataParams(9)  = 'satellite' ,       'VIIRS' ,    'NPP' ,  'infrared' ,      22042 ,       88 ,     0.80 ,	0.49
+   oceanDataParams(10) = 'satellite' ,       'AMSR2' ,  'AMSR2' , 'microwave' ,      22042 ,       88 ,     0.80 ,	0.80
 /
  &NAMSQLocean
    listElem='22042'

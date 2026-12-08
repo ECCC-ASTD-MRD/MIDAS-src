@@ -36,7 +36,7 @@ module varNameList_mod
   ! These private parameters permit side-stepping a conflict with the Sphinx documenter,
   ! and an infinite loop
   integer, parameter          :: VNLnumvarmax3D    = 52
-  integer, parameter          :: VNLnumvarmax2D    = 38
+  integer, parameter          :: VNLnumvarmax2D    = 39
   integer, parameter          :: VNLnumvarmaxOther =  7
   integer, parameter          :: VNLnumvarmaxCloud =  5
   integer, parameter          :: VNLmaxvarnamelengthNetCDF = 20
@@ -82,21 +82,21 @@ module varNameList_mod
                                  'GL  ','WGE ','BIN ','MG  ','SSH ','QI1 ','QO1 ','STOR','ALFS', &
                                  'PN  ','PR  ','LPR ','I2  ','I3  ','I4  ','I5  ','I6  ','I8  ', &
                                  'DN  ','FB  ','FI  ','MSKC','LZS ','WT  ','LG  ','VF  ','DSLO', &
-                                 'SSS ','GE  '/)
+                                 'SSS ','GE  ','MDT '/)
 
   character(len=4), parameter :: varLevelList2D(vnl_numvarmax2D) = (/    &
                                  'SF',  'SF',  'SF',  'SF',  'SF',  'SF',  'SF',  'SF',  'SF',  &
                                  'SS',  'SF',  'SF',  'SF',  'SS',  'SF',  'SF',  'SF',  'SF',  &
                                  'SF',  'SF',  'SF',  'SF',  'SF',  'SF',  'SF',  'SF',  'SF',  &
                                  'SF',  'SF',  'SF',  'SF',  'SF',  'SF',  'SS',  'SS',  'SS',  &
-                                 'SS',  'SS'/)
+                                 'SS',  'SS',  'SS'/)
 
   character(len=2), parameter :: varKindList2D(vnl_numvarmax2D) = (/     &
                                  'MT',  'MT',  'MT',  'MT',  'CH',  'CH',  'CH',  'CH',  'CH', &
                                  'OC',  'MT',  'MT',  'MT',  'OC',  'HY',  'HY',  'HY',  'HY', &
                                  'MT',  'MT',  'MT',  'MT',  'MT',  'MT',  'MT',  'MT',  'MT', &
                                  'MT',  'MT',  'MT',  'MT',  'HY',  'MT',  'OC',  'OC',  'OC', &
-                                 'OC',  'OC'/)
+                                 'OC',  'OC',  'OC'/)
 
   character(len=4), parameter :: vnl_varNameListOther(vnl_numvarmaxOther) = (/ &
                                  'I0  ','I1  ','I7  ','I9  ','SD  ','AL  ','EMMW'/)
@@ -1029,6 +1029,16 @@ module varNameList_mod
           call rti_abort('vnl_varNameNetCDF: no equivalent name varName: '//trim(varName)//&
                          'found in '//trim(fileName))
         end if
+
+      case('MDT')
+
+        if (utl_varPresentInNetcdfFile('mssh', trim(fileName))) then
+          varNameNetCDF = 'mssh'
+        else
+          call rti_abort('vnl_varNameNetCDF: no equivalent name varName: '// &
+                         trim(varName)//' found in '//trim(fileName))
+        end if
+
 
       case default
 

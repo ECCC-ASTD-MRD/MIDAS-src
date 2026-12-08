@@ -38,6 +38,8 @@ module innovation_mod
   use humidityLimits_mod
   use interpolation_mod
   use satWind_mod
+  use gridStateVectorFileIO_mod
+  use oceanObservations_mod
 
   implicit none
   save
@@ -451,32 +453,32 @@ contains
   !--------------------------------------------------------------------------
   ! inn_computeInnovation
   !--------------------------------------------------------------------------
-  subroutine inn_computeInnovation( columnTrlOnTrlLev, obsSpaceData, filterObsAndInitOer_opt, &
-                                    applyVarqcOnNlJo_opt, destObsColumn_opt, &
-                                    beSilent_opt, callFiltTopo_opt, callSetErrGpsgb_opt, &
-                                    analysisMode_opt)
+  subroutine inn_computeInnovation(columnTrlOnTrlLev, obsSpaceData, filterObsAndInitOer_opt, &
+                                   applyVarqcOnNlJo_opt, destObsColumn_opt, &
+                                   beSilent_opt, callFiltTopo_opt, callSetErrGpsgb_opt, &
+                                   analysisMode_opt)
     !
     !:Purpose: To initialize observation innovations using the nonlinear H
     !
     implicit none
 
     ! Arguments:
-    type(struct_columnData), intent(in)    :: columnTrlOnTrlLev
-    type(struct_obs)       , intent(inout) :: obsSpaceData
-    logical, optional      , intent(in)    :: filterObsAndInitOer_opt
-    logical, optional      , intent(in)    :: applyVarqcOnNlJo_opt
-    integer, optional      , intent(in)    :: destObsColumn_opt ! column where result stored, default is OBS_OMP
-    logical, optional      , intent(in)    :: beSilent_opt
-    logical, optional      , intent(in)    :: callFiltTopo_opt ! whether to make call to FiltTopo
-    logical, optional      , intent(in)    :: callSetErrGpsgb_opt ! whether to make call to oer_SETERRGPSGB
-    logical, optional      , intent(in)    :: analysisMode_opt ! analysisMode argument for oer_SETERRGPSGB and oop_gpsgb_nl
+    type(struct_columnData)          , intent(in)    :: columnTrlOnTrlLev
+    type(struct_obs)                 , intent(inout) :: obsSpaceData
+    logical                , optional, intent(in)    :: filterObsAndInitOer_opt
+    logical                , optional, intent(in)    :: applyVarqcOnNlJo_opt
+    integer                , optional, intent(in)    :: destObsColumn_opt ! column where result stored, default is OBS_OMP
+    logical                , optional, intent(in)    :: beSilent_opt
+    logical                , optional, intent(in)    :: callFiltTopo_opt ! whether to make call to FiltTopo
+    logical                , optional, intent(in)    :: callSetErrGpsgb_opt ! whether to make call to oer_SETERRGPSGB
+    logical                , optional, intent(in)    :: analysisMode_opt ! analysisMode argument for oer_SETERRGPSGB and oop_gpsgb_nl
 
     ! Locals:
     real(8) :: Jo
     integer :: destObsColumn
     logical :: applyVarqcOnNlJo, filterObsAndInitOer, beSilent, callFiltTopo, callSetErrGpsgb, analysisMode
-
     logical, save :: lgpdata = .false.
+    type(struct_columnData) :: columnMDT ! columns for Mean Dynamic Topography (MDT)
 
     call rti_tmg_start(10,'--Observations')
 
@@ -528,7 +530,9 @@ contains
       analysisMode = .true.
     end if
 
-    call msg('inn_computeInnovation', 'Before filtering done', verb_opt=.not.beSilent)
+    if ( .not.beSilent ) &
+      call msg('oti_timeBinning', 'Before filtering done in '// &
+                                  'inn_computeInnovation')
     if ( .not.beSilent ) call oti_timeBinning(obsSpaceData,tim_nstepobs)
 
     ! Reject observed elements too far below the surface. Pressure values
@@ -540,20 +544,24 @@ contains
     if ( filterObsAndInitOer .and. callFiltTopo ) then
       call filt_topo(columnTrlOnTrlLev,obsSpaceData,beSilent)
     else
-      call msg('inn_computeInnovation', 'skip filt_gpsro', verb_opt=.not.beSilent, mpiAll_opt=.false.)
+      if ( mmpi_myid == 0 .and. .not. beSilent ) &
+        call msg('inn_computeInnovation', 'skip filt_topo')
     end if
 
     ! Remove surface station wind observations
-    if ( trim(innovationMode) == 'analysis' .or. trim(innovationMode) == 'FSO' ) then
-      if ( filterObsAndInitOer ) then
+    if (trim(innovationMode) == 'analysis' .or. &
+        trim(innovationMode) == 'FSO') then
+      if (filterObsAndInitOer) then
         call filt_surfaceWind(obsSpaceData, beSilent)
       else
-         call msg('inn_computeInnovation', 'skip filt_surfaceWind', verb_opt=.not.beSilent, mpiAll_opt=.false.)
+        if (mmpi_myid == 0 .and. .not. beSilent) &
+          call msg('inn_computeInnovation', 'skip filt_surfaceWind')
       end if
     end if
 
     ! Find interpolation layer in model profiles
-    if (col_getNumLev(columnTrlOnTrlLev, 'MM') > 1 .or. col_getNumLev(columnTrlOnTrlLev, 'DP') > 1) then
+    if (col_getNumLev(columnTrlOnTrlLev, 'MM') > 1 .or. &
+        col_getNumLev(columnTrlOnTrlLev, 'DP') > 1) then
       call oop_vobslyrs(columnTrlOnTrlLev, obsSpaceData, .false.)
     end if
 
@@ -563,10 +571,12 @@ contains
     call rti_tmg_start(17,'----ObsOper_NL')
 
     ! Radiosondes
-    call oop_ppp_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, 'UA', destObsColumn)
+    call oop_ppp_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, &
+                    'UA', destObsColumn)
 
     ! Aircrafts
-    call oop_ppp_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, 'AI', destObsColumn)
+    call oop_ppp_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, &
+                    'AI', destObsColumn)
 
     ! SatWinds
     if ( filterObsAndInitOer ) then
@@ -574,74 +584,110 @@ contains
       call swd_detectModelCloud(columnTrlOnTrlLev,obsSpaceData)
       call oer_sw(columnTrlOnTrlLev,obsSpaceData)
     else
-      call msg('inn_computeInnovation', 'skip oer_sw', verb_opt=.not.beSilent, mpiAll_opt=.false.)
+      if ( mmpi_myid == 0 .and. .not. beSilent ) &
+        call msg('inn_computeInnovation', 'skip oer_sw')
     end if
 
-    call oop_ppp_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, 'SW', destObsColumn)
+    call oop_ppp_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, &
+                    'SW', destObsColumn)
 
-    if ( filterObsAndInitOer ) then
+    if (filterObsAndInitOer) then
       call swd_setHeightWithModelCloud(obsSpaceData,destObsColumn)
     end if
 
     ! Surface (SF, UA, SC, GP and RA families)
-    call oop_sfc_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, 'SF', destObsColumn)
-    call oop_sfc_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, 'UA', destObsColumn)
-    call oop_sfc_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, 'SC', destObsColumn)
-    call oop_sfc_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, 'GP', destObsColumn)
-    call oop_sfc_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, 'RA', destObsColumn)
+    call oop_sfc_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, &
+                    'SF', destObsColumn)
+    call oop_sfc_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, &
+                    'UA', destObsColumn)
+    call oop_sfc_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, &
+                    'SC', destObsColumn)
+    call oop_sfc_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, &
+                    'GP', destObsColumn)
+    call oop_sfc_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, &
+                    'RA', destObsColumn)
 
     ! RADAR Doppler velocity
-    if ( filterObsAndInitOer ) then
+    if (filterObsAndInitOer) then
      ! Filter Radar for Doppler velocity
       call filt_radvel(columnTrlOnTrlLev, obsSpaceData, beSilent)
     else
-      call msg('inn_computeInnovation', 'skip filt_radvel', verb_opt=.not.beSilent, mpiAll_opt=.false.)
+      if ( mmpi_myid == 0 .and. .not. beSilent ) &
+        call msg('inn_computeInnovation', 'skip filt_radvel')
     end if
 
-    call oop_raDvel_nl(columnTrlOnTrlLev,obsSpaceData, beSilent, 'RA', destObsColumn)
+    call oop_raDvel_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, &
+                       'RA', destObsColumn)
 
-    ! Ocean temperature/salinity
-    call oop_oceanTS_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, destObsColumn)
+    !---------------------------------------------------
+    ! Ocean State (temperature, salinity and altimetry)
+    !---------------------------------------------------    
+
+    ! Mean Dynamic Topography is only required for
+    ! Sea Level Anomaly altimetry observations.
+    if (obs_famExist(obsSpaceData, 'SH')) then
+      call msg('inn_computeInnovation', &
+               'Reading Mean Dynamic Topography field '// &
+               'for Sea Level Anomaly (SLA) altimetry obs.', verb_opt = 3)
+      call oobs_setupAuxFieldColumns(columnTrlOnTrlLev, columnMDT, &
+                                     obsSpaceData, './mdt', 'MDT', &
+                                     './mdt_fst', etiket_opt = 'ANALYSIS')
+      call oop_oceanState_nl(columnTrlOnTrlLev, obsSpaceData, &
+                             beSilent, destObsColumn, columnMDT)
+      call col_deallocate(columnMDT)
+    else
+      call oop_oceanState_nl(columnTrlOnTrlLev, obsSpaceData, &
+                             beSilent, destObsColumn)
+    end if
 
     ! Sea ice concentration
     if ( filterObsAndInitOer ) then
       call filt_iceConcentration(obsSpaceData, beSilent)
       call filt_backScatAnisIce(obsSpaceData, beSilent)
-      call oer_setErrBackScatAnisIce(obsSpaceData, beSilent, columnTrlOnTrlLev_opt=columnTrlOnTrlLev)
+      call oer_setErrBackScatAnisIce(obsSpaceData, beSilent, &
+                                     columnTrlOnTrlLev_opt = columnTrlOnTrlLev)
     else
-      call msg('inn_computeInnovation', 'skip filt_iceConcentration, filt_backScatAnisIce, and oer_setErrBackScatAnisIce', &
-               verb_opt=.not.beSilent, mpiAll_opt=.false.)
+      call msg('inn_computeInnovation', 'skip filt_iceConcentration, '// &
+               'filt_backScatAnisIce, and oer_setErrBackScatAnisIce', &
+               verb_opt = 3, mpiAll_opt = .false.) 
     end if
 
-    call oop_ice_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, 'GL', destObsColumn)
+    call oop_ice_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, &
+                    'GL', destObsColumn)
 
     ! Hydrology
-    call oop_hydro_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, 'HY', destObsColumn)
+    call oop_hydro_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, &
+                      'HY', destObsColumn)
 
     ! TOVS / Radiances
-    if (trim(innovationMode) == 'bgck'  ) then
-      call oop_tovs_nl(columnTrlOnTrlLev, obsSpaceData, tim_getDatestamp(),  &
+    if (trim(innovationMode) == 'bgck') then
+      call oop_tovs_nl(columnTrlOnTrlLev, obsSpaceData, tim_getDatestamp(), &
                        beSilent, bgckMode_opt=.true., destObs_opt=destObsColumn)
     else
-      call oop_tovs_nl(columnTrlOnTrlLev, obsSpaceData, tim_getDatestamp(),  &
-                       beSilent, bgckMode_opt=.false., destObs_opt=destObsColumn)
+      call oop_tovs_nl(columnTrlOnTrlLev, obsSpaceData, tim_getDatestamp(), &
+                       beSilent, bgckMode_opt=.false., &
+                       destObs_opt=destObsColumn)
     end if
 
     ! Profilers
-    call oop_zzz_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, 'PR', destObsColumn)
+    call oop_zzz_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, &
+                    'PR', destObsColumn)
 
     ! Aladin winds
-    call oop_zzz_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, 'AL', destObsColumn)
+    call oop_zzz_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, &
+                    'AL', destObsColumn)
 
     ! GPS radio occultation (oer initialized in obs operator)
     if (obs_famExist(obsSpaceData,'RO', localMPI_opt = .true. )) then
       if ( filterObsAndInitOer ) then
         call filt_gpsro(columnTrlOnTrlLev, obsSpaceData, beSilent)
       else
-        call msg('inn_computeInnovation', 'skip filt_gpsro', verb_opt=.not.beSilent, mpiAll_opt=.false.)
+        if ( mmpi_myid == 0 .and. .not. beSilent ) &
+          call msg('inn_computeInnovation', &
+                   'skip filt_gpsro, and oer_SETERRGPSRO')
       end if
-      call oop_gpsro_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, destObsColumn, &
-                        filterObsAndInitOer)
+      call oop_gpsro_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, &
+                        destObsColumn, filterObsAndInitOer)
     end if
 
     ! Chemical constituents
@@ -650,12 +696,15 @@ contains
     ! GPS ground-based zenith delay
     if (obs_famExist(obsSpaceData,'GP', localMPI_opt = .true. )) then
       if ( CallSetErrGpsgb ) then
-        call oer_SETERRGPSGB(columnTrlOnTrlLev, obsSpaceData, beSilent, lgpdata, analysisMode)
+        call oer_SETERRGPSGB(columnTrlOnTrlLev, obsSpaceData, beSilent, &
+                             lgpdata, analysisMode)
       else
-        call msg('inn_computeInnovation', 'skip oer_SETERRGPSGB', verb_opt=.not.beSilent, mpiAll_opt=.false.)
+        if ( mmpi_myid == 0 .and. .not. beSilent ) &
+          call msg('inn_computeInnovation', 'skip oer_SETERRGPSGB')
       end if
-      if (lgpdata) call oop_gpsgb_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, &
-                                     destObsColumn, analysisMode_opt=analysisMode)
+      if (lgpdata) call oop_gpsgb_nl(columnTrlOnTrlLev, obsSpaceData, &
+                                     beSilent, destObsColumn, &
+                                     analysisMode_opt=analysisMode)
     end if
 
     call rti_tmg_stop(17)
@@ -676,14 +725,17 @@ contains
 
     ! Compute Jo components and print
     call cfn_sumJo(obsSpaceData, Jo, beSilent_opt = beSilent)
-    if (mmpi_myid == 0 .and. .not. beSilent) write(*,'(a15,e25.15e3)') 'Total Jo = ', Jo
+    if (mmpi_myid == 0 .and. .not. beSilent) then
+      write(*,'(a15,e25.15e3)') 'Total Jo = ', Jo
+    end if
 
-    call msg('inn_computeInnovation', 'After filtering done', verb_opt=.not.beSilent)
+    if (.not.beSilent) call msg('oti_timeBinning', &
+                                'After filtering done in inn_computeInnovation')
     if (.not.beSilent) call oti_timeBinning(obsSpaceData,tim_nstepobs)
 
-    if ( .not. beSilent ) then
+    if (.not. beSilent) then
       call msg_memUsage('inn_computeInnovation')
-      write(*,*) '--Done subroutine inn_computeInnovation--'
+      call msg('inn_computeInnovation', 'Completed')
     end if
 
     call rti_tmg_stop(10)
