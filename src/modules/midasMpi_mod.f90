@@ -1999,9 +1999,9 @@ contains
     implicit none
 
      ! Arguments:
-     integer, intent(in)  :: length           ! size of the data on this MPI rank
+     integer,             intent(in)  :: length           ! size of the data on this MPI rank
      integer, contiguous, intent(out) :: allLengths(:)    ! array containing the size of the data for each MPI rank
-     integer, intent(out) :: displacements(:) ! offsets in the array to look for the data for each MPI rank
+     integer,             intent(out) :: displacements(:) ! offsets in the array to look for the data for each MPI rank
 
     ! Locals:
     integer :: procIndex

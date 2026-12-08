@@ -204,16 +204,16 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(in)  :: gst                          ! gst data structure
-    integer, allocatable, intent(out) :: ilaList(:)               ! list of spectral coefficients
-    integer,          intent(out) :: myNla                        ! local number of spectral coeff
-    integer,          intent(out) :: maxMyNla   ! max of local number of spectral coeff
-    integer,          intent(in)  :: mymBeg     ! local first zonal spectral coeff index
-    integer,          intent(in)  :: mymEnd     ! local last zonal spectral coeff index
-    integer,          intent(in)  :: mymSkip    ! local skip between zonal spectral coeff index
-    integer,          intent(in)  :: mynBeg     ! local first total wavenumber index
-    integer,          intent(in)  :: mynEnd     ! local last total wavenumber index
-    integer,          intent(in)  :: mynSkip    ! local skip between total wavenumeber index
+    type(struct_gst),     intent(in)      :: gst        ! gst data structure
+    integer, allocatable, intent(out) :: ilaList(:)     ! list of spectral coefficients
+    integer,              intent(out)     :: myNla      ! local number of spectral coeff
+    integer,              intent(out)     :: maxMyNla   ! max of local number of spectral coeff
+    integer,              intent(in)      :: mymBeg     ! local first zonal spectral coeff index
+    integer,              intent(in)      :: mymEnd     ! local last zonal spectral coeff index
+    integer,              intent(in)      :: mymSkip    ! local skip between zonal spectral coeff index
+    integer,              intent(in)      :: mynBeg     ! local first total wavenumber index
+    integer,              intent(in)      :: mynEnd     ! local last total wavenumber index
+    integer,              intent(in)      :: mynSkip    ! local skip between total wavenumeber index
 
     ! Locals:
     integer          :: jm, jn
@@ -256,14 +256,14 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gst), intent(in)  :: gst        ! gst data structure
+    type(struct_gst),     intent(in)  :: gst        ! gst data structure
     integer, allocatable, intent(out) :: ilaList(:) ! list of spectral coefficients
-    integer,          intent(in)  :: mymBeg     ! local first zonal spectral coeff index
-    integer,          intent(in)  :: mymEnd     ! local last zonal spectral coeff index
-    integer,          intent(in)  :: mymSkip    ! local skip between zonal spectral coeff index
-    integer,          intent(in)  :: mynBeg     ! local first total wavenumber index
-    integer,          intent(in)  :: mynEnd     ! local last total wavenumber index
-    integer,          intent(in)  :: mynSkip    ! local skip between total wavenumeber index
+    integer,              intent(in)  :: mymBeg     ! local first zonal spectral coeff index
+    integer,              intent(in)  :: mymEnd     ! local last zonal spectral coeff index
+    integer,              intent(in)  :: mymSkip    ! local skip between zonal spectral coeff index
+    integer,              intent(in)  :: mynBeg     ! local first total wavenumber index
+    integer,              intent(in)  :: mynEnd     ! local last total wavenumber index
+    integer,              intent(in)  :: mynSkip    ! local skip between total wavenumeber index
 
     ! Locals:
     integer          :: jm, jn, myNla
