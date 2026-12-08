@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Added
 
+ * Integration of the `surface-oa` programs in MIDAS (#1185 and !1168)
+   * The program `midas-sfcoa` has been added and reproduces bit-for-bit the result of the original library
  * Altimetry observation operators are added (#1199 and !1130)
  * Improved comparison function for reals, added a function check for missing values (#1086)
    * Minor impact on test results for `obsSelection/BgckAmsub`, `calcStats/lam`, `oMinusF/o-p_scatt` and `letkf/{lam,gem-h/24mem-gemh,lamI0I1}`
