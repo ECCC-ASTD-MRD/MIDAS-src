@@ -68,6 +68,8 @@ module bufr_mod
  integer, parameter :: bufr_tprof       = 22041 ! ocean temperature profile
  integer, parameter :: bufr_sst         = 22042 ! sea/water surface temperature
  integer, parameter :: bufr_sprof       = 22043 ! salinity (PSU)
+ integer, parameter :: bufr_sla         = 22044 ! Sea Level Anomaly (SLA)
+ integer, parameter :: bufr_adt         = 22045 ! Mean Dynamic Topography (MDT)
  !
  integer, parameter :: bufr_soz         = 07025
  integer, parameter :: BUFR_ICEC        = 20237 ! sea ice concentration (%) from ice charts

@@ -303,8 +303,10 @@ contains
     icod(115 + ncodtyp) = 204
     cnames(116 + ncodtyp) = 'oceanprofile'
     icod(116 + ncodtyp) = 220
+    cnames(117 + ncodtyp) = 'altimetry'
+    icod(117 + ncodtyp) = 221
 
-    ncodtyp = ncodtyp + 116
+    ncodtyp = ncodtyp + 117
 
     if (mmpi_myid == 0) write(*,nml = namcodtyp)
 

@@ -1289,6 +1289,9 @@ CONTAINS
 
     end if
 
+    ! Copy the ocean mask from the ensemble to the selected member
+    call ens_getMask(ens, statevector%oceanMask)
+
     if (associated(varNamesInGsv)) deallocate(varNamesInGsv)
     if (associated(varNamesInEns)) deallocate(varNamesInEns)
 
@@ -1433,7 +1436,7 @@ CONTAINS
     implicit none
 
     ! Arguments:
-    type(struct_ens), intent(inout) :: ens
+    type(struct_ens), intent(in)    :: ens
     type(struct_ocm), intent(inout) :: oceanMask
 
     call ocm_copyMask(ens%statevector_work%oceanMask,oceanMask)

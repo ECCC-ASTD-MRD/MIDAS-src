@@ -33,7 +33,8 @@ module gridStateVectorFileIO_mod
   public :: gio_setup
   public :: gio_readFromFile, gio_readTrials, gio_readFile
   public :: gio_readMaskFromFile, gio_getMaskLAM
-  public :: gio_writeToFile, gio_writeToFileNetCDF, gio_collectMpiDistributedFiles
+  public :: gio_writeToFile, gio_writeToFileNetCDF
+  public :: gio_collectMpiDistributedFiles
   public :: gio_fileUnitsToStateUnits
 
   logical :: initialized = .false.
@@ -611,7 +612,7 @@ module gridStateVectorFileIO_mod
   !--------------------------------------------------------------------------
   ! gio_readFileNetCDF
   !--------------------------------------------------------------------------
-  subroutine gio_readFileNetCDF(statevector, fileName)
+  subroutine gio_readFileNetCDF(stateVector, fileName)
     !
     ! :Purpose: Read a NetCDF file and put the contents into a stateVector
     !           object. Low level subroutine that does the actual file reading.
@@ -624,32 +625,46 @@ module gridStateVectorFileIO_mod
     character(len=*), intent(in)    :: fileName    ! input netCDF file name
 
     ! Locals:
-    integer :: ncid, numLevVar, timeIndex
-    integer :: varLevIndex, ni, nj
-    integer :: levIndex, varID
-    character(len=4)  :: varName
-    character(len=vnl_maxvarnamelengthNetCDF) :: varNameNetCDF
-    real(8), allocatable :: fileField2D(:,:,:,:), netCDFTimes(:)
-    real(4), pointer     :: field_r4_ptr(:,:,:,:)
+    integer :: ncid
+    integer :: varID
+    integer :: varLevIndex
+    integer :: varIndex
+    integer :: levIndex
+    integer :: numLevVar
+    integer :: ni, nj
+    integer :: numDimsInFile
+    integer :: timeIndex
+    integer :: timeIndexToRead
     integer :: dateStamp
     integer :: prntdate, prnttime
-    integer :: numberRecords, timeCounterID, dimTimeCounterID
-    character(len = nf90_max_name) :: recordDimName
+    integer :: numberRecords
+    integer :: timeCounterID
+    integer :: dimTimeCounterID
+    integer :: nDims, nVars, nGlobalAtts, unlimDimID
+
+    character(len=nf90_max_name) :: recordDimName
+    character(len=4) :: varName
+    character(len=vnl_maxvarnamelengthNetCDF) :: varNameNetCDF
+
+    real(8), allocatable :: netCDFTimes(:)
+    real(4), allocatable :: fileField(:,:,:,:)
+    real(4), pointer :: field_r4_ptr(:,:,:,:)
+
     integer :: refDateStamp, currentDateStamp
     logical :: foundRequiredState
-    integer :: timeIndexToRead
-    integer :: nDims, nVars, nGlobalAtts, unlimDimID
-    integer :: numDimsInFile ! returned number of variable dimensions
 
-    write(*,*) 'gio_readFileNetCDF: Start reading: ', trim(fileName)
+    call msg('gio_readFileNetCDF', 'Start reading: '//trim(fileName))
+
+    !-----------------------------------------------------------------------
+    ! Check stateVector
+    !-----------------------------------------------------------------------
 
     if (stateVector%numStep > 1) then
       call rti_abort('gio_readFileNetCDF: Not compatible with stateVector containing multiple time steps.')
     end if
 
-    if (stateVector%mpi_distribution /= 'VarsLevs' .and. &
-        stateVector%mpi_local) then
-      call rti_abort('gio_readFileNetCDF: statevector must have ' //   &
+    if (stateVector%mpi_distribution /= 'VarsLevs' .and. stateVector%mpi_local) then
+      call rti_abort('gio_readFileNetCDF: statevector must have ' // &
                      'complete horizontal fields on each mpi task.')
     end if
 
@@ -659,42 +674,43 @@ module gridStateVectorFileIO_mod
       dateStamp = stateVector%dateStampList(1)
       call msg('gio_readFileNetCDF', 'Current datestamp /date: ')
       call tim_dateStampToYYYYMMDDHH(dateStamp, prntdate, prnttime)
-      write(*,*) dateStamp, prntdate, prnttime / 1000000, 'h'
+      call msg('gio_readFileNetCDF', &
+               str(dateStamp)//', '//str(prntdate)//', '// &
+               str(prnttime / 1000000)//'h')
     end if
 
     ni = stateVector%hco%ni
     nj = stateVector%hco%nj
-    allocate(fileField2D(ni, nj, 1, 1))
 
-    ! Open the file
+    !-----------------------------------------------------------------------
+    ! Open NetCDF file
+    !-----------------------------------------------------------------------
+
     call utl_checkNetCDFstatus(nf90_open(trim(fileName), nf90_nowrite, ncid))
+    call utl_checkNetCDFstatus(nf90_inquire(ncid, nDims, nVars, nGlobalAtts, unlimDimID))
+    call msg('gio_readFileNetCDF', 'nDims = '//str(nDims)//', nVars = '//str(nVars) &
+             //', nGlobalAtts = '//str(nGlobalAtts)//', unlimDimID = '//str(unlimDimID))
 
-    ! Inquire the file attributes, dimensions
-    call utl_checkNetCDFstatus(nf90_inquire(ncid, nDims, nVars, nGlobalAtts, unlimDimId))
-    write(*,*)'gio_readFileNetCDF: nDims, nVars, nGlobalAtts, unlimDimId: ', nDims, nVars, nGlobalAtts, unlimDimId
+    !-----------------------------------------------------------------------
+    ! Determine time index
+    !-----------------------------------------------------------------------
 
     if (dateStamp /= -1) then
-      ! verify if the values of 'time_counter' in netCDF file correspond to desired dateStamps
-      ! Inquire time dimension 'time_counter'
-      call utl_checkNetCDFstatus(nf90_inq_dimid(ncid, 'time_counter', dimTimeCounterID))
-      write(*,*)'gio_readFileNetCDF: time dimension ID: ', dimTimeCounterID
 
-      ! Inquire dimension using time dimension ID 'dimTimeCounterID'. how many records are there?
+      call utl_checkNetCDFstatus(nf90_inq_dimid(ncid, 'time_counter', dimTimeCounterID))
       call utl_checkNetCDFstatus(nf90_inquire_dimension(ncid, dimTimeCounterID, &
                                                         name = recordDimName, &
-                                                        len = numberRecords))
-
-      write(*,*)'gio_readFileNetCDF: time variable: ', trim(recordDimName), &
-                ' (', numberRecords, ' currently in the file)'
-
+                                                        len  = numberRecords))
+      write(*,*) 'gio_readFileNetCDF: time variable: ', trim(recordDimName), &
+                 ' (', numberRecords, ' currently in the file)'
       allocate(netCDFTimes(numberRecords))
-      ! Inquire time_counter variable to verify if the required stepIndex is in the file
+
       call utl_checkNetCDFstatus(nf90_inq_varid(ncid, 'time_counter', timeCounterID))
-      call utl_checkNetCDFstatus(nf90_get_var(ncid, timeCounterID, netCDFTimes, &
-                                              start = (/            1/), &
-                                              count = (/numberRecords/)))
+      call utl_checkNetCDFstatus(nf90_get_var(ncid, timeCounterID, netCDFTimes))
+
       refDateStamp = tim_yyyymmddhhToDatestamp(date = referenceDateNEMO, time = 0)
-      write(*,*) 'gio_readFileNetCDF: reference date/datestamp: ', referenceDateNEMO, refDateStamp
+      call msg('gio_readFileNetCDF', 'reference date/datestamp: '&
+               //str(referenceDateNEMO)//' '//str(refDateStamp))
 
       foundRequiredState = .false.
 
@@ -703,80 +719,134 @@ module gridStateVectorFileIO_mod
         if (currentDateStamp == dateStamp) then
           foundRequiredState = .true.
           timeIndexToRead = timeIndex
-          write(*,*) ''
-          call msg('gio_readFileNetCDF', 'Required state found in the netCDF file:')
-          write(*,*)'gio_readFileNetCDF: time_counter index/datestamp: ', timeIndexToRead, currentDateStamp
-          write(*,*) ''
+
+          call msg('gio_readFileNetCDF', &
+                   'Required state found in the netCDF file:')
+          call msg('gio_readFileNetCDF', 'time_counter index/datestamp: ' &
+                   //str(timeIndexToRead)//' '//str(currentDateStamp))
+          write(*,*)
           exit
         end if
       end do
 
-      if(.not. foundRequiredState) then
-        call msg('gio_readFileNetCDF', 'netCDF available dateStamps:')
+      if (.not. foundRequiredState) then
+        call msg('gio_readFileNetCDF:', ' netCDF available dateStamps:')
         do timeIndex = 1, numberRecords
           call incdat(currentDateStamp, refDateStamp, int(netCDFTimes(timeIndex) / 3600.))
           write(*,*) timeIndex, currentDateStamp
         end do
-        call rti_abort('gio_readFileNetCDF: no records found in file '//trim(fileName))
+        call rti_abort('gio_readFileNetCDF: no records found in file ' // trim(fileName))
       end if
-
       deallocate(netCDFTimes)
 
     else
-      ! NEMO restart file contains only one time level, that is computed as the number of NEMO timesteps.
-      ! For example, `time_counter = 144` for the restart stored after 24h-integration with NEMO timestep of 600s
-      ! NEMO trial's `time_counter` is the number of seconds since 1950-01-01.
-      ! That is why `time_counter` is not stored in the `restart` file read by `midas-paseudoSSTobs`
-      timeIndexToRead = 1
 
+      ! NEMO restart file contains only one time level.
+      timeIndexToRead = 1
+    
     end if
 
-    ! Read all fields needed for this MPI task
+    !-----------------------------------------------------------------------
+    ! Get stateVector field
+    !-----------------------------------------------------------------------
+
     call gsv_getField(stateVector, field_r4_ptr)
 
-    k_loop: do varLevIndex = stateVector%myVarLevBeg, statevector%myVarLevEnd
+    !-----------------------------------------------------------------------
+    ! Read the complete vertical column for the variable in one operation.
+    !-----------------------------------------------------------------------
 
-      varName = gsv_getVarNameFromVarLev(stateVector, varLevIndex)
+    var_loop: do varIndex = 1, vnl_numvarmax
+    
+      varName = vnl_varNameList(varIndex)
+      if (.not. gsv_varExist(stateVector, varName)) cycle var_loop
       varNameNetCDF = vnl_varNameNetCDF(trim(varName), trim(fileName))
 
-      levIndex = gsv_getLevFromVarLev(stateVector, varLevIndex)
-      if (.not.gsv_varExist(stateVector, varName)) cycle k_loop
-
+      ! Get variable ID
+      call utl_checkNetCDFstatus(nf90_inq_varid(ncid, trim(varNameNetCDF), varID))
+      ! Get number of dimensions
+      call utl_checkNetCDFstatus(nf90_inquire_variable(ncid, varID, ndims = numDimsInFile))
       numLevVar = gsv_getNumLevFromVarName(stateVector, varName)
-      write(*,*) 'gio_readFileNetCDF: reading varName MIDAS, varName NEMO, levIndex, numLev, stepIndex: ', &
-                 trim(varName), ', ', trim(varNameNetCDF), ', ', levIndex, numLevVar, timeIndexToRead
+      call msg('gio_readFileNetCDF', 'reading variable: ' &
+               //trim(varName)//' '//', NetCDF: '//trim(varNameNetCDF) &
+               //', dimensions: '//str(numDimsInFile) &
+               //', levels: '//str(numLevVar) &
+               //', time index: '//str(timeIndexToRead))
 
-      ! get variable ID from varNameNetCDF
-      call utl_checkNetCDFstatus(nf90_inq_varid(ncid, trim(varNameNetCDF), varid))
-      ! get returned number of dimensions from varid
-      call utl_checkNetCDFstatus(nf90_inquire_variable(ncid, varid, ndims = numDimsInFile))
+      !---------------------------------------------------------------
+      ! Static field: (x,y)
+      !---------------------------------------------------------------
 
-      ! Read a 2D field from file
-      if (numDimsInFile == 3) then
-        ! surface NEMO variable (x, y, time_counter)
-        call utl_checkNetCDFstatus(nf90_get_var(ncid, varID, fileField2D, &
-                                   start = (/ 1,  1, timeIndexToRead/),&
-                                   count = (/ni, nj,               1/)))
+      if (numDimsInFile == 2) then
+
+        allocate(fileField(ni, nj, 1, 1))
+
+        call utl_checkNetCDFstatus( &
+             nf90_get_var(ncid, varID, fileField, &
+                          start = (/ 1,  1/), &
+                          count = (/ni, nj/)))
+ 
+      !---------------------------------------------------------------
+      ! Surface variable: (x,y,time)
+      !---------------------------------------------------------------
+
+      else if (numDimsInFile == 3) then
+
+        allocate(fileField(ni, nj, 1, 1))
+
+        call utl_checkNetCDFstatus( &
+             nf90_get_var(ncid, varID, fileField, &
+                          start = (/ 1,  1, timeIndexToRead/), &
+                          count = (/ni, nj,               1/)))
+
+      !---------------------------------------------------------------
+      ! 3D variable: (x,y,depth,time)
+      !---------------------------------------------------------------
+
       else if (numDimsInFile == 4) then
-        ! 3D NEMO variable (x, y, depth, time_counter)
-        call utl_checkNetCDFstatus(nf90_get_var(ncid, varID, fileField2D, &
-                                   start = (/ 1,  1, levIndex, timeIndexToRead/),&
-                                   count = (/ni, nj,        1,               1/)))
+
+        allocate(fileField(ni, nj, numLevVar, 1))
+
+        call utl_checkNetCDFstatus( &
+             nf90_get_var(ncid, varID, fileField, &
+                          start = (/  1,  1,         1, timeIndexToRead/), &
+                          count = (/ ni, nj, numLevVar,               1/)))
+
+      else
+
+        call rti_abort( &
+             'gio_readFileNetCDF: unsupported number of dimensions for ' // &
+             trim(varNameNetCDF))
       end if
 
-      field_r4_ptr(:,:, varLevIndex, 1) = real(fileField2D(:,:,1,1),4)
+      !---------------------------------------------------------------
+      ! Copy the required levels from the temporary field to GSV.
+      !---------------------------------------------------------------
 
-    end do k_loop
+      do varLevIndex = stateVector%myVarLevBeg, stateVector%myVarLevEnd
+        if (trim(gsv_getVarNameFromVarLev(stateVector, varLevIndex)) /= &
+            trim(varName)) cycle
+        levIndex = gsv_getLevFromVarLev(stateVector, varLevIndex)
+        field_r4_ptr(:,:,varLevIndex,1) = fileField(:,:,levIndex,1)
+      end do
+      deallocate(fileField)
 
-    ! Close the file
+    end do var_loop
+
+    !-----------------------------------------------------------------------
+    ! Close NetCDF file
+    !-----------------------------------------------------------------------
+
     call utl_checkNetCDFstatus(nf90_close(ncid))
 
-    deallocate(fileField2D)
+    !-----------------------------------------------------------------------
+    ! Read ocean mask if present
+    !-----------------------------------------------------------------------
 
-    ! Read in an oceanMask if it is present in the file
-    call gio_readMaskFromFile(statevector, trim(filename)//'_fst')
+    call gio_readMaskFromFile(stateVector, trim(fileName)//'_fst')
 
-    call msg('gio_readFileNetCDF', 'Completed for time step: '//str(timeIndexToRead))
+    call msg('gio_readFileNetCDF', &
+             'Completed for time step: '//str(timeIndexToRead))
 
   end subroutine gio_readFileNetCDF
 

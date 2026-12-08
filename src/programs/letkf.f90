@@ -201,6 +201,7 @@ program midas_letkf
   type(struct_gsv)          :: stateVectorCtrlTrl
   type(struct_gsv)          :: stateVectorRecenter
   type(struct_columnData)   :: column
+  
 
   type(struct_eob), target  :: ensObs, ensObs_mpiglobal
   type(struct_eob), target  :: ensObs_mpiglobal_analysis
@@ -210,7 +211,8 @@ program midas_letkf
   type(struct_hco), pointer :: hco_ens => null()
   type(struct_ocm)          :: oceanMask
 
-  integer :: memberIndex, middleStepIndex, stepIndex, randomSeedObs, randomSeedRandomPert
+  integer :: memberIndex, middleStepIndex, stepIndex, randomSeedObs
+  integer :: randomSeedRandomPert
   integer :: dateStampFromObs, ierr
   integer :: nEnsGain, eigenVectorIndex, memberIndexInEnsObs
   integer, allocatable :: dateStampList(:), dateStampListInc(:)
@@ -237,13 +239,15 @@ program midas_letkf
 
   ! derived type variable with all namelist variables
   type(struct_enkfNML) :: enkfNML
-
+ 
   ! Some high-level configuration settings
   midasMode = 'analysis'
   obsColumnMode = 'ENKFMIDAS'
   obsMpiStrategy = 'LIKESPLITFILES'
 
-  call ver_printNameAndVersion('letkf','Program for Local Ensemble Transform Kalman Filter')
+  call ver_printNameAndVersion('letkf', &
+                               'Program for Local Ensemble Transform '// &
+                               'Kalman Filter')
 
   !
   !- 0. MPI, TMG and misc. initialization
@@ -270,7 +274,8 @@ program midas_letkf
   call enkf_readNML(enkfNML)
 
   useModulatedEns = (enkfNML%numRetainedEigen > 0)
-  if (trim(enkfNML%algorithm) == 'LETKF-Gain-ME' .or. trim(enkfNML%algorithm) == 'CVLETKF-ME') then
+  if (trim(enkfNML%algorithm) == 'LETKF-Gain-ME' .or. &
+      trim(enkfNML%algorithm) == 'CVLETKF-ME') then
     if (.not. useModulatedEns) then
       call rti_abort('midas-letkf: numRetainedEigen should be ' // &
                      'equal or greater than one for LETKF algorithm: ' // &
@@ -285,14 +290,16 @@ program midas_letkf
   end if
 
   ! check for NO varying horizontal localization lengthscale in letkf with modulated ensembles.
-  if (.not. all( utl_isEqual(enkfNML%hLocalize(2:4),enkfNML%hLocalize(1)) ) .and. useModulatedEns) then
-    call rti_abort('midas-letkf: Varying horizontal localization lengthscales is NOT allowed in ' // &
+  if (.not. all(utl_isEqual(enkfNML%hLocalize(2:4), enkfNML%hLocalize(1))) &
+                .and. useModulatedEns) then
+    call rti_abort('midas-letkf: Varying horizontal localization ' // &
+                   'lengthscales is NOT allowed in ' // &
                    'letkf with modulated ensembles')
   end if
 
-  if ( enkfNML%outputDFS .and. ( .not. enkfNML%outputEnsObs ) ) then
-    write(*,*) 'midas-letkf: outputDFS requires outputEnsObs.'
-    write(*,*) 'midas-letkf: outputDFS set to false.'
+  if (enkfNML%outputDFS .and. ( .not. enkfNML%outputEnsObs)) then
+    call msg('midas-letkf', 'outputDFS requires outputEnsObs.')
+    call msg('midas-letkf', 'outputDFS set to false.')
     enkfNML%outputDFS = .false.
   end if
 
@@ -316,8 +323,10 @@ program midas_letkf
     end if
   end if
   if (tim_nstepobsinc /= 1 .and. tim_nstepobsinc /= tim_nstepobs) then
-    call rti_abort('midas-letkf: invalid value for namelist variable DSTEPOBSINC. ' // &
-                   'Increments can be either 3D or have same number of time steps as trials')
+    call rti_abort('midas-letkf: invalid value for namelist variable '// &
+                   'DSTEPOBSINC. ' // &
+                   'Increments can be either 3D or have same number '// &
+                   'of time steps as trials')
   end if
   allocate(dateStampList(tim_nstepobs))
   call tim_getStampList(dateStampList, tim_nstepobs, tim_getDatestamp())
@@ -330,8 +339,8 @@ program midas_letkf
   call gsv_setup
 
   !- 2.4 Initialize the Ensemble grid
-  if (mmpi_myid == 0) write(*,*) ''
-  if (mmpi_myid == 0) write(*,*) 'midas-letkf: Set hco and vco parameters for ensemble grid'
+  if (mmpi_myid == 0) call msg('midas-letkf', &
+                               'Set hco and vco parameters for ensemble grid')
   call fln_ensFileName(ensFileName, enkfNML%ensPathName, memberIndex_opt = 1, &
                        copyToRamDisk_opt = .false.)
   call hco_SetupFromFile(hco_ens, ensFileName, ' ', 'ENSFILEGRID')
@@ -339,10 +348,12 @@ program midas_letkf
   if (vco_getNumLev(vco_ens, 'MM') /= vco_getNumLev(vco_ens, 'TH')) then
     call rti_abort('midas-letkf: nLev_M /= nLev_T - currently not supported')
   end if
-  nwpFields   = (vco_getNumLev(vco_ens,'TH') > 0 .or. vco_getNumLev(vco_ens,'MM') > 0)
+  nwpFields   = (vco_getNumLev(vco_ens,'TH') > 0 .or. &
+                 vco_getNumLev(vco_ens,'MM') > 0)
   oceanFields = (vco_getNumLev(vco_ens,'DP') > 0)
   if (.not.nwpFields .and. .not.oceanFields) then
-    call rti_abort('midas-letkf: vertical coordinate does not contain nwp nor ocean fields')
+    call rti_abort('midas-letkf: vertical coordinate does not contain '//&
+                   'nwp nor ocean fields')
   end if
 
   call msg_memUsage('midas-letkf')
@@ -350,8 +361,8 @@ program midas_letkf
   !- 2.5 Read in the observations and other obs-related set up
 
   ! Read the observations
-  call inn_setupObs(obsSpaceData, hco_ens, obsColumnMode, obsMpiStrategy, midasMode, &
-                    obsClean_opt = .false.)
+  call inn_setupObs(obsSpaceData, hco_ens, obsColumnMode, obsMpiStrategy, &
+                    midasMode, obsClean_opt = .false.)
 
   ! Initialize obs error covariances and set flag using 'util' column of stats_tovs
   call oer_setObsErrors(obsSpaceData, midasMode, useTovsUtil_opt=.true.) ! IN
@@ -360,13 +371,16 @@ program midas_letkf
   call filt_suprep(obsSpaceData)
 
   ! Allocate vectors for storing HX values
-  call eob_allocate(ensObs, enkfNML%nEns, obs_numBody(obsSpaceData), obsSpaceData)
-  if (enkfNML%outputEnsObs) allocate(ensObs%Ya_r4(ensObs%numMembers,ensObs%numObs))
+  call eob_allocate(ensObs, enkfNML%nEns, obs_numBody(obsSpaceData), &
+                                                      obsSpaceData)
+  if (enkfNML%outputEnsObs) allocate(ensObs%Ya_r4(ensObs%numMembers, &
+                                                  ensObs%numObs))
   call eob_zero(ensObs)
   if (useModulatedEns) then
     nEnsGain = enkfNML%nEns * enkfNML%numRetainedEigen
     allocate(ensObsGain)
-    call eob_allocate(ensObsGain, nEnsGain, obs_numBody(obsSpaceData), obsSpaceData)
+    call eob_allocate(ensObsGain, nEnsGain, obs_numBody(obsSpaceData), &
+                      obsSpaceData)
     call eob_zero(ensObsGain)
   else
     ensObsGain => ensObs
@@ -392,7 +406,8 @@ program midas_letkf
                       dataKind_opt = 4, allocHeightSfc_opt = .true., &
                       varNames_opt=(/'P0', 'TT'/))
     call gio_readFromFile(stateVectorHeightSfc, ensFileName, ' ', ' ',  &
-                          containsFullField_opt=.true., readHeightSfc_opt=.true.)
+                          containsFullField_opt=.true., &
+                          readHeightSfc_opt=.true.)
   end if
 
   !- 2.8 Allocate statevector related to ensemble mean
@@ -440,15 +455,18 @@ program midas_letkf
 
   !- 2.11 Allocate ensembles, read the Trl ensemble
   call rti_tmg_start(2,'--ReadEnsemble')
-  call ens_allocate(ensembleTrl4D, enkfNML%nEns, tim_nstepobs, hco_ens, vco_ens, dateStampList)
-  call ens_readEnsemble(ensembleTrl4D, enkfNML%ensPathName, biPeriodic = .false., &
+  call ens_allocate(ensembleTrl4D, enkfNML%nEns, tim_nstepobs, hco_ens, &
+                    vco_ens, dateStampList)
+  call ens_readEnsemble(ensembleTrl4D, enkfNML%ensPathName, &
+                        biPeriodic = .false., &
                         ignoreDate_opt = enkfNML%ignoreEnsDate)
   call rti_tmg_stop(2)
 
   !- 2.12 If desired, read a deterministic state for recentering the ensemble
   if (enkfNML%recenterInputEns) then
 
-    call msg('midas-letkf', 'Read a deterministic state for recentering the ensemble.')
+    call msg('midas-letkf', &
+             'Read a deterministic state for recentering the ensemble.')
     call gsv_allocate(stateVectorRecenter, tim_nstepobs, hco_ens, vco_ens, &
                       dateStamp_opt = tim_getDateStamp(),  &
                       mpi_local_opt = .true., mpi_distribution_opt = 'Tiles', &
@@ -460,11 +478,13 @@ program midas_letkf
 
     do stepIndex = 1, tim_nstepobs
       call gio_readFromFile(stateVectorRecenter, recenterFileName, ' ', ' ',  &
-                            stepIndex_opt = stepIndex, containsFullField_opt = .true., &
+                            stepIndex_opt = stepIndex, &
+                            containsFullField_opt = .true., &
                             readHeightSfc_opt = .false.)
     end do
 
-    call ens_recenter(ensembleTrl4D, stateVectorRecenter, recenteringCoeffScalar_opt = 1.0d0)
+    call ens_recenter(ensembleTrl4D, stateVectorRecenter, &
+                      recenteringCoeffScalar_opt = 1.0d0)
     call gsv_deallocate(stateVectorRecenter)
     call msg('midas-letkf', 'Recentering the ensemble completed.')
 
@@ -481,10 +501,14 @@ program midas_letkf
 
   !- 2.14 Add posterior random additive inflation, if requested
   if (enkfNML%alphaRandomPertPrior > 0.0D0) then
-    call msg('midas-letkf', 'Apply random additive inflation to prior ensemble.')
+    call msg('midas-letkf', &
+             'Apply random additive inflation to prior ensemble.')
     randomSeedRandomPert = getRandomSeedFromDate(tim_getDateStamp())
-    if (mmpi_myid == 0) write(*,*) 'midas-letkf: randomSeedRandomPert = ', randomSeedRandomPert
-    call epp_addRandomPert(ensembleTrl4D, stateVectorMeanTrl4D, enkfNML%alphaRandomPertPrior, &
+    if (mmpi_myid == 0) call msg('midas-letkf', &
+                                 'randomSeedRandomPert = '// &
+                                 str(randomSeedRandomPert))
+    call epp_addRandomPert(ensembleTrl4D, stateVectorMeanTrl4D, &
+                           enkfNML%alphaRandomPertPrior, &
                            randomSeedRandomPert, .true.)
   end if
 
@@ -494,27 +518,32 @@ program midas_letkf
 
   !- 3.1 Loop over all members and compute HX for each
   if (enkfNML%readEnsObsFromFile) then
-    call eob_readFromFiles(ensObs, enkfNML%nEns, inputFilenamePrefix='eob_HX', readObsInfo=.true.)
+    call eob_readFromFiles(ensObs, enkfNML%nEns, &
+                           inputFilenamePrefix = 'eob_HX', &
+                           readObsInfo = .true.)
     if (useModulatedEns) then
-      call enkf_setupModulationFactor(enkfNML, stateVectorMeanTrl4D%vco, beSilent=.true.)
-
+      call enkf_setupModulationFactor(enkfNML, stateVectorMeanTrl4D%vco, &
+                                      beSilent=.true.)
       ! refresh assimilation flag before reading the files
       call eob_setAssFlag(ensObsGain)
-      call eob_readFromFiles(ensObsGain, nEnsGain, inputFilenamePrefix='eobGain_HX', readObsInfo=.false.)
+      call eob_readFromFiles(ensObsGain, nEnsGain, &
+                             inputFilenamePrefix = 'eobGain_HX', &
+                             readObsInfo = .false.)
     end if
   else
     do memberIndex = 1, enkfNML%nEns
 
-      write(*,*) ''
-      write(*,*) 'midas-letkf: apply nonlinear H to ensemble member ', memberIndex
+      call msg('midas-letkf', & 
+               'apply nonlinear H to ensemble member '//str(memberIndex))
       call msg_memUsage('midas-letkf')
       call rti_printTime(reset_opt = (memberIndex==1))
 
       ! copy 1 member to a stateVector
       call ens_copyMember(ensembleTrl4D, stateVector4D, memberIndex)
-      call gsv_copy(stateVector4D, stateVectorWithZandP4D, allowVarMismatch_opt = .true., &
+      call gsv_copy(stateVector4D, stateVectorWithZandP4D, &
+                    allowVarMismatch_opt = .true., &
                     beSilent_opt=.true.)
-
+      
       ! copy the surface height field
       if (nwpFields) then
         call gsv_copyHeightSfc(stateVectorHeightSfc, stateVectorWithZandP4D)
@@ -526,7 +555,8 @@ program midas_letkf
                   dealloc_opt = .false., beSilent_opt = .true.)
 
       ! Compute Y-H(X) in OBS_OMP
-      call inn_computeInnovation(column, obsSpaceData, beSilent_opt=.true.)
+      call inn_computeInnovation(column, obsSpaceData, &
+                                 beSilent_opt=.true.)
 
       ! Copy to ensObs: Y-HX for this member
       call eob_setYb(ensObs, memberIndex)
@@ -539,16 +569,18 @@ program midas_letkf
         end if
 
         ! modulate the member with eigenvectors of vertical localization matrix
-        call enkf_getModulatedState( enkfNML, stateVector4D, stateVectorMeanTrl4D, &
-                                     eigenVectorIndex, stateVector4Dmod, &
-                                     beSilent=.true. )
+        call enkf_getModulatedState(enkfNML, stateVector4D, &
+                                    stateVectorMeanTrl4D, &
+                                    eigenVectorIndex, stateVector4Dmod, &
+                                    beSilent = .true.)
         if ( enkfNML%debug ) then
           call gsv_getField(stateVector4Dmod,field_Psfc,'P0')
           write(*,*) 'midas-letkf: max(Psfc)=', maxval(field_Psfc), &
                     ', min(Psfc)=', minval(field_Psfc)
         end if
 
-        call gsv_copy(stateVector4Dmod, stateVectorWithZandP4D, allowVarMismatch_opt = .true., &
+        call gsv_copy(stateVector4Dmod, stateVectorWithZandP4D, &
+                      allowVarMismatch_opt = .true., &
                       beSilent_opt=.true.)
         if (nwpFields) then
           call gsv_copyHeightSfc(stateVectorHeightSfc, stateVectorWithZandP4D)
@@ -558,11 +590,13 @@ program midas_letkf
                     dealloc_opt = .false., beSilent_opt = .true.)
 
         ! Compute Y-H(X) in OBS_OMP
-        call inn_computeInnovation(column, obsSpaceData, filterObsAndInitOer_opt = .false., &
-                                   beSilent_opt=.true.)
+        call inn_computeInnovation(column, obsSpaceData, &
+                                   filterObsAndInitOer_opt = .false., &
+                                   beSilent_opt = .true.)
 
         ! Copy to ensObsGain: Y-HX for this member
-        memberIndexInEnsObs = (eigenVectorIndex - 1) * enkfNML%nEns + memberIndex
+        memberIndexInEnsObs = (eigenVectorIndex - 1) * enkfNML%nEns + &
+                              memberIndex
         call eob_setYb(ensObsGain, memberIndexInEnsObs)
       end do ! eigenVectorIndex
 
@@ -572,10 +606,13 @@ program midas_letkf
 
   ! write local ensObs to file
   if (enkfNML%writeLocalEnsObsToFile) then
-    call eob_writeToFiles(ensObs, outputFilenamePrefix='eob_HX', writeObsInfo=.true.)
+    call eob_writeToFiles(ensObs, outputFilenamePrefix = 'eob_HX', &
+                          writeObsInfo = .true.)
     if (useModulatedEns) then
-      call eob_writeToFiles(ensObsGain, outputFilenamePrefix = 'eobGain_HX', writeObsInfo=.false., &
-                            numGroupsToDivideMembers_opt = enkfNML%numRetainedEigen, &
+      call eob_writeToFiles(ensObsGain, outputFilenamePrefix = 'eobGain_HX', &
+                            writeObsInfo = .false., &
+                            numGroupsToDivideMembers_opt = &
+                            enkfNML%numRetainedEigen, &
                             maxNumMembersPerGroup_opt = enkfNML%nEns)
     end if
   end if
@@ -598,16 +635,16 @@ program midas_letkf
   end if
 
   ! Apply obs operators to ensemble mean background for several purposes
-  write(*,*) ''
-  write(*,*) 'midas-letkf: apply nonlinear H to ensemble mean background'
-  write(*,*) ''
-  call gsv_copy(stateVectorMeanTrl4D, stateVectorWithZandP4D, allowVarMismatch_opt=.true.)
+  call msg('midas-letkf', 'apply nonlinear H to ensemble mean background')
+  call gsv_copy(stateVectorMeanTrl4D, stateVectorWithZandP4D, &
+                allowVarMismatch_opt = .true.)
   if (nwpFields) then
     call gsv_copyHeightSfc(stateVectorHeightSfc, stateVectorWithZandP4D)
   end if
   call s2c_nl(stateVectorWithZandP4D, obsSpaceData, column, hco_ens, &
               timeInterpType = enkfNML%obsTimeInterpType, dealloc_opt = .false.)
-  call tvs_allocTransmission(col_getNumLev(column,'TH')) ! radiative transmission for eob_setVertLocation
+  ! radiative transmission for eob_setVertLocation
+  call tvs_allocTransmission(col_getNumLev(column,'TH'))
   call inn_computeInnovation(column, obsSpaceData, beSilent_opt=.false.)
 
   ! Put y-mean(H(X)) in OBS_OMP for writing to obs files (overwrites y-H(mean(X)))
@@ -682,7 +719,8 @@ program midas_letkf
   !- 4.1 Copy trial ensemble to nstepobsinc time steps
   if (tim_nstepobsinc < tim_nstepobs) then
     allocate(ensembleTrl)
-    call ens_allocate(ensembleTrl, enkfNML%nEns, tim_nstepobsinc, hco_ens, vco_ens, dateStampListInc)
+    call ens_allocate(ensembleTrl, enkfNML%nEns, tim_nstepobsinc, hco_ens, &
+                      vco_ens, dateStampListInc)
     call ens_copy4Dto3D(ensembleTrl4D, ensembleTrl)
     call ens_deallocate(ensembleTrl4D)
   else
@@ -691,13 +729,17 @@ program midas_letkf
   end if
 
   !- 4.2 Copy trl ensemble to anl ensemble
-  call ens_allocate(ensembleAnl, enkfNML%nEns, tim_nstepobsinc, hco_ens, vco_ens, dateStampListInc)
+  call ens_allocate(ensembleAnl, enkfNML%nEns, tim_nstepobsinc, hco_ens, &
+                    vco_ens, dateStampListInc)
   call ens_copy(ensembleTrl,ensembleAnl)
 
   !- 4.3 Setup for interpolating weights from coarse to full resolution
-  call enkf_setupInterpInfo(wInterpInfo, stateVectorMeanAnl%hco, enkfNML%weightLatLonStep,  &
-                            stateVectorMeanAnl%myLonBeg, stateVectorMeanAnl%myLonEnd,  &
-                            stateVectorMeanAnl%myLatBeg, stateVectorMeanAnl%myLatEnd)
+  call enkf_setupInterpInfo(wInterpInfo, stateVectorMeanAnl%hco, &
+                            enkfNML%weightLatLonStep,  &
+                            stateVectorMeanAnl%myLonBeg, &
+                            stateVectorMeanAnl%myLonEnd, &
+                            stateVectorMeanAnl%myLatBeg, &
+                            stateVectorMeanAnl%myLatEnd)
 
   !
   !- 5. Main calculation of ensemble analyses
@@ -715,9 +757,9 @@ program midas_letkf
 
     do memberIndex = 1, enkfNML%nEns
 
-      write(*,*) ''
-      write(*,*) 'midas-letkf: apply nonlinear H to analysis ensemble member ', memberIndex
-      write(*,*) ''
+      call msg('midas-letkf', &
+               'apply nonlinear H to analysis ensemble member '// &
+               str(memberIndex))
       call rti_printTime(reset_opt = (memberIndex==1))
 
       ! copy 1 member to a stateVector
@@ -727,10 +769,12 @@ program midas_letkf
         ! ensembleAnl is only 3D, so need to make 4D for s2c_nl
         middleStepIndex = (tim_nstepobs + 1) / 2
         call gsv_copy(stateVectorMemberAnl, stateVectorWithZandP4D, &
-                      allowVarMismatch_opt = .true., stepIndexOut_opt = middleStepIndex)
+                      allowVarMismatch_opt = .true., &
+                      stepIndexOut_opt = middleStepIndex)
         call gsv_3dto4d(stateVectorWithZandP4D)
       else
-        call gsv_copy(stateVectorMemberAnl, stateVectorWithZandP4D, allowVarMismatch_opt=.true.)
+        call gsv_copy(stateVectorMemberAnl, stateVectorWithZandP4D, &
+                      allowVarMismatch_opt = .true.)
       end if
 
       ! copy the surface height field
@@ -742,9 +786,14 @@ program midas_letkf
                   timeInterpType = enkfNML%obsTimeInterpType, &
                   dealloc_opt = .false., beSilent_opt = .true.)
 
-      ! Compute Y-H(Xa) in OBS_OMAM (used instead of OBS_OMA so that obsSpaceData isn't unintentionally modified)
-      call inn_computeInnovation(column, obsSpaceData, destObsColumn_opt=OBS_OMAM, beSilent_opt=.true., &
-                                 callFiltTopo_opt=.false., callSetErrGpsgb_opt=.false., analysisMode_opt=.false.)
+      ! Compute Y-H(Xa) in OBS_OMAM (used instead of OBS_OMA so that obsSpaceData
+      ! isn't unintentionally modified)
+      call inn_computeInnovation(column, obsSpaceData, &
+                                 destObsColumn_opt=OBS_OMAM, &
+                                 beSilent_opt=.true., &
+                                 callFiltTopo_opt=.false., &
+                                 callSetErrGpsgb_opt=.false., &
+                                 analysisMode_opt=.false.)
 
       ! Copy to ensObs: Y-H(Xa_member) for this member
       call eob_setYa(ensObs, memberIndex, OBS_OMAM)
@@ -775,17 +824,21 @@ program midas_letkf
       if (.not. utl_isZero(enkfDFS%lnp(gridIndex))) then
         ! loop on this gridpoint's local observations
         do localBodyIndex = 1, size(enkfDFS%bodyIndex,2)
-          obsIndex = enkfDFS%bodyIndex(gridIndex,localBodyIndex)
+          obsIndex = enkfDFS%bodyIndex(gridIndex, localBodyIndex)
           if (obsIndex /= 0) then
-            Ya_mean = sum(ensObs_mpiglobal_analysis%Ya_r4(:,obsIndex),1)/enkfNML%Nens
+            Ya_mean = sum(ensObs_mpiglobal_analysis%Ya_r4(:, obsIndex),1) / &
+                      enkfNML%Nens
             Ya_anom = 0.0d0
             ! ensemble loop
             do memberIndex = 1, size(ensObs_mpiglobal_analysis%Ya_r4,1)
-              Ya_anom = Ya_anom + (ensObs_mpiglobal_analysis%Ya_r4(memberIndex,obsIndex) - Ya_mean) **2
+              Ya_anom = Ya_anom + &
+                        (ensObs_mpiglobal_analysis%Ya_r4(memberIndex,obsIndex) - &
+                         Ya_mean)**2
             end do
             enkfDFS%dfs(gridIndex) = enkfDFS%dfs(gridIndex) + &
                                      enkfDFS%locFun(gridIndex,localBodyIndex) * &
-                                     Ya_anom * ensObs_mpiglobal_analysis%obsErrInv(obsIndex)
+                                     Ya_anom * &
+                                     ensObs_mpiglobal_analysis%obsErrInv(obsIndex)
           end if
         end do
       end if
@@ -820,17 +873,20 @@ program midas_letkf
     ! meanAnl is only 3D, so need to make 4D for s2c_nl
     middleStepIndex = (tim_nstepobs + 1) / 2
     call gsv_copy(stateVectorMeanAnl, stateVectorWithZandP4D, &
-                  allowVarMismatch_opt = .true., stepIndexOut_opt = middleStepIndex)
+                  allowVarMismatch_opt = .true., &
+                  stepIndexOut_opt = middleStepIndex)
     call gsv_3dto4d(stateVectorWithZandP4D)
   else
-    call gsv_copy(stateVectorMeanAnl, stateVectorWithZandP4D, allowVarMismatch_opt = .true.)
+    call gsv_copy(stateVectorMeanAnl, stateVectorWithZandP4D, &
+                  allowVarMismatch_opt = .true.)
   end if
   if (nwpFields) then
     call gsv_copyHeightSfc(stateVectorHeightSfc, stateVectorWithZandP4D)
   end if
   call s2c_nl(stateVectorWithZandP4D, obsSpaceData, column, hco_ens, &
               timeInterpType = enkfNML%obsTimeInterpType )
-  call inn_computeInnovation(column, obsSpaceData, destObsColumn_opt = OBS_OMA, &
+  call inn_computeInnovation(column, obsSpaceData, &
+                             destObsColumn_opt = OBS_OMA, &
                              beSilent_opt = .false.)
 
   ! Write (update) observation files.
@@ -855,27 +911,33 @@ program midas_letkf
       ctrlFileName = trim(recenterFileName)
     else
       !- Otherwise, use member 0000
-      call fln_ensFileName(ctrlFileName, enkfNML%ensPathName, memberIndex_opt = 0, &
+      call fln_ensFileName(ctrlFileName, enkfNML%ensPathName, &
+                           memberIndex_opt = 0, &
                            copyToRamDisk_opt = .false.)
     end if
     do stepIndex = 1, tim_nstepobsinc
       call gio_readFromFile(stateVectorCtrlTrl, ctrlFileName, ' ', ' ',  &
-                            stepIndex_opt = stepIndex, containsFullField_opt = .true., &
+                            stepIndex_opt = stepIndex, &
+                            containsFullField_opt = .true., &
                             readHeightSfc_opt = .false.)
     end do
 
     call rti_printTime()
-    call epp_postProcess(ensembleTrl, ensembleAnl, stateVectorHeightSfc, stateVectorCtrlTrl, &
-                         writeTrlEnsemble = .false., outputOnlyEnsMean_opt = enkfNML%outputOnlyEnsMean)
+    call epp_postProcess(ensembleTrl, ensembleAnl, stateVectorHeightSfc, &
+                         stateVectorCtrlTrl, writeTrlEnsemble = .false., &
+                         outputOnlyEnsMean_opt = enkfNML%outputOnlyEnsMean)
   else
     !- Just write the raw analysis ensemble to files
     if (mmpi_myid == 0) then
-      write(*,*) 'midas-letkf: No ensemble post-processing requested, so just write the raw analysis ensemble'
+      call msg('midas-letkf', &
+               'No ensemble post-processing requested, '//&
+               'so just write the raw analysis ensemble')
     end if
     call rti_tmg_start(3,'--WriteEnsemble')
     if (.not. enkfNML%outputOnlyEnsMean) then
-      call ens_writeEnsemble(ensembleAnl, '.', '', enkfNML%etiket_anl, 'A',  &
-                             numBits_opt = 16, etiketAppendMemberNumber_opt = .true.,  &
+      call ens_writeEnsemble(ensembleAnl, '.', '', enkfNML%etiket_anl, 'A', &
+                             numBits_opt = 16, &
+                             etiketAppendMemberNumber_opt = .true.,  &
                              containsFullField_opt = .true.)
     end if
     call rti_tmg_stop(3)
@@ -897,6 +959,9 @@ program midas_letkf
     call eob_deallocate(ensObsGain)
     call eob_deallocate(ensObsGain_mpiglobal)
   end if
+
+  ! Deallocate column objects
+  call col_deallocate(column)
 
   call tmg_terminate(mmpi_myid, 'TMG_INFO')
   call mmpi_finalize

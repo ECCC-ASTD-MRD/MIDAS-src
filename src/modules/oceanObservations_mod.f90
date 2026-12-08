@@ -19,6 +19,8 @@ module oceanObservations_mod
   use sqliteRead_mod
   use bufr_mod
   use physicsFunctions_mod
+  use columnData_mod
+  use statetocolumn_mod
 
   implicit none
   save
@@ -26,6 +28,7 @@ module oceanObservations_mod
 
   ! Public functions/subroutines
   public :: oobs_pseudoSST, oobs_pseudoSIC
+  public :: oobs_setupAuxFieldColumns
 
   ! mpi topology
   integer :: myLatBeg, myLatEnd
@@ -625,5 +628,79 @@ module oceanObservations_mod
     call obs_finalize(obsData)
 
   end subroutine oobs_computeObsData
+
+  !--------------------------------------------------------------------------
+  ! oobs_setupAuxFieldColumns
+  !--------------------------------------------------------------------------
+  subroutine oobs_setupAuxFieldColumns(columnTrlOnTrlLev, column, &
+                                       obsSpaceData, fieldFile, varName, &
+                                       gridFile, etiket_opt)
+    !
+    ! Purpose: Interpolate a gridded auxiliary state vector to the current
+    !          observation locations.
+    !
+    !   The routine:
+    !     - associates the vertical coordinate of the destination columns
+    !       with that of the trial-state columns;
+    !     - allocates column objects for the interpolated values and their
+    !       corresponding tangent-linear increments;
+    !     - performs the grid-to-column interpolation at all observation
+    !       locations.
+    !
+    implicit none
+
+    ! Arguments:
+    type(struct_columnData)   , intent(in)    :: columnTrlOnTrlLev
+    type(struct_columnData)   , intent(out)   :: column
+    type(struct_obs)          , intent(inout) :: obsSpaceData
+    character(len=*)          , intent(in)    :: fieldFile 
+    character(len=*)          , intent(in)    :: varName
+    character(len=*)          , intent(in)    :: gridFile 
+    character(len=*), optional, intent(in)    :: etiket_opt
+
+    ! Locals:
+    type(struct_hco), pointer :: hco
+    type(struct_vco), pointer :: vco
+    type(struct_gsv)          :: stateVector
+    type(struct_columnData)   :: columng
+    character(len=30)         :: etiket
+
+    if (present(etiket_opt)) then
+      etiket = etiket_opt
+    else
+      etiket = 'ANALYSIS'
+    end if
+
+    ! Horizontal and vertical coordinates
+    nullify(hco,vco)
+    call hco_SetupFromFile(hco, gridFile, etiket)
+    call vco_SetupFromFile(vco, gridFile)
+
+    ! Allocate state vector
+    call gsv_allocate(stateVector, 1, hco, vco, dataKind_opt = 4, &
+                      datestamp_opt = -1, mpi_local_opt = .true., &
+                      varNames_opt = (/varName/), &
+                      hInterpolateDegree_opt = 'LINEAR')
+
+    ! Read field from NetCDF
+    call gio_readFromFile(stateVector, fieldFile, '','')
+    ! Associate vertical coordinate with trial columns
+    call col_setVco(column , col_getVco(columnTrlOnTrlLev))
+    call col_setVco(columng, col_getVco(columnTrlOnTrlLev))
+
+    ! Allocate columns
+    call col_allocate(column, obs_numheader(obsSpaceData), &
+                      varNames_opt = (/varName/))
+    call col_allocate(columng, obs_numheader(obsSpaceData), &
+                      varNames_opt = (/varName/))
+
+    ! Interpolate field to observation locations
+    call s2c_tl(stateVector, column, columng, obsSpaceData)
+
+    ! Deallocate local variables
+    call col_deallocate(columng)
+    call gsv_deallocate(stateVector)
+  
+  end subroutine oobs_setupAuxFieldColumns
 
 end module oceanObservations_mod

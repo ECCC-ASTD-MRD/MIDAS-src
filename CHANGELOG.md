@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Added
 
+ * Altimetry observation operators are added (#1199 and !1130)
  * Improved comparison function for reals, added a function check for missing values (#1086)
    * Minor impact on test results for `obsSelection/BgckAmsub`, `calcStats/lam`, `oMinusF/o-p_scatt` and `letkf/{lam,gem-h/24mem-gemh,lamI0I1}`
  * Add more possible SST obs filenames for backward compatibility with operational G6 (#1230 and !1162)

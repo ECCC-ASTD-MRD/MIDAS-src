@@ -19,7 +19,7 @@ module obsFamilyList_mod
   character(len=2), parameter :: ofl_familyList(ofl_numFamily)= (/ &
                                  'UA', 'AI', 'SF', 'SC', 'SW', 'PR', &
                                  'RO', 'GP', 'RA', 'TO', 'CH', 'OS', &
-                                 'SH', 'AL', 'GL', 'HY'/)
+                                 'AL', 'GL', 'HY', 'SH'/)
 
   ! Description of obs family types
   ! -------------------------------
@@ -35,10 +35,10 @@ module obsFamilyList_mod
   ! TO - brightness temperatures (TT/HU/P0/constituents)
   ! CH - retrieved chemical constituent data
   ! OS - Ocean State data: ocean T/S, SST
-  ! SH - Sea Surface Height 
   ! AL - Aladin lidar horizontal wind data
   ! GL - Sea-ice concentration data 
   ! HY - Hydrological data
+  ! SH - Sea surface Height 
   !
   ! NWP obs families having data as function of pressure level: UA,AI,SW 
   ! NWP obs families contributing to the surface NWP obs group: UA,SF,SC,GP,RA

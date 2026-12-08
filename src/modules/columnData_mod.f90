@@ -15,6 +15,8 @@ module columnData_mod
   use mathPhysConstants_mod
   use utilities_mod
   use runtimeInfo_mod
+  use message_mod
+  use oceanMask_mod
 
   implicit none
   save
@@ -28,16 +30,17 @@ module columnData_mod
   public :: struct_columnData
 
   ! Public subroutines and functions
-  public :: col_setup, col_allocate, col_deallocate
+  public :: col_setup, col_allocate, col_deallocate, col_allocateOceanMask
   public :: col_varExist, col_getOffsetFromVarno, col_getOffsetFromVarName
-  public :: col_getNumLev, col_getNumCol, col_getNumVarLev, col_getVarNameFromVarLev
-  public :: col_addHeightSfcOffset
+  public :: col_getNumLev, col_getNumCol, col_getNumVarLev
+  public :: col_addHeightSfcOffset, col_getVarNameFromVarLev
   public :: col_getPressure, col_getHeight, col_getHeightLS, col_getDepth
   public :: col_setHeightSfc, col_setHeightSfcLS, col_copyHeightSfc
   public :: col_zero, col_getAllColumns, col_getColumn, col_getElem
   public :: col_getLat, col_setLat, col_getOltv, col_setOltv
   public :: col_getVco, col_setVco
   public :: col_getLevFromVarLev, col_add, col_copy, col_copyLat
+  public :: col_deallocateOceanMask, col_getOceanMask, col_getOceanMaskElem
 
   type struct_columnData
     private
@@ -54,6 +57,7 @@ module columnData_mod
     logical                   :: varExistList(vnl_numVarMax)
     type(struct_vco), pointer :: vco => null()
     real(8),          pointer :: lat(:)
+    type(struct_ocm)          :: oceanMask ! (numCol,nLev)
   end type struct_columnData
 
   logical :: varExistList(vnl_numvarmax)
@@ -230,7 +234,8 @@ contains
   !--------------------------------------------------------------------------
   ! col_allocate
   !--------------------------------------------------------------------------
-  subroutine col_allocate(column, numCol, beSilent_opt, setToZero_opt, varNames_opt)
+  subroutine col_allocate(column, numCol, beSilent_opt, &
+                          setToZero_opt, varNames_opt)
     !
     !:Purpose: Allocate contents of the `column` object. The user can either
     !          specify the list of variables to allocate or rely on the defaults
@@ -249,19 +254,19 @@ contains
     integer :: iloc, varIndex, varIndex2, numVar
     logical :: beSilent, setToZero
 
-    if ( present(beSilent_opt) ) then
+    if (present(beSilent_opt)) then
       beSilent = beSilent_opt
     else
       beSilent = .false.
     end if
 
-    if ( present(setToZero_opt) ) then
+    if (present(setToZero_opt)) then
       setToZero = setToZero_opt
     else
       setToZero = .true.
     end if
 
-    if ( present(varNames_opt) ) then
+    if (present(varNames_opt)) then
       column%varExistList(:) = .false.
       numVar = size( varNames_opt )
       do varIndex2 = 1, numVar
@@ -276,20 +281,28 @@ contains
     if (column%varExistList(vnl_varListIndex('TT'))) then
       if (column%varExistList(vnl_varListIndex('HU'))) then
         if (column%varExistList(vnl_varListIndex('P0'))) then
-          if ( col_getNumLev(column,'TH') > 0 ) column%varExistList(vnl_varListIndex('Z_T')) = .true.
-          if ( col_getNumLev(column,'MM') > 0 ) column%varExistList(vnl_varListIndex('Z_M')) = .true.
+          if (col_getNumLev(column,'TH') > 0) then
+            column%varExistList(vnl_varListIndex('Z_T')) = .true.
+          end if
+          if (col_getNumLev(column,'MM') > 0) then
+            column%varExistList(vnl_varListIndex('Z_M')) = .true.
+          end if
         end if
       end if
     end if
 
-    if ( column%varExistList(vnl_varListIndex('P0')) ) then
-      if ( col_getNumLev(column,'TH') > 0 ) column%varExistList(vnl_varListIndex('P_T')) = .true.
-      if ( col_getNumLev(column,'MM') > 0 ) column%varExistList(vnl_varListIndex('P_M')) = .true.
+    if (column%varExistList(vnl_varListIndex('P0'))) then
+      if (col_getNumLev(column,'TH') > 0) then
+        column%varExistList(vnl_varListIndex('P_T')) = .true.
+      end if
+      if (col_getNumLev(column,'MM') > 0) then
+        column%varExistList(vnl_varListIndex('P_M')) = .true.
+      end if
     end if
 
     column%numCol = numCol
 
-    if(.not.column%vco%initialized) then
+    if(.not. column%vco%initialized) then
       call rti_abort('col_allocate: VerticalCoord has not been initialized!')
     end if
 
@@ -302,11 +315,13 @@ contains
     do varIndex = 1, vnl_numvarmax3d
       if(column%varExistList(varIndex)) then
         column%varOffset(varIndex) = iloc
-        column%varNumLev(varIndex) = col_getNumLev(column,vnl_varLevelFromVarname(vnl_varNameList(varIndex)))
+        column%varNumLev(varIndex) = &
+          col_getNumLev(column, &
+                        vnl_varLevelFromVarname(vnl_varNameList(varIndex)))
         iloc = iloc + column%varNumLev(varIndex)
         if (column%varNumLev(varIndex) <= 0) then
-          call rti_abort('col_allocate: Number of levels is invalid for varName = ' // &
-                         trim(vnl_varNameList(varIndex)))
+          call rti_abort('col_allocate: Number of levels is invalid '//&
+                         'for varName = '//trim(vnl_varNameList(varIndex)))
         end if
       end if
     end do
@@ -322,11 +337,12 @@ contains
       varIndex = varIndex2+vnl_numvarmax3d+vnl_numvarmax2d
       if(column%varExistList(varIndex)) then
         column%varOffset(varIndex) = iloc
-        column%varNumLev(varIndex) = col_getNumLev(column,'OT',vnl_varNameListOther(varIndex2))
+        column%varNumLev(varIndex) = &
+          col_getNumLev(column,'OT', vnl_varNameListOther(varIndex2))
         iloc = iloc + column%varNumLev(varIndex)
         if (column%varNumLev(varIndex) <= 0) then
-          call rti_abort('col_allocate: Number of levels is invalid for varName = ' // &
-                         trim(vnl_varNameListOther(varIndex2)))
+          call rti_abort('col_allocate: Number of levels is invalid '//&
+                         'for varName '//trim(vnl_varNameListOther(varIndex2)))
         end if
       end if
     end do
@@ -337,11 +353,13 @@ contains
 
     column%numVarLev = iloc
 
-    if(column%numCol.le.0) then
-      if ( .not.beSilent ) write(*,*) 'col_allocate: number of columns is zero, not allocated'
+    if(column%numCol <= 0) then
+      if (.not.beSilent) then
+        call msg('col_allocate', 'number of columns is zero, not allocated')
+      end if
     else
       allocate(column%all(column%numVarLev,column%numCol))
-      if ( setToZero ) column%all(:,:)=0.0d0
+      if (setToZero) column%all(:,:) = 0.0d0
 
       allocate(column%heightSfc(column%numCol))
       column%heightSfc(:)=0.0d0
@@ -358,9 +376,11 @@ contains
       if ( setToZero ) column%lat(:)=0.0d0
     end if
 
-    if(mmpi_myid == 0 .and. .not.beSilent) write(*,*) 'col_allocate: column%numVarLev = ', column%numVarLev
-    if(mmpi_myid == 0 .and. .not.beSilent) write(*,*) 'col_allocate: varOffset=',column%varOffset
-    if(mmpi_myid == 0 .and. .not.beSilent) write(*,*) 'col_allocate: varNumLev=',column%varNumLev
+    if(mmpi_myid == 0 .and. .not.beSilent) then
+      call msg('col_allocate', 'column%numVarLev = '//str(column%numVarLev))
+      call msg('col_allocate', 'varOffset = '//str(column%varOffset))
+      call msg('col_allocate', 'varNumLev = '//str(column%varNumLev))
+    end if
 
     column%addHeightSfcOffset = addHeightSfcOffset
 
@@ -391,6 +411,11 @@ contains
       end if
       deallocate(column%oltv)
       deallocate(column%lat)
+    end if
+   
+    ! Deallocate ocean mask id present
+    if (column%oceanMask%maskPresent) then
+      call col_deallocateOceanMask(column)
     end if
 
     column%allocated=.false.
@@ -931,6 +956,38 @@ contains
   end function col_getElem
 
   !--------------------------------------------------------------------------
+  ! col_getOceanMaskElem
+  !--------------------------------------------------------------------------
+  function col_getOceanMaskElem(column, headerIndex, verticalLevelIndex) &
+                                result(maskValue)
+    !
+    ! :Purpose: Return the value of the ocean-mask array stored in a
+    !           columnData object for a given vertical level and
+    !           column/header index.
+    !
+    !           The ocean mask indicates whether the interpolated model
+    !           value at a given column and level is valid for ocean
+    !           observation processing. A value of .true. means that all
+    !           grid points contributing to the horizontal interpolation
+    !           stencil are ocean points, whereas .false. indicates that
+    !           at least one stencil point is outside the ocean domain.
+    !
+    implicit none
+
+    ! Arguments:
+    type(struct_columnData), intent(in) :: column             ! The columnData object containing the ocean mask.
+    integer,                 intent(in) :: headerIndex        ! Column/header index corresponding to the observation location.
+    integer,                 intent(in) :: verticalLevelIndex ! Vertical level index of the requested ocean-mask value.
+
+    ! Result:    
+    logical :: maskValue ! Ocean-mask value at the requested column and level.
+
+    maskValue = ocm_getMaskElem(column%oceanMask, verticalLevelIndex, &
+                                headerIndex)
+
+  end function col_getOceanMaskElem
+
+  !--------------------------------------------------------------------------
   ! col_getLat
   !--------------------------------------------------------------------------
   function col_getLat(column,headerIndex) result(value)
@@ -1257,5 +1314,73 @@ contains
     end if
 
   end subroutine col_copyHeightSfc
+
+  !--------------------------------------------------------------------------
+  ! col_allocateOceanMask
+  !--------------------------------------------------------------------------
+  subroutine col_allocateOceanMask(column, nLev)
+    !
+    ! :Purpose: Allocate ocean mask of the column derived type 
+    !           if the ocean mask is required.
+    !
+    !           Ocean mask is not allocated within col_allocate
+    !           to keep atmospheric application untouched.
+    ! 
+    implicit none
+
+    ! Arguments:
+    type(struct_columnData), intent(inout) :: column
+    integer                , intent(in)    :: nLev   ! number of vertical levels
+
+    if (.not. column%allocated) then
+      call rti_abort('col_allocateOceanMask: column is not allocated.')
+    end if
+
+    call ocm_allocate(column%oceanMask, column%numCol, nLev)
+
+  end subroutine col_allocateOceanMask
+
+  !--------------------------------------------------------------------------
+  ! col_deallocateOceanMask
+  !--------------------------------------------------------------------------
+  subroutine col_deallocateOceanMask(column)
+    !
+    ! :Purpose: Deallocate the ocean mask associated with a
+    !           columnData object.
+    !
+    implicit none
+
+    ! Arguments:
+    type(struct_columnData), intent(inout) :: column
+
+    call ocm_deallocate(column%oceanMask)
+
+  end subroutine col_deallocateOceanMask
+
+  !--------------------------------------------------------------------------
+  ! col_getOceanMask
+  !--------------------------------------------------------------------------
+  subroutine col_getOceanMask(column, oceanMask)
+    !
+    ! :Purpose: Return a pointer to the ocean-mask array stored in a
+    !           column-data object.
+    !
+    !           This routine provides access to the ocean mask while
+    !           preserving the encapsulation of the struct_columnData
+    !           derived type. The returned pointer references the
+    !           internal mask array and therefore does not involve any
+    !           data copy.
+    !
+    implicit none
+
+    ! Arguments
+    type(struct_columnData), target, intent(in) :: column ! Column-data object containing the ocean mask.
+    logical, pointer :: oceanMask(:,:) ! Pointer to the ocean-mask array associated with the column
+                                       ! object. Dimensions are (numCol,nLev), where numCol is the
+                                       ! number of columns and nLev is the number of ocean levels.
+
+    oceanMask => column%oceanMask%maskColumn
+
+  end subroutine col_getOceanMask
 
 end module columnData_mod

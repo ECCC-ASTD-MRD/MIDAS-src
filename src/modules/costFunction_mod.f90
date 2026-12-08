@@ -12,6 +12,7 @@ module costFunction_mod
   use runtimeInfo_mod
   use obserrors_mod
   use codtyp_mod
+  use bufr_mod
 
   implicit none
   save
@@ -76,21 +77,21 @@ contains
     ! Locals:
     integer :: bodyIndex, sensorIndex, headerIndex, bodyIndexBeg, bodyIndexEnd
     integer :: channelNumber, channelNumberIndexInListFound, channelIndex
-    integer :: sensorIndexInList, sensorIndexInListFound
+    integer :: sensorIndexInList, sensorIndexInListFound, bufrCode
     logical :: beSilent
 
     real(8) :: dljoraob, dljoairep, dljosatwind, dljoscat
-    real(8) :: dljosurfc, dljotov, dljoocean, dljoice, dljossh
+    real(8) :: dljosurfc, dljotov, dljoocean, dljoice, dljossh 
     real(8) :: dljoprof, dljogpsro, dljogpsztd, dljochm, pjo_1, dljoaladin, dljohydro, dljoradar
     real(8) :: dljotov_sensors( tvs_nsensors )
     real(8) :: joTovsPerChannelSensor(tvs_maxNumberOfChannels,tvs_nsensors)
     character(len=15) :: lowerCaseName
-
     logical :: printJoTovsPerChannelSensor
 
     real(8), allocatable :: joOceanInstrument(:)
     integer, allocatable :: nobsInstrument(:), nobsInstrumentGlob(:)
     integer :: oceanDatasetIndex, codeType
+    character(len=4) ::variableName
 
     if ( present(beSilent_opt) ) then
       beSilent = beSilent_opt
@@ -226,26 +227,46 @@ contains
 
       end do
     end do
-
+    
     if(oer_getOceanDataParam_int('numberOceanDatasets') > 0) then
       do headerIndex = 1, obs_numheader(lobsSpaceData)
+
         codeType     = obs_headElem_i(lobsSpaceData, OBS_ITY, headerIndex)
         bodyIndexBeg = obs_headElem_i(lobsSpaceData, OBS_RLN, headerIndex)
         bodyIndexEnd = obs_headElem_i(lobsSpaceData, OBS_NLV, headerIndex) + bodyIndexBeg - 1
+
         do bodyIndex = bodyIndexBeg, bodyIndexEnd
-          pjo_1 = obs_bodyElem_r(lobsSpaceData, OBS_JOBS, bodyIndex)
-          dataset_loop: do oceanDatasetIndex = 1, oer_getOceanDataParam_int('numberOceanDatasets')
-            if (codeType == oer_getOceanDataParam_int('codeType', oceanDatasetIndex) .and. codeType /= codtyp_get_codtyp('satob')) then
-              joOceanInstrument(oceanDatasetIndex) = joOceanInstrument(oceanDatasetIndex) + pjo_1
-              nobsInstrument(oceanDatasetIndex) = nobsInstrument(oceanDatasetIndex) + 1
-              exit dataset_loop
-            else
-              if (obs_elem_c(lobsSpaceData, 'STID', headerIndex) == oer_getOceanDataParam_char('sensor', oceanDatasetIndex)) then
-                joOceanInstrument(oceanDatasetIndex) = joOceanInstrument(oceanDatasetIndex) + pjo_1
-                nobsInstrument(oceanDatasetIndex) = nobsInstrument(oceanDatasetIndex) + 1
-                exit dataset_loop
+
+          pjo_1    = obs_bodyElem_r(lobsSpaceData, OBS_JOBS, bodyIndex)
+          bufrCode = obs_bodyElem_i(lobsSpaceData, OBS_VNM , bodyIndex)
+
+          dataset_loop: do oceanDatasetIndex = 1, &
+                                      oer_getOceanDataParam_int('numberOceanDatasets')
+
+            ! Match the observation code type
+            if (codeType /= oer_getOceanDataParam_int('codeType', oceanDatasetIndex)) then
+              cycle dataset_loop
+            end if
+            ! Match the bufr code
+            if (bufrCode /= oer_getOceanDataParam_int('bufrCode', oceanDatasetIndex)) then
+              cycle dataset_loop
+            end if
+
+            ! Satellite and profile datasets are additionally distinguished by sensor.
+            if (codeType == codtyp_get_codtyp('satob')       .or. &
+                codeType == codtyp_get_codtyp('altimetry')  .or. &
+                codeType == codtyp_get_codtyp('oceanprofile')) then
+
+              ! Satellite/profile datasets are additionally distinguished by sensor.
+              if (obs_elem_c(lobsSpaceData, 'STID', headerIndex) /= &
+                  oer_getOceanDataParam_char('sensor', oceanDatasetIndex)) then
+                cycle dataset_loop
               end if
             end if
+
+            joOceanInstrument(oceanDatasetIndex) = joOceanInstrument(oceanDatasetIndex) + pjo_1
+            nobsInstrument(oceanDatasetIndex) = nobsInstrument(oceanDatasetIndex) + 1
+            exit dataset_loop
           end do dataset_loop
         end do
       end do
@@ -338,16 +359,33 @@ contains
       ! print ocean data per instrument
       if(oer_getOceanDataParam_int('numberOceanDatasets') > 0) then
         write(*,*) 'cfn_sumJo: ocean data by data type:'
-        write(*,'(a10, a15, a10, a30, a20, a20)') 'index', ' instrument', ' sensor', ' Jo', ' nobs', ' Jo/nobs'
-        do oceanDatasetIndex = 1, oer_getOceanDataParam_int('numberOceanDatasets')
+        write(*,'(5x,a5,2x,a8,2x,a16,2x,a10,2x,a22,2x,a12,2x,a12)') &
+                'index', 'variable', 'instrument', 'sensor', 'Jo', 'nobs', 'Jo/nobs'
+        do oceanDatasetIndex = 1, oer_getOceanDataParam_int('numberOceanDatasets')  
+          select case(oer_getOceanDataParam_int('bufrCode', oceanDatasetIndex))
+            case(bufr_tprof)
+            variableName = 'TEMP'
+          case(bufr_sst)
+            variableName = 'SST '
+          case(bufr_sprof)
+            variableName = 'PSAL'
+          case(bufr_sla)
+            variableName = 'SLA '
+          case(bufr_adt)
+            variableName = 'ADT '
+          case default
+            variableName = '    '
+          end select
+
           if (nobsInstrumentGlob(oceanDatasetIndex) > 0) then
-            write(*,'(i10, a15, a10, f30.17,i20, f20.5)') oceanDatasetIndex, &
-                                                          '      '//oer_getOceanDataParam_char('instrument', oceanDatasetIndex),&
-                                                          '    '//oer_getOceanDataParam_char('sensor', oceanDatasetIndex), &
-                                                          joOceanInstrument(oceanDatasetIndex), &
-                                                          nobsInstrumentGlob(oceanDatasetIndex),&
-                                                          joOceanInstrument(oceanDatasetIndex) / &
-                                                          real(nobsInstrumentGlob(oceanDatasetIndex))
+            write(*,'(5x,i5,2x,a8,2x,a16,2x,a10,2x,f22.5,2x,i12,2x,f12.5)') &
+                    oceanDatasetIndex, variableName, &
+                    oer_getOceanDataParam_char('instrument', oceanDatasetIndex), &
+                    oer_getOceanDataParam_char('sensor', oceanDatasetIndex), &
+                    joOceanInstrument(oceanDatasetIndex), &
+                    nobsInstrumentGlob(oceanDatasetIndex), &
+                    joOceanInstrument(oceanDatasetIndex) / &
+                    real(nobsInstrumentGlob(oceanDatasetIndex),8)
           end if
         end do
       end if

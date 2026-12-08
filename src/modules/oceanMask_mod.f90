@@ -26,19 +26,27 @@ module oceanMask_mod
   ! Public derived type
   public :: struct_ocm
 
+  ! Module interface
+  interface ocm_allocate
+    module procedure ocm_allocate_hco
+    module procedure ocm_allocate_numCol
+  end interface ocm_allocate
+
   ! Public subroutines and functions
-  public :: ocm_readMaskFromFile, ocm_deallocate
+  public :: ocm_readMaskFromFile, ocm_deallocate, ocm_allocate
   public :: ocm_copyMask, ocm_communicateMask
   public :: ocm_farFromLand
   public :: ocm_copyToInt, ocm_copyFromInt
-  public :: ocm_computeMinGridSpacing
+  public :: ocm_computeMinGridSpacing, ocm_getMaskElem
 
   type struct_ocm
     ! This is the derived type of the ocean mask object
-    integer                   :: nLev
-    logical, pointer          :: mask(:,:,:) => null()
-    logical                   :: maskPresent = .false.
-    type(struct_hco), pointer :: hco         => null()
+    integer                          :: nLev = 0
+    logical, pointer                 :: mask(:,:,:)     => null() ! Horizontal-grid ocean mask (ni, nj, nLev)
+    logical, pointer                 :: maskColumn(:,:) => null() ! Horizontal-grid ocean mask (nLev, numCol)
+    integer                          :: numCol = 0                ! Number of columns
+    logical                          :: maskPresent = .false.
+    type(struct_hco), pointer        :: hco => null()             ! Horizontal grid associated with mask
   end type struct_ocm
 
   contains
@@ -170,9 +178,11 @@ module oceanMask_mod
       else
         ! Special cases for variables that are on a different horizontal grid in LAM (e.g. TG)
         write(*,*)
-        call msg('ocm_readMaskFromFile', 'Mask is on a different horizontal grid')
-        call msg('ocm_readMaskFromFile', 'ni = ' // str(ni_file)//','//str(hco%ni)//&
-                                         ', nj = '// str(nj_file)//','//str(hco%nj))
+        call msg('ocm_readMaskFromFile', &
+                 'Mask is on a different horizontal grid')
+        call msg('ocm_readMaskFromFile', &
+                 'ni = '//str(ni_file)//','//str(hco%ni)//&
+                 ', nj = '// str(nj_file)//','//str(hco%nj))
         call rti_abort('ocm_readMaskFromFile: This is not allowed at the moment')
       end if
 
@@ -349,19 +359,20 @@ module oceanMask_mod
     if (.not.associated(oceanMask%mask)) then
       call ocm_allocate(oceanMask,oceanMask%hco,oceanMask%nLev)
     end if
-    ! We only need to broadcast the first level 'oceanMask%mask(:,:,1)'
-    call mmpi_bcast(oceanMask%mask(:,:,1))
+    ! Broadcast the mask 'oceanMask%mask(:,:,:)'
+    call mmpi_bcast(oceanMask%mask(:,:,:))
 
     write(*,*) 'ocm_communicateMask: finished'
 
   end subroutine ocm_communicateMask
 
   !--------------------------------------------------------------------------
-  ! ocm_allocate
+  ! ocm_allocate_hco
   !--------------------------------------------------------------------------
-  subroutine ocm_allocate(oceanMask,hco,nLev)
+  subroutine ocm_allocate_hco(oceanMask, hco, nLev)
     !
-    ! :Purpose: Allocate the object, if it isn't already.
+    ! :Purpose: Allocate the ocean mask object using a horizontal
+    !           coordinate object (struct_hco).
     !
     implicit none
 
@@ -371,20 +382,43 @@ module oceanMask_mod
     integer,                   intent(in)    :: nLev
 
     if (.not.associated(oceanMask%mask)) then
-      allocate(oceanMask%mask(hco%ni,hco%nj,nLev))
+      allocate(oceanMask%mask(hco%ni, hco%nj, nLev))
       oceanMask%maskPresent = .true.
       oceanMask%hco         => hco
       oceanMask%nLev        = nLev
     end if
 
-  end subroutine ocm_allocate
+  end subroutine ocm_allocate_hco
+  
+  !--------------------------------------------------------------------------
+  ! ocm_allocate_numCol
+  !--------------------------------------------------------------------------
+  subroutine ocm_allocate_numCol(oceanMask, numCol, nLev)
+    !
+    ! :Purpose: Allocate the ocean mask object using number of columns.
+    !
+    implicit none
+
+    ! Arguments:
+    type(struct_ocm), intent(inout) :: oceanMask
+    integer         , intent(in)    :: numCol
+    integer         , intent(in)    :: nLev
+
+    if (.not.associated(oceanMask%maskColumn)) then
+      allocate(oceanMask%maskColumn(nLev, numCol))
+      oceanMask%maskPresent = .true.
+      oceanMask%numCol      = numCol
+      oceanMask%nLev        = nLev
+    end if
+
+  end subroutine ocm_allocate_numCol
 
   !--------------------------------------------------------------------------
   ! ocm_deallocate
   !--------------------------------------------------------------------------
   subroutine ocm_deallocate(oceanMask)
     !
-    ! :Purpose: Deallocate object.
+    ! :Purpose: Deallocate the ocean mask object.
     !
     implicit none
 
@@ -395,9 +429,16 @@ module oceanMask_mod
       deallocate(oceanMask%mask)
       nullify(oceanMask%mask)
       nullify(oceanMask%hco)
-      oceanMask%maskPresent = .false.
-      oceanMask%nLev        = 0
     end if
+
+    if (associated(oceanMask%maskColumn)) then
+      deallocate(oceanMask%maskColumn)
+      nullify(oceanMask%maskColumn)
+    end if
+
+    oceanMask%maskPresent = .false.
+    oceanMask%numCol      = 0
+    oceanMask%nLev        = 0
 
   end subroutine ocm_deallocate
 
@@ -531,5 +572,43 @@ module oceanMask_mod
     end if
 
   end subroutine ocm_computeMinGridSpacing
+
+  !--------------------------------------------------------------------------
+  ! ocm_getMaskElem
+  !--------------------------------------------------------------------------
+  function ocm_getMaskElem(oceanMask, levelIndex, columnIndex) result(maskValue)
+    !
+    ! :Purpose: Return the value of the ocean mask for a given vertical level
+    !           and column/header index.
+    !
+    !           The ocean mask indicates whether the interpolated model
+    !           value at a given column and level is valid for ocean
+    !           observation processing. A value of .true. means that all
+    !           grid points contributing to the horizontal interpolation
+    !           stencil are ocean points, whereas .false. indicates that
+    !           at least one stencil point is outside the ocean domain.
+    !
+
+    implicit none
+
+    ! Arguments:
+    type(struct_ocm), intent(in) :: oceanMask
+    integer         , intent(in) :: levelIndex
+    integer         , intent(in) :: columnIndex
+
+    ! Result:
+    logical :: maskValue
+
+    ! Default value when no mask is available
+    maskValue = .true.
+
+    if (.not. oceanMask%maskPresent) return
+    if (.not. associated(oceanMask%maskColumn)) return
+    if (columnIndex < 1 .or. columnIndex > size(oceanMask%maskColumn, 2)) return
+    if (levelIndex < 1 .or. levelIndex > size(oceanMask%maskColumn, 1)) return
+
+    maskValue = oceanMask%maskColumn(columnIndex, levelIndex)
+
+  end function ocm_getMaskElem
 
 end module oceanMask_mod

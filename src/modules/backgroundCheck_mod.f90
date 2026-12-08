@@ -19,6 +19,7 @@ module backgroundCheck_mod
   use codtyp_mod
   use obsFlags_mod
   use obsOperators_mod
+  use message_mod
 
   implicit none
   private
@@ -54,13 +55,13 @@ module backgroundCheck_mod
     integer                     :: familyIndex
     integer                     :: ier
     logical                     :: noObsToProcess
-    character(len=*), parameter :: myName = 'bgck_bgcheck_conv'
 
     ! namelist variables
     logical                     :: new_bgck_sw ! choose to use the 'new' background check for SW obs
-    namelist /NAMBGCKCONV/ new_bgck_sw, uvCritDropSonde, swCritDropSonde, psCritDropSonde
+    namelist /NAMBGCKCONV/ new_bgck_sw, uvCritDropSonde, swCritDropSonde, &
+                           psCritDropSonde
 
-    write(*,*) myName//' begin conventional data background check'
+    call msg('bgck_bgcheck_conv', ' begin conventional data background check')
 
     !- Check if any observations are present for conventional background check
     noObsToProcess = .true.
@@ -70,7 +71,7 @@ module backgroundCheck_mod
       end if
     end do
     if (noObsToProcess) then
-      write(*,*) myName//': No observations to process'
+      call msg('bgck_bgcheck_conv', 'No observations to process')
       return
     end if
 
@@ -89,14 +90,18 @@ module backgroundCheck_mod
     psCritDropSonde(3) = 25.D0
 
     call rti_tmg_start(181,'low-level--readNML')
-    read( utl_flnml, nml = NAMBGCKCONV, IOSTAT = ier )
-    if ( ier /= 0 ) write(*,*) myName//': no valid namelist NAMBGCKCONV found, default values will be taken:'
-    write(*,*) myName//': new_bgck_sw = ',new_bgck_sw
+    read(utl_flnml, nml = NAMBGCKCONV, IOSTAT = ier)
+    if (ier /= 0) then
+      call msg('bgck_bgcheck_conv', &
+               'no valid namelist NAMBGCKCONV found, '// &
+               'default values will be taken:')
+    end if
+    call msg('bgck_bgcheck_conv', 'new_bgck_sw = '//str(new_bgck_sw))
     call rti_tmg_stop(181)
 
     ! Set the Jacobean arrays needed for GPS-RO background check
     call oop_calcGPSROJacobian(columnTrlOnAnlIncLev, obsSpaceData, &
-                               initializeLinearization_opt=.true.)
+                               initializeLinearization_opt = .true.)
 
     !- Obtain or calc OmP-error std dev when requested and possible.
     !  Otherwise calc HBHT contribution (sigma_B in observation space)
@@ -111,11 +116,14 @@ module backgroundCheck_mod
       end if
     end do
 
-    if (obs_famExist(obsSpaceData,'RO')) call bgck_gpsro(columnTrlOnTrlLev, obsSpaceData)
+    if (obs_famExist(obsSpaceData,'RO')) then
+      call bgck_gpsro(columnTrlOnTrlLev, obsSpaceData)
+    end if
 
     ! Conduct obs-space post-processing diagnostic tasks
     ! (some diagnostic computations controlled by NAMOSD namelist in flnml)
-    call osd_ObsSpaceDiag(obsSpaceData, columnTrlOnAnlIncLev, hco_anl, analysisMode_opt=.false.)
+    call osd_ObsSpaceDiag(obsSpaceData, columnTrlOnAnlIncLev, hco_anl, &
+                          analysisMode_opt=.false.)
 
     call rti_tmg_stop(117)
 

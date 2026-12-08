@@ -30,15 +30,17 @@ module stateToColumn_mod
   use calcHeightAndPressure_mod
   use humidityLimits_mod
   use obsFlags_mod
+  use oceanMask_mod
 
   implicit none
   save
   private
 
-  ! Public routines
+  ! Public routines and functions
   public :: s2c_tl, s2c_ad, s2c_nl
   public :: s2c_bgcheck_bilin, s2c_getFootprintRadius, s2c_getWeightsAndGridPointIndexes
   public :: s2c_deallocInterpInfo
+  public :: s2c_getHco
 
   ! private module variables and derived types
 
@@ -48,12 +50,14 @@ module stateToColumn_mod
     real(4), allocatable :: r4(:,:)
     real(8), allocatable :: r8(:,:)
     real(8), allocatable :: GZsfc(:)
+    type(struct_ocm)     :: oceanMask
   end type real48_2d
   type real48_3d
     integer              :: dataKind = 0
     real(4), allocatable :: r4(:,:,:)
     real(8), allocatable :: r8(:,:,:)
     real(8), allocatable :: GZsfc(:)
+    type(struct_ocm) :: oceanMask
   end type real48_3d
 
   ! Secondary derived type for using the "2DFIELDS" MPI strategy
@@ -319,8 +323,8 @@ contains
     numHeader = obs_numHeader(obsSpaceData)
 
     call oti_setup(intInfo%oti, obsSpaceData, numStep,  &
-                   1, numHeader, &
-                   interpType_opt=timeInterpType, flagObsOutside_opt=.true.)
+                   1, numHeader, interpType_opt = timeInterpType, &
+                   flagObsOutside_opt = .true.)
 
     ! copy the horizontal grid object
     intInfo%hco => stateVector%hco
@@ -334,8 +338,8 @@ contains
                      stateVector%hco)  ! IN
     end if
 
-    if ( stateVector%hco%grtyp == 'G' .or. &
-        (stateVector%hco%grtyp == 'Z' .and. stateVector%hco%global) ) then
+    if (stateVector%hco%grtyp == 'G' .or. &
+        (stateVector%hco%grtyp == 'Z' .and. stateVector%hco%global)) then
       intInfo%periodic = .true.
     else
       intInfo%periodic = .false.
@@ -454,7 +458,7 @@ contains
       headIndexSend(headerCount(procIndex),procIndex) = intInfo%myInterpObsHeaderIndex(myHeaderIndex)
 
       do varLevIndex = 1, numVarLev
-        do depotIndex = intInfo%depotIndexBeg(varLevIndex,myHeaderIndex),  &
+        do depotIndex = intInfo%depotIndexBeg(varLevIndex,myHeaderIndex), &
                         intInfo%depotIndexEnd(varLevIndex,myHeaderIndex)
 
           if (intInfo%interpWeightDepot(depotIndex) > 0.0d0) then
@@ -483,18 +487,24 @@ contains
 
           numWrites = numWrites + 1
           if (numWrites < maxNumWrites) then
-            write(*,*) 'rejectZeroWeightObs (s2c): Rejecting OBS with zero weight, index ', headerIndex
+            call msg('rejectZeroWeightObs (s2c)', &
+                     'Rejecting OBS with zero weight, index '//str(headerIndex))
           else if (numWrites == maxNumWrites) then
-            write(*,*) 'rejectZeroWeightObs (s2c): More rejects, but reached maximum number of writes to the listing.'
+            call msg('rejectZeroWeightObs (s2c)', &
+                     'More rejects, but reached maximum number '// &
+                     'of writes to the listing.')
           end if
 
           bodyIndexBeg = obs_headElem_i(obsSpaceData, OBS_RLN, headerIndex)
-          bodyIndexEnd = obs_headElem_i(obsSpaceData, OBS_NLV, headerIndex) + bodyIndexBeg -1
+          bodyIndexEnd = obs_headElem_i(obsSpaceData, OBS_NLV, headerIndex) + &
+                         bodyIndexBeg - 1
           do bodyIndex = bodyIndexBeg, bodyIndexEnd
-            call obs_bodySet_i(obsSpaceData, OBS_ASS, bodyIndex, obs_notAssimilated)
+            call obs_bodySet_i(obsSpaceData, OBS_ASS, bodyIndex, &
+                               obs_notAssimilated)
           end do
           call obs_headSet_i(obsSpaceData, OBS_ST1, headerIndex,  &
-               ibset( obs_headElem_i(obsSpaceData, OBS_ST1, headerIndex), 05))
+                             ibset(obs_headElem_i(obsSpaceData, &
+                                                  OBS_ST1, headerIndex), 05))
         end if
 
       end do
@@ -533,14 +543,16 @@ contains
     ! Go through all grid points in the depot
     do myHeaderIndex = 1, intInfo%myInterpNumHeader
       do varLevIndex = 1, numVarLev
-        depotLoop: do depotIndex = intInfo%depotIndexBeg(varLevIndex,myHeaderIndex),  &
-                                   intInfo%depotIndexEnd(varLevIndex,myHeaderIndex)
+        depotLoop: do depotIndex = intInfo%depotIndexBeg(varLevIndex, myHeaderIndex), &
+                                   intInfo%depotIndexEnd(varLevIndex, myHeaderIndex)
 
           ! Identify if this grid point in the depot is outside the tile interior
           latIndex = intInfo%latIndexDepot(depotIndex)
           lonIndex = intInfo%lonIndexDepot(depotIndex)
-          if (latIndex < stateVector%myLatBeg .or. latIndex > stateVector%myLatEnd .or. &
-              lonIndex < stateVector%myLonBeg .or. lonIndex > stateVector%myLonEnd) then
+          if (latIndex < stateVector%myLatBeg .or. &
+              latIndex > stateVector%myLatEnd .or. &
+              lonIndex < stateVector%myLonBeg .or. &
+              lonIndex > stateVector%myLonEnd) then
 
             ! Grid is outside, now find haloIndex value for this lat/lonIndex
             haloLoop: do haloIndex = 1, intInfo%myHaloSize
@@ -595,14 +607,16 @@ contains
     haloIndex = 0
     do myHeaderIndex = 1, intInfo%myInterpNumHeader
       do varLevIndex = 1, numVarLev
-        depotLoop0: do depotIndex = intInfo%depotIndexBeg(varLevIndex,myHeaderIndex),  &
-                                    intInfo%depotIndexEnd(varLevIndex,myHeaderIndex)
+        depotLoop0: do depotIndex = intInfo%depotIndexBeg(varLevIndex, myHeaderIndex), &
+                                    intInfo%depotIndexEnd(varLevIndex, myHeaderIndex)
 
           ! Identify if this grid point is outside the tile interior
           latIndex = intInfo%latIndexDepot(depotIndex)
           lonIndex = intInfo%lonIndexDepot(depotIndex)
-          if (latIndex < stateVector%myLatBeg .or. latIndex > stateVector%myLatEnd .or. &
-              lonIndex < stateVector%myLonBeg .or. lonIndex > stateVector%myLonEnd) then
+          if (latIndex < stateVector%myLatBeg .or. &
+              latIndex > stateVector%myLatEnd .or. &
+              lonIndex < stateVector%myLonBeg .or. &
+              lonIndex > stateVector%myLonEnd) then
 
             ! Check if this location is already recorded as part of the halo
             if (haloIndex > 0) then
@@ -618,7 +632,8 @@ contains
 
             ! Lat-lon of halo grid point
             if (haloIndex > size(intInfo%myHaloLatIndex)) then
-              call rti_abort('getMyHalo (s2c): temporary allocation size for halo not big enough')
+              call rti_abort('getMyHalo (s2c): '// &
+                             'temporary allocation size for halo not big enough')
             end if
             intInfo%myHaloLatIndex(haloIndex) = intInfo%latIndexDepot(depotIndex)
             intInfo%myHaloLonIndex(haloIndex) = intInfo%lonIndexDepot(depotIndex)
@@ -628,7 +643,7 @@ contains
       end do
     end do
     intInfo%myHaloSize = haloIndex
-    write(*,*) 'getMyHalo (s2c): myHaloSize    = ', intInfo%myHaloSize
+    call msg('getMyHalo (s2c)', 'myHaloSize: '//str(intInfo%myHaloSize))
 
     ! Deallocate temporarily allocated arrays
     deallocate(intInfo%myHaloLatIndex)
@@ -644,14 +659,16 @@ contains
     haloIndex = 0
     do myHeaderIndex = 1, intInfo%myInterpNumHeader
       do varLevIndex = 1, numVarLev
-        depotLoop1: do depotIndex = intInfo%depotIndexBeg(varLevIndex,myHeaderIndex),  &
-                                    intInfo%depotIndexEnd(varLevIndex,myHeaderIndex)
+        depotLoop1: do depotIndex = intInfo%depotIndexBeg(varLevIndex, myHeaderIndex), &
+                                    intInfo%depotIndexEnd(varLevIndex, myHeaderIndex)
 
           ! Identify if this grid point is outside the tile interior
           latIndex = intInfo%latIndexDepot(depotIndex)
           lonIndex = intInfo%lonIndexDepot(depotIndex)
-          if (latIndex < stateVector%myLatBeg .or. latIndex > stateVector%myLatEnd .or. &
-              lonIndex < stateVector%myLonBeg .or. lonIndex > stateVector%myLonEnd) then
+          if (latIndex < stateVector%myLatBeg .or. &
+              latIndex > stateVector%myLatEnd .or. &
+              lonIndex < stateVector%myLonBeg .or. &
+              lonIndex > stateVector%myLonEnd) then
 
             ! Check if this location is already recorded as part of the halo
             if (haloIndex > 0) then
@@ -674,9 +691,11 @@ contains
             intInfo%myHaloLonIndex(haloIndex) = intInfo%lonIndexDepot(depotIndex)
 
             ! Adjust lonIndex used to determine source tile in special cases with periodic domain
-            if (intInfo%periodic .and. intInfo%myHaloLonIndex(haloIndex) > stateVector%ni) then
+            if (intInfo%periodic .and. &
+                intInfo%myHaloLonIndex(haloIndex) > stateVector%ni) then
               lonIndex = 1
-            else if (intInfo%periodic .and. intInfo%myHaloLonIndex(haloIndex) < 1) then
+            else if (intInfo%periodic .and. &
+                     intInfo%myHaloLonIndex(haloIndex) < 1) then
               lonIndex = stateVector%ni
             else
               lonIndex = intInfo%myHaloLonIndex(haloIndex)
@@ -715,7 +734,7 @@ contains
 
     ! Maximum size of MPI message for halo
     call mmpi_allReduce(maxval(myHaloSizeMpi), mpiMsgSize, mmpi_max)
-    write(*,*) 'getMyHalo (s2c): mpiMsgSize      = ', mpiMsgSize
+    call msg('getMyHalo (s2c)', 'mpiMsgSize: '//str(mpiMsgSize))
 
     allocate(latVecSend(mpiMsgSize,mmpi_nprocs))
     allocate(lonVecSend(mpiMsgSize,mmpi_nprocs))
@@ -794,15 +813,20 @@ contains
 
     ! create kdtree to use in footprint operator, if any footprint radius > 0.
     if ( any(intInfo%myInterpObsFootprint_r4(:,:) > 0.0) ) then
-      write(*,*) 'getMyInterpWeights (s2c): footPrint operator is used for inputStateVectorType=', &
-                 intInfo%inputStateVectorType
+      call msg('getMyInterpWeights (s2c)', &
+               'footPrint operator is used for inputStateVectorType='// &
+               str(intInfo%inputStateVectorType))
 
-      if ( (intInfo%inputStateVectorType == 'nl' .and. .not. associated(tree_nl))   .or. &
-           (intInfo%inputStateVectorType == 'tl' .and. .not. associated(tree_tlad)) .or. &
-           (intInfo%inputStateVectorType == 'ad' .and. .not. associated(tree_tlad)) ) then
+      if ((intInfo%inputStateVectorType == 'nl' .and. &
+          .not. associated(tree_nl))            .or.  &
+          (intInfo%inputStateVectorType == 'tl' .and. &
+          .not. associated(tree_tlad)) .or. &
+          (intInfo%inputStateVectorType == 'ad' .and. &
+          .not. associated(tree_tlad)) ) then
 
-        write(*,*) 'getMyInterpWeights (s2c): start creating kdtree for inputStateVectorType=', &
-                   intInfo%inputStateVectorType
+        call msg('getMyInterpWeights (s2c)', &
+                 'start creating kdtree for inputStateVectorType: '// &
+                 str(intInfo%inputStateVectorType))
         call msg_memUsage('getMyInterpWeights')
 
         allocate(positionArray(3,statevector%hco%ni*statevector%hco%nj))
@@ -830,8 +854,9 @@ contains
 
         deallocate(positionArray)
 
-        write(*,*) 'getMyInterpWeights (s2c): done creating kdtree for inputStateVectorType = ', &
-                   intInfo%inputStateVectorType
+        call msg('getMyInterpWeights (s2c)', &
+                 'done creating kdtree for inputStateVectorType: '// &
+                 str(intInfo%inputStateVectorType))
         call msg_memUsage('getMyInterpWeights')
 
       end if
@@ -849,8 +874,9 @@ contains
         ! Set the starting index for this myHeaderIndex
         intInfo%depotIndexBeg(varLevIndex,myHeaderIndex) = depotSize + 1
 
-        footprintRadius_r4 = intInfo%myInterpObsFootprint_r4(varLevIndex,myHeaderIndex)
-        if ( footprintRadius_r4 > 0.0 ) then
+        footprintRadius_r4 = intInfo%myInterpObsFootprint_r4(varLevIndex, &
+                                                             myHeaderIndex)
+        if (footprintRadius_r4 > 0.0) then
 
           call getMyInterpWeightsFootprint(footPrintRadius_r4, myHeaderIndex, &
                                            varLevIndex, numGridpt)
@@ -863,14 +889,18 @@ contains
 
           call getMyInterpWeightsLake(myHeaderIndex, varLevIndex, numGridpt)
 
-        else if ( utl_isEqual(footprintRadius_r4, nearestNeighbourFootprint) ) then
+        else if (utl_isEqual(footprintRadius_r4, &
+                             nearestNeighbourFootprint)) then
 
-          call getMyInterpWeightsNearestNeighbor(myHeaderIndex, varLevIndex, numGridpt)
+          call getMyInterpWeightsNearestNeighbor(myHeaderIndex, &
+                                                 varLevIndex, numGridpt)
 
         else
 
-          write(*,*) 'footPrintRadius_r4 = ', footPrintRadius_r4
-          call rti_abort('getMyInterpWeights (s2c): this type of interpolation not implemented')
+          call msg('getMyInterpWeights (s2c)', &
+                   'footPrintRadius_r4: '// str(footPrintRadius_r4))
+          call rti_abort('getMyInterpWeights (s2c): '// &
+                         'this type of interpolation not implemented')
 
         end if
         depotSize = depotSize + numGridpt
@@ -880,8 +910,9 @@ contains
       end do
 
     end do
-    write(*,*) 'getMyInterpWeights (s2c): myInterpNumHeader, depotSize = ',  &
-                                  intInfo%myInterpNumHeader, depotSize
+    call msg('getMyInterpWeights (s2c)', & 
+             'myInterpNumHeader, depotSize: '//  &
+             str(intInfo%myInterpNumHeader)//', '//str(depotSize))
 
     ! Allocate the depot variables
     allocate(intInfo%latIndexDepot(depotSize))
@@ -893,28 +924,33 @@ contains
 
       do varLevIndex = 1, numVarLev
 
-        footprintRadius_r4 = intInfo%myInterpObsFootprint_r4(varLevIndex,myHeaderIndex)
-        if ( footprintRadius_r4 > 0.0 ) then
+        footprintRadius_r4 = intInfo%myInterpObsFootprint_r4(varLevIndex, &
+                                                             myHeaderIndex)
+        if (footprintRadius_r4 > 0.0) then
 
           call getMyInterpWeightsFootprint(footPrintRadius_r4, myHeaderIndex, &
                                            varLevIndex, numGridpt)
 
-        else if ( utl_isEqual(footprintRadius_r4, bilinearFootprint) ) then
+        else if (utl_isEqual(footprintRadius_r4, bilinearFootprint)) then
 
           call getMyInterpWeightsBilinear(myHeaderIndex, varLevIndex, numGridpt)
 
-        else if ( utl_isEqual(footprintRadius_r4, lakeFootprint) ) then
+        else if (utl_isEqual(footprintRadius_r4, lakeFootprint)) then
 
           call getMyInterpWeightsLake(myHeaderIndex, varLevIndex, numGridpt)
 
-        else if ( utl_isEqual(footprintRadius_r4, nearestNeighbourFootprint) ) then
+        else if (utl_isEqual(footprintRadius_r4, &
+                             nearestNeighbourFootprint)) then
 
-          call getMyInterpWeightsNearestNeighbor(myHeaderIndex, varLevIndex, numGridpt)
+          call getMyInterpWeightsNearestNeighbor(myHeaderIndex, &
+                                                 varLevIndex, numGridpt)
 
         else
 
-          write(*,*) 'footPrintRadius_r4 = ', footPrintRadius_r4
-          call rti_abort('getMyInterpWeights (s2c): this type of interpolation not implemented')
+          call msg('getMyInterpWeights (s2c)', &
+                   'footPrintRadius_r4: '// str(footPrintRadius_r4))
+          call rti_abort('getMyInterpWeights (s2c): '// &
+                         'this type of interpolation not implemented')
 
         end if
 
@@ -938,12 +974,16 @@ contains
       integer, intent(out) :: numGridpt     ! return total number of grid points
 
       ! Locals:
-      integer, parameter :: leftIndex = 1, rightIndex = 2, bottomIndex = 1, topIndex = 2
+      integer, parameter :: leftIndex = 1
+      integer, parameter :: rightIndex = 2
+      integer, parameter :: bottomIndex = 1
+      integer, parameter :: topIndex = 2
       integer :: niP1, lonIndex, latIndex, lonIndexP1, lonIndexP1ForMask, iPoint
       integer :: latIndexVec(4), lonIndexVec(4)
       real(4) :: xpos_r4, ypos_r4
       real(8) :: WeightVec(4), dldx, dldy, weightsSum
       logical :: mask(2,2)
+      integer :: maskLev ! vertical level number of the ocean mask
 
       xpos_r4 = intInfo%myInterpObsXpos_r4(varLevIndex,myHeaderIndex)
       ypos_r4 = intInfo%myInterpObsYpos_r4(varLevIndex,myHeaderIndex)
@@ -988,28 +1028,47 @@ contains
       if ( stateVector%hco%grtyp == 'U' ) then
         if ( ypos_r4 > real(stateVector%nj/2) .and.  &
              ypos_r4 < real((stateVector%nj/2)+1) ) then
-          write(*,*) 'getMyInterpWeightsBilinear (s2c): WARNING, obs position between Yin and Yang!'
-          write(*,*) '   xpos, ypos = ', xpos_r4, ypos_r4
+          call msg('getMyInterpWeightsBilinear (s2c)', &
+                   'WARNING, obs position between Yin and Yang! '// &  
+                   'xpos = '//str(xpos_r4)//', '// & 
+                   'ypos = '//str(ypos_r4))
         end if
       end if
 
-      if ( stateVector%oceanMask%maskPresent ) then
-        ! abort if 3D mask is present, since we may not handle this situation correctly
-        if ( stateVector%oceanMask%nLev > 1 ) then
-          call rti_abort('getMyInterpWeightsBilinear (s2c): 3D mask present - this case not properly handled')
+      if (stateVector%oceanMask%maskPresent) then
+
+        if (varLevIndex == 0) then
+          maskLev = 1
+        else
+          maskLev = gsv_getLevFromVarLev(stateVector, varLevIndex)
         end if
+        
+        if (maskLev < 1 .or. maskLev > stateVector%oceanMask%nLev) then
+          call rti_abort('s2c_setupBilinearInterp: '// &
+                         'invalid ocean mask level: '//str(maskLev))
+        end if
+
         ! Handle periodicity in longitude for ocean mask value
         if (lonIndexP1 == stateVector%ni + 1) then
           lonIndexP1ForMask = 1
         else
           lonIndexP1ForMask = lonIndexP1
         end if
-        mask(leftIndex ,bottomIndex) = stateVector%oceanMask%mask(lonIndex         ,latIndex    ,1)
-        mask(rightIndex,bottomIndex) = stateVector%oceanMask%mask(lonIndexP1ForMask,latIndex    ,1)
-        mask(leftIndex ,topIndex   ) = stateVector%oceanMask%mask(lonIndex         ,latIndex + 1,1)
-        mask(rightIndex,topIndex   ) = stateVector%oceanMask%mask(lonIndexP1ForMask,latIndex + 1,1)
+
+        ! extract the ocean mask
+        mask(leftIndex ,bottomIndex) = &
+          stateVector%oceanMask%mask(lonIndex         , latIndex    , maskLev)
+        mask(rightIndex,bottomIndex) = &
+          stateVector%oceanMask%mask(lonIndexP1ForMask, latIndex    , maskLev)
+        mask(leftIndex ,topIndex   ) = &
+          stateVector%oceanMask%mask(lonIndex         , latIndex + 1, maskLev)
+        mask(rightIndex,topIndex   ) = &
+          stateVector%oceanMask%mask(lonIndexP1ForMask, latIndex + 1, maskLev)
+
       else
+
         mask(:,:) = .true.
+
       end if
 
       WeightVec(:) = 0
@@ -1019,44 +1078,45 @@ contains
       dldx = real(xpos_r4,8) - real(lonIndex,8)
       dldy = real(ypos_r4,8) - real(latIndex,8)
       if (NNInterpForCloudVars) then
-        call rti_abort('getMyInterpWeightsBilinear (s2c): NNInterpForCloudVars true is not supported')
+        call rti_abort('getMyInterpWeightsBilinear (s2c): '// &
+                       'NNInterpForCloudVars true is not supported')
       end if
 
-      if ( mask(leftIndex ,bottomIndex) ) then
+      if (mask(leftIndex , bottomIndex)) then
         numGridpt = numGridpt + 1
         latIndexVec(numGridpt) = latIndex
         lonIndexVec(numGridpt) = lonIndex
-        WeightVec(numGridpt) = (1.d0-dldx) * (1.d0-dldy)
+        WeightVec(numGridpt) = (1.d0 - dldx) * (1.d0 - dldy)
       end if
 
-      if ( mask(rightIndex,bottomIndex) ) then
+      if (mask(rightIndex, bottomIndex)) then
         numGridpt = numGridpt + 1
         latIndexVec(numGridpt) = latIndex
         lonIndexVec(numGridpt) = lonIndexP1
-        WeightVec(numGridpt) =       dldx  * (1.d0-dldy)
+        WeightVec(numGridpt) =         dldx  * (1.d0 - dldy)
       end if
 
-      if ( mask(leftIndex ,topIndex   ) ) then
+      if (mask(leftIndex , topIndex   )) then
         numGridpt = numGridpt + 1
         latIndexVec(numGridpt) = latIndex + 1
         lonIndexVec(numGridpt) = lonIndex
-        WeightVec(numGridpt) = (1.d0-dldx) *       dldy
+        WeightVec(numGridpt) = (1.d0 - dldx) *         dldy
       end if
 
-      if ( mask(rightIndex,topIndex   ) ) then
+      if (mask(rightIndex, topIndex   )) then
         numGridpt = numGridpt + 1
         latIndexVec(numGridpt) = latIndex + 1
         lonIndexVec(numGridpt) = lonIndexP1
-        WeightVec(numGridpt) =       dldx  *       dldy
+        WeightVec(numGridpt) =         dldx  *         dldy
       end if
 
       weightsSum = sum(WeightVec(1:numGridpt))
-      if ( weightsSum > 0.d0 ) then
+      if (weightsSum > 0.d0) then
         WeightVec(1:numGridpt) = WeightVec(1:numGridpt) / weightsSum
       end if
 
       ! If the depot is allocated, then we fill in the values
-      if ( allocated(intInfo%interpWeightDepot) ) then
+      if (allocated(intInfo%interpWeightDepot)) then
 
         depotIndex = intInfo%depotIndexBeg(varLevIndex,myHeaderIndex)
 
@@ -1077,7 +1137,8 @@ contains
     !--------------------------------------------------------------------------
     ! getMyInterpWeightsFootprint (contained in getMyInterpWeights)
     !--------------------------------------------------------------------------
-    subroutine getMyInterpWeightsFootprint(fpr, myHeaderIndex, varLevIndex, numGridpt)
+    subroutine getMyInterpWeightsFootprint(fpr, myHeaderIndex, varLevIndex, &
+                                           numGridpt)
       !
       !:Purpose: To determine the grid points and their associated weights
       !          for the footprint horizontal interpolation.
@@ -1092,10 +1153,11 @@ contains
 
       ! Locals:
       integer :: depotIndex, latIndexCentre, lonIndexCentre
-      integer :: subGridIndex, numLocalGridptsFoundSearch
+      integer :: subGridIndex, numLocalGridptsFoundSearch, maskLev
       integer :: ipoint, gridptCount
       integer :: lonIndex, latIndex, resultsIndex, gridIndex
-      integer :: lonIndexVec(maxNumLocalGridptsSearch), latIndexVec(maxNumLocalGridptsSearch)
+      integer :: lonIndexVec(maxNumLocalGridptsSearch)
+      integer :: latIndexVec(maxNumLocalGridptsSearch)
       real(8) :: lonObs, latObs
       real(4) :: xpos_r4, ypos_r4
       type(kdtree2_result)   :: searchResults(maxNumLocalGridptsSearch)
@@ -1115,21 +1177,34 @@ contains
       lonIndexCentre = nint(xpos_r4)
       latIndexCentre = nint(ypos_r4)
 
-      if ( subGridIndex == 3 ) then
-        call rti_abort('getMyInterpWeightsFootprint: two subGrids involved is not supported')
+      if (subGridIndex == 3) then
+        call rti_abort('getMyInterpWeightsFootprint: '// &
+                       'two subGrids involved is not supported')
       end if
 
       ! Return if observation is not on the grid, or masked.
-      if ( lonIndexCentre < 1 .or. lonIndexCentre > statevector%hco%ni .or.  &
-           latIndexCentre < 1 .or. latIndexCentre > statevector%hco%nj ) return
+      if (lonIndexCentre < 1                  .or. &
+          lonIndexCentre > statevector%hco%ni .or. &
+          latIndexCentre < 1                  .or. &
+          latIndexCentre > statevector%hco%nj) then
+        return
+      end if
 
-      if ( stateVector%oceanMask%maskPresent ) then
-        ! abort if 3D mask is present, since we may not handle this situation correctly
-        if ( stateVector%oceanMask%nLev > 1 ) then
-          call rti_abort('getMyInterpWeightsFootprint: 3D mask present - this case not properly handled')
+      if (stateVector%oceanMask%maskPresent) then
+        if (varLevIndex == 0) then
+          maskLev = 1
+        else
+          maskLev = gsv_getLevFromVarLev(stateVector, varLevIndex)
+        end if
+        if (maskLev < 1 .or. maskLev > stateVector%oceanMask%nLev) then
+          call rti_abort('getMyInterpWeightsFootprint: '// &
+                         'invalid ocean mask level: '//str(maskLev))
         end if
 
-        if ( .not. stateVector%oceanMask%mask(lonIndexCentre,latIndexCentre,1) ) return
+        if (.not. stateVector%oceanMask%mask(lonIndexCentre, &
+                                             latIndexCentre, maskLev)) then
+          return
+        end if
       end if
 
       ! do the search
@@ -1140,27 +1215,33 @@ contains
         if ( associated(tree_nl) ) then
           tree => tree_nl
         else
-          call rti_abort('getMyInterpWeightsFootprint: tree_nl is not allocated!')
+          call rti_abort('getMyInterpWeightsFootprint: '// &
+                         'tree_nl is not allocated!')
         end if
-      else if ( intInfo%inputStateVectorType == 'tl' .or. &
-           intInfo%inputStateVectorType == 'ad' ) then
-        if ( associated(tree_tlad) ) then
+      else if (intInfo%inputStateVectorType == 'tl' .or. &
+               intInfo%inputStateVectorType == 'ad' ) then
+        if (associated(tree_tlad)) then
           tree => tree_tlad
         else
-          call rti_abort('getMyInterpWeightsFootprint: tree_tlad is not allocated!')
+          call rti_abort('getMyInterpWeightsFootprint: '// &
+                         'tree_tlad is not allocated!')
         end if
       end if
-      call kdtree2_r_nearest(tp=tree, qv=refPosition, r2=maxRadiusSquared, &
-                             nfound=numLocalGridptsFoundSearch, &
-                             nalloc=maxNumLocalGridptsSearch, &
-                             results=searchResults)
+      call kdtree2_r_nearest(tp=tree, qv = refPosition, r2 = maxRadiusSquared, &
+                             nfound = numLocalGridptsFoundSearch, &
+                             nalloc = maxNumLocalGridptsSearch, &
+                             results = searchResults)
 
       if (numLocalGridptsFoundSearch > maxNumLocalGridptsSearch ) then
-        call rti_abort('getMyInterpWeightsFootprint: the parameter maxNumLocalGridptsSearch must be increased')
-      else if ( numLocalGridptsFoundSearch < minNumLocalGridptsSearch .and. useFootprintForTovs ) then
-        write(*,*) 'getMyInterpWeightsFootprint: Warning! For TOVS headerIndex=', myHeaderIndex, &
-                   ' number of grid points found within footprint radius=', fpr, ' is less than ', &
-                   minNumLocalGridptsSearch
+        call rti_abort('getMyInterpWeightsFootprint: '// &
+                       'the parameter maxNumLocalGridptsSearch '// &
+                       'must be increased')
+      else if (numLocalGridptsFoundSearch < minNumLocalGridptsSearch .and. &
+               useFootprintForTovs) then
+        call msg('getMyInterpWeightsFootprint', &
+                 'Warning! For TOVS headerIndex: '//str(myHeaderIndex)//', '// &
+                 'number of grid points found within footprint radius: '// &
+                 str(fpr)//' is less than '//str(minNumLocalGridptsSearch))
       end if
 
       ! ensure at least the nearest neighbor is included in lonIndexVec/latIndexVec
@@ -1173,24 +1254,31 @@ contains
       gridLoop1: do resultsIndex = 1, numLocalGridptsFoundSearch
 
         gridIndex = searchResults(resultsIndex)%idx
-        if ( gridIndex < 1 .or. gridIndex > statevector%hco%ni * statevector%hco%nj ) then
-          write(*,*) 'getMyInterpWeightsFootprint: gridIndex=', gridIndex
-          call rti_abort('getMyInterpWeightsFootprint: gridIndex out of bound.')
+        if (gridIndex < 1 .or. &
+            gridIndex > statevector%hco%ni * statevector%hco%nj ) then
+          call rti_abort('getMyInterpWeightsFootprint: gridIndex: '// &
+                         str(gridIndex)//' out of bound.')
         end if
 
         latIndex = (gridIndex - 1) / statevector%hco%ni + 1
         lonIndex = gridIndex - (latIndex - 1) * statevector%hco%ni
-        if ( lonIndex < 1 .or. lonIndex > statevector%hco%ni .or. &
-             latIndex < 1 .or. latIndex > statevector%hco%nj ) then
-          write(*,*) 'getMyInterpWeightsFootprint: lonIndex=', lonIndex, ',latIndex=', latIndex
-          call rti_abort('getMyInterpWeightsFootprint: lonIndex/latIndex out of bound.')
+        if (lonIndex < 1 .or. lonIndex > statevector%hco%ni .or. &
+            latIndex < 1 .or. latIndex > statevector%hco%nj) then
+          call rti_abort('getMyInterpWeightsFootprint: '// &
+                         'lonIndex/latIndex out of bound:'// &
+                         'lonIndex: '//str(lonIndex)//', '// &
+                         'latIndex: '//str(latIndex))
         end if
 
-        if ( stateVector%oceanMask%maskPresent ) then
-          if ( .not. stateVector%oceanMask%mask(lonIndex,latIndex,1) ) cycle gridLoop1
+        if (stateVector%oceanMask%maskPresent .and. &
+            .not. stateVector%oceanMask%mask(lonIndex, latIndex, maskLev)) then
+          cycle gridLoop1
         end if
 
-        if ( lonIndex == lonIndexCentre .and. latIndex == latIndexCentre ) cycle gridLoop1
+        if (lonIndex == lonIndexCentre .and. &
+            latIndex == latIndexCentre ) then
+          cycle gridLoop1
+        end if
 
         gridptCount = gridptCount + 1
         lonIndexVec(gridptCount) = lonIndex
@@ -2288,13 +2376,13 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gsv),        intent(inout) :: stateVector       ! Input stateVector object
-    type(struct_obs),        intent(inout) :: obsSpaceData      ! obs space data object
-    type(struct_columnData), intent(inout) :: column            ! Output columnData object
-    character(len=*),        intent(in)    :: timeInterpType    ! Type of temporal interpolation
-    logical,                 intent(inout) :: rejectOutsideObs  ! Choose to reject obs outside domain
-    logical,                 intent(in)    :: beSilent          ! Choose to print nothing
-    logical,       optional, intent(in)    :: dealloc_opt
+    type(struct_gsv)       ,           intent(inout) :: stateVector         ! Input stateVector object
+    type(struct_obs)       ,           intent(inout) :: obsSpaceData        ! obs space data object
+    type(struct_columnData),           intent(inout) :: column              ! Output columnData object
+    character(len=*)       ,           intent(in)    :: timeInterpType      ! Type of temporal interpolation
+    logical                ,           intent(inout) :: rejectOutsideObs    ! Choose to reject obs outside domain
+    logical                ,           intent(in)    :: beSilent            ! Choose to print nothing
+    logical                , optional, intent(in)    :: dealloc_opt
 
     ! Locals:
     logical :: dealloc
@@ -2306,7 +2394,7 @@ contains
     call rti_tmg_stop(36)
 
     if (.not. beSilent) then
-      write(*,*) 'nlTiles (s2c): Starting'
+      call msg('nlTiles (s2c)', 'Starting')
     end if
 
     if (present(dealloc_opt)) then
@@ -2324,8 +2412,10 @@ contains
     if (interpInfoTiles_nl%initialized) then
       if (.not. hco_equal(interpInfoTiles_nl%hco,stateVector%hco) .or.  &
           interpInfoTiles_nl%oti%numStep /= stateVector%numStep) then
-        write(*,*) 'nlTiles: WARNING! Current hco grid parameters differ from allocated interpInfo!'
-        write(*,*) 'nlTiles: InterpInfo will be deallocated.'
+        call msg('nlTiles', &
+                 'WARNING! Current hco grid parameters differ from '//&
+                 'allocated interpInfo!')
+        call msg('nlTiles', 'InterpInfo will be deallocated.')
         call s2c_deallocInterpInfo(inputStateVectorType = 'nl')
       end if
     end if
@@ -2343,7 +2433,7 @@ contains
       call rti_tmg_start(34,'----s2c_NL')
     else
       if (.not. beSilent) then
-        write(*,*) 'nlTiles (s2c): using existing setup of interpInfoTiles_nl'
+        call msg('nlTiles (s2c)', 'using existing setup of interpInfoTiles_nl')
       end if
     end if
 
@@ -2356,9 +2446,15 @@ contains
 
     ! Do interpolation to compute myColumnData from stateVector and myHaloValues
     call rti_tmg_start(35,'------s2c_NL_Hinterp')
-    call tileToColumn(stateVector, myHaloValues_r48, interpInfoTiles_nl,  &
+
+    call tileToColumn(stateVector, myHaloValues_r48, interpInfoTiles_nl, &
                       myColumnData, beSilent)
+
     call rti_tmg_stop(35)
+
+    if (stateVector%oceanMask%maskPresent) then
+      call col_allocateOceanMask(column, size(stateVector%oceanMask%mask, 3))
+    end if
 
     ! Send columns to the original mpi tasks and put in column object
     call sendRecvColumns(myColumnData, column, interpInfoTiles_nl, beSilent)
@@ -2370,7 +2466,7 @@ contains
     if (slantPath_TO_nl) call pressureProfileMonotonicityCheck(obsSpaceData, column)
 
     ! Deallocate interpInfo structure, if requested
-    if (dealloc) call s2c_deallocInterpInfo(inputStateVectorType='nl')
+    if (dealloc) call s2c_deallocInterpInfo(inputStateVectorType = 'nl')
 
     ! Deallocate myHaloValues_r48
     if (allocated(myHaloValues_r48%r4)) deallocate(myHaloValues_r48%r4)
@@ -2381,9 +2477,11 @@ contains
     if (allocated(myColumnData%r4)) deallocate(myColumnData%r4)
     if (allocated(myColumnData%r8)) deallocate(myColumnData%r8)
     if (allocated(myColumnData%GZsfc)) deallocate(myColumnData%GZsfc)
+    call ocm_deallocate(myColumnData%oceanMask)
+    call ocm_deallocate(myHaloValues_r48%oceanMask)
 
     if (.not. beSilent) then
-      write(*,*) 'nlTiles (s2c): Finished'
+      call msg('nlTiles (s2c)', 'Finished')
     end if
 
   end subroutine nlTiles
@@ -2435,12 +2533,18 @@ contains
 
     ! Do interpolation to compute myColumnData from stateVector and myHaloValues
     call rti_tmg_start(39,'------s2c_TL_Hinterp')
-    call tileToColumn(stateVector, myHaloValues_r48, interpInfoTiles_tlad,  &
+    call tileToColumn(stateVector, myHaloValues_r48, interpInfoTiles_tlad, &
                       myColumnData, beSilent)
     call rti_tmg_stop(39)
 
+    if (stateVector%oceanMask%maskPresent) then
+      call col_allocateOceanMask(columnAnlInc, &
+                                 size(stateVector%oceanMask%mask, 3))
+    end if
+
     ! Send columns to the original mpi tasks and put in column object
-    call sendRecvColumns(myColumnData, columnAnlInc, interpInfoTiles_tlad, beSilent)
+    call sendRecvColumns(myColumnData, columnAnlInc, &
+                         interpInfoTiles_tlad, beSilent)
 
   end subroutine tlTiles
 
@@ -2555,65 +2659,58 @@ contains
     logical,                      intent(in)    :: beSilent      ! Choose to print nothing
 
     ! Locals:
-    integer :: myNumCol, yourNumCol, numVarLev, varLevIndex, varLevIndexCol, columnIndex
-    integer :: indexBeg, indexEnd, nsize, procSrc, procDest
-    integer, allocatable :: sendCounts(:), recvCounts(:), sendDispls(:), recvDispls(:)
+    integer :: myNumCol, yourNumCol
+    integer :: numVarLev, varLevIndex, varLevIndexCol
+    integer :: columnIndex
+    integer :: indexBeg, indexEnd
+    integer :: nsize, procSrc, procDest
+    integer :: nLev    
+    integer, allocatable :: sendCounts(:), recvCounts(:)
+    integer, allocatable :: sendDispls(:), recvDispls(:)
+    logical, allocatable :: sendBufferMask(:), recvBufferMask(:)
     real(8)              :: gzSfc
     real(8), allocatable :: sendBuffer(:), recvBuffer(:)
-    real(8), pointer :: colPtr(:,:)
+    real(8), pointer     :: colPtr(:,:)
+    logical, pointer     :: oceanMaskPtr(:,:)
 
-    if (.not. beSilent) write(*,*) 'sendRecvColumns (s2c): Starting'
+    if (.not. beSilent) call msg('sendRecvColumns (s2c)', 'Starting')
 
     myNumCol   = col_getNumCol(column)
     yourNumCol = intInfo%myInterpNumHeader
 
     if (.not. beSilent) then
-      write(*,*) 'sendRecvColumns (s2c): myNumCol, yourNumCol = ', myNumCol, yourNumCol
+      call msg('sendRecvColumns (s2c)', &
+               'myNumCol, yourNumCol: '//str(myNumCol)//', '//str(yourNumCol))
     end if
 
+    ! Allocate send/recv metadata arrays
+    allocate(sendCounts(mmpi_nprocs))
+    allocate(recvCounts(mmpi_nprocs))
+    allocate(sendDispls(mmpi_nprocs))
+    allocate(recvDispls(mmpi_nprocs))
+
+    !--------------------------------
+    ! GZsfc
+    !--------------------------------
     HeightSfcPresent: if (allocated(myColumnData%GZsfc)) then
       nsize = 1
-
-      ! Allocate send/recv metadata arrays
-      allocate(sendCounts(mmpi_nprocs))
-      allocate(recvCounts(mmpi_nprocs))
-      allocate(sendDispls(mmpi_nprocs))
-      allocate(recvDispls(mmpi_nprocs))
-      sendCounts(:) = 0
-      recvCounts(:) = 0
-
-      ! Count how much data each process will send/receive
-      do columnIndex = 1, myNumCol
-        procSrc = intInfo%yourObsTileMpiId(columnIndex)
-        recvCounts(procSrc+1) = recvCounts(procSrc+1) + nsize
-      end do
-
-      do columnIndex = 1, yourNumCol
-        procDest = intInfo%myInterpObsMpiIdSrc(columnIndex)
-        sendCounts(procDest+1) = sendCounts(procDest+1) + nsize
-      end do
-
-      sendDispls(1) = 0
-      recvDispls(1) = 0
-      do columnIndex = 2, mmpi_nprocs
-        sendDispls(columnIndex) = sendDispls(columnIndex-1) +  &
-                                       sendCounts(columnIndex-1)
-        recvDispls(columnIndex) = recvDispls(columnIndex-1) +  &
-                                       recvCounts(columnIndex-1)
-      end do
-
+      call computeSendRecvMetadata(myNumCol, yourNumCol, nsize, &
+                                   intInfo,                     &
+                                   sendCounts, recvCounts,      &
+                                   sendDispls, recvDispls)
       allocate(sendBuffer(sum(sendCounts)))
-      allocate(recvBuffer(sum(recvCounts)))
+      allocate(recvBuffer(sum(recvCounts)))      
 
       ! Fill the send buffer (need to reset counts)
       sendCounts(:) = 0
+      ! Count how much data each process will send/receive
       do columnIndex = 1, yourNumCol
         ! Range of index values for this column
         procDest = intInfo%myInterpObsMpiIdSrc(columnIndex)
-        indexBeg = 1 + sendDispls(procDest+1) + sendCounts(procDest+1)
-        ! Copy this column into correct slot of the sendBuffer and increment count
+        indexBeg = 1 + sendDispls(procDest + 1) + &
+                       sendCounts(procDest + 1)
         sendBuffer(indexBeg) = myColumnData%GZsfc(columnIndex)
-        sendCounts(procDest+1) = sendCounts(procDest+1) + nsize
+        sendCounts(procDest + 1) = sendCounts(procDest + 1) + nsize
       end do
 
       ! Perform 'mmpi_alltoallv' communication for GZsfc
@@ -2625,53 +2722,26 @@ contains
       do columnIndex = 1, myNumCol
         ! Range of index values for this column
         procSrc = intInfo%yourObsTileMpiId(columnIndex)
-        indexBeg = 1 + recvDispls(procSrc+1) + recvCounts(procSrc+1)
+        indexBeg = 1 + recvDispls(procSrc + 1) + &
+                       recvCounts(procSrc + 1)
         ! Copy from correct slot of recvBuffer into column and increment count
         gzSfc = recvBuffer(indexBeg)
         call col_setHeightSfc(column, columnIndex, gzSfc)
-        recvCounts(procSrc+1) = recvCounts(procSrc+1) + nsize
+        recvCounts(procSrc + 1) = recvCounts(procSrc + 1) + nsize
       end do
-
-      ! Deallocate memory
-      deallocate(sendCounts)
-      deallocate(recvCounts)
-      deallocate(sendDispls)
-      deallocate(recvDispls)
-      deallocate(sendBuffer)
-      deallocate(recvBuffer)
-
+      deallocate(sendBuffer, recvBuffer)
     end if HeightSfcPresent
 
-    numVarLev  = intInfo%numVarLevState
-    nsize      = numVarLev
-
-    ! Allocate send/recv metadata arrays
-    allocate(sendCounts(mmpi_nprocs))
-    allocate(recvCounts(mmpi_nprocs))
-    allocate(sendDispls(mmpi_nprocs))
-    allocate(recvDispls(mmpi_nprocs))
-    sendCounts(:) = 0
-    recvCounts(:) = 0
-    sendDispls(:) = 0
-    recvDispls(:) = 0
-
-    ! Set the counts for send and receive
-    do columnIndex = 1, myNumCol
-      procSrc = intInfo%yourObsTileMpiId(columnIndex)
-      recvCounts(procSrc+1) = recvCounts(procSrc+1) + nsize
-    end do
-    do columnIndex = 1, yourNumCol
-      procDest = intInfo%myInterpObsMpiIdSrc(columnIndex)
-      sendCounts(procDest+1) = sendCounts(procDest+1) + nsize
-    end do
-
-    ! Calculate displacements
-    do columnIndex = 2, mmpi_nprocs
-      sendDispls(columnIndex) = sendDispls(columnIndex-1) + sendCounts(columnIndex-1)
-      recvDispls(columnIndex) = recvDispls(columnIndex-1) + recvCounts(columnIndex-1)
-    end do
-
-    ! Allocate send/recv buffers
+    !--------------------------------
+    ! Main column data
+    !--------------------------------
+    if (.not. beSilent) call msg('sendRecvColumns (s2c)', 'Main column data...')
+    numVarLev = intInfo%numVarLevState
+    nsize     = numVarLev
+    call computeSendRecvMetadata(myNumCol, yourNumCol, nsize, &
+                                 intInfo,                     &
+                                 sendCounts, recvCounts,      &
+                                 sendDispls, recvDispls)
     allocate(sendBuffer(sum(sendCounts)))
     allocate(recvBuffer(sum(recvCounts)))
 
@@ -2680,43 +2750,162 @@ contains
     do columnIndex = 1, yourNumCol
       ! Range of index values for this column
       procDest = intInfo%myInterpObsMpiIdSrc(columnIndex)
-      indexBeg = 1 + sendDispls(procDest+1) + sendCounts(procDest+1)
+      indexBeg = 1 + sendDispls(procDest + 1) + &
+                     sendCounts(procDest + 1)
       indexEnd = indexBeg + nsize - 1
       ! Copy this column into correct slot of the sendBuffer and increment count
       sendBuffer(indexBeg:indexEnd) = myColumnData%r8(:,columnIndex)
-      sendCounts(procDest+1) = sendCounts(procDest+1) + nsize
+      sendCounts(procDest + 1) = sendCounts(procDest + 1) + nsize
     end do
 
     ! Perform 'mmpi_alltoallv' communication for main data
     call mmpi_alltoallv(sendBuffer, sendCounts, sendDispls, &
-                        recvBuffer, recvCounts, recvDispls)
+                      recvBuffer, recvCounts, recvDispls)
 
-    ! Copy received data to output structure (need to reset counts
+    ! Copy received data to output structure (need to reset counts)
     colPtr => col_getAllColumns(column)
     recvCounts(:) = 0
     do columnIndex = 1, myNumCol
       ! Range of index values for this column
       procSrc = intInfo%yourObsTileMpiId(columnIndex)
-      indexBeg = 1 + recvDispls(procSrc+1) + recvCounts(procSrc+1)
+      indexBeg = 1 + recvDispls(procSrc + 1) + &
+                     recvCounts(procSrc + 1)
       ! Copy from correct slot of recvBuffer into column and increment count
       do varLevIndex = 1, numVarLev
-        varLevIndexCol = intInfo%varLevColFromVarLevState(varLevIndex)
-        colPtr(varLevIndexCol,columnIndex) = recvBuffer(indexBeg+varLevIndex-1)
+        varLevIndexCol = &
+             intInfo%varLevColFromVarLevState(varLevIndex)
+        colPtr(varLevIndexCol, columnIndex) = &
+             recvBuffer(indexBeg + varLevIndex - 1)
       end do
-      recvCounts(procSrc+1) = recvCounts(procSrc+1) + nsize
+      recvCounts(procSrc + 1) = recvCounts(procSrc + 1) + nsize
     end do
+    deallocate(sendBuffer, recvBuffer)
+    if (.not. beSilent) call msg('sendRecvColumns (s2c)', &
+                                 'Main column data... done') 
 
-    ! Deallocate memory
+    !--------------------------------
+    ! Ocean mask
+    !--------------------------------
+    OceanMaskPresent: if (myColumnData%oceanMask%maskPresent) then
+      if (.not. beSilent) call msg('sendRecvColumns (s2c)', &
+                                   'Ocean mask...')
+      call col_getOceanMask(column, oceanMaskPtr)
+      if (.not. associated(oceanMaskPtr)) then
+        call rti_abort('sendRecvColumns (s2c): oceanMaskPtr not associated')
+      end if
+      nLev  = size(myColumnData%oceanMask%maskColumn, 1)
+      nsize = nLev
+      call computeSendRecvMetadata(myNumCol, yourNumCol, nsize, &
+                                   intInfo,                     &
+                                   sendCounts, recvCounts,      &
+                                   sendDispls, recvDispls)
+      allocate(sendBufferMask(sum(sendCounts)))
+      allocate(recvBufferMask(sum(recvCounts)))
+
+      ! Fill send buffer (need to reset counts)
+      sendCounts(:) = 0
+      do columnIndex = 1, yourNumCol
+        ! Range of index values for this column
+        procDest = intInfo%myInterpObsMpiIdSrc(columnIndex)
+        indexBeg = 1 + sendDispls(procDest + 1) + &
+                       sendCounts(procDest + 1)
+        sendBufferMask(indexBeg:indexBeg+nLev-1) = &
+             myColumnData%oceanMask%maskColumn(:, columnIndex)
+        sendCounts(procDest + 1) = sendCounts(procDest + 1) + nsize
+      end do
+
+      call mmpi_alltoallv(sendBufferMask, sendCounts, sendDispls, &
+                          recvBufferMask, recvCounts, recvDispls)
+
+      recvCounts(:) = 0
+
+      do columnIndex = 1, myNumCol
+        procSrc = intInfo%yourObsTileMpiId(columnIndex)
+        indexBeg = 1 + recvDispls(procSrc + 1) + &
+                       recvCounts(procSrc + 1)
+        oceanMaskPtr(:, columnIndex) = &
+             recvBufferMask(indexBeg:indexBeg + nLev - 1)
+        recvCounts(procSrc + 1) = recvCounts(procSrc + 1) + nsize
+      end do
+      deallocate(sendBufferMask, recvBufferMask)
+      if (.not. beSilent) call msg('sendRecvColumns (s2c)', &
+                                   'Ocean mask ... done')
+    end if OceanMaskPresent
+
     deallocate(sendCounts)
     deallocate(recvCounts)
     deallocate(sendDispls)
     deallocate(recvDispls)
-    deallocate(sendBuffer)
-    deallocate(recvBuffer)
 
-    if (.not. beSilent) write(*,*) 'sendRecvColumns (s2c): Finished'
+    if (.not. beSilent) call msg('sendRecvColumns (s2c)', 'Finished')
 
   end subroutine sendRecvColumns
+
+  !---------------------------------------------------------
+  ! computeSendRecvMetadata
+  !---------------------------------------------------------
+  subroutine computeSendRecvMetadata(myNumCol, yourNumCol, nsize, intInfo, &
+                                     sendCounts, recvCounts, &
+                                     sendDispls, recvDispls)
+    !
+    ! :Purpose: Compute MPI communication metadata required by
+    !           mmpi_alltoallv exchanges of column-based data.
+    !
+    !           For a given number of elements per column (nsize),
+    !           this routine determines:
+    !             - the number of elements sent to each MPI task;
+    !             - the number of elements received from each MPI task;
+    !             - the corresponding send displacements;
+    !             - the corresponding receive displacements.
+    !
+    !           The communication pattern is derived from the
+    !           interpolation ownership information stored in
+    !           intInfo and is independent of the data type being
+    !           exchanged. It can therefore be reused for real-valued
+    !           column data, surface-height fields or ocean mask.
+    !   
+    implicit none
+
+    ! Arguments:
+    integer, intent(in) :: myNumCol   ! Number of columns on this MPI task.
+    integer, intent(in) :: yourNumCol ! Number of columns before redistribution.
+    integer, intent(in) :: nsize      ! Number of elements exchanged per column.
+    type(struct_interpInfoTiles), intent(in) :: intInfo  ! MPI ownership and interpolation metadata.    
+    integer, intent(out) :: sendCounts(:) ! Number of elements sent to each MPI task.
+    integer, intent(out) :: recvCounts(:) ! Number of elements received from each MPI task.
+    integer, intent(out) :: sendDispls(:) ! Starting offsets of each MPI task within the send buffer.
+    integer, intent(out) :: recvDispls(:) ! Starting offsets of each MPI task within the receive buffer.
+
+    ! Locals:
+    integer :: columnIndex, procSrc, procDest
+
+    sendCounts(:) = 0
+    recvCounts(:) = 0
+    sendDispls(:) = 0
+    recvDispls(:) = 0
+
+    ! Receive counts
+    do columnIndex = 1, myNumCol
+      procSrc = intInfo%yourObsTileMpiId(columnIndex)
+      recvCounts(procSrc+1) = recvCounts(procSrc + 1) + nsize
+    end do
+
+    ! Send counts
+    do columnIndex = 1, yourNumCol
+      procDest = intInfo%myInterpObsMpiIdSrc(columnIndex)
+      sendCounts(procDest + 1) = sendCounts(procDest + 1) + nsize
+    end do
+
+    ! Displacements
+    do columnIndex = 2, mmpi_nprocs
+      sendDispls(columnIndex) = sendDispls(columnIndex - 1) + &
+                                sendCounts(columnIndex - 1)
+
+      recvDispls(columnIndex) = recvDispls(columnIndex - 1) + &
+                                recvCounts(columnIndex - 1)
+    end do
+
+  end subroutine computeSendRecvMetadata
 
   !---------------------------------------------------------
   ! sendRecvColumnsAd
@@ -2915,7 +3104,7 @@ contains
   !---------------------------------------------------------
   ! tileToColumn
   !---------------------------------------------------------
-  subroutine tileToColumn(stateVector, myHaloValues_r48, intInfo,  &
+  subroutine tileToColumn(stateVector, myHaloValues_r48, intInfo, &
                           myColumnData, beSilent)
     !
     ! :Purpose: Interpolate horizontally and in time from 4D tile to 1D columns.
@@ -2923,16 +3112,16 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gsv)       ,        intent(in)    :: stateVector     ! stateVector object
-    type(real48_3d),                intent(in)    :: myHaloValues_r48 ! Halo values
-    type(struct_interpInfoTiles),   intent(in)    :: intInfo         ! Interpolation info structure
-    type(real48_2d),                intent(inout) :: myColumnData    ! Column values for this lat-lon tile
-    logical,                        intent(in)    :: beSilent        ! Choose to print nothing
+    type(struct_gsv)            , intent(in)    :: stateVector        ! stateVector object
+    type(real48_3d)             , intent(in)    :: myHaloValues_r48   ! Halo values
+    type(struct_interpInfoTiles), intent(in)    :: intInfo            ! Interpolation info structure
+    type(real48_2d)             , intent(inout) :: myColumnData       ! Column values for this lat-lon tile
+    logical                     , intent(in)    :: beSilent           ! Choose to print nothing
 
     ! Locals:
-    integer :: numColumn, numStep, numVarLev
+    integer :: numColumn, numStep, numVarLev, nLev
 
-    if (.not. beSilent) write(*,*) 'tileToColumn (s2c): Starting'
+    if (.not. beSilent) call msg('tileToColumn (s2c)', 'Starting')
 
     numColumn = intInfo%myInterpNumHeader
     numStep   = stateVector%numStep
@@ -2956,11 +3145,21 @@ contains
     end if
     myColumnData%r8(:,:) = 0.0d0
 
-    ! Interpolate horizontally (input r4/r8, output r8)
+    ! Allocate ocean mask if needed
+    if (stateVector%oceanMask%maskPresent) then
+      nLev = size(stateVector%oceanMask%mask, 3)
+      if (.not. associated(myColumnData%oceanMask%maskColumn)) then
+        call ocm_allocate(myColumnData%oceanMask, numColumn, nLev)
+      end if
+      myColumnData%oceanMask%maskPresent = .true.
+      myColumnData%oceanMask%maskColumn(:,:) = .true.
+    end if
+
+    ! Interpolate horizontally the state (input r4/r8, output r8) and the ocean mask
     call interp_nl(intInfo, myColumnData, &
                    stateVector, myHaloValues_r48)
 
-    if (.not. beSilent) write(*,*) 'tileToColumn (s2c): Finished'
+    if (.not. beSilent) call msg('tileToColumn (s2c)', 'Finished')
 
   end subroutine tileToColumn
 
@@ -3068,6 +3267,11 @@ contains
       ! For this columnIndex, interpolate gridded state to obs location/time
       myColumnData%r8(:,columnIndex) = 0.0d0
 
+      ! Initialize the ocean mask for this columnIndex
+      if (myColumnData%oceanMask%maskPresent) then
+        myColumnData%oceanMask%maskColumn(:, columnIndex) = .true.
+      end if
+
       stepLoop: do stepIndex = 1, numStep
 
         ! Extract the temporal interpolation weight
@@ -3161,6 +3365,44 @@ contains
 
     end if
 
+    ! Interpolate ocean mask
+    if (stateVector%oceanMask%maskPresent) then
+
+      !$OMP PARALLEL DO PRIVATE(columnIndex, levIndex, depotIndex, &
+      !$OMP                     lonIndex, latIndex, haloIndex)
+      do columnIndex = 1, numColumn
+
+        ! Assume ocean unless one surrounding stencil point is land
+        myColumnData%oceanMask%maskColumn(:, columnIndex) = .true.
+        do levIndex = 1, size(stateVector%oceanMask%mask, 3)
+          do depotIndex = intInfo%depotIndexBeg(levIndex, columnIndex), &
+                          intInfo%depotIndexEnd(levIndex, columnIndex)
+
+            lonIndex = intInfo%lonIndexDepot(depotIndex)
+            latIndex = intInfo%latIndexDepot(depotIndex)
+
+            if (latIndex == valueIsInHalo) then
+              !-------------------------------------
+              ! Halo point
+              !-------------------------------------
+              haloIndex = lonIndex
+              myColumnData%oceanMask%maskColumn(levIndex, columnIndex) = &
+                myColumnData%oceanMask%maskColumn(levIndex, columnIndex) .and. &
+                myHaloValues_r48%oceanMask%maskColumn(levIndex, haloIndex)
+            else
+              !-------------------------------------
+              ! Interior tile point
+              !-------------------------------------
+              myColumnData%oceanMask%maskColumn(levIndex, columnIndex) = &
+                myColumnData%oceanMask%maskColumn(levIndex, columnIndex) .and. &
+                stateVector%oceanMask%mask(lonIndex,latIndex,levIndex)
+            end if
+          end do
+        end do
+      end do
+      !$OMP END PARALLEL DO
+    end if
+ 
   end subroutine interp_nl
 
   !---------------------------------------------------------
@@ -3432,6 +3674,9 @@ contains
     real(4), pointer     :: ptr4d_r4(:,:,:,:)
     real(8), pointer     :: ptr4d_r8(:,:,:,:)
     real(8), pointer     :: ptr2d_r8(:,:)
+    logical, allocatable :: haloSendMask(:,:)
+    integer :: nLevMask
+    integer, parameter :: oceanMaskTagOffset = 100000
 
     if (.not. beSilent) write(*,*) 'sendRecvHalo (s2c): Starting'
 
@@ -3493,6 +3738,65 @@ contains
       deallocate(haloSendGZsfc)
 
     end if HeightSfcPresent
+
+    !--------------------------------
+    ! Ocean mask
+    !--------------------------------
+    OceanMaskPresent: if (stateVector%oceanMask%maskPresent) then
+      nLevMask = size(stateVector%oceanMask%mask,3)
+      call ocm_allocate(myHaloValues_r48%oceanMask, &
+                        intInfo%myHaloSize, nLevMask)
+      myHaloValues_r48%oceanMask%maskPresent = .true.
+      allocate(haloSendMask(nLevMask, intInfo%yourHaloSize))
+      nsize = nLevMask
+  
+      !--------------------------------
+      ! Post receives
+      !--------------------------------
+      numRecv = 0
+      
+      do haloIndex = 1, intInfo%myHaloSize
+        recvTag = intInfo%myHaloMpiTag(haloIndex) + oceanMaskTagOffset
+        procSrc = intInfo%myHaloMpiIdSrc(haloIndex)
+        numRecv = numRecv + 1
+        call mpi_irecv(myHaloValues_r48%oceanMask%maskColumn(:, haloIndex), &
+                       nsize, mmpi_logical, procSrc, recvTag, mmpi_comm_grid, &
+                       requestIdRecv(numRecv))
+      end do
+  
+      !--------------------------------
+      ! Pack and send
+      !--------------------------------
+      numSend = 0
+      do haloIndex = 1, intInfo%yourHaloSize
+        lonIndex = intInfo%yourHaloLonIndex(haloIndex)
+        latIndex = intInfo%yourHaloLatIndex(haloIndex)
+        if (lonIndex > stateVector%ni) lonIndex = 1
+        haloSendMask(:, haloIndex) = &
+          stateVector%oceanMask%mask(lonIndex, latIndex,:)
+        sendTag  = intInfo%yourHaloMpiTag(haloIndex) + oceanMaskTagOffset
+        procDest = intInfo%yourHaloMpiIdDst(haloIndex)
+        numSend = numSend + 1
+        call mpi_isend(haloSendMask(:, haloIndex), nsize, mmpi_logical, &
+                       procDest, sendTag, mmpi_comm_grid, &
+                       requestIdSend(numSend))
+      end do
+
+      !--------------------------------
+      ! Wait
+      !--------------------------------
+      if (numRecv > 0) then
+        call mpi_waitAll(numRecv, requestIdRecv(1:numRecv), &
+                         MPI_STATUSES_IGNORE, ierr)
+      end if
+      if (numSend > 0) then
+        call mpi_waitAll(numSend, requestIdSend(1:numSend), &
+                         MPI_STATUSES_IGNORE, ierr)
+      end if
+
+      deallocate(haloSendMask)
+
+    end if OceanMaskPresent
 
     nsize   = intInfo%numVarLevState * stateVector%numStep
 
@@ -4770,10 +5074,14 @@ contains
     !$OMP END PARALLEL DO
     call rti_tmg_stop(33)
 
-    ! reject obs in obsSpaceData if any processor has zero weight
+    ! Reject obs in obsSpaceData if any processor has zero weight
     ! called when a mask exists to catch land contaminated ocean obs
-    if ( stateVector%oceanMask%maskPresent ) then
-      call s2c_rejectZeroWeightObs(interpInfo,obsSpaceData,myVarLevBeg,stateVector%myVarLevEnd)
+    ! For a 3D mask, vertical levels are distributed across MPI tasks,
+    ! so an MPI task with zero weight does not necessarily imply rejection.
+    if (stateVector%oceanMask%maskPresent) then
+      call s2c_rejectZeroWeightObs(interpInfo, obsSpaceData, myVarLevBeg, &
+                                   stateVector%myVarLevEnd, &
+                                   stateVector%oceanMask%nLev > 1)
     end if
 
     ! on the last call, deallocate the tree_nl/tree_tlad
@@ -4983,6 +5291,7 @@ contains
       rejectOutsideObs = .false.
       call rti_tmg_stop(38)
       call rti_tmg_start(31,'----s2c_Setups')
+
       call setupInterpInfo2dFields( interpInfo_tlad, obsSpaceData, stateVector_VarsLevs,  &
                                     1, numHeader, timeInterpType_tlad,  rejectOutsideObs, &
                                     inputStateVectorType='tl' )
@@ -5378,9 +5687,9 @@ contains
   !---------------------------------------------------------
   ! s2c_nl
   !---------------------------------------------------------
-  subroutine s2c_nl(stateVector, obsSpaceData, column, hco_core, timeInterpType, &
-                    numObsBatches_opt, dealloc_opt, moveObsAtPole_opt, &
-                    beSilent_opt)
+  subroutine s2c_nl(stateVector, obsSpaceData, column, hco_core, &
+                    timeInterpType, numObsBatches_opt, dealloc_opt, &
+                    moveObsAtPole_opt, beSilent_opt)
     !
     ! :Purpose: Non-linear version of the horizontal interpolation,
     !           used for a full field (usually the background state when computing
@@ -5389,15 +5698,15 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gsv)       ,    intent(inout) :: stateVector
-    type(struct_obs)       ,    intent(inout) :: obsSpaceData
-    type(struct_columnData),    intent(inout) :: column
-    type(struct_hco), pointer,  intent(in)    :: hco_core
-    character(len=*)          , intent(in)    :: timeInterpType
-    integer,          optional, intent(in)    :: numObsBatches_opt
-    logical,          optional, intent(in)    :: dealloc_opt
-    logical,          optional, intent(in)    :: moveObsAtPole_opt
-    logical,          optional, intent(in)    :: beSilent_opt
+    type(struct_gsv)         ,           intent(inout) :: stateVector
+    type(struct_obs)         ,           intent(inout) :: obsSpaceData
+    type(struct_columnData)  ,           intent(inout) :: column
+    type(struct_hco), pointer,           intent(in)    :: hco_core
+    character(len=*)         ,           intent(in)    :: timeInterpType
+    integer                  , optional, intent(in)    :: numObsBatches_opt
+    logical                  , optional, intent(in)    :: dealloc_opt
+    logical                  , optional, intent(in)    :: moveObsAtPole_opt
+    logical                  , optional, intent(in)    :: beSilent_opt
 
     ! Locals:
     logical :: moveObsAtPole, rejectOutsideObs, beSilent
@@ -5430,18 +5739,20 @@ contains
 
       ! Do not reject obs for global domain
       rejectOutsideObs = .not. stateVector%hco%global
-      write(*,*) 's2c_nl: rejectOutsideObs = ', rejectOutsideObs
+      call msg('s2c_nl', 'rejectOutsideObs = '//str(rejectOutsideObs))
       call rti_tmg_stop(31)
 
     end if
 
     if (.not. beSilent) then
-      write(*,*) 's2c_nl: oceanMaskPresent = ', stateVector%oceanMask%maskPresent
+      call msg('s2c_nl', 'oceanMaskPresent = '// &
+                         str(stateVector%oceanMask%maskPresent))
     end if
-
+    
     if (trim(mpiMode) == '2DFIELDS') then
       call nl2dFields(stateVector, obsSpaceData, column, timeInterpType, &
-                      rejectOutsideObs, beSilent, numObsBatches_opt, dealloc_opt)
+                      rejectOutsideObs, beSilent, numObsBatches_opt, &
+                      dealloc_opt)
     else if (trim(mpiMode) == 'TILES') then
       call nlTiles(stateVector, obsSpaceData, column, timeInterpType, &
                    rejectOutsideObs, beSilent, dealloc_opt)
@@ -6049,6 +6360,7 @@ contains
         end do
 
       end do
+
       column_out(headerIndex) = interpValue
 
     end do
@@ -6672,19 +6984,26 @@ contains
   !--------------------------------------------------------------------------
   ! s2c_rejectZeroWeightObs
   !--------------------------------------------------------------------------
-  subroutine s2c_rejectZeroWeightObs(interpInfo, obsSpaceData, myVarLevBeg, myVarLevEnd)
+  subroutine s2c_rejectZeroWeightObs(interpInfo, obsSpaceData, &
+                                     myVarLevBeg, myVarLevEnd, oceanMask3D)
     !
     !:Purpose: To flag an observation in obsSpaceData as being rejected if
     !          it has zero interpolation weight (usually because an ocean
-    !          obs is touching land) on any mpi task.
+    !          obs is touching land).
+    !
+    !          For a 2D ocean mask, an observation is rejected if any MPI task
+    !          has zero interpolation weight. 
+    !          For a 3D ocean mask, vertical levels are distributed among MPI tasks, 
+    !          so an observation is rejected only if no MPI task has a valid interpolation weight. 
     !
     implicit none
 
     ! Arguments:
-    type(struct_interpInfo), intent(inout) :: interpInfo
-    type(struct_obs)       , intent(inout) :: obsSpaceData
-    integer                , intent(in)    :: myVarLevBeg
-    integer                , intent(in)    :: myVarLevEnd
+    type(struct_interpInfo), intent(inout) :: interpInfo   ! Weights, MPI task, timestep, subgrid, header and variable-level indices
+    type(struct_obs)       , intent(inout) :: obsSpaceData ! Observations to be flagged as assimilated or not
+    integer                , intent(in)    :: myVarLevBeg  ! First state-vector variable-level index owned by the current MPI task
+    integer                , intent(in)    :: myVarLevEnd  ! Last state-vector variable-level index owned by the current MPI task
+    logical                , intent(in)    :: oceanMask3D  ! Flag indicating whether a 3D ocean mask is being used. 
 
     ! Locals:
     integer :: numStep, procIndex, stepIndex, headerUsedIndex, headerIndex, varLevIndex
@@ -6700,7 +7019,7 @@ contains
 
     allocate(allRejectObs(numHeaderMax,mmpi_nprocs))
     allocate(allRejectObsMpiGlobal(numHeaderMax,mmpi_nprocs))
-    allRejectObs(:,:) = .false.
+    allRejectObs(:,:)          = .false.
     allRejectObsMpiGlobal(:,:) = .false.
 
     numStep = size(interpInfo%stepProcData(1,:))
@@ -6711,9 +7030,9 @@ contains
           do varLevIndex = myVarLevBeg, myVarLevEnd
             if (varLevIndex == myVarLevBeg) allRejectObs(headerIndex,procIndex) = .true.
             do subGridIndex = 1, interpInfo%hco%numSubGrid
-              do gridptIndex =  &
-                   interpInfo%stepProcData(procIndex,stepIndex)%depotIndexBeg(subGridIndex, headerUsedIndex, varLevIndex), &
-                   interpInfo%stepProcData(procIndex,stepIndex)%depotIndexEnd(subGridIndex, headerUsedIndex, varLevIndex)
+              do gridptIndex = &
+                   interpInfo%stepProcData(procIndex,stepIndex)%depotIndexBeg(subGridIndex,headerUsedIndex,varLevIndex), &
+                   interpInfo%stepProcData(procIndex,stepIndex)%depotIndexEnd(subGridIndex,headerUsedIndex,varLevIndex)
                 if (interpInfo%interpWeightDepot(gridptIndex) > 0.0d0) then
                   allRejectObs(headerIndex,procIndex) = .false.
                 end if
@@ -6725,9 +7044,16 @@ contains
     end do ! procIndex
 
     ! do global communication of reject flags
-    call mmpi_allReduce(allRejectObs, allRejectObsMpiGlobal, mmpi_lor)
+    if (oceanMask3D) then
+      ! For a 3D ocean mask, different MPI tasks may own
+      ! different vertical levels.
+      call mmpi_allReduce(allRejectObs, allRejectObsMpiGlobal, mmpi_land)
+    else
+      ! Preserve existing 2D behaviour.
+      call mmpi_allReduce(allRejectObs, allRejectObsMpiGlobal, mmpi_lor)
+    end if
 
-    ! modify obsSpaceData based on reject flags
+    ! Modify obsSpaceData based on reject flags.
     do headerIndex = 1, obs_numHeader(obsSpaceData)
       if (allRejectObsMpiGlobal(headerIndex,mmpi_myid+1)) then
 
@@ -6739,12 +7065,12 @@ contains
         end if
 
         bodyIndexBeg = obs_headElem_i(obsSpaceData, OBS_RLN, headerIndex)
-        bodyIndexEnd = obs_headElem_i(obsSpaceData, OBS_NLV, headerIndex) + bodyIndexBeg -1
+        bodyIndexEnd = obs_headElem_i(obsSpaceData, OBS_NLV, headerIndex) + bodyIndexBeg - 1
         do bodyIndex = bodyIndexBeg, bodyIndexEnd
           call obs_bodySet_i(obsSpaceData, OBS_ASS, bodyIndex, obs_notAssimilated)
         end do
-        call obs_headSet_i(obsSpaceData, OBS_ST1, headerIndex,  &
-                    ibset( obs_headElem_i(obsSpaceData, OBS_ST1, headerIndex), 05))
+        call obs_headSet_i(obsSpaceData, OBS_ST1, headerIndex, &
+                    ibset(obs_headElem_i(obsSpaceData, OBS_ST1, headerIndex),05))
       end if
     end do
 
@@ -6762,18 +7088,20 @@ contains
                                      stepIndex, procIndex, numGridpt)
     !
     !:Purpose: To determine the grid points and their associated weights
-    !          for the bilinear horizontal interpolation. If mask is present
-    !          we currently can only handle a single 2D mask (like for sea
-    !          ice or SST analysis). Will abort if multiple ocean levels present.
+    !          for the bilinear horizontal interpolation. If an ocean mask
+    !          is present, the mask corresponding to the appropriate vertical
+    !          level is used to exclude masked grid points from the interpolation.
     !
     implicit none
 
     ! Arguments:
-    type(struct_interpInfo), intent(inout) :: interpInfo
-    type(struct_gsv)       , intent(in)    :: stateVector
-    integer                , intent(in)    :: headerIndex, varLevIndex, stepIndex
-    integer                , intent(in)    :: procIndex
-    integer                , intent(out)   :: numGridpt(interpInfo%hco%numSubGrid)
+    type(struct_interpInfo), intent(inout) :: interpInfo ! Interpolation information structure to be initialized or updated with the grid points and interpolation weights
+    type(struct_gsv)       , intent(in)    :: stateVector ! Grid state vector containing the horizontal grid and, when present, the ocean mask used for the interpolation
+    integer                , intent(in)    :: headerIndex ! Observation header index for which the interpolation information is being computed
+    integer                , intent(in)    :: varLevIndex ! State-vector variable-level index identifying the vertical level for which the interpolation is performed
+    integer                , intent(in)    :: stepIndex   ! Time-step index in the state vector.
+    integer                , intent(in)    :: procIndex   ! MPI process index associated with the interpolation
+    integer                , intent(out)   :: numGridpt(interpInfo%hco%numSubGrid) ! Number of grid points retained for each interpolation subgrid after applying the ocean mask
 
     ! Locals:
     integer :: depotIndex
@@ -6788,15 +7116,21 @@ contains
     real(8) :: weightsSum
     real(4) :: lon_deg_r4, lat_deg_r4
     real(4) :: xpos_r4, ypos_r4, xpos2_r4, ypos2_r4
-    integer, parameter :: leftIndex = 1, rightIndex = 2, bottomIndex = 1, topIndex = 2
+    integer, parameter :: leftIndex = 1, rightIndex = 2
+    integer, parameter :: bottomIndex = 1, topIndex = 2
     logical :: isCloudVariable
+    integer :: maskLev ! vertical level number of the ocean mask
 
     numGridpt(:) = 0
 
-    lat_deg_r4 = real(interpInfo%stepProcData(procIndex, stepIndex)%allLat(headerIndex, varLevIndex) *  &
-                 MPC_DEGREES_PER_RADIAN_R8)
-    lon_deg_r4 = real(interpInfo%stepProcData(procIndex, stepIndex)%allLon(headerIndex, varLevIndex) *  &
-                 MPC_DEGREES_PER_RADIAN_R8)
+    lat_deg_r4 = real(interpInfo%stepProcData(procIndex, &
+                                              stepIndex)%allLat(headerIndex, &
+                                                                varLevIndex) * &
+                      MPC_DEGREES_PER_RADIAN_R8)
+    lon_deg_r4 = real(interpInfo%stepProcData(procIndex, &
+                                              stepIndex)%allLon(headerIndex, &
+                                                                varLevIndex) * &
+                      MPC_DEGREES_PER_RADIAN_R8)
     ierr = gpos_getPositionXY(stateVector%hco%EZscintID,   &
                               xpos_r4, ypos_r4, xpos2_r4, ypos2_r4, &
                               lat_deg_r4, lon_deg_r4, subGridIndex)
@@ -6810,7 +7144,7 @@ contains
     end if
 
     ! Find the lower-left grid point next to the observation
-    if ( xpos_r4 >= real(niP1) ) then
+    if (xpos_r4 >= real(niP1)) then
       xpos_r4 = real(niP1)
       lonIndex = niP1 - 1
     else if ( xpos_r4 < 1.0 ) then
@@ -6819,7 +7153,7 @@ contains
     else
       lonIndex = floor(xpos_r4)
     end if
-    if ( xpos2_r4 >= real(niP1) ) then
+    if (xpos2_r4 >= real(niP1)) then
       xpos2_r4 = real(niP1)
       lonIndex2 = niP1 - 1
     else if ( xpos2_r4 < 1.0 ) then
@@ -6829,16 +7163,16 @@ contains
       lonIndex2 = floor(xpos2_r4)
     end if
 
-    if ( ypos_r4 >= real(statevector%nj) ) then
+    if (ypos_r4 >= real(statevector%nj)) then
       ypos_r4 = real(statevector%nj)
       latIndex = statevector%nj - 1
-    else if ( ypos_r4 < 1.0 ) then
+    else if (ypos_r4 < 1.0) then
       ypos_r4 = 1.0
       latIndex = 1
     else
       latIndex = floor(ypos_r4)
     end if
-    if ( ypos2_r4 >= real(statevector%nj) ) then
+    if (ypos2_r4 >= real(statevector%nj)) then
       ypos2_r4 = real(statevector%nj)
       latIndex2 = statevector%nj - 1
     else if ( ypos2_r4 < 1.0 ) then
@@ -6848,34 +7182,38 @@ contains
       latIndex2 = floor(ypos2_r4)
     end if
 
-    if ( stateVector%hco%grtyp == 'U' ) then
-      if ( utl_isEqual(ypos_r4, real(stateVector%nj/2,4)) ) then
+    if (stateVector%hco%grtyp == 'U') then
+      if (utl_isEqual(ypos_r4, real(stateVector%nj/2,4))) then
         latIndex = floor(ypos_r4) - 1
       end if
-      if ( utl_isEqual(ypos2_r4, real(stateVector%nj/2,4)) ) then
+      if (utl_isEqual(ypos2_r4, real(stateVector%nj/2,4))) then
         latIndex2 = floor(ypos2_r4) - 1
       end if
     end if
 
     ! Handle periodicity in longitude
     lonIndexP1 = lonIndex + 1
-    if ( lonIndexP1 == statevector%ni + 1 ) lonIndexP1 = 1
+    if (lonIndexP1 == statevector%ni + 1) lonIndexP1 = 1
 
     ! Check if location is in between Yin and Yang (should not happen)
-    if ( stateVector%hco%grtyp == 'U' ) then
-      if ( ypos_r4 > real(stateVector%nj/2) .and.  &
-           ypos_r4 < real((stateVector%nj/2)+1) ) then
-        write(*,*) 's2c_setupBilinearInterp: WARNING, obs position in between Yin and Yang!!!'
-        write(*,*) '   xpos, ypos = ', xpos_r4, ypos_r4
+    if (stateVector%hco%grtyp == 'U') then
+      if (ypos_r4 > real(stateVector%nj/2) .and. &
+          ypos_r4 < real((stateVector%nj/2) + 1)) then
+        call msg('s2c_setupBilinearInterp', &
+                 'WARNING, obs position in between Yin and Yang!!!')
+        call msg('s2c_setupBilinearInterp', &
+                 'xpos, ypos = '//str(xpos_r4)//', '//str(ypos_r4))
       end if
-      if ( ypos2_r4 > real(stateVector%nj/2) .and.  &
-           ypos2_r4 < real((stateVector%nj/2)+1) ) then
-        write(*,*) 's2c_setupBilinearInterp: WARNING, obs position in between Yin and Yang!!!'
-        write(*,*) '   xpos2, ypos2 = ', xpos2_r4, ypos2_r4
+      if (ypos2_r4 > real(stateVector%nj/2) .and. &
+          ypos2_r4 < real((stateVector%nj/2) + 1)) then
+        call msg('s2c_setupBilinearInterp', &
+                 'WARNING, obs position in between Yin and Yang!!!')
+        call msg('s2c_setupBilinearInterp', &
+                 'xpos2, ypos2 = '//str(xpos2_r4)//', '//str(ypos2_r4))
       end if
     end if
 
-    if ( subGridIndex == 3 ) then
+    if (subGridIndex == 3) then
       ! both subGrids involved in interpolation, so first treat subGrid 1
       numSubGridsForInterp = 2
       subGridIndex = 1
@@ -6884,27 +7222,13 @@ contains
       numSubGridsForInterp = 1
     end if
 
-    if ( stateVector%oceanMask%maskPresent ) then
-      ! abort if 3D mask is present, since we may not handle this situation correctly
-      if ( stateVector%oceanMask%nLev > 1 ) then
-        call rti_abort('s2c_setupBilinearInterp: 3D mask present - this case not properly handled')
-      end if
-      ! extract the ocean mask
-      mask(leftIndex ,bottomIndex) = stateVector%oceanMask%mask(lonIndex  ,latIndex    ,1)
-      mask(rightIndex,bottomIndex) = stateVector%oceanMask%mask(lonIndexP1,latIndex    ,1)
-      mask(leftIndex ,topIndex   ) = stateVector%oceanMask%mask(lonIndex  ,latIndex + 1,1)
-      mask(rightIndex,topIndex   ) = stateVector%oceanMask%mask(lonIndexP1,latIndex + 1,1)
-    else
-      mask(:,:) = .true.
-    end if
-
     do subGridForInterp = 1, numSubGridsForInterp
 
       WeightVec(:) = 0
       gridptCount = 0
 
       ! Compute the 4 weights of the bilinear interpolation
-      if ( subGridForInterp == 1 ) then
+      if (subGridForInterp == 1) then
         ! when only 1 subGrid involved, subGridIndex can be 1 or 2
         dldx = real(xpos_r4,8) - real(lonIndex,8)
         dldy = real(ypos_r4,8) - real(latIndex,8)
@@ -6913,14 +7237,47 @@ contains
         subGridIndex = 2
         lonIndex = lonIndex2
         latIndex = latIndex2
-        lonIndexP1 = lonIndex2 + 1
+        lonIndexP1 = lonIndex2 + 1  
+
+        ! Handle periodicity in longitude
+        if (lonIndexP1 == statevector%ni + 1) lonIndexP1 = 1
+
         dldx = real(xpos2_r4,8) - real(lonIndex,8)
         dldy = real(ypos2_r4,8) - real(latIndex,8)
       end if
 
+      if (stateVector%oceanMask%maskPresent) then
+
+        if (varLevIndex == 0) then
+          maskLev = 1
+        else
+          maskLev = gsv_getLevFromVarLev(stateVector, varLevIndex)
+        end if
+        
+        if (maskLev < 1 .or. maskLev > stateVector%oceanMask%nLev) then
+          call rti_abort('s2c_setupBilinearInterp: '// &
+                         'invalid ocean mask level:'//str(maskLev))
+        end if
+
+        ! extract the ocean mask
+        mask(leftIndex , bottomIndex) = &
+          stateVector%oceanMask%mask(lonIndex  , latIndex    , maskLev)
+        mask(rightIndex, bottomIndex) = &
+          stateVector%oceanMask%mask(lonIndexP1, latIndex    , maskLev)
+        mask(leftIndex , topIndex   ) = &
+          stateVector%oceanMask%mask(lonIndex  , latIndex + 1, maskLev)
+        mask(rightIndex, topIndex   ) = &
+          stateVector%oceanMask%mask(lonIndexP1, latIndex + 1, maskLev)
+
+      else
+
+        mask(:,:) = .true.
+
+      end if
+      
       if (NNInterpForCloudVars) then
         if (varLevIndex > 0) then
-          isCloudVariable = vnl_isCloudVar( gsv_getVarNameFromVarLev(stateVector,varLevIndex) )
+          isCloudVariable = vnl_isCloudVar(gsv_getVarNameFromVarLev(stateVector, varLevIndex))
         else
           isCloudVariable = .false.
         end if
@@ -6935,47 +7292,50 @@ contains
         dldy = real(nint(dldy), 8)
       end if
 
-      if ( mask(leftIndex ,bottomIndex) ) then
+      if (mask(leftIndex , bottomIndex)) then
         gridptCount = gridptCount + 1
         latIndexVec(gridptCount) = latIndex
         lonIndexVec(gridptCount) = lonIndex
-        WeightVec(gridptCount) = (1.d0-dldx) * (1.d0-dldy)
+        WeightVec(gridptCount) = (1.d0 - dldx) * (1.d0 - dldy)
       end if
 
-      if ( mask(rightIndex,bottomIndex) ) then
+      if (mask(rightIndex, bottomIndex)) then
         gridptCount = gridptCount + 1
         latIndexVec(gridptCount) = latIndex
         lonIndexVec(gridptCount) = lonIndexP1
-        WeightVec(gridptCount) =       dldx  * (1.d0-dldy)
+        WeightVec(gridptCount) =         dldx  * (1.d0 - dldy)
       end if
 
-      if ( mask(leftIndex ,topIndex   ) ) then
+      if (mask(leftIndex , topIndex   )) then
         gridptCount = gridptCount + 1
         latIndexVec(gridptCount) = latIndex + 1
         lonIndexVec(gridptCount) = lonIndex
-        WeightVec(gridptCount) = (1.d0-dldx) *       dldy
+        WeightVec(gridptCount) = (1.d0 - dldx) *         dldy
       end if
 
-      if ( mask(rightIndex,topIndex   ) ) then
+      if (mask(rightIndex, topIndex   )) then
         gridptCount = gridptCount + 1
         latIndexVec(gridptCount) = latIndex + 1
         lonIndexVec(gridptCount) = lonIndexP1
-        WeightVec(gridptCount) =       dldx  *       dldy
+        WeightVec(gridptCount) =         dldx  *         dldy
       end if
 
       weightsSum = sum(WeightVec(1:gridptCount))
-      if ( weightsSum > 0.d0 ) then
+      if (weightsSum > 0.d0) then
         WeightVec(1:gridptCount) = WeightVec(1:gridptCount) / weightsSum
       end if
 
       ! divide weight by number of subGrids
-      WeightVec(1:gridptCount) = WeightVec(1:gridptCount) / real(numSubGridsForInterp,8)
+      WeightVec(1:gridptCount) = WeightVec(1:gridptCount) / &
+                                 real(numSubGridsForInterp,8)
 
-      if ( allocated(interpInfo%interpWeightDepot) ) then
+      if (allocated(interpInfo%interpWeightDepot)) then
 
-        depotIndex = interpInfo%stepProcData(procIndex,stepIndex)%depotIndexBeg(subGridIndex, headerIndex, varLevIndex)
-
-        do ipoint=1,gridptCount
+        depotIndex = interpInfo%stepProcData(procIndex, &
+                                             stepIndex)%depotIndexBeg(subGridIndex, &
+                                                                      headerIndex, &
+                                                                      varLevIndex)
+        do ipoint=1, gridptCount
 
           interpInfo%interpWeightDepot(depotIndex) = WeightVec(ipoint)
           interpInfo%latIndexDepot(depotIndex)     = latIndexVec(ipoint)
@@ -6987,7 +7347,7 @@ contains
       end if
 
       numGridpt(subGridIndex) = gridptCount
-
+      
     end do ! subGrid
 
   end subroutine s2c_setupBilinearInterp
@@ -6995,8 +7355,9 @@ contains
   !--------------------------------------------------------------------------
   ! s2c_setupFootprintInterp
   !--------------------------------------------------------------------------
-  subroutine s2c_setupFootprintInterp(fpr, interpInfo, stateVector, headerIndex, &
-                                      varLevIndex, stepIndex, procIndex, numGridpt)
+  subroutine s2c_setupFootprintInterp(fpr, interpInfo, stateVector, &
+                                      headerIndex, varLevIndex, stepIndex, &
+                                      procIndex, numGridpt)
     !
     !:Purpose: To determine the grid points and their associated weights
     !          for the footprint horizontal interpolation.
@@ -7783,5 +8144,46 @@ contains
     end if
 
   end subroutine s2c_deallocInterpInfo
+
+  ! -------------------------------------------------------------
+  ! s2c_getHco
+  ! -------------------------------------------------------------
+  function s2c_getHco(interpolationType) result(hco)
+    !
+    ! :Purpose: Return the horizontal grid object associated with the specified
+    !           state-to-column interpolation type, using either the standard
+    !           or tiles-based interpolation information.    
+    !
+    implicit none
+
+    ! Arguments:
+    character(len=*), intent(in) :: interpolationType ! Type of state-to-column interpolation information.
+    ! Result:
+    type(struct_hco), pointer    :: hco ! Pointer to the horizontal grid object associated with the requested interpolation type.
+
+    nullify(hco)
+
+    select case (trim(interpolationType))
+    case ('nl')
+      if (interpInfo_nl%initialized) then
+        hco => interpInfo_nl%hco
+      else if (interpInfoTiles_nl%initialized) then
+        hco => interpInfoTiles_nl%hco
+      else
+        call rti_abort('s2c_getHco: no NL interpolation information is initialized')
+      end if
+    case ('tlad')
+      if (interpInfo_tlad%initialized) then
+        hco => interpInfo_tlad%hco
+      else if (interpInfoTiles_tlad%initialized) then
+        hco => interpInfoTiles_tlad%hco
+      else
+        call rti_abort('s2c_getHco: no TL/AD interpolation information is initialized')
+      end if
+    case default
+      call rti_abort('s2c_getHco: unknown interpolation type: '//trim(interpolationType))
+    end select
+
+  end function s2c_getHco
 
 end module stateToColumn_mod
