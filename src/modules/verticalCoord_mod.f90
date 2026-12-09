@@ -772,7 +772,7 @@ contains
       ! Read 1D vector of depth values (in meters) and put it into vco%depths
       call utl_checkNetCDFstatus( &
            nf90_inq_varid(ncid, trim(depthVariable), varID))
-      call utl_checkNetCDFstatus( & 
+      call utl_checkNetCDFstatus( &
            nf90_get_var(ncid, varID, vco%depths))
 
       ! Close the file
@@ -1114,17 +1114,19 @@ contains
     end if
 
     ! For ocean fields, check depth levels
-    if (size(vco1%depths) /= size(vco2%depths)) then
-       call msg('vco_equal', 'depth arrays have different sizes: ' // &
+    if (associated(vco1%depths) .and. associated(vco2%depths)) then
+      if (size(vco1%depths) /= size(vco2%depths)) then
+        call msg('vco_equal', 'depth arrays have different sizes: ' // &
                 str(size(vco1%depths)) // ', ' // &
                 str(size(vco2%depths)))
-       return
-    end if
-    if (size(vco1%depths) > 0) then
-      equal = all(abs(vco1%depths - vco2%depths) < 0.01)
-      if (.not. equal) then
-        call msg('vco_equal', 'ocean depth levels are not equal')
         return
+      end if
+      if (size(vco1%depths) > 0) then
+        equal = all(abs(vco1%depths - vco2%depths) < 0.01)
+        if (.not. equal) then
+          call msg('vco_equal', 'ocean depth levels are not equal')
+          return
+        end if
       end if
     end if
 
