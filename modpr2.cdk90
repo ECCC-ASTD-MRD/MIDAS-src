@@ -1,0 +1,22 @@
+         IF(MODP.EQ.0)THEN
+            DO 1050 I=1,N
+1050        PN(I) = PX(K)
+         ELSE IF(MODP.EQ.1)THEN
+            DO 1052 I=1,N
+1052        PN(I) = PX(K) * LNPS(I,1)
+         ELSE IF(MODP.EQ.2)THEN
+            DO 1054 I=1,N
+1054        PN(I) = EXP(PX(K) + LNPS(I,1))
+         ELSE IF(MODP.EQ.3)THEN
+            DO 1056 I=1,N
+1056        PN(I) = LNPS(I,K)
+         ELSE IF(MODP.EQ.4)THEN
+            DO 1058 I=1,N
+1058        PN(I) = EXP(PX(K) + LNPS(I,1)) * 100.
+         ELSE IF(MODP.EQ.5)THEN
+            DO 1060 I=1,N
+1060        PN(I) = EXP(PX(K)) * 100.
+         ELSE
+            PRINT *,'**** MAUVAISE SPECIFICATION DE MODP ***'
+            STOP
+         END IF

@@ -1,0 +1,40 @@
+!***********************************************************************
+!
+! DESCRIPTION OF INTERNAL O.A. FLAG SYSTEM
+!
+!***********************************************************************
+!
+! INTEGER VARIABLE   -    IDTYP
+!
+! VALUE         MEANING
+!
+! 0             NOTHING
+! 1             LAND RAWINSONDE
+! 2             SHIP RAWINSONDE
+! 3             LAND PIBAL
+! 4             SHIP PIBAL
+! 5             LAND SURFACE
+! 6             SHIP SURFACE
+! 7             SATELLITE VTPR
+! 8             SATELLITE WIND
+! 9             AIREP
+! 10            ANALYSIS BOGUS
+! 11            REPAIR BOGUS
+! 12            BUOY
+! 13            DRIFTING BUOY
+! 14            DROP SONDE
+! 15            SUPER AIREPS
+! 16            SUPER LAND SURFACE
+! 17            AMSR-E SST
+! 18            BATHY
+! 19            AMDARS/ACARS
+! 20            CONSTANT LEVEL BALLOONS
+! 21            ATSR - DAY
+! 22            ATSR - NIGHT
+! 23            MCSST - DAY
+! 24            MCSST - NIGHT
+! 25            TESAC
+! 26-63         FOR FUTURE USE
+! 63            BAD FLAG
+!
+!***********************************************************************

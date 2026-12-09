@@ -1,0 +1,5 @@
+!
+!LIBRAIRIES
+!  - CMC SOURCE CODE  /users/dor/afsd/brb/src/libsfc32
+          CHARACTER *(*) VERSION
+          PARAMETER ( VERSION = 'VERSION_NUMBER_TO_SUBSTITUTE' )

@@ -1,0 +1,5 @@
+      IF(SWTT)THEN
+         TP = TX
+      ELSE
+         TP = FOTTV(TX,HU)
+      END IF

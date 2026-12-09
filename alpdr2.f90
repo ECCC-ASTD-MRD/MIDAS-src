@@ -1,0 +1,31 @@
+      SUBROUTINE alpdr2(DALP,ALP,LALP,LM,SINLAT,EPSI,KHEM)
+!
+!     *****   OCT 1975  -  JOHN D. HENDERSON  ****
+!    * CALCULATES N-S DERIVATIVES OF EACH ASSOCIATED LEGENDRE POLYNOMIAL
+!     * DALP MUST CONTAIN N-S DERIVATIVE OF ALP.
+!     * ALP WILL CONTAIN LEGENDRE POLYNOMIALS FOR ONE LATITUDE.
+!     * EPSI CONTAINS PREVIOUSLY CALCULATED CONSTANTS.
+!
+      DIMENSION DALP(*),ALP(*),EPSI(*)
+      DIMENSION LALP(LM)
+!-----------------------------------------------------------------------
+      MULT=1
+      IF(KHEM.NE.0) MULT=2
+      MR = 0
+!
+      DO 30 M=1,LM
+!
+      LR = LALP(M)*MULT
+      ALPILM=0.
+      DO 20 N=1,LR
+      MN = MR+N
+      FNS=FLOAT(M+N-2)
+      DALP(MN)=(FNS+FNS+1.)*EPSI(MN)*ALPILM-FNS*SINLAT*ALP(MN)
+      ALPILM=ALP(MN)
+   20 CONTINUE
+!
+      MR = MR+LR
+   30 CONTINUE
+!
+      RETURN
+      END

@@ -1,0 +1,22 @@
+      function pcalc(zx,Z1,Z2,Z3,P1,P2,P3)
+!
+!     R.S.HONE JUNE 1979.
+!
+!     THIS RETURNS AN ALOG(PRESSURE) AT A KNOWN HEIGHT (ZX) GIVEN TWO
+!     ALOG(PRESSURE) LEVELS (Z1,P1) AND (Z3,P3) WITH A THIRD GIVEN
+!     INTERNAL/EXTERNAL POINT (Z2,P2) CLOSE TO THE UNKNOWN POINT.
+!     ZX SHOULD BE INTERNAL TO P1,P2,P3 FOR BEST RESULTS.
+!    *NOTE* ZX MUST NOT EQUAL Z1 OR Z3.
+!
+      include "impnone.cdk90"
+      REAL A,B,C,Z1,Z2,Z3,ZX
+      REAL P1,P2,P3,PCALC
+      A = (Z2-Z1)/(P1-P2) - (Z3-Z2)/(P2-P3)
+      B = A*(P1+P3) + Z1 - Z3
+      C = A*P1*P3 - P3*(ZX-Z1) - P1*(Z3-ZX)
+!
+      PCALC = (B + SQRT(ABS(B*B - 4.*A*C))) * .5 / A
+      IF ((B*B-4.*A*C).LT.0.0) PCALC=ALOG(999999.)
+!
+      RETURN
+      END

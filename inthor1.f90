@@ -1,0 +1,92 @@
+!
+!**S/P INTHOR1 -  PREPARATION POUR L'INTERPOLATION HORIZONTALE
+!
+      SUBROUTINE INTHOR1(ZI,NI,NJ,IUTRL,IG1,IG2,IG3,                                    &
+                         IG4,SYM,ISTAT)
+!
+      include "impnone.cdk90"
+!
+      INTEGER IG1,IG2,IG3,IG4,ISTAT,IUTRL,NI,NJ
+      REAL    ZI(NI,NJ)
+      LOGICAL SYM
+!
+!AUTEUR   - C. CHOUINARD  C. THIBEAULT   MARS 88
+!
+!REVISION 001 - C. THIBEAULT  AVR 91
+!               CONVERSION UNIX
+!
+!LANGAGE  - FORTRAN
+      include "oalib.cdk90"
+!
+!ARGUMENTS
+!    I    - ZI     - CHAMP SOURCE
+!    I    - NI     - NOMBRE DE POINTS DANS LA DIRECTION X
+!    I    - NJ     - NOMBRE DE POINTS DANS LA DIRECTION Y
+!    I    - IUTRL  - NO. D'UNITE
+!    I    - IG1    - DESCRIPTEUR DE GRILLE
+!    I    - IG2    - DESCRIPTEUR DE GRILLE
+!    I    - IG3    - DESCRIPTEUR DE GRILLE
+!    I    - IG4    - DESCRIPTEUR DE GRILLE
+!    I    - SYM    - INDICATEUR DE SYMETRIE, TRUE  = VARIABLE SYMETRIQUE
+!                                            FALSE = PAS DE SYMETRIE
+!    I    - ISTAT  - INDICATEUR D'ERREUR
+!
+!IMPLICITES
+      include "valxy2.cdk90"
+!
+!NOTES    -
+!         - XX      - VECTEUR DES POSITIONS X DE LA GRILLE
+!         - YY      - VECTEUR DES POSITIONS Y DE LA GRILLE
+!         - CGTPTRL - TYPE DE GRILLE
+!
+!MODULES
+      INTEGER FSTINF,FSTPRM,FSTLIR
+      EXTERNAL SCINT1,SCINT1Z,FSTINF,FSTPRM,FSTLIR,RGOPTC
+!*
+!-----------------------------------------------------------------------
+      INTEGER DATE,GDEET,GNPAS,XNBITS,XDTYP,XIP1,XIP2,XIP3,NIX,NJX,NKX
+      INTEGER XSWA,XLNG,XDLTF,XUBC,XEXT1,XEXT2,XEXT3,NUM,IER
+      CHARACTER *1 CTYPVX
+      CHARACTER *4 CNOMVX
+      CHARACTER *12 CETIKVX
+!
+!_____EMBRANCHEMENT REGIONAL OU HEMISPHERIQUE
+!
+      WRITE(6,600)IUTRL ,CGTPTRL
+ 600  FORMAT(' INTHOR1-IUTRL',I5,', CGTPTRL=',A1)
+      IF (CGTPTRL .EQ. 'G') THEN
+        WRITE(6,*)' INTHOR1- BRANCHE G '
+        CALL SCINT1(ZI,NI,NJ,CGTPTRL,IG1,IG2,IG3,IG4,SYM)
+      ELSEIF (CGTPTRL .EQ. 'B') THEN
+        WRITE(6,*)' INTHOR1- BRANCHE B '
+        CALL SCINT1(ZI,NI,NJ,CGTPTRL,IG1,IG2,IG3,IG4,SYM)
+      ELSE IF (CGTPTRL.EQ.'N' .OR. CGTPTRL.EQ.'Z') THEN
+        NUM = FSTINF(IUTRL,NIX,NJX,NKX,-1,' ',-1,-1,-1,' ','^^')
+        IF (NUM .LT. 0) THEN
+          WRITE(6,*)' CHAMP ^^ INEXISTANT'
+          ISTAT = 0
+        ELSE
+          IER = FSTPRM (NUM,DATE,GDEET,GNPAS,NIX,NJX,NKX,XNBITS,XDTYP,                  &
+                        XIP1,XIP2,XIP3,CTYPVX,CNOMVX,CETIKVX,CGTYPX,                    &
+                        XIG1,XIG2,XIG3,XIG4,XSWA,XLNG,XDLTF,XUBC,XEXT1,                 &
+                        XEXT2,XEXT3)
+!
+          NUM = FSTLIR(Y,IUTRL,NIX,NJX,NKX,-1,' ',-1,-1,-1,' ','^^')
+!
+          NUM = FSTLIR(X,IUTRL,NIX,NJX,NKX,-1,' ',-1,-1,-1,' ','>>')
+!          CALL RGOPTC('INTERP','LINEAIR',.TRUE.)
+          IF (NUM .LT. 0) THEN
+            WRITE(6,*)' CHAMP >> INEXISTANT'
+            ISTAT = 0
+          ENDIF
+        ENDIF
+!        WRITE(6,*)' INTHOR1- BRANCHE N '
+!        CALL SCINT1Z(X,Y,NI,NJ,IUTRL,ISTAT)
+      ELSE
+        WRITE(6,*)' INTHOR1-TYPE DE GRILLE INCONNU'
+        ISTAT = 0
+        RETURN
+      ENDIF
+!
+      RETURN
+      END

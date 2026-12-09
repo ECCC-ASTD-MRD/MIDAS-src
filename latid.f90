@@ -1,0 +1,47 @@
+!**S/P LATID - FACTEUR D'INTERPOLATION DES BANDES
+!
+      SUBROUTINE LATID(FACTOR,LAT1,LAT2,DLAT,NLBAND)
+!
+ 
+      include "impnone.cdk90"
+      INTEGER LAT1,LAT2,NLBAND
+      REAL    FACTOR,DLAT
+!
+!AUTEUR   - M. VALIN  RPN OCT 1984
+      include "oalib.cdk90"
+!
+!OBJET    - CALCULE LE FACTEUR D'INTERPOLATION
+!         - DETERMINE LES BANDES INFERIEURE ET SUPERIEURE
+!
+!ARGUMENTS
+!   S     - FACTOR - FACTEUR D'INTERPOLATION
+!   S     - LAT1   - BANDE INFERIEURE
+!   S     - LAT2   - BANDE SUPERIEURE
+!   E     - DLAT   - LATITUDE (+VE HN,-VE HS)
+!   E     - NLBAND - NOMBRE DE BANDES SUR LE GLOBE
+!
+!LANGAGE  - FORTRAN 77
+!
+!NOTE     -
+!         - LES BANDES SONT EN ORDRE DE COLATITUDE (N-S)
+!*
+!-------------------------------------------------------------
+      REAL   WIDE, COLAT, XMOD
+!
+      COLAT  = 90. - DLAT
+      WIDE   = 180. / NLBAND
+      LAT1   = MIN(  IFIX(COLAT/WIDE),NLBAND)
+      XMOD   = COLAT - (LAT1)*WIDE
+      FACTOR = XMOD/WIDE -.5
+!
+      IF(FACTOR.LT.0) THEN
+         FACTOR = FACTOR + 1.0
+      ELSE
+         LAT1 = LAT1 + 1
+      ENDIF
+!
+      LAT2 = MIN(NLBAND,LAT1 + 1)
+      LAT1 = MAX(1,LAT1)
+!
+      RETURN
+      END
