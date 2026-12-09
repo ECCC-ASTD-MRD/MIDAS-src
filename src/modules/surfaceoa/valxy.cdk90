@@ -1,0 +1,4 @@
+            INTEGER GTPTRL,NX,NY
+            PARAMETER (NX=400, NY=400)
+            REAL    X,Y
+            COMMON /VALXY/ X(NX),Y(NY),GTPTRL

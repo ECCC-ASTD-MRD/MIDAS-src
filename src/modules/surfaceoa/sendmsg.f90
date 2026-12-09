@@ -1,0 +1,55 @@
+      subroutine sendmsg(NOM,ERRMSG,N,CLOGKEY)
+!
+      include "impnone.cdk90"
+      INTEGER N
+      CHARACTER *(*) NOM,ERRMSG
+      CHARACTER *8 CLOGKEY
+!
+!AUTEUR   C CHARETTE RPN  OCT 84
+!
+!REVISION 001 - C. THIBEAULT  AOUT 91
+!               CONVERSION UNIX
+!
+!OBJET    - ECRIRE LES MESSAGES SUR L'UNITE NO. 6 , SUR LE
+!          'DAYFILE' ET SUR LE 'LOG' DES PASSES OPERATIONNELLES
+      include "oalib.cdk90"
+!
+!LANGAGE  - FORTRAN 77
+!
+!ARGUMENTS-
+!   E     - NOM     - NOM DU PROGRAMME
+!   E     - ERRMSG  - MESSAGE A TRANSMETTRE
+!   E     - N       - STATUS DE L'ERREUR(=1,FATALE)
+!   E     - CLOGKEY - CLE POUR ENVOYER LE MESSAGE
+!                     AU CONTROLEUR DES PASSES
+!
+!MODULES  -
+            EXTERNAL DFLERMS
+!*
+!--------------------------------------------------------------
+!
+      CHARACTER *8 MODE
+      CHARACTER *80 LABEL
+      CHARACTER *1 LOGMSG(80)
+!
+!_____ECRIT MESSAGE SUR L'UNITE 6
+!
+      WRITE(6,*) ' SENDMSG   ',ERRMSG
+!
+!_____ENVOIE MESSAGE AU DAYFILE
+!
+      CALL DFLERMS(NOM,ERRMSG)
+      MODE='CONTINUE'
+      IF(N.EQ.1) MODE='ABORT'
+          CALL DFLERMS(NOM,MODE)
+!
+!_____SEND MESSAGE TO LOG OF RUN
+!
+      WRITE(LABEL,600)ERRMSG,MODE
+      READ(LABEL,'(80A1)') LOGMSG
+!      IF(CLOGKEY.NE. 'NON')
+!     1    CALL LOGIT(LOGMSG,80,CLOGKEY)
+!
+  600 FORMAT(' ALERT-OA-',A,'-',A)
+      RETURN
+      END

@@ -7,3 +7,4 @@ extlibs/perftools git@gitlab.science.gc.ca:perftools/perftools.git master
 extlibs/libudfsqlite git@gitlab.science.gc.ca:wxobs-libs/libudfsqlite.git master
 extlibs/libf90sqlite git@gitlab.science.gc.ca:wxobs-libs/libf90sqlite.git master
 src/modules/isbaPseudo git@gitlab.science.gc.ca:surface/isba_pseudo.git G2.8.1
+src/modules/surfaceoa git@gitlab.science.gc.ca:surface/surface_oa.git d23b28378682a8c5f7f5956008447ab2e9f9a637

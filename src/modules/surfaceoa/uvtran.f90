@@ -1,0 +1,107 @@
+!
+!**S/P UVTRAN - TRANSFORME LES COMPOSANTES U,V D'UNE GRILLE P.S. (DGRW)
+!               A UNE GRILLE P.S. (-DGRW+180.) OU VICE VERSA.
+!
+      SUBROUTINE UVTRAN (U,V,NLEV,L1,L2,XLON,DGRW,IHEM,QLALO)
+!
+      include "impnone.cdk90"
+      INTEGER L1,L2,NLEV,IHEM
+      REAL    DGRW,XLON
+      REAL    U(NLEV), V(NLEV)
+      LOGICAL QLALO
+!
+!AUTEUR   - C. CHARETTE  JAN 88
+!
+!REVISION 001 - C. THIBEAULT  AVR 91
+!               DOCUMENTATION
+!
+!LANGAGE  - FORTRAN
+      include "oalib.cdk90"
+!
+!OBJET    - FAIT LA ROTATION DES COMPOSANTES DU VENT DE COORDONNEES
+!           POLAIRE STEREOGRAPHIQUE D'ORIENTATION 'DGRW' ('-DGRW+180')
+!           A COORDONNEES LAT-LON SI QLALO = .TRUE., OU BIEN A P.S.
+!           D'ORIENTATION '-DGRW+180' ('DGRW') SI QLALO = .FALSE..
+!           LA VALEUR DE IHEM DETERMINE L'ORIENTATION DE LA P.S.
+!           D'ENTREE (IE: IHEM=2 IMPLIQUE HSUD, DONC -DGRW+180)
+!
+!ARGUMENTS-
+!   E/S   - U     - COMPOSANTE U DU VENT (ENTREE PS, SORTIE LL OU PS)
+!   E/S   - V     - COMPOSANTE V DU VENT
+!    E    - NLEV  - NOMBRE MAXIMUM DE NIVEAUX
+!    E    - L1    - NIVEAU DE DEPART
+!    E    - L2    - NIVEAU DE FIN
+!    E    - XLON  - LONGITUDE DE LA STATION
+!    E    - DGRW  - ORIENTATION DE LA GRILLE POLAIRE STEREOGRAPHIQUE
+!                   NORD. (ORIENTATION DE P.S. SUD = -DGRW+180.)
+!    E    - IHEM  - HEMISPHERE, 1=NORD, 2=SUD
+!    E    - QLALO - CLE LOGIQUE, TRUE = P.S. A LAT-LON
+!                                FALSE= P.S. A LAT-LON A P.S.
+!
+!NOTE     - 1. CETTE SOUS-ROUTINE S'APPLIQUE A L'OA SEULEMENT ET
+!              CONCERNE LES DONNEES AUX STATIONS.
+!           2. P.S. AVEC ORIENTATION DGRW EST LA GRILLE DE TRAVAIL POUR
+!              L'HEMISPHERE NORD ET S'APPLIQUE POUR LES VENTS AUX
+!              STATIONS DE L'HEMISPHERE NORD (LAT .GE. -0.0001)
+!           3. P.S. AVEC ORIENTATION -DGRW+180 EST LA GRILLE DE TRAVAIL
+!              POUR L'HEMISPHERE SUD ET S'APPLIQUE POUR LES VENTS AUX
+!              STATIONS DE L'HEMISPHERE SUD.
+!           4. CETTE SOUS-ROUTINE EST UTILISEE DANS LES MODULES SUIVANTS
+!              A) STNGTHR (APPELLE PAR OACHK ET OAHOR) POUR CHANGER LES
+!                 COMPOSANTES U,V POUR LES STATIONS DANS LES TROPIQUES
+!              B) PSWROT (APPELLE DANS OARES, OAEVA, DISGRP POUR ALLER
+!                 DE P.S. A LAT-LON.
+!*
+!-----------------------------------------------------------------------
+!
+      INTEGER LEV
+      REAL    A2,DGRN,DGRS,DGTORD,DLON,PIE,RLON,UL,VL,XLN,XLS,XMISS
+!
+      DGTORD = ACOS(-1.)/180.
+      PIE    = ACOS(-1.)
+      XMISS  = -4999.
+!
+      DGRN = DGRW * DGTORD
+      DGRS = (-DGRW + 180.) * DGTORD
+      XLN  = XLON * DGTORD
+      XLS  = -XLN
+!
+      IF(IHEM .EQ. 2) THEN               !HEM NORD
+!
+!_______US,VS A UL,VL
+!       UL,VL A UN,VN
+!
+        RLON = XLS + DGRS
+        A2   = PIE/2. + DGRN
+        DLON = XLN + A2
+!
+      ELSE
+!
+!_______UN,VN A UL,VL
+!       UL,VL A US,VS
+!
+        RLON = XLN + DGRN
+        A2   = PIE/2. + DGRS
+        DLON = XLS + A2
+!
+      ENDIF
+!
+      DO 100 LEV = L1, L2
+!
+        IF(U(LEV) .GT. XMISS) THEN
+            UL = -U(LEV)*SIN(RLON) + V(LEV)*COS(RLON)
+            VL = -U(LEV)*COS(RLON) - V(LEV)*SIN(RLON)
+!
+            IF (QLALO) THEN   ! P.S. A LAT-LON
+              U(LEV) = UL
+              V(LEV) = VL
+            ELSE              ! LAT-LON A P.S.
+              U(LEV) =  UL*COS(DLON) - VL*SIN(DLON)
+              V(LEV) =  UL*SIN(DLON) + VL*COS(DLON)
+            ENDIF
+        ENDIF
+!
+  100 CONTINUE
+!
+      RETURN
+      END
