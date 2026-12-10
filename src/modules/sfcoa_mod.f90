@@ -17018,8 +17018,8 @@ contains
         IF (IDX(II,JJ) .GT.LI) IDX(II,JJ) = IDX(II,JJ)-LI
       end DO
 
-      IF (JDX(JJ).LT.1)  JDX(JJ) = ISIGN(1-JDX(JJ),ISGN)
-      IF (JDX(JJ).GT.LJ) JDX(JJ) = ISIGN(2*LJ+1-JDX(JJ),JSGN)
+      IF (JDX(JJ).LT.1)  JDX(JJ) = SIGN(1-JDX(JJ),ISGN)
+      IF (JDX(JJ).GT.LJ) JDX(JJ) = SIGN(2*LJ+1-JDX(JJ),JSGN)
 
     end DO
 
