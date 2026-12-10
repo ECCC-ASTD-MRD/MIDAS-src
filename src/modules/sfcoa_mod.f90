@@ -2462,8 +2462,8 @@ contains
     IER = FSTFRM (IUNOIN)
     IER = FSTFRM (IUNOUT)
     !
-    IF (CSTATUS /= 'OK' .AND. CSTATUS /= 'NODATA') CALL ABORT
-    STOP
+    IF (CSTATUS /= 'OK' .AND. CSTATUS /= 'NODATA') CALL rti_abort('sfcoa_snow1gs: ABORT!')
+
 610 FORMAT('DATE-TIME MISMATCH ON FILE ',A80,/,                                       &
          'SEARCHING FOR TIME STAMP ',I10,', FOUND TIME STAMP ',I10,                       &
          '.  PROGRAM ABORTING')
@@ -20005,7 +20005,7 @@ contains
       IER = MRFCLS(IDER)
       IER = MRFCLS(IUOUT)
 
-      IF(CSTATUS=='ABORT') CALL ABORT
+      IF(CSTATUS=='ABORT') call rti_abort('sfcoa_oarej: ABORT!')
 
   600 FORMAT ('1DATA REJECTED AND REACCEPTED BY OA FOR ',5A4,                           &
               ' WITH DATA CUTOFF TIME OF +',I5,3X,'HOURS',                              &
