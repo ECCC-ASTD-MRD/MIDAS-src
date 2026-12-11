@@ -1,0 +1,7 @@
+ &namSFCoaprgg
+ trial = 'trial_zap'
+ analvar = 'PN'
+ clip = .true.
+ targetGrid = 'GLOBAL'
+ lattar = 540
+/

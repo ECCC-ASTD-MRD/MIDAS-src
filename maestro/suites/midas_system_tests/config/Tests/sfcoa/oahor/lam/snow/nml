@@ -1,0 +1,5 @@
+ &namSFCoahor
+  bgErrorStatistics = 'errfld'
+  topography = 'climato_me'
+  schrad = 500
+/

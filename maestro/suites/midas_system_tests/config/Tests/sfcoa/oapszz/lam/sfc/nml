@@ -1,0 +1,10 @@
+ &namSFCoapszz
+ resisfc = 'tmp5'
+ analysisErrorOutput = 'tape74' ! To use the legacy name of the test
+ etiket = 'ENVAR10E'
+ analvars(1) = 'PN'
+ analvars(2) = 'TS'
+ analvars(3) = 'ES'
+/
+ &namTime
+/

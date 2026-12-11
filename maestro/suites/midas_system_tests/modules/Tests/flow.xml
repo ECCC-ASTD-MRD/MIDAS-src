@@ -20,6 +20,7 @@
   <SUBMITS sub_name="dfs"/>
   <SUBMITS sub_name="energyNorm"/>
   <SUBMITS sub_name="isbaPseudo"/>
+  <SUBMITS sub_name="sfcoa"/>
 
   <FAMILY  name="var">
     <SUBMITS sub_name="EnVar"/>
@@ -837,5 +838,395 @@
      <MODULE  name="UnitTest"/>
    </FAMILY>
  </FAMILY>
+
+ <FAMILY name="sfcoa">
+   <SUBMITS sub_name="sfcsta"/>
+   <FAMILY  name="sfcsta">
+     <SUBMITS sub_name="global"/>
+     <FAMILY  name="global">
+       <SUBMITS sub_name="sfc"/>
+       <FAMILY  name="sfc">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/sfcsta/global/sfc -->
+
+       <SUBMITS sub_name="ts4snow"/>
+       <FAMILY  name="ts4snow">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/sfcsta/global/ts4snow -->
+
+       <SUBMITS sub_name="snow"/>
+       <FAMILY  name="snow">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/sfcsta/global/snow -->
+     </FAMILY> <!-- sfcoa/sfcsta/global -->
+
+     <SUBMITS sub_name="lam"/>
+     <FAMILY  name="lam">
+       <SUBMITS sub_name="sfc"/>
+       <FAMILY  name="sfc">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/sfcsta/lam/sfc -->
+
+       <SUBMITS sub_name="ts4snow"/>
+       <FAMILY  name="ts4snow">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/sfcsta/lam/ts4snow -->
+
+       <SUBMITS sub_name="snow"/>
+       <FAMILY  name="snow">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/sfcsta/lam/snow -->
+     </FAMILY> <!-- sfcoa/sfcsta/lam -->
+   </FAMILY> <!-- sfcoa/sfcsta -->
+
+   <SUBMITS sub_name="oaprgg"/>
+   <FAMILY  name="oaprgg">
+     <SUBMITS sub_name="global"/>
+     <FAMILY  name="global">
+       <SUBMITS sub_name="sfc"/>
+       <FAMILY  name="sfc">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/oaprgg/global/sfc -->
+
+       <SUBMITS sub_name="ts4snow"/>
+       <FAMILY  name="ts4snow">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/oaprgg/global/ts4snow -->
+
+       <SUBMITS sub_name="snow"/>
+       <FAMILY  name="snow">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/oaprgg/global/snow -->
+     </FAMILY> <!-- sfcoa/oaprgg/global -->
+
+     <SUBMITS sub_name="lam"/>
+     <FAMILY  name="lam">
+       <SUBMITS sub_name="sfc"/>
+       <FAMILY  name="sfc">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/oaprgg/lam/sfc -->
+
+       <SUBMITS sub_name="ts4snow"/>
+       <FAMILY  name="ts4snow">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/oaprgg/lam/ts4snow -->
+
+       <SUBMITS sub_name="snow"/>
+       <FAMILY  name="snow">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/oaprgg/lam/snow -->
+     </FAMILY> <!-- sfcoa/oaprgg/lam -->
+   </FAMILY> <!-- sfcoa/oaprgg -->
+
+   <SUBMITS sub_name="oafyl"/>
+   <FAMILY  name="oafyl">
+     <SUBMITS sub_name="global"/>
+     <FAMILY  name="global">
+       <SUBMITS sub_name="sfc"/>
+       <FAMILY  name="sfc">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/oafyl/global/sfc -->
+
+       <SUBMITS sub_name="ts4snow"/>
+       <FAMILY  name="ts4snow">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/oafyl/global/ts4snow -->
+
+       <SUBMITS sub_name="snow"/>
+       <FAMILY  name="snow">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/oafyl/global/snow -->
+     </FAMILY> <!-- sfcoa/oafyl/global -->
+
+     <SUBMITS sub_name="lam"/>
+     <FAMILY  name="lam">
+       <SUBMITS sub_name="sfc"/>
+       <FAMILY  name="sfc">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/oafyl/lam/sfc -->
+
+       <SUBMITS sub_name="ts4snow"/>
+       <FAMILY  name="ts4snow">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/oafyl/lam/ts4snow -->
+
+       <SUBMITS sub_name="snow"/>
+       <FAMILY  name="snow">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/oafyl/lam/snow -->
+     </FAMILY> <!-- sfcoa/oafyl/lam -->
+   </FAMILY> <!-- sfcoa/oafyl -->
+
+   <SUBMITS sub_name="oachk"/>
+   <FAMILY  name="oachk">
+     <SUBMITS sub_name="global"/>
+     <FAMILY  name="global">
+       <SUBMITS sub_name="sfc"/>
+       <FAMILY  name="sfc">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/oachk/global/sfc -->
+
+       <SUBMITS sub_name="ts4snow"/>
+       <FAMILY  name="ts4snow">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/oachk/global/ts4snow -->
+
+       <SUBMITS sub_name="snow"/>
+       <FAMILY  name="snow">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/oachk/global/snow -->
+     </FAMILY> <!-- sfcoa/oachk/global -->
+
+     <SUBMITS sub_name="lam"/>
+     <FAMILY  name="lam">
+       <SUBMITS sub_name="sfc"/>
+       <FAMILY  name="sfc">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/oachk/lam/sfc -->
+
+       <SUBMITS sub_name="ts4snow"/>
+       <FAMILY  name="ts4snow">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/oachk/lam/ts4snow -->
+
+       <SUBMITS sub_name="snow"/>
+       <FAMILY  name="snow">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/oachk/lam/snow -->
+     </FAMILY> <!-- sfcoa/oachk/lam -->
+   </FAMILY> <!-- sfcoa/oachk -->
+
+   <SUBMITS sub_name="oarej"/>
+   <FAMILY  name="oarej">
+     <SUBMITS sub_name="global"/>
+     <FAMILY  name="global">
+       <SUBMITS sub_name="sfc"/>
+       <FAMILY  name="sfc">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/oarej/global/sfc -->
+
+       <SUBMITS sub_name="ts4snow"/>
+       <FAMILY  name="ts4snow">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/oarej/global/ts4snow -->
+
+       <SUBMITS sub_name="snow"/>
+       <FAMILY  name="snow">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/oarej/global/snow -->
+     </FAMILY> <!-- sfcoa/oarej/global -->
+
+     <SUBMITS sub_name="lam"/>
+     <FAMILY  name="lam">
+       <SUBMITS sub_name="sfc"/>
+       <FAMILY  name="sfc">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/oarej/lam/sfc -->
+
+       <SUBMITS sub_name="ts4snow"/>
+       <FAMILY  name="ts4snow">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/oarej/lam/ts4snow -->
+
+       <SUBMITS sub_name="snow"/>
+       <FAMILY  name="snow">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/oarej/lam/snow -->
+     </FAMILY> <!-- sfcoa/oarej/lam -->
+   </FAMILY> <!-- sfcoa/oarej -->
+
+   <SUBMITS sub_name="oahor"/>
+   <FAMILY  name="oahor">
+     <SUBMITS sub_name="global"/>
+     <FAMILY  name="global">
+       <SUBMITS sub_name="sfc"/>
+       <FAMILY  name="sfc">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/oahor/global/sfc -->
+
+       <SUBMITS sub_name="ts4snow"/>
+       <FAMILY  name="ts4snow">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/oahor/global/ts4snow -->
+
+       <SUBMITS sub_name="snow"/>
+       <FAMILY  name="snow">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/oahor/global/snow -->
+     </FAMILY> <!-- sfcoa/oahor/global -->
+
+     <SUBMITS sub_name="lam"/>
+     <FAMILY  name="lam">
+       <SUBMITS sub_name="sfc"/>
+       <FAMILY  name="sfc">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/oahor/lam/sfc -->
+
+       <SUBMITS sub_name="ts4snow"/>
+       <FAMILY  name="ts4snow">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/oahor/lam/ts4snow -->
+
+       <SUBMITS sub_name="snow"/>
+       <FAMILY  name="snow">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/oahor/lam/snow -->
+     </FAMILY> <!-- sfcoa/oahor/lam -->
+   </FAMILY> <!-- sfcoa/oahor -->
+
+   <SUBMITS sub_name="oapsgg"/>
+   <FAMILY  name="oapsgg">
+     <SUBMITS sub_name="global"/>
+     <FAMILY  name="global">
+       <SUBMITS sub_name="sfc"/>
+       <FAMILY  name="sfc">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/oapsgg/global/sfc -->
+
+       <SUBMITS sub_name="snow"/>
+       <FAMILY  name="snow">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/oapsgg/global/snow -->
+     </FAMILY> <!-- sfcoa/oapsgg/global -->
+   </FAMILY> <!-- sfcoa/oapsgg -->
+
+   <SUBMITS sub_name="oapszz"/>
+   <FAMILY  name="oapszz">
+     <SUBMITS sub_name="global"/>
+     <FAMILY  name="global">
+       <SUBMITS sub_name="ts4snow"/>
+       <FAMILY  name="ts4snow">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/oapszz/global/ts4snow -->
+     </FAMILY> <!-- sfcoa/oapszz/global -->
+
+     <SUBMITS sub_name="lam"/>
+     <FAMILY  name="lam">
+       <SUBMITS sub_name="sfc"/>
+       <FAMILY  name="sfc">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/oapszz/lam/sfc -->
+
+       <SUBMITS sub_name="ts4snow"/>
+       <FAMILY  name="ts4snow">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/oapszz/lam/ts4snow -->
+
+       <SUBMITS sub_name="snow"/>
+       <FAMILY  name="snow">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/oapszz/lam/snow -->
+     </FAMILY> <!-- sfcoa/oapszz/lam -->
+   </FAMILY> <!-- sfcoa/oapszz -->
+
+   <SUBMITS sub_name="tdeep"/>
+   <FAMILY  name="tdeep">
+     <SUBMITS sub_name="global"/>
+     <FAMILY  name="global">
+       <SUBMITS sub_name="sfc"/>
+       <FAMILY  name="sfc">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/tdeep/global/sfc -->
+     </FAMILY> <!-- sfcoa/tdeep/global -->
+   </FAMILY> <!-- sfcoa/tdeep -->
+
+   <SUBMITS sub_name="tscreen"/>
+   <FAMILY  name="tscreen">
+     <SUBMITS sub_name="global"/>
+     <FAMILY  name="global">
+       <SUBMITS sub_name="ts4snow"/>
+       <FAMILY  name="ts4snow">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/tscreen/global/ts4snow -->
+     </FAMILY> <!-- sfcoa/tscreen/global -->
+   </FAMILY> <!-- sfcoa/tscreen -->
+
+   <SUBMITS sub_name="sno1gs"/>
+   <FAMILY  name="sno1gs">
+     <SUBMITS sub_name="global"/>
+     <FAMILY  name="global">
+       <SUBMITS sub_name="snow"/>
+       <FAMILY  name="snow">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/sno1gs/global/snow -->
+     </FAMILY> <!-- sfcoa/sno1gs/global -->
+
+     <SUBMITS sub_name="lam"/>
+     <FAMILY  name="lam">
+       <SUBMITS sub_name="snow"/>
+       <FAMILY  name="snow">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/sno1gs/lam/snow -->
+     </FAMILY> <!-- sfcoa/sno1gs/lam -->
+   </FAMILY> <!-- sfcoa/sno1gs -->
+
+   <SUBMITS sub_name="snoage"/>
+   <FAMILY  name="snoage">
+     <SUBMITS sub_name="global"/>
+     <FAMILY  name="global">
+       <SUBMITS sub_name="snow"/>
+       <FAMILY  name="snow">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/snoage/global/snow -->
+     </FAMILY> <!-- sfcoa/snoage/global -->
+
+     <SUBMITS sub_name="lam"/>
+     <FAMILY  name="lam">
+       <SUBMITS sub_name="snow"/>
+       <FAMILY  name="snow">
+         <SUBMITS sub_name="UnitTest"/>
+         <MODULE  name="UnitTest"/>
+       </FAMILY> <!-- sfcoa/snoage/lam/snow -->
+     </FAMILY> <!-- sfcoa/snoage/lam -->
+   </FAMILY> <!-- sfcoa/snoage -->
+
+ </FAMILY> <!-- sfcoa -->
 
 </MODULE>

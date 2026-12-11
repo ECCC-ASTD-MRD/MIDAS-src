@@ -1,0 +1,9 @@
+ &namSFCoapszz
+ resisfc = 'tmp5'
+ resisfcOut = 'residuals'
+ anal = 'anal'
+ analvars(1) = 'SD'
+ etiket = 'ENVAR10E'
+/
+ &namTime
+/

@@ -1,0 +1,6 @@
+ &namSFCoaprgg
+ trial = 'lat_lon_sd'
+ analvar = 'SD'
+ targetGrid = 'GLOBAL'
+ lattar = 540
+/

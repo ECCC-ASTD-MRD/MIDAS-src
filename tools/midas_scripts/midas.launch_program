@@ -155,6 +155,16 @@ for file in *; do
     fi
 done
 
+if [[ -d files_updated_inplace ]]; then
+    echo "$(date +%Y%m%d:%H:%M:%S.%N): Copy of files updated in-place"
+    for fileName in files_updated_inplace/*; do
+        baseFileName=$(basename ${fileName})
+        rm -rf ${baseFileName}
+        cp -r  ${fileName} ${baseFileName}
+    done
+fi
+
+
 if [ "${running_mode}" = ddt ]; then
     echo "$(date +%Y%m%d:%H:%M:%S.%N): Launching ${run_pgm} with DDT"
     ## DDT cannot run a script, it must launch the program itself

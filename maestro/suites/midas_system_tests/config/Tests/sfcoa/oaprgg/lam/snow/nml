@@ -1,0 +1,4 @@
+ &namSFCoaprgg
+ trial = 'lat_lon_sd'
+ analvar = 'SD'
+/

@@ -1,0 +1,5 @@
+ &namSFCoahor
+  bgErrorStatistics = 'errfld'
+  topography = 'clim_1080x540'
+  schrad = 500
+/

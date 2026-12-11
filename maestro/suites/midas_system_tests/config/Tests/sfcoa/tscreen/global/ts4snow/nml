@@ -1,0 +1,7 @@
+ &namSFCTopoFilter
+  derisfc = 'derisfc'
+  filteredObs = 'screened'
+  rejects = 'rejects'
+  climato = 'climato'
+  deltaZ = 400.0
+/

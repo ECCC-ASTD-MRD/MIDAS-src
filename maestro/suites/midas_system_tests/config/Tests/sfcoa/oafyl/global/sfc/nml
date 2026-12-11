@@ -1,0 +1,16 @@
+ &namSFCoafyl
+ filteredTrial = 'stdtril_topomod'
+ etiket = 'S079A21N'
+ maxplac = 15000
+ numrep = 15000
+ nomvarsANL(3) = 'PN'
+ nomvarsANL(4) = 'TS'
+ nomvarsANL(5) = 'ES'
+ nomvarsRES(1) = 'UU'
+ nomvarsRES(2) = 'VV'
+ nomvarsRES(3) = 'PN'
+ nomvarsRES(4) = 'TS'
+ nomvarsRES(5) = 'ES'
+/
+ &namTime
+/

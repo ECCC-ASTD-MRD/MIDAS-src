@@ -74,6 +74,10 @@ ${SQLITE_Libraries} ${rttov_LIBRARIES} ${HDF5_Libraries} burp::burp random::rand
 add_executable(randomPert randomPert.f90)
 target_link_libraries(randomPert PRIVATE MPI::MPI_Fortran rmn::rmn-ompi rpncomm::rpncomm vgrid::vgrid midas random::random)
 
+add_executable(sfcoa sfcoa.f90)
+target_link_libraries(sfcoa PRIVATE MPI::MPI_Fortran rmn::rmn-ompi rpncomm::rpncomm vgrid::vgrid midas
+${SQLITE_Libraries} ${rttov_LIBRARIES} ${HDF5_Libraries} burp::burp random::random)
+
 add_executable(sstBias sstBias.f90)
 target_link_libraries(sstBias PRIVATE MPI::MPI_Fortran rmn::rmn-ompi rpncomm::rpncomm vgrid::vgrid midas
 ${SQLITE_Libraries} ${rttov_LIBRARIES} ${HDF5_Libraries} burp::burp random::random)
@@ -92,7 +96,7 @@ target_link_libraries(var1D PRIVATE MPI::MPI_Fortran  rmn::rmn-ompi rpncomm::rpn
 
 set(PROJECT_PROGRAMS adjointTest analysisErrorOI calcStats createLamTemplateGrids dfs diagBmatrix diagHBHt
   energyNorm ensembleH ensPostProcess extractBmatrixFor1Dvar genCoeff isbaPseudo letkf obsImpact obsSelection oMinusF
-  prepcma pseudoOceanIceObs randomPert sstBias sstTrial var var1D)
+  prepcma pseudoOceanIceObs randomPert sfcoa sstBias sstTrial var var1D)
 
 if("${CMAKE_Fortran_COMPILER_ID}" STREQUAL "GNU" AND MKL_SUPPORT)
    ## The variable 'MKLROOT' defined in '$(git rev-parse --show-toplevel)/CMakeLists.txt'

@@ -47,7 +47,7 @@ CLEAN_UNITTEST_CATCHUP=@CLEAN_UNITTEST_CATCHUP@
 
 ## Set this variable for the number of minimization iterations
 ## 'NITERMAX' for EnVar in the tests '/Tests/var/EnVar/gdps',
-## '/Tests/var/EnVar/hrdps' and 'Tests/var/EnVar/tropicalCyclone' and
+## '/Tests/var/EnVar/hrdps' and '/Tests/var/EnVar/tropicalCyclone' and
 ## the 'var1D' test '/Tests/var1D/idealized'.
 VAR_NITERMAX=@VAR_NITERMAX@
 
