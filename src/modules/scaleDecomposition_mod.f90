@@ -428,6 +428,13 @@ contains
     !
     !               - ensembleStateVector(1) contains the selected scales
     !
+    !           Implementation: the ensemble is treated one latitude at a time (instead
+    !           of one member at a time). In ensembleStateVector, each level is stored
+    !           as (member, step, lon, lat): one latitude is a contiguous block of data,
+    !           while one member is scattered. For one latitude, the members play the
+    !           role of the first horizontal dimension and the longitudes the role of
+    !           the second one in vms_transform.
+    !
     implicit none
 
     ! Arguments:
@@ -442,16 +449,15 @@ contains
     logical, optional,          intent(in)    :: writeResponseFunction_opt ! Option to write the filter response functions to text files
     logical, optional,          intent(in)    :: writeTransformInfo_opt ! Option to write the eigenvectors to text files
     character(len=*), optional, intent(in)    :: TGhandling_opt ! Option related to the handling of the 2D field TG
-    logical, optional,          intent(in)    :: decompose3Dpressure_opt ! Decompose P_T/M if present
-    
+    logical, optional,          intent(in)    :: decompose3dPressure_opt ! Decompose P_T/M if present
+
     ! Locals:
-    type(struct_gsv), allocatable :: gridStateVector_oneMember(:)
     type(struct_gsv) :: gridStateVector_ensScaling
     type(struct_hco), pointer :: hco
-    real(8), allocatable :: vertModesState4d(:,:,:,:)
-    real(8), allocatable :: vertModesState4dFiltered(:,:,:,:)
-    real(8), allocatable, target :: gridState4d(:,:,:,:)
-    real(8), pointer     :: ptr4d_r8(:,:,:,:)
+    real(4), allocatable :: ensOneLat(:,:,:,:)                 ! (member,step,lon,varLev): all the variables for one latitude
+    real(8), allocatable :: gridState4d(:,:,:,:)               ! (member,lon,lev,step): one variable for one latitude
+    real(8), allocatable :: vertModesState4d(:,:,:,:)          ! (member,lon,mode,step)
+    real(8), allocatable :: vertModesState4dFiltered(:,:,:,:)  ! (member,lon,mode,step)
     real(8), allocatable :: responseFunction(:,:)
     real(8), allocatable :: bandSum(:,:)
     real(4), pointer     :: ptr4d_r4(:,:,:,:), ptr4d2_r4(:,:,:,:)
@@ -464,16 +470,18 @@ contains
     integer :: nMode, nModeMax, modeIndex, modeBeg, modeEnd, mTrunc
     integer :: myLonBeg, myLonEnd, myLatBeg, myLatEnd
     integer :: lonPerPE, latPerPE, lonPerPEmax, latPerPEmax
-    integer :: numVar, varIndex, memberIndex
+    integer :: numVar, varIndex, memberIndex, nEns, numVarLev, varLevIndex
     integer :: numStep, stepIndex
     integer :: nLev, nLev_M, nLev_T
-    integer :: levIndex,latIndex,lonIndex
+    integer :: levIndex, latIndex, lonIndex
+    integer :: offset, offset3d, ensOutIndex
     integer :: vertWaveBandIndex, vertWaveBandIndexStart, vertWaveBandIndexEnd
     integer :: vertWaveBandIndexLoopStart, vertWaveBandIndexLoopEnd, vertWaveBandIndexLoopDirection
     logical :: writeResponseFunction
     logical :: writeTransformInfo
     logical :: expanded2dfield
     logical :: decompose3dPressure
+    logical :: scalingAllocated
     type(struct_vms), save :: vModes
     logical,          save :: firstTime = .true.
 
@@ -488,12 +496,10 @@ contains
     end if
 
     call rti_tmg_start(190,'scd_vertical')
-    
+
     !
     !- 1.  Setup some variables
     !
-    call rti_tmg_start(191,'scd_vertical-setup')
-    
     if (present(vertWaveBandIndexSelected_opt)) then
       vertWaveBandIndexSelected = vertWaveBandIndexSelected_opt
     else
@@ -511,7 +517,7 @@ contains
     else
       decompose3Dpressure=.false.
     end if
-     
+
     if (trim(decompositionMode) == 'Split') then
       mTrunc = vertWaveBandPeaks(1)
       vertWaveBandIndexStart     = 2 ! Skip the shallowest scales
@@ -545,11 +551,17 @@ contains
       call rti_abort('scd_vertical: unknown decomposition type')
     end if
 
+    if (ens_getDataKind(ensembleStateVector(1)) /= 4) then
+      call rti_abort('scd_vertical: only implemented for real(4) ensembles')
+    end if
+
     nLev_M = ens_getNumLev(ensembleStateVector(1),'MM')
     nLev_T = ens_getNumLev(ensembleStateVector(1),'TH')
     nModeMax=max(nLev_M,nLev_T)
 
-    numStep = ens_getNumStep(ensembleStateVector(1))
+    numStep   = ens_getNumStep(ensembleStateVector(1))
+    nEns      = ens_getNumMembers(ensembleStateVector(1))
+    numVarLev = ens_getNumVarLev(ensembleStateVector(1))
 
     hco => ens_getHco(ensembleStateVector(1))
     call mmpi_setup_latbands(hco%nj, latPerPE, latPerPEmax, myLatBeg, myLatEnd)
@@ -607,7 +619,7 @@ contains
       end if
       firstTime = .false.
     end if
-    
+
     !
     !- 3.  Vertical scale decomposition
     !
@@ -615,22 +627,14 @@ contains
     call ens_varNamesList(varNamesList,ensembleStateVector(1))
     numVar = size(varNamesList)
 
-    if (trim(decompositionMode) == 'Split') then
-      allocate(gridStateVector_oneMember(nVertWaveBand))
-      do vertWaveBandIndex = 1, nVertWaveBand
-        call gsv_allocate(gridStateVector_oneMember(vertWaveBandIndex), numStep,                  &
-                          ens_getHco(ensembleStateVector(1)), ens_getVco(ensembleStateVector(1)), &
-                          varNames_opt=varNamesList, datestamp_opt=tim_getDatestamp(),            &
-                          mpi_local_opt=.true., mpi_distribution_opt='Tiles', dataKind_opt=8)
-      end do
-    else ! Select
-      allocate(gridStateVector_oneMember(1))
-      call gsv_allocate(gridStateVector_oneMember(1), numStep,                                  &
-                        ens_getHco(ensembleStateVector(1)), ens_getVco(ensembleStateVector(1)), &
-                        varNames_opt=varNamesList, datestamp_opt=tim_getDatestamp(),            &
-                        mpi_local_opt=.true., mpi_distribution_opt='Tiles', dataKind_opt=8)
-    end if
+    ! Work arrays for one latitude. The level dimension is allocated with nModeMax
+    ! and only the first nLev levels of the current variable are used.
+    allocate(ensOneLat(nEns,numStep,myLonBeg:myLonEnd,numVarLev))
+    allocate(gridState4d(nEns,myLonBeg:myLonEnd,nModeMax,numStep))
+    allocate(vertModesState4d(nEns,myLonBeg:myLonEnd,nModeMax,numStep))
+    allocate(vertModesState4dFiltered(nEns,myLonBeg:myLonEnd,nModeMax,numStep))
 
+    scalingAllocated = .false.
     if ( (trim(decompositionType) == 'Covariances' .and. (ens_varExist(ensembleStateVector(1),'P_M') .or. ens_varExist(ensembleStateVector(1),'P_T'))) .or. &
           trim(decompositionType) == 'Correlations') then
       call gsv_allocate(gridStateVector_ensScaling, numStep,                                    &
@@ -645,31 +649,36 @@ contains
         call ens_copyEnsStdDev(ensembleStateVector(1),    & ! IN
                                gridStateVector_ensScaling)  ! OUT
       end if
+      scalingAllocated = .true.
     end if
 
-    call rti_tmg_stop(191) !  scd_vertical-setup
-    
-    call rti_tmg_start(192,'scd_vertical-scaleDecompLoop')
-    
-    do memberIndex = 1, ens_getNumMembers(ensembleStateVector(1))
+    do latIndex = myLatBeg, myLatEnd
 
-      call rti_tmg_start(193,'scd_vertical-scaleDecompLoop-copyMember')
-      call ens_copyMember(ensembleStateVector(1), gridStateVector_oneMember(1), memberIndex) ! extract all the vertical scales
-      call rti_tmg_stop(193)
-      
+      ! Extract all the vertical scales of all the members for this latitude. The
+      ! decomposition reads only ensOneLat and writes only in ensembleStateVector:
+      ! the order of the variables does not matter, even in Select mode.
+      call copyOneLat(ensembleStateVector(1), ensOneLat, myLonBeg, latIndex)
+
       do varIndex = 1, numVar
-       
+
         varNameForTransform = varNamesList(varIndex)
+        offset = ens_getOffsetFromVarName(ensembleStateVector(1),varNamesList(varIndex))
 
         if ( (varNameForTransform == 'P_T' .or. varNameForTransform == 'P_M') .and. &
              .not. decompose3dPressure) then
-          cycle
+          ! Not decomposed: all the perturbations stay in the shallowest scales
+          if (trim(decompositionMode) == 'Split') then
+            do vertWaveBandIndex = vertWaveBandIndexLoopStart, vertWaveBandIndexLoopEnd, vertWaveBandIndexLoopDirection
+              do levIndex = 1, ens_getNumLev(ensembleStateVector(1),trim(vnl_varLevelFromVarName(varNameForTransform)))
+                ptr4d_r4 => ens_getOneLev_r4(ensembleStateVector(vertWaveBandIndex),offset+levIndex)
+                ptr4d_r4(:,:,:,latIndex) = 0.0
+              end do
+            end do
+          end if
+          cycle ! varIndex
         end if
-        
-        if (memberIndex == 1) write(*,*) 'JFC varname for transform', 1, varNameForTransform
-        
+
         expanded2dfield = .false.
-        nullify(ptr4d_r8)
         if (vnl_varLevelFromVarName(trim(varNamesList(varIndex))).eq.'MM' .or. &
             vnl_varLevelFromVarName(trim(varNamesList(varIndex))).eq.'TH') then
           if (vnl_varLevelFromVarName(trim(varNamesList(varIndex))).eq.'MM') then
@@ -677,20 +686,14 @@ contains
           else
             nLev  = nLev_T
           end if
-          call rti_tmg_start(194,'scd_vertical-scaleDecompLoop-extract3d')
-          call extract3d(gridStateVector_oneMember(1), gridState4d, nLev, &
-                         trim(varNamesList(varIndex)))
-          call rti_tmg_stop(194)
-          ptr4d_r8 => gridState4d
+          call extract3d(ensOneLat, gridState4d, myLonBeg, nLev, offset)
           if (isScalingNeeded(decompositionType,varNameForTransform)) then
-            call rti_tmg_start(195,'scd_vertical-scaleDecompLoop-scaling')
-            call ensPertScaling(ptr4d_r8, gridStateVector_ensScaling, varNameForTransform, 'scale')
-            call rti_tmg_stop(195)
+            call ensPertScaling(gridState4d, gridStateVector_ensScaling, myLonBeg, latIndex, nLev, &
+                                varNameForTransform, 'scale')
           end if
         else
           if (trim(varNamesList(varIndex)) == 'TG') then
             if (trim(TGhandling) == 'expandWithTT') then
-              if (allocated(gridState4d)) deallocate(gridState4d)
               varNameForTransform = 'TT'
               if (.not. ens_varExist(ensembleStateVector(1),varNameForTransform)) then
                 call rti_abort('scd_vertical: TT not available to expand TG')
@@ -699,7 +702,6 @@ contains
               cycle ! varIndex
             end if
           else if (trim(varNamesList(varIndex)) == 'P0') then
-            if (allocated(gridState4d)) deallocate(gridState4d)
             varNameForTransform = 'P_T'
             if (.not. ens_varExist(ensembleStateVector(1),varNameForTransform)) then
               call rti_abort('scd_vertical: P_T not available to expand P0')
@@ -710,42 +712,26 @@ contains
             write(*,*) 'varlevel = ', vnl_varLevelFromVarName(trim(varNamesList(varIndex)))
             call rti_abort('scd_vertical: variable not handle yet')
           end if
-          call rti_tmg_start(196,'scd_vertical-scaleDecompLoop-expand2dto3d')
-          if (memberIndex == 1) write(*,*) 'JFC before expand2dto3d', varNameForTransform
-          call expand2dto3d(gridStateVector_oneMember(1), gridState4d, nLev, &
-                            varNamesList(varIndex), varNameForTransform,     &
+          nLev     = ens_getNumLev(ensembleStateVector(1),trim(vnl_varLevelFromVarName(varNameForTransform)))
+          offset3d = ens_getOffsetFromVarName(ensembleStateVector(1),varNameForTransform)
+          call expand2dto3d(ensOneLat, gridState4d, myLonBeg, latIndex, nLev, &
+                            offset, offset3d, varNamesList(varIndex), varNameForTransform, &
                             gridStateVector_ensScaling, decompositionType)
-          call rti_tmg_stop(196)
           expanded2dfield = .true.
-          ptr4d_r8 => gridState4d
         end if
         nMode = nLev
 
-        if (allocated(vertModesState4d)) deallocate(vertModesState4d)
-        allocate(vertModesState4d(myLonBeg:myLonEnd,myLatBeg:myLatEnd,nMode,numStep))
-
         !- GridPoint space -> Vertical modes space
-        call rti_tmg_start(197,'scd_vertical-scaleDecompLoop-GridPointToVertModes')
+        !  (members in the first horizontal dimension, longitudes in the second one)
         do stepIndex = 1, numStep ! Loop on ensemble time bin
-          call vms_transform(vModes, vertModesState4d(:,:,:,stepIndex),         &
-                             ptr4d_r8(:,:,:,stepIndex), 'GridPointToVertModes', &
-                             myLonBeg, myLonEnd, myLatBeg, myLatEnd, nLev,      &
+          call vms_transform(vModes, vertModesState4d(:,:,:,stepIndex),              &
+                             gridState4d(:,:,:,stepIndex), 'GridPointToVertModes',   &
+                             1, nEns, myLonBeg, myLonEnd, nLev,                      &
                              varNameForTransform, modeEnd_opt=mTrunc)
         end do
-        call rti_tmg_stop(197)
 
         !- Filtering
-        if (allocated(vertModesState4dFiltered)) deallocate(vertModesState4dFiltered)
-        allocate(vertModesState4dFiltered(myLonBeg:myLonEnd,myLatBeg:myLatEnd,nMode,numStep))
-
         do vertWaveBandIndex = vertWaveBandIndexLoopStart, vertWaveBandIndexLoopEnd, vertWaveBandIndexLoopDirection
-
-          if (trim(decompositionMode) == 'Split' .and. .not. expanded2dfield) then
-            ! For expanded 2d fields, no need to reset ptr4d_r8 since the insertion of the scale decomposition
-            ! in gridStateVector_oneMember will be made later in the call of extract2dFrom3d
-            nullify(ptr4d_r8)
-            call gsv_getField(gridStateVector_oneMember(vertWaveBandIndex),ptr4d_r8,varName_opt=varNamesList(varIndex))
-          end if
 
           ! Select only the modes needed to make the transform faster
           if (vertWaveBandIndex == nVertWaveBand ) then
@@ -761,132 +747,111 @@ contains
 
           do stepIndex = 1, numStep ! Loop on ensemble time bin
 
-            call rti_tmg_start(198,'scd_vertical-scaleDecompLoop-filtering')
-            !$OMP PARALLEL DO PRIVATE (modeIndex,latIndex,lonIndex)
+            !$OMP PARALLEL DO PRIVATE (modeIndex,lonIndex,memberIndex)
             do modeIndex = modeBeg, modeEnd
-              do latIndex = myLatBeg, myLatEnd
-                do lonIndex = myLonBeg, myLonEnd
-                  vertModesState4dFiltered(lonIndex,latIndex,modeIndex,stepIndex) =   &
-                       responseFunction(modeIndex,vertWaveBandIndex) *        &
-                       vertModesState4d(lonIndex,latIndex,modeIndex,stepIndex)
+              do lonIndex = myLonBeg, myLonEnd
+                do memberIndex = 1, nEns
+                  vertModesState4dFiltered(memberIndex,lonIndex,modeIndex,stepIndex) = &
+                       responseFunction(modeIndex,vertWaveBandIndex) *                 &
+                       vertModesState4d(memberIndex,lonIndex,modeIndex,stepIndex)
                 end do
               end do
             end do
             !$OMP END PARALLEL DO
-            call rti_tmg_stop(198)
-            
+
             !- Vertical modes space -> GridPoint space
-            call rti_tmg_start(199,'scd_vertical-scaleDecompLoop-VertModesToGridPoint')
             call vms_transform(vModes, vertModesState4dFiltered(:,:,:,stepIndex), &
-                               ptr4d_r8(:,:,:,stepIndex), 'VertModesToGridPoint', &
-                               myLonBeg, myLonEnd, myLatBeg, myLatEnd, nLev,      &
+                               gridState4d(:,:,:,stepIndex), 'VertModesToGridPoint', &
+                               1, nEns, myLonBeg, myLonEnd, nLev,                 &
                                varNameForTransform, modeBeg_opt=modeBeg,          &
                                modeEnd_opt=modeEnd)
-            call rti_tmg_stop(199)
-            
+
           end do ! stepIndex
 
+          !- Insert the result in the ensemble of the waveband
+          if (trim(decompositionMode) == 'Split') then
+            ensOutIndex = vertWaveBandIndex
+          else
+            ensOutIndex = 1
+          end if
           if (expanded2dfield) then
-            call rti_tmg_start(196,'scd_vertical-scaleDecompLoop-expand2dto3d')
-            if (memberIndex == 1) write(*,*) 'JFC before extract2dFrom3d', varNameForTransform
-            if (trim(decompositionMode) == 'Split') then
-              call extract2dFrom3d(gridStateVector_oneMember(vertWaveBandIndex), ptr4d_r8, nLev, &
-                                   varNamesList(varIndex), gridStateVector_ensScaling, decompositionType)
-            else
-              call extract2dFrom3d(gridStateVector_oneMember(1), ptr4d_r8, nLev, &
-                                   varNamesList(varIndex), gridStateVector_ensScaling, decompositionType)
+            call extract2dFrom3d(ensembleStateVector(ensOutIndex), gridState4d, myLonBeg, latIndex, nLev, &
+                                 offset, varNamesList(varIndex), gridStateVector_ensScaling, decompositionType)
+          else
+            if (isScalingNeeded(decompositionType,varNameForTransform)) then
+              call ensPertScaling(gridState4d, gridStateVector_ensScaling, myLonBeg, latIndex, nLev, &
+                                  varNameForTransform, 'unscale')
             end if
-            call rti_tmg_stop(196)
-          else if (isScalingNeeded(decompositionType,varNameForTransform)) then
-            call rti_tmg_start(195,'scd_vertical-scaleDecompLoop-scaling')
-            call ensPertScaling(ptr4d_r8, gridStateVector_ensScaling, varNameForTransform, 'unscale')
-            call rti_tmg_stop(195)
+            call insert3d(ensembleStateVector(ensOutIndex), gridState4d, myLonBeg, latIndex, nLev, offset)
           end if
 
         end do ! vertWaveBandIndex
       end do ! variables
 
       if (ens_varExist(ensembleStateVector(1),'TG') .and. trim(TGhandling) /= 'expandWithTT') then
-        call adhocTGdecomposition(gridStateVector_oneMember, decompositionMode, TGhandling, &
-                                  vertWaveBandIndexLoopStart, vertWaveBandIndexLoopEnd, &
+        call adhocTGdecomposition(ensembleStateVector, ensOneLat, myLonBeg, latIndex,           &
+                                  ens_getOffsetFromVarName(ensembleStateVector(1),'TG'),        &
+                                  decompositionMode, TGhandling,                                &
+                                  vertWaveBandIndexLoopStart, vertWaveBandIndexLoopEnd,         &
                                   vertWaveBandIndexLoopDirection, nVertWaveBand)
       end if
 
-      call rti_tmg_start(193,'scd_vertical-scaleDecompLoop-copyMember')
-      if (trim(decompositionMode) == 'Split') then
-        do vertWaveBandIndex = vertWaveBandIndexLoopStart, vertWaveBandIndexLoopEnd, vertWaveBandIndexLoopDirection
-          call ens_insertMember(ensembleStateVector(vertWaveBandIndex),                  &
-                                gridStateVector_oneMember(vertWaveBandIndex), memberIndex)
-        end do
-      else ! Select
-        call ens_insertMember(ensembleStateVector(1), gridStateVector_oneMember(1), memberIndex)
-      end if
-      call rti_tmg_stop(193)
+    end do ! latIndex
 
-    end do ! memberIndex
-
-    call rti_tmg_stop(192) ! scd_vertical-scaleDecompLoop
-    
     deallocate(vertModesState4dFiltered)
     deallocate(vertModesState4d)
-    if (trim(decompositionMode) == 'Split') then
-      do vertWaveBandIndex = 1, nVertWaveBand
-        call gsv_deallocate(gridStateVector_oneMember(vertWaveBandIndex))
-      end do
-    else
-      call gsv_deallocate(gridStateVector_oneMember(1))
-    end if
-    if (ens_varExist(ensembleStateVector(1),'P_M') .or. ens_varExist(ensembleStateVector(1),'P_T')) then
-      call gsv_deallocate(gridStateVector_ensScaling)
-    end if
+    deallocate(gridState4d)
+    deallocate(ensOneLat)
+    if (scalingAllocated) call gsv_deallocate(gridStateVector_ensScaling)
     deallocate(responseFunction)
+    deallocate(varNamesList)
 
     !
-    !- 3.  In split mode, isolate the shallowest scales in vertWaveBandIndex = 1 by difference in grid point space
+    !- 4.  In split mode, isolate the shallowest scales in vertWaveBandIndex = 1 by difference in grid point space
     !
-    
     if (trim(decompositionMode) == 'Split') then
-      
-      call rti_tmg_start(200,'scd_vertical-smallScaleIsolation')
 
       if (nVertWaveBand == 2) then
 
-        do levIndex = 1, ens_getNumVarLev(ensembleStateVector(1))
-          ptr4d_r4  => ens_getOneLev_r4(ensembleStateVector(1),levIndex) ! full scale
-          ptr4d2_r4 => ens_getOneLev_r4(ensembleStateVector(2),levIndex) ! deep scale
+        do varLevIndex = 1, numVarLev
+          ptr4d_r4  => ens_getOneLev_r4(ensembleStateVector(1),varLevIndex) ! full scale
+          ptr4d2_r4 => ens_getOneLev_r4(ensembleStateVector(2),varLevIndex) ! deep scale
           !$OMP PARALLEL DO PRIVATE (memberIndex,stepIndex,lonIndex,latIndex)
           do latIndex = myLatBeg, myLatEnd
             do lonIndex = myLonBeg, myLonEnd
-              do stepIndex = 1, ens_getNumStep(ensembleStateVector(1))                
-                do memberIndex = 1, ens_getNumMembers(ensembleStateVector(1))
-                  ptr4d_r4(memberIndex,stepIndex,lonIndex,latIndex) = ptr4d_r4(memberIndex,stepIndex,lonIndex,latIndex) - ptr4d2_r4(memberIndex,stepIndex,lonIndex,latIndex)
+              do stepIndex = 1, numStep
+                do memberIndex = 1, nEns
+                  ptr4d_r4(memberIndex,stepIndex,lonIndex,latIndex) = ptr4d_r4(memberIndex,stepIndex,lonIndex,latIndex) - &
+                                                                      ptr4d2_r4(memberIndex,stepIndex,lonIndex,latIndex)
                 end do
               end do
             end do
           end do
           !$OMP END PARALLEL DO
         end do
-        
+
       else
 
-        allocate(bandSum(ens_getNumMembers(ensembleStateVector(1)),ens_getNumStep(ensembleStateVector(1))))
-        do levIndex = 1, ens_getNumVarLev(ensembleStateVector(1))
-          ptr4d_r4  => ens_getOneLev_r4(ensembleStateVector(1),levIndex) ! full scale
+        allocate(bandSum(nEns,numStep))
+        do varLevIndex = 1, numVarLev
+          ptr4d_r4  => ens_getOneLev_r4(ensembleStateVector(1),varLevIndex) ! full scale
           !$OMP PARALLEL DO PRIVATE (memberIndex,stepIndex,lonIndex,latIndex,vertWaveBandIndex,bandSum,ptr4d2_r4)
           do latIndex = myLatBeg, myLatEnd
             do lonIndex = myLonBeg, myLonEnd
               bandSum(:,:) = 0.d0
               do vertWaveBandIndex = 2, nVertWaveBand
-                ptr4d2_r4 => ens_getOneLev_r4(ensembleStateVector(vertWaveBandIndex),levIndex) ! other scale
-                do stepIndex = 1, ens_getNumStep(ensembleStateVector(1))
-                  do memberIndex = 1, ens_getNumMembers(ensembleStateVector(1))
-                    bandSum(memberIndex,stepIndex) = bandSum(memberIndex,stepIndex) + real(ptr4d2_r4(memberIndex,stepIndex,lonIndex,latIndex),8)
+                ptr4d2_r4 => ens_getOneLev_r4(ensembleStateVector(vertWaveBandIndex),varLevIndex) ! other scale
+                do stepIndex = 1, numStep
+                  do memberIndex = 1, nEns
+                    bandSum(memberIndex,stepIndex) = bandSum(memberIndex,stepIndex) + &
+                                                     real(ptr4d2_r4(memberIndex,stepIndex,lonIndex,latIndex),8)
                   end do
                 end do
               end do
-              do stepIndex = 1, ens_getNumStep(ensembleStateVector(1))
-                do memberIndex = 1, ens_getNumMembers(ensembleStateVector(1))
-                  ptr4d_r4(memberIndex,stepIndex,lonIndex,latIndex) = real(real(ptr4d_r4(memberIndex,stepIndex,lonIndex,latIndex),8) - bandSum(memberIndex,stepIndex),4)
+              do stepIndex = 1, numStep
+                do memberIndex = 1, nEns
+                  ptr4d_r4(memberIndex,stepIndex,lonIndex,latIndex) = &
+                       real(real(ptr4d_r4(memberIndex,stepIndex,lonIndex,latIndex),8) - bandSum(memberIndex,stepIndex),4)
                 end do
               end do
             end do
@@ -896,13 +861,11 @@ contains
         deallocate(bandSum)
 
       end if
-        
-      call rti_tmg_stop(200)
-      
+
     end if
 
     call rti_tmg_stop(190) ! scd_vertical
-    
+
   end subroutine scd_vertical
 
   !--------------------------------------------------------------------------
@@ -1038,16 +1001,85 @@ contains
   end function isScalingNeeded
 
   !--------------------------------------------------------------------------
+  ! copyOneLat
+  !--------------------------------------------------------------------------
+  subroutine copyOneLat(ens, ensOneLat, lonBeg, latIndex)
+    !
+    ! :Purpose: Copy all the members, time steps, longitudes and levels of one
+    !           latitude of the ensemble. Since the ensemble is stored as
+    !           (member, step, lon, lat) for each level, the data copied for each
+    !           level is contiguous.
+    !
+    implicit none
+
+    ! Arguments:
+    integer,          intent(in)    :: lonBeg   ! First local longitude
+    integer,          intent(in)    :: latIndex ! Latitude to copy
+    type(struct_ens), intent(inout) :: ens      ! Ensemble
+    real(4),          intent(out)   :: ensOneLat(:,:,lonBeg:,:) ! (member,step,lon,varLev)
+
+    ! Locals:
+    real(4), pointer :: ptr4d_r4(:,:,:,:)
+    integer :: varLevIndex
+
+    !$OMP PARALLEL DO PRIVATE (varLevIndex,ptr4d_r4)
+    do varLevIndex = 1, size(ensOneLat,4)
+      ptr4d_r4 => ens_getOneLev_r4(ens,varLevIndex)
+      ensOneLat(:,:,:,varLevIndex) = ptr4d_r4(:,:,:,latIndex)
+    end do
+    !$OMP END PARALLEL DO
+
+  end subroutine copyOneLat
+
+  !--------------------------------------------------------------------------
+  ! insert3d
+  !--------------------------------------------------------------------------
+  subroutine insert3d(ens, gridState4d, lonBeg, latIndex, nLev, offset)
+    !
+    ! :Purpose: Insert the nLev levels of gridState4d in a 3D variable of the
+    !           ensemble, for one latitude
+    !
+    implicit none
+
+    ! Arguments:
+    integer,          intent(in)    :: lonBeg   ! First local longitude
+    integer,          intent(in)    :: latIndex ! Latitude treated
+    integer,          intent(in)    :: nLev     ! Number of levels of the variable
+    integer,          intent(in)    :: offset   ! Offset of the variable in the ensemble levels
+    type(struct_ens), intent(inout) :: ens      ! Ensemble
+    real(8),          intent(in)    :: gridState4d(:,lonBeg:,:,:) ! (member,lon,lev,step)
+
+    ! Locals:
+    real(4), pointer :: ptr4d_r4(:,:,:,:)
+    integer :: levIndex, stepIndex, lonIndex
+
+    !$OMP PARALLEL DO PRIVATE (levIndex,stepIndex,lonIndex,ptr4d_r4)
+    do levIndex = 1, nLev
+      ptr4d_r4 => ens_getOneLev_r4(ens,offset+levIndex)
+      do lonIndex = lbound(gridState4d,2), ubound(gridState4d,2)
+        do stepIndex = 1, size(gridState4d,4)
+          ptr4d_r4(:,stepIndex,lonIndex,latIndex) = real(gridState4d(:,lonIndex,levIndex,stepIndex),4)
+        end do
+      end do
+    end do
+    !$OMP END PARALLEL DO
+
+  end subroutine insert3d
+
+  !--------------------------------------------------------------------------
   ! ensPertScaling
   !--------------------------------------------------------------------------
-  subroutine ensPertScaling(pert_ptr4d_r8,statevector_ensScaling, varName, mode)
+  subroutine ensPertScaling(gridState4d, statevector_ensScaling, lonBeg, latIndex, nLev, varName, mode)
     !
     ! :Purpose: scale or unscale perturbations using the ensemble mean or StdDev values
     !
     implicit none
 
     ! Arguments:
-    real(8), pointer, intent(inout) :: pert_ptr4d_r8(:,:,:,:) ! ensemble perturbations
+    integer,          intent(in)    :: lonBeg                 ! First local longitude
+    integer,          intent(in)    :: latIndex               ! Latitude treated
+    integer,          intent(in)    :: nLev                   ! Number of levels of the variable
+    real(8),          intent(inout) :: gridState4d(:,lonBeg:,:,:) ! ensemble perturbations (member,lon,lev,step)
     type(struct_gsv), intent(in)    :: statevector_ensScaling ! statevector with ensemble mean or StdDev
     character(len=*), intent(in)    :: varName                ! variable name
     character(len=*), intent(in)    :: mode                   ! scale or unscale
@@ -1055,7 +1087,7 @@ contains
     ! Locals:
     real(8), pointer :: norm_ptr4d_r8(:,:,:,:)
     real(8) :: factor
-    integer :: stepIndex, levIndex, lonIndex, latIndex, nLev
+    integer :: stepIndex, levIndex, lonIndex
 
     if (mode /= 'scale' .and. mode /= 'unscale') then
       write(*,*)
@@ -1065,28 +1097,23 @@ contains
 
     call gsv_getField(statevector_ensScaling,norm_ptr4d_r8,varName_opt=varName)
 
-    nLev = gsv_getNumLevFromVarName(statevector_ensScaling, varName)
+    !$OMP PARALLEL DO PRIVATE (stepIndex,levIndex,lonIndex,factor)
+    do levIndex = 1, nLev
+      do stepIndex = 1, size(gridState4d,4)
+        do lonIndex = lbound(gridState4d,2), ubound(gridState4d,2)
 
-    !$OMP PARALLEL DO PRIVATE (stepIndex,levIndex,latIndex,lonIndex,factor)
-    do stepIndex = 1, statevector_ensScaling%numStep
-      do levIndex = 1, nLev
-        do latIndex = statevector_ensScaling%myLatBeg, stateVector_ensScaling%myLatEnd
-          do lonIndex = statevector_ensScaling%myLonBeg, statevector_ensScaling%myLonEnd
-
-            if (mode == 'scale') then
-              if (norm_ptr4d_r8(lonIndex,latIndex,levIndex,stepIndex) > 0.0d0) then
-                factor = 1.d0 / norm_ptr4d_r8(lonIndex,latIndex,levIndex,stepIndex)
-              else
-                factor = 0.d0
-              end if
+          if (mode == 'scale') then
+            if (norm_ptr4d_r8(lonIndex,latIndex,levIndex,stepIndex) > 0.0d0) then
+              factor = 1.d0 / norm_ptr4d_r8(lonIndex,latIndex,levIndex,stepIndex)
             else
-              factor = norm_ptr4d_r8(lonIndex,latIndex,levIndex,stepIndex)
+              factor = 0.d0
             end if
+          else
+            factor = norm_ptr4d_r8(lonIndex,latIndex,levIndex,stepIndex)
+          end if
 
-            pert_ptr4d_r8(lonIndex,latIndex,levIndex,stepIndex) = pert_ptr4d_r8(lonIndex,latIndex,levIndex,stepIndex) * &
-                                                                  factor
+          gridState4d(:,lonIndex,levIndex,stepIndex) = gridState4d(:,lonIndex,levIndex,stepIndex) * factor
 
-          end do
         end do
       end do
     end do
@@ -1097,37 +1124,27 @@ contains
   !--------------------------------------------------------------------------
   ! extract3d
   !--------------------------------------------------------------------------
-  subroutine extract3d(statevector, gridState4d, nLev, varName3d)
+  subroutine extract3d(ensOneLat, gridState4d, lonBeg, nLev, offset)
     !
-    ! :Purpose: ExtractvarName3d and insert the results in gridState4d
+    ! :Purpose: Extract a 3D variable from ensOneLat and insert the results in gridState4d
     !
     implicit none
 
     ! Arguments:
-    type(struct_gsv)    , intent(in)  :: statevector ! Gridded state containing full state of member
-    real(8), allocatable, intent(out) :: gridState4d(:,:,:,:) ! Combined varName2d+varName3d gridded state
-    integer             , intent(out) :: nLev ! Number of vertical levels for the 3D field
-    character(len=*)    , intent(in)  :: varName3d ! Variable name of the 3d field
+    integer, intent(in)  :: lonBeg ! First local longitude
+    integer, intent(in)  :: nLev   ! Number of vertical levels for the 3D field
+    integer, intent(in)  :: offset ! Offset of the variable in the ensemble levels
+    real(4), intent(in)  :: ensOneLat(:,:,lonBeg:,:)   ! All variables for one latitude (member,step,lon,varLev)
+    real(8), intent(out) :: gridState4d(:,lonBeg:,:,:) ! 3D field for one latitude (member,lon,lev,step)
 
     ! Locals:
-    real(8), pointer     :: var3d_ptr4d_r8(:,:,:,:)
-    integer :: stepIndex, levIndex, lonIndex, latIndex
+    integer :: stepIndex, levIndex, lonIndex
 
-    call gsv_getField(stateVector,var3d_ptr4d_r8,varName_opt=varName3d)
-
-    nLev = gsv_getNumLevFromVarName(stateVector,varName3d)
-
-    if (allocated(gridState4d)) deallocate(gridState4d)
-
-    allocate(gridState4d(statevector%myLonBeg:statevector%myLonEnd,statevector%myLatBeg:statevector%myLatEnd,nLev,statevector%numStep))
-
-    !$OMP PARALLEL DO PRIVATE (stepIndex,levIndex,latIndex,lonIndex)
-    do stepIndex = 1, statevector%numStep
-      do levIndex = 1, nLev
-        do latIndex = statevector%myLatBeg, statevector%myLatEnd
-          do lonIndex = statevector%myLonBeg, statevector%myLonEnd
-            gridState4d(lonIndex,latIndex,levIndex,stepIndex) = var3d_ptr4d_r8(lonIndex,latIndex,levIndex,stepIndex)
-          end do
+    !$OMP PARALLEL DO PRIVATE (stepIndex,levIndex,lonIndex)
+    do levIndex = 1, nLev
+      do stepIndex = 1, size(gridState4d,4)
+        do lonIndex = lbound(gridState4d,2), ubound(gridState4d,2)
+          gridState4d(:,lonIndex,levIndex,stepIndex) = real(ensOneLat(:,stepIndex,lonIndex,offset+levIndex),8)
         end do
       end do
     end do
@@ -1138,7 +1155,8 @@ contains
   !--------------------------------------------------------------------------
   ! expand2dTo3d
   !--------------------------------------------------------------------------
-  subroutine expand2dTo3d(statevector, gridState4d, nLev, varName2d, varName3d, &
+  subroutine expand2dTo3d(ensOneLat, gridState4d, lonBeg, latIndex, nLev, &
+                          offset2d, offset3d, varName2d, varName3d,       &
                           statevector_ensScaling, decompositionType)
     !
     ! :Purpose: Combine varName2d and varName3d to create a new 3D field with varName2d
@@ -1147,67 +1165,59 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_gsv)    , intent(in)    :: statevector ! Gridded state: full state of an ensemble member
-    real(8), allocatable, intent(inout) :: gridState4d(:,:,:,:) ! Combined varName2d and varName3d state
-    integer             , intent(out)   :: nLev ! Number of vertical levels for the 3D field
-    character(len=*)    , intent(in)    :: varName2d ! Variable name of the 2d field
-    character(len=*)    , intent(in)    :: varName3d ! Variable name of the 3d field
-    type(struct_gsv)    , intent(in)    :: statevector_ensScaling ! State vector containing data for scaling/normalization
-    character(len=*)    , intent(in)    :: decompositionType ! Covariances or Correlations
+    integer         , intent(in)  :: lonBeg   ! First local longitude
+    integer         , intent(in)  :: latIndex ! Latitude treated
+    integer         , intent(in)  :: nLev     ! Number of vertical levels for the 3D field
+    integer         , intent(in)  :: offset2d ! Offset of the 2d field in the ensemble levels
+    integer         , intent(in)  :: offset3d ! Offset of the 3d field in the ensemble levels
+    real(4)         , intent(in)  :: ensOneLat(:,:,lonBeg:,:)   ! All variables for one latitude (member,step,lon,varLev)
+    real(8)         , intent(out) :: gridState4d(:,lonBeg:,:,:) ! Combined varName2d and varName3d state (member,lon,lev,step)
+    character(len=*), intent(in)  :: varName2d ! Variable name of the 2d field
+    character(len=*), intent(in)  :: varName3d ! Variable name of the 3d field
+    type(struct_gsv), intent(in)  :: statevector_ensScaling ! State vector containing data for scaling/normalization
+    character(len=*), intent(in)  :: decompositionType ! Covariances or Correlations
 
     ! Locals:
-    real(8), pointer :: var2d_ptr4d_r8(:,:,:,:)
-    real(8), pointer :: var3d_ptr4d_r8(:,:,:,:)
     real(8), pointer :: norm_var2d_ptr4d_r8(:,:,:,:)
     real(8), pointer :: norm_var3d_ptr4d_r8(:,:,:,:)
     real(8) :: factor
-    integer :: stepIndex, levIndex, lonIndex, latIndex
+    integer :: stepIndex, levIndex, lonIndex
     logical :: scalingNeeded
 
     scalingNeeded = isScalingNeeded(decompositionType,varName3d)
-
-    call gsv_getField(stateVector,var2d_ptr4d_r8,varName_opt=varName2d)
-    call gsv_getField(stateVector,var3d_ptr4d_r8,varName_opt=varName3d)
 
     if (scalingNeeded) then
       call gsv_getField(stateVector_ensScaling,norm_var2d_ptr4d_r8,varName_opt=varName2d)
       call gsv_getField(stateVector_ensScaling,norm_var3d_ptr4d_r8,varName_opt=varName3d)
     end if
 
-    nLev = gsv_getNumLevFromVarName(stateVector,varName3d)
-
-    if (allocated(gridState4d)) deallocate(gridState4d)
-    allocate(gridState4d(statevector%myLonBeg:statevector%myLonEnd,statevector%myLatBeg:statevector%myLatEnd,nLev,statevector%numStep))
-
-    !$OMP PARALLEL DO PRIVATE (stepIndex,levIndex,latIndex,lonIndex,factor)
-    do stepIndex = 1, statevector%numStep
-      do levIndex = 1, nLev
-        do latIndex = statevector%myLatBeg, statevector%myLatEnd
-          do lonIndex = statevector%myLonBeg, statevector%myLonEnd
-            if (levIndex == nLev) then
-              if (scalingNeeded) then
-                if (norm_var2d_ptr4d_r8(lonIndex,latIndex,1,stepIndex) > 0.0d0) then
-                  factor = 1.d0 / norm_var2d_ptr4d_r8(lonIndex,latIndex,1,stepIndex)
-                else
-                  factor = 0.d0
-                end if
+    !$OMP PARALLEL DO PRIVATE (stepIndex,levIndex,lonIndex,factor)
+    do levIndex = 1, nLev
+      do stepIndex = 1, size(gridState4d,4)
+        do lonIndex = lbound(gridState4d,2), ubound(gridState4d,2)
+          if (levIndex == nLev) then
+            if (scalingNeeded) then
+              if (norm_var2d_ptr4d_r8(lonIndex,latIndex,1,stepIndex) > 0.0d0) then
+                factor = 1.d0 / norm_var2d_ptr4d_r8(lonIndex,latIndex,1,stepIndex)
               else
-                factor = 1.d0
+                factor = 0.d0
               end if
-              gridState4d(lonIndex,latIndex,levIndex,stepIndex) = var2d_ptr4d_r8(lonIndex,latIndex,1,stepIndex) * factor
             else
-              if (scalingNeeded) then
-                if (norm_var3d_ptr4d_r8(lonIndex,latIndex,levIndex,stepIndex) > 0.0d0) then
-                  factor = 1.d0 / norm_var3d_ptr4d_r8(lonIndex,latIndex,levIndex,stepIndex)
-                else
-                  factor = 0.d0
-                end if
-              else
-                factor = 1.d0
-              end if
-              gridState4d(lonIndex,latIndex,levIndex,stepIndex) = var3d_ptr4d_r8(lonIndex,latIndex,levIndex,stepIndex) * factor
+              factor = 1.d0
             end if
-          end do
+            gridState4d(:,lonIndex,levIndex,stepIndex) = real(ensOneLat(:,stepIndex,lonIndex,offset2d+1),8) * factor
+          else
+            if (scalingNeeded) then
+              if (norm_var3d_ptr4d_r8(lonIndex,latIndex,levIndex,stepIndex) > 0.0d0) then
+                factor = 1.d0 / norm_var3d_ptr4d_r8(lonIndex,latIndex,levIndex,stepIndex)
+              else
+                factor = 0.d0
+              end if
+            else
+              factor = 1.d0
+            end if
+            gridState4d(:,lonIndex,levIndex,stepIndex) = real(ensOneLat(:,stepIndex,lonIndex,offset3d+levIndex),8) * factor
+          end if
         end do
       end do
     end do
@@ -1218,51 +1228,53 @@ contains
   !--------------------------------------------------------------------------
   ! extract2dFrom3d
   !--------------------------------------------------------------------------
-  subroutine extract2dFrom3d(statevector, gridState4d, nLev, varName2d, &
+  subroutine extract2dFrom3d(ens, gridState4d, lonBeg, latIndex, nLev, offset2d, varName2d, &
                              statevector_ensScaling, decompositionType)
     !
-    ! :Purpose: Copy the first level field from gridState4d into the input stateVector
+    ! :Purpose: Copy the lowest level of gridState4d in the 2D variable of the
+    !           ensemble, for one latitude
     !
     implicit none
 
     ! Arguments:
-    type(struct_gsv), intent(inout) :: statevector ! Gridded state vector contaning a vertical scale decomposed ensemble member
-    integer,          intent(in)    :: nLev ! Number of vertical levels for the 3D temperature field
-    real(8),          intent(in)    :: gridState4d(statevector%myLonBeg:statevector%myLonEnd,statevector%myLatBeg:statevector%myLatEnd,nLev,statevector%numStep) ! Combined 2d+3d state after vertical scale decomposition
+    integer,          intent(in)    :: lonBeg   ! First local longitude
+    integer,          intent(in)    :: latIndex ! Latitude treated
+    integer,          intent(in)    :: nLev     ! Number of vertical levels for the 3D field
+    integer,          intent(in)    :: offset2d ! Offset of the 2d field in the ensemble levels
+    type(struct_ens), intent(inout) :: ens      ! Ensemble contaning a vertical scale decomposed ensemble
+    real(8),          intent(in)    :: gridState4d(:,lonBeg:,:,:) ! Combined 2d+3d state after vertical scale decomposition (member,lon,lev,step)
     character(len=*), intent(in)    :: varName2d ! Variable name of the 2d field
     type(struct_gsv), intent(in)    :: statevector_ensScaling ! Gridded state vector contaning data for scaling/normalization
     character(len=*), intent(in)    :: decompositionType      ! Covariances or Correlations
 
     ! Locals:
-    real(8), pointer :: var2d_ptr4d_r8(:,:,:,:)
+    real(4), pointer :: ptr4d_r4(:,:,:,:)
     real(8), pointer :: norm_var2d_ptr4d_r8(:,:,:,:)
     real(8) :: factor
-    integer :: stepIndex, lonIndex, latIndex
+    integer :: stepIndex, lonIndex
     logical :: scalingNeeded
 
     scalingNeeded = isScalingNeeded(decompositionType,varName2d)
 
-    call gsv_getField(stateVector,var2d_ptr4d_r8,varName_opt=varName2d)
+    ptr4d_r4 => ens_getOneLev_r4(ens,offset2d+1)
 
     if (scalingNeeded) then
       call gsv_getField(stateVector_ensScaling,norm_var2d_ptr4d_r8,varName_opt=varName2d)
     end if
 
-    !$OMP PARALLEL DO PRIVATE (stepIndex,latIndex,lonIndex,factor)
-    do stepIndex = 1, stateVector%numStep
-      do latIndex = stateVector%myLatBeg, stateVector%myLatEnd
-        do lonIndex = stateVector%myLonBeg, stateVector%myLonEnd
-          if (scalingNeeded) then
-            if (norm_var2d_ptr4d_r8(lonIndex,latIndex,1,stepIndex) > 0.0d0) then
-              factor = norm_var2d_ptr4d_r8(lonIndex,latIndex,1,stepIndex)
-            else
-              factor = 0.d0
-            end if
+    !$OMP PARALLEL DO PRIVATE (stepIndex,lonIndex,factor)
+    do lonIndex = lbound(gridState4d,2), ubound(gridState4d,2)
+      do stepIndex = 1, size(gridState4d,4)
+        if (scalingNeeded) then
+          if (norm_var2d_ptr4d_r8(lonIndex,latIndex,1,stepIndex) > 0.0d0) then
+            factor = norm_var2d_ptr4d_r8(lonIndex,latIndex,1,stepIndex)
           else
-            factor = 1.d0
+            factor = 0.d0
           end if
-          var2d_ptr4d_r8(lonIndex,latIndex,1,stepIndex) = gridState4d(lonIndex,latIndex,nLev,stepIndex) * factor
-        end do
+        else
+          factor = 1.d0
+        end if
+        ptr4d_r4(:,stepIndex,lonIndex,latIndex) = real(gridState4d(:,lonIndex,nLev,stepIndex) * factor,4)
       end do
     end do
     !$OMP END PARALLEL DO
@@ -1272,16 +1284,21 @@ contains
   !--------------------------------------------------------------------------
   ! adhocTGdecomposition
   !--------------------------------------------------------------------------
-  subroutine adhocTGdecomposition(statevector, decompositionMode, TGhandling, &
-                                  vertWaveBandIndexLoopStart, vertWaveBandIndexLoopEnd, &
+  subroutine adhocTGdecomposition(ensembleStateVector, ensOneLat, lonBeg, latIndex, offsetTG, &
+                                  decompositionMode, TGhandling,                             &
+                                  vertWaveBandIndexLoopStart, vertWaveBandIndexLoopEnd,      &
                                   vertWaveBandIndexLoopDirection, nVertWaveBand)
     !
-    ! :Purpose: Decompose TG with an ad hoc (i.e. crude) procedure
+    ! :Purpose: Decompose TG with an ad hoc (i.e. crude) procedure, for one latitude
     !
     implicit none
 
     ! Arguments:
-    type(struct_gsv), intent(inout) :: statevector(:) ! Gridded state: full member in input, scale decomposed in output
+    integer,          intent(in)    :: lonBeg   ! First local longitude
+    integer,          intent(in)    :: latIndex ! Latitude treated
+    integer,          intent(in)    :: offsetTG ! Offset of TG in the ensemble levels
+    type(struct_ens), intent(inout) :: ensembleStateVector(:) ! Ensembles: full perturbations in input, scale decomposed in output
+    real(4),          intent(in)    :: ensOneLat(:,:,lonBeg:,:) ! Full perturbations for one latitude (member,step,lon,varLev)
     character(len=*), intent(in)    :: decompositionMode ! 'Split' or 'Select'
     character(len=*), intent(in)    :: TGhandling ! Chosen approach to decompose the 2D field TG
     integer,          intent(in)    :: vertWaveBandIndexLoopStart ! First vertical waveband to treat
@@ -1290,13 +1307,9 @@ contains
     integer,          intent(in)    :: nVertWaveBand ! Number of vertical wavebands
 
     ! Locals:
-    real(8), pointer :: TGfullPtr4d_r8(:,:,:,:)
-    real(8), pointer :: TGdecompPtr4d_r8(:,:,:,:)
+    real(4), pointer :: TGdecompPtr4d_r4(:,:,:,:)
     real(8) :: factor
     integer :: vertWaveBandIndex, fullPertsInThisWaveBandIndex
-
-    nullify(TGfullPtr4d_r8)
-    call gsv_getField(stateVector(1),TGfullPtr4d_r8,varName_opt='TG')
 
     select case (trim(TGhandling))
     case ('fullPertsInShallowScales')
@@ -1312,29 +1325,31 @@ contains
     end select
 
     if (trim(decompositionMode) == 'Split') then
+      ! ensembleStateVector(1) keeps the full TG: the shallowest scales are obtained
+      ! by difference at the end of scd_vertical, as for the other variables
       do vertWaveBandIndex = vertWaveBandIndexLoopStart, vertWaveBandIndexLoopEnd, vertWaveBandIndexLoopDirection
-        nullify(TGdecompPtr4d_r8)
-        call gsv_getField(stateVector(vertWaveBandIndex),TGdecompPtr4d_r8,varName_opt='TG')
+        TGdecompPtr4d_r4 => ens_getOneLev_r4(ensembleStateVector(vertWaveBandIndex),offsetTG+1)
         if (trim(TGhandling) == 'splitEvenly') then
-          TGdecompPtr4d_r8(:,:,:,:) = TGfullPtr4d_r8(:,:,:,:) * factor
+          TGdecompPtr4d_r4(:,:,:,latIndex) = real(real(ensOneLat(:,:,:,offsetTG+1),8) * factor,4)
         else
           if (vertWaveBandIndex == fullPertsInThisWaveBandIndex) then
-            TGdecompPtr4d_r8(:,:,:,:) = TGfullPtr4d_r8(:,:,:,:)
+            TGdecompPtr4d_r4(:,:,:,latIndex) = ensOneLat(:,:,:,offsetTG+1)
           else
-            TGdecompPtr4d_r8(:,:,:,:) = 0.d0
+            TGdecompPtr4d_r4(:,:,:,latIndex) = 0.0
           end if
         end if
       end do
     else ! select
+      TGdecompPtr4d_r4 => ens_getOneLev_r4(ensembleStateVector(1),offsetTG+1)
       if (trim(TGhandling) == 'splitEvenly') then
-          TGfullPtr4d_r8(:,:,:,:) = TGfullPtr4d_r8(:,:,:,:) / factor
+        TGdecompPtr4d_r4(:,:,:,latIndex) = real(real(ensOneLat(:,:,:,offsetTG+1),8) * factor,4)
+      else
+        if (vertWaveBandIndexLoopStart == fullPertsInThisWaveBandIndex) then
+          TGdecompPtr4d_r4(:,:,:,latIndex) = ensOneLat(:,:,:,offsetTG+1)
         else
-          if (vertWaveBandIndexLoopStart == fullPertsInThisWaveBandIndex) then
-            TGfullPtr4d_r8(:,:,:,:) = TGfullPtr4d_r8(:,:,:,:)
-          else
-            TGfullPtr4d_r8(:,:,:,:) = 0.d0
-          end if
+          TGdecompPtr4d_r4(:,:,:,latIndex) = 0.0
         end if
+      end if
     end if
 
   end subroutine adhocTGdecomposition
