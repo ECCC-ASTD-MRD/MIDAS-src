@@ -875,8 +875,8 @@ contains
     implicit none
 
     ! Arguments:
-    character(len=*), intent(in) :: baseFileNameList(:)
-    character(len=*), intent(in) :: fileTypeList(:)
+    character(len=*), contiguous, intent(in) :: baseFileNameList(:)
+    character(len=*), contiguous, intent(in) :: fileTypeList(:)
 
     ! Locals:
     integer :: fileIndex, fileIndex2, procIndex

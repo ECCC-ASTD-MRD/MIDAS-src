@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Fixed
 
+ * Fixes most gfortran 'array temporary' warnings in debug builds and a latent Trl-only crash (#1210 and !1141)
  * Enable using GEM-H inputs for FSOI (#1233 and !1165)
  * Fix bug in gross check for AMSUA/B (#1217 and !1164)
 

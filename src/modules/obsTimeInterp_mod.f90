@@ -27,9 +27,9 @@ module obsTimeInterp_mod
   public :: oti_timeInterpWeightAllZero
 
   type struct_oti
-    integer          :: numStep
-    real(8), pointer :: timeInterpWeight(:,:) => NULL() ! weights for temporal interpolation to obs times
-    real(8), pointer :: timeInterpWeightMpiGlobal(:,:,:) => NULL() ! mpi global version of weights
+    integer              :: numStep
+    real(8), pointer     :: timeInterpWeight(:,:) => NULL() ! weights for temporal interpolation to obs times
+    real(8), allocatable :: timeInterpWeightMpiGlobal(:,:,:) ! mpi global version of weights
   end type struct_oti
 
   integer, parameter :: maxNumWrites = 50
@@ -281,7 +281,7 @@ contains
     type(struct_oti), pointer, intent(inout) :: oti
 
     if (associated(oti%timeInterpWeight)) deallocate(oti%timeInterpWeight)
-    if (associated(oti%timeInterpWeightMpiGlobal)) deallocate(oti%timeInterpWeightMpiGlobal)
+    if (allocated(oti%timeInterpWeightMpiGlobal)) deallocate(oti%timeInterpWeightMpiGlobal)
     if (associated(oti)) deallocate(oti)
     nullify(oti)
 

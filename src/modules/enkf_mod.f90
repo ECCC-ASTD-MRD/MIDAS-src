@@ -2672,9 +2672,9 @@ contains
     implicit none
 
     ! Arguments:
-    integer, intent(out) :: latLonTagMpiGlobal(:,:) ! Output list of unique MPI tags for weight communication
-    integer, intent(in)  :: myLatIndexesRecv(:)     ! Input latIndex list for locally needed weights
-    integer, intent(in)  :: myLonIndexesRecv(:)     ! Input lonIndex list for locally needed weights
+     integer, intent(out) :: latLonTagMpiGlobal(:,:) ! Output list of unique MPI tags for weight communication
+     integer, contiguous, intent(in) :: myLatIndexesRecv(:) ! Input latIndex list for locally needed weights
+     integer, contiguous, intent(in) :: myLonIndexesRecv(:) ! Input lonIndex list for locally needed weights
 
     ! Locals:
     integer :: ni, nj, lonIndex, latIndex

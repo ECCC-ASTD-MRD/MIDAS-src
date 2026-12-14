@@ -2849,6 +2849,7 @@ contains
     real(8), allocatable :: Matrix(:,:,:), Vector(:,:)
     real(8), allocatable :: matrixMpiGlobal(:,:,:), vectorMpiGlobal(:,:)
     real(8), allocatable :: pIMatrix(:,:), OmFBias(:,:), omfBiasMpiGlobal(:,:)
+    real(8), allocatable :: pI_bcast(:,:)
     real(8), allocatable :: BMatrixMinusOne(:,:), LineVec(:), lineVecTmp(:,:)
     integer, allocatable :: OmFCount(:,:), omfCountMpiGlobal(:,:)
 
@@ -3067,8 +3068,11 @@ contains
 
         if (outCoeffCov) then
           allocate (bias(sensorIndex)%chans(iChannel)%coeffCov(ndim,ndim))
-          call mmpi_bcast(pIMatrix(1:ndim, 1:ndim))
-          bias(sensorIndex)%chans(iChannel)%coeffCov(:,:) = pIMatrix(1:ndim,1:ndim)
+          allocate(pI_bcast(ndim,ndim))
+          pI_bcast(:,:) = pIMatrix(1:ndim,1:ndim)
+          call mmpi_bcast(pI_bcast)
+          bias(sensorIndex)%chans(iChannel)%coeffCov(:,:) = pI_bcast(:,:)
+          deallocate(pI_bcast)
         end if
 
         if (mimicSatbcor) then

@@ -4343,9 +4343,11 @@ contains
     real(4) :: xpos_r4, ypos_r4, xpos2_r4, ypos2_r4
     real(4) :: footprintRadius_r4 ! (metres)
     integer, allocatable :: numGridpt(:), allNumHeaderUsed(:,:)
+    integer, allocatable :: allNumHeaderUsed_stage(:)
     integer, allocatable :: allHeaderIndex(:,:,:), headerIndexVec(:,:)
     real(8), allocatable :: lat_send_r8(:,:), lat_recv_r8(:,:), lon_send_r8(:,:), lon_recv_r8(:,:)
     real(4), allocatable :: footprintRadiusVec_r4(:), allFootprintRadius_r4(:,:,:)
+    real(4), allocatable :: allFootprintRadius_r4_stage(:,:)
     real(8), allocatable :: allLatOneLev(:,:)
     real(8), allocatable :: allLonOneLev(:,:)
     character(len=4), pointer :: varNames(:)
@@ -4444,7 +4446,10 @@ contains
       end do header_loop1
 
       ! gather the number of obs over all processors for each timestep
-      call mmpi_allGather(numHeaderUsed, allNumHeaderUsed(stepIndex,:))
+      allocate(allNumHeaderUsed_stage(mmpi_nprocs))
+      call mmpi_allGather(numHeaderUsed, allNumHeaderUsed_stage)
+      allNumHeaderUsed(stepIndex,:) = allNumHeaderUsed_stage(:)
+      deallocate(allNumHeaderUsed_stage)
     end do
 
     numHeaderUsedMax = maxval(allNumHeaderUsed(:,:))
@@ -4610,7 +4615,10 @@ contains
 
       end do header_loop2
 
-      call mmpi_allGather(footprintRadiusVec_r4, allFootprintRadius_r4(:,stepIndex,:))
+      allocate(allFootprintRadius_r4_stage(numHeaderUsedMax,mmpi_nprocs))
+      call mmpi_allGather(footprintRadiusVec_r4, allFootprintRadius_r4_stage)
+      allFootprintRadius_r4(:,stepIndex,:) = allFootprintRadius_r4_stage(:,:)
+      deallocate(allFootprintRadius_r4_stage)
 
       allocate(latColumn(numHeaderUsedMax,allVarLevBeg(1):stateVector%numVarLev))
       allocate(lonColumn(numHeaderUsedMax,allVarLevBeg(1):stateVector%numVarLev))

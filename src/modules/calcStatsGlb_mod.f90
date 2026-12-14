@@ -49,7 +49,7 @@ module calcStatsGlb_mod
   integer :: myMemberBeg, myMemberEnd, myMemberCount, maxMyMemberCount
   integer :: nEnsOverDimension
   integer :: nla_mpilocal
-  integer, pointer    :: ilaList_mpiglobal(:), ilaList_mpilocal(:)
+  integer, allocatable  :: ilaList_mpiglobal(:), ilaList_mpilocal(:)
 
   character(len=256), allocatable :: cflensin(:)
   type(struct_gst) :: gst_numVarLevEns, gst_nLevEns_M, gst_nLevEns_T_P1

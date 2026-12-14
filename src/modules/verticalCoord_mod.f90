@@ -45,8 +45,8 @@ module verticalCoord_mod
      integer :: ip1_sfc   ! ip1 value for the surface (hybrid = 1)
      integer :: ip1_T_2m  ! ip1 value for the 2m thermodynamic level
      integer :: ip1_M_10m ! ip1 value for the 10m momentum level
-     integer, pointer :: ip1_T(:) => null()
-     integer, pointer :: ip1_M(:) => null()  ! encoded IP1 levels (Thermo/Moment)
+     integer, allocatable :: ip1_T(:)
+     integer, allocatable :: ip1_M(:)        ! encoded IP1 levels (Thermo/Moment)
      integer, pointer :: ip1_depth(:) => null() ! encoded IP1 levels (Ocean depth levels)
      type(vgrid_descriptor) :: vgrid
      logical :: vgridPresent

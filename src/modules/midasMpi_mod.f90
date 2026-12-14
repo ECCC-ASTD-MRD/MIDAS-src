@@ -653,8 +653,8 @@ contains
     implicit none
 
     ! Arguments:
-    real(8), intent(in)  :: sendVector(:) ! 1-D vector to be summed over all mpi tasks
-    real(8), intent(out) :: recvVector(:) ! 1-D vector to be summed over all mpi tasks
+    real(8), contiguous, intent(in)  :: sendVector(:) ! 1-D vector to be summed over all mpi tasks
+    real(8),             intent(out) :: recvVector(:) ! 1-D vector to be summed over all mpi tasks
 
     ! Locals:
     integer, parameter :: ROOT = 0
@@ -697,8 +697,8 @@ contains
     implicit none
 
     ! Arguments:
-    real(8), intent(in)  :: sendVector(:,:) ! 2-D vector to be summed over all mpi tasks
-    real(8), intent(out) :: recvVector(:,:) ! 2-D vector to be summed over all mpi tasks
+    real(8), contiguous, intent(in)  :: sendVector(:,:) ! 2-D vector to be summed over all mpi tasks
+    real(8),             intent(out) :: recvVector(:,:) ! 2-D vector to be summed over all mpi tasks
 
     ! Locals:
     integer, parameter :: ROOT = 0
@@ -742,8 +742,8 @@ contains
     implicit none
 
     ! Arguments:
-    real(8), intent(in)  :: sendVector(:,:,:) ! 3-D vector to be summed over all mpi tasks
-    real(8), intent(out) :: recvVector(:,:,:) ! 3-D vector to be summed over all mpi tasks
+    real(8), contiguous, intent(in)  :: sendVector(:,:,:) ! 3-D vector to be summed over all mpi tasks
+    real(8),             intent(out) :: recvVector(:,:,:) ! 3-D vector to be summed over all mpi tasks
 
     ! Locals:
     integer, parameter :: ROOT = 0
@@ -1998,10 +1998,10 @@ contains
     !
     implicit none
 
-    ! Arguments:
-    integer, intent(in)  :: length           ! size of the data on this MPI rank
-    integer, intent(out) :: allLengths(:)    ! array containing the size of the data for each MPI rank
-    integer, intent(out) :: displacements(:) ! offsets in the array to look for the data for each MPI rank
+     ! Arguments:
+     integer,             intent(in)  :: length           ! size of the data on this MPI rank
+     integer, contiguous, intent(out) :: allLengths(:)    ! array containing the size of the data for each MPI rank
+     integer,             intent(out) :: displacements(:) ! offsets in the array to look for the data for each MPI rank
 
     ! Locals:
     integer :: procIndex
