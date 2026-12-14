@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Changed
 
+ * Speed up vertical-scale decomposition without any impact on the results.
+   In addition, two bugs were corrected: only one of them had an impact on the results when using `calcStats` (#1229 and !1175)
  * Replace strings of `=` with as many `-` to prevent collision with the
    git conflict separator, except the separator lines of reST simple
    tables in docstrings, which must stay `=` for Sphinx (#1234 and !1167)
