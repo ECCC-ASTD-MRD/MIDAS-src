@@ -1202,13 +1202,14 @@ CONTAINS
 
       if (trim(bEns(instanceIndex)%vertLocalizationType) == 'ScaleDependent') then
         do horizWaveBandIndex = 1, bEns(instanceIndex)%nHorizWaveBand
-           call scd_vertical(bEns(instanceIndex)%ensPerts(horizWaveBandIndex,:),       & ! INOUT
-                            bEns(instanceIndex)%ensPerts(1,1),                        & ! IN
-                            bEns(instanceIndex)%nVertWaveBand,                        & ! IN
-                            bEns(instanceIndex)%vertWaveBandPeaks,                    & ! IN
-                            bEns(nInstance)%vertModesLengthScale,                     & ! IN
-                            'Split', bEns(nInstance)%vertDecompositionType,           & ! IN
-                            TGhandling_opt=bEns(nInstance)%vertDecompositionTGhandling) ! IN
+           call scd_vertical(bEns(instanceIndex)%ensPerts(horizWaveBandIndex,:),         & ! INOUT
+                             bEns(instanceIndex)%ensPerts(1,1),                          & ! IN
+                             bEns(instanceIndex)%nVertWaveBand,                          & ! IN
+                             bEns(instanceIndex)%vertWaveBandPeaks,                      & ! IN
+                             bEns(nInstance)%vertModesLengthScale,                       & ! IN
+                             'Split', bEns(nInstance)%vertDecompositionType,             & ! IN
+                             TGhandling_opt=bEns(nInstance)%vertDecompositionTGhandling, & ! IN
+                             decompose3dPressure_opt=bEns(instanceIndex)%ensDiagnostic)    ! IN
         end do
       end if
 
