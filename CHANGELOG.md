@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Changed
 
+ * Centralize the flow-dependent observation errors in `oer_setObsErrorsFlowDependent`, now called once in `inn_computeInnovation` (#1160 and !1180)
  * Speed up vertical-scale decomposition without any impact on the results.
    * In addition, two bugs were corrected: only one of them had an impact on the results when using `calcStats` (#1229 and !1175)
  * Replace strings of `=` with as many `-` to prevent collision with the

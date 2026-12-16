@@ -53,7 +53,7 @@ module obsErrors_mod
 
   ! Public procedures
   public :: oer_setObsErrors, oer_setObsErrorsFlowDependent
-  public :: oer_SETERRGPSGB, oer_SETERRGPSRO, oer_setErrBackScatAnisIce, oer_sw
+  public :: oer_SETERRGPSRO, oer_setErrBackScatAnisIce
   public :: oer_setInterchanCorr, oer_inflateErrAllsky, oer_chanIsAllsky
   public :: oer_getOceanDataParam_char, oer_getOceanDataParam_int, oer_getOceanDataParam_R8
 
@@ -227,9 +227,9 @@ contains
     !
     ! :Purpose: read and set (static) observation errors
     !
-    type(struct_obs)             :: obsSpaceData
-    character(len=*), intent(in) :: obserrorMode_in
-    logical, optional            :: useTovsUtil_opt
+    type(struct_obs)             :: obsSpaceData    ! observation-space data
+    character(len=*), intent(in) :: obserrorMode_in ! MIDAS mode ('analysis', 'FSO', 'bgck', ...) selecting the errors to use
+    logical, optional            :: useTovsUtil_opt ! use the radiance channel selection of the obs error file (default: .false.)
 
     namelist /namoer/ new_oer_sw, obsfile_oer_sw, visAndGustAdded
     namelist /namoer/ mwAllskyTtInflateByOmp, mwAllskyTtInflateByClwDiff
@@ -760,7 +760,7 @@ contains
       implicit none
 
       ! Arguments:
-      character(len=*), intent(inout) :: str
+      character(len=*), intent(inout) :: str ! string to compact (modified in place)
 
       ! Locals:
       character(len=1):: ch
@@ -812,9 +812,9 @@ contains
       implicit none
 
       ! Arguments:
-      character(len=*), intent(inout) :: str
-      character(len=*), intent(in)    :: delims
-      character(len=*), intent(out)   :: before
+      character(len=*), intent(inout) :: str    ! input string; on output, the characters after the delimiter
+      character(len=*), intent(in)    :: delims ! list of delimiter characters
+      character(len=*), intent(out)   :: before ! characters before the first delimiter found
 
       ! Locals:
       character :: ch,cha
@@ -867,7 +867,7 @@ contains
       implicit none
 
       ! Arguments:
-      character(len=*), intent(in) :: line
+      character(len=*), intent(in) :: line ! line of text
       ! Result:
       integer :: wordCount
 
@@ -1553,7 +1553,7 @@ contains
             if (bufrCode == BUFR_NESS) then ! T-Td Error (K)
               call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, xstd_sf(2, 3))
             end if
-                ! ZTD Error (m) (value is formal error, real error set later in s/r seterrgpsgb)
+                ! ZTD Error (m) (value is formal error, real error set later in s/r setObsErrorsFlowDependentGP)
                 ! If error is missing, set to dummy value (1 m).
             if (bufrCode == BUFR_NEZD) then
               if (obs_bodyElem_r(obsSpaceData, OBS_OER, bodyIndex) <=  0.0D0) then
@@ -2029,8 +2029,8 @@ contains
       implicit none
 
       ! Arguments:
-      type(struct_obs), intent(in)  :: obsSpaceData
-      integer,          intent(in)  :: bodyIndex
+      type(struct_obs), intent(in)  :: obsSpaceData ! observation-space data
+      integer,          intent(in)  :: bodyIndex    ! body index of the observation
       ! Result:
       real(8) :: cldPredUsed ! cloud predictor. CLW/SI for all-sky temperature/humidity
 
@@ -2115,10 +2115,10 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_obs),  intent(inout) :: obsSpaceData
-    integer,           intent(in)    :: bodyIndex
-    integer,           intent(in)    :: ompOmaObsColumn  ! obsSpaceData OBS_OMP or OBS_OMA column
-    logical, optional, intent(in)    :: beSilent_opt     ! prints extra info to listing if .true.
+    type(struct_obs),  intent(inout) :: obsSpaceData    ! observation-space data
+    integer,           intent(in)    :: bodyIndex       ! body index of the observation
+    integer,           intent(in)    :: ompOmaObsColumn ! obsSpaceData OBS_OMP or OBS_OMA column
+    logical, optional, intent(in)    :: beSilent_opt    ! prints extra info to listing if .true.
 
     ! Locals:
     integer :: headerIndex
@@ -2315,8 +2315,8 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_obs), intent(in)  :: obsSpaceData
-    integer,          intent(in)  :: bodyIndex
+    type(struct_obs), intent(in)  :: obsSpaceData   ! observation-space data
+    integer,          intent(in)  :: bodyIndex      ! body index of the observation
     logical,          intent(out) :: chanIsAllskyTt ! .true. if channel is all-sky temperature
     logical,          intent(out) :: chanIsAllskyHu ! .true. if channel is all-sky humidity
 
@@ -2364,16 +2364,64 @@ contains
   !--------------------------------------------------------------------------
   ! oer_setObsErrorsFlowDependent
   !--------------------------------------------------------------------------
-  subroutine oer_setObsErrorsFlowDependent(obsSpaceData, obsOMPcolumn)
+  subroutine oer_setObsErrorsFlowDependent(obsSpaceData, columnTrlOnTrlLev, &
+                                           obsOMPcolumn, beSilent, &
+                                           setErrSatWind, setErrSeaIce, &
+                                           setErrGpsgb, analysisMode)
     !
-    ! :Purpose: set flow-dependent observation errors
+    ! :Purpose: Set the flow-dependent (or situation-dependent) observation
+    !           errors of all observation families. It must be called once
+    !           the innovations have been computed in obsOMPcolumn, except
+    !           for GB-GPS ZTD whose errors do not depend on the innovations
+    !           and must be set before calling oop_gpsgb_nl.
     !
-    type(struct_obs), intent(inout) :: obsSpaceData
-    integer, intent(in)             :: obsOMPcolumn
+    implicit none
 
-    if (obs_famExist(obsSpaceData, 'UA') .and. (dropSondeWindDynamic  /= 'none' &
-                                           .or. dropSondePsurfDynamic /= 'none') ) then
-      call setObsErrorsFlowDependentUA(obsSpaceData, obsOMPcolumn)
+    ! Arguments:
+    type(struct_obs)       , intent(inout) :: obsSpaceData      ! observation-space data
+    type(struct_columnData), intent(in)    :: columnTrlOnTrlLev ! trial columns on trial levels
+    integer                , intent(in)    :: obsOMPcolumn      ! column where innovations are stored
+    logical                , intent(in)    :: beSilent          ! if .true., reduce the output in the listing
+    logical                , intent(in)    :: setErrSatWind     ! set errors of satellite winds (AMVs)
+    logical                , intent(in)    :: setErrSeaIce      ! set errors of ASCAT backscatter anisotropy
+    logical                , intent(in)    :: setErrGpsgb       ! set errors of GB-GPS ZTD
+    logical                , intent(in)    :: analysisMode      ! analysis (.true.) or background check (.false.)
+
+    ! Satellite winds (AMVs)
+    if (setErrSatWind) then
+      call setObsErrorsFlowDependentSW(columnTrlOnTrlLev, obsSpaceData)
+    else
+      call msg('oer_setObsErrorsFlowDependent', 'skip SW', &
+               verb_opt = 3, mpiAll_opt = .false.)
+    end if
+
+    ! Sea ice: ASCAT backscatter anisotropy
+    if (setErrSeaIce) then
+      call oer_setErrBackScatAnisIce(obsSpaceData, beSilent, &
+                                     columnTrlOnTrlLev_opt = columnTrlOnTrlLev)
+    else
+      call msg('oer_setObsErrorsFlowDependent', 'skip GL', &
+               verb_opt = 3, mpiAll_opt = .false.)
+    end if
+
+    ! GPS ground-based zenith delay
+    if (obs_famExist(obsSpaceData, 'GP', localMPI_opt = .true.)) then
+      if (setErrGpsgb) then
+        call setObsErrorsFlowDependentGP(columnTrlOnTrlLev, obsSpaceData, &
+                                         beSilent, analysisMode)
+      else
+        call msg('oer_setObsErrorsFlowDependent', 'skip GP', &
+                 verb_opt = 3, mpiAll_opt = .false.)
+      end if
+    end if
+
+    ! Radiosondes (dropsondes)
+    if (analysisMode) then
+      if (obs_famExist(obsSpaceData, 'UA') .and. &
+          (dropSondeWindDynamic  /= 'none' .or. &
+           dropSondePsurfDynamic /= 'none')) then
+        call setObsErrorsFlowDependentUA(obsSpaceData, obsOMPcolumn)
+      end if
     end if
 
   end subroutine oer_setObsErrorsFlowDependent
@@ -2385,8 +2433,8 @@ contains
     !
     ! :Purpose: set flow-dependent observation errors for conventional data
     !
-    type(struct_obs), intent(inout) :: obsSpaceData
-    integer, intent(in)             :: obsOMPcolumn
+    type(struct_obs), intent(inout) :: obsSpaceData ! observation-space data
+    integer, intent(in)             :: obsOMPcolumn ! column where innovations are stored
 
     if (dropSondeWindDynamic /= 'none') then
       call readHBHTFromObsFileForUA(obsSpaceData, 'winds', 'ua')
@@ -2411,9 +2459,9 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_obs), intent(inout) :: obsSpaceData
-    character(len=*), intent(in) :: obsType
-    character(len=*), intent(in) :: obsLevel
+    type(struct_obs), intent(inout) :: obsSpaceData ! observation-space data
+    character(len=*), intent(in) :: obsType         ! observation type: 'winds' or 'psurf'
+    character(len=*), intent(in) :: obsLevel        ! report level: 'ua' (upper-air) or 'sf' (surface)
 
     ! Locals:
     character(len=1060) :: filename
@@ -2683,9 +2731,9 @@ contains
     !
     ! :Purpose: Set observation errors based on omp, sigmaO and sigmaP
     !
-    type(struct_obs), intent(inout) :: obsSpaceData
-    integer, intent(in)             :: obsOMPcolumn
-    character(len=*), intent(in)    :: obsType
+    type(struct_obs), intent(inout) :: obsSpaceData ! observation-space data
+    integer, intent(in)             :: obsOMPcolumn ! column where innovations are stored
+    character(len=*), intent(in)    :: obsType      ! observation type: 'winds' or 'psurf'
 
     ! Locals
     integer :: headerIndex, bodyIndex, bodyIndexStart, bodyIndexEnd
@@ -2892,7 +2940,7 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_obs), intent(inout) :: obsSpaceData
+    type(struct_obs), intent(inout) :: obsSpaceData ! observation-space data
 
     ! Locals:
     character(len=1060) :: filename
@@ -3032,9 +3080,9 @@ contains
   end subroutine readOerFromObsFileForSW
 
   !--------------------------------------------------------------------------
-  ! oer_sw
+  ! setObsErrorsFlowDependentSW
   !--------------------------------------------------------------------------
-  subroutine oer_sw(columnTrlOnTrlLev,obsSpaceData)
+  subroutine setObsErrorsFlowDependentSW(columnTrlOnTrlLev,obsSpaceData)
     !
     ! :Purpose: Calculate observation errors for AMVs according to the Met-Office
     !           situation dependant approach.
@@ -3042,8 +3090,8 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_columnData), intent(in)    :: columnTrlOnTrlLev
-    type(struct_obs),        intent(inout) :: obsSpaceData
+    type(struct_columnData), intent(in)    :: columnTrlOnTrlLev ! trial columns on trial levels
+    type(struct_obs),        intent(inout) :: obsSpaceData      ! observation-space data
 
     ! Locals:
     integer :: headerIndex,bodyIndex,ilyr,jlev
@@ -3076,7 +3124,7 @@ contains
     passe_once     = .true.
     print_debug    = .false.
 
-    if (firstCall) write(*,*) "Entering subroutine oer_sw"
+    if (firstCall) write(*,*) "Entering subroutine setObsErrorsFlowDependentSW"
     firstCall = .false.
 
     call swd_readSwqi(SWname,QIvalue)
@@ -3123,20 +3171,20 @@ contains
             case ('qi2')
               ! consider the case where iqiv2 <= 0
               if (iqiv2 <= 0) then
-                write(*,*) 'oer_sw: : QI2 <= 0 thus QI1 will be used ', cstnId
+                write(*,*) 'setObsErrorsFlowDependentSW: QI2 <= 0 thus QI1 will be used ', cstnId
                 iqiv = iqiv1
               else
                 iqiv = iqiv2
               end if
             case default
               iqiv = iqiv1
-              write(*,*)  'oer_sw: QI defined in the namelist is wrong (should be either qi1 or qi2). Using default value QI1'
+              write(*,*)  'setObsErrorsFlowDependentSW: QI defined in the namelist is wrong (should be either qi1 or qi2). Using default value QI1'
           end select
           exit LOOP_QI
         end if
         if (isat == nsats) then
           write(*,*) cstnid
-          call rti_abort('oer_sw: not supported satname')
+          call rti_abort('setObsErrorsFlowDependentSW: not supported satname')
         end if
       end do LOOP_QI
 
@@ -3196,7 +3244,7 @@ contains
     deallocate(QIvalue)
     deallocate(SWname)
 
-  end subroutine oer_sw
+  end subroutine setObsErrorsFlowDependentSW
 
   !--------------------------------------------------------------------------
   ! get_height_error
@@ -3205,14 +3253,14 @@ contains
     implicit none
 
     ! Arguments:
-    character(len=9), intent(in)     :: stnid
-    integer,          intent(in)     :: methode
-    integer,          intent(in)     :: terrain
-    integer,          intent(in)     :: htasmet
-    integer,          intent(out)    :: J_SAT
-    real(8),          intent(in)     :: zlat
-    real(8),          intent(in)     :: zlev
-    real(8),          intent(out)    :: E_HEIGHT
+    character(len=9), intent(in)     :: stnid    ! station ID (satellite) of the AMV
+    integer,          intent(in)     :: methode  ! wind computation method (BUFR 002023)
+    integer,          intent(in)     :: terrain  ! land/sea qualifier (BUFR 008012), or 2 over ice/snow
+    integer,          intent(in)     :: htasmet  ! height assignment method (BUFR 002163)
+    integer,          intent(out)    :: J_SAT    ! index of the AMV category found (1 by default)
+    real(8),          intent(in)     :: zlat     ! latitude (degrees)
+    real(8),          intent(in)     :: zlev     ! observation pressure level (Pa)
+    real(8),          intent(out)    :: E_HEIGHT ! height assignment error (Pa)
 
     ! Locals:
     integer, parameter :: NLVLVALUE=9
@@ -3291,11 +3339,11 @@ contains
     IMPLICIT NONE
 
     ! Arguments:
-    integer,                 intent(in)    :: headerIndex
-    type(struct_mdl),        intent(in)    :: rstv(:)
-    type(gps_profile),       intent(in)    :: prf
-    type(struct_columnData), intent(in)    :: columnTrlOnTrlLev
-    type(struct_obs),        intent(inout) :: obsSpaceData
+    integer,                 intent(in)    :: headerIndex       ! header index of the GPSRO profile
+    type(struct_mdl),        intent(in)    :: rstv(:)           ! observation equivalent H(x) of the profile data
+    type(gps_profile),       intent(in)    :: prf               ! GPSRO background profile
+    type(struct_columnData), intent(in)    :: columnTrlOnTrlLev ! trial columns on trial levels
+    type(struct_obs),        intent(inout) :: obsSpaceData      ! observation-space data
 
     ! Locals:
     integer codeType, bodyIndex, iProfile, varNum
@@ -3492,17 +3540,17 @@ contains
   END SUBROUTINE OER_SETERRGPSRO
 
   !--------------------------------------------------------------------------
-  ! oer_SETERRGPSGB
+  ! setObsErrorsFlowDependentGP
   !--------------------------------------------------------------------------
-  SUBROUTINE oer_SETERRGPSGB(columnTrlOnTrlLev, obsSpaceData, beSilent, ldata, analysisMode)
+  SUBROUTINE setObsErrorsFlowDependentGP(columnTrlOnTrlLev, obsSpaceData, beSilent, analysisMode)
     !
     ! :Purpose:
     !
     !             - Set the observation errors [OBS_OER] and Std(O-P) [OBS_HPHT] for GB-GPS ZTD data.
     !               (GPS surface met obs errors are set before in observation_erreurs_mod.ftn90.
     !               The ZTD error is also initialized to the "formal error" or to 1.0 if missing.)
-    !             - Returns ldata=.false. if there are no GPS ZTD data to assimilate
-    !               and also sets the modgpsztd_mod variable gps_gb_numZTD = 0.
+    !             - Sets the gps_mod variable gps_gb_numZTD = 0 if there are
+    !               no GPS ZTD data to assimilate.
     !
     IMPLICIT NONE
     !!
@@ -3512,13 +3560,13 @@ contains
     !!
 
     ! Arguments:
-    type(struct_columnData), intent(in)    :: columnTrlOnTrlLev
-    type(struct_obs)       , intent(inout) :: obsSpaceData
-    logical                , intent(in)    :: beSilent
-    logical                , intent(out)   :: ldata
-    logical                , intent(in)    :: analysisMode
+    type(struct_columnData), intent(in)    :: columnTrlOnTrlLev ! trial columns on trial levels
+    type(struct_obs)       , intent(inout) :: obsSpaceData      ! observation-space data
+    logical                , intent(in)    :: beSilent          ! if .true., reduce the output in the listing
+    logical                , intent(in)    :: analysisMode      ! analysis (.true.) or background check (.false.)
 
     ! Locals:
+    logical :: ldata
     integer bodyIndex, headerIndex, ityp, iass, IZTDJ, NBRPDATE, ICOUNT, ICOUNT2
     integer nlev_T
     LOGICAL LLCZTDE, LLFER, LLFZTDE, LLZTD, LLRZTDE, ASSIM, ERRSET, DEBUG, LESTP
@@ -3563,7 +3611,7 @@ contains
     DATA  ZRCONST2 /6.67D0/
     DATA  ZRCOEFF2 /42.6D0/
 
-    if (.not.beSilent) write(*,*) 'ENTER SETERRGPSGB'
+    if (.not.beSilent) write(*,*) 'ENTER setObsErrorsFlowDependentGP'
     !
     DEBUG = .FALSE.
 
@@ -3718,7 +3766,7 @@ contains
                  ZZTD*1000.D0, ZTDOER*1000.D0, zlev, ZPSFC/100.D0, ZWD*1000.D0, ZSTDOMP*1000.D0
           end if
         ELSE
-          call rti_abort('SETERRGPSGB: ERROR:NEGATIVE ZTD VALUE!')
+          call rti_abort('setObsErrorsFlowDependentGP: ERROR:NEGATIVE ZTD VALUE!')
         end if
       end if
 
@@ -3731,9 +3779,9 @@ contains
 
     IF (ldata .and. .not.beSilent) write(*,*) ' gps_gb_numZTD = ', ICOUNT
 
-    if (.not.beSilent) write(*,*) 'EXIT SETERRGPSGB'
+    if (.not.beSilent) write(*,*) 'EXIT setObsErrorsFlowDependentGP'
 
-  END SUBROUTINE OER_SETERRGPSGB
+  END SUBROUTINE setObsErrorsFlowDependentGP
 
   !--------------------------------------------------------------------------
   ! oer_setErrBackScatAnisIce
@@ -3745,9 +3793,9 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_obs),                  intent(inout) :: obsSpaceData
-    logical,                           intent(in)    :: beSilent
-    type(struct_columnData), optional, intent(in)    :: columnTrlOnTrlLev_opt
+    type(struct_obs),                  intent(inout) :: obsSpaceData          ! observation-space data
+    logical,                           intent(in)    :: beSilent              ! if .true., reduce the output in the listing
+    type(struct_columnData), optional, intent(in)    :: columnTrlOnTrlLev_opt ! trial columns; if absent, read the background ice concentration
 
     ! Locals:
     type(struct_columnData)   :: columnTrlOnTrlLev
@@ -4052,12 +4100,12 @@ contains
     implicit none
 
     ! Arguments:
-    character(len=*), intent(in)  :: CSTNID
-    integer,          intent(in)  :: NLEV
-    integer,          intent(in)  :: VARNO
-    real(8),          intent(in)  :: ZLAT
-    integer,          intent(out) :: ISTNID
-    integer,          intent(out) :: JINT
+    character(len=*), intent(in)  :: CSTNID ! station ID
+    integer,          intent(in)  :: NLEV   ! number of levels
+    integer,          intent(in)  :: VARNO  ! BUFR element number
+    real(8),          intent(in)  :: ZLAT   ! latitude (radians)
+    integer,          intent(out) :: ISTNID ! index of the sub-family (stnid) in chm_std
+    integer,          intent(out) :: JINT   ! latitude index used for the interpolation
 
     ! Locals:
     integer                       :: JN,ibegin
@@ -4301,8 +4349,8 @@ contains
 
 
     ! Arguments:
-    character(len=*), intent(in) :: item
-    integer         , intent(in) :: itemIndex
+    character(len=*), intent(in) :: item      ! name of the parameter to get
+    integer         , intent(in) :: itemIndex ! index of the ocean dataset
     ! Result:
     character(len=20) :: value
 
@@ -4331,8 +4379,8 @@ contains
     implicit none
 
     ! Arguments:
-    character(len=*),  intent(in) :: item
-    integer, optional, intent(in) :: itemIndex_opt
+    character(len=*),  intent(in) :: item          ! name of the parameter to get
+    integer, optional, intent(in) :: itemIndex_opt ! index of the ocean dataset (not needed for dataset counts)
     ! Result:
     integer :: value
 
@@ -4369,8 +4417,8 @@ contains
     implicit none
 
     ! Arguments:
-    character(len=*), intent(in) :: item
-    integer         , intent(in) :: itemIndex
+    character(len=*), intent(in) :: item      ! name of the parameter to get
+    integer         , intent(in) :: itemIndex ! index of the ocean dataset
     ! Result:
     real(8) :: value
 

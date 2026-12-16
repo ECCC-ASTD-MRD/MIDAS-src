@@ -470,14 +470,13 @@ contains
     integer                , optional, intent(in)    :: destObsColumn_opt ! column where result stored, default is OBS_OMP
     logical                , optional, intent(in)    :: beSilent_opt
     logical                , optional, intent(in)    :: callFiltTopo_opt ! whether to make call to FiltTopo
-    logical                , optional, intent(in)    :: callSetErrGpsgb_opt ! whether to make call to oer_SETERRGPSGB
-    logical                , optional, intent(in)    :: analysisMode_opt ! analysisMode argument for oer_SETERRGPSGB and oop_gpsgb_nl
+    logical                , optional, intent(in)    :: callSetErrGpsgb_opt ! whether to set the GB-GPS ZTD obs errors
+    logical                , optional, intent(in)    :: analysisMode_opt ! analysisMode argument for oer_setObsErrorsFlowDependent and oop_gpsgb_nl
 
     ! Locals:
     real(8) :: Jo
     integer :: destObsColumn
     logical :: applyVarqcOnNlJo, filterObsAndInitOer, beSilent, callFiltTopo, callSetErrGpsgb, analysisMode
-    logical, save :: lgpdata = .false.
     type(struct_columnData) :: columnMDT ! columns for Mean Dynamic Topography (MDT)
 
     call rti_tmg_start(10,'--Observations')
@@ -582,10 +581,9 @@ contains
     if ( filterObsAndInitOer ) then
       call swd_init()
       call swd_detectModelCloud(columnTrlOnTrlLev,obsSpaceData)
-      call oer_sw(columnTrlOnTrlLev,obsSpaceData)
     else
       if ( mmpi_myid == 0 .and. .not. beSilent ) &
-        call msg('inn_computeInnovation', 'skip oer_sw')
+        call msg('inn_computeInnovation', 'skip swd_detectModelCloud')
     end if
 
     call oop_ppp_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, &
@@ -644,11 +642,9 @@ contains
     if ( filterObsAndInitOer ) then
       call filt_iceConcentration(obsSpaceData, beSilent)
       call filt_backScatAnisIce(obsSpaceData, beSilent)
-      call oer_setErrBackScatAnisIce(obsSpaceData, beSilent, &
-                                     columnTrlOnTrlLev_opt = columnTrlOnTrlLev)
     else
-      call msg('inn_computeInnovation', 'skip filt_iceConcentration, '// &
-               'filt_backScatAnisIce, and oer_setErrBackScatAnisIce', &
+      call msg('inn_computeInnovation', 'skip filt_iceConcentration '// &
+               'and filt_backScatAnisIce', &
                verb_opt = 3, mpiAll_opt = .false.) 
     end if
 
@@ -693,26 +689,33 @@ contains
     ! Chemical constituents
     call oop_chm_nl(columnTrlOnTrlLev, obsSpaceData, destObsColumn)
 
+    ! Set flow-dependent obs errors for all observation families.
+    !  This must be done before the GB-GPS operator: in analysis mode,
+    !  oop_gpsgb_nl rejects some ZTD observations and the ZTD errors
+    !  are only computed for observations flagged to be assimilated.
+    !  Calling it afterward would leave the formal error in
+    !  OBS_OER for these rejected ZTD, which is written in the obs files.
+    call oer_setObsErrorsFlowDependent(obsSpaceData, columnTrlOnTrlLev, &
+                                       destObsColumn, beSilent, &
+                                       setErrSatWind = filterObsAndInitOer, &
+                                       setErrSeaIce = filterObsAndInitOer, &
+                                       setErrGpsgb = callSetErrGpsgb, &
+                                       analysisMode = analysisMode)
+
     ! GPS ground-based zenith delay
     if (obs_famExist(obsSpaceData,'GP', localMPI_opt = .true. )) then
-      if ( CallSetErrGpsgb ) then
-        call oer_SETERRGPSGB(columnTrlOnTrlLev, obsSpaceData, beSilent, &
-                             lgpdata, analysisMode)
+      if (gpsZtdToAssimilateExist(obsSpaceData)) then
+        call oop_gpsgb_nl(columnTrlOnTrlLev, obsSpaceData, beSilent, &
+                          destObsColumn, analysisMode_opt=analysisMode)
       else
+        call gps_setNumZTD(0)
         if ( mmpi_myid == 0 .and. .not. beSilent ) &
-          call msg('inn_computeInnovation', 'skip oer_SETERRGPSGB')
+          call msg('inn_computeInnovation', &
+                   'skip oop_gpsgb_nl: no GPS ZTD data to assimilate')
       end if
-      if (lgpdata) call oop_gpsgb_nl(columnTrlOnTrlLev, obsSpaceData, &
-                                     beSilent, destObsColumn, &
-                                     analysisMode_opt=analysisMode)
     end if
 
     call rti_tmg_stop(17)
-
-    ! Set flow-dependent obs errors
-    if (analysisMode) then
-      call oer_setObsErrorsFlowDependent(obsSpaceData, destObsColumn)
-    end if
 
     ! Save as OBS_WORK : R**-1/2 (d)
     call rmat_RsqrtInverseAllObs(obsSpaceData,OBS_WORK,destObsColumn)
@@ -1007,5 +1010,38 @@ contains
 
   end subroutine inn_updateModelSfcElev
 
+  !--------------------------------------------------------------------------
+  ! gpsZtdToAssimilateExist
+  !--------------------------------------------------------------------------
+  function gpsZtdToAssimilateExist(obsSpaceData) result(ztdToAssimilate)
+    !
+    !:Purpose: Return .true. if at least one GB-GPS ZTD observation is
+    !          flagged to be assimilated
+    !
+    implicit none
+
+    ! Arguments:
+    type(struct_obs), intent(inout) :: obsSpaceData
+    ! Result:
+    logical :: ztdToAssimilate
+
+    ! Locals:
+    integer :: bodyIndex
+
+    ztdToAssimilate = .false.
+
+    call obs_set_current_body_list(obsSpaceData, 'GP')
+    BODY: do
+      bodyIndex = obs_getBodyIndex(obsSpaceData)
+      if (bodyIndex < 0) exit BODY
+
+      if (obs_bodyElem_i(obsSpaceData, OBS_VNM, bodyIndex) == bufr_nezd .and. &
+          obs_bodyElem_i(obsSpaceData, OBS_ASS, bodyIndex) == obs_assimilated) then
+        ztdToAssimilate = .true.
+        exit BODY
+      end if
+    end do BODY
+
+  end function gpsZtdToAssimilateExist
 
 end module innovation_mod
