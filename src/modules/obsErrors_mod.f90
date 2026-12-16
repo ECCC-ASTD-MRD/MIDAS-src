@@ -227,9 +227,9 @@ contains
     !
     ! :Purpose: read and set (static) observation errors
     !
-    type(struct_obs)             :: obsSpaceData
-    character(len=*), intent(in) :: obserrorMode_in
-    logical, optional            :: useTovsUtil_opt
+    type(struct_obs)             :: obsSpaceData    ! observation-space data
+    character(len=*), intent(in) :: obserrorMode_in ! MIDAS mode ('analysis', 'FSO', 'bgck', ...) selecting the errors to use
+    logical, optional            :: useTovsUtil_opt ! use the radiance channel selection of the obs error file (default: .false.)
 
     namelist /namoer/ new_oer_sw, obsfile_oer_sw, visAndGustAdded
     namelist /namoer/ mwAllskyTtInflateByOmp, mwAllskyTtInflateByClwDiff
@@ -760,7 +760,7 @@ contains
       implicit none
 
       ! Arguments:
-      character(len=*), intent(inout) :: str
+      character(len=*), intent(inout) :: str ! string to compact (modified in place)
 
       ! Locals:
       character(len=1):: ch
@@ -812,9 +812,9 @@ contains
       implicit none
 
       ! Arguments:
-      character(len=*), intent(inout) :: str
-      character(len=*), intent(in)    :: delims
-      character(len=*), intent(out)   :: before
+      character(len=*), intent(inout) :: str    ! input string; on output, the characters after the delimiter
+      character(len=*), intent(in)    :: delims ! list of delimiter characters
+      character(len=*), intent(out)   :: before ! characters before the first delimiter found
 
       ! Locals:
       character :: ch,cha
@@ -867,7 +867,7 @@ contains
       implicit none
 
       ! Arguments:
-      character(len=*), intent(in) :: line
+      character(len=*), intent(in) :: line ! line of text
       ! Result:
       integer :: wordCount
 
@@ -2029,8 +2029,8 @@ contains
       implicit none
 
       ! Arguments:
-      type(struct_obs), intent(in)  :: obsSpaceData
-      integer,          intent(in)  :: bodyIndex
+      type(struct_obs), intent(in)  :: obsSpaceData ! observation-space data
+      integer,          intent(in)  :: bodyIndex    ! body index of the observation
       ! Result:
       real(8) :: cldPredUsed ! cloud predictor. CLW/SI for all-sky temperature/humidity
 
@@ -2115,10 +2115,10 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_obs),  intent(inout) :: obsSpaceData
-    integer,           intent(in)    :: bodyIndex
-    integer,           intent(in)    :: ompOmaObsColumn  ! obsSpaceData OBS_OMP or OBS_OMA column
-    logical, optional, intent(in)    :: beSilent_opt     ! prints extra info to listing if .true.
+    type(struct_obs),  intent(inout) :: obsSpaceData    ! observation-space data
+    integer,           intent(in)    :: bodyIndex       ! body index of the observation
+    integer,           intent(in)    :: ompOmaObsColumn ! obsSpaceData OBS_OMP or OBS_OMA column
+    logical, optional, intent(in)    :: beSilent_opt    ! prints extra info to listing if .true.
 
     ! Locals:
     integer :: headerIndex
@@ -2315,8 +2315,8 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_obs), intent(in)  :: obsSpaceData
-    integer,          intent(in)  :: bodyIndex
+    type(struct_obs), intent(in)  :: obsSpaceData   ! observation-space data
+    integer,          intent(in)  :: bodyIndex      ! body index of the observation
     logical,          intent(out) :: chanIsAllskyTt ! .true. if channel is all-sky temperature
     logical,          intent(out) :: chanIsAllskyHu ! .true. if channel is all-sky humidity
 
@@ -2378,14 +2378,14 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_obs)       , intent(inout) :: obsSpaceData
-    type(struct_columnData), intent(in)    :: columnTrlOnTrlLev
-    integer                , intent(in)    :: obsOMPcolumn         ! column where innovations are stored
-    logical                , intent(in)    :: beSilent
-    logical                , intent(in)    :: setErrSatWind        ! set errors of satellite winds (AMVs)
-    logical                , intent(in)    :: setErrSeaIce         ! set errors of ASCAT backscatter anisotropy
-    logical                , intent(in)    :: setErrGpsgb          ! set errors of GB-GPS ZTD
-    logical                , intent(in)    :: analysisMode         ! analysis (.true.) or background check (.false.)
+    type(struct_obs)       , intent(inout) :: obsSpaceData      ! observation-space data
+    type(struct_columnData), intent(in)    :: columnTrlOnTrlLev ! trial columns on trial levels
+    integer                , intent(in)    :: obsOMPcolumn      ! column where innovations are stored
+    logical                , intent(in)    :: beSilent          ! if .true., reduce the output in the listing
+    logical                , intent(in)    :: setErrSatWind     ! set errors of satellite winds (AMVs)
+    logical                , intent(in)    :: setErrSeaIce      ! set errors of ASCAT backscatter anisotropy
+    logical                , intent(in)    :: setErrGpsgb       ! set errors of GB-GPS ZTD
+    logical                , intent(in)    :: analysisMode      ! analysis (.true.) or background check (.false.)
 
     ! Satellite winds (AMVs)
     if (setErrSatWind) then
@@ -2433,8 +2433,8 @@ contains
     !
     ! :Purpose: set flow-dependent observation errors for conventional data
     !
-    type(struct_obs), intent(inout) :: obsSpaceData
-    integer, intent(in)             :: obsOMPcolumn
+    type(struct_obs), intent(inout) :: obsSpaceData ! observation-space data
+    integer, intent(in)             :: obsOMPcolumn ! column where innovations are stored
 
     if (dropSondeWindDynamic /= 'none') then
       call readHBHTFromObsFileForUA(obsSpaceData, 'winds', 'ua')
@@ -2459,9 +2459,9 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_obs), intent(inout) :: obsSpaceData
-    character(len=*), intent(in) :: obsType
-    character(len=*), intent(in) :: obsLevel
+    type(struct_obs), intent(inout) :: obsSpaceData ! observation-space data
+    character(len=*), intent(in) :: obsType         ! observation type: 'winds' or 'psurf'
+    character(len=*), intent(in) :: obsLevel        ! report level: 'ua' (upper-air) or 'sf' (surface)
 
     ! Locals:
     character(len=1060) :: filename
@@ -2731,9 +2731,9 @@ contains
     !
     ! :Purpose: Set observation errors based on omp, sigmaO and sigmaP
     !
-    type(struct_obs), intent(inout) :: obsSpaceData
-    integer, intent(in)             :: obsOMPcolumn
-    character(len=*), intent(in)    :: obsType
+    type(struct_obs), intent(inout) :: obsSpaceData ! observation-space data
+    integer, intent(in)             :: obsOMPcolumn ! column where innovations are stored
+    character(len=*), intent(in)    :: obsType      ! observation type: 'winds' or 'psurf'
 
     ! Locals
     integer :: headerIndex, bodyIndex, bodyIndexStart, bodyIndexEnd
@@ -2940,7 +2940,7 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_obs), intent(inout) :: obsSpaceData
+    type(struct_obs), intent(inout) :: obsSpaceData ! observation-space data
 
     ! Locals:
     character(len=1060) :: filename
@@ -3090,8 +3090,8 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_columnData), intent(in)    :: columnTrlOnTrlLev
-    type(struct_obs),        intent(inout) :: obsSpaceData
+    type(struct_columnData), intent(in)    :: columnTrlOnTrlLev ! trial columns on trial levels
+    type(struct_obs),        intent(inout) :: obsSpaceData      ! observation-space data
 
     ! Locals:
     integer :: headerIndex,bodyIndex,ilyr,jlev
@@ -3253,14 +3253,14 @@ contains
     implicit none
 
     ! Arguments:
-    character(len=9), intent(in)     :: stnid
-    integer,          intent(in)     :: methode
-    integer,          intent(in)     :: terrain
-    integer,          intent(in)     :: htasmet
-    integer,          intent(out)    :: J_SAT
-    real(8),          intent(in)     :: zlat
-    real(8),          intent(in)     :: zlev
-    real(8),          intent(out)    :: E_HEIGHT
+    character(len=9), intent(in)     :: stnid    ! station ID (satellite) of the AMV
+    integer,          intent(in)     :: methode  ! wind computation method (BUFR 002023)
+    integer,          intent(in)     :: terrain  ! land/sea qualifier (BUFR 008012), or 2 over ice/snow
+    integer,          intent(in)     :: htasmet  ! height assignment method (BUFR 002163)
+    integer,          intent(out)    :: J_SAT    ! index of the AMV category found (1 by default)
+    real(8),          intent(in)     :: zlat     ! latitude (degrees)
+    real(8),          intent(in)     :: zlev     ! observation pressure level (Pa)
+    real(8),          intent(out)    :: E_HEIGHT ! height assignment error (Pa)
 
     ! Locals:
     integer, parameter :: NLVLVALUE=9
@@ -3339,11 +3339,11 @@ contains
     IMPLICIT NONE
 
     ! Arguments:
-    integer,                 intent(in)    :: headerIndex
-    type(struct_mdl),        intent(in)    :: rstv(:)
-    type(gps_profile),       intent(in)    :: prf
-    type(struct_columnData), intent(in)    :: columnTrlOnTrlLev
-    type(struct_obs),        intent(inout) :: obsSpaceData
+    integer,                 intent(in)    :: headerIndex       ! header index of the GPSRO profile
+    type(struct_mdl),        intent(in)    :: rstv(:)           ! observation equivalent H(x) of the profile data
+    type(gps_profile),       intent(in)    :: prf               ! GPSRO background profile
+    type(struct_columnData), intent(in)    :: columnTrlOnTrlLev ! trial columns on trial levels
+    type(struct_obs),        intent(inout) :: obsSpaceData      ! observation-space data
 
     ! Locals:
     integer codeType, bodyIndex, iProfile, varNum
@@ -3560,10 +3560,10 @@ contains
     !!
 
     ! Arguments:
-    type(struct_columnData), intent(in)    :: columnTrlOnTrlLev
-    type(struct_obs)       , intent(inout) :: obsSpaceData
-    logical                , intent(in)    :: beSilent
-    logical                , intent(in)    :: analysisMode
+    type(struct_columnData), intent(in)    :: columnTrlOnTrlLev ! trial columns on trial levels
+    type(struct_obs)       , intent(inout) :: obsSpaceData      ! observation-space data
+    logical                , intent(in)    :: beSilent          ! if .true., reduce the output in the listing
+    logical                , intent(in)    :: analysisMode      ! analysis (.true.) or background check (.false.)
 
     ! Locals:
     logical :: ldata
@@ -3793,9 +3793,9 @@ contains
     implicit none
 
     ! Arguments:
-    type(struct_obs),                  intent(inout) :: obsSpaceData
-    logical,                           intent(in)    :: beSilent
-    type(struct_columnData), optional, intent(in)    :: columnTrlOnTrlLev_opt
+    type(struct_obs),                  intent(inout) :: obsSpaceData          ! observation-space data
+    logical,                           intent(in)    :: beSilent              ! if .true., reduce the output in the listing
+    type(struct_columnData), optional, intent(in)    :: columnTrlOnTrlLev_opt ! trial columns; if absent, read the background ice concentration
 
     ! Locals:
     type(struct_columnData)   :: columnTrlOnTrlLev
@@ -4100,12 +4100,12 @@ contains
     implicit none
 
     ! Arguments:
-    character(len=*), intent(in)  :: CSTNID
-    integer,          intent(in)  :: NLEV
-    integer,          intent(in)  :: VARNO
-    real(8),          intent(in)  :: ZLAT
-    integer,          intent(out) :: ISTNID
-    integer,          intent(out) :: JINT
+    character(len=*), intent(in)  :: CSTNID ! station ID
+    integer,          intent(in)  :: NLEV   ! number of levels
+    integer,          intent(in)  :: VARNO  ! BUFR element number
+    real(8),          intent(in)  :: ZLAT   ! latitude (radians)
+    integer,          intent(out) :: ISTNID ! index of the sub-family (stnid) in chm_std
+    integer,          intent(out) :: JINT   ! latitude index used for the interpolation
 
     ! Locals:
     integer                       :: JN,ibegin
@@ -4349,8 +4349,8 @@ contains
 
 
     ! Arguments:
-    character(len=*), intent(in) :: item
-    integer         , intent(in) :: itemIndex
+    character(len=*), intent(in) :: item      ! name of the parameter to get
+    integer         , intent(in) :: itemIndex ! index of the ocean dataset
     ! Result:
     character(len=20) :: value
 
@@ -4379,8 +4379,8 @@ contains
     implicit none
 
     ! Arguments:
-    character(len=*),  intent(in) :: item
-    integer, optional, intent(in) :: itemIndex_opt
+    character(len=*),  intent(in) :: item          ! name of the parameter to get
+    integer, optional, intent(in) :: itemIndex_opt ! index of the ocean dataset (not needed for dataset counts)
     ! Result:
     integer :: value
 
@@ -4417,8 +4417,8 @@ contains
     implicit none
 
     ! Arguments:
-    character(len=*), intent(in) :: item
-    integer         , intent(in) :: itemIndex
+    character(len=*), intent(in) :: item      ! name of the parameter to get
+    integer         , intent(in) :: itemIndex ! index of the ocean dataset
     ! Result:
     real(8) :: value
 
