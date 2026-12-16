@@ -53,7 +53,7 @@ module obsErrors_mod
 
   ! Public procedures
   public :: oer_setObsErrors, oer_setObsErrorsFlowDependent
-  public :: oer_SETERRGPSGB, oer_SETERRGPSRO, oer_setErrBackScatAnisIce, oer_sw
+  public :: oer_SETERRGPSRO, oer_setErrBackScatAnisIce
   public :: oer_setInterchanCorr, oer_inflateErrAllsky, oer_chanIsAllsky
   public :: oer_getOceanDataParam_char, oer_getOceanDataParam_int, oer_getOceanDataParam_R8
 
@@ -1553,7 +1553,7 @@ contains
             if (bufrCode == BUFR_NESS) then ! T-Td Error (K)
               call obs_bodySet_r(obsSpaceData, OBS_OER, bodyIndex, xstd_sf(2, 3))
             end if
-                ! ZTD Error (m) (value is formal error, real error set later in s/r seterrgpsgb)
+                ! ZTD Error (m) (value is formal error, real error set later in s/r setObsErrorsFlowDependentGP)
                 ! If error is missing, set to dummy value (1 m).
             if (bufrCode == BUFR_NEZD) then
               if (obs_bodyElem_r(obsSpaceData, OBS_OER, bodyIndex) <=  0.0D0) then
@@ -2364,16 +2364,64 @@ contains
   !--------------------------------------------------------------------------
   ! oer_setObsErrorsFlowDependent
   !--------------------------------------------------------------------------
-  subroutine oer_setObsErrorsFlowDependent(obsSpaceData, obsOMPcolumn)
+  subroutine oer_setObsErrorsFlowDependent(obsSpaceData, columnTrlOnTrlLev, &
+                                           obsOMPcolumn, beSilent, &
+                                           setErrSatWind, setErrSeaIce, &
+                                           setErrGpsgb, analysisMode)
     !
-    ! :Purpose: set flow-dependent observation errors
+    ! :Purpose: Set the flow-dependent (or situation-dependent) observation
+    !           errors of all observation families. It must be called once
+    !           the innovations have been computed in obsOMPcolumn, except
+    !           for GB-GPS ZTD whose errors do not depend on the innovations
+    !           and must be set before calling oop_gpsgb_nl.
     !
-    type(struct_obs), intent(inout) :: obsSpaceData
-    integer, intent(in)             :: obsOMPcolumn
+    implicit none
 
-    if (obs_famExist(obsSpaceData, 'UA') .and. (dropSondeWindDynamic  /= 'none' &
-                                           .or. dropSondePsurfDynamic /= 'none') ) then
-      call setObsErrorsFlowDependentUA(obsSpaceData, obsOMPcolumn)
+    ! Arguments:
+    type(struct_obs)       , intent(inout) :: obsSpaceData
+    type(struct_columnData), intent(in)    :: columnTrlOnTrlLev
+    integer                , intent(in)    :: obsOMPcolumn         ! column where innovations are stored
+    logical                , intent(in)    :: beSilent
+    logical                , intent(in)    :: setErrSatWind        ! set errors of satellite winds (AMVs)
+    logical                , intent(in)    :: setErrSeaIce         ! set errors of ASCAT backscatter anisotropy
+    logical                , intent(in)    :: setErrGpsgb          ! set errors of GB-GPS ZTD
+    logical                , intent(in)    :: analysisMode         ! analysis (.true.) or background check (.false.)
+
+    ! Satellite winds (AMVs)
+    if (setErrSatWind) then
+      call setObsErrorsFlowDependentSW(columnTrlOnTrlLev, obsSpaceData)
+    else
+      call msg('oer_setObsErrorsFlowDependent', 'skip SW', &
+               verb_opt = 3, mpiAll_opt = .false.)
+    end if
+
+    ! Sea ice: ASCAT backscatter anisotropy
+    if (setErrSeaIce) then
+      call oer_setErrBackScatAnisIce(obsSpaceData, beSilent, &
+                                     columnTrlOnTrlLev_opt = columnTrlOnTrlLev)
+    else
+      call msg('oer_setObsErrorsFlowDependent', 'skip GL', &
+               verb_opt = 3, mpiAll_opt = .false.)
+    end if
+
+    ! GPS ground-based zenith delay
+    if (obs_famExist(obsSpaceData, 'GP', localMPI_opt = .true.)) then
+      if (setErrGpsgb) then
+        call setObsErrorsFlowDependentGP(columnTrlOnTrlLev, obsSpaceData, &
+                                         beSilent, analysisMode)
+      else
+        call msg('oer_setObsErrorsFlowDependent', 'skip GP', &
+                 verb_opt = 3, mpiAll_opt = .false.)
+      end if
+    end if
+
+    ! Radiosondes (dropsondes)
+    if (analysisMode) then
+      if (obs_famExist(obsSpaceData, 'UA') .and. &
+          (dropSondeWindDynamic  /= 'none' .or. &
+           dropSondePsurfDynamic /= 'none')) then
+        call setObsErrorsFlowDependentUA(obsSpaceData, obsOMPcolumn)
+      end if
     end if
 
   end subroutine oer_setObsErrorsFlowDependent
@@ -3032,9 +3080,9 @@ contains
   end subroutine readOerFromObsFileForSW
 
   !--------------------------------------------------------------------------
-  ! oer_sw
+  ! setObsErrorsFlowDependentSW
   !--------------------------------------------------------------------------
-  subroutine oer_sw(columnTrlOnTrlLev,obsSpaceData)
+  subroutine setObsErrorsFlowDependentSW(columnTrlOnTrlLev,obsSpaceData)
     !
     ! :Purpose: Calculate observation errors for AMVs according to the Met-Office
     !           situation dependant approach.
@@ -3076,7 +3124,7 @@ contains
     passe_once     = .true.
     print_debug    = .false.
 
-    if (firstCall) write(*,*) "Entering subroutine oer_sw"
+    if (firstCall) write(*,*) "Entering subroutine setObsErrorsFlowDependentSW"
     firstCall = .false.
 
     call swd_readSwqi(SWname,QIvalue)
@@ -3123,20 +3171,20 @@ contains
             case ('qi2')
               ! consider the case where iqiv2 <= 0
               if (iqiv2 <= 0) then
-                write(*,*) 'oer_sw: : QI2 <= 0 thus QI1 will be used ', cstnId
+                write(*,*) 'setObsErrorsFlowDependentSW: QI2 <= 0 thus QI1 will be used ', cstnId
                 iqiv = iqiv1
               else
                 iqiv = iqiv2
               end if
             case default
               iqiv = iqiv1
-              write(*,*)  'oer_sw: QI defined in the namelist is wrong (should be either qi1 or qi2). Using default value QI1'
+              write(*,*)  'setObsErrorsFlowDependentSW: QI defined in the namelist is wrong (should be either qi1 or qi2). Using default value QI1'
           end select
           exit LOOP_QI
         end if
         if (isat == nsats) then
           write(*,*) cstnid
-          call rti_abort('oer_sw: not supported satname')
+          call rti_abort('setObsErrorsFlowDependentSW: not supported satname')
         end if
       end do LOOP_QI
 
@@ -3196,7 +3244,7 @@ contains
     deallocate(QIvalue)
     deallocate(SWname)
 
-  end subroutine oer_sw
+  end subroutine setObsErrorsFlowDependentSW
 
   !--------------------------------------------------------------------------
   ! get_height_error
@@ -3492,17 +3540,17 @@ contains
   END SUBROUTINE OER_SETERRGPSRO
 
   !--------------------------------------------------------------------------
-  ! oer_SETERRGPSGB
+  ! setObsErrorsFlowDependentGP
   !--------------------------------------------------------------------------
-  SUBROUTINE oer_SETERRGPSGB(columnTrlOnTrlLev, obsSpaceData, beSilent, ldata, analysisMode)
+  SUBROUTINE setObsErrorsFlowDependentGP(columnTrlOnTrlLev, obsSpaceData, beSilent, analysisMode)
     !
     ! :Purpose:
     !
     !             - Set the observation errors [OBS_OER] and Std(O-P) [OBS_HPHT] for GB-GPS ZTD data.
     !               (GPS surface met obs errors are set before in observation_erreurs_mod.ftn90.
     !               The ZTD error is also initialized to the "formal error" or to 1.0 if missing.)
-    !             - Returns ldata=.false. if there are no GPS ZTD data to assimilate
-    !               and also sets the modgpsztd_mod variable gps_gb_numZTD = 0.
+    !             - Sets the gps_mod variable gps_gb_numZTD = 0 if there are
+    !               no GPS ZTD data to assimilate.
     !
     IMPLICIT NONE
     !!
@@ -3515,10 +3563,10 @@ contains
     type(struct_columnData), intent(in)    :: columnTrlOnTrlLev
     type(struct_obs)       , intent(inout) :: obsSpaceData
     logical                , intent(in)    :: beSilent
-    logical                , intent(out)   :: ldata
     logical                , intent(in)    :: analysisMode
 
     ! Locals:
+    logical :: ldata
     integer bodyIndex, headerIndex, ityp, iass, IZTDJ, NBRPDATE, ICOUNT, ICOUNT2
     integer nlev_T
     LOGICAL LLCZTDE, LLFER, LLFZTDE, LLZTD, LLRZTDE, ASSIM, ERRSET, DEBUG, LESTP
@@ -3563,7 +3611,7 @@ contains
     DATA  ZRCONST2 /6.67D0/
     DATA  ZRCOEFF2 /42.6D0/
 
-    if (.not.beSilent) write(*,*) 'ENTER SETERRGPSGB'
+    if (.not.beSilent) write(*,*) 'ENTER setObsErrorsFlowDependentGP'
     !
     DEBUG = .FALSE.
 
@@ -3718,7 +3766,7 @@ contains
                  ZZTD*1000.D0, ZTDOER*1000.D0, zlev, ZPSFC/100.D0, ZWD*1000.D0, ZSTDOMP*1000.D0
           end if
         ELSE
-          call rti_abort('SETERRGPSGB: ERROR:NEGATIVE ZTD VALUE!')
+          call rti_abort('setObsErrorsFlowDependentGP: ERROR:NEGATIVE ZTD VALUE!')
         end if
       end if
 
@@ -3731,9 +3779,9 @@ contains
 
     IF (ldata .and. .not.beSilent) write(*,*) ' gps_gb_numZTD = ', ICOUNT
 
-    if (.not.beSilent) write(*,*) 'EXIT SETERRGPSGB'
+    if (.not.beSilent) write(*,*) 'EXIT setObsErrorsFlowDependentGP'
 
-  END SUBROUTINE OER_SETERRGPSGB
+  END SUBROUTINE setObsErrorsFlowDependentGP
 
   !--------------------------------------------------------------------------
   ! oer_setErrBackScatAnisIce
